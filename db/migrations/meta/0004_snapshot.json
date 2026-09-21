@@ -429,8 +429,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "day": {
-          "name": "day",
+        "at": {
+          "name": "at",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -468,12 +468,12 @@
         }
       },
       "compositePrimaryKeys": {
-        "milestone_log_milestone_id_day_pk": {
+        "milestone_log_milestone_id_at_pk": {
           "columns": [
             "milestone_id",
-            "day"
+            "at"
           ],
-          "name": "milestone_log_milestone_id_day_pk"
+          "name": "milestone_log_milestone_id_at_pk"
         }
       },
       "uniqueConstraints": {},
