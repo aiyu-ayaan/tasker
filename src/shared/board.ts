@@ -87,6 +87,29 @@ export function clusterByParent(ws: Workspace, tasks: Task[]): Task[] {
   return [...groups.values()].flat();
 }
 
+/**
+ * Wohin in der Reihe gelegt werden darf (Wunsch des Nutzers): sortiert wird, neu
+ * zugeordnet nie. Mitten zwischen den Karten eines fremden Elternteils gibt es
+ * deshalb keinen Platz – er rückt an den nächsten Rand dieser Gruppe, bei
+ * Gleichstand davor. `at` zählt ohne die gezogenen Karten, wie in `boardMove`.
+ */
+export function snapSlot(ws: Workspace, list: Task[], dragged: Task[], at: number): number {
+  const gone = new Set(dragged.map((t) => t.id));
+  const keyOf = (t: Task): string => ws.ancestors(t).map((a) => a.id).join('/');
+  const own = dragged[0] ? keyOf(dragged[0]) : '';
+  const rest = list.filter((t) => !gone.has(t.id));
+  let i = 0;
+  while (i < rest.length) {
+    const key = keyOf(rest[i] as Task);
+    let j = i;
+    while (j < rest.length && keyOf(rest[j] as Task) === key) j++;
+    // Strikt zwischen der ersten und der letzten Karte der Gruppe.
+    if (key !== own && at > i && at < j) return at - i <= j - at ? i : j;
+    i = j;
+  }
+  return at;
+}
+
 /** Warum eine Karte nicht in diese Spalte darf – `null` heißt: sie darf. */
 export function boardRefusal(ws: Workspace, t: Task, to: BoardColumn): string | null {
   if (to === 'prog') return columnOf(t) === 'prog' ? null : playRefusal(ws, t);

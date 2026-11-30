@@ -7,6 +7,7 @@ import {
   clusterByParent,
   columnOf,
   DONE_SHOWN,
+  snapSlot,
   type BoardColumn,
 } from '@shared/board.js';
 import type { Milestone, Task } from '@shared/model.js';
@@ -29,6 +30,9 @@ import './board.css';
  */
 
 const SIDE = 'side';
+
+/** Stärkste Neigung der gezogenen Karte in Grad (sonst 22). */
+const BOARD_TILT = 7;
 
 /** Ein Schalter, den dieses Gerät sich merkt. */
 function useFlag(key: string): [boolean, () => void] {
@@ -134,11 +138,17 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
     const cells = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-bcell]')].filter(
       (el) => !dragged.has(el.dataset.bcell ?? ''),
     );
+    let raw = cells.length;
     for (let i = 0; i < cells.length; i++) {
       const r = (cells[i] as HTMLElement).getBoundingClientRect();
-      if (e.clientY < r.top + r.height / 2) return i;
+      if (e.clientY < r.top + r.height / 2) {
+        raw = i;
+        break;
+      }
     }
-    return cells.length;
+    // Es wird nur sortiert, nie neu zugeordnet: mitten in einer fremden Gruppe gibt es keinen Platz.
+    const tasks = (drag?.ids ?? []).map((id) => ws.task(id)).filter((t): t is Task => !!t);
+    return snapSlot(ws, layout[col], tasks, raw);
   };
 
   const drop = async (col: BoardColumn, e: React.DragEvent<HTMLElement>): Promise<void> => {
@@ -220,7 +230,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
           return (
             <section
               key={col}
-              className={`board-col board-col-${col} ${drag?.kind === 'task' ? 'live' : ''} ${here >= 0 ? 'over' : ''}`}
+              className={`board-col board-col-${col} ${here >= 0 && !gapOn ? 'over' : ''}`}
               onDragOver={(e) => {
                 if (useDrag.getState().drag?.kind !== 'task') return;
                 e.preventDefault();
@@ -378,7 +388,8 @@ function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }
         {...dragSrc}
         onDragStart={(e) => {
           dragSrc.onDragStart(e);
-          startTilt(e);
+          // Weniger Neigung als bei den Karten sonst: hier sind sie breit und liegen dicht beieinander.
+          startTilt(e, BOARD_TILT);
           const slot = e.currentTarget.closest<HTMLElement>('.board-slot');
           setDragHeight(e.currentTarget, slot?.offsetHeight ?? e.currentTarget.offsetHeight);
         }}

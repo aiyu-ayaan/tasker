@@ -34,7 +34,7 @@ const RESPONSE_MS = 90;
 /** Ohne neue Position so lange gilt der Zeiger als stehend. */
 const STILL_MS = 60;
 
-const tilt = (speed: number): number => MAX_TILT * Math.tanh(speed / FULL_SPEED);
+const tilt = (speed: number, max: number): number => max * Math.tanh(speed / FULL_SPEED);
 
 let stop: (() => void) | null = null;
 
@@ -70,8 +70,12 @@ export function draggedCard(e: {
   return { x: e.clientX - grab.ox + grab.w / 2, y: e.clientY - grab.oy + grab.h / 2, w: grab.w, h: grab.h };
 }
 
-/** Aus `onDragStart` einer Karte aufrufen, nach dem Start in `dnd.ts`. */
-export function startTilt(e: React.DragEvent<HTMLElement>): void {
+/**
+ * Aus `onDragStart` einer Karte aufrufen, nach dem Start in `dnd.ts`. `maxTilt`:
+ * stärkste Neigung in Grad – das Board nimmt weniger, seine Karten sind breit und
+ * liegen dicht beieinander.
+ */
+export function startTilt(e: React.DragEvent<HTMLElement>, maxTilt: number = MAX_TILT): void {
   stop?.();
   if (!useDrag.getState().drag) return;
 
@@ -136,8 +140,8 @@ export function startTilt(e: React.DragEvent<HTMLElement>): void {
       vy -= vy * k;
     }
     // rotateY < 0 lässt die linke Kante zurückweichen, rotateX > 0 die obere.
-    ry += (tilt(vx) - ry) * k;
-    rx += (tilt(-vy) - rx) * k;
+    ry += (tilt(vx, maxTilt) - ry) * k;
+    rx += (tilt(-vy, maxTilt) - rx) * k;
     ghost.style.transform =
       `translate(${x - ox}px, ${y - oy}px) perspective(700px) ` +
       `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;

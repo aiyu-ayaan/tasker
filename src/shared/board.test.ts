@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { boardLayout, boardMove, columnOf } from './board.js';
+import { boardLayout, boardMove, columnOf, snapSlot } from './board.js';
 import { Builder } from './testing.js';
 import { sidequestRoots } from './tisch.js';
 
@@ -51,6 +51,32 @@ describe('Board', () => {
       .build();
     const l = boardLayout(ws, [ws.milestone('m')!], []);
     assert.deepEqual(ids(l.ready), ['a1', 'a2', 'b1', 'x']);
+  });
+
+  it('sortieren ja, neu zuordnen nie: mitten in einer fremden Gruppe gibt es keinen Platz', () => {
+    const ws = new Builder()
+      .project('p')
+      .milestone('m', 'p', { status: 'progress' })
+      .task('s1', 'p', { milestoneId: 'm', status: 'ready' })
+      .task('s2', 'p', { milestoneId: 'm', status: 'ready' })
+      .task('a1', 'p', { milestoneId: 'm', parentId: 's1', status: 'ready', playOrder: 1 })
+      .task('a2', 'p', { milestoneId: 'm', parentId: 's1', status: 'ready', playOrder: 2 })
+      .task('b1', 'p', { milestoneId: 'm', parentId: 's2', status: 'ready', playOrder: 3 })
+      .task('b2', 'p', { milestoneId: 'm', parentId: 's2', status: 'ready', playOrder: 4 })
+      .task('x', 'p', { milestoneId: 'm', status: 'ready', playOrder: 5 })
+      .build();
+    const list = boardLayout(ws, [ws.milestone('m')!], []).ready;
+    assert.deepEqual(ids(list), ['a1', 'a2', 'b1', 'b2', 'x']);
+    // Eine lose Karte: zwischen a1 und a2 (Platz 1) wäre mitten in s1 – sie rückt davor (Gleichstand).
+    assert.equal(snapSlot(ws, list, [ws.task('x')!], 1), 0);
+    // Mitten in s2 (Platz 3) – ebenfalls an den Rand, bei Gleichstand davor.
+    assert.equal(snapSlot(ws, list, [ws.task('x')!], 3), 2);
+    // Die Ränder selbst bleiben.
+    assert.equal(snapSlot(ws, list, [ws.task('x')!], 2), 2);
+    // Im eigenen Elternteil darf überall sortiert werden: a2 zwischen a1 und … (ohne a2 ist s1 nur a1).
+    assert.equal(snapSlot(ws, list, [ws.task('a2')!], 1), 1);
+    // Eine ganze Gruppe wird nie in eine andere hineingelegt.
+    assert.equal(snapSlot(ws, list, [ws.task('b1')!, ws.task('b2')!], 1), 0);
   });
 
   it('In Progress legt obenauf und zählt die Reihe durch, mit dem Status gleich dabei', () => {

@@ -50,12 +50,10 @@
   border-color: color-mix(in srgb, var(--info) 30%, var(--line));
 }
 
-.board-col.live {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
-}
-
+/* Spalten ohne Reihenfolge (Offen, Erledigt) zeigen das Ziel mit einem Rahmen nach innen –
+   ein äußerer Rahmen verschwände oben unter der Leiste. In den anderen zeigt die Lücke es. */
 .board-col.over {
-  box-shadow: 0 0 0 3px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
   background: var(--accent-soft);
 }
 
