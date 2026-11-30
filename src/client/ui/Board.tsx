@@ -16,7 +16,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { CardFace } from './Cards.js';
 import { startTilt } from './cardTilt.js';
-import { dragSource, useDrag, useDragging } from './dnd.js';
+import { dragSource, dragTasks, useDraggedTask, useDrag, useDragging } from './dnd.js';
 import { useMenu, type Menu } from './Menu.js';
 import { rowMenu } from './rowMenu.js';
 import './board.css';
@@ -113,6 +113,10 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
 
   const [over, setOver] = useState<{ col: BoardColumn; at: number } | null>(null);
   const drag = useDrag((s) => s.drag);
+  // Die gezogenen Karten treten erst einen Augenblick nach dem Start zur Seite –
+  // ändert sich die Seite noch im `dragstart`, bricht der Browser das Ziehen ab.
+  const lifted = useDraggedTask();
+  const gone = new Set(lifted?.ids ?? []);
   const columns = BOARD_COLUMNS.filter((c) => c !== 'open' || showOpen);
 
   // Milestones außerhalb des Releases stehen sonst nirgends – sie bekommen dann ihren eigenen Chip.
@@ -207,6 +211,12 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
         {columns.map((col) => {
           const list = col === 'done' ? clusterByParent(ws, layout.done.slice(0, DONE_SHOWN)) : layout[col];
           const here = over?.col === col ? over.at : -1;
+          // Die Lücke öffnet sich nur in Spalten mit Reihenfolge. Gezählt wird ohne die gezogenen Karten – so wie beim Ablegen.
+          const gapOn = here >= 0 && col !== 'open' && col !== 'done';
+          const rank = new Map<string, number>();
+          list.forEach((t) => {
+            if (!gone.has(t.id)) rank.set(t.id, rank.size);
+          });
           return (
             <section
               key={col}
@@ -230,32 +240,51 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                 </span>
               </h2>
               <p className="board-hint">{COLUMN[col].hint}</p>
-              <div className="board-cards">
-                {sectionsOf(ws, list).map((sec) =>
-                  branch(
-                    sec.path,
-                    <>
-                      {sec.path.length > 0 && (
-                        <button
-                          className="board-branch-head"
-                          title="Details des Elternteils öffnen"
-                          onClick={() => useStore.getState().select((sec.path.at(-1) as Task).id)}
-                        >
-                          {sideIds.has((sec.path[0] as Task).id) ? '★ ' : ''}
-                          {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
-                        </button>
+              <div className={`board-cards ${gapOn && here >= rank.size ? 'gap-end' : ''}`}>
+                {sectionsOf(ws, list).map((sec) => {
+                  const live = sec.items.filter(({ t }) => !gone.has(t.id));
+                  const first = live[0]?.t.id;
+                  return (
+                    <div
+                      key={sec.key}
+                      className={`board-top ${live.length ? '' : 'lifted'} ${gapOn && first && rank.get(first) === here ? 'gap-before' : ''}`}
+                    >
+                      {branch(
+                        sec.path,
+                        <>
+                          {sec.path.length > 0 && (
+                            <button
+                              className="board-branch-head"
+                              title="Ziehen verschiebt alle Karten dieses Elternteils – ein Klick öffnet ihn"
+                              onClick={() => useStore.getState().select((sec.path.at(-1) as Task).id)}
+                              {...dragTasks(sec.items.map(({ t }) => t.id))}
+                              onDragStart={(e) => {
+                                dragTasks(sec.items.map(({ t }) => t.id)).onDragStart(e);
+                                const frame = e.currentTarget.closest<HTMLElement>('.board-top');
+                                if (frame) {
+                                  setDragHeight(e.currentTarget, frame.offsetHeight);
+                                  e.dataTransfer.setDragImage(frame, 14, 14);
+                                }
+                              }}
+                            >
+                              {sideIds.has((sec.path[0] as Task).id) ? '★ ' : ''}
+                              {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
+                            </button>
+                          )}
+                          {sec.items.map(({ t }) => (
+                            <div
+                              key={t.id}
+                              className={`board-slot ${gone.has(t.id) ? 'lifted' : ''} ${gapOn && t.id !== first && rank.get(t.id) === here ? 'gap-before' : ''}`}
+                            >
+                              <BoardCard ws={ws} task={t} menu={menu} />
+                            </div>
+                          ))}
+                        </>,
+                        sec.key,
                       )}
-                      {sec.items.map(({ t, i }) => (
-                        <div key={t.id} className="board-slot">
-                          {here === i && col !== 'open' && col !== 'done' && <div className="board-gap" />}
-                          <BoardCard ws={ws} task={t} menu={menu} />
-                        </div>
-                      ))}
-                    </>,
-                    sec.key,
-                  ),
-                )}
-                {here >= list.length && col !== 'open' && col !== 'done' && <div className="board-gap" />}
+                    </div>
+                  );
+                })}
                 {!list.length && <p className="board-none muted">leer</p>}
               </div>
             </section>
@@ -298,6 +327,11 @@ function branch(path: Task[], children: React.ReactNode, key: string): React.Rea
       {children}
     </div>,
   );
+}
+
+/** So hoch ist die Lücke, die sich beim Ziehen öffnet: die der gezogenen Karte oder Gruppe. */
+function setDragHeight(from: HTMLElement, px: number): void {
+  from.closest<HTMLElement>('.board')?.style.setProperty('--board-drag-h', `${Math.round(px)}px`);
 }
 
 function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }) {
@@ -345,6 +379,8 @@ function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }
         onDragStart={(e) => {
           dragSrc.onDragStart(e);
           startTilt(e);
+          const slot = e.currentTarget.closest<HTMLElement>('.board-slot');
+          setDragHeight(e.currentTarget, slot?.offsetHeight ?? e.currentTarget.offsetHeight);
         }}
       >
         <CardFace ws={ws} task={task} />

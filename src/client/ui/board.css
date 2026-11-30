@@ -178,11 +178,11 @@
   background: color-mix(in srgb, var(--muted) 7%, transparent);
 }
 
-.board-cards > .board-branch {
+.board-top > .board-branch {
   margin-top: 8px;
 }
 
-.board-cards > :first-child {
+.board-cards > .board-top:first-child > .board-branch {
   margin-top: 0;
 }
 
@@ -203,17 +203,74 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: pointer;
+  cursor: grab;
 }
 
 .board-branch-head:hover {
   color: var(--ink);
 }
 
-/* Hier landet die Karte beim Sortieren. */
-.board-gap {
-  height: 4px;
-  margin: 2px 7px;
-  border-radius: 2px;
-  background: var(--accent);
+/* Beim Ziehen rücken die Karten auseinander und lassen eine Lücke in der Größe der
+   gezogenen Karte (oder Gruppe) – dort landet sie. Die Höhe setzt die Karte beim
+   Start als `--board-drag-h`. */
+.board-cards {
+  position: relative;
+  transition: padding-bottom 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.board-top,
+.board-slot {
+  position: relative;
+  transition: padding-top 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.board-top.gap-before,
+.board-slot.gap-before {
+  padding-top: var(--board-drag-h, 0px);
+}
+
+.board-cards.gap-end {
+  padding-bottom: var(--board-drag-h, 0px);
+}
+
+.board-top.gap-before::before,
+.board-slot.gap-before::before,
+.board-cards.gap-end::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: max(0px, calc(var(--board-drag-h, 0px) - 8px));
+  border: 2px dashed var(--accent);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.board-top.gap-before::before,
+.board-slot.gap-before::before {
+  top: 4px;
+}
+
+.board-cards.gap-end::after {
+  bottom: 4px;
+}
+
+/* Was gerade gezogen wird, macht Platz – nur ein Augenblick nach dem Start. */
+.board-top.lifted,
+.board-slot.lifted {
+  display: none;
+}
+
+/* Auf dem Handy tragen die Karten kein Titelbild – es braucht dort zu viel Platz. */
+@media (max-width: 720px) {
+  .tcard.board-card:has(.tcard-cover) {
+    display: flex;
+    min-height: 0;
+  }
+
+  .tcard.board-card .tcard-cover {
+    display: none;
+  }
 }
