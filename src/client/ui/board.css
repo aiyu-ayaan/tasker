@@ -97,38 +97,38 @@
   width: 100%;
 }
 
-.board-cell > .tcard {
+.tcard.board-card {
   min-height: 0;
   overflow: hidden;
 }
 
 /* Zwei Spalten: links das Titelbild über die ganze Höhe, rechts Herkunft,
    Titel und Fuß. Ohne Bild bleibt es eine Spalte. */
-.board-cell .tcard:has(.tcard-cover) {
+.tcard.board-card:has(.tcard-cover) {
   display: grid;
   grid-template-columns: var(--board-cover, 92px) minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   min-height: 92px;
 }
 
-.board-cell .tcard:has(.tcard-cover) > :not(.tcard-cover) {
+.tcard.board-card:has(.tcard-cover) > :not(.tcard-cover) {
   grid-column: 2;
 }
 
-.board-cell .tcard-crumb {
+.tcard.board-card .tcard-crumb {
   grid-row: 1;
 }
 
-.board-cell .tcard-head {
+.tcard.board-card .tcard-head {
   grid-row: 2;
 }
 
-.board-cell .tcard-foot {
+.tcard.board-card .tcard-foot {
   grid-row: 3;
   border-radius: 0 0 10px 0;
 }
 
-.board-cell .tcard-cover {
+.tcard.board-card .tcard-cover {
   position: relative;
   inset: auto;
   grid-column: 1;
@@ -137,39 +137,39 @@
   border-right: 1px solid var(--line);
 }
 
-.board-cell .tcard-cover::after {
+.tcard.board-card .tcard-cover::after {
   display: none;
 }
 
-.board-cell .tcard:has(.tcard-cover) .tcard-title,
-.board-cell .tcard:has(.tcard-cover) .tcard-crumb {
+.tcard.board-card:has(.tcard-cover) .tcard-title,
+.tcard.board-card:has(.tcard-cover) .tcard-crumb {
   color: inherit;
   -webkit-text-stroke: 0;
   text-shadow: none;
 }
 
-.board-cell .tcard:has(.tcard-cover) .tcard-crumb {
+.tcard.board-card:has(.tcard-cover) .tcard-crumb {
   color: var(--muted);
 }
 
-.board-cell .tcard-foot {
+.tcard.board-card .tcard-foot {
   margin-top: 0;
 }
 
-.board-img-sm {
+.tcard.board-card.bc-sm {
   --board-cover: 52px;
 }
 
-.board-img-off .tcard-cover {
+.tcard.board-card.bc-off .tcard-cover {
   display: none;
 }
 
-.board-img-off .board-cell .tcard:has(.tcard-cover) {
+.tcard.board-card.bc-off:has(.tcard-cover) {
   display: flex;
 }
 
 /* Erledigtes und Gesperrtes: das Bild tritt zurück. */
-.board-cell.is-done .tcard-cover {
+.tcard.board-card.done .tcard-cover {
   filter: grayscale(1);
   opacity: 0.45;
 }
@@ -183,6 +183,33 @@
   color: var(--muted);
 }
 
+
+/* Unteraufgaben: eine feine Linie am Rand je Ebene, darüber der Name des Elternteils. */
+.board-branch {
+  margin-left: 8px;
+  padding-left: 2px;
+  border-left: 1.5px solid color-mix(in srgb, var(--muted) 35%, transparent);
+}
+
+.board-branch-head {
+  display: block;
+  max-width: 100%;
+  margin: 2px 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 500 11px/1.4 var(--body);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.board-branch-head:hover {
+  color: var(--ink);
+}
 
 /* Hier landet die Karte beim Sortieren. */
 .board-gap {

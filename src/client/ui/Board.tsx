@@ -14,7 +14,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { CardFace } from './Cards.js';
 import { startTilt } from './cardTilt.js';
-import { dragSource, useDrag, useDragging } from './dnd.js';
+import { dragSource, useDrag, useDraggedTask, useDragging } from './dnd.js';
 import { LOCK_ICON } from './icons.js';
 import { useMenu, type Menu } from './Menu.js';
 import { rowMenu } from './rowMenu.js';
@@ -97,6 +97,11 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
 
   const [over, setOver] = useState<{ col: BoardColumn; at: number } | null>(null);
   const drag = useDrag((s) => s.drag);
+  // „Offen“ ist meistens leer und fehlt dann. Beim Ziehen kommt sie dazu, damit man
+  // dort ablegen kann – erst nach dem Start des Ziehens (`useDraggedTask`), sonst
+  // bricht der Browser es ab, wenn sich die Seite ändert.
+  const dragging = useDraggedTask();
+  const columns = BOARD_COLUMNS.filter((c) => c !== 'open' || layout.open.length > 0 || !!dragging);
 
   const chips: { id: string | null; label: string }[] = [
     { id: null, label: 'Alle' },
@@ -140,7 +145,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   const empty = BOARD_COLUMNS.every((c) => !layout[c].length);
 
   return (
-    <div className={`board ${img === 'sm' ? 'board-img-sm' : img === 'off' ? 'board-img-off' : ''}`}>
+    <div className="board">
       <div className="board-bar">
         {chips.length > 1 && (
           <div className="seg" role="group" aria-label="Anzeigen">
@@ -167,8 +172,8 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
           Noch keine Karten – setz einen Milestone im Plan auf In Progress oder leg Nebenquests auf Bereit.
         </p>
       )}
-      <div className="board-cols">
-        {BOARD_COLUMNS.map((col) => {
+      <div className="board-cols" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(190px, 1fr))` }}>
+        {columns.map((col) => {
           const list = col === 'done' ? layout.done.slice(0, DONE_SHOWN) : layout[col];
           const here = over?.col === col ? over.at : -1;
           return (
@@ -195,12 +200,29 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
               </h2>
               <p className="board-hint">{COLUMN[col].hint}</p>
               <div className="board-cards">
-                {list.map((t, i) => (
-                  <div key={t.id} className="board-slot">
-                    {here === i && col !== 'open' && col !== 'done' && <div className="board-gap" />}
-                    <BoardCard ws={ws} task={t} menu={menu} />
-                  </div>
-                ))}
+                {sectionsOf(ws, list).map((sec) =>
+                  branch(
+                    sec.path,
+                    <>
+                      {sec.path.length > 0 && (
+                        <button
+                          className="board-branch-head"
+                          title="Details des Elternteils öffnen"
+                          onClick={() => useStore.getState().select((sec.path.at(-1) as Task).id)}
+                        >
+                          {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
+                        </button>
+                      )}
+                      {sec.items.map(({ t, i }) => (
+                        <div key={t.id} className="board-slot">
+                          {here === i && col !== 'open' && col !== 'done' && <div className="board-gap" />}
+                          <BoardCard ws={ws} task={t} menu={menu} img={img} />
+                        </div>
+                      ))}
+                    </>,
+                    sec.key,
+                  ),
+                )}
                 {here >= list.length && col !== 'open' && col !== 'done' && <div className="board-gap" />}
                 {!list.length && <p className="board-none muted">leer</p>}
               </div>
@@ -212,7 +234,41 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   );
 }
 
-function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }) {
+/**
+ * Aufeinanderfolgende Karten mit denselben Eltern-Tasks stehen zusammen unter
+ * einer Überschrift. Die Reihenfolge bleibt die der Spalte – folgen die Karten
+ * eines Elternteils nicht aufeinander, steht die Überschrift noch einmal da.
+ */
+type Section = { key: string; path: Task[]; items: { t: Task; i: number }[] };
+
+function sectionsOf(ws: Workspace, list: Task[]): Section[] {
+  const out: Section[] = [];
+  list.forEach((t, i) => {
+    const path = ws.ancestors(t);
+    const key = path.map((a) => a.id).join('/');
+    const last = out.at(-1);
+    if (last && last.key === key) last.items.push({ t, i });
+    // Im Schlüssel steckt die erste Karte – getrennte Abschnitte desselben Elternteils bleiben unterscheidbar.
+    else out.push({ key: `${key}#${t.id}`, path, items: [{ t, i }] });
+  });
+  return out;
+}
+
+/** Je Ebene eine feine Linie am Rand – so sieht man, wessen Unteraufgabe eine Karte ist. */
+function branch(path: Task[], children: React.ReactNode, key: string): React.ReactNode {
+  return path.reduceRight<React.ReactNode>(
+    (inner, a) => (
+      <div key={`${key}/${a.id}`} className="board-branch">
+        {inner}
+      </div>
+    ),
+    <div key={key} className="board-leaf">
+      {children}
+    </div>,
+  );
+}
+
+function BoardCard({ ws, task, menu, img }: { ws: Workspace; task: Task; menu: Menu; img: Img }) {
   const selected = useStore((s) => s.selected);
   const multi = useStore((s) => s.multi);
   const dragging = useDragging(task.id);
@@ -226,7 +282,17 @@ function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }
       data-bcell={task.id}
     >
       <div
-        className={['tcard', selected === task.id ? 'sel' : '', multi.has(task.id) ? 'multi' : '', col === 'done' ? 'done' : '', dragging ? 'dragging' : '']
+        // Das Aussehen hängt an der Karte selbst: die Kopie, die beim Ziehen
+        // mitwandert, liegt außerhalb des Boards und hat sonst das alte Bild.
+        className={[
+          'tcard',
+          'board-card',
+          img === 'sm' ? 'bc-sm' : img === 'off' ? 'bc-off' : '',
+          selected === task.id ? 'sel' : '',
+          multi.has(task.id) ? 'multi' : '',
+          col === 'done' ? 'done' : '',
+          dragging ? 'dragging' : '',
+        ]
           .filter(Boolean)
           .join(' ')}
         data-tcard={task.id}
@@ -248,7 +314,7 @@ function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }
           startTilt(e);
         }}
       >
-        <CardFace ws={ws} task={task} crumb />
+        <CardFace ws={ws} task={task} />
         {locked && (
           <span className="tchain" title={lockTitle(ws, task)}>
             {LOCK_ICON}
