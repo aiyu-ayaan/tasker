@@ -29,6 +29,24 @@ import './board.css';
 
 const SIDE = 'side';
 
+/** Wie hoch das Titelbild auf den Karten liegt – nur eine Vorliebe dieses Geräts. */
+type Img = 'lg' | 'sm' | 'off';
+const IMG_SIZES: [Img, string][] = [
+  ['lg', 'groß'],
+  ['sm', 'klein'],
+  ['off', 'aus'],
+];
+const IMG_KEY = 'tasker.boardImg';
+
+function readImg(): Img {
+  try {
+    const v = localStorage.getItem(IMG_KEY);
+    return v === 'sm' || v === 'off' ? v : 'lg';
+  } catch {
+    return 'lg';
+  }
+}
+
 const COLUMN: Record<BoardColumn, { title: string; hint: string }> = {
   open: { title: 'Offen', hint: 'noch nicht fertig geplant' },
   ready: { title: 'Bereit', hint: 'oben kommt zuerst' },
@@ -66,6 +84,16 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   const shownSide = only && only !== SIDE && picked.length ? [] : side;
   const layout = boardLayout(ws, shownMs, shownSide);
   const doneTotal = layout.done.length;
+
+  const [img, setImg] = useState<Img>(readImg);
+  const pickImg = (v: Img): void => {
+    setImg(v);
+    try {
+      localStorage.setItem(IMG_KEY, v);
+    } catch {
+      // Privates Fenster – dann eben nur für diese Sitzung.
+    }
+  };
 
   const [over, setOver] = useState<{ col: BoardColumn; at: number } | null>(null);
   const drag = useDrag((s) => s.drag);
@@ -112,20 +140,28 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   const empty = BOARD_COLUMNS.every((c) => !layout[c].length);
 
   return (
-    <div className="board">
-      {chips.length > 1 && (
-        <div className="board-filter">
-          {chips.map((c) => (
-            <button
-              key={c.id ?? 'all'}
-              className={`board-chip ${only === c.id ? 'on' : ''}`}
-              onClick={() => setOnly(c.id)}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className={`board ${img === 'sm' ? 'board-img-sm' : img === 'off' ? 'board-img-off' : ''}`}>
+      <div className="board-bar">
+        {chips.length > 1 && (
+          <div className="seg" role="group" aria-label="Anzeigen">
+            {chips.map((c) => (
+              <button key={c.id ?? 'all'} className={only === c.id ? 'on' : ''} onClick={() => setOnly(c.id)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="board-img">
+          Bilder
+          <span className="seg" role="group" aria-label="Größe der Titelbilder">
+            {IMG_SIZES.map(([v, label]) => (
+              <button key={v} className={img === v ? 'on' : ''} onClick={() => pickImg(v)}>
+                {label}
+              </button>
+            ))}
+          </span>
+        </label>
+      </div>
       {empty && (
         <p className="muted board-none">
           Noch keine Karten – setz einen Milestone im Plan auf In Progress oder leg Nebenquests auf Bereit.
