@@ -87,13 +87,10 @@
   color: var(--faint);
 }
 
-/* Lose Karten und ganze Gruppen liegen im Fluss der Spalte und brechen um – so teilen sich
-   mehrere Gruppen eine Zeile, statt dass jede eine ganze für sich belegt. */
+/* Eine Karte pro Zeile: Karten und Gruppen stehen untereinander. */
 .board-cards {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0 6px;
+  flex-direction: column;
 }
 
 .board-none {
@@ -101,12 +98,65 @@
   font-size: 13px;
 }
 
-/* Die Karten sind die normalen (142 px breit, wie auf dem Tisch) und umbrechen in der
-   Spalte – so füllt eine breite Spalte sich mit mehreren nebeneinander. */
-.board-leaf {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+/* Die Karte ist hier die Kanban-Karte (Wunsch des Nutzers): die Zelle füllt die Spalte,
+   links das Titelbild über die ganze Höhe, rechts Herkunft, Titel und Fuß. Ohne Bild
+   bleibt es eine Spalte. Die normale Karte wirkte in der Spalte unruhig. */
+.tcell.board-cell {
+  width: 100%;
+}
+
+.tcard.board-card {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tcard.board-card:has(.tcard-cover) {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  min-height: 92px;
+}
+
+.tcard.board-card:has(.tcard-cover) > :not(.tcard-cover) {
+  grid-column: 2;
+}
+
+.tcard.board-card .tcard-crumb {
+  grid-row: 1;
+}
+
+.tcard.board-card .tcard-head {
+  grid-row: 2;
+}
+
+.tcard.board-card .tcard-foot {
+  grid-row: 3;
+  margin-top: 0;
+  border-radius: 0 0 10px 0;
+}
+
+.tcard.board-card .tcard-cover {
+  position: relative;
+  inset: auto;
+  grid-column: 1;
+  grid-row: 1 / -1;
+  border-radius: 0;
+  border-right: 1px solid var(--line);
+}
+
+.tcard.board-card .tcard-cover::after {
+  display: none;
+}
+
+.tcard.board-card:has(.tcard-cover) .tcard-title,
+.tcard.board-card:has(.tcard-cover) .tcard-crumb {
+  color: inherit;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+
+.tcard.board-card:has(.tcard-cover) .tcard-crumb {
+  color: var(--muted);
 }
 
 /* Gesperrte sind schon ausgegraut – das Schloss im Fuß erübrigt sich (der Grund steht im Hinweis). */
@@ -114,34 +164,36 @@
   display: none;
 }
 
+/* Erledigtes: das Bild tritt zurück. */
+.tcard.board-card.done .tcard-cover {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
 /* Unteraufgaben liegen in einem eigenen Rahmen unter dem Namen ihres Elternteils –
-   so gehört eine Karte erkennbar zu ihm und nicht zur Karte davor. */
+   so gehört eine Karte erkennbar zu ihm und nicht zur Karte darüber. */
 .board-branch {
-  margin: 0;
+  margin: 0 0 8px;
   padding: 2px 3px 0;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: color-mix(in srgb, var(--muted) 7%, transparent);
 }
 
-/* Der Rahmen ist so breit wie seine Karten (höchstens die Spalte). */
-.board-top {
-  flex: 0 1 auto;
-  max-width: 100%;
-  margin: 0 0 6px;
+.board-top > .board-branch {
+  margin-top: 8px;
+}
+
+.board-cards > .board-top:first-child > .board-branch {
+  margin-top: 0;
 }
 
 .board-branch .board-branch {
   margin: 0 0 4px;
 }
 
-/* Die Überschrift füllt die Zeile, bestimmt aber nicht die Breite des Rahmens (Breite 0, mindestens 100 %) –
-   sonst wäre ein Rahmen mit einer Karte um den Namen breiter als nötig und belegte eine ganze Zeile. */
 .board-branch-head {
   display: block;
-  flex: 0 0 auto;
-  width: 0;
-  min-width: calc(100% - 8px);
   max-width: 100%;
   margin: 3px 0 0 8px;
   padding: 0;
@@ -158,20 +210,19 @@
 
 /* Beim Ziehen hält ein gestrichelter Platz in der Größe der gezogenen Karte (oder Gruppe)
    die Stelle frei, an der sie landet – die anderen Karten rücken (`Board.tsx`) weich zur Seite.
-   Die Größe setzt die Karte beim Start als `--board-drag-w` und `--board-drag-h`. */
+   Die Höhe setzt die Karte beim Start als `--board-drag-h`. */
 .board-ph {
   position: relative;
   flex: none;
   box-sizing: border-box;
-  width: var(--board-drag-w, 142px);
-  max-width: 100%;
-  height: var(--board-drag-h, 176px);
+  width: 100%;
+  height: var(--board-drag-h, 100px);
 }
 
 .board-ph::before {
   content: '';
   position: absolute;
-  inset: 7px;
+  inset: 5px 7px;
   border: 2px dashed var(--accent);
   border-radius: 11px;
   background: var(--accent-soft);
@@ -183,23 +234,14 @@
   display: none;
 }
 
-/* Auf dem Handy tragen die Karten kein Titelbild und füllen die Breite. */
+/* Auf dem Handy tragen die Karten kein Titelbild – es braucht dort zu viel Platz. */
 @media (max-width: 720px) {
-  .board .tcard-cover {
-    display: none;
-  }
-
-  .board .tcell.board-cell,
-  .board-top {
-    width: 100%;
-  }
-
-  .board .tcard.board-card {
+  .tcard.board-card:has(.tcard-cover) {
+    display: flex;
     min-height: 0;
   }
 
-  .board-ph {
-    width: 100%;
-    height: 80px;
+  .tcard.board-card .tcard-cover {
+    display: none;
   }
 }

@@ -25,11 +25,14 @@ import './board.css';
 /**
  * Das Board (Wunsch des Nutzers): die Arbeit der aktiven Milestones und der
  * bereiten Nebenquests als Kanban – Offen, Bereit, In Progress, Erledigt. Die
- * Karten sehen aus wie überall; Ziehen in eine Spalte setzt den Status, Ziehen
- * zwischen zwei Karten sortiert. Was gilt, steht in `@shared/board.ts`.
+ * Karten sind Kanban-Karten (Bild links, eine pro Zeile); Ziehen in eine Spalte setzt
+ * den Status, Ziehen zwischen zwei Karten sortiert. Was gilt, steht in `@shared/board.ts`.
  */
 
 const SIDE = 'side';
+
+/** Stärkste Neigung der gezogenen Karte in Grad (sonst 22) – die Karten sind hier breit und liegen dicht. */
+const BOARD_TILT = 7;
 
 /** Ein Schalter, den dieses Gerät sich merkt. */
 function useFlag(key: string): [boolean, () => void] {
@@ -193,7 +196,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
         const base = root.getBoundingClientRect();
         const px = e.clientX - base.left + root.scrollLeft;
         const py = e.clientY - base.top + root.scrollTop;
-        // Die nächste Karte: links von ihrer Mitte davor, rechts davon dahinter.
+        // Die nächste Karte: über ihrer Mitte davor, darunter dahinter.
         let best = 0;
         let bestD = Infinity;
         cells.forEach((c, i) => {
@@ -206,7 +209,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
         });
         const c = cells[best] as Cell;
         const below = py > Math.max(...cells.map((k) => k.y + k.h));
-        raw = below ? cells.length : best + (px > c.x + c.w / 2 ? 1 : 0);
+        raw = below ? cells.length : best + (py > c.y + c.h / 2 ? 1 : 0);
       }
     }
     // Es wird nur sortiert, nie neu zugeordnet: mitten in einer fremden Gruppe gibt es keinen Platz.
@@ -525,7 +528,7 @@ function BoardCard({ ws, task, menu, lifted }: { ws: Workspace; task: Task; menu
         {...dragSrc}
         onDragStart={(e) => {
           dragSrc.onDragStart(e);
-          startTilt(e);
+          startTilt(e, BOARD_TILT);
           const cell = e.currentTarget.closest<HTMLElement>('.tcell') ?? e.currentTarget;
           setDragSize(e.currentTarget, cell.offsetWidth, cell.offsetHeight);
         }}
