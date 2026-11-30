@@ -4,6 +4,7 @@ import {
   BOARD_COLUMNS,
   boardLayout,
   boardMove,
+  clusterByParent,
   columnOf,
   DONE_SHOWN,
   type BoardColumn,
@@ -14,8 +15,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { CardFace } from './Cards.js';
 import { startTilt } from './cardTilt.js';
-import { dragSource, useDrag, useDraggedTask, useDragging } from './dnd.js';
-import { LOCK_ICON } from './icons.js';
+import { dragSource, useDrag, useDragging } from './dnd.js';
 import { useMenu, type Menu } from './Menu.js';
 import { rowMenu } from './rowMenu.js';
 import './board.css';
@@ -29,22 +29,24 @@ import './board.css';
 
 const SIDE = 'side';
 
-/** Wie hoch das Titelbild auf den Karten liegt – nur eine Vorliebe dieses Geräts. */
-type Img = 'lg' | 'sm' | 'off';
-const IMG_SIZES: [Img, string][] = [
-  ['lg', 'groß'],
-  ['sm', 'klein'],
-  ['off', 'aus'],
-];
-const IMG_KEY = 'tasker.boardImg';
-
-function readImg(): Img {
-  try {
-    const v = localStorage.getItem(IMG_KEY);
-    return v === 'sm' || v === 'off' ? v : 'lg';
-  } catch {
-    return 'lg';
-  }
+/** Ein Schalter, den dieses Gerät sich merkt. */
+function useFlag(key: string): [boolean, () => void] {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = (): void => {
+    setOn(!on);
+    try {
+      localStorage.setItem(key, on ? '' : '1');
+    } catch {
+      // Privates Fenster – dann eben nur für diese Sitzung.
+    }
+  };
+  return [on, toggle];
 }
 
 const COLUMN: Record<BoardColumn, { title: string; hint: string }> = {
@@ -82,26 +84,22 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   const picked = only === SIDE ? [] : ms.filter((m) => m.id === only);
   const shownMs = only === SIDE ? [] : picked.length ? picked : ms;
   const shownSide = only && only !== SIDE && picked.length ? [] : side;
-  const layout = boardLayout(ws, shownMs, shownSide);
+  const [hideBlocked, toggleHide] = useFlag('tasker.boardHideBlocked');
+  // „Offen“ ist meistens leer und fehlt deshalb – per Schalter in der Leiste da.
+  // Sie erscheint nicht von selbst, sonst springt beim Ziehen alles.
+  const [showOpen, toggleOpen] = useFlag('tasker.boardShowOpen');
+  const full = boardLayout(ws, shownMs, shownSide);
+  // Blockierte lassen sich ausblenden (Wunsch des Nutzers). Sortiert wird dann nur, was zu sehen ist.
+  const isHidden = (t: Task): boolean => hideBlocked && columnOf(t) !== 'prog' && columnOf(t) !== 'done' && isBlocked(ws, t);
+  const hiddenCount = [...full.open, ...full.ready].filter(isHidden).length;
+  const layout = hideBlocked
+    ? { open: full.open.filter((t) => !isHidden(t)), ready: full.ready.filter((t) => !isHidden(t)), prog: full.prog, done: full.done }
+    : full;
   const doneTotal = layout.done.length;
-
-  const [img, setImg] = useState<Img>(readImg);
-  const pickImg = (v: Img): void => {
-    setImg(v);
-    try {
-      localStorage.setItem(IMG_KEY, v);
-    } catch {
-      // Privates Fenster – dann eben nur für diese Sitzung.
-    }
-  };
 
   const [over, setOver] = useState<{ col: BoardColumn; at: number } | null>(null);
   const drag = useDrag((s) => s.drag);
-  // „Offen“ ist meistens leer und fehlt dann. Beim Ziehen kommt sie dazu, damit man
-  // dort ablegen kann – erst nach dem Start des Ziehens (`useDraggedTask`), sonst
-  // bricht der Browser es ab, wenn sich die Seite ändert.
-  const dragging = useDraggedTask();
-  const columns = BOARD_COLUMNS.filter((c) => c !== 'open' || layout.open.length > 0 || !!dragging);
+  const columns = BOARD_COLUMNS.filter((c) => c !== 'open' || showOpen);
 
   const chips: { id: string | null; label: string }[] = [
     { id: null, label: 'Alle' },
@@ -156,16 +154,26 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
             ))}
           </div>
         )}
-        <label className="board-img">
-          Bilder
-          <span className="seg" role="group" aria-label="Größe der Titelbilder">
-            {IMG_SIZES.map(([v, label]) => (
-              <button key={v} className={img === v ? 'on' : ''} onClick={() => pickImg(v)}>
-                {label}
-              </button>
-            ))}
-          </span>
-        </label>
+        <div className="seg" role="group" aria-label="Spalte Offen">
+          <button
+            className={showOpen ? 'on' : ''}
+            aria-pressed={showOpen}
+            title="Die Spalte „Offen“ zeigen – Karten, die noch nicht fertig geplant sind"
+            onClick={toggleOpen}
+          >
+            Offen ({layout.open.length})
+          </button>
+        </div>
+        <div className="seg" role="group" aria-label="Blockierte">
+          <button
+            className={hideBlocked ? 'on' : ''}
+            aria-pressed={hideBlocked}
+            title="Karten ausblenden, die noch angekettet oder als Blockiert markiert sind"
+            onClick={toggleHide}
+          >
+            Blockierte ausblenden{hideBlocked && hiddenCount > 0 ? ` (${hiddenCount})` : ''}
+          </button>
+        </div>
       </div>
       {empty && (
         <p className="muted board-none">
@@ -174,7 +182,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
       )}
       <div className="board-cols" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(190px, 1fr))` }}>
         {columns.map((col) => {
-          const list = col === 'done' ? layout.done.slice(0, DONE_SHOWN) : layout[col];
+          const list = col === 'done' ? clusterByParent(ws, layout.done.slice(0, DONE_SHOWN)) : layout[col];
           const here = over?.col === col ? over.at : -1;
           return (
             <section
@@ -216,7 +224,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                       {sec.items.map(({ t, i }) => (
                         <div key={t.id} className="board-slot">
                           {here === i && col !== 'open' && col !== 'done' && <div className="board-gap" />}
-                          <BoardCard ws={ws} task={t} menu={menu} img={img} />
+                          <BoardCard ws={ws} task={t} menu={menu} />
                         </div>
                       ))}
                     </>,
@@ -268,7 +276,7 @@ function branch(path: Task[], children: React.ReactNode, key: string): React.Rea
   );
 }
 
-function BoardCard({ ws, task, menu, img }: { ws: Workspace; task: Task; menu: Menu; img: Img }) {
+function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }) {
   const selected = useStore((s) => s.selected);
   const multi = useStore((s) => s.multi);
   const dragging = useDragging(task.id);
@@ -287,7 +295,6 @@ function BoardCard({ ws, task, menu, img }: { ws: Workspace; task: Task; menu: M
         className={[
           'tcard',
           'board-card',
-          img === 'sm' ? 'bc-sm' : img === 'off' ? 'bc-off' : '',
           selected === task.id ? 'sel' : '',
           multi.has(task.id) ? 'multi' : '',
           col === 'done' ? 'done' : '',
@@ -296,6 +303,8 @@ function BoardCard({ ws, task, menu, img }: { ws: Workspace; task: Task; menu: M
           .filter(Boolean)
           .join(' ')}
         data-tcard={task.id}
+        // Gesperrte sind schon ausgegraut – das Schloss erübrigt sich, der Grund steht im Hinweis.
+        title={locked ? lockTitle(ws, task) : undefined}
         onClick={(e) => {
           const s = useStore.getState();
           if (e.ctrlKey || e.metaKey) return s.toggleMulti(task.id);
@@ -315,12 +324,6 @@ function BoardCard({ ws, task, menu, img }: { ws: Workspace; task: Task; menu: M
         }}
       >
         <CardFace ws={ws} task={task} />
-        {locked && (
-          <span className="tchain" title={lockTitle(ws, task)}>
-            {LOCK_ICON}
-            {blockers(ws, task).length > 1 ? ` ${blockers(ws, task).length}` : ''}
-          </span>
-        )}
       </div>
     </div>
   );

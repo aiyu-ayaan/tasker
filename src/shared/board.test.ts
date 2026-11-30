@@ -38,6 +38,21 @@ describe('Board', () => {
     assert.ok(![...l.open, ...l.ready].some((t) => t.id === 'stapel' || t.id === 'idee'));
   });
 
+  it('Karten eines Elternteils rücken zusammen, die Gruppe steht bei ihrer ersten Karte', () => {
+    const ws = new Builder()
+      .project('p')
+      .milestone('m', 'p', { status: 'progress' })
+      .task('s1', 'p', { milestoneId: 'm', status: 'ready' })
+      .task('s2', 'p', { milestoneId: 'm', status: 'ready' })
+      .task('a1', 'p', { milestoneId: 'm', parentId: 's1', status: 'ready', playOrder: 1 })
+      .task('b1', 'p', { milestoneId: 'm', parentId: 's2', status: 'ready', playOrder: 2 })
+      .task('a2', 'p', { milestoneId: 'm', parentId: 's1', status: 'ready', playOrder: 3 })
+      .task('x', 'p', { milestoneId: 'm', status: 'ready', playOrder: 4 })
+      .build();
+    const l = boardLayout(ws, [ws.milestone('m')!], []);
+    assert.deepEqual(ids(l.ready), ['a1', 'a2', 'b1', 'x']);
+  });
+
   it('In Progress legt obenauf und zählt die Reihe durch, mit dem Status gleich dabei', () => {
     const ws = setup();
     const l = boardLayout(ws, [ws.milestone('m')!], []);

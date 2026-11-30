@@ -106,7 +106,7 @@
    Titel und Fuß. Ohne Bild bleibt es eine Spalte. */
 .tcard.board-card:has(.tcard-cover) {
   display: grid;
-  grid-template-columns: var(--board-cover, 92px) minmax(0, 1fr);
+  grid-template-columns: 92px minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   min-height: 92px;
 }
@@ -156,31 +156,15 @@
   margin-top: 0;
 }
 
-.tcard.board-card.bc-sm {
-  --board-cover: 52px;
-}
-
-.tcard.board-card.bc-off .tcard-cover {
+/* Gesperrte sind schon ausgegraut – das Schloss im Fuß erübrigt sich (der Grund steht im Hinweis). */
+.tcard.board-card .tcard-badges .lock {
   display: none;
-}
-
-.tcard.board-card.bc-off:has(.tcard-cover) {
-  display: flex;
 }
 
 /* Erledigtes und Gesperrtes: das Bild tritt zurück. */
 .tcard.board-card.done .tcard-cover {
   filter: grayscale(1);
   opacity: 0.45;
-}
-
-.board-img {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: 500 12px/1.4 var(--body);
-  color: var(--muted);
 }
 
 

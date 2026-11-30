@@ -62,10 +62,29 @@ export function boardLayout(ws: Workspace, ms: Milestone[], side: Task[]): Board
 
   out.ready.sort((a, b) => readyKey(a) - readyKey(b));
   out.prog.sort((a, b) => a.playOrder - b.playOrder);
+  // Karten eines Elternteils liegen zusammen: so steht seine Überschrift nur einmal da.
+  out.open = clusterByParent(ws, out.open);
+  out.ready = clusterByParent(ws, out.ready);
+  out.prog = clusterByParent(ws, out.prog);
   // Ohne Zeitpunkt ist es gerade eben erledigt worden – das gehört obenauf.
   const at = (t: Task): string => t.doneAt ?? '￿';
   out.done.sort((a, b) => at(b).localeCompare(at(a)));
   return out;
+}
+
+/**
+ * Rückt Karten mit denselben Eltern-Tasks zusammen. Die Gruppen stehen dort, wo
+ * ihre erste Karte stand, und innerhalb einer Gruppe bleibt die Reihenfolge.
+ */
+export function clusterByParent(ws: Workspace, tasks: Task[]): Task[] {
+  const groups = new Map<string, Task[]>();
+  for (const t of tasks) {
+    const key = ws.ancestors(t).map((a) => a.id).join('/');
+    const list = groups.get(key);
+    if (list) list.push(t);
+    else groups.set(key, [t]);
+  }
+  return [...groups.values()].flat();
 }
 
 /** Warum eine Karte nicht in diese Spalte darf – `null` heißt: sie darf. */
