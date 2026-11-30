@@ -28,6 +28,7 @@ import { fillPreviews } from './ui/previews.js';
 
 export const VIEWS = [
   'tisch',
+  'board',
   'plan',
   'backlog',
   'docs',
@@ -57,6 +58,7 @@ export const isLayoutView = (v: View): v is LayoutView => (LAYOUT_VIEWS as reado
 
 export const VIEW_LABEL: Record<View, string> = {
   tisch: 'Tisch',
+  board: 'Board',
   plan: 'Plan',
   backlog: 'Backlog',
   docs: 'Doku',
@@ -71,10 +73,11 @@ export const VIEW_LABEL: Record<View, string> = {
  * Die Reiter im Kopf. Der Papierkorb hängt wie im Prototyp unten in der Seitenleiste.
  * „Bilder“ gibt es im Prototyp nicht – auf Wunsch dazugekommen: die Galerie ist ein Bestand wie das Archiv, kein Teil der Liste.
  * „Tisch“ (Wunsch des Nutzers) steht als erster: der aktive Milestone als Kartenspiel.
+ * „Board“ (Wunsch des Nutzers) steht gleich dahinter: dieselbe Arbeit als Kanban.
  * „Releases“ steht vor dem Plan – im Plan steht, was einem Release angehört –, die Doku hinter
  * dem Zeitplan (Wunsch des Nutzers).
  */
-export const TABS: View[] = ['tisch', 'releases', 'plan', 'backlog', 'timeline', 'docs', 'bilder', 'archive'];
+export const TABS: View[] = ['tisch', 'board', 'releases', 'plan', 'backlog', 'timeline', 'docs', 'bilder', 'archive'];
 
 export type Dialog = 'none' | 'categories' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
 

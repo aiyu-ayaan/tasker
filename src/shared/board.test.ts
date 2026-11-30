@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { boardLayout, boardMove, columnOf } from './board.js';
+import { Builder } from './testing.js';
+import { sidequestRoots } from './tisch.js';
+
+const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
+
+function setup() {
+  return new Builder()
+    .project('p')
+    .milestone('m', 'p', { status: 'progress' })
+    .group('sq', 'p', 'Nebenquests', 'sidequest')
+    .task('stapel', 'p', { milestoneId: 'm', status: 'ready' })
+    .task('k1', 'p', { milestoneId: 'm', parentId: 'stapel', status: 'done', doneAt: '2026-01-02T10:00:00Z' })
+    .task('k2', 'p', { milestoneId: 'm', parentId: 'stapel', status: 'ready', playOrder: 2 })
+    .task('k3', 'p', { milestoneId: 'm', parentId: 'stapel', status: 'ready', playOrder: 1 })
+    .task('k4', 'p', { milestoneId: 'm', parentId: 'stapel', status: 'ready' })
+    .task('a', 'p', { milestoneId: 'm', status: 'open' })
+    .task('b', 'p', { milestoneId: 'm', status: 'blocked' })
+    .task('c', 'p', { milestoneId: 'm', status: 'progress', playOrder: 3 })
+    .task('d', 'p', { milestoneId: 'm', status: 'progress', playOrder: 1 })
+    .task('bug', 'p', { groupId: 'sq', status: 'ready' })
+    .task('idee', 'p', { groupId: 'sq', status: 'open' })
+    .build();
+}
+
+describe('Board', () => {
+  it('zeigt Aufgaben ohne Unteraufgaben, nach Status in Spalten', () => {
+    const ws = setup();
+    const l = boardLayout(ws, [ws.milestone('m')!], sidequestRoots(ws, 'p'));
+    assert.deepEqual(ids(l.open), ['a', 'b']);
+    // Bereit: erst mit Platz in dessen Reihenfolge, dann die ohne – Nebenquests hinten.
+    assert.deepEqual(ids(l.ready), ['k3', 'k2', 'k4', 'bug']);
+    assert.deepEqual(ids(l.prog), ['d', 'c']);
+    assert.deepEqual(ids(l.done), ['k1']);
+    // Der Stapel selbst ist keine Karte, eine offene Nebenquest bleibt im Backlog.
+    assert.ok(![...l.open, ...l.ready].some((t) => t.id === 'stapel' || t.id === 'idee'));
+  });
+
+  it('In Progress legt obenauf und zählt die Reihe durch, mit dem Status gleich dabei', () => {
+    const ws = setup();
+    const l = boardLayout(ws, [ws.milestone('m')!], []);
+    const r = boardMove(ws, l, [ws.task('k4')!], 'prog', null);
+    assert.ok(typeof r === 'object' && 'steps' in r);
+    const steps = (r as { steps: { id: string; changes: Record<string, unknown> }[] }).steps;
+    assert.deepEqual(steps[0], { op: 'patch', kind: 'task', id: 'k4', version: ws.task('k4')!.version, changes: { status: 'progress', playOrder: 1 } });
+    assert.deepEqual(steps.map((s) => [s.id, s.changes.playOrder]), [['k4', 1], ['d', 2]]); // „c“ liegt mit Platz 3 schon richtig
+  });
+
+  it('Bereit sortiert um, ohne den Status zu ändern', () => {
+    const ws = setup();
+    const l = boardLayout(ws, [ws.milestone('m')!], []);
+    const r = boardMove(ws, l, [ws.task('k4')!], 'ready', 0);
+    const steps = (r as { steps: { id: string; changes: Record<string, unknown> }[] }).steps;
+    assert.deepEqual(steps.map((s) => s.id), ['k4', 'k3', 'k2']);
+    assert.ok(steps.every((s) => !('status' in s.changes)));
+    assert.equal(boardMove(ws, l, [ws.task('k3')!], 'ready', 0), 'same');
+  });
+
+  it('eine angekettete Karte darf nicht ins Spiel, und Erledigt wartet auf die Unteraufgaben', () => {
+    const ws = new Builder()
+      .project('p')
+      .milestone('m', 'p', { status: 'progress' })
+      .task('x', 'p', { milestoneId: 'm', status: 'ready' })
+      .task('y', 'p', { milestoneId: 'm', status: 'ready', deps: ['x'] })
+      .task('z', 'p', { milestoneId: 'm', status: 'ready' })
+      .task('z1', 'p', { milestoneId: 'm', parentId: 'z', status: 'open' })
+      .build();
+    const l = boardLayout(ws, [ws.milestone('m')!], []);
+    assert.deepEqual(boardMove(ws, l, [ws.task('y')!], 'prog', null), { refusal: 'Die Karte ist noch angekettet' });
+    const r = boardMove(ws, l, [ws.task('z')!], 'done', null);
+    assert.ok(typeof r === 'object' && 'refusal' in r);
+    assert.equal(columnOf(ws.task('x')!), 'ready');
+  });
+
+  it('Offen und Erledigt setzen nur den Status', () => {
+    const ws = setup();
+    const l = boardLayout(ws, [ws.milestone('m')!], []);
+    const r = boardMove(ws, l, [ws.task('d')!], 'open', null);
+    assert.deepEqual((r as { steps: unknown[] }).steps, [
+      { op: 'patch', kind: 'task', id: 'd', version: ws.task('d')!.version, changes: { status: 'open' } },
+    ]);
+    // Blockiert liegt schon in „Offen“ – nichts zu tun.
+    assert.equal(boardMove(ws, l, [ws.task('b')!], 'open', null), 'same');
+  });
+});

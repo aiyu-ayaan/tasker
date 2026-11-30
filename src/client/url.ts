@@ -56,7 +56,7 @@ const parse = (): Place | null => {
  * die Ansicht muss also in der Adresse stehen und darf beim Laden nicht durch
  * den Ort der Auswahl ersetzt werden.
  */
-const PLACES: View[] = ['archive', 'trash', 'bilder', 'tisch', 'releases'];
+const PLACES: View[] = ['archive', 'trash', 'bilder', 'tisch', 'board', 'releases'];
 
 /** Braucht die Adresse die Ansicht, oder ergibt sie sich aus der Auswahl? */
 const needsView = (s: S): boolean => {

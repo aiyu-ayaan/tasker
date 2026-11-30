@@ -68,7 +68,7 @@ export function sidequestRoots(ws: Workspace, projectId: string): Task[] {
  * nicht veröffentlicht ist – sonst wüchse er mit jeder Nebenquest, bis sie
  * archiviert ist. Ungestempelt (von vor den Nebenquests) liegt sie nicht dort.
  */
-function inCurrentRelease(ws: Workspace, t: Task): boolean {
+export function inCurrentRelease(ws: Workspace, t: Task): boolean {
   if (!t.releasedIn) return false;
   const stages = ws.releaseStages(t.releasedIn);
   return !(stages.length && stages.every((x) => x.doneAt));

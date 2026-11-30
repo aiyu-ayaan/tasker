@@ -1,0 +1,120 @@
+import type { Step } from './api.js';
+import { isArchived, isDone, type Milestone, type Status, type Task } from './model.js';
+import { doneRefusal, inCurrentRelease, playRefusal } from './tisch.js';
+import type { Workspace } from './workspace.js';
+
+/**
+ * Das Board (Wunsch des Nutzers): dieselbe Arbeit wie auf dem Tisch, als Kanban
+ * mit den Status-Schritten als Spalten. Gezeigt werden die Aufgaben, an denen
+ * wirklich gearbeitet wird – also die ohne Unteraufgaben – aus den aktiven
+ * Milestones und den bereiten Nebenquests.
+ *
+ * - **Offen:** Offen, Unklar und Blockiert.
+ * - **Bereit:** die Reihenfolge ist die Planung, oben kommt zuerst.
+ * - **In Progress:** neu Gestartetes oben (`playOrder`, wie im Spiel auf dem Tisch).
+ * - **Erledigt:** zuletzt Erledigtes oben.
+ *
+ * Die Reihenfolge in „Bereit“ und „In Progress“ steht in `playOrder` – sie
+ * ändert keinen Status, das Feld wird von beiden Spalten getrennt gezählt.
+ */
+
+export type BoardColumn = 'open' | 'ready' | 'prog' | 'done';
+
+export const BOARD_COLUMNS: BoardColumn[] = ['open', 'ready', 'prog', 'done'];
+
+/** Der Status, den das Ablegen in einer Spalte setzt. */
+export const COLUMN_STATUS: Record<BoardColumn, Status> = {
+  open: 'open',
+  ready: 'ready',
+  prog: 'progress',
+  done: 'done',
+};
+
+export const columnOf = (t: Task): BoardColumn =>
+  t.status === 'done' ? 'done' : t.status === 'progress' ? 'prog' : t.status === 'ready' ? 'ready' : 'open';
+
+export type BoardLayout = Record<BoardColumn, Task[]>;
+
+/** So viele erledigte Karten liegen in der letzten Spalte, der Rest steht im Zähler. */
+export const DONE_SHOWN = 8;
+
+/** Ohne Reihenfolge (0) kommt in „Bereit“ nach allem, was einen Platz hat. */
+const readyKey = (t: Task): number => (t.playOrder > 0 ? t.playOrder : Number.MAX_SAFE_INTEGER);
+
+export function boardLayout(ws: Workspace, ms: Milestone[], side: Task[]): BoardLayout {
+  const out: BoardLayout = { open: [], ready: [], prog: [], done: [] };
+  const seen = new Set<string>();
+  const take = (root: Task, own: boolean): void => {
+    if (ws.isDoc(root)) return;
+    for (const t of [root, ...ws.desc(root)]) {
+      if (seen.has(t.id) || ws.kids(t.id).length || ws.isDoc(t) || isArchived(t)) continue;
+      // Nebenquests: nur bereit, in Arbeit oder im laufenden Release erledigt – der Rest bleibt im Backlog.
+      if (!own) {
+        const fine = t.status === 'ready' || t.status === 'progress' || (isDone(t) && inCurrentRelease(ws, t));
+        if (!fine) continue;
+      }
+      seen.add(t.id);
+      out[columnOf(t)].push(t);
+    }
+  };
+  for (const root of ms.flatMap((m) => ws.msRoots(m))) take(root, true);
+  for (const root of side) take(root, false);
+
+  out.ready.sort((a, b) => readyKey(a) - readyKey(b));
+  out.prog.sort((a, b) => a.playOrder - b.playOrder);
+  // Ohne Zeitpunkt ist es gerade eben erledigt worden – das gehört obenauf.
+  const at = (t: Task): string => t.doneAt ?? '￿';
+  out.done.sort((a, b) => at(b).localeCompare(at(a)));
+  return out;
+}
+
+/** Warum eine Karte nicht in diese Spalte darf – `null` heißt: sie darf. */
+export function boardRefusal(ws: Workspace, t: Task, to: BoardColumn): string | null {
+  if (to === 'prog') return columnOf(t) === 'prog' ? null : playRefusal(ws, t);
+  if (to === 'done') return columnOf(t) === 'done' ? null : doneRefusal(ws, t);
+  return null;
+}
+
+/**
+ * Was das Ablegen in einer Spalte tut. `at` ist der Platz zwischen den
+ * Karten der Spalte, `null` heißt: einfach in die Spalte – dann legt „In
+ * Progress“ und „Erledigt“ obenauf, „Bereit“ hängt hinten an.
+ *
+ * `same`: nichts ändert sich. `refusal`: die Karte darf nicht dorthin.
+ */
+export type BoardMove = { steps: Step[] } | { refusal: string } | 'same';
+
+export function boardMove(ws: Workspace, layout: BoardLayout, tasks: Task[], to: BoardColumn, at: number | null): BoardMove {
+  const refusal = tasks.map((t) => boardRefusal(ws, t, to)).find(Boolean);
+  if (refusal) return { refusal };
+  const status = COLUMN_STATUS[to];
+  const patch = (t: Task, changes: Record<string, unknown>): Step => ({
+    op: 'patch',
+    kind: 'task',
+    id: t.id,
+    version: t.version,
+    changes,
+  });
+
+  // Offen und Erledigt haben keine eigene Reihenfolge: nur der Status wechselt.
+  if (to === 'open' || to === 'done') {
+    const steps = tasks.filter((t) => t.status !== status && !(to === 'open' && columnOf(t) === 'open')).map((t) => patch(t, { status }));
+    return steps.length ? { steps } : 'same';
+  }
+
+  // Bereit und In Progress zählen ihre Reihe durch; wer neu hineinkommt, bekommt den Status gleich mit.
+  const dragged = new Set(tasks.map((t) => t.id));
+  const row = layout[to].filter((t) => !dragged.has(t.id));
+  const index = at === null ? (to === 'prog' ? 0 : row.length) : Math.min(Math.max(at, 0), row.length);
+  row.splice(index, 0, ...tasks);
+  const before = layout[to];
+  if (row.length === before.length && row.every((t, i) => t.id === before[i]?.id) && tasks.every((t) => columnOf(t) === to)) {
+    return 'same';
+  }
+  const steps = row.flatMap((t, i) => {
+    const enters = columnOf(t) !== to;
+    if (!enters && t.playOrder === i + 1) return [];
+    return [patch(t, { ...(enters ? { status } : {}), playOrder: i + 1 })];
+  });
+  return steps.length ? { steps } : 'same';
+}

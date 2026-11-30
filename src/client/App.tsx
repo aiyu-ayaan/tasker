@@ -23,6 +23,7 @@ import { Releases } from './ui/Releases.js';
 import { ArchiveBar, ArchiveView, TrashBar, TrashView } from './ui/archive.js';
 import { useGlobalKeys } from './ui/keys.js';
 import { Outline } from './ui/views.js';
+import { Board } from './ui/Board.js';
 import { Tisch } from './ui/Tisch.js';
 import { HideDoneSwitch } from './ui/hideDone.js';
 import { SearchButton, SearchPalette } from './ui/Search.js';
@@ -319,6 +320,7 @@ function Shell({
           <FilterBar ws={ws} />
 
           {view === 'tisch' && <Tisch ws={ws} />}
+          {view === 'board' && <Board ws={ws} />}
           {(view === 'plan' || view === 'backlog' || view === 'docs') && (
             <Outline ws={ws} view={view} />
           )}
@@ -473,7 +475,7 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
   if (view === 'archive') return <ArchiveBar />;
   if (view === 'trash') return <TrashBar ws={ws} />;
   // Der Tisch zeigt immer den ganzen aktiven Milestone – Filter gelten dort nicht.
-  if (view === 'tisch') return null;
+  if (view === 'tisch' || view === 'board') return null;
   // Die Releases bringen ihre eigene Leiste mit.
   if (view === 'releases') return null;
 

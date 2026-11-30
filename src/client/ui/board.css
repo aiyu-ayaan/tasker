@@ -1,0 +1,123 @@
+/* Das Board: Spalten wie die Status-Schritte, die Karten sehen aus wie überall. */
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 16px;
+}
+
+.board-empty {
+  align-items: center;
+  padding: 60px 20px;
+  text-align: center;
+}
+
+.board-empty-title {
+  font: 600 18px/1.3 var(--display);
+  margin: 0;
+}
+
+.board-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.board-chip {
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--muted);
+  font: 500 13px/1.5 var(--body);
+  cursor: pointer;
+}
+
+.board-chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.board-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(190px, 1fr));
+  gap: 10px;
+  align-items: start;
+  overflow-x: auto;
+}
+
+.board-col {
+  min-height: 320px;
+  border-radius: 12px;
+  padding: 8px 8px 12px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  transition:
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.board-col-prog {
+  background: color-mix(in srgb, var(--info) 8%, var(--sunk));
+  border-color: color-mix(in srgb, var(--info) 30%, var(--line));
+}
+
+.board-col.live {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.board-col.over {
+  box-shadow: 0 0 0 3px var(--accent);
+  background: var(--accent-soft);
+}
+
+.board-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 2px 6px;
+  font: 600 12px/1.4 var(--body);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.board-n {
+  font-weight: 500;
+  color: var(--faint);
+}
+
+.board-hint {
+  margin: 0 0 8px 6px;
+  font: 400 12px/1.4 var(--body);
+  color: var(--faint);
+}
+
+.board-cards {
+  display: flex;
+  flex-direction: column;
+}
+
+.board-none {
+  margin: 14px 8px;
+  font-size: 13px;
+}
+
+/* Die Zelle füllt die Spalte; die Karte ist dafür etwas flacher als im Raster. */
+.tcell.board-cell {
+  width: 100%;
+}
+
+.board-cell > .tcard {
+  min-height: 128px;
+}
+
+/* Hier landet die Karte beim Sortieren. */
+.board-gap {
+  height: 4px;
+  margin: 2px 7px;
+  border-radius: 2px;
+  background: var(--accent);
+}
