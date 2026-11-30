@@ -102,12 +102,39 @@
   overflow: hidden;
 }
 
+/* Zwei Spalten: links das Titelbild über die ganze Höhe, rechts Herkunft,
+   Titel und Fuß. Ohne Bild bleibt es eine Spalte. */
+.board-cell .tcard:has(.tcard-cover) {
+  display: grid;
+  grid-template-columns: var(--board-cover, 92px) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  min-height: 92px;
+}
+
+.board-cell .tcard:has(.tcard-cover) > :not(.tcard-cover) {
+  grid-column: 2;
+}
+
+.board-cell .tcard-crumb {
+  grid-row: 1;
+}
+
+.board-cell .tcard-head {
+  grid-row: 2;
+}
+
+.board-cell .tcard-foot {
+  grid-row: 3;
+  border-radius: 0 0 10px 0;
+}
+
 .board-cell .tcard-cover {
   position: relative;
   inset: auto;
-  flex: none;
-  height: var(--board-cover, 72px);
+  grid-column: 1;
+  grid-row: 1 / -1;
   border-radius: 0;
+  border-right: 1px solid var(--line);
 }
 
 .board-cell .tcard-cover::after {
@@ -130,11 +157,15 @@
 }
 
 .board-img-sm {
-  --board-cover: 30px;
+  --board-cover: 52px;
 }
 
 .board-img-off .tcard-cover {
   display: none;
+}
+
+.board-img-off .board-cell .tcard:has(.tcard-cover) {
+  display: flex;
 }
 
 /* Erledigtes und Gesperrtes: das Bild tritt zurück. */
