@@ -54,6 +54,9 @@ function useFlag(key: string): [boolean, () => void] {
   return [on, toggle];
 }
 
+/** Wohin „weiter“ schickt. */
+const NEXT: Partial<Record<BoardColumn, BoardColumn>> = { open: 'ready', ready: 'prog', prog: 'done' };
+
 const COLUMN: Record<BoardColumn, { title: string; hint: string }> = {
   open: { title: 'Offen', hint: 'noch nicht fertig geplant' },
   ready: { title: 'Bereit', hint: 'oben kommt zuerst' },
@@ -120,7 +123,11 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   // Die gezogenen Karten treten erst einen Augenblick nach dem Start zur Seite –
   // ändert sich die Seite noch im `dragstart`, bricht der Browser das Ziehen ab.
   const lifted = useDraggedTask();
-  const gone = new Set(lifted?.ids ?? []);
+  // Nach dem Loslassen bleibt die Karte, wo sie hingelegt wurde, bis der neue Stand da ist – sonst
+  // spränge sie erst an ihre alte Stelle zurück und tauschte dann den Platz.
+  const [settle, setSettle] = useState<{ col: BoardColumn; at: number; ids: string[] } | null>(null);
+  useLayoutEffect(() => setSettle(null), [ws]);
+  const gone = new Set([...(lifted?.ids ?? []), ...(settle?.ids ?? [])]);
   const columns = BOARD_COLUMNS.filter((c) => c !== 'open' || showOpen);
 
   // Karten, die ihren Platz wechseln – beim Ziehen, nach dem Ablegen, beim Filtern –, gleiten
@@ -224,16 +231,34 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
     e.preventDefault();
     e.stopPropagation();
     const at = col === 'open' || col === 'done' ? null : place(col, e);
+    setSettle({ col, at: at ?? -1, ids: d.ids });
     useDrag.setState({ drag: null, over: null });
-    const tasks = d.ids.map((id) => store.ws?.task(id)).filter((t): t is Task => !!t);
+    try {
+      await perform(col, d.ids, at);
+    } finally {
+      // Kam kein neuer Stand (nichts geändert, abgelehnt, Fehler), liegt die Karte wieder, wo sie war.
+      setSettle(null);
+    }
+  };
+
+  /** Schickt Karten in eine Spalte – per Ziehen oder mit dem Pfeil an einer Gruppe. */
+  const perform = async (col: BoardColumn, ids: string[], at: number | null): Promise<void> => {
+    const store = useStore.getState();
+    if (!store.ws) return;
+    const tasks = ids.map((id) => store.ws?.task(id)).filter((t): t is Task => !!t);
     if (!tasks.length) return;
     const r = boardMove(store.ws, layout, tasks, col, at);
     if (r === 'same') return;
     if ('refusal' in r) return store.say(r.refusal);
     const name = `„${tasks[0]?.title || 'Ohne Titel'}“`;
+    const left = r.left;
     await store.runSteps(
       r.steps,
-      col === 'done' ? (n) => (n === 1 ? `${name} erledigt` : `${n} Tasks erledigt`) : null,
+      left
+        ? () => `${tasks.length - left.n} verschoben, ${left.n} ${left.n === 1 ? 'bleibt' : 'bleiben'} liegen: ${left.why}`
+        : col === 'done'
+          ? (n) => (n === 1 ? `${name} erledigt` : `${n} Tasks erledigt`)
+          : null,
     );
   };
 
@@ -285,7 +310,11 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
       <div className="board-cols" ref={colsRef} style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(200px, 1fr))` }}>
         {columns.map((col) => {
           const list = col === 'done' ? clusterByParent(ws, layout.done.slice(0, DONE_SHOWN)) : layout[col];
-          const here = over?.col === col ? over.at : -1;
+          const settling = settle?.col === col && settle.at >= 0 ? settle : null;
+          const here = over?.col === col ? over.at : (settling?.at ?? -1);
+          // Beim Ablegen steht die Karte selbst im Platzhalter – sie ist gleich schon da.
+          const dropped = settling && settling.ids.length === 1 ? ws.task(settling.ids[0] as string) : null;
+          const slot = dropped ? <BoardCard ws={ws} task={dropped} menu={menu} lifted={false} ghost /> : <Slot />;
           // Die Lücke öffnet sich nur in Spalten mit Reihenfolge. Gezählt wird ohne die gezogenen Karten – so wie beim Ablegen.
           const gapOn = here >= 0 && col !== 'open' && col !== 'done';
           const rank = new Map<string, number>();
@@ -341,51 +370,66 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                             <Fragment key={sec.key}>
                               {sec.items.map(({ t }) => (
                                 <Fragment key={t.id}>
-                                  {gapOn && !gone.has(t.id) && rank.get(t.id) === here && <Slot />}
+                                  {gapOn && !gone.has(t.id) && rank.get(t.id) === here && slot}
                                   <BoardCard ws={ws} task={t} menu={menu} lifted={gone.has(t.id)} />
                                 </Fragment>
                               ))}
-                              {endInside && sec === lastLive && <Slot />}
+                              {endInside && sec === lastLive && slot}
                             </Fragment>
                           );
                         }
                         return (
                           <Fragment key={sec.key}>
                             {/* Vor einer ganzen Gruppe liegt der Platzhalter vor ihrem Rahmen. */}
-                            {gapOn && !loose && first && rank.get(first) === here && <Slot />}
+                            {gapOn && !loose && first && rank.get(first) === here && slot}
                             <div className={`board-top ${live.length ? '' : 'lifted'}`}>
                               {branch(
                                 sec.path,
                                 <>
                                   {sec.path.length > 0 && (
-                                    <button
-                                      className="board-branch-head"
-                                      title="Ziehen verschiebt alle Karten dieses Elternteils – ein Klick öffnet ihn"
-                                      onClick={() => useStore.getState().select((sec.path.at(-1) as Task).id)}
-                                      {...dragTasks(ids)}
-                                      onDragStart={(e) => {
-                                        dragTasks(ids).onDragStart(e);
-                                        const frame = e.currentTarget.closest<HTMLElement>('.board-top');
-                                        if (frame) {
-                                          setDragSize(e.currentTarget, '100%', frame.offsetHeight);
-                                          e.dataTransfer.setDragImage(frame, 14, 14);
-                                        }
-                                      }}
-                                    >
-                                      {sideIds.has((sec.path[0] as Task).id) ? '★ ' : ''}
-                                      {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
-                                    </button>
+                                    <div className="board-branch-bar">
+                                      <button
+                                        className="board-branch-head"
+                                        title="Ziehen verschiebt alle Karten dieses Elternteils – ein Klick öffnet ihn"
+                                        onClick={() => useStore.getState().select((sec.path.at(-1) as Task).id)}
+                                        {...dragTasks(ids)}
+                                        onDragStart={(e) => {
+                                          dragTasks(ids).onDragStart(e);
+                                          const frame = e.currentTarget.closest<HTMLElement>('.board-top');
+                                          if (frame) {
+                                            setDragSize(e.currentTarget, '100%', frame.offsetHeight);
+                                            e.dataTransfer.setDragImage(frame, 14, 14);
+                                          }
+                                        }}
+                                      >
+                                        <span className="board-grip" aria-hidden>
+                                          ⠿
+                                        </span>
+                                        {sideIds.has((sec.path[0] as Task).id) ? '★ ' : ''}
+                                        {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
+                                      </button>
+                                      {NEXT[col] && (
+                                        <button
+                                          className="board-branch-next"
+                                          title={`Alle Karten dieser Gruppe nach „${COLUMN[NEXT[col] as BoardColumn].title}“ schieben`}
+                                          aria-label={`Gruppe nach ${COLUMN[NEXT[col] as BoardColumn].title} schieben`}
+                                          onClick={() => void perform(NEXT[col] as BoardColumn, ids, null)}
+                                        >
+                                          →
+                                        </button>
+                                      )}
+                                    </div>
                                   )}
                                   {sec.items.map(({ t }) => (
                                     <Fragment key={t.id}>
                                       {gapOn &&
                                         !gone.has(t.id) &&
                                         rank.get(t.id) === here &&
-                                        (loose || t.id !== first) && <Slot />}
+                                        (loose || t.id !== first) && slot}
                                       <BoardCard ws={ws} task={t} menu={menu} lifted={gone.has(t.id)} />
                                     </Fragment>
                                   ))}
-                                  {endInside && sec === lastLive && <Slot />}
+                                  {endInside && sec === lastLive && slot}
                                 </>,
                                 sec.key,
                               )}
@@ -393,7 +437,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                           </Fragment>
                         );
                       })}
-                      {atEnd && !endInside && <Slot />}
+                      {atEnd && !endInside && slot}
                     </>
                   );
                 })()}
@@ -484,7 +528,20 @@ function setDragSize(from: HTMLElement, w: number | string, h: number): void {
   root?.style.setProperty('--board-drag-h', `${Math.round(h)}px`);
 }
 
-function BoardCard({ ws, task, menu, lifted }: { ws: Workspace; task: Task; menu: Menu; lifted: boolean }) {
+function BoardCard({
+  ws,
+  task,
+  menu,
+  lifted,
+  ghost = false,
+}: {
+  ws: Workspace;
+  task: Task;
+  menu: Menu;
+  lifted: boolean;
+  /** Die Karte im Platzhalter nach dem Ablegen – nur zu sehen, nicht zu greifen. */
+  ghost?: boolean;
+}) {
   const selected = useStore((s) => s.selected);
   const multi = useStore((s) => s.multi);
   const dragging = useDragging(task.id);
@@ -495,7 +552,7 @@ function BoardCard({ ws, task, menu, lifted }: { ws: Workspace; task: Task; menu
   return (
     <div
       className={`tcell board-cell ${locked ? 'is-locked' : ''} ${col === 'done' ? 'is-done' : ''} ${lifted ? 'lifted' : ''}`}
-      data-bcell={task.id}
+      data-bcell={ghost ? undefined : task.id}
     >
       <div
         // Die Klasse hängt an der Karte selbst: die Kopie, die beim Ziehen mitwandert,
@@ -525,7 +582,7 @@ function BoardCard({ ws, task, menu, lifted }: { ws: Workspace; task: Task; menu
           useStore.getState().clearMulti();
           menu.openAtPoint(e.clientX, e.clientY, rowMenu(ws, { type: 'task', id: task.id, task, depth: 0 }));
         }}
-        {...dragSrc}
+        {...(ghost ? {} : dragSrc)}
         onDragStart={(e) => {
           dragSrc.onDragStart(e);
           startTilt(e, BOARD_TILT);

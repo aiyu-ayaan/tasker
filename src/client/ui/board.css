@@ -192,10 +192,42 @@
   margin: 0 0 4px;
 }
 
+/* Die Kopfzeile der Gruppe: Griff und Name zum Ziehen, rechts der Pfeil „weiter“. */
+.board-branch-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 4px 0 8px;
+}
+
+.board-grip {
+  margin-right: 4px;
+  color: var(--faint);
+}
+
+.board-branch-next {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: 600 13px/1.3 var(--body);
+  cursor: pointer;
+}
+
+.board-branch-next:hover {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+
 .board-branch-head {
   display: block;
+  flex: 1;
+  min-width: 0;
   max-width: 100%;
-  margin: 3px 0 0 8px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;

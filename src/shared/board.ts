@@ -122,13 +122,18 @@ export function boardRefusal(ws: Workspace, t: Task, to: BoardColumn): string | 
  * Karten der Spalte, `null` heißt: einfach in die Spalte – dann legt „In
  * Progress“ und „Erledigt“ obenauf, „Bereit“ hängt hinten an.
  *
- * `same`: nichts ändert sich. `refusal`: die Karte darf nicht dorthin.
+ * `same`: nichts ändert sich. `refusal`: die Karte darf nicht dorthin. Bei mehreren Karten
+ * (eine Gruppe) wandern die, die dürfen; die anderen bleiben liegen (`left`) – erst wenn keine
+ * darf, gibt es `refusal`.
  */
-export type BoardMove = { steps: Step[] } | { refusal: string } | 'same';
+export type BoardMove = { steps: Step[]; left?: { n: number; why: string } } | { refusal: string } | 'same';
 
-export function boardMove(ws: Workspace, layout: BoardLayout, tasks: Task[], to: BoardColumn, at: number | null): BoardMove {
-  const refusal = tasks.map((t) => boardRefusal(ws, t, to)).find(Boolean);
-  if (refusal) return { refusal };
+export function boardMove(ws: Workspace, layout: BoardLayout, all: Task[], to: BoardColumn, at: number | null): BoardMove {
+  const checked = all.map((t) => ({ t, why: boardRefusal(ws, t, to) }));
+  const tasks = checked.filter((x) => !x.why).map((x) => x.t);
+  const first = checked.find((x) => x.why);
+  if (!tasks.length) return { refusal: first?.why ?? '' };
+  const left = first && all.length > 1 ? { n: all.length - tasks.length, why: first.why as string } : undefined;
   const status = COLUMN_STATUS[to];
   const patch = (t: Task, changes: Record<string, unknown>): Step => ({
     op: 'patch',
@@ -141,7 +146,7 @@ export function boardMove(ws: Workspace, layout: BoardLayout, tasks: Task[], to:
   // Offen und Erledigt haben keine eigene Reihenfolge: nur der Status wechselt.
   if (to === 'open' || to === 'done') {
     const steps = tasks.filter((t) => t.status !== status && !(to === 'open' && columnOf(t) === 'open')).map((t) => patch(t, { status }));
-    return steps.length ? { steps } : 'same';
+    return steps.length ? { steps, left } : 'same';
   }
 
   // Bereit und In Progress zählen ihre Reihe durch; wer neu hineinkommt, bekommt den Status gleich mit.
@@ -158,5 +163,5 @@ export function boardMove(ws: Workspace, layout: BoardLayout, tasks: Task[], to:
     if (!enters && t.playOrder === i + 1) return [];
     return [patch(t, { ...(enters ? { status } : {}), playOrder: i + 1 })];
   });
-  return steps.length ? { steps } : 'same';
+  return steps.length ? { steps, left } : 'same';
 }

@@ -115,6 +115,29 @@ describe('Board', () => {
     assert.equal(columnOf(ws.task('x')!), 'ready');
   });
 
+  it('eine Gruppe wandert, soweit sie darf – die angekettete Karte bleibt liegen', () => {
+    const ws = new Builder()
+      .project('p')
+      .milestone('m', 'p', { status: 'progress' })
+      .task('s', 'p', { milestoneId: 'm', status: 'ready' })
+      .task('a', 'p', { milestoneId: 'm', parentId: 's', status: 'ready' })
+      .task('b', 'p', { milestoneId: 'm', parentId: 's', status: 'ready', deps: ['a'] })
+      .task('c', 'p', { milestoneId: 'm', parentId: 's', status: 'ready' })
+      .build();
+    const l = boardLayout(ws, [ws.milestone('m')!], []);
+    const group = ['a', 'b', 'c'].map((id) => ws.task(id)!);
+    const r = boardMove(ws, l, group, 'prog', null);
+    assert.ok(typeof r === 'object' && 'steps' in r);
+    const moved = (r as { steps: { id: string }[] }).steps.map((x) => x.id);
+    assert.deepEqual(moved.sort(), ['a', 'c']);
+    assert.equal((r as { left?: { n: number } }).left?.n, 1);
+    // Eine einzelne angekettete Karte wird dagegen abgelehnt.
+    assert.deepEqual(boardMove(ws, l, [ws.task('b')!], 'prog', null), { refusal: 'Die Karte ist noch angekettet' });
+    // Darf keine, gibt es die Ablehnung.
+    const none = boardMove(ws, l, [ws.task('b')!, ws.task('b')!], 'prog', null);
+    assert.ok(typeof none === 'object' && 'refusal' in none);
+  });
+
   it('Offen und Erledigt setzen nur den Status', () => {
     const ws = setup();
     const l = boardLayout(ws, [ws.milestone('m')!], []);
