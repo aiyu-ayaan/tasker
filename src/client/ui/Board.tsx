@@ -89,12 +89,11 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   // „Offen“ ist meistens leer und fehlt deshalb – per Schalter in der Leiste da.
   // Sie erscheint nicht von selbst, sonst springt beim Ziehen alles.
   const [showOpen, toggleOpen] = useFlag('tasker.boardShowOpen');
-  // Nur das aktive Release (Wunsch des Nutzers): was in einem Milestone dieses Releases
-  // liegt oder dafür gestempelt ist. Ohne Release gibt es den Schalter nicht.
-  const [releaseOnly, toggleRelease] = useFlag('tasker.boardReleaseOnly');
+  // Die Vorgabe ist das aktive Release (Wunsch des Nutzers) statt „Alle“: was in einem
+  // Milestone dieses Releases liegt oder dafür gestempelt ist. Ohne Release gilt „Alle“.
   const scope = useStore((s) => s.scope);
   const release = activeRelease(ws, ms[0]?.projectId ?? scope);
-  const onlyRelease = releaseOnly && !!release;
+  const onlyRelease = only === null && !!release;
 
   const full = boardLayout(ws, shownMs, shownSide);
   // Blockierte lassen sich ausblenden (Wunsch des Nutzers). Sortiert wird dann nur, was zu sehen ist.
@@ -116,9 +115,13 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   const drag = useDrag((s) => s.drag);
   const columns = BOARD_COLUMNS.filter((c) => c !== 'open' || showOpen);
 
-  const chips: { id: string | null; label: string }[] = [
-    { id: null, label: 'Alle' },
-    ...(ms.length > 1 ? ms.map((m) => ({ id: m.id, label: m.title || 'Ohne Titel' })) : []),
+  // Milestones außerhalb des Releases stehen sonst nirgends – sie bekommen dann ihren eigenen Chip.
+  const strays = !!release && ms.some((m) => m.releaseId !== release.id);
+  const chips: { id: string | null; label: string; title?: string }[] = [
+    release
+      ? { id: null, label: release.name || release.title || 'Release', title: `Aktives Release: ${releaseLabel(release)}` }
+      : { id: null, label: 'Alle' },
+    ...(ms.length > 1 || strays ? ms.map((m) => ({ id: m.id, label: m.title || 'Ohne Titel' })) : []),
     ...(side.length ? [{ id: SIDE, label: '★ Nebenquests' }] : []),
   ];
 
@@ -160,25 +163,18 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   return (
     <div className="board">
       <div className="board-bar">
-        {chips.length > 1 && (
+        {(chips.length > 1 || release) && (
           <div className="seg" role="group" aria-label="Anzeigen">
             {chips.map((c) => (
-              <button key={c.id ?? 'all'} className={only === c.id ? 'on' : ''} onClick={() => setOnly(c.id)}>
+              <button
+                key={c.id ?? 'all'}
+                className={only === c.id ? 'on' : ''}
+                title={c.title}
+                onClick={() => setOnly(c.id)}
+              >
                 {c.label}
               </button>
             ))}
-          </div>
-        )}
-        {release && (
-          <div className="seg" role="group" aria-label="Release">
-            <button
-              className={releaseOnly ? 'on' : ''}
-              aria-pressed={releaseOnly}
-              title={`Nur Aufgaben des aktiven Releases zeigen (${releaseLabel(release)})`}
-              onClick={toggleRelease}
-            >
-              Nur aktuelles Release
-            </button>
           </div>
         )}
         <div className="seg" role="group" aria-label="Spalte Offen">
@@ -275,7 +271,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
  * einer Überschrift. Die Reihenfolge bleibt die der Spalte – folgen die Karten
  * eines Elternteils nicht aufeinander, steht die Überschrift noch einmal da.
  */
-type Section = { key: string; path: Task[]; items: { t: Task; i: number }[] };
+type Section = { key: string; /** Die Eltern-Tasks als Schlüssel – gleiche folgen aufeinander. */ parents: string; path: Task[]; items: { t: Task; i: number }[] };
 
 function sectionsOf(ws: Workspace, list: Task[]): Section[] {
   const out: Section[] = [];
@@ -283,9 +279,9 @@ function sectionsOf(ws: Workspace, list: Task[]): Section[] {
     const path = ws.ancestors(t);
     const key = path.map((a) => a.id).join('/');
     const last = out.at(-1);
-    if (last && last.key === key) last.items.push({ t, i });
+    if (last && last.parents === key) last.items.push({ t, i });
     // Im Schlüssel steckt die erste Karte – getrennte Abschnitte desselben Elternteils bleiben unterscheidbar.
-    else out.push({ key: `${key}#${t.id}`, path, items: [{ t, i }] });
+    else out.push({ key: `${key}#${t.id}`, parents: key, path, items: [{ t, i }] });
   });
   return out;
 }
