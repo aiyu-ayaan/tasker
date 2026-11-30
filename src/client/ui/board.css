@@ -1,5 +1,12 @@
 /* Das Board: Spalten wie die Status-Schritte, die Karten sehen aus wie überall. */
 
+/* Der Platzhalter schiebt beim Ziehen den Inhalt. Passte der Browser dabei die Scroll-Lage an, wanderte
+   die Karte unter dem Zeiger mit, und der Platz spränge hin und her. */
+.board,
+.board * {
+  overflow-anchor: none;
+}
+
 .board {
   display: flex;
   flex-direction: column;
@@ -27,6 +34,7 @@
 }
 
 .board-cols {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(200px, 1fr));
   gap: 10px;
@@ -79,9 +87,13 @@
   color: var(--faint);
 }
 
+/* Lose Karten und ganze Gruppen liegen im Fluss der Spalte und brechen um – so teilen sich
+   mehrere Gruppen eine Zeile, statt dass jede eine ganze für sich belegt. */
 .board-cards {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 6px;
 }
 
 .board-none {
@@ -105,28 +117,31 @@
 /* Unteraufgaben liegen in einem eigenen Rahmen unter dem Namen ihres Elternteils –
    so gehört eine Karte erkennbar zu ihm und nicht zur Karte davor. */
 .board-branch {
-  margin: 0 0 8px;
+  margin: 0;
   padding: 2px 3px 0;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: color-mix(in srgb, var(--muted) 7%, transparent);
 }
 
-.board-top > .board-branch {
-  margin-top: 8px;
-}
-
-.board-cards > .board-top:first-child > .board-branch {
-  margin-top: 0;
+/* Der Rahmen ist so breit wie seine Karten (höchstens die Spalte). */
+.board-top {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin: 0 0 6px;
 }
 
 .board-branch .board-branch {
   margin: 0 0 4px;
 }
 
+/* Die Überschrift füllt die Zeile, bestimmt aber nicht die Breite des Rahmens (Breite 0, mindestens 100 %) –
+   sonst wäre ein Rahmen mit einer Karte um den Namen breiter als nötig und belegte eine ganze Zeile. */
 .board-branch-head {
   display: block;
-  flex: 0 0 100%;
+  flex: 0 0 auto;
+  width: 0;
+  min-width: calc(100% - 8px);
   max-width: 100%;
   margin: 3px 0 0 8px;
   padding: 0;
@@ -174,7 +189,8 @@
     display: none;
   }
 
-  .board .tcell.board-cell {
+  .board .tcell.board-cell,
+  .board-top {
     width: 100%;
   }
 

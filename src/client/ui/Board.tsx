@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { blockers, isBlocked } from '@shared/blocking.js';
 import {
   BOARD_COLUMNS,
@@ -121,32 +121,50 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   const columns = BOARD_COLUMNS.filter((c) => c !== 'open' || showOpen);
 
   // Karten, die ihren Platz wechseln – beim Ziehen, nach dem Ablegen, beim Filtern –, gleiten
-  // von der alten zur neuen Stelle, statt zu springen.
+  // von der alten zur neuen Stelle, statt zu springen. Die neue Lage wird aus dem Layout
+  // gelesen (`layoutPos`), nicht aus dem Rechteck: das enthielte eine noch laufende Bewegung.
+  // Die alte Lage ist die, die man vor der Änderung sah (`markVisual`).
   const colsRef = useRef<HTMLDivElement>(null);
-  const was = useRef(new Map<string, { x: number; y: number }>());
-  useLayoutEffect(() => {
+  const was = useRef(new Map<string, Pos>());
+  const snap = useRef<Map<string, Cell[]> | null>(null);
+  const markVisual = (): void => {
     const root = colsRef.current;
     if (!root) return;
     const base = root.getBoundingClientRect();
+    const seen = new Map<string, Pos>();
+    for (const el of root.querySelectorAll<HTMLElement>('[data-bcell]')) {
+      if (el.offsetWidth === 0 && el.offsetHeight === 0) continue;
+      const r = el.getBoundingClientRect();
+      seen.set(el.dataset.bcell as string, { x: r.left - base.left + root.scrollLeft, y: r.top - base.top + root.scrollTop });
+    }
+    was.current = seen;
+  };
+  useLayoutEffect(() => {
+    const root = colsRef.current;
+    if (!root) return;
     const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const now = new Map<string, { x: number; y: number }>();
+    const now = new Map<string, Pos>();
     for (const el of root.querySelectorAll<HTMLElement>('[data-bcell]')) {
       // Was gerade aus dem Weg geräumt ist, hat keine Lage.
       if (el.offsetWidth === 0 && el.offsetHeight === 0) continue;
-      const r = el.getBoundingClientRect();
-      const pos = { x: r.left - base.left, y: r.top - base.top };
+      const pos = layoutPos(el, root);
       const id = el.dataset.bcell as string;
       now.set(id, pos);
       const from = was.current.get(id);
       if (motion && from && (Math.abs(from.x - pos.x) > 1 || Math.abs(from.y - pos.y) > 1)) {
+        for (const a of el.getAnimations()) a.cancel();
         el.animate(
           [{ transform: `translate(${from.x - pos.x}px, ${from.y - pos.y}px)` }, { transform: 'none' }],
-          { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+          { duration: 160, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
         );
       }
     }
     was.current = now;
   });
+  // Die Lagen für den Platz beim Ziehen gelten für ein Ziehen – danach werden sie neu genommen.
+  useEffect(() => {
+    if (!drag) snap.current = null;
+  }, [drag]);
 
   // Milestones außerhalb des Releases stehen sonst nirgends – sie bekommen dann ihren eigenen Chip.
   const strays = !!release && ms.some((m) => m.releaseId !== release.id);
@@ -158,22 +176,40 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
     ...(side.length ? [{ id: SIDE, label: '★ Nebenquests' }] : []),
   ];
 
+  /**
+   * Der Platz in der Reihe einer Spalte. Gemessen wird an den Lagen, die die Karten hatten,
+   * als die gezogene aus dem Weg war – nicht an den Karten, die gerade für den Platzhalter
+   * zur Seite rücken. Sonst verschöbe der Platzhalter die Karte unter dem Zeiger, und der
+   * Platz spränge hin und her.
+   */
   const place = (col: BoardColumn, e: React.DragEvent<HTMLElement>): number => {
-    const dragged = new Set(drag?.ids ?? []);
-    const cells = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-bcell]')].filter(
-      (el) => !dragged.has(el.dataset.bcell ?? ''),
-    );
-    // Die Karten liegen in Zeilen: die erste, die in Leserichtung hinter dem Zeiger liegt, bestimmt den Platz.
-    let raw = cells.length;
-    for (let i = 0; i < cells.length; i++) {
-      const r = (cells[i] as HTMLElement).getBoundingClientRect();
-      if (e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2)) {
-        raw = i;
-        break;
+    const tasks = (drag?.ids ?? []).map((id) => ws.task(id)).filter((t): t is Task => !!t);
+    const root = colsRef.current;
+    let raw = 0;
+    if (root) {
+      if (!snap.current) snap.current = takeSnapshot(root, new Set(tasks.map((t) => t.id)));
+      const cells = snap.current.get(col) ?? [];
+      if (cells.length) {
+        const base = root.getBoundingClientRect();
+        const px = e.clientX - base.left + root.scrollLeft;
+        const py = e.clientY - base.top + root.scrollTop;
+        // Die nächste Karte: links von ihrer Mitte davor, rechts davon dahinter.
+        let best = 0;
+        let bestD = Infinity;
+        cells.forEach((c, i) => {
+          const dx = Math.max(c.x - px, 0, px - (c.x + c.w));
+          const dy = Math.max(c.y - py, 0, py - (c.y + c.h));
+          if (dx * dx + dy * dy < bestD) {
+            bestD = dx * dx + dy * dy;
+            best = i;
+          }
+        });
+        const c = cells[best] as Cell;
+        const below = py > Math.max(...cells.map((k) => k.y + k.h));
+        raw = below ? cells.length : best + (px > c.x + c.w / 2 ? 1 : 0);
       }
     }
     // Es wird nur sortiert, nie neu zugeordnet: mitten in einer fremden Gruppe gibt es keinen Platz.
-    const tasks = (drag?.ids ?? []).map((id) => ws.task(id)).filter((t): t is Task => !!t);
     return snapSlot(ws, layout[col], tasks, raw);
   };
 
@@ -257,12 +293,18 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
             <section
               key={col}
               className={`board-col board-col-${col} ${here >= 0 && !gapOn ? 'over' : ''}`}
+              data-col={col}
               onDragOver={(e) => {
                 if (useDrag.getState().drag?.kind !== 'task') return;
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'move';
+                // Erst wenn die gezogenen Karten aus dem Weg sind, stimmen die Plätze.
+                if (!lifted) return;
                 const at = col === 'open' || col === 'done' ? 0 : place(col, e);
-                if (over?.col !== col || over.at !== at) setOver({ col, at });
+                if (over?.col !== col || over.at !== at) {
+                  markVisual();
+                  setOver({ col, at });
+                }
               }}
               onDragLeave={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
@@ -290,6 +332,20 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                         const first = live[0]?.t.id;
                         const loose = sec.path.length === 0;
                         const ids = sec.items.map(({ t }) => t.id);
+                        // Lose Karten haben keinen Rahmen und liegen einzeln im Fluss der Spalte.
+                        if (loose) {
+                          return (
+                            <Fragment key={sec.key}>
+                              {sec.items.map(({ t }) => (
+                                <Fragment key={t.id}>
+                                  {gapOn && !gone.has(t.id) && rank.get(t.id) === here && <Slot />}
+                                  <BoardCard ws={ws} task={t} menu={menu} lifted={gone.has(t.id)} />
+                                </Fragment>
+                              ))}
+                              {endInside && sec === lastLive && <Slot />}
+                            </Fragment>
+                          );
+                        }
                         return (
                           <Fragment key={sec.key}>
                             {/* Vor einer ganzen Gruppe liegt der Platzhalter vor ihrem Rahmen. */}
@@ -380,6 +436,37 @@ function branch(path: Task[], children: React.ReactNode, key: string): React.Rea
       {children}
     </div>,
   );
+}
+
+type Pos = { x: number; y: number };
+type Cell = Pos & { id: string; w: number; h: number };
+
+/** Die Lage einer Karte im Layout der Spalten – ohne eine noch laufende Bewegung (anders als `getBoundingClientRect`). */
+function layoutPos(el: HTMLElement, root: HTMLElement): Pos {
+  let x = 0;
+  let y = 0;
+  let n: HTMLElement | null = el;
+  while (n && n !== root) {
+    x += n.offsetLeft;
+    y += n.offsetTop;
+    n = n.offsetParent as HTMLElement | null;
+  }
+  return { x, y };
+}
+
+/** Wo die Karten jeder Spalte liegen – ohne die gezogenen, die aus dem Weg sind. */
+function takeSnapshot(root: HTMLElement, dragged: Set<string>): Map<string, Cell[]> {
+  const out = new Map<string, Cell[]>();
+  for (const col of root.querySelectorAll<HTMLElement>('[data-col]')) {
+    const cells: Cell[] = [];
+    for (const el of col.querySelectorAll<HTMLElement>('[data-bcell]')) {
+      const id = el.dataset.bcell as string;
+      if (dragged.has(id) || (el.offsetWidth === 0 && el.offsetHeight === 0)) continue;
+      cells.push({ id, ...layoutPos(el, root), w: el.offsetWidth, h: el.offsetHeight });
+    }
+    out.set(col.dataset.col as string, cells);
+  }
+  return out;
 }
 
 /** Der Platz, den die gezogene Karte (oder Gruppe) beim Ablegen einnähme – gestrichelt, wo sie landet. */
