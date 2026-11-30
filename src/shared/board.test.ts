@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { boardLayout, boardMove, closable, columnOf, doneColumn, snapSlot } from './board.js';
+import { boardLayout, boardMove, closable, columnOf, doneColumn, finishing, snapSlot } from './board.js';
 import { Builder } from './testing.js';
 import { sidequestRoots } from './tisch.js';
 
@@ -167,6 +167,22 @@ describe('Board', () => {
       .task('a', 'p', { milestoneId: 'm', parentId: 's', status: 'done' })
       .build();
     assert.equal(closable(closed, [closed.task('s')!]), null);
+  });
+
+  it('offene Acceptance Criteria: der Stapel ist fertig geplant, aber noch nicht abschließbar – und bleibt sichtbar', () => {
+    const b = new Builder().project('p').milestone('m', 'p', { status: 'progress' });
+    for (let i = 0; i < 10; i++) {
+      b.task(`x${i}`, 'p', { milestoneId: 'm', status: 'done', doneAt: `2026-02-${String(10 + i).padStart(2, '0')}T10:00:00Z` });
+    }
+    const ws = b
+      .task('s', 'p', { milestoneId: 'm', status: 'progress', desc: '- [x] eins\n- [ ] zwei' })
+      .task('a', 'p', { milestoneId: 'm', parentId: 's', status: 'done', doneAt: '2026-01-01T10:00:00Z' })
+      .build();
+    const s = ws.task('s')!;
+    assert.equal(finishing(ws, [s])?.id, 's');
+    // Ein Kriterium fehlt: nicht abschließbar, aber die Karte bleibt in Erledigt stehen.
+    assert.equal(closable(ws, [s]), null);
+    assert.ok(ids(doneColumn(ws, boardLayout(ws, [ws.milestone('m')!], []).done)).includes('a'));
   });
 
   it('Offen und Erledigt setzen nur den Status', () => {

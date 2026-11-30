@@ -6,10 +6,12 @@ import {
   boardMove,
   closable,
   columnOf,
+  finishing,
   doneColumn,
   snapSlot,
   type BoardColumn,
 } from '@shared/board.js';
+import { checklist } from '@shared/checklist.js';
 import type { Milestone, Task } from '@shared/model.js';
 import { activeRelease, releaseLabel, taskRelease } from '@shared/release.js';
 import { activeMilestones, doneRefusal, isLocked, notReady, sidequestRoots } from '@shared/tisch.js';
@@ -421,6 +423,22 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                                         {sideIds.has((sec.path[0] as Task).id) ? '★ ' : ''}
                                         {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
                                       </button>
+                                      {(() => {
+                                        // Die Acceptance Criteria stehen im Elternteil – ohne eigene Karte käme man sonst nicht dran.
+                                        const parent = sec.path.at(-1) as Task;
+                                        const cl = checklist(parent.desc);
+                                        if (!cl.total) return null;
+                                        const owed = finishing(ws, sec.path)?.id === parent.id && cl.done < cl.total;
+                                        return (
+                                          <button
+                                            className={`board-branch-crit ${owed ? 'attn' : ''}`}
+                                            title={`Acceptance Criteria von „${parent.title || 'Ohne Titel'}“: ${cl.done} von ${cl.total} erledigt${owed ? ' – alles darunter ist erledigt, die Kriterien fehlen noch' : ''}. Klicken zum Öffnen.`}
+                                            onClick={() => useStore.getState().select(parent.id)}
+                                          >
+                                            ☑ {cl.done}/{cl.total}
+                                          </button>
+                                        );
+                                      })()}
                                       {(() => {
                                         const done = closable(ws, sec.path);
                                         return (

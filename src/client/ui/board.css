@@ -205,6 +205,30 @@
   color: var(--faint);
 }
 
+/* Die Acceptance Criteria des Elternteils; fehlen sie, obwohl alles darunter erledigt ist, fällt es auf. */
+.board-branch-crit {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: 600 11px/1.6 var(--body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.board-branch-crit:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.board-branch-crit.attn {
+  border-color: var(--p1);
+  background: color-mix(in srgb, var(--p1) 14%, transparent);
+  color: var(--p1);
+}
+
 /* Alles darunter ist erledigt, der Stapel selbst noch nicht: der Knopf fällt auf. */
 .board-branch-close {
   flex: none;

@@ -46,8 +46,19 @@ export const DONE_SHOWN = 8;
  */
 export function doneColumn(ws: Workspace, done: Task[]): Task[] {
   const recent = done.slice(0, DONE_SHOWN);
-  const owed = done.slice(DONE_SHOWN).filter((t) => ws.ancestors(t).some((a) => stackReady(ws, a)));
+  const owed = done.slice(DONE_SHOWN).filter((t) => finishing(ws, ws.ancestors(t)) !== null);
   return clusterByParent(ws, [...recent, ...owed]);
+}
+
+/**
+ * Der Stapel über einer Gruppe, unter dem alles erledigt ist und der es selbst noch nicht ist
+ * (der tiefste in `path`). Offene Acceptance Criteria stehen dem nicht im Weg – dann ist er
+ * zwar fertig geplant, aber noch nicht abschließbar (`closable`); der Nutzer muss sie erst abhaken.
+ */
+export function finishing(ws: Workspace, path: Task[]): Task | null {
+  return (
+    [...path].reverse().find((a) => !isDone(a) && ws.kids(a.id).length > 0 && ws.kids(a.id).every(isDone)) ?? null
+  );
 }
 
 /**
