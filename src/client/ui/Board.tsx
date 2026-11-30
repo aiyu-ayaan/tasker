@@ -10,6 +10,7 @@ import {
   type BoardColumn,
 } from '@shared/board.js';
 import type { Milestone, Task } from '@shared/model.js';
+import { activeRelease, releaseLabel, taskRelease } from '@shared/release.js';
 import { activeMilestones, isLocked, notReady, sidequestRoots } from '@shared/tisch.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
@@ -88,14 +89,28 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   // „Offen“ ist meistens leer und fehlt deshalb – per Schalter in der Leiste da.
   // Sie erscheint nicht von selbst, sonst springt beim Ziehen alles.
   const [showOpen, toggleOpen] = useFlag('tasker.boardShowOpen');
+  // Nur das aktive Release (Wunsch des Nutzers): was in einem Milestone dieses Releases
+  // liegt oder dafür gestempelt ist. Ohne Release gibt es den Schalter nicht.
+  const [releaseOnly, toggleRelease] = useFlag('tasker.boardReleaseOnly');
+  const scope = useStore((s) => s.scope);
+  const release = activeRelease(ws, ms[0]?.projectId ?? scope);
+  const onlyRelease = releaseOnly && !!release;
+
   const full = boardLayout(ws, shownMs, shownSide);
   // Blockierte lassen sich ausblenden (Wunsch des Nutzers). Sortiert wird dann nur, was zu sehen ist.
-  const isHidden = (t: Task): boolean => hideBlocked && columnOf(t) !== 'prog' && columnOf(t) !== 'done' && isBlocked(ws, t);
-  const hiddenCount = [...full.open, ...full.ready].filter(isHidden).length;
-  const layout = hideBlocked
-    ? { open: full.open.filter((t) => !isHidden(t)), ready: full.ready.filter((t) => !isHidden(t)), prog: full.prog, done: full.done }
-    : full;
+  const blockedHidden = (t: Task): boolean =>
+    hideBlocked && columnOf(t) !== 'prog' && columnOf(t) !== 'done' && isBlocked(ws, t);
+  const keep = (t: Task): boolean =>
+    !blockedHidden(t) && !(onlyRelease && release && taskRelease(ws, t) !== release.id);
+  const hiddenCount = [...full.open, ...full.ready].filter(blockedHidden).length;
+  const layout = {
+    open: full.open.filter(keep),
+    ready: full.ready.filter(keep),
+    prog: full.prog.filter(keep),
+    done: full.done.filter(keep),
+  };
   const doneTotal = layout.done.length;
+  const sideIds = new Set(side.map((r) => r.id));
 
   const [over, setOver] = useState<{ col: BoardColumn; at: number } | null>(null);
   const drag = useDrag((s) => s.drag);
@@ -152,6 +167,18 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                 {c.label}
               </button>
             ))}
+          </div>
+        )}
+        {release && (
+          <div className="seg" role="group" aria-label="Release">
+            <button
+              className={releaseOnly ? 'on' : ''}
+              aria-pressed={releaseOnly}
+              title={`Nur Aufgaben des aktiven Releases zeigen (${releaseLabel(release)})`}
+              onClick={toggleRelease}
+            >
+              Nur aktuelles Release
+            </button>
           </div>
         )}
         <div className="seg" role="group" aria-label="Spalte Offen">
@@ -218,6 +245,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                           title="Details des Elternteils öffnen"
                           onClick={() => useStore.getState().select((sec.path.at(-1) as Task).id)}
                         >
+                          {sideIds.has((sec.path[0] as Task).id) ? '★ ' : ''}
                           {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
                         </button>
                       )}
