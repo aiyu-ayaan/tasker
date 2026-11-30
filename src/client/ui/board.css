@@ -7,7 +7,7 @@
   padding: 14px 16px 20px;
 }
 
-/* Die Leiste über den Spalten: links, was angezeigt wird, rechts die Bildgröße. */
+/* Die Leiste über den Spalten: was angezeigt wird, und die Schalter. */
 .board-bar {
   display: flex;
   flex-wrap: wrap;
@@ -28,7 +28,7 @@
 
 .board-cols {
   display: grid;
-  grid-template-columns: repeat(4, minmax(190px, 1fr));
+  grid-template-columns: repeat(4, minmax(200px, 1fr));
   gap: 10px;
   align-items: start;
   overflow-x: auto;
@@ -89,69 +89,12 @@
   font-size: 13px;
 }
 
-/* Die Zelle füllt die Spalte. Das Titelbild liegt hier als Streifen oben, der
-   Titel steht darunter – auf einer breiten Karte füllte das Bild sonst alles. */
-.tcell.board-cell {
-  width: 100%;
-}
-
-.tcard.board-card {
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* Zwei Spalten: links das Titelbild über die ganze Höhe, rechts Herkunft,
-   Titel und Fuß. Ohne Bild bleibt es eine Spalte. */
-.tcard.board-card:has(.tcard-cover) {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  min-height: 92px;
-}
-
-.tcard.board-card:has(.tcard-cover) > :not(.tcard-cover) {
-  grid-column: 2;
-}
-
-.tcard.board-card .tcard-crumb {
-  grid-row: 1;
-}
-
-.tcard.board-card .tcard-head {
-  grid-row: 2;
-}
-
-.tcard.board-card .tcard-foot {
-  grid-row: 3;
-  border-radius: 0 0 10px 0;
-}
-
-.tcard.board-card .tcard-cover {
-  position: relative;
-  inset: auto;
-  grid-column: 1;
-  grid-row: 1 / -1;
-  border-radius: 0;
-  border-right: 1px solid var(--line);
-}
-
-.tcard.board-card .tcard-cover::after {
-  display: none;
-}
-
-.tcard.board-card:has(.tcard-cover) .tcard-title,
-.tcard.board-card:has(.tcard-cover) .tcard-crumb {
-  color: inherit;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-}
-
-.tcard.board-card:has(.tcard-cover) .tcard-crumb {
-  color: var(--muted);
-}
-
-.tcard.board-card .tcard-foot {
-  margin-top: 0;
+/* Die Karten sind die normalen (142 px breit, wie auf dem Tisch) und umbrechen in der
+   Spalte – so füllt eine breite Spalte sich mit mehreren nebeneinander. */
+.board-leaf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
 }
 
 /* Gesperrte sind schon ausgegraut – das Schloss im Fuß erübrigt sich (der Grund steht im Hinweis). */
@@ -159,15 +102,8 @@
   display: none;
 }
 
-/* Erledigtes und Gesperrtes: das Bild tritt zurück. */
-.tcard.board-card.done .tcard-cover {
-  filter: grayscale(1);
-  opacity: 0.45;
-}
-
-
 /* Unteraufgaben liegen in einem eigenen Rahmen unter dem Namen ihres Elternteils –
-   so gehört eine eingerückte Karte erkennbar zu ihm und nicht zur Karte darüber. */
+   so gehört eine Karte erkennbar zu ihm und nicht zur Karte davor. */
 .board-branch {
   margin: 0 0 8px;
   padding: 2px 3px 0;
@@ -190,6 +126,7 @@
 
 .board-branch-head {
   display: block;
+  flex: 0 0 100%;
   max-width: 100%;
   margin: 3px 0 0 8px;
   padding: 0;
@@ -204,71 +141,49 @@
   cursor: grab;
 }
 
-.board-branch-head:hover {
-  color: var(--ink);
-}
-
-/* Beim Ziehen rücken die Karten auseinander und lassen eine Lücke in der Größe der
-   gezogenen Karte (oder Gruppe) – dort landet sie. Die Höhe setzt die Karte beim
-   Start als `--board-drag-h`. */
-.board-cards {
+/* Beim Ziehen hält ein gestrichelter Platz in der Größe der gezogenen Karte (oder Gruppe)
+   die Stelle frei, an der sie landet – die anderen Karten rücken (`Board.tsx`) weich zur Seite.
+   Die Größe setzt die Karte beim Start als `--board-drag-w` und `--board-drag-h`. */
+.board-ph {
   position: relative;
-  transition: padding-bottom 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  flex: none;
+  box-sizing: border-box;
+  width: var(--board-drag-w, 142px);
+  max-width: 100%;
+  height: var(--board-drag-h, 176px);
 }
 
-.board-top,
-.board-slot {
-  position: relative;
-  transition: padding-top 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.board-top.gap-before,
-.board-slot.gap-before {
-  padding-top: var(--board-drag-h, 0px);
-}
-
-.board-cards.gap-end {
-  padding-bottom: var(--board-drag-h, 0px);
-}
-
-.board-top.gap-before::before,
-.board-slot.gap-before::before,
-.board-cards.gap-end::after {
+.board-ph::before {
   content: '';
   position: absolute;
-  left: 4px;
-  right: 4px;
-  height: max(0px, calc(var(--board-drag-h, 0px) - 8px));
+  inset: 7px;
   border: 2px dashed var(--accent);
-  border-radius: 10px;
+  border-radius: 11px;
   background: var(--accent-soft);
-  pointer-events: none;
-  box-sizing: border-box;
-}
-
-.board-top.gap-before::before,
-.board-slot.gap-before::before {
-  top: 4px;
-}
-
-.board-cards.gap-end::after {
-  bottom: 4px;
 }
 
 /* Was gerade gezogen wird, macht Platz – nur ein Augenblick nach dem Start. */
 .board-top.lifted,
-.board-slot.lifted {
+.tcell.board-cell.lifted {
   display: none;
 }
 
-/* Auf dem Handy tragen die Karten kein Titelbild – es braucht dort zu viel Platz. */
+/* Auf dem Handy tragen die Karten kein Titelbild und füllen die Breite. */
 @media (max-width: 720px) {
-  .tcard.board-card:has(.tcard-cover) {
-    display: flex;
+  .board .tcard-cover {
+    display: none;
+  }
+
+  .board .tcell.board-cell {
+    width: 100%;
+  }
+
+  .board .tcard.board-card {
     min-height: 0;
   }
 
-  .tcard.board-card .tcard-cover {
-    display: none;
+  .board-ph {
+    width: 100%;
+    height: 80px;
   }
 }

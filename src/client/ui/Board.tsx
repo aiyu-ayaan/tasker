@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { blockers, isBlocked } from '@shared/blocking.js';
 import {
   BOARD_COLUMNS,
@@ -30,9 +30,6 @@ import './board.css';
  */
 
 const SIDE = 'side';
-
-/** Stärkste Neigung der gezogenen Karte in Grad (sonst 22). */
-const BOARD_TILT = 7;
 
 /** Ein Schalter, den dieses Gerät sich merkt. */
 function useFlag(key: string): [boolean, () => void] {
@@ -123,6 +120,34 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
   const gone = new Set(lifted?.ids ?? []);
   const columns = BOARD_COLUMNS.filter((c) => c !== 'open' || showOpen);
 
+  // Karten, die ihren Platz wechseln – beim Ziehen, nach dem Ablegen, beim Filtern –, gleiten
+  // von der alten zur neuen Stelle, statt zu springen.
+  const colsRef = useRef<HTMLDivElement>(null);
+  const was = useRef(new Map<string, { x: number; y: number }>());
+  useLayoutEffect(() => {
+    const root = colsRef.current;
+    if (!root) return;
+    const base = root.getBoundingClientRect();
+    const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const now = new Map<string, { x: number; y: number }>();
+    for (const el of root.querySelectorAll<HTMLElement>('[data-bcell]')) {
+      // Was gerade aus dem Weg geräumt ist, hat keine Lage.
+      if (el.offsetWidth === 0 && el.offsetHeight === 0) continue;
+      const r = el.getBoundingClientRect();
+      const pos = { x: r.left - base.left, y: r.top - base.top };
+      const id = el.dataset.bcell as string;
+      now.set(id, pos);
+      const from = was.current.get(id);
+      if (motion && from && (Math.abs(from.x - pos.x) > 1 || Math.abs(from.y - pos.y) > 1)) {
+        el.animate(
+          [{ transform: `translate(${from.x - pos.x}px, ${from.y - pos.y}px)` }, { transform: 'none' }],
+          { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+        );
+      }
+    }
+    was.current = now;
+  });
+
   // Milestones außerhalb des Releases stehen sonst nirgends – sie bekommen dann ihren eigenen Chip.
   const strays = !!release && ms.some((m) => m.releaseId !== release.id);
   const chips: { id: string | null; label: string; title?: string }[] = [
@@ -138,10 +163,11 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
     const cells = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-bcell]')].filter(
       (el) => !dragged.has(el.dataset.bcell ?? ''),
     );
+    // Die Karten liegen in Zeilen: die erste, die in Leserichtung hinter dem Zeiger liegt, bestimmt den Platz.
     let raw = cells.length;
     for (let i = 0; i < cells.length; i++) {
       const r = (cells[i] as HTMLElement).getBoundingClientRect();
-      if (e.clientY < r.top + r.height / 2) {
+      if (e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2)) {
         raw = i;
         break;
       }
@@ -217,7 +243,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
           Noch keine Karten – setz einen Milestone im Plan auf In Progress oder leg Nebenquests auf Bereit.
         </p>
       )}
-      <div className="board-cols" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(190px, 1fr))` }}>
+      <div className="board-cols" ref={colsRef} style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(200px, 1fr))` }}>
         {columns.map((col) => {
           const list = col === 'done' ? clusterByParent(ws, layout.done.slice(0, DONE_SHOWN)) : layout[col];
           const here = over?.col === col ? over.at : -1;
@@ -250,51 +276,68 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                 </span>
               </h2>
               <p className="board-hint">{COLUMN[col].hint}</p>
-              <div className={`board-cards ${gapOn && here >= rank.size ? 'gap-end' : ''}`}>
-                {sectionsOf(ws, list).map((sec) => {
-                  const live = sec.items.filter(({ t }) => !gone.has(t.id));
-                  const first = live[0]?.t.id;
+              <div className="board-cards">
+                {(() => {
+                  const secs = sectionsOf(ws, list);
+                  const lastLive = secs.filter((x) => x.items.some(({ t }) => !gone.has(t.id))).at(-1);
+                  const atEnd = gapOn && here >= rank.size;
+                  // Am Ende liegt der Platzhalter in der letzten Reihe loser Karten, sonst für sich.
+                  const endInside = atEnd && !!lastLive && lastLive.path.length === 0;
                   return (
-                    <div
-                      key={sec.key}
-                      className={`board-top ${live.length ? '' : 'lifted'} ${gapOn && first && rank.get(first) === here ? 'gap-before' : ''}`}
-                    >
-                      {branch(
-                        sec.path,
-                        <>
-                          {sec.path.length > 0 && (
-                            <button
-                              className="board-branch-head"
-                              title="Ziehen verschiebt alle Karten dieses Elternteils – ein Klick öffnet ihn"
-                              onClick={() => useStore.getState().select((sec.path.at(-1) as Task).id)}
-                              {...dragTasks(sec.items.map(({ t }) => t.id))}
-                              onDragStart={(e) => {
-                                dragTasks(sec.items.map(({ t }) => t.id)).onDragStart(e);
-                                const frame = e.currentTarget.closest<HTMLElement>('.board-top');
-                                if (frame) {
-                                  setDragHeight(e.currentTarget, frame.offsetHeight);
-                                  e.dataTransfer.setDragImage(frame, 14, 14);
-                                }
-                              }}
-                            >
-                              {sideIds.has((sec.path[0] as Task).id) ? '★ ' : ''}
-                              {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
-                            </button>
-                          )}
-                          {sec.items.map(({ t }) => (
-                            <div
-                              key={t.id}
-                              className={`board-slot ${gone.has(t.id) ? 'lifted' : ''} ${gapOn && t.id !== first && rank.get(t.id) === here ? 'gap-before' : ''}`}
-                            >
-                              <BoardCard ws={ws} task={t} menu={menu} />
+                    <>
+                      {secs.map((sec) => {
+                        const live = sec.items.filter(({ t }) => !gone.has(t.id));
+                        const first = live[0]?.t.id;
+                        const loose = sec.path.length === 0;
+                        const ids = sec.items.map(({ t }) => t.id);
+                        return (
+                          <Fragment key={sec.key}>
+                            {/* Vor einer ganzen Gruppe liegt der Platzhalter vor ihrem Rahmen. */}
+                            {gapOn && !loose && first && rank.get(first) === here && <Slot />}
+                            <div className={`board-top ${live.length ? '' : 'lifted'}`}>
+                              {branch(
+                                sec.path,
+                                <>
+                                  {sec.path.length > 0 && (
+                                    <button
+                                      className="board-branch-head"
+                                      title="Ziehen verschiebt alle Karten dieses Elternteils – ein Klick öffnet ihn"
+                                      onClick={() => useStore.getState().select((sec.path.at(-1) as Task).id)}
+                                      {...dragTasks(ids)}
+                                      onDragStart={(e) => {
+                                        dragTasks(ids).onDragStart(e);
+                                        const frame = e.currentTarget.closest<HTMLElement>('.board-top');
+                                        if (frame) {
+                                          setDragSize(e.currentTarget, '100%', frame.offsetHeight);
+                                          e.dataTransfer.setDragImage(frame, 14, 14);
+                                        }
+                                      }}
+                                    >
+                                      {sideIds.has((sec.path[0] as Task).id) ? '★ ' : ''}
+                                      {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
+                                    </button>
+                                  )}
+                                  {sec.items.map(({ t }) => (
+                                    <Fragment key={t.id}>
+                                      {gapOn &&
+                                        !gone.has(t.id) &&
+                                        rank.get(t.id) === here &&
+                                        (loose || t.id !== first) && <Slot />}
+                                      <BoardCard ws={ws} task={t} menu={menu} lifted={gone.has(t.id)} />
+                                    </Fragment>
+                                  ))}
+                                  {endInside && sec === lastLive && <Slot />}
+                                </>,
+                                sec.key,
+                              )}
                             </div>
-                          ))}
-                        </>,
-                        sec.key,
-                      )}
-                    </div>
+                          </Fragment>
+                        );
+                      })}
+                      {atEnd && !endInside && <Slot />}
+                    </>
                   );
-                })}
+                })()}
                 {!list.length && <p className="board-none muted">leer</p>}
               </div>
             </section>
@@ -339,12 +382,19 @@ function branch(path: Task[], children: React.ReactNode, key: string): React.Rea
   );
 }
 
-/** So hoch ist die Lücke, die sich beim Ziehen öffnet: die der gezogenen Karte oder Gruppe. */
-function setDragHeight(from: HTMLElement, px: number): void {
-  from.closest<HTMLElement>('.board')?.style.setProperty('--board-drag-h', `${Math.round(px)}px`);
+/** Der Platz, den die gezogene Karte (oder Gruppe) beim Ablegen einnähme – gestrichelt, wo sie landet. */
+function Slot() {
+  return <div className="board-ph" aria-hidden />;
 }
 
-function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }) {
+/** So groß ist der Platzhalter: die der gezogenen Karte oder Gruppe. Die Karte setzt es beim Start. */
+function setDragSize(from: HTMLElement, w: number | string, h: number): void {
+  const root = from.closest<HTMLElement>('.board');
+  root?.style.setProperty('--board-drag-w', typeof w === 'number' ? `${Math.round(w)}px` : w);
+  root?.style.setProperty('--board-drag-h', `${Math.round(h)}px`);
+}
+
+function BoardCard({ ws, task, menu, lifted }: { ws: Workspace; task: Task; menu: Menu; lifted: boolean }) {
   const selected = useStore((s) => s.selected);
   const multi = useStore((s) => s.multi);
   const dragging = useDragging(task.id);
@@ -354,12 +404,12 @@ function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }
 
   return (
     <div
-      className={`tcell board-cell ${locked ? 'is-locked' : ''} ${col === 'done' ? 'is-done' : ''}`}
+      className={`tcell board-cell ${locked ? 'is-locked' : ''} ${col === 'done' ? 'is-done' : ''} ${lifted ? 'lifted' : ''}`}
       data-bcell={task.id}
     >
       <div
-        // Das Aussehen hängt an der Karte selbst: die Kopie, die beim Ziehen
-        // mitwandert, liegt außerhalb des Boards und hat sonst das alte Bild.
+        // Die Klasse hängt an der Karte selbst: die Kopie, die beim Ziehen mitwandert,
+        // liegt außerhalb des Boards und soll dieselben Regeln haben.
         className={[
           'tcard',
           'board-card',
@@ -388,10 +438,9 @@ function BoardCard({ ws, task, menu }: { ws: Workspace; task: Task; menu: Menu }
         {...dragSrc}
         onDragStart={(e) => {
           dragSrc.onDragStart(e);
-          // Weniger Neigung als bei den Karten sonst: hier sind sie breit und liegen dicht beieinander.
-          startTilt(e, BOARD_TILT);
-          const slot = e.currentTarget.closest<HTMLElement>('.board-slot');
-          setDragHeight(e.currentTarget, slot?.offsetHeight ?? e.currentTarget.offsetHeight);
+          startTilt(e);
+          const cell = e.currentTarget.closest<HTMLElement>('.tcell') ?? e.currentTarget;
+          setDragSize(e.currentTarget, cell.offsetWidth, cell.offsetHeight);
         }}
       >
         <CardFace ws={ws} task={task} />
