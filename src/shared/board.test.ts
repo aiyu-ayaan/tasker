@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { boardLayout, boardMove, columnOf, snapSlot } from './board.js';
+import { boardLayout, boardMove, closable, columnOf, doneColumn, snapSlot } from './board.js';
 import { Builder } from './testing.js';
 import { sidequestRoots } from './tisch.js';
 
@@ -136,6 +136,37 @@ describe('Board', () => {
     // Darf keine, gibt es die Ablehnung.
     const none = boardMove(ws, l, [ws.task('b')!, ws.task('b')!], 'prog', null);
     assert.ok(typeof none === 'object' && 'refusal' in none);
+  });
+
+  it('ein Stapel, unter dem alles erledigt ist, lässt sich abschließen – und seine Karten bleiben in Erledigt', () => {
+    const b = new Builder().project('p').milestone('m', 'p', { status: 'progress' });
+    // Zehn jüngere Karten füllen die Spalte, der fertige Stapel liegt weiter zurück.
+    for (let i = 0; i < 10; i++) {
+      b.task(`x${i}`, 'p', { milestoneId: 'm', status: 'done', doneAt: `2026-02-${String(10 + i).padStart(2, '0')}T10:00:00Z` });
+    }
+    const ws = b
+      .task('s', 'p', { milestoneId: 'm', status: 'progress' })
+      .task('a', 'p', { milestoneId: 'm', parentId: 's', status: 'done', doneAt: '2026-01-01T10:00:00Z' })
+      .task('c', 'p', { milestoneId: 'm', parentId: 's', status: 'done', doneAt: '2026-01-02T10:00:00Z' })
+      .task('t', 'p', { milestoneId: 'm', status: 'progress' })
+      .task('u', 'p', { milestoneId: 'm', parentId: 't', status: 'done', doneAt: '2026-01-03T10:00:00Z' })
+      .task('v', 'p', { milestoneId: 'm', parentId: 't', status: 'ready' })
+      .build();
+    const l = boardLayout(ws, [ws.milestone('m')!], []);
+    const shown = ids(doneColumn(ws, l.done));
+    // Der fertige Stapel s bleibt sichtbar, auch wenn er nicht unter den letzten acht ist; t ist noch nicht fertig.
+    assert.ok(shown.includes('a') && shown.includes('c'));
+    assert.ok(!shown.includes('u'));
+    assert.equal(closable(ws, [ws.task('s')!])?.id, 's');
+    assert.equal(closable(ws, [ws.task('t')!]), null);
+    // Ist er erledigt, gibt es nichts mehr zum Abschließen.
+    const closed = new Builder()
+      .project('p')
+      .milestone('m', 'p', { status: 'progress' })
+      .task('s', 'p', { milestoneId: 'm', status: 'done' })
+      .task('a', 'p', { milestoneId: 'm', parentId: 's', status: 'done' })
+      .build();
+    assert.equal(closable(closed, [closed.task('s')!]), null);
   });
 
   it('Offen und Erledigt setzen nur den Status', () => {

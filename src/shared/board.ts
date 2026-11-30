@@ -1,6 +1,6 @@
 import type { Step } from './api.js';
 import { isArchived, isDone, type Milestone, type Status, type Task } from './model.js';
-import { doneRefusal, inCurrentRelease, playRefusal } from './tisch.js';
+import { doneRefusal, inCurrentRelease, playRefusal, stackReady } from './tisch.js';
 import type { Workspace } from './workspace.js';
 
 /**
@@ -37,6 +37,26 @@ export type BoardLayout = Record<BoardColumn, Task[]>;
 
 /** So viele erledigte Karten liegen in der letzten Spalte, der Rest steht im Zähler. */
 export const DONE_SHOWN = 8;
+
+/**
+ * Was die Spalte „Erledigt“ zeigt: die zuletzt erledigten Karten – dazu alle, unter deren
+ * Stapel jetzt alles erledigt ist, auch wenn sie schon länger zurückliegen. Der Stapel selbst
+ * wird nicht von selbst erledigt; solange er das nicht ist, braucht er seine Überschrift mit
+ * dem Knopf zum Abschließen (`closable`) und darf nicht aus der Spalte herausfallen.
+ */
+export function doneColumn(ws: Workspace, done: Task[]): Task[] {
+  const recent = done.slice(0, DONE_SHOWN);
+  const owed = done.slice(DONE_SHOWN).filter((t) => ws.ancestors(t).some((a) => stackReady(ws, a)));
+  return clusterByParent(ws, [...recent, ...owed]);
+}
+
+/**
+ * Der Stapel über einer Gruppe, der jetzt abgeschlossen werden kann: der tiefste Elternteil in
+ * `path`, unter dem alles erledigt ist, der es selbst aber noch nicht ist. `null`: keiner.
+ */
+export function closable(ws: Workspace, path: Task[]): Task | null {
+  return [...path].reverse().find((a) => stackReady(ws, a)) ?? null;
+}
 
 /** Ohne Reihenfolge (0) kommt in „Bereit“ nach allem, was einen Platz hat. */
 const readyKey = (t: Task): number => (t.playOrder > 0 ? t.playOrder : Number.MAX_SAFE_INTEGER);

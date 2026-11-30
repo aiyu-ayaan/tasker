@@ -4,15 +4,15 @@ import {
   BOARD_COLUMNS,
   boardLayout,
   boardMove,
-  clusterByParent,
+  closable,
   columnOf,
-  DONE_SHOWN,
+  doneColumn,
   snapSlot,
   type BoardColumn,
 } from '@shared/board.js';
 import type { Milestone, Task } from '@shared/model.js';
 import { activeRelease, releaseLabel, taskRelease } from '@shared/release.js';
-import { activeMilestones, isLocked, notReady, sidequestRoots } from '@shared/tisch.js';
+import { activeMilestones, doneRefusal, isLocked, notReady, sidequestRoots } from '@shared/tisch.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { CardFace } from './Cards.js';
@@ -262,6 +262,19 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
     );
   };
 
+  /** Schließt einen Stapel ab, unter dem alles erledigt ist – das passiert nicht von selbst, es ist eine eigene Entscheidung. */
+  const close = async (parent: Task): Promise<void> => {
+    const store = useStore.getState();
+    const t = store.ws?.task(parent.id);
+    if (!store.ws || !t) return;
+    const why = doneRefusal(store.ws, t);
+    if (why) return store.say(why);
+    await store.runSteps(
+      [{ op: 'patch', kind: 'task', id: t.id, version: t.version, changes: { status: 'done' } }],
+      () => `„${t.title || 'Ohne Titel'}“ erledigt`,
+    );
+  };
+
   const empty = BOARD_COLUMNS.every((c) => !layout[c].length);
 
   return (
@@ -309,7 +322,7 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
       )}
       <div className="board-cols" ref={colsRef} style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(200px, 1fr))` }}>
         {columns.map((col) => {
-          const list = col === 'done' ? clusterByParent(ws, layout.done.slice(0, DONE_SHOWN)) : layout[col];
+          const list = col === 'done' ? doneColumn(ws, layout.done) : layout[col];
           const settling = settle?.col === col && settle.at >= 0 ? settle : null;
           const here = over?.col === col ? over.at : (settling?.at ?? -1);
           // Beim Ablegen steht die Karte selbst im Platzhalter – sie ist gleich schon da.
@@ -408,6 +421,20 @@ function Columns({ ws, ms, side, menu }: { ws: Workspace; ms: Milestone[]; side:
                                         {sideIds.has((sec.path[0] as Task).id) ? '★ ' : ''}
                                         {sec.path.map((a) => a.title || 'Ohne Titel').join(' › ')}
                                       </button>
+                                      {(() => {
+                                        const done = closable(ws, sec.path);
+                                        return (
+                                          done && (
+                                            <button
+                                              className="board-branch-close"
+                                              title={`Alles unter „${done.title || 'Ohne Titel'}“ ist erledigt – jetzt selbst erledigen`}
+                                              onClick={() => void close(done)}
+                                            >
+                                              ✓ Abschließen
+                                            </button>
+                                          )
+                                        );
+                                      })()}
                                       {NEXT[col] && (
                                         <button
                                           className="board-branch-next"
