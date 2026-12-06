@@ -591,6 +591,7 @@ const COLUMN: Record<string, string> = {
   markId: 'mark_id',
   coverImageId: 'cover_image_id',
   playOrder: 'play_order',
+  upNext: 'up_next',
   changelogSkip: 'changelog_skip',
   changelogOrder: 'changelog_order',
   order: 'sort_order',
@@ -767,6 +768,15 @@ export function patch(
       fields['playOrder'] === undefined
     ) {
       fields['playOrder'] = nextPlayOrder(ctx, String(current['project_id']));
+    }
+    // „Als Nächstes“ ist erledigt, sobald sie in Arbeit kommt oder fertig ist.
+    if (
+      kind === 'task' &&
+      (fields['status'] === 'progress' || fields['status'] === 'done') &&
+      fields['upNext'] === undefined &&
+      current['up_next']
+    ) {
+      fields['upNext'] = false;
     }
 
     if (Object.keys(fields).length) {
@@ -1427,6 +1437,8 @@ const FRESH_ON_COPY = new Set([
   'changelog', 'changelog_skip', 'changelog_order',
   // Die Kopie ist noch nicht rausgegangen.
   'released_in', 'release_pending',
+  // Die Kopie reiht sich nicht von selbst in „Als Nächstes“ ein.
+  'up_next',
 ]);
 
 const milestoneRoots = (ctx: DbCtx, milestoneId: string): string[] =>
@@ -1640,7 +1652,10 @@ function patchBack(
   if (!before) throw new NotFound();
   const back = Object.fromEntries(Object.keys(changes).map((k) => [k, before[k]]));
   // Mit dem Status kommt auch der Platz im Spiel zurück – sonst läge die Karte danach hinten.
-  if (kind === 'task' && 'status' in changes) back['playOrder'] = before['playOrder'];
+  if (kind === 'task' && 'status' in changes) {
+    back['playOrder'] = before['playOrder'];
+    back['upNext'] = before['upNext'];
+  }
   // Der Projektwechsel löst den Milestone aus seinem Release – zurück gehört er wieder hinein.
   if (kind === 'milestone' && 'projectId' in changes) back['releaseId'] = before['releaseId'];
   patch(ctx, kind, id, version, changes);
@@ -2437,7 +2452,7 @@ type TaskRow = {
   group_id: string | null; doc: number; title: string; desc: string; prio: number; status: string;
   done_at: string | null; sort_order: number; category_id: string | null; mark_id: string | null;
   archived_at: string | null; hidden_by: string | null; cover_image_id: string | null;
-  play_order: number; changelog: string; changelog_skip: number; changelog_order: number;
+  play_order: number; up_next: number; changelog: string; changelog_skip: number; changelog_order: number;
   released_in: string | null; release_pending: number;
 };
 
@@ -2517,6 +2532,7 @@ const toTask = (r: TaskRow, tags: string[], deps: string[]): Task => ({
   markId: r.mark_id,
   coverImageId: r.cover_image_id ?? null,
   playOrder: r.play_order ?? 0,
+  upNext: !!r.up_next,
   changelog: r.changelog ?? '',
   changelogSkip: !!r.changelog_skip,
   changelogOrder: r.changelog_order ?? 0,

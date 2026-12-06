@@ -544,6 +544,12 @@
   opacity: 0.6;
 }
 
+/* Offen: nur schnell angelegt, noch nicht fertig ausgefüllt. */
+.spur .strip.raw {
+  opacity: 0.5;
+  filter: saturate(0.3);
+}
+
 .spur .strip.done .stitle {
   text-decoration: line-through;
 }

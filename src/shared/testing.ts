@@ -106,6 +106,7 @@ export class Builder {
       markId: null,
       coverImageId: null,
       playOrder: 0,
+      upNext: false,
       changelog: '',
       changelogSkip: false,
       changelogOrder: 0,

@@ -1299,6 +1299,24 @@ describe('Platz in deiner Reihenfolge (playOrder)', () => {
     assert.equal(one(a.id).status, 'progress');
     assert.deepEqual([one(a.id).playOrder, one(b.id).playOrder], [1, 2]);
   });
+
+  it('„Als Nächstes“ endet, sobald die Aufgabe in Arbeit kommt oder erledigt ist', () => {
+    const p = mkProject();
+    const [a, b, c] = ['A', 'B', 'C'].map((title) => mkTask({ projectId: p.id, title, status: 'ready' })) as [Task, Task, Task];
+    for (const t of [a, b, c]) patch(ctx, 'task', t.id, t.version, { upNext: true });
+    patch(ctx, 'task', a.id, one(a.id).version, { status: 'progress' });
+    patch(ctx, 'task', b.id, one(b.id).version, { status: 'done' });
+    patch(ctx, 'task', c.id, one(c.id).version, { status: 'open' });
+    assert.deepEqual([one(a.id).upNext, one(b.id).upNext, one(c.id).upNext], [false, false, true]);
+
+    // Rückgängig reiht sie wieder ein.
+    const { undo } = applySteps(ctx, [
+      { op: 'patch', kind: 'task', id: c.id, version: one(c.id).version, changes: { status: 'progress' } },
+    ]);
+    assert.equal(one(c.id).upNext, false);
+    applySteps(ctx, undo);
+    assert.equal(one(c.id).upNext, true);
+  });
 });
 
 describe('Releases', () => {

@@ -261,6 +261,11 @@ export const tasks = sqliteTable(
      */
     playOrder: integer('play_order').notNull().default(0),
     /**
+     * Steht in „Als Nächstes“ der Spur – ein Platz auf dem Board, kein Status:
+     * Bereit heißt nur „fertig ausgefüllt“. Fällt weg, sobald sie in Arbeit kommt.
+     */
+    upNext: integer('up_next', { mode: 'boolean' }).notNull().default(false),
+    /**
      * Die Zeile fürs Changelog des Releases, in Spielersprache. Leer und ohne
      * `changelogSkip` heißt: noch nicht entschieden.
      */

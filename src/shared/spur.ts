@@ -47,7 +47,7 @@ export type SpurLayout = {
   groups: SpurGroup[];
   /** Die gewählten Gruppen – für den Vorrat. */
   shown: SpurGroup[];
-  /** Als Nächstes: Bereit, in deiner Reihenfolge (N1). */
+  /** Als Nächstes: eingereiht (`upNext`), in deiner Reihenfolge (N1). */
   queue: Task[];
   /** Jetzt: In Progress, in deiner Reihenfolge (J1). */
   now: Task[];
@@ -55,7 +55,7 @@ export type SpurLayout = {
   done: Task[];
   /** Stapel, unter denen alles erledigt ist, die selbst aber noch nicht (E2). */
   finished: Task[];
-  /** „Vorrat n“: Offen, Unklar, Blockiert (V8). */
+  /** „Vorrat n“: was weder eingereiht noch in Arbeit noch erledigt ist (V8). */
   openCount: number;
   /** Familienfarbe je oberster Aufgabe (L2). */
   famColor: Map<string, string>;
@@ -77,12 +77,19 @@ export function leavesOf(ws: Workspace, t: Task): Task[] {
 export function inSpur(ws: Workspace, t: Task, side: boolean): boolean {
   if (isArchived(t) || ws.isDoc(t)) return false;
   if (!side) return true;
-  return t.status === 'ready' || t.status === 'progress' || (isDone(t) && inCurrentRelease(ws, t));
+  return t.status === 'ready' || t.status === 'progress' || isQueued(t) || (isDone(t) && inCurrentRelease(ws, t));
 }
 
 /** Ein Stapel, unter dem alles erledigt ist, der selbst aber noch nicht (V6, E2). */
 export const isFinished = (ws: Workspace, t: Task): boolean =>
   !isDone(t) && !isLeaf(ws, t) && leavesOf(ws, t).every(isDone);
+
+/**
+ * Steht in „Als Nächstes“ (Wunsch des Nutzers): ein Platz in der Spur, kein Status. Bereit
+ * heißt nur „fertig ausgefüllt“ – so sieht er, was er bloß schnell angelegt hat. Eingereiht
+ * werden darf auch Offenes; in Arbeit kommt nur Bereites.
+ */
+export const isQueued = (t: Task): boolean => t.upNext && t.status !== 'progress' && !isDone(t);
 
 /** Ohne Platz (0) kommt eine Aufgabe hinter alle mit Platz (D3). */
 const orderKey = (t: Task): number => (t.playOrder > 0 ? t.playOrder : Number.MAX_SAFE_INTEGER);
@@ -117,7 +124,7 @@ export function spurLayout(ws: Workspace, ms: Milestone[], sideRoots: Task[], fi
     }
   }
 
-  const queue = leaves.filter((t) => t.status === 'ready');
+  const queue = leaves.filter(isQueued);
   const now = leaves.filter((t) => t.status === 'progress');
   const tree = new Map(leaves.map((t, n) => [t.id, n]));
   const byOrder = (a: Task, b: Task): number => orderKey(a) - orderKey(b) || (tree.get(a.id) ?? 0) - (tree.get(b.id) ?? 0);
@@ -126,7 +133,7 @@ export function spurLayout(ws: Workspace, ms: Milestone[], sideRoots: Task[], fi
   // Ohne Zeitpunkt ist es gerade eben erledigt worden – das gehört obenauf.
   const at = (t: Task): string => t.doneAt ?? '￿';
   const done = leaves.filter(isDone).sort((a, b) => at(b).localeCompare(at(a)));
-  const openCount = leaves.filter((t) => !isDone(t) && t.status !== 'ready' && t.status !== 'progress').length;
+  const openCount = leaves.filter((t) => !isDone(t) && t.status !== 'progress' && !isQueued(t)).length;
 
   return { groups, shown, queue, now, done, finished, openCount, famColor };
 }
@@ -142,7 +149,7 @@ export type VorratKind = 'hidden' | 'stack' | 'strip' | 'ref';
 export function vorratKind(ws: Workspace, t: Task, side: boolean): VorratKind {
   if (isLeaf(ws, t)) {
     if (isDone(t) || !inSpur(ws, t, side)) return 'hidden';
-    return t.status === 'ready' || t.status === 'progress' ? 'ref' : 'strip';
+    return isQueued(t) || t.status === 'progress' ? 'ref' : 'strip';
   }
   if (isDone(t) || isFinished(ws, t)) return 'hidden';
   // Ein Stapel ohne etwas Offenes in der Spur (bei den Nebenquests möglich) bleibt weg.
@@ -159,11 +166,8 @@ export const isLate = (m: Milestone, today: string): boolean => !!m.endDate && m
 
 /* ------------------------------------------------------------ Ablegen (Z, N5, J4, V9, E4, E5) */
 
-/** Die Spalte, in die abgelegt wird – benannt nach dem Status, den sie setzt. */
-export type SpurColumn = 'open' | 'ready' | 'progress' | 'done';
-
-/** Offen, Unklar und Blockiert stehen alle im Vorrat. */
-const inVorrat = (t: Task): boolean => t.status === 'open' || t.status === 'unclear' || t.status === 'blocked';
+/** Die Spalte, in die abgelegt wird: Vorrat, Als Nächstes, Jetzt, Erledigt. */
+export type SpurColumn = 'open' | 'next' | 'progress' | 'done';
 
 /**
  * Warum eine Aufgabe nicht in diese Spalte darf – `null` heißt: sie darf (W3, wie auf dem
@@ -182,9 +186,10 @@ export type SpurMove = { steps: Step[] } | { refusal: string } | 'same';
  * hinten. `all`: die Spur ohne Filter – die Reihenfolge zählt über alle Gruppen, sonst
  * kämen sich gefilterte und sichtbare Plätze in die Quere.
  *
- * Vorrat und Erledigt kennen keinen Platz, dort wechselt nur der Status (V9, E4). In „Als
- * Nächstes“ und „Jetzt“ wird die Reihe neu durchgezählt; wer neu hineinkommt, bekommt den
- * Status gleich mit, wer schon drin ist, wird nur umsortiert (N5, J4, Z7).
+ * Vorrat und Erledigt kennen keinen Platz (V9, E4). Zurück im Vorrat fliegt eine Aufgabe nur
+ * aus der Reihe; aus „Jetzt“ wird sie wieder Bereit, aus „Erledigt“ Offen. In „Als Nächstes“
+ * und „Jetzt“ wird die Reihe neu durchgezählt; wer neu hineinkommt, wird eingereiht bzw.
+ * bekommt den Status, wer schon drin ist, wird nur umsortiert (N5, J4, Z7).
  */
 export function spurMove(ws: Workspace, all: SpurLayout, t: Task, to: SpurColumn, before: string | null): SpurMove {
   const refusal = spurRefusal(ws, t, to);
@@ -196,46 +201,65 @@ export function spurMove(ws: Workspace, all: SpurLayout, t: Task, to: SpurColumn
     version: x.version,
     changes,
   });
-  if (to === 'open') return inVorrat(t) ? 'same' : { steps: [patch(t, { status: 'open' })] };
+  if (to === 'open') {
+    if (isDone(t)) return { steps: [patch(t, { status: 'open' })] };
+    if (t.status === 'progress') return { steps: [patch(t, { status: 'ready', upNext: false })] };
+    return t.upNext ? { steps: [patch(t, { upNext: false })] } : 'same';
+  }
   if (to === 'done') return isDone(t) ? 'same' : { steps: [patch(t, { status: 'done' })] };
 
-  const row = (to === 'ready' ? all.queue : all.now).filter((x) => x.id !== t.id);
+  const next = to === 'next';
+  const row = (next ? all.queue : all.now).filter((x) => x.id !== t.id);
   const found = before === null ? -1 : row.findIndex((x) => x.id === before);
   row.splice(found < 0 ? row.length : found, 0, t);
+  // Wer nach „Als Nächstes“ kommt, wird eingereiht; aus Jetzt oder Erledigt wieder als Bereit.
+  const enter = (x: Task): Record<string, unknown> | null => {
+    if (!next) return x.status === 'progress' ? null : { status: 'progress' };
+    if (isQueued(x)) return null;
+    return { upNext: true, ...(x.status === 'progress' || isDone(x) ? { status: 'ready' } : {}) };
+  };
   const steps = row.flatMap((x, i) => {
-    const enters = x.status !== to;
+    const enters = enter(x);
     if (!enters && x.playOrder === i + 1) return [];
-    return [patch(x, { ...(enters ? { status: to } : {}), playOrder: i + 1 })];
+    return [patch(x, { ...enters, playOrder: i + 1 })];
   });
   return steps.length ? { steps } : 'same';
 }
 
 /* ------------------------------------------------------------ Leertaste (T3–T5, B1, B5) */
 
-const FLOW: SpurColumn[] = ['open', 'ready', 'progress', 'done'];
-
 /** Die Meldung, wenn die Leertaste einen Stapel trifft, der noch nicht fertig ist (T5). */
 export const STACK_STAYS = 'Stapel wandern nicht selbst – ihre Unteraufgaben schon.';
 
 /**
- * Die Leertaste schaltet einen Status weiter (`dir` 1) oder zurück (-1): Offen → Bereit →
- * In Progress → Erledigt, an beiden Enden ist Schluss (T3). Aus Unklar oder Blockiert geht es
- * erst auf Offen (B1). Wer nach Bereit oder In Progress kommt, reiht sich hinten ein (T4).
+ * Die Leertaste schaltet weiter (`dir` 1) oder zurück (-1): Offen → Bereit → Als Nächstes →
+ * In Progress → Erledigt, an beiden Enden ist Schluss (T3, Wunsch des Nutzers). Aus Unklar
+ * oder Blockiert geht es erst auf Offen (B1). Eingereihtes Offenes wird erst Bereit und
+ * bleibt dabei in der Reihe. Wer nach Als Nächstes oder In Progress kommt, reiht sich
+ * hinten ein (T4).
  * Ein Stapel wird nur abgeschlossen, wenn unter ihm alles erledigt ist (T5, B5).
  */
 export function spurStep(ws: Workspace, all: SpurLayout, t: Task, dir: 1 | -1): SpurMove {
-  const patch = (status: SpurColumn): SpurMove => ({
-    steps: [{ op: 'patch', kind: 'task', id: t.id, version: t.version, changes: { status } }],
+  const patch = (changes: Record<string, unknown>): SpurMove => ({
+    steps: [{ op: 'patch', kind: 'task', id: t.id, version: t.version, changes }],
   });
   if (!isLeaf(ws, t)) {
     if (dir < 0 || !isFinished(ws, t)) return { refusal: STACK_STAYS };
     const why = doneRefusal(ws, t);
-    return why ? { refusal: why } : patch('done');
+    return why ? { refusal: why } : patch({ status: 'done' });
   }
-  const at = FLOW.indexOf(t.status as SpurColumn);
-  const next = at < 0 ? 'open' : (FLOW[Math.max(0, Math.min(FLOW.length - 1, at + dir))] as SpurColumn);
-  if (next === t.status) return 'same';
-  const refusal = spurRefusal(ws, t, next);
-  if (refusal) return { refusal };
-  return next === 'ready' || next === 'progress' ? spurMove(ws, all, t, next, null) : patch(next);
+  if (t.status === 'unclear' || t.status === 'blocked') return patch({ status: 'open' });
+  const queued = isQueued(t);
+  if (dir > 0) {
+    if (t.status === 'open') return patch({ status: 'ready' });
+    if (t.status === 'ready' && !queued) return spurMove(ws, all, t, 'next', null);
+    if (t.status === 'ready') return spurMove(ws, all, t, 'progress', null);
+    if (t.status === 'progress') return spurMove(ws, all, t, 'done', null);
+    return 'same';
+  }
+  if (isDone(t)) return spurMove(ws, all, t, 'progress', null);
+  if (t.status === 'progress') return spurMove(ws, all, t, 'next', null);
+  if (queued) return patch({ upNext: false });
+  if (t.status === 'ready') return patch({ status: 'open' });
+  return 'same';
 }

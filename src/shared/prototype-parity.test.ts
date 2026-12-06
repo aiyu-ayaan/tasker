@@ -121,6 +121,7 @@ function toData(d: Dump['data']): Data {
       markId: t['mark'] ? markIdIn(d, t['mark'] as string, t['project'] as string) : null,
       coverImageId: null,
       playOrder: 0,
+      upNext: false,
       changelog: '',
       changelogSkip: false,
       changelogOrder: 0,

@@ -136,10 +136,10 @@ function SpurBoard({ ws, projectId, menu }: { ws: Workspace; projectId: string; 
           </div>
         </section>
 
-        <section className="sp-col sp-queue" data-drop="ready" data-mode="grid">
+        <section className="sp-col sp-queue" data-drop="next" data-mode="grid">
           <div className="colhead">
             Als Nächstes <span className="n">{layout.queue.length}</span>
-            <small>Bereit · deine Reihenfolge</small>
+            <small>deine Reihenfolge</small>
           </div>
           <div className="scroll" data-scroll="a-q">
             <div className="sp-grid">
@@ -380,7 +380,9 @@ function Strip({ ctx, t, k }: { ctx: Ctx; t: Task; k?: string }) {
   const c = coverOf(ws, t);
   const path = ws.ancestors(t).map((a) => a.title || 'Ohne Titel');
   const mark = ws.mark(t.markId);
-  const cls = ['strip', deck ? 'deck' : '', `stc-${shown}`, isDone(t) && !deck ? 'done' : '', marked === t.id ? 'sel' : '']
+  // Offenes ist nur schnell angelegt, noch nicht fertig ausgefüllt – ausgegraut (Wunsch des Nutzers).
+  const raw = !deck && t.status === 'open';
+  const cls = ['strip', deck ? 'deck' : '', `stc-${shown}`, isDone(t) && !deck ? 'done' : '', raw ? 'raw' : '', marked === t.id ? 'sel' : '']
     .filter(Boolean)
     .join(' ');
   return (

@@ -812,9 +812,15 @@ export const useStore = create<State>((set, get) => ({
     const was = current as Task;
     const played =
       kind === 'task' && changes['status'] === 'progress' && was.status !== 'progress' && !('playOrder' in changes);
-    const ahead = played
-      ? { playOrder: Math.max(0, ...boot.tasks.filter((t) => t.projectId === was.projectId).map((t) => t.playOrder)) + 1 }
-      : {};
+    const ahead = {
+      ...(played
+        ? { playOrder: Math.max(0, ...boot.tasks.filter((t) => t.projectId === was.projectId).map((t) => t.playOrder)) + 1 }
+        : {}),
+      // Aus „Als Nächstes“ geht es, wer in Arbeit kommt oder fertig ist – wie auf dem Server.
+      ...(kind === 'task' && (changes['status'] === 'progress' || changes['status'] === 'done') && !('upNext' in changes)
+        ? { upNext: false }
+        : {}),
+    };
     set(replace(boot, kind, { ...current, ...changes, ...ahead } as Entity));
 
     try {
@@ -836,7 +842,7 @@ export const useStore = create<State>((set, get) => ({
           version: updated.version,
           changes: Object.fromEntries(
             // Mit dem Status kommt auch der Platz im Spiel zurück.
-            [...Object.keys(changes), ...(kind === 'task' && 'status' in changes ? ['playOrder'] : [])].map((k) => [
+            [...Object.keys(changes), ...(kind === 'task' && 'status' in changes ? ['playOrder', 'upNext'] : [])].map((k) => [
               k,
               (current as Record<string, unknown>)[k],
             ]),
