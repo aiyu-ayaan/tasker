@@ -1269,7 +1269,7 @@ describe('Status der Eltern-Aufgabe', () => {
   });
 });
 
-describe('Platz im Spiel (Tisch)', () => {
+describe('Platz in deiner Reihenfolge (playOrder)', () => {
   const one = (id: string) => loadBootstrap(ctx).tasks.find((t) => t.id === id) as Task;
 
   it('wer ins Spiel kommt, reiht sich hinten ein – ein mitgeschickter Platz gilt', () => {

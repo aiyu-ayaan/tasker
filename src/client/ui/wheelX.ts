@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 /**
  * Das Mausrad scrollt eine seitlich scrollende Reihe (Wunsch des Nutzers): die
- * Reiter oben und „Im Spiel“ auf dem Tisch. Beide haben keine Scrollleiste, und
+ * Reiter oben. Sie haben keine Scrollleiste, und
  * ein gewöhnliches Mausrad kennt nur hoch und runter.
  *
  * Nur solange die Reihe in diese Richtung noch weiter kann – am Ende scrollt

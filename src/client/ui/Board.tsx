@@ -16,7 +16,7 @@ import type { Milestone, Task } from '@shared/model.js';
 import { implicitStatus } from '@shared/parentStatus.js';
 import { doneCount, statusSegments, total } from '@shared/progress.js';
 import { activeRelease, releaseLabel, taskRelease } from '@shared/release.js';
-import { activeMilestones, doneRefusal, isLocked, notReady, sidequestRoots } from '@shared/tisch.js';
+import { activeMilestones, doneRefusal, isLocked, notReady, sidequestRoots } from '@shared/play.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { coverOf } from './Cards.js';

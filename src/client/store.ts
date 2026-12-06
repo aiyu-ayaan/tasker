@@ -121,8 +121,8 @@ type State = {
   view: View;
   selected: string | null;
   /**
-   * Kartenansicht (Versuch, Wunsch des Nutzers): die markierte Karte. Wie auf
-   * dem Tisch markiert ein Klick nur, erst der Doppelklick öffnet den Inspektor
+   * Kartenansicht (Versuch, Wunsch des Nutzers): die markierte Karte. Wie in
+   * der Spur markiert ein Klick nur, erst der Doppelklick öffnet den Inspektor
    * (`selected`). Die Tasten gelten dort der markierten Karte.
    */
   marked: string | null;
@@ -808,7 +808,7 @@ export const useStore = create<State>((set, get) => ({
       return;
     }
 
-    // Wer ins Spiel kommt, reiht sich auf dem Tisch hinten ein – so setzt es gleich auch der Server.
+    // Wer in Arbeit kommt, reiht sich in „Jetzt“ hinten ein – so setzt es gleich auch der Server.
     const was = current as Task;
     const played =
       kind === 'task' && changes['status'] === 'progress' && was.status !== 'progress' && !('playOrder' in changes);

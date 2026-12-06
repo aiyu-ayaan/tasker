@@ -7,8 +7,8 @@ import { onBeforeFlip } from './dropFlip.js';
 
 /**
  * Karten: beim Sortieren rücken die Karten eines Rasters auseinander und lassen
- * eine Lücke in Kartengröße, in der die gezogene Karte landet – wie auf dem
- * Tisch (Wunsch des Nutzers, vorerst im Plan). Anders als dort lässt
+ * eine Lücke in Kartengröße, in der die gezogene Karte landet (Wunsch des
+ * Nutzers, vorerst im Plan). Dabei lässt
  * sich eine Karte hier auch **auf** eine andere legen (sie wird Unteraufgabe),
  * und beides muss nebeneinander gehen.
  *

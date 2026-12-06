@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { closedRoots, FAM_COLORS, isFinished, isLate, SIDE, spurLayout, spurMove, spurStep, STACK_STAYS, vorratKind } from './spur.js';
 import { Builder } from './testing.js';
-import { sidequestRoots } from './tisch.js';
+import { sidequestRoots } from './play.js';
 
 const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
 

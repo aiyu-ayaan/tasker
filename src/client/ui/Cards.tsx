@@ -30,7 +30,7 @@ import './cards.css';
  * Inspektor (`Hierarchy`), und zwar immer von der Wurzel an – auch wenn
  * gerade eine Unteraufgabe ausgewählt ist.
  *
- * Bedient wird wie auf dem Tisch (Versuch, Wunsch des Nutzers): ein Klick
+ * Bedient wird wie in der Spur (Versuch, Wunsch des Nutzers): ein Klick
  * markiert die Karte nur (`marked` im Speicher) und deckt ihre Unteraufgaben
  * in einer Schublade unter dem Raster auf, erst der Doppelklick öffnet den
  * Inspektor.
@@ -49,7 +49,7 @@ const HIER_KEY = 'inspector:hierarchy';
 export const cardsOn = (s: { layouts: Record<LayoutView, Layout>; view: View }): boolean =>
   isLayoutView(s.view) && s.layouts[s.view] === 'cards';
 
-/** Welche Schubladen offen sind – das merkt sich das Gerät, wie auf dem Tisch. */
+/** Welche Schubladen offen sind – das merkt sich das Gerät. */
 const OPEN_KEY = 'tasker.cardsOpen';
 
 function readOpen(): Record<string, boolean> {
@@ -224,7 +224,7 @@ function useGapGrid(view: OutlineView): { events: React.HTMLAttributes<HTMLDivEl
 
 /**
  * Die Schublade unter dem Raster: die Unteraufgaben einer angeklickten Karte,
- * wieder als Karten – wie auf dem Tisch. Eine Unteraufgabe mit eigenen
+ * wieder als Karten. Eine Unteraufgabe mit eigenen
  * Unteraufgaben öffnet darin ihre eigene, eingerückte Schublade.
  *
  * Die freie Fläche nimmt Karten auf (Wunsch des Nutzers): dort losgelassen,
@@ -714,7 +714,7 @@ function TaskCard({
       onDragLeave={files.events.onDragLeave}
       {...mergeDrop(files.events, dropTarget(target))}
     >
-      {/* Mit Unteraufgaben ein Stapel, wie auf dem Tisch: zwei Kartenkanten dahinter.
+      {/* Mit Unteraufgaben ein Stapel: zwei Kartenkanten dahinter.
           Eigene Elemente – `::before` und `::after` der Zelle sind die Einfügemarken. */}
       {kids.length > 0 && (
         <>
@@ -740,7 +740,7 @@ function TaskCard({
           if (e.ctrlKey || e.metaKey) toggleMulti(task.id);
           else if (e.shiftKey) rangeMulti(task.id);
           else {
-            // Wie auf dem Tisch: ein Klick markiert (und deckt die Unteraufgaben
+            // Wie in der Spur: ein Klick markiert (und deckt die Unteraufgaben
             // auf oder räumt sie weg), erst der zweite Klick eines Doppelklicks
             // öffnet den Inspektor.
             clearMulti();
@@ -775,7 +775,7 @@ function TaskCard({
  * sich darin nichts anklicken – so zeigt das Board seine Tasks.
  *
  * `crumb`: über dem Titel steht, zu welchen Eltern-Tasks eine Unteraufgabe
- * gehört („Icons › App-Icons ›“) – auf dem Tisch im Spiel und auf dem Board,
+ * gehört („Icons › App-Icons ›“) – in der Spur und auf dem Board,
  * wo Unteraufgaben sonst nicht als solche zu erkennen sind.
  */
 export function CardFace({

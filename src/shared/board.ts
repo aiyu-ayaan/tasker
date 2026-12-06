@@ -1,17 +1,17 @@
 import type { Step } from './api.js';
 import { isArchived, isDone, type Milestone, type Status, type Task } from './model.js';
-import { doneRefusal, inCurrentRelease, playRefusal, stackReady } from './tisch.js';
+import { doneRefusal, inCurrentRelease, playRefusal, stackReady } from './play.js';
 import type { Workspace } from './workspace.js';
 
 /**
- * Das Board (Wunsch des Nutzers): dieselbe Arbeit wie auf dem Tisch, als Kanban
+ * Das Board (Wunsch des Nutzers): dieselbe Arbeit wie in der Spur, als Kanban
  * mit den Status-Schritten als Spalten. Gezeigt werden die Aufgaben, an denen
  * wirklich gearbeitet wird – also die ohne Unteraufgaben – aus den aktiven
  * Milestones und den bereiten Nebenquests.
  *
  * - **Offen:** Offen, Unklar und Blockiert.
  * - **Bereit:** die Reihenfolge ist die Planung, oben kommt zuerst.
- * - **In Progress:** neu Gestartetes oben (`playOrder`, wie im Spiel auf dem Tisch).
+ * - **In Progress:** neu Gestartetes oben (`playOrder`).
  * - **Erledigt:** zuletzt Erledigtes oben.
  *
  * Die Reihenfolge in „Bereit“ und „In Progress“ steht in `playOrder` – sie

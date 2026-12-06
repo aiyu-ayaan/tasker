@@ -822,3 +822,20 @@ body.spur-drag * {
     opacity 0.18s ease,
     filter 0.18s ease;
 }
+
+/* ------------------------------------------------------------ Checkliste abhaken (Wunsch des Nutzers) */
+
+.spur .xl-items .xl-it {
+  cursor: pointer;
+  border-radius: 4px;
+  margin: 0 -4px;
+  padding: 1px 4px;
+}
+
+.spur .xl-items .xl-it:hover {
+  background: var(--hover);
+}
+
+.spur .xl-items .xl-it:hover .bx {
+  border-color: var(--ink);
+}

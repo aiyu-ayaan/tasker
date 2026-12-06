@@ -195,7 +195,7 @@ export type Task = {
   markId: string | null;
   /** Titelbild der Karte (Kartenansicht, Versuch) – ID eines Galeriebildes. */
   coverImageId: string | null;
-  /** Platz in „Im Spiel“ auf dem Tisch; bei Gleichstand gilt die Baumreihenfolge. */
+  /** Platz in deiner Reihenfolge („Als Nächstes“, „Jetzt“); bei Gleichstand gilt die Baumreihenfolge. */
   playOrder: number;
   /** Die Zeile fürs Changelog des Releases; leer heißt: noch nicht entschieden. */
   changelog: string;

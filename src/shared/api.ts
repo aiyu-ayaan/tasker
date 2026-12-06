@@ -158,7 +158,7 @@ export const patchSchemas = {
       markId: id.nullable(),
       /** Titelbild der Karte – ID eines Galeriebildes. */
       coverImageId: id.nullable(),
-      /** Platz in „Im Spiel“ auf dem Tisch. */
+      /** Platz in deiner Reihenfolge („Als Nächstes“, „Jetzt“). */
       playOrder: z.number().int(),
       /** Die Zeile fürs Changelog; `changelogSkip` heißt: bewusst keine. */
       changelog: title,

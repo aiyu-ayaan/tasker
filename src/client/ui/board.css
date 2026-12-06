@@ -103,6 +103,30 @@
    Farbe des Status, links eine Kante in derselben Farbe. Eine pro Zeile, nichts überlappt –
    übereinander geschoben wirkte es chaotisch. Die Regeln hängen an der Karte selbst: die Kopie,
    die beim Ziehen mitwandert, liegt außerhalb des Boards (`BoardCard`). */
+/* Die Zelle um die Karte. */
+.tcell {
+  position: relative;
+  display: flex;
+  width: 142px;
+  padding: 7px;
+  box-sizing: border-box;
+}
+
+.tcell > .tcard {
+  cursor: grab;
+}
+
+/* Angekettet: grau und gestrichelt. */
+.tcell.is-locked > .tcard {
+  filter: grayscale(0.85);
+  opacity: 0.7;
+  border-style: dashed;
+}
+
+.tcell.is-done > .tcard {
+  cursor: default;
+}
+
 .tcell.board-cell {
   width: 100%;
 }

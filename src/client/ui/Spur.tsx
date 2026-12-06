@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
-import { checklist, checklistItems } from '@shared/checklist.js';
+import { checklist, checklistItems, toggleChecklistItem } from '@shared/checklist.js';
 import { isDone, type Milestone, type Task } from '@shared/model.js';
 import { implicitStatus } from '@shared/parentStatus.js';
 import { doneCount, statusSegments, total } from '@shared/progress.js';
@@ -18,7 +18,7 @@ import {
   type SpurGroup,
   type SpurLayout,
 } from '@shared/spur.js';
-import { activeMilestones, doneRefusal, sidequestRoots } from '@shared/tisch.js';
+import { activeMilestones, doneRefusal, sidequestRoots } from '@shared/play.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { CardFace, coverOf } from './Cards.js';
@@ -104,8 +104,10 @@ function SpurBoard({ ws, projectId, menu }: { ws: Workspace; projectId: string; 
     const next = new Set(filter);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    // Sind alle an, ist das „Alle“ (F2).
-    setFilter(next.size === layout.groups.length ? new Set() : next);
+    // Machte der Klick alle an, gilt nur die angeklickte Gruppe – sonst spränge die Leiste
+    // auf „Alle“, obwohl gerade eine Gruppe gewählt wurde (Wunsch des Nutzers). Wer eine
+    // gewählte Gruppe abwählt, landet ohne Auswahl wieder bei „Alle“ (F2).
+    setFilter(next.size === layout.groups.length && !filter.has(id) ? new Set([id]) : next);
   };
 
   const ctx: Ctx = { ws, layout, menu };
@@ -486,8 +488,19 @@ function SpurCard({ ctx, task, qn, xl = false }: { ctx: Ctx; task: Task; qn?: nu
           beforeFoot={
             items.length > 0 && (
               <div className="xl-items">
-                {items.map((it, i) => (
-                  <div key={i} className={it.done ? 'ok' : ''}>
+                {items.map((it) => (
+                  <div
+                    key={it.n}
+                    className={`xl-it ${it.done ? 'ok' : ''}`}
+                    data-cb={it.n}
+                    title={it.done ? 'Wieder öffnen' : 'Abhaken'}
+                    onClick={(e) => {
+                      // Abhaken direkt in der Karte (Wunsch des Nutzers) – wie im Inspektor.
+                      e.stopPropagation();
+                      void useStore.getState().patch('task', task.id, { desc: toggleChecklistItem(task.desc, it.n) });
+                    }}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                  >
                     <span className="bx" />
                     <span>{it.title}</span>
                   </div>
@@ -697,7 +710,7 @@ function useDrag(root: RefObject<HTMLElement | null>, markRef: RefObject<HTMLEle
       if (e.button !== 0) return;
       const t = e.target as HTMLElement;
       const src = t.closest<HTMLElement>('[data-drag]');
-      if (!src || t.closest('button')) return;
+      if (!src || t.closest('button, [data-cb]')) return;
       D = { id: src.dataset['drag'] as string, src, x0: e.clientX, y0: e.clientY, on: false, lastX: e.clientX, tilt: 0, dx: 0, dy: 0, g: null, target: null };
     };
 

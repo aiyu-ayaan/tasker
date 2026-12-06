@@ -759,7 +759,7 @@ export function patch(
       fields['changelogOrder'] = nextChangelogOrder(ctx, String(current['project_id']));
     }
 
-    // Wer ins Spiel kommt, reiht sich auf dem Tisch hinten ein – außer der Platz kommt mit.
+    // Wer in Arbeit kommt, reiht sich in „Jetzt“ hinten ein – außer der Platz kommt mit.
     if (
       kind === 'task' &&
       fields['status'] === 'progress' &&

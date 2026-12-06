@@ -1,6 +1,6 @@
 import { isArchived, isDone, type Milestone, type Task } from './model.js';
 import type { Step } from './api.js';
-import { doneRefusal, inCurrentRelease, playRefusal } from './tisch.js';
+import { doneRefusal, inCurrentRelease, playRefusal } from './play.js';
 import type { Workspace } from './workspace.js';
 
 /**

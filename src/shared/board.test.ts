@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { boardLayout, boardMove, closable, columnOf, doneColumn, finishing, snapSlot } from './board.js';
 import { Builder } from './testing.js';
-import { sidequestRoots } from './tisch.js';
+import { sidequestRoots } from './play.js';
 
 const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
 

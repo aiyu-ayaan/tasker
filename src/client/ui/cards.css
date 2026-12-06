@@ -16,8 +16,7 @@
 }
 
 /* Beim Sortieren rücken die Karten auseinander und lassen eine Lücke in
-   Kartengröße – dort landet die gezogene Karte (`cardGap.ts`, wie auf dem
-   Tisch). Der Übergang hängt am Attribut: fällt es weg, steht die Karte sofort
+   Kartengröße – dort landet die gezogene Karte (`cardGap.ts`). Der Übergang hängt am Attribut: fällt es weg, steht die Karte sofort
    wieder, denn dann liegt sie nach dem Ablegen schon wirklich dort. */
 .card-grid[data-gap] {
   position: relative;
@@ -65,8 +64,7 @@
   padding: 7px;
 }
 
-/* Zwei Kartenkanten hinter der Karte: sie hat Unteraufgaben – ein Stapel wie
-   auf dem Tisch (`tisch.css`). */
+/* Zwei Kartenkanten hinter der Karte: sie hat Unteraufgaben – ein Stapel. */
 .tstack-edge {
   position: absolute;
   inset: 7px;
@@ -148,7 +146,7 @@
   box-shadow: 0 0 0 2px var(--accent);
 }
 
-/* Die Schublade unter dem Raster: die Unteraufgaben einer Karte, wie auf dem Tisch. */
+/* Die Schublade unter dem Raster: die Unteraufgaben einer Karte. */
 .cdrawer {
   margin: 6px 8px 10px calc(23px + var(--depth, 0) * 18px);
   padding: 6px 6px 2px;
@@ -364,7 +362,7 @@
 }
 
 /* Am Titelbild selbst festgemacht, nicht an einer Klasse der Karte – so gilt
-   es überall, wo `CardFace` ein Bild zeigt (Kartenansicht, Board, Tisch). */
+   es überall, wo `CardFace` ein Bild zeigt (Kartenansicht, Board, Spur). */
 .tcard:has(.tcard-cover) .tcard-title {
   color: #fff;
   /* Schwarze Kontur, damit der Titel auf jedem Bild lesbar bleibt. Die Kontur
