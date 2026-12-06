@@ -13,21 +13,25 @@ import {
 } from '@shared/board.js';
 import { checklist } from '@shared/checklist.js';
 import type { Milestone, Task } from '@shared/model.js';
+import { implicitStatus } from '@shared/parentStatus.js';
+import { doneCount, statusSegments, total } from '@shared/progress.js';
 import { activeRelease, releaseLabel, taskRelease } from '@shared/release.js';
 import { activeMilestones, doneRefusal, isLocked, notReady, sidequestRoots } from '@shared/tisch.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
-import { CardFace } from './Cards.js';
+import { coverOf } from './Cards.js';
 import { startTilt } from './cardTilt.js';
 import { dragSource, dragTasks, useDraggedTask, useDrag, useDragging } from './dnd.js';
+import { PrioIcon, SegBar, STATUS_LABEL } from './icons.js';
 import { useMenu, type Menu } from './Menu.js';
+import { ChecklistBadge, DrawingBadge, StatusDot } from './rows.js';
 import { rowMenu } from './rowMenu.js';
 import './board.css';
 
 /**
  * Das Board (Wunsch des Nutzers): die Arbeit der aktiven Milestones und der
  * bereiten Nebenquests als Kanban – Offen, Bereit, In Progress, Erledigt. Die
- * Karten sind Kanban-Karten (Bild links, eine pro Zeile); Ziehen in eine Spalte setzt
+ * Karten liegen quer (`BoardFace`, eine pro Zeile); Ziehen in eine Spalte setzt
  * den Status, Ziehen zwischen zwei Karten sortiert. Was gilt, steht in `@shared/board.ts`.
  */
 
@@ -635,9 +639,67 @@ function BoardCard({
           setDragSize(e.currentTarget, cell.offsetWidth, cell.offsetHeight);
         }}
       >
-        <CardFace ws={ws} task={task} />
+        <BoardFace ws={ws} task={task} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Die liegende Karte (Wunsch des Nutzers, aus dem Kanban-Entwurf): oben eine Zeile mit
+ * Status, Markierung, Titel, Abzeichen und Priorität, dahinter das Titelbild über die ganze
+ * Karte, unten der Fuß in der Farbe des Status, links eine Kante in derselben Farbe. Sie zeigt,
+ * was `CardFace` zeigt – nur das Schloss nicht, Gesperrte sind ausgegraut. Aufs Board kommen
+ * nur Aufgaben ohne Unteraufgaben und keine Doku-Seiten (`@shared/board.ts`).
+ */
+function BoardFace({ ws, task }: { ws: Workspace; task: Task }) {
+  // Zähler und Balken zählen erledigt Archiviertes mit (siehe `countedKids`).
+  const counted = ws.countedKids(task.id).length;
+  const mark = ws.mark(task.markId);
+  const cover = coverOf(ws, task);
+  const cl = checklist(task.desc);
+  const implicit = implicitStatus(ws, task);
+  const shown = implicit ?? task.status;
+
+  return (
+    <>
+      {cover && <div className="tcard-cover" style={{ backgroundImage: `url(${cover})` }} />}
+      <span className={`bcard-edge st-${shown}`} aria-hidden />
+      <div className="bcard-row">
+        <StatusDot task={task} implicit={implicit} />
+        {/* Der Titel bleibt einzeilig – ganz steht er im Hinweis. */}
+        <span className="bcard-title" title={task.title || undefined}>
+          {mark && (
+            <span className="bcard-mark" title={mark.name}>
+              {mark.emoji}
+            </span>
+          )}
+          {task.title || <em>Ohne Titel</em>}
+        </span>
+        <span className="bcard-badges">
+          {/* Mit Unteraufgaben zählt die Checkliste im Zähler mit, wie in `CardFace`. */}
+          {!counted && <ChecklistBadge desc={task.desc} />}
+          <DrawingBadge ownerId={task.id} />
+          {counted > 0 && (
+            <span
+              className="tcard-count"
+              title={
+                cl.total
+                  ? `${doneCount(ws, task)} von ${total(ws, task)} Aufgaben und ${cl.done} von ${cl.total} Checklisten-Punkten erledigt`
+                  : `${doneCount(ws, task)} von ${total(ws, task)} Aufgaben erledigt`
+              }
+            >
+              {doneCount(ws, task) + cl.done}/{total(ws, task) + cl.total}
+            </span>
+          )}
+        </span>
+        <PrioIcon prio={task.prio} />
+      </div>
+      <div className={`bcard-foot st-${shown}`}>
+        <span className="bcard-status">{STATUS_LABEL[shown]}</span>
+        {(counted > 0 || cl.total > 0) && <SegBar segments={statusSegments(ws, task)} />}
+      </div>
+    </>
   );
 }
 

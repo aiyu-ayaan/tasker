@@ -98,76 +98,179 @@
   font-size: 13px;
 }
 
-/* Die Karte ist hier die Kanban-Karte (Wunsch des Nutzers): die Zelle füllt die Spalte,
-   links das Titelbild über die ganze Höhe, rechts Herkunft, Titel und Fuß. Ohne Bild
-   bleibt es eine Spalte. Die normale Karte wirkte in der Spalte unruhig. */
+/* Die Karte liegt quer (Wunsch des Nutzers, aus dem Kanban-Entwurf): oben eine Zeile mit Status,
+   Titel, Abzeichen und Priorität, dahinter das Titelbild über die ganze Karte, unten der Fuß in der
+   Farbe des Status, links eine Kante in derselben Farbe. Eine pro Zeile, nichts überlappt –
+   übereinander geschoben wirkte es chaotisch. Die Regeln hängen an der Karte selbst: die Kopie,
+   die beim Ziehen mitwandert, liegt außerhalb des Boards (`BoardCard`). */
 .tcell.board-cell {
   width: 100%;
 }
 
 .tcard.board-card {
+  display: block;
+  height: 112px;
   min-height: 0;
+  border-radius: 10px;
   overflow: hidden;
+  /* Kante, Zeile und Fuß liegen über dem Bild, aber nicht über der Nachbarkarte. */
+  isolation: isolate;
 }
 
-.tcard.board-card:has(.tcard-cover) {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  min-height: 92px;
-}
-
-.tcard.board-card:has(.tcard-cover) > :not(.tcard-cover) {
-  grid-column: 2;
-}
-
-.tcard.board-card .tcard-crumb {
-  grid-row: 1;
-}
-
-.tcard.board-card .tcard-head {
-  grid-row: 2;
-}
-
-.tcard.board-card .tcard-foot {
-  grid-row: 3;
-  margin-top: 0;
-  border-radius: 0 0 10px 0;
-}
-
-.tcard.board-card .tcard-cover {
-  position: relative;
-  inset: auto;
-  grid-column: 1;
-  grid-row: 1 / -1;
-  border-radius: 0;
-  border-right: 1px solid var(--line);
-}
-
+/* Oben dunkel, damit die Zeile auf jedem Bild lesbar bleibt; nach unten wird das Bild frei. */
 .tcard.board-card .tcard-cover::after {
-  display: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 8, 7, 0.9) 0,
+    rgba(6, 8, 7, 0.55) 32px,
+    rgba(0, 0, 0, 0.05) 60%,
+    transparent
+  );
 }
 
-.tcard.board-card:has(.tcard-cover) .tcard-title,
-.tcard.board-card:has(.tcard-cover) .tcard-crumb {
-  color: inherit;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
+.bcard-edge {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
 }
 
-.tcard.board-card:has(.tcard-cover) .tcard-crumb {
+.bcard-edge.st-ready {
+  background: var(--accent);
+}
+
+.bcard-edge.st-progress {
+  background: var(--info);
+}
+
+.bcard-edge.st-done {
+  background: var(--ok);
+}
+
+.bcard-edge.st-blocked {
+  background: var(--p1);
+}
+
+.bcard-edge.st-unclear {
+  background: var(--unclear);
+}
+
+.bcard-row {
+  position: relative;
+  z-index: 1;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px 0 12px;
+}
+
+/* Auf dem Bild ist die Zeile hell – in beiden Farbschemata. Auf dem Handy fehlt das Bild (unten). */
+@media (min-width: 721px) {
+  .tcard.board-card:has(.tcard-cover) .bcard-row {
+    --ink: #fff;
+    --muted: rgba(255, 255, 255, 0.78);
+    --faint: rgba(255, 255, 255, 0.6);
+    color: #fff;
+  }
+
+  /* Schwarze Kontur wie auf den anderen Karten – die Füllung bleibt, die Kontur liegt darunter. */
+  .tcard.board-card:has(.tcard-cover) .bcard-title {
+    -webkit-text-stroke: 2.5px #000;
+    paint-order: stroke fill;
+  }
+}
+
+.bcard-title {
+  flex: 1;
+  min-width: 0;
+  font: 600 13px/1.2 var(--display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bcard-title em {
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.bcard-mark {
+  margin-right: 0.3em;
+}
+
+.bcard-badges {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+}
+
+.bcard-foot {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 7px 14px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  font: 600 10.5px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--muted);
 }
 
-/* Gesperrte sind schon ausgegraut – das Schloss im Fuß erübrigt sich (der Grund steht im Hinweis). */
-.tcard.board-card .tcard-badges .lock {
-  display: none;
+.bcard-status {
+  flex: none;
 }
 
-/* Erledigtes: das Bild tritt zurück. */
-.tcard.board-card.done .tcard-cover {
-  filter: grayscale(1);
-  opacity: 0.45;
+.bcard-foot .segbar {
+  flex: 1;
+  width: auto;
+}
+
+/* Der Fuß trägt die Farbe des Status wie auf den anderen Karten; „Offen“ bleibt grau. */
+.bcard-foot.st-ready {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border-top-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+
+.bcard-foot.st-progress {
+  background: color-mix(in srgb, var(--info) 22%, var(--surface));
+  border-top-color: color-mix(in srgb, var(--info) 45%, var(--line));
+}
+
+.bcard-foot.st-done {
+  background: color-mix(in srgb, var(--ok) 22%, var(--surface));
+  border-top-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+
+.bcard-foot.st-blocked {
+  background: color-mix(in srgb, var(--p1) 18%, var(--surface));
+  border-top-color: color-mix(in srgb, var(--p1) 40%, var(--line));
+}
+
+.bcard-foot.st-unclear {
+  background: color-mix(in srgb, var(--unclear) 20%, var(--surface));
+  border-top-color: color-mix(in srgb, var(--unclear) 45%, var(--line));
+}
+
+/* Erledigtes tritt zurück, bleibt aber deckend. */
+.tcard.board-card.done {
+  opacity: 1;
+  filter: saturate(0.5);
+}
+
+.tcard.board-card.done .bcard-title {
+  text-decoration: line-through;
+  opacity: 0.7;
 }
 
 /* Unteraufgaben liegen in einem eigenen Rahmen unter dem Namen ihres Elternteils –
@@ -309,9 +412,8 @@
 
 /* Auf dem Handy tragen die Karten kein Titelbild – es braucht dort zu viel Platz. */
 @media (max-width: 720px) {
-  .tcard.board-card:has(.tcard-cover) {
-    display: flex;
-    min-height: 0;
+  .tcard.board-card {
+    height: 64px;
   }
 
   .tcard.board-card .tcard-cover {
