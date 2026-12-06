@@ -27,7 +27,7 @@ import { MS_STATUS } from './ui/icons.js';
 import { fillPreviews } from './ui/previews.js';
 
 export const VIEWS = [
-  'tisch',
+  'spur',
   'board',
   'plan',
   'backlog',
@@ -57,7 +57,7 @@ const LAYOUT_DEFAULT: Record<LayoutView, Layout> = {
 export const isLayoutView = (v: View): v is LayoutView => (LAYOUT_VIEWS as readonly View[]).includes(v);
 
 export const VIEW_LABEL: Record<View, string> = {
-  tisch: 'Tisch',
+  spur: 'Spur',
   board: 'Board',
   plan: 'Plan',
   backlog: 'Backlog',
@@ -72,12 +72,12 @@ export const VIEW_LABEL: Record<View, string> = {
 /**
  * Die Reiter im Kopf. Der Papierkorb hängt wie im Prototyp unten in der Seitenleiste.
  * „Bilder“ gibt es im Prototyp nicht – auf Wunsch dazugekommen: die Galerie ist ein Bestand wie das Archiv, kein Teil der Liste.
- * „Tisch“ (Wunsch des Nutzers) steht als erster: der aktive Milestone als Kartenspiel.
+ * „Spur“ (Wunsch des Nutzers) steht als erster: die Arbeit der aktiven Milestones in vier Spalten.
  * „Board“ (Wunsch des Nutzers) steht gleich dahinter: dieselbe Arbeit als Kanban.
  * „Releases“ steht vor dem Plan – im Plan steht, was einem Release angehört –, die Doku hinter
  * dem Zeitplan (Wunsch des Nutzers).
  */
-export const TABS: View[] = ['tisch', 'board', 'releases', 'plan', 'backlog', 'timeline', 'docs', 'bilder', 'archive'];
+export const TABS: View[] = ['spur', 'board', 'releases', 'plan', 'backlog', 'timeline', 'docs', 'bilder', 'archive'];
 
 export type Dialog = 'none' | 'categories' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
 

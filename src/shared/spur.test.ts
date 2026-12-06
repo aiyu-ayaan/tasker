@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { closedRoots, FAM_COLORS, isFinished, isLate, SIDE, spurLayout, spurMove, spurStep, STACK_STAYS, vorratKind } from './spur.js';
+import { Builder } from './testing.js';
+import { sidequestRoots } from './tisch.js';
+
+const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
+
+function setup() {
+  return new Builder()
+    .project('p')
+    .milestone('m', 'p', { status: 'progress' })
+    .milestone('m2', 'p', { status: 'progress' })
+    .group('sq', 'p', 'Nebenquests', 'sidequest')
+    .task('stapel', 'p', { milestoneId: 'm', status: 'ready' })
+    .task('k1', 'p', { milestoneId: 'm', parentId: 'stapel', status: 'done', doneAt: '2026-01-02T10:00:00Z' })
+    .task('k2', 'p', { milestoneId: 'm', parentId: 'stapel', status: 'ready', playOrder: 2 })
+    .task('k3', 'p', { milestoneId: 'm', parentId: 'stapel', status: 'ready', playOrder: 1 })
+    .task('k4', 'p', { milestoneId: 'm', parentId: 'stapel', status: 'ready' })
+    .task('a', 'p', { milestoneId: 'm', status: 'open' })
+    .task('b', 'p', { milestoneId: 'm', status: 'blocked' })
+    .task('u', 'p', { milestoneId: 'm', status: 'unclear' })
+    .task('c', 'p', { milestoneId: 'm', status: 'progress', playOrder: 3 })
+    .task('d', 'p', { milestoneId: 'm', status: 'progress', playOrder: 1 })
+    .task('fertig', 'p', { milestoneId: 'm2', status: 'ready' })
+    .task('f1', 'p', { milestoneId: 'm2', parentId: 'fertig', status: 'done', doneAt: '2026-01-03T10:00:00Z' })
+    .task('zu', 'p', { milestoneId: 'm2', status: 'done', doneAt: '2026-01-01T10:00:00Z' })
+    .task('bug', 'p', { groupId: 'sq', status: 'ready' })
+    .task('idee', 'p', { groupId: 'sq', status: 'open' })
+    .build();
+}
+
+const all = new Set<string>();
+
+function layout(ws: ReturnType<typeof setup>, filter: ReadonlySet<string> = all) {
+  return spurLayout(ws, [ws.milestone('m')!, ws.milestone('m2')!], sidequestRoots(ws, 'p'), filter);
+}
+
+describe('Spur', () => {
+  it('verteilt die Aufgaben ohne Unteraufgaben auf die Spalten', () => {
+    const l = layout(setup());
+    // Als Nächstes: erst mit Platz in dessen Reihenfolge, dann ohne in Baumreihenfolge (D3, N1).
+    assert.deepEqual(ids(l.queue), ['k3', 'k2', 'k4', 'bug']);
+    assert.deepEqual(ids(l.now), ['d', 'c']);
+    // Erledigt: zuletzt Erledigtes oben (E3).
+    assert.deepEqual(ids(l.done), ['f1', 'k1', 'zu']);
+    // Vorrat zählt Offen, Unklar, Blockiert – die offene Nebenquest bleibt im Backlog (V8, W4).
+    assert.equal(l.openCount, 3);
+  });
+
+  it('Gruppen zählen nur Aufgaben ohne Unteraufgaben (F1, F5)', () => {
+    const l = layout(setup());
+    const m = l.groups.find((g) => g.id === 'm')!;
+    assert.deepEqual([m.done, m.total], [1, 9]);
+    const side = l.groups.find((g) => g.id === SIDE)!;
+    assert.deepEqual([side.done, side.total], [0, 1]);
+  });
+
+  it('der Filter wirkt auf alle Spalten (F3)', () => {
+    const l = layout(setup(), new Set([SIDE]));
+    assert.deepEqual(ids(l.shown), [SIDE]);
+    assert.deepEqual(ids(l.queue), ['bug']);
+    assert.deepEqual(ids(l.now), []);
+    assert.equal(l.openCount, 0);
+    // Alle Gruppen bleiben für die Filterleiste.
+    assert.equal(l.groups.length, 3);
+  });
+
+  it('ein Stapel, unter dem alles erledigt ist, wartet in Erledigt aufs Abschließen (E2, V6)', () => {
+    const ws = setup();
+    const l = layout(ws);
+    assert.deepEqual(ids(l.finished), ['fertig']);
+    assert.ok(isFinished(ws, ws.task('fertig')!));
+    assert.equal(vorratKind(ws, ws.task('fertig')!, false), 'hidden');
+  });
+
+  it('der Vorrat zeigt Stapel, Leisten und Verweise (V3–V6)', () => {
+    const ws = setup();
+    const kind = (id: string, side = false) => vorratKind(ws, ws.task(id)!, side);
+    assert.equal(kind('stapel'), 'stack');
+    assert.equal(kind('a'), 'strip');
+    assert.equal(kind('b'), 'strip');
+    assert.equal(kind('u'), 'strip');
+    assert.equal(kind('k2'), 'ref');
+    assert.equal(kind('c'), 'ref');
+    assert.equal(kind('k1'), 'hidden');
+    assert.equal(kind('bug', true), 'ref');
+    assert.equal(kind('idee', true), 'hidden');
+  });
+
+  it('erledigte oberste Aufgaben stehen gesammelt unter dem Baum (V7)', () => {
+    const ws = setup();
+    const m2 = layout(ws).groups.find((g) => g.id === 'm2')!;
+    assert.deepEqual(ids(closedRoots(ws, m2)), ['zu']);
+  });
+
+  it('Familienfarben hängen an der Reihenfolge der obersten Aufgaben, nicht am Filter (L2)', () => {
+    const ws = setup();
+    const a = layout(ws).famColor;
+    const b = layout(ws, new Set(['m2'])).famColor;
+    assert.equal(a.get('stapel'), FAM_COLORS[0]);
+    assert.equal(a.get('fertig'), b.get('fertig'));
+  });
+
+  it('ein Milestone ist überzogen, wenn sein Enddatum vorbei ist (D8)', () => {
+    const ws = new Builder()
+      .project('p')
+      .milestone('m', 'p', { status: 'progress', endDate: '2026-12-01' })
+      .build();
+    const m = ws.milestone('m')!;
+    assert.ok(isLate(m, '2026-12-06'));
+    assert.ok(!isLate(m, '2026-12-01'));
+  });
+
+  describe('Ablegen', () => {
+    const move = (ws: ReturnType<typeof setup>, id: string, to: Parameters<typeof spurMove>[3], before: string | null = null) =>
+      spurMove(ws, layout(ws), ws.task(id)!, to, before);
+    const refused = (r: ReturnType<typeof spurMove>): boolean => typeof r === 'object' && 'refusal' in r;
+    const changes = (r: ReturnType<typeof spurMove>) => {
+      assert.ok(typeof r === 'object' && 'steps' in r, JSON.stringify(r));
+      return Object.fromEntries(r.steps.map((s) => { const p = s as { id: string; changes: unknown }; return [p.id, p.changes]; }));
+    };
+
+    it('in „Als Nächstes“ an die markierte Stelle, mit Status Bereit (N5)', () => {
+      const ws = setup();
+      // Reihe vorher: k3, k2, k4, bug – „a“ landet vor k2.
+      assert.deepEqual(changes(move(ws, 'a', 'ready', 'k2')), {
+        a: { status: 'ready', playOrder: 2 },
+        k2: { playOrder: 3 },
+        k4: { playOrder: 4 },
+        bug: { playOrder: 5 },
+      });
+    });
+
+    it('ohne Platz hinten an (N5)', () => {
+      const ws = setup();
+      assert.deepEqual(changes(move(ws, 'a', 'ready')), {
+        k4: { playOrder: 3 },
+        bug: { playOrder: 4 },
+        a: { status: 'ready', playOrder: 5 },
+      });
+    });
+
+    it('innerhalb einer Spalte nur umsortieren, der Status bleibt (Z7)', () => {
+      const ws = setup();
+      assert.deepEqual(changes(move(ws, 'c', 'progress', 'd')), { c: { playOrder: 1 }, d: { playOrder: 2 } });
+      // Wer schon in der Reihe steht, bekommt keinen Status mit – auch wenn neu durchgezählt wird.
+      assert.deepEqual(changes(move(ws, 'k2', 'ready', 'k4')), { k4: { playOrder: 3 }, bug: { playOrder: 4 } });
+    });
+
+    it('nach „Jetzt“ nur Bereites ohne Kette (W3, J4)', () => {
+      const ws = setup();
+      assert.ok(refused(move(ws, 'a', 'progress')));
+      assert.ok(refused(move(ws, 'b', 'progress')));
+      assert.deepEqual(changes(move(ws, 'k3', 'progress', 'd')), {
+        k3: { status: 'progress', playOrder: 1 },
+        d: { playOrder: 2 },
+      });
+    });
+
+    it('der Vorrat setzt nur Offen, ohne Platz (V9)', () => {
+      const ws = setup();
+      assert.deepEqual(changes(move(ws, 'k2', 'open')), { k2: { status: 'open' } });
+      assert.equal(move(ws, 'b', 'open'), 'same');
+      assert.equal(move(ws, 'u', 'open'), 'same');
+    });
+
+    it('Erledigt setzt nur Erledigt – nicht mit offener Checkliste (E4, W3)', () => {
+      const ws = new Builder()
+        .project('p')
+        .milestone('m', 'p', { status: 'progress' })
+        .task('x', 'p', { milestoneId: 'm', status: 'progress' })
+        .task('y', 'p', { milestoneId: 'm', status: 'ready', desc: '- [ ] noch offen' })
+        .build();
+      const l = spurLayout(ws, [ws.milestone('m')!], [], all);
+      assert.deepEqual(changes(spurMove(ws, l, ws.task('x')!, 'done', null)), { x: { status: 'done' } });
+      assert.ok(refused(spurMove(ws, l, ws.task('y')!, 'done', null)));
+    });
+
+    it('Erledigtes lässt sich wieder herausziehen (E5)', () => {
+      const ws = setup();
+      assert.deepEqual(changes(move(ws, 'k1', 'open')), { k1: { status: 'open' } });
+      assert.deepEqual(changes(move(ws, 'k1', 'progress')), { c: { playOrder: 2 }, k1: { status: 'progress', playOrder: 3 } });
+      assert.equal(move(ws, 'k1', 'done'), 'same');
+    });
+  });
+
+  describe('Leertaste', () => {
+    const step = (ws: ReturnType<typeof setup>, id: string, dir: 1 | -1 = 1) => spurStep(ws, layout(ws), ws.task(id)!, dir);
+    const changes = (r: ReturnType<typeof spurStep>) => {
+      assert.ok(typeof r === 'object' && 'steps' in r, JSON.stringify(r));
+      return Object.fromEntries(r.steps.map((s) => { const p = s as { id: string; changes: unknown }; return [p.id, p.changes]; }));
+    };
+
+    it('Offen → Bereit reiht hinten ein (T3, T4)', () => {
+      const ws = setup();
+      assert.deepEqual(changes(step(ws, 'a')), { k4: { playOrder: 3 }, bug: { playOrder: 4 }, a: { status: 'ready', playOrder: 5 } });
+    });
+
+    it('zurück und an den Enden Schluss (T3)', () => {
+      const ws = setup();
+      assert.deepEqual(changes(step(ws, 'k2', -1)), { k2: { status: 'open' } });
+      assert.equal(step(ws, 'a', -1), 'same');
+      assert.equal(step(ws, 'k1'), 'same');
+      assert.deepEqual(changes(step(ws, 'k1', -1)), { c: { playOrder: 2 }, k1: { status: 'progress', playOrder: 3 } });
+    });
+
+    it('aus Unklar und Blockiert erst auf Offen (B1)', () => {
+      const ws = setup();
+      assert.deepEqual(changes(step(ws, 'u')), { u: { status: 'open' } });
+      assert.deepEqual(changes(step(ws, 'b', -1)), { b: { status: 'open' } });
+    });
+
+    it('die Sperren gelten auch für die Leertaste (W3)', () => {
+      const ws = new Builder()
+        .project('p')
+        .milestone('m', 'p', { status: 'progress' })
+        .task('vor', 'p', { milestoneId: 'm', status: 'open' })
+        .task('kette', 'p', { milestoneId: 'm', status: 'ready', deps: ['vor'] })
+        .task('liste', 'p', { milestoneId: 'm', status: 'progress', desc: '- [ ] offen' })
+        .build();
+      const l = spurLayout(ws, [ws.milestone('m')!], [], all);
+      for (const id of ['kette', 'liste']) {
+        const r = spurStep(ws, l, ws.task(id)!, 1);
+        assert.ok(typeof r === 'object' && 'refusal' in r, id);
+      }
+    });
+
+    it('Stapel: nur abschließen, wenn alles darunter erledigt ist (T5, B5)', () => {
+      const ws = setup();
+      assert.deepEqual(step(ws, 'stapel'), { refusal: STACK_STAYS });
+      assert.deepEqual(changes(step(ws, 'fertig')), { fertig: { status: 'done' } });
+      assert.deepEqual(step(ws, 'fertig', -1), { refusal: STACK_STAYS });
+      const offen = new Builder()
+        .project('p')
+        .milestone('m', 'p', { status: 'progress' })
+        .task('s', 'p', { milestoneId: 'm', status: 'ready', desc: '- [ ] Kriterium' })
+        .task('k', 'p', { milestoneId: 'm', parentId: 's', status: 'done' })
+        .build();
+      const r = spurStep(offen, spurLayout(offen, [offen.milestone('m')!], [], all), offen.task('s')!, 1);
+      assert.ok(typeof r === 'object' && 'refusal' in r && r.refusal !== STACK_STAYS);
+    });
+  });
+});

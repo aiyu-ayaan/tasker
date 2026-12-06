@@ -1,0 +1,824 @@
+/* Die Spur – Regeln 1:1 aus dem Kanban-Entwurf (mockups/kanban/style.css, Konzept A),
+   eingegrenzt auf `.spur-view`, damit nichts mit dem Rest der App zusammenstößt.
+   Die normale Karte ist die Karte von Tasker (`.tcard`, wie im Entwurf „so wie heute“). */
+
+.spur-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  line-height: 1.4;
+}
+
+.spur-empty {
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  text-align: center;
+}
+
+.spur-empty-title {
+  font: 600 18px/1.3 var(--display);
+  margin: 0;
+}
+
+.spur-view .scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* ------------------------------------------------------------ Filterleiste (F) */
+
+.spur-view .sp-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  flex-wrap: wrap;
+}
+
+.spur-view .fchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.spur-view .fchip:hover {
+  background: var(--hover);
+}
+
+.spur-view .fchip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.spur-view .fchip .dia {
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.spur-view .fchip.on .dia {
+  color: var(--accent-ink);
+}
+
+.spur-view .fchip .v,
+.spur-view .fchip .n {
+  font: 500 11px/1 var(--mono);
+  opacity: 0.75;
+}
+
+.spur-view .fchip .mbar {
+  width: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  overflow: hidden;
+}
+
+.spur-view .fchip .mbar i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+
+.spur-view .bar-hint {
+  margin-left: auto;
+  display: flex;
+  gap: 14px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.spur-view .bar-hint kbd {
+  font: 500 11px/1 var(--mono);
+  padding: 2px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--muted);
+  background: var(--surface);
+}
+
+/* ------------------------------------------------------------ Spalten (R) */
+
+.spur {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 330px minmax(420px, 1fr) 270px 250px;
+  gap: 14px;
+  padding: 0 20px 16px;
+}
+
+.spur .sp-col {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 55%, var(--bg));
+  padding: 12px 12px 0;
+}
+
+.spur .sp-col > .scroll {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -12px;
+  padding: 2px 12px 14px;
+}
+
+.spur .sp-now {
+  background: color-mix(in srgb, var(--info) 7%, var(--bg));
+  border-color: color-mix(in srgb, var(--info) 28%, var(--line));
+}
+
+.spur .sp-queue {
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg));
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+}
+
+.spur .sp-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 16px;
+  padding: 10px 6px 6px 8px;
+  align-content: flex-start;
+  min-height: 200px;
+}
+
+.spur .sp-nowlist {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 6px 6px;
+  min-height: 200px;
+}
+
+.spur .colhead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 2px 8px;
+  font: 600 12px/1.3 var(--body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.spur .colhead .n {
+  font: 500 12px/1 var(--mono);
+  color: var(--faint);
+  letter-spacing: 0;
+}
+
+.spur .colhead small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  font-size: inherit;
+  color: var(--faint);
+}
+
+.spur .empty {
+  display: grid;
+  place-items: center;
+  min-height: 90px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 11px;
+  color: var(--faint);
+  font-size: 12.5px;
+  text-align: center;
+  padding: 10px;
+}
+
+/* ------------------------------------------------------------ Vorrat (V) */
+
+.spur .vgroup {
+  margin: 4px 0 14px;
+}
+
+.spur .vg-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 7px;
+  font: 600 13.5px/1.3 var(--display);
+}
+
+.spur .vg-head .dia {
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.spur .vg-head .star {
+  color: var(--pts, var(--p2));
+}
+
+.spur .vg-head .v {
+  font: 500 11px/1 var(--mono);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+
+.spur .vg-head .n {
+  margin-left: auto;
+  font: 600 12px/1 var(--mono);
+  color: var(--muted);
+}
+
+.spur .vg-head .late {
+  color: var(--bad, var(--p1));
+  font: 500 11px/1 var(--mono);
+}
+
+.spur .vtree {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spur .vnode {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spur .vkids {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 1.5px solid color-mix(in srgb, var(--fam) 40%, transparent);
+  margin-left: 8px;
+}
+
+.spur .vref {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 8px 0 6px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: grab;
+}
+
+.spur .vref:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.spur .vref.sel {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.spur .vref .t {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spur .vref .lockb {
+  flex: none;
+}
+
+.spur .vdone {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.spur .seal {
+  border-radius: 50%;
+  background: var(--surface) center / cover;
+  border: 2px solid var(--fam);
+}
+
+.spur .seal.sm {
+  width: 18px;
+  height: 18px;
+  border-width: 1.5px;
+  flex: none;
+  opacity: 0.8;
+}
+
+/* ------------------------------------------------------------ Nummer (N2, V5) */
+
+.spur .qn {
+  position: absolute;
+  z-index: 3;
+  top: -8px;
+  left: -8px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 600 12px/1 var(--mono);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.spur .qn.sm {
+  position: static;
+  min-width: 20px;
+  height: 18px;
+  font-size: 11px;
+  box-shadow: none;
+  flex: none;
+}
+
+.spur .qn.now {
+  background: var(--info);
+}
+
+/* ------------------------------------------------------------ Abzeichen (K4) */
+
+.spur .badges {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.spur .lockb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--p1);
+  font: 600 11px/1 var(--mono);
+}
+
+.spur .lockb.inh {
+  opacity: 0.55;
+}
+
+.spur .clb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 500 11px/1 var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.spur .clb.full {
+  color: var(--ok);
+}
+
+.spur .drawb {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.spur .cnt {
+  font: 600 12px/1 var(--body);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.spur .mk {
+  margin-right: 4px;
+}
+
+/* ------------------------------------------------------------ Leiste (V3, V4, E3) */
+
+.spur .strip {
+  position: relative;
+  height: 38px;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+  flex: none;
+  cursor: grab;
+}
+
+.spur .strip.deck {
+  cursor: default;
+}
+
+.spur .strip .cover {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 30%;
+}
+
+.spur .strip .cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(8, 10, 9, 0.9) 0%, rgba(8, 10, 9, 0.66) 50%, rgba(8, 10, 9, 0.38) 100%);
+}
+
+.spur .srow {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px 0 12px;
+}
+
+.spur .stitle {
+  flex: 1;
+  min-width: 0;
+  font: 600 13px/1.2 var(--display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spur .strip:has(.cover) .stitle {
+  color: #fff;
+  -webkit-text-stroke: 2.5px #000;
+  paint-order: stroke fill;
+}
+
+/* Auf dem Bild ist die Zeile hell – in beiden Farbschemata (wie die liegende Board-Karte). */
+.spur .strip:has(.cover) .srow {
+  --ink: #fff;
+  --muted: rgba(255, 255, 255, 0.78);
+  --faint: rgba(255, 255, 255, 0.6);
+}
+
+.spur .strip .badges {
+  flex: none;
+}
+
+/* linke Kante in der Farbe des Status */
+.spur .strip::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--stc, color-mix(in srgb, var(--ink) 25%, transparent));
+}
+
+.spur .stc-ready {
+  --stc: var(--accent);
+}
+
+.spur .stc-progress {
+  --stc: var(--info);
+}
+
+.spur .stc-done {
+  --stc: var(--ok);
+}
+
+.spur .stc-blocked {
+  --stc: var(--p1);
+}
+
+.spur .stc-unclear {
+  --stc: var(--unclear);
+}
+
+.spur .stc-open {
+  --stc: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+.spur .strip.deck {
+  height: 40px;
+  border-color: color-mix(in srgb, var(--fam) 45%, var(--line-strong));
+}
+
+.spur .strip.deck::before {
+  background: var(--fam);
+}
+
+.spur .strip.deck .stitle {
+  font-weight: 700;
+}
+
+.spur .strip .sbar {
+  position: absolute;
+  z-index: 2;
+  left: 4px;
+  right: 0;
+  bottom: 0;
+}
+
+.spur .strip .sbar .segbar {
+  height: 3px;
+  gap: 1px;
+  border-radius: 0;
+}
+
+.spur .strip .sbar .sg {
+  border-radius: 0;
+}
+
+.spur .strip.done {
+  opacity: 0.6;
+}
+
+.spur .strip.done .stitle {
+  text-decoration: line-through;
+}
+
+.spur .strip.sel {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* ------------------------------------------------------------ Karte (N, J, K) */
+
+.spur .sp-card {
+  position: relative;
+  flex: none;
+  display: flex;
+}
+
+.spur .sp-card.n {
+  width: 128px;
+  min-height: 176px;
+}
+
+.spur .sp-card > .tcard {
+  cursor: grab;
+}
+
+/* Unter dem Pfad rückt der Titel näher heran (wie im Entwurf). */
+.spur .tcard-crumb + .tcard-head {
+  padding-top: 3px;
+}
+
+/* Gesperrt: feine rote Schrägstreifen über der Karte (N6). */
+.spur .sp-card.locked > .tcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(135deg, transparent 0 9px, rgba(229, 122, 102, 0.1) 9px 11px);
+  pointer-events: none;
+}
+
+/* groß (Jetzt, J1, J2) */
+.spur .sp-card.xl {
+  width: 100%;
+  min-height: 280px;
+}
+
+.spur .sp-card.xl .tcard-title {
+  font-size: 19px;
+  -webkit-line-clamp: 3;
+}
+
+.spur .sp-card.xl .tcard-crumb {
+  font-size: 12px;
+  padding: 10px 14px 0;
+}
+
+.spur .sp-card.xl .tcard-head {
+  padding: 4px 14px 10px;
+}
+
+.spur .sp-card.xl .tcard-foot {
+  padding: 10px 12px 12px;
+}
+
+.spur .xl-items {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  padding: 8px 12px 9px;
+  background: color-mix(in srgb, var(--sunk) 82%, transparent);
+  backdrop-filter: blur(3px);
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spur .xl-items + .tcard-foot {
+  margin-top: 0;
+}
+
+.spur .xl-items div {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.spur .xl-items .bx {
+  width: 12px;
+  height: 12px;
+  border: 1.4px solid var(--muted);
+  border-radius: 3px;
+  flex: none;
+}
+
+.spur .xl-items .ok .bx {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.spur .xl-items .ok span:last-child {
+  text-decoration: line-through;
+  color: var(--faint);
+}
+
+/* ------------------------------------------------------------ Erledigt (E) */
+
+.spur .vfin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spur .vfin .strip {
+  flex: 1;
+  min-width: 0;
+}
+
+.spur .done-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.spur .done-list .strip:not(.deck) {
+  height: 32px;
+}
+
+.spur .done-more {
+  color: var(--faint);
+  font-size: 12px;
+  padding: 6px 4px;
+}
+
+.spur .done-count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 2px 12px;
+}
+
+.spur .done-count b {
+  font: 700 28px/1 var(--display);
+  color: var(--ok);
+}
+
+.spur .done-count span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.spur .btn-s {
+  border: 1px solid color-mix(in srgb, var(--ok) 50%, var(--line-strong));
+  background: color-mix(in srgb, var(--ok) 15%, var(--surface));
+  color: var(--ok);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font: 600 11.5px/1.2 var(--body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.spur .btn-s:hover {
+  background: color-mix(in srgb, var(--ok) 25%, var(--surface));
+}
+
+/* ------------------------------------------------------------ Aufblitzen (V5) */
+
+.spur .flash {
+  animation: spur-flash 0.9s ease;
+}
+
+@keyframes spur-flash {
+  0%,
+  100% {
+    filter: none;
+  }
+  30% {
+    filter: brightness(1.6) drop-shadow(0 0 10px var(--accent));
+  }
+}
+
+/* ------------------------------------------------------------ Ziehen (Z) */
+
+.spur .sp-col.dz-on {
+  outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: -2px;
+  background-color: color-mix(in srgb, var(--accent) 7%, transparent) !important;
+}
+
+.spur .sp-col.dz-bad {
+  outline: 2px dashed color-mix(in srgb, var(--bad) 70%, transparent);
+  outline-offset: -2px;
+  background-color: color-mix(in srgb, var(--bad) 7%, transparent) !important;
+}
+
+.spur .sp-ghost {
+  position: fixed !important;
+  left: 0;
+  top: 0;
+  z-index: 950;
+  margin: 0 !important;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.55));
+}
+
+.spur .sp-dragging {
+  opacity: 0.3;
+}
+
+.spur-view .sp-dropmark {
+  position: fixed;
+  z-index: 900;
+  pointer-events: none;
+  background: var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 10px var(--accent);
+  display: none;
+}
+
+body.spur-drag,
+body.spur-drag * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------ Meldung (A2) */
+
+/* Unten in der Mitte, gleitet herauf und nach 2,6 s wieder hinab (wie im Entwurf). Die Fläche
+   kommt aus den Farb-Tokens – im dunklen Schema fast genau das Grau des Entwurfs (B4). */
+.toast.spur-toast {
+  bottom: 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface) 58%, var(--line-strong));
+  line-height: 1.4;
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  z-index: 1000;
+  animation: spur-toast 2.6s ease both;
+}
+
+.toast.spur-toast button {
+  color: var(--accent);
+}
+
+@keyframes spur-toast {
+  0% {
+    opacity: 0;
+    translate: 0 20px;
+  }
+  7.7%,
+  92.3% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast.spur-toast {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------ Familie (L1) */
+
+.spur-view.spotting [data-fam] {
+  transition:
+    opacity 0.18s ease,
+    filter 0.18s ease;
+}

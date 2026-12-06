@@ -24,7 +24,7 @@ import { ArchiveBar, ArchiveView, TrashBar, TrashView } from './ui/archive.js';
 import { useGlobalKeys } from './ui/keys.js';
 import { Outline } from './ui/views.js';
 import { Board } from './ui/Board.js';
-import { Tisch } from './ui/Tisch.js';
+import { Spur } from './ui/Spur.js';
 import { HideDoneSwitch } from './ui/hideDone.js';
 import { SearchButton, SearchPalette } from './ui/Search.js';
 import { QuickAdd } from './ui/QuickAdd.js';
@@ -117,12 +117,13 @@ function Shell({
   // Änderungen aus anderen Tabs und Geräten kommen über den Strom herein.
   useEffect(() => connectEvents(), []);
 
-  // Kurzmeldungen verschwinden von selbst wieder.
+  // Kurzmeldungen verschwinden von selbst wieder – in der Spur wie im Entwurf nach 2,6 s (A2).
+  const spurToast = view === 'spur';
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => say(null), 4000);
+    const t = setTimeout(() => say(null), spurToast ? 2600 : 4000);
     return () => clearTimeout(t);
-  }, [toast, say]);
+  }, [toast, say, spurToast]);
 
   // Kürzel, die überall gelten: Suche, schnell ein Task, Hilfe und Seitenleiste.
   useEffect(() => {
@@ -218,7 +219,7 @@ function Shell({
   const title = scope === 'all' ? 'Alle Projekte' : (ws.project(scope)?.name ?? 'Projekt');
 
   const toastBox = toast && (
-    <div className="toast" role="status">
+    <div key={spurToast ? toast : undefined} className={`toast ${spurToast ? 'spur-toast' : ''}`} role="status">
       <span>{toast}</span>
       {state.toastUndo && (
         <button onClick={() => void state.undo()} title="Rückgängig (Strg+Z)">
@@ -319,7 +320,7 @@ function Shell({
 
           <FilterBar ws={ws} />
 
-          {view === 'tisch' && <Tisch ws={ws} />}
+          {view === 'spur' && <Spur ws={ws} />}
           {view === 'board' && <Board ws={ws} />}
           {(view === 'plan' || view === 'backlog' || view === 'docs') && (
             <Outline ws={ws} view={view} />
@@ -474,8 +475,8 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
 
   if (view === 'archive') return <ArchiveBar />;
   if (view === 'trash') return <TrashBar ws={ws} />;
-  // Der Tisch zeigt immer den ganzen aktiven Milestone – Filter gelten dort nicht.
-  if (view === 'tisch' || view === 'board') return null;
+  // Spur und Board bringen ihre eigene Leiste mit – die Filter der Seitenleiste gelten dort nicht.
+  if (view === 'spur' || view === 'board') return null;
   // Die Releases bringen ihre eigene Leiste mit.
   if (view === 'releases') return null;
 

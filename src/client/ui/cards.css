@@ -121,11 +121,11 @@
   background: var(--surface);
   cursor: default;
   user-select: none;
-  box-shadow: 0 1px 3px rgba(22, 34, 29, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 .tcard:hover {
-  box-shadow: 0 3px 10px rgba(22, 34, 29, 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .tcard.sel,
@@ -133,7 +133,7 @@
   border-color: var(--accent);
   box-shadow:
     0 0 0 2px var(--accent),
-    0 3px 10px rgba(22, 34, 29, 0.14);
+    0 3px 10px rgba(0, 0, 0, 0.4);
 }
 
 /* Markiert (ein Klick, Pfeiltasten) – den Inspektor öffnet erst der Doppelklick. */

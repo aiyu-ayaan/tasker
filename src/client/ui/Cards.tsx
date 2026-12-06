@@ -785,10 +785,13 @@ export function CardFace({
   onTitleDoubleClick,
   onCell,
   crumb = false,
+  beforeFoot,
 }: {
   ws: Workspace;
   task: Task;
   crumb?: boolean;
+  /** Steht zwischen Titel und Fuß – die große Karte der Spur zeigt dort ihre Checkliste. */
+  beforeFoot?: React.ReactNode;
   /** Steht statt des Titels da, solange er bearbeitet wird. */
   titleEdit?: React.ReactNode;
   onTitleDoubleClick?: () => void;
@@ -830,6 +833,8 @@ export function CardFace({
           </span>
         )}
       </div>
+
+      {beforeFoot}
 
       {/* Eine Doku-Seite hat wie im Inspektor weder Status noch Priorität noch Fortschritt. */}
       <div className={`tcard-foot${doc ? '' : ` st-${task.status}`}`}>
