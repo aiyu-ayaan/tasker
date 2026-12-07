@@ -23,7 +23,7 @@ const EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 /** So lange nach dem Ablegen gilt ein neuer Stand noch als dessen Folge. */
 const WINDOW_MS = 3000;
 
-const ITEMS = '.tcard-cell, .list:not(.hier) > .row[data-row]';
+const ITEMS = '.tcard-cell, .list:not(.hier) > .row[data-row], .list.stl .r[data-row]';
 
 type Pending = {
   rects: Map<string, DOMRect>;
@@ -35,15 +35,6 @@ type Pending = {
   hidden: HTMLElement | null;
 };
 let pending: Pending | null = null;
-
-/**
- * Karten: läuft, bevor nach einem neuen Stand gemessen wird (und wenn keiner
- * kommt) – `cardGap.ts` nimmt dann das Auseinanderrücken zurück.
- */
-let beforeFlip: (() => void) | null = null;
-export function onBeforeFlip(fn: () => void): void {
-  beforeFlip = fn;
-}
 
 /** Die Kopie weg, die echte Karte wieder sichtbar. */
 function settle(p: Pending): void {
@@ -103,7 +94,6 @@ export function snapshotDrop(draggedIds: string[]): void {
   // Kommt kein neuer Stand (abgelehnt, nichts geändert), räumt das hier auf.
   setTimeout(() => {
     if (pending !== p) return;
-    beforeFlip?.();
     settle(p);
     pending = null;
   }, WINDOW_MS);
@@ -126,7 +116,6 @@ export function useDropFlip(ref: React.RefObject<HTMLElement | null>, ws: Worksp
     }
     if (p.ws === ws) return;
     p.ws = ws;
-    beforeFlip?.();
 
     const now = items(root).map(({ el, id }) => {
       for (const a of el.getAnimations()) a.cancel();

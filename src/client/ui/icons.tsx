@@ -123,6 +123,13 @@ export function StatusIcon({ status }: { status: Status }) {
   );
 }
 
+/** Das Statuszeichen in einem Menü – farbig wie in der Seitenleiste. */
+export const statusMenuIcon = (status: Status): React.ReactNode => (
+  <span className={`st-nav st-${status}`}>
+    <StatusIcon status={status} />
+  </span>
+);
+
 /** Statuszeichen in der Zeile: erledigt, blockiert, unklar – sonst leer. */
 export const statusMark = (status: Status): string =>
   status === 'done' ? '✓' : status === 'blocked' ? '!' : status === 'unclear' ? '?' : '';
@@ -148,7 +155,7 @@ const RANK: Record<string, number> = {
 };
 
 /** Ein durchgehender Balken, ein Abschnitt je Checklisten-Punkt und Blatt-Aufgabe. */
-export function SegBar({ segments }: { segments: Segment[] }) {
+export function SegBar({ segments, className = '' }: { segments: Segment[]; className?: string }) {
   if (!segments.length) return null;
 
   const classes = segments
@@ -164,7 +171,7 @@ export function SegBar({ segments }: { segments: Segment[] }) {
     .join(' · ');
 
   return (
-    <span className="segbar" title={title} role="img" aria-label={title}>
+    <span className={`segbar ${className}`} title={title} role="img" aria-label={title}>
       {classes.map((c, i) => (
         <span key={i} className={`sg ${c}`} />
       ))}

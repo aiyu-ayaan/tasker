@@ -14,18 +14,17 @@ import { ImageRejected, imagesIn, prepareImage } from './imageFile.js';
 import { addChild } from './actions.js';
 import { bulkMenu } from './BulkBar.js';
 import { cellMenu, type CellKind } from './cellMenu.js';
-import { dragSource, dropTarget, type Target, useDrag, useDragging, useZone } from './dnd.js';
+import { dragSource, dropTarget, useDrag, useDragging, useZone } from './dnd.js';
 import { CARDS_ICON, CHEVRON_DOWN, CHEVRON_RIGHT, LIST_ICON, PrioIcon, SegBar } from './icons.js';
 import type { Menu, MenuItem } from './Menu.js';
 import { rowMenu } from './rowMenu.js';
 import { ChecklistBadge, DrawingBadge, LockBadge, StatusDot, TaskRow, TitleEdit } from './rows.js';
 import { startTilt } from './cardTilt.js';
-import { gapView, useCardGap, watchCardGap } from './cardGap.js';
 import './cards.css';
 
 /**
  * Die Kartenansicht – ein Versuch, auf Wunsch des Nutzers neben der Liste.
- * Plan, Backlog und Doku wählen das je für sich (`layouts` im Speicher) und zeigen dann nur die Aufgaben bzw. Seiten
+ * Nur noch in der Doku (`layouts` im Speicher); Plan und Backlog sind die Stapelliste. Sie zeigt dann nur die Seiten
  * ohne Elternteil, als Karten nebeneinander. Den Baum darunter zeigt der
  * Inspektor (`Hierarchy`), und zwar immer von der Wurzel an – auch wenn
  * gerade eine Unteraufgabe ausgewählt ist.
@@ -133,64 +132,25 @@ export function chunkCards(rows: OutlineRow[]): (OutlineRow | Task[])[] {
   return out;
 }
 
-/** Der Behälter über einem Kartenraster: Milestone oder Gruppe. */
-export type CardArea = Extract<Target, { type: 'milestone' } | { type: 'group' }>;
-
-/** Die Kopfzeile direkt über einem Raster als Ablageziel – sonst keins. */
-export function cardArea(prev: OutlineRow | Task[] | undefined): CardArea | null {
-  if (!prev || Array.isArray(prev)) return null;
-  if (prev.type === 'milestone') return { type: 'milestone', milestone: prev.milestone };
-  if (prev.type === 'group') return { type: 'group', row: prev };
-  return null;
-}
-
-/**
- * Das Raster unter einem Milestone oder einer Gruppe (Wunsch des Nutzers):
- * die freie Fläche zwischen und neben den Karten nimmt Abgelegtes auf wie
- * die Kopfzeile und hat deren Kontextmenü (über `data-area` in der Liste).
- * Links und rechts einer Karte gilt weiter „davor/danach“ – die Karten
- * fangen das Ziehen selbst ab.
- */
+/** Ein Raster aus Karten, darunter die offenen Schubladen. */
 export function CardGrid({
   ws,
   tasks,
   view,
   menu,
-  area,
 }: {
   ws: Workspace;
   tasks: Task[];
   view: OutlineView;
   menu: Menu;
-  area: CardArea | null;
 }) {
-  const zone = useZone(area);
-  const id = area ? (area.type === 'milestone' ? area.milestone.id : area.row.id) : undefined;
-  // Nur Aufgaben – Milestones und Gruppen ordnen sich weiter an den Kopfzeilen um.
-  const drop = area ? dropTarget(area) : null;
-  const tasksOnly = (f: (e: React.DragEvent) => void) => (e: React.DragEvent) => {
-    if (useDrag.getState().drag?.kind === 'task') f(e);
-  };
   const open = useCardsOpen((s) => s.open);
-  const gap = useGapGrid(view);
   return (
     <>
-    <div
-      className={`card-grid ${zone ? `dz-${zone}` : ''}`}
-      data-view={view}
-      data-area={id}
-      {...gap.events}
-      {...(drop
-        ? {
-            onDragOver: tasksOnly(drop.onDragOver),
-            onDrop: tasksOnly(drop.onDrop),
-          }
-        : {})}
-    >
+    <div className="card-grid" data-view={view}>
       {tasks.map((t) => (
         <TaskCard key={t.id} ws={ws} task={t} menu={menu} />
       ))}
-      {gap.land}
     </div>
     {tasks
       .filter((t) => open[t.id] && ws.kids(t.id).length)
@@ -199,27 +159,6 @@ export function CardGrid({
       ))}
     </>
   );
-}
-
-/**
- * Ein Raster, in dem die Karten beim Sortieren auseinanderrücken (`cardGap.ts`,
- * vorerst im Plan): das Kennzeichen dafür und der Landeplatz in der
- * Lücke. In den anderen Ansichten bleibt es bei der Einfügemarke.
- */
-function useGapGrid(view: OutlineView): { events: React.HTMLAttributes<HTMLDivElement>; land: React.ReactNode } {
-  const ref = useRef<HTMLDivElement>(null);
-  const land = useCardGap((s) => (s.grid && s.grid === ref.current ? s.land : null));
-  const on = gapView(view);
-  useEffect(() => {
-    if (on) watchCardGap();
-  }, [on]);
-  if (!on) return { events: {}, land: null };
-  return {
-    events: { ref, 'data-gapgrid': '' } as React.HTMLAttributes<HTMLDivElement>,
-    land: land && (
-      <i className="cland" style={{ left: land.x, top: land.y, width: land.w, height: land.h }} aria-hidden />
-    ),
-  };
 }
 
 /**
@@ -249,7 +188,6 @@ function CardDrawer({
   const lane = { type: 'task', task: stack, lane: true } as const;
   const zone = useZone(lane);
   const drop = dropTarget(lane);
-  const gap = useGapGrid(view);
   // Nur Aufgaben – ein Milestone oder ein Bild hat in der Schublade nichts verloren.
   const tasksOnly = (f: (e: React.DragEvent) => void) => (e: React.DragEvent) => {
     if (useDrag.getState().drag?.kind === 'task') f(e);
@@ -272,11 +210,10 @@ function CardDrawer({
           ✕
         </button>
       </div>
-      <div className="card-grid" data-view={view} {...gap.events}>
+      <div className="card-grid" data-view={view}>
         {kids.map((k, i) => (
           <TaskCard key={k.id} ws={ws} task={k} menu={menu} fan={i} />
         ))}
-        {gap.land}
       </div>
       {kids
         .filter((k) => open[k.id] && ws.kids(k.id).length)
@@ -663,11 +600,7 @@ function TaskCard({
   const { selected, select, marked, mark, editing, multi, toggleMulti, rangeMulti, clearMulti } = useStore();
   const drawer = useCardsOpen();
   const target = { type: 'task', task, card: true } as const;
-  // Rückt das Raster auseinander (`cardGap.ts`), zeigt die Lücke den Platz –
-  // die Einfügemarke an der Karte bleibt dann weg, „hinein“ leuchtet weiter.
-  const gapOn = useCardGap((s) => s.grid !== null);
-  const over = useZone(target);
-  const zone = gapOn && over !== 'child' && over !== 'into' ? null : over;
+  const zone = useZone(target);
   const files = useFileDrop({ kind: 'task', item: task });
   const dragging = useDragging(task.id);
   const kids = ws.kids(task.id);
@@ -925,7 +858,7 @@ export function Hierarchy({
   // Neben der Liste wird der Titel dort bearbeitet, nicht im Baum. Bewusst ohne
   // `visible`: das meldet die Liste erst nach dem Zeichnen – im ersten Durchgang
   // stünden sonst doch zwei Eingabefelder da.
-  const listEdits = isLayoutView(state.view) && !cardsOn(state);
+  const listEdits = state.view === 'plan' || state.view === 'backlog' || (state.view === 'docs' && !cardsOn(state));
 
   return (
     <section className={`d-section hier-sec ${open && !empty ? '' : 'shut'}`}>

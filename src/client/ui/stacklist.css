@@ -1,0 +1,1304 @@
+/* Stapelliste – Plan und Backlog (Entwurf mockups/tabelle, Verhaltensliste VERHALTEN.md).
+   Die Regeln stammen 1:1 aus dem Entwurf (style.css), mit seinen Klassennamen, und stehen unter
+   .stl-bar bzw. .list.stl, damit sie nichts anderes treffen. Was die App sonst global für dieselben
+   Namen vorgibt (.sec, .tag, .segbar …), wird am Ende zurückgesetzt. */
+
+.stl-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Die Liste scrollt in sich, damit Spaltenköpfe, Kopfbänder und Fachköpfe kleben (R4, M1, G1). */
+.list.stl {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: block;
+  padding: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  container-type: inline-size;
+  font: 400 13.5px/1.4 var(--body);
+  --rowh: 33px;
+  --indent: 22px;
+  --colh: 27px;
+}
+
+.list.stl button {
+  font: inherit;
+  color: inherit;
+}
+
+.stl-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 24px;
+  flex-wrap: wrap;
+}
+
+.stl-bar .fchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.stl-bar .fchip:hover {
+  background: var(--hover);
+}
+
+.stl-bar .fchip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.stl-bar .fchip .dia {
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.stl-bar .fchip.on .dia {
+  color: var(--accent-ink);
+}
+
+.stl-bar .fchip .v,
+.stl-bar .fchip .n {
+  font: 500 11px/1 var(--mono);
+  opacity: 0.75;
+}
+
+.stl-bar .fchip .mbar {
+  width: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  overflow: hidden;
+}
+
+.stl-bar .fchip .mbar i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+
+.stl-bar .bar-hint {
+  margin-left: auto;
+  display: flex;
+  gap: 14px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.stl-bar .bar-hint kbd {
+  font: 500 11px/1 var(--mono);
+  padding: 2px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--muted);
+  background: var(--surface);
+}
+
+
+.list.stl .sheet {
+  --gw: 74px;
+  --cw: 122px;
+  /* Labels bekommen Reserve: selten viele, dann aber ohne Abschneiden. */
+  --tw: clamp(250px, 24vw, 340px);
+  --sw: 148px;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 0 24px 90px;
+}
+
+/* Spaltenköpfe */
+.list.stl .colh {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: var(--gw) minmax(0, 1fr) var(--cw) var(--tw) var(--sw);
+  height: var(--colh);
+  align-items: center;
+  margin: 0 1px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  font: 600 10.5px/1 var(--mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.list.stl .colh span {
+  padding: 0 10px;
+}
+
+.list.stl .colh span:first-child {
+  padding-left: 12px;
+}
+
+.list.stl .colh .right {
+  text-align: right;
+  padding-right: 14px;
+}
+
+/* Abschnittsüberschriften */
+.list.stl .sec {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 2px 10px;
+  font: 600 11.5px/1 var(--mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.list.stl .sec i {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.list.stl .sec .n {
+  color: var(--faint);
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.list.stl .linkish {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  color: var(--accent);
+  font: 500 12.5px/1 var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.list.stl .linkish:hover {
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------ Behälter (Milestone, Gruppe) */
+
+.list.stl .box {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 45%, var(--bg));
+  margin: 0 0 16px;
+  overflow: clip;
+}
+
+.list.stl .box.closed .rows {
+  display: none;
+}
+
+.list.stl .box.closed > :is(.band,
+.list.stl .ghead) {
+  border-bottom: 0;
+}
+
+.list.stl .box.dz-on {
+  outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: -2px;
+}
+
+.list.stl .box.inbox {
+  border-style: dashed;
+  border-color: var(--line-strong);
+}
+
+/* Milestone-Band */
+.list.stl .band {
+  position: sticky;
+  top: var(--colh);
+  z-index: 12;
+  /* Dieselben Spalten wie die Zeilen darunter: links die Griffspalte, dann der Pfeil genau über den Pfeilen der ersten Ebene. */
+  display: grid;
+  grid-template-columns: calc(var(--gw) + 2px) 20px minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 12px 14px 12px 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 75%);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Randstreifen wie bei den Stapeln darunter – gleiche Breite, gleiche Lage, nur in der Farbe des Milestones */
+.list.stl .band::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.list.stl .band.prepared {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, var(--surface)), var(--surface) 75%);
+}
+
+.list.stl .band.prepared::before {
+  opacity: 0.45;
+}
+
+/* Ausgewählter Milestone: derselbe Rahmen wie bei einer Zeile – oben rund wie das Fach, damit er dort nicht abgeschnitten wird */
+.list.stl .band.sel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--accent);
+  border-radius: 11px 11px 0 0;
+  pointer-events: none;
+}
+
+.list.stl .box.closed .band.sel::after {
+  border-radius: 11px;
+}
+
+.list.stl .band .spacer {
+  flex: 1;
+}
+
+/* Die Raute steht in der Spalte der Markierungen, auf der Zeile des Titels */
+.list.stl .b-dia {
+  align-self: start;
+  justify-self: start;
+  width: 28px;
+  margin-left: 14px;
+  text-align: center;
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.list.stl .band .chev {
+  align-self: start;
+  margin-top: 2px;
+}
+
+.list.stl .band:hover {
+  filter: brightness(1.08);
+}
+
+.list.stl .b-main {
+  min-width: 0;
+  padding-left: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list.stl .b-l1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.list.stl .b-l2 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.list.stl .b-title {
+  font: 700 20px/1.2 var(--display);
+}
+
+.list.stl .relchip {
+  font: 500 11px/1 var(--mono);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+
+.list.stl .stpill {
+  font: 600 10.5px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--muted);
+}
+
+.list.stl .stpill.progress {
+  background: color-mix(in srgb, var(--info) 20%, transparent);
+  color: var(--info);
+}
+
+.list.stl .eta {
+  font: 500 12px/1 var(--mono);
+  color: var(--muted);
+}
+
+.list.stl .eta.late {
+  color: var(--bad);
+}
+
+.list.stl .b-num {
+  text-align: right;
+  font: 500 13px/1 var(--mono);
+  color: var(--muted);
+}
+
+.list.stl .b-num b {
+  font: 700 26px/1 var(--display);
+  color: var(--ink);
+  margin-right: 2px;
+}
+
+.list.stl .legend {
+  display: flex;
+  gap: 14px;
+  flex: none;
+  font: 500 11.5px/1 var(--body);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.list.stl .legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.list.stl .legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* Gruppenkopf */
+.list.stl .ghead {
+  position: sticky;
+  top: var(--colh);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px 0 0;
+  background: var(--sunk);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  user-select: none;
+}
+
+.list.stl .ghead:hover {
+  background: var(--hover);
+}
+
+.list.stl .g-title {
+  font: 650 14.5px/1.2 var(--display);
+}
+
+.list.stl .g-n {
+  font: 500 11.5px/1 var(--mono);
+  color: var(--muted);
+}
+
+.list.stl .ghead .spacer {
+  flex: 1;
+}
+
+.list.stl .ghead .segbar {
+  width: 90px;
+  flex: none;
+}
+
+/* Wie beim Milestone: links die Griffspalte, der Pfeil steht über den Pfeilen der Zeilen */
+.list.stl .g-lead {
+  flex: none;
+  width: calc(var(--gw) + 2px);
+  margin-right: -7px; /* hebt die Lücke zum Pfeil auf, damit er genau über den Pfeilen der Zeilen steht */
+  display: flex;
+  align-items: center;
+}
+
+.list.stl .ghead .tray {
+  width: 28px;
+  margin-left: 14px;
+  color: var(--pts);
+  display: inline-flex;
+  justify-content: center;
+}
+
+.list.stl .g-n {
+  margin-left: 3px;
+}
+
+.list.stl .hintline {
+  font: 500 11.5px/1 var(--body);
+  color: var(--faint);
+}
+
+.list.stl .row-add {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0;
+}
+
+.list.stl .ghead:hover .row-add,
+.list.stl .band:hover .row-add {
+  opacity: 1;
+}
+
+.list.stl .row-add:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+
+.list.stl .chev {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+  transition: color 0.12s, background 0.12s;
+}
+
+/* Der Pfeil tritt zurück, bis man die Zeile berührt – gleich in Kopfband, Fachkopf und Zeilen */
+.list.stl .r:hover .chev,
+.list.stl .band:hover .chev,
+.list.stl .ghead:hover .chev,
+.list.stl .r.sel .chev {
+  color: var(--muted);
+}
+
+.list.stl .chev:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--ink) !important;
+}
+
+.list.stl .chev svg {
+  transition: transform 0.12s;
+}
+
+.list.stl .chev.shut svg {
+  transform: rotate(-90deg);
+}
+
+.list.stl .chev.none {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------ Zeile */
+
+.list.stl .r {
+  --tint: transparent;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--gw) minmax(0, 1fr) var(--cw) var(--tw) var(--sw);
+  min-height: var(--rowh);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--tint);
+  cursor: default;
+  user-select: none;
+}
+
+/* Die letzte Linie schneidet der Rahmen des Behälters ab. */
+.list.stl .rows {
+  margin-bottom: -1px;
+}
+
+.list.stl .r > * {
+  min-width: 0;
+}
+
+/* Ein Stapel: auf jeder Ebene dasselbe – Elternzeilen leicht getönt, darunter eine runde Führungslinie. */
+.list.stl .r.in-stack {
+  --tint: color-mix(in srgb, var(--fam) 4.5%, transparent);
+}
+
+.list.stl .r.in-stack.par {
+  --tint: color-mix(in srgb, var(--fam) 9%, transparent);
+}
+
+.list.stl .stk {
+  position: relative;
+}
+
+/* Führungslinie unter dem Pfeil der Elternaufgabe, bis zur Mitte der letzten Unteraufgabe */
+.list.stl .stk.o::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--gw) + var(--d) * var(--indent) + 11px);
+  top: calc(var(--rowh) - 4px);
+  bottom: calc(var(--rowh) / 2);
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--fam) 55%, transparent);
+  pointer-events: none;
+}
+
+/* Familienfarbe des obersten Stapels: runder Streifen am Rand */
+.list.stl .stk.top::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  left: 4px;
+  top: 5px;
+  bottom: 5px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--fam);
+  pointer-events: none;
+}
+
+.list.stl .r:hover {
+  background: color-mix(in srgb, var(--hover) 85%, var(--tint));
+}
+
+.list.stl .r.sel {
+  background: var(--accent-soft);
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+  z-index: 2;
+}
+
+.list.stl .r.st-progress {
+  --tint: color-mix(in srgb, var(--info) 10%, transparent);
+}
+
+/* Mehrfachauswahl: wie in Tasker eine zusammenhängende, getönte Fläche */
+.list.stl .r.multi,
+.list.stl .r.multi:hover {
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface));
+}
+
+.list.stl .r.multi:hover {
+  background: color-mix(in srgb, var(--accent) 32%, var(--surface));
+}
+
+/* … und ein Strich am Rand der Titelspalte, damit die Auswahl auch über den Stapeltönen auffällt */
+.list.stl .r.multi .tt::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* Gutter: Markierung, Priorität – gezogen wird die ganze Zeile, einen Griff gibt es nicht */
+.list.stl .g {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding-left: 14px;
+}
+
+.list.stl .mk,
+.list.stl .pr {
+  width: 28px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.list.stl .mk:hover,
+.list.stl .pr:hover,
+.list.stl .cell:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.list.stl .pr svg {
+  display: block;
+}
+
+.list.stl .pr.p1 {
+  color: var(--p1);
+}
+
+.list.stl .pr.p2 {
+  color: var(--p2);
+}
+
+.list.stl .pr.p3,
+.list.stl .pr.p0 {
+  color: var(--p3);
+}
+
+/* Titelzelle */
+.list.stl .tt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px 0 calc(var(--d, 0) * var(--indent) + 2px);
+  min-width: 0;
+}
+
+.list.stl .tt > * {
+  position: relative;
+}
+
+.list.stl .title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+}
+
+.list.stl .st-open .title {
+  color: color-mix(in srgb, var(--ink) 82%, var(--muted));
+}
+
+.list.stl .r.par .title {
+  font: 650 14px/1.25 var(--display);
+}
+
+.list.stl .r.done .title {
+  color: var(--faint);
+}
+
+.list.stl .title em {
+  color: var(--faint);
+}
+
+
+/* Badges hinter dem Titel */
+.list.stl .badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.list.stl .clb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 500 11px/1 var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.list.stl .clb.full {
+  color: var(--ok);
+}
+
+.list.stl .lockb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--p1);
+  font: 600 11px/1 var(--mono);
+}
+
+.list.stl .lockb.inh {
+  opacity: 0.5;
+}
+
+.list.stl .ib {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+/* Statuspunkt – wie in Tasker und in der Spur */
+.list.stl .sd {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 1.5px solid color-mix(in srgb, var(--faint) 80%, transparent);
+  border-radius: 50%;
+  font: 700 10px/1 var(--body);
+  color: var(--accent-ink);
+  cursor: pointer;
+  padding: 0;
+  background: none;
+}
+
+.list.stl .sd:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.list.stl .sd.st-ready {
+  border-color: color-mix(in srgb, var(--ink) 75%, transparent);
+  background: radial-gradient(circle, var(--ink) 0 2.5px, transparent 3px);
+}
+
+.list.stl .sd.st-progress {
+  border-color: var(--accent);
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+}
+
+.list.stl .sd.st-progress.imp {
+  border: 1.5px dashed var(--accent);
+  background: radial-gradient(circle, var(--accent) 0 2.5px, transparent 3px);
+}
+
+.list.stl .sd.st-done {
+  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
+  color: var(--ok);
+}
+
+.list.stl .sd.st-blocked {
+  border-color: var(--p1);
+  background: var(--warn-soft);
+  color: var(--p1);
+}
+
+.list.stl .sd.st-unclear {
+  border-color: var(--unclear);
+  background: var(--unclear-soft);
+  color: var(--unclear);
+}
+
+/* Rechte Spalten */
+.list.stl .c {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-left: 1px solid var(--line-soft);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.list.stl .cell {
+  cursor: pointer;
+}
+
+.list.stl .c.cat {
+  padding-left: 12px;
+}
+
+.list.stl .sw {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+  background: hsl(var(--h) 45% 55%);
+}
+
+.list.stl .c.cat .own {
+  color: var(--ink);
+}
+
+/* Geerbte Kategorie: der Name bleibt lesbar, nur gedimmt und kursiv */
+.list.stl .c.cat.inh {
+  opacity: 0.6;
+}
+
+.list.stl .c.cat .inh-n {
+  font-style: italic;
+}
+
+.list.stl .dash {
+  color: var(--faint);
+}
+
+.list.stl .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: color-mix(in srgb, var(--ink) 78%, var(--muted));
+  font-size: 12px;
+}
+
+.list.stl .tag::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: hsl(var(--h) 55% 55%);
+}
+
+.list.stl .tag.inh {
+  opacity: 0.5;
+}
+
+.list.stl .c.tags .add {
+  font-size: 11px;
+  color: var(--faint);
+  opacity: 0;
+}
+
+.list.stl .r:hover .c.tags .add {
+  opacity: 1;
+}
+
+.list.stl .c.stand {
+  justify-content: flex-end;
+  gap: 9px;
+  padding-right: 14px;
+}
+
+.list.stl .cnt {
+  font: 600 12px/1 var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.list.stl .r.par .cnt {
+  color: var(--ink);
+}
+
+.list.stl .r.done .cnt,
+.list.stl .r.done .c {
+  color: var(--faint);
+}
+
+.list.stl .r.done .c.cat,
+.list.stl .r.done .tags {
+  opacity: 0.5;
+}
+
+/* Segmentbalken – ein Abschnitt je Blatt-Aufgabe, wie in den Leisten der Spur */
+.list.stl .segbar {
+  display: flex;
+  width: 68px;
+  height: 6px;
+  gap: 1.5px;
+  flex: none;
+}
+
+.list.stl .sg {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 2px;
+}
+
+.list.stl .sg.done {
+  background: var(--ok);
+}
+
+.list.stl .sg.prog {
+  background: var(--info);
+}
+
+.list.stl .sg.blocked {
+  background: var(--p1);
+}
+
+.list.stl .sg.unclear {
+  background: var(--unclear);
+}
+
+.list.stl .sg.cl {
+  background: var(--cl);
+}
+
+.list.stl .sg.ready {
+  background: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.list.stl .sg.open {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.list.stl .segbar.big {
+  flex: 1;
+  width: auto;
+  height: 9px;
+  gap: 2px;
+}
+
+.list.stl .segbar.big .sg {
+  border-radius: 3px;
+}
+
+/* Erledigter Stapel, zu einer Zeile gefaltet – gleich hoch wie jede andere Zeile */
+.list.stl .r.fold .title {
+  font: 500 13px/1.25 var(--body);
+}
+
+
+.list.stl .r.fold .fold-n {
+  font: 500 11px/1 var(--mono);
+  color: var(--faint);
+}
+
+/* Ablauf: Hinweise beim Überfahren */
+.list.stl .acts {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  z-index: 6;
+}
+
+.list.stl .r:hover .acts,
+.list.stl .r.sel .acts {
+  display: flex;
+}
+
+.list.stl .r.editing .acts {
+  display: none;
+}
+
+.list.stl .acts button {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: 500 12px/1 var(--body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.list.stl .acts button:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+
+.list.stl .acts button.on {
+  color: var(--accent);
+}
+
+/* Ziehen und Ablegen */
+.list.stl .r.dragging {
+  opacity: 0.35;
+}
+
+.list.stl .r.dz-child {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--accent-soft);
+}
+
+.list.stl .r.dz-before::before,
+.list.stl .r.dz-after::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--gw) + var(--d, 0) * var(--indent));
+  right: 8px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 8px var(--accent);
+  z-index: 8;
+}
+
+.list.stl .r.dz-before::before {
+  top: -1px;
+}
+
+.list.stl .r.dz-after::after {
+  bottom: -1px;
+}
+
+.list.stl .empty-drop {
+  padding: 18px;
+  text-align: center;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.list.stl .empty-note {
+  padding: 40px;
+  text-align: center;
+  color: var(--faint);
+}
+
+/* ------------------------------------------------------------ Breite der Liste statt des Fensters (R2, R3, B10) */
+
+.list.stl .sheet {
+  --tw: clamp(250px, 24cqw, 340px);
+}
+
+@container (max-width: 1099.98px) {
+  .list.stl .sheet {
+    --tw: 200px;
+    --cw: 104px;
+    --sw: 120px;
+  }
+  .list.stl .legend {
+    display: none;
+  }
+}
+
+/* Schmale Liste und Handy (W8): unter 900 px Breite der Liste keine Spaltenköpfe, keine Kategorie-
+   und Labels-Spalte, „Stand“ 110 px (Zahl + 56 px Segmentbalken), außen 12 px statt 24 px. */
+@container (max-width: 899.98px) {
+  .list.stl .sheet {
+    --colh: 0px;
+    --sw: 110px;
+    padding: 0 12px 90px;
+  }
+  .list.stl .colh,
+  .list.stl .c.cat,
+  .list.stl .c.tags {
+    display: none;
+  }
+  .list.stl .r {
+    grid-template-columns: var(--gw) minmax(0, 1fr) var(--sw);
+  }
+  .list.stl .c.stand .segbar {
+    width: 56px;
+  }
+}
+
+/* Die Filterleiste misst dieselbe Breite: .stl-view ist so breit wie die Liste. */
+.stl-view {
+  container-type: inline-size;
+}
+
+@container (max-width: 899.98px) {
+  .stl-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 10px 12px;
+  }
+  .stl-bar .fchip {
+    flex: none;
+  }
+  .stl-bar .bar-hint {
+    display: none;
+  }
+}
+
+/* Touch (W8): „＋ Unter“ und „⋯“ nur an der ausgewählten Zeile, die Knöpfe in Kopfband und Fachkopf immer. */
+@media (hover: none) {
+  .list.stl .r:hover:not(.sel) .acts {
+    display: none;
+  }
+  .list.stl .row-add {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------ Was die App global vorgibt */
+
+.list.stl .sec {
+  padding: 0;
+}
+
+.list.stl .sec::after {
+  display: none;
+}
+
+.list.stl .segbar {
+  background: none;
+  overflow: visible;
+  border-radius: 0;
+}
+
+.list.stl .tag {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: 400 12px/1.4 var(--body);
+}
+
+.list.stl .pr .prio-ico {
+  margin-left: 0;
+  color: inherit;
+}
+
+/* Der Graph-Knopf im Kopfband ist ein Knopf ohne eigenes Aussehen. */
+.list.stl .ib {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.list.stl .b-title em {
+  color: var(--faint);
+}
+
+/* ------------------------------------------------------------ Was der Entwurf nicht zeigt (B6, D7, W7) */
+
+/* Erledigter Milestone: grüne Pille in der Bauart der In-Progress-Pille. */
+.list.stl .stpill.done {
+  background: color-mix(in srgb, var(--ok) 20%, transparent);
+  color: var(--ok);
+}
+
+/* Abgeleiteter Status (blockiert, unklar, offen): gestrichelt wie heute. */
+.list.stl .sd.imp {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* Projektüberschrift bei „Alle Projekte“ – in der Bauart der Abschnittsüberschriften. */
+.list.stl .phead {
+  margin-top: 28px;
+  font: 700 18px/1.2 var(--display);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--ink);
+}
+
+/* Kopfband und Fachkopf beim Umsortieren (wie heute ziehbar, B7). */
+.list.stl :is(.band, .ghead).dragging {
+  opacity: 0.35;
+}
+
+.list.stl :is(.band, .ghead):is(.dz-before, .dz-after)::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  z-index: 8;
+}
+
+.list.stl :is(.band, .ghead).dz-before::after {
+  top: -1px;
+  bottom: auto;
+}
+
+.list.stl :is(.band, .ghead).dz-after::after {
+  top: auto;
+  bottom: -1px;
+}
+
+/* Das Zeichnungs-Abzeichen der App steht hier so schlicht wie die übrigen Abzeichen (.ib). */
+.list.stl .draw-badge {
+  margin: 0;
+  padding: 0;
+  gap: 2px;
+}
+
+/* ------------------------------------------------------------ Namensfeld (E2, E3) – aus dem Entwurf (.tedit-w) */
+
+.list.stl .tedit-w {
+  flex: 1;
+  min-width: 220px;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 10px;
+  background: var(--sunk);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  /* Über Kategorie und Labels, falls das Feld beim Tippen breiter wird. */
+  position: relative;
+  z-index: 2;
+}
+
+.list.stl .tedit {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  outline: none;
+}
+
+/* Beim Anlegen mehrzeilig: das Feld wächst mit dem Text, die Zeile mit. */
+.list.stl textarea.tedit {
+  height: auto;
+  padding: 5px 0;
+  line-height: 1.4;
+}
+
+.list.stl .tedit-w .d-lang,
+.list.stl .tedit-w .d-tool {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.list.stl .tedit-w .d-lang {
+  min-width: 0;
+  padding: 0 6px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  font: 600 10.5px/1 var(--mono);
+  letter-spacing: 0;
+}
+
+.list.stl .tedit-w .d-tool {
+  width: 24px;
+  min-width: 0;
+  padding: 0;
+}
+
+.list.stl .tedit-w .d-lang:hover,
+.list.stl .tedit-w .d-tool:hover {
+  color: var(--ink);
+}
+
+.list.stl .tedit-w .d-tool.on {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+
+/* ------------------------------------------------------------ Ins Bild scrollen (T1) */
+
+/* Unter den klebenden Spaltenköpfen und dem Kopf des Fachs bleibt die Zeile sichtbar;
+   --headh setzt die Liste je Fach auf die Höhe seines Kopfbands bzw. Fachkopfs. */
+.list.stl .r {
+  scroll-margin-top: calc(var(--colh) + var(--headh, 0px));
+}
+
+.list.stl :is(.band, .ghead) {
+  scroll-margin-top: var(--colh);
+}

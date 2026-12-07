@@ -1,6 +1,7 @@
 import { isArchived, isDone, type Milestone, type Task } from './model.js';
 import type { Step } from './api.js';
-import { doneRefusal, inCurrentRelease, playRefusal } from './play.js';
+import { draftMilestones, groupsOf, groupTasks, plannedMilestones, unsortedTasks } from './outline.js';
+import { activeMilestones, doneRefusal, inCurrentRelease, playRefusal, sidequestRoots } from './play.js';
 import type { Workspace } from './workspace.js';
 
 /**
@@ -62,6 +63,31 @@ export type SpurLayout = {
 };
 
 const isLeaf = (ws: Workspace, t: Task): boolean => ws.kids(t.id).length === 0;
+
+/**
+ * Die Familienfarben eines Projekts für Plan und Backlog (Stapelliste, W5): zuerst
+ * genau die Zählung der Spur – damit ein Stapel dort dieselbe Farbe hat –, danach alle
+ * übrigen obersten Aufgaben in der Reihenfolge Plan → vorbereitete Milestones →
+ * Unsortiert → Gruppen.
+ */
+export function familyColors(ws: Workspace, projectId: string): Map<string, string> {
+  const spur = [
+    ...activeMilestones(ws, projectId).flatMap((m) => ws.msRoots(m).filter((t) => !ws.isDoc(t))),
+    ...sidequestRoots(ws, projectId),
+  ];
+  const rest = [
+    ...plannedMilestones(ws, projectId).flatMap((m) => ws.msRoots(m)),
+    ...draftMilestones(ws, projectId).flatMap((m) => ws.msRoots(m)),
+    ...unsortedTasks(ws, projectId),
+    ...groupsOf(ws, projectId).flatMap((g) => groupTasks(ws, g.id)),
+  ];
+  const out = new Map<string, string>();
+  let i = 0;
+  for (const t of [...spur, ...rest]) {
+    if (!out.has(t.id)) out.set(t.id, FAM_COLORS[i++ % FAM_COLORS.length] as string);
+  }
+  return out;
+}
 
 /** Die Aufgaben ohne Unteraufgaben unter `t` (oder `t` selbst). */
 export function leavesOf(ws: Workspace, t: Task): Task[] {

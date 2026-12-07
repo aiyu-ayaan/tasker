@@ -373,7 +373,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
 
 /* ------------------------------------------------------------- Untermenüs */
 
-const statusSub = (t: Task): MenuItem[] =>
+export const statusSub = (t: Task): MenuItem[] =>
   STATUSES.map((s) => ({
     label: STATUS_LABEL[s],
     check: t.status === s,

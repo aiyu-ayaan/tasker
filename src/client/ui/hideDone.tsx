@@ -39,7 +39,7 @@ export function withoutDone(rows: OutlineRow[], linger?: ReadonlySet<string>): O
 }
 
 /** Zeilen der Liste und Kartenzellen – wie beim Gleiten nach dem Ablegen. */
-const ITEMS = '.tcard-cell, .list:not(.hier) > .row[data-row]';
+const ITEMS = '.tcard-cell, .list:not(.hier) > .row[data-row], .list.stl .r[data-row]';
 
 const idOf = (el: HTMLElement): string | null =>
   el.classList.contains('tcard-cell')

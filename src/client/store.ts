@@ -9,6 +9,7 @@ import {
   placeLabel,
   unsortedId,
   visibility,
+  withFolds,
   type OutlineFilter,
 } from '@shared/outline.js';
 import { Workspace } from '@shared/workspace.js';
@@ -40,17 +41,15 @@ export const VIEWS = [
 ] as const;
 export type View = (typeof VIEWS)[number];
 
-/** Darstellung von Plan, Backlog und Doku. */
+/** Darstellung der Doku – Plan und Backlog sind immer die Stapelliste. */
 export type Layout = 'list' | 'cards';
 
 /** Die Ansichten, die als Liste oder als Karten erscheinen können. */
-export const LAYOUT_VIEWS = ['plan', 'backlog', 'docs'] as const;
+export const LAYOUT_VIEWS = ['docs'] as const;
 export type LayoutView = (typeof LAYOUT_VIEWS)[number];
 
 /** Vorgabe je Ansicht (Wunsch des Nutzers). */
 const LAYOUT_DEFAULT: Record<LayoutView, Layout> = {
-  plan: 'cards',
-  backlog: 'list',
   docs: 'list',
 };
 
@@ -1733,6 +1732,16 @@ export function homeView(ws: Workspace, id: string, hint: View | null): View {
 /** Der Klappzustand, der gerade gilt: gefiltert ein eigener, sonst der gemerkte. */
 export const collapsedOf = (s: Pick<State, 'filter' | 'collapsed' | 'filterCollapsed'>): Record<string, boolean> =>
   isFiltering(s.filter) ? s.filterCollapsed : s.collapsed;
+
+/**
+ * Was die Stapelliste (Plan, Backlog) zugeklappt zeigt: dazu die gefalteten
+ * erledigten Stapel und die vorbereiteten Milestones (S6, M7). Gefiltert ist alles
+ * offen wie heute; Karten und Doku behalten ihren eigenen Zustand.
+ */
+export const shownCollapsed = (s: State): Record<string, boolean> =>
+  isFiltering(s.filter) || !s.ws || (s.view !== 'plan' && s.view !== 'backlog')
+    ? collapsedOf(s)
+    : withFolds(s.ws, s.collapsed);
 
 /** Steht es in mehr als einer Ansicht? Dann gehört die Ansicht in die Adresse. */
 export const ambiguousView = (ws: Workspace, id: string): boolean =>

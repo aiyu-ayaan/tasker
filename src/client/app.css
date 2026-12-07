@@ -896,24 +896,20 @@
   min-height: 40px;
 }
 
-.list .ms-row,
-.list .grp-row {
+.list .ms-row {
   background: var(--sunk);
   border-bottom: 1px solid var(--line);
 }
 
-.list .ms-row.sel,
-.list .grp-row.sel {
+.list .ms-row.sel {
   background: var(--accent-soft);
 }
 
-.list .ms-row:hover,
-.list .grp-row:hover {
+.list .ms-row:hover {
   background: var(--hover);
 }
 
-.list .ms-row.sel:hover,
-.list .grp-row.sel:hover {
+.list .ms-row.sel:hover {
   background: var(--accent-soft);
 }
 
@@ -957,9 +953,8 @@
   padding-left: calc(86px + (var(--d, 0) - 1) * 26px);
 }
 
-/* Milestone- und Gruppenzeilen haben keine Markierung und starten ganz links. */
-.list .ms-row,
-.list .grp-row {
+/* Milestone-Zeilen (Archiv) haben keine Markierung und starten ganz links. */
+.list .ms-row {
   padding-left: 5px;
 }
 
@@ -1258,15 +1253,6 @@ button.caret:hover {
   letter-spacing: -0.005em;
 }
 
-.grp-row .title {
-  flex: 0 1 auto;
-  font-weight: 600;
-}
-
-.grp-row.unsorted .title {
-  color: var(--muted);
-}
-
 /* Abschnittsüberschrift im Backlog, mit einer Linie bis zur Handlung rechts. */
 .sec {
   display: flex;
@@ -1312,34 +1298,6 @@ button.caret:hover {
   padding: 2px 12px 8px;
   font-size: 13px;
   color: var(--faint);
-}
-
-/* Leerer Behälter: sichtbares Ziel zum Hineinziehen. */
-.drop-empty {
-  margin: 8px 10px 6px 36px;
-  padding: 8px 12px;
-  border: 1px dashed var(--line);
-  border-radius: 7px;
-  color: var(--faint);
-  font-size: 12px;
-}
-
-.drop-empty.dz-on {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.grp-count {
-  min-width: 64px;
-  text-align: right;
-  font: 12px var(--mono);
-  color: var(--faint);
-  white-space: nowrap;
-}
-
-.ms-spacer {
-  flex: 1;
 }
 
 .title-edit {

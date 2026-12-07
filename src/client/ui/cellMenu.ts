@@ -1,12 +1,12 @@
 import { effectiveTags, projectTags } from '@shared/inherit.js';
-import type { Prio } from '@shared/model.js';
+import { TASK_STATUS, type Prio, type Status } from '@shared/model.js';
 import { useStore } from '../store.js';
 import { bulkCellMenu } from './BulkBar.js';
-import { PRIO_LABEL } from './icons.js';
+import { PRIO_LABEL, STATUS_LABEL, statusMenuIcon } from './icons.js';
 import type { MenuItem } from './Menu.js';
 import { categorySub, markSub } from './rowMenu.js';
 
-export type CellKind = 'mark' | 'prio' | 'cat' | 'tags';
+export type CellKind = 'mark' | 'prio' | 'cat' | 'tags' | 'status';
 
 /**
  * Das Menü hinter einer Zelle der Liste – `openCell` im Prototyp. Gehört die
@@ -23,11 +23,21 @@ export function cellMenu(kind: CellKind, id: string): () => MenuItem[] {
     if (multi.size > 1 && multi.has(id)) return bulkCellMenu(ws, kind);
 
     if (kind === 'prio') return prioItems(id, t.prio);
+    if (kind === 'status') return statusItems(id, t.status);
     if (kind === 'mark') return markSub(ws, t);
     if (kind === 'cat') return categorySub(ws, t);
     return labelItems(id);
   };
 }
+
+/** Die Statusauswahl am Statuspunkt der Stapelliste (C2): je Status sein Zeichen, Häkchen am aktuellen. */
+const statusItems = (id: string, current: Status): MenuItem[] =>
+  TASK_STATUS.map((s) => ({
+    label: STATUS_LABEL[s],
+    icon: statusMenuIcon(s),
+    check: current === s,
+    onSelect: () => void useStore.getState().patch('task', id, { status: s }),
+  }));
 
 const prioItems = (id: string, current: Prio): MenuItem[] =>
   ([0, 1, 2, 3] as const).map((v) => ({

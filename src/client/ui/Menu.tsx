@@ -22,6 +22,8 @@ export type MenuItem =
       check?: boolean;
       disabled?: boolean;
       danger?: boolean;
+      /** Ein Zeichen vor der Beschriftung – etwa der Statuspunkt in der Statusauswahl. */
+      icon?: React.ReactNode;
       /** Das Tastenkürzel, das dasselbe tut – rechts, blass. */
       kbd?: string;
       /** Das Menü bleibt nach dem Klick offen – im Prototyp die Labels. */
@@ -329,6 +331,7 @@ function Items({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
             }}
           >
             {hasCheck && <span className="chk">{item.check ? '✓' : ''}</span>}
+            {item.icon}
             <span className="lab">{item.label}</span>
             {item.kbd && <kbd>{item.kbd}</kbd>}
           </button>

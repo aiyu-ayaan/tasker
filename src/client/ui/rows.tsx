@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
 import { checklist } from '@shared/checklist.js';
 import { effectiveCategory, effectiveTags } from '@shared/inherit.js';
-import { isDone, type Milestone, type Status, type Task } from '@shared/model.js';
+import { isDone, type Status, type Task } from '@shared/model.js';
 import { implicitStatus } from '@shared/parentStatus.js';
-import { isCollapsed, type OutlineRow } from '@shared/outline.js';
 import { doneCount, progressPct, total } from '@shared/progress.js';
-import { releaseLabel } from '@shared/release.js';
 import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf } from '../api.js';
 import { collapsedOf, useStore } from '../store.js';
@@ -24,7 +22,6 @@ import {
   DEFAULT_MARK,
   DOC_ICON,
   DRAW_ICON,
-  GRAPH_ICON,
   LOCK_ICON,
   PrioIcon,
   statusMark,
@@ -196,220 +193,12 @@ export function TaskRow({
   );
 }
 
-/** Milestone-Kopfzeile: Titel, Status, Zeitraum und Fortschritt. */
-export function MilestoneRow({
-  ws,
-  milestone,
-  right,
-  stats,
-  pct,
-}: {
-  ws: Workspace;
-  milestone: Milestone;
-  right?: React.ReactNode;
-  stats: { done: number; total: number };
-  pct: number;
-}) {
-  const { selected, select, toggle, editing } = useStore();
-  const collapsed = useStore(collapsedOf);
-  const open = !collapsed[milestone.id];
-  const release = ws.releaseOf(milestone);
-  const waiting = milestone.deps
-    .map((id) => ws.milestone(id))
-    .filter((m): m is Milestone => !!m && m.status !== 'done');
-  const target = { type: 'milestone', milestone } as const;
-  const zone = useZone(target);
-  const dragging = useDragging(milestone.id);
-
-  return (
-    <div
-      data-row={milestone.id}
-      className={[
-        'row ms-row',
-        selected === milestone.id ? 'sel' : '',
-        dragging ? 'dragging' : '',
-        zone ? `dz-${zone}` : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      style={{ '--d': 0 } as React.CSSProperties}
-      onClick={() => select(milestone.id)}
-      {...dragSource('milestone', milestone.id, !editing)}
-      {...dropTarget(target)}
-    >
-      <Caret open={open} hasKids onToggle={() => toggle(milestone.id)} />
-      <span className="ico ms" title="Milestone">
-        ◆
-      </span>
-      {editing === milestone.id ? (
-        <TitleEdit kind="milestone" id={milestone.id} title={milestone.title} />
-      ) : (
-        <span className="title" onDoubleClick={() => useStore.getState().edit(milestone.id)}>
-          {milestone.title || <em>Neuer Milestone</em>}
-        </span>
-      )}
-      <ChecklistBadge desc={milestone.desc} />
-      <button
-        className="draw-badge"
-        title="Graph anzeigen"
-        aria-label="Graph anzeigen"
-        onClick={(e) => {
-          e.stopPropagation();
-          useStore.getState().openGraph({ projectId: milestone.projectId, focusId: milestone.id });
-        }}
-      >
-        {GRAPH_ICON}
-      </button>
-      <DrawingBadge ownerId={milestone.id} />
-      {release && (
-        <span
-          className="chip rel-chip"
-          title={
-            milestone.releaseId
-              ? `Gehört zu Release ${releaseLabel(release)}`
-              : `Zählt zu Release ${releaseLabel(release)} – ein Milestone des Releases benötigt ihn`
-          }
-        >
-          ✦ {release.name || release.title || 'Release'}
-        </span>
-      )}
-      <span className="ms-spacer" />
-
-      {waiting.length > 0 && (
-        <span className="lock" title={`Wartet auf: ${waiting.map((m) => m.title).join(', ')}`}>
-          {LOCK_ICON}
-        </span>
-      )}
-
-      {right}
-
-      <span className="meta">
-        <span className="pts sum" title={`${stats.done} von ${stats.total} Aufgaben erledigt`}>
-          {stats.done}/{stats.total}
-        </span>
-        <span className="bar">
-          <i style={{ width: `${pct}%` }} />
-        </span>
-      </span>
-    </div>
-  );
-}
-
-/** Überschriftzeile für Gruppen und den Sammelbereich „Unsortiert“. */
-export function GroupRow({
-  row,
-  count,
-  onAdd,
-}: {
-  row: Extract<OutlineRow, { type: 'group' }>;
-  /** Offene Aufgaben in dieser Gruppe. */
-  count: number;
-  onAdd: () => void;
-}) {
-  const { setCollapsed, editing, edit, remove } = useStore();
-  const collapsed = useStore(collapsedOf);
-  const { id, group } = row;
-  // Eine leere Gruppe ist von sich aus zu – geklappt wird darum gegen das, was
-  // dasteht, sonst liefe der erste Klick ins Leere.
-  const open = !isCollapsed(collapsed, id, !row.tasks.length);
-  const toggle = (): void => setCollapsed(id, open);
-  const target = { type: 'group', row } as const;
-  const zone = useZone(target);
-  const dragging = useDragging(group?.id ?? id);
-
-  return (
-    <div
-      data-row={id}
-      className={[
-        'row grp-row',
-        !group ? 'unsorted' : '',
-        dragging ? 'dragging' : '',
-        zone ? `dz-${zone}` : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      style={{ '--d': 0 } as React.CSSProperties}
-      // Wie im Prototyp: ein Klick auf die Zeile klappt sie auf oder zu – außer im
-      // Eingabefeld und auf den Knöpfen, die ihre eigene Handlung haben.
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest('input, button')) return;
-        toggle();
-      }}
-      {...dragSource('group', group?.id ?? id, !!group && !editing)}
-      {...dropTarget(target)}
-    >
-      <Caret open={open} hasKids onToggle={toggle} />
-
-      {group && editing === group.id ? (
-        <TitleEdit kind="group" id={group.id} title={group.title} />
-      ) : (
-        <span
-          className="title"
-          // Doppelklick auf den Namen benennt eine echte Gruppe um (die beiden
-          // Einzelklicks davor klappen hin und zurück, wie im Prototyp).
-          {...(group ? { onDoubleClick: () => edit(group.id) } : {})}
-        >
-          {row.title}
-        </span>
-      )}
-
-      <span className="ms-spacer" />
-
-      <span className="row-actions">
-        <button
-          title="Task in dieser Gruppe anlegen"
-          aria-label="Task anlegen"
-          onClick={onAdd}
-        >
-          +
-        </button>
-        {group && (
-          <>
-            <button title="Umbenennen" aria-label="Umbenennen" onClick={() => edit(group.id)}>
-              ✎
-            </button>
-            <button
-              title="Gruppe löschen"
-              aria-label="Gruppe löschen"
-              onClick={() => void remove('group', group.id)}
-            >
-              ✕
-            </button>
-          </>
-        )}
-      </span>
-
-      <span className="grp-count">{count} offen</span>
-    </div>
-  );
-}
-
 /** Abschnittsüberschrift im Backlog, rechts daneben die passende Handlung. */
 export function SectionRow({ title, action }: { title: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="sec">
       {title}
       {action}
-    </div>
-  );
-}
-
-/** Leerer Behälter: gestrichelter Kasten, in den man ziehen kann. */
-export function EmptyDrop({
-  row,
-  onAdd,
-}: {
-  row: Extract<OutlineRow, { type: 'empty' }>;
-  onAdd: () => void;
-}) {
-  const target = { type: 'empty', row } as const;
-  const active = !!useZone(target);
-  return (
-    <div className={`drop-empty ${active ? 'dz-on' : ''}`} {...dropTarget(target)}>
-      Leer – Tasks hierher ziehen oder{' '}
-      <button className="linkish" onClick={onAdd}>
-        Task anlegen
-      </button>
     </div>
   );
 }
@@ -631,10 +420,16 @@ export function TitleEdit({
   kind,
   id,
   title,
+  boxed = false,
 }: {
   kind: 'task' | 'group' | 'milestone';
   id: string;
   title: string;
+  /**
+   * Stapelliste (Plan, Backlog): das Feld steht als Kasten mit „DE“ und Mikrofon da –
+   * auch beim Umbenennen (Entscheidung W4 b); „In Godot verfeinern“ nur beim Anlegen.
+   */
+  boxed?: boolean;
 }) {
   const ref = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   // Nach Enter, Escape oder Tab kommt noch ein Blur hinterher – der darf nichts mehr tun.
@@ -715,7 +510,7 @@ export function TitleEdit({
   };
 
   const props = {
-    className: 'title-edit',
+    className: boxed ? 'title-edit tedit' : 'title-edit',
     defaultValue: title,
     'aria-label': 'Name',
     onClick: (e: React.MouseEvent) => e.stopPropagation(),
@@ -760,18 +555,19 @@ export function TitleEdit({
       {...props}
     />
   );
-  if (!fresh || (!dictation.supported && !godot)) return input;
+  if (!boxed && (!fresh || (!dictation.supported && !godot))) return input;
+  const dictate = dictation.supported && (fresh || boxed);
 
   // Die Knöpfe nehmen dem Feld den Fokus nicht – sonst wäre die Bearbeitung vorbei.
   return (
     <span
-      className="title-edit-wrap"
+      className={boxed ? 'title-edit-wrap tedit-w' : 'title-edit-wrap'}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.target !== ref.current && e.preventDefault()}
     >
       {input}
-      {dictation.supported && <LangChip />}
-      {dictation.supported && (
+      {dictate && <LangChip />}
+      {dictate && (
         <button
           type="button"
           className={`d-tool ${dictation.active ? 'on' : ''}`}

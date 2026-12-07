@@ -223,11 +223,14 @@ function watchDetached(): void {
 
 function scrollStep(): void {
   springStep();
-  const main = document.querySelector<HTMLElement>('.main');
+  // Die Stapelliste scrollt in sich selbst, unter ihren klebenden Spaltenköpfen.
+  const own = document.querySelector<HTMLElement>('.main .list.stl');
+  const main = own ?? document.querySelector<HTMLElement>('.main');
   if (main && pointerY !== null) {
     const box = main.getBoundingClientRect();
-    const head = main.querySelector('.mhead')?.getBoundingClientRect();
-    const top = head ? head.bottom : box.top;
+    const head = (own ? own.querySelector('.colh') : main.querySelector('.mhead'))?.getBoundingClientRect();
+    // Schmale Stapelliste: ohne Spaltenköpfe (W8) zählt die Oberkante der Liste.
+    const top = head && head.height ? head.bottom : box.top;
     const speed = (d: number): number => Math.ceil(MAX_STEP * (1 - d / EDGE) ** 2);
     if (pointerY >= top && pointerY < top + EDGE) main.scrollTop -= speed(pointerY - top);
     else if (pointerY <= box.bottom && pointerY > box.bottom - EDGE) {
@@ -571,6 +574,21 @@ const END = Number.MAX_SAFE_INTEGER;
 const tasksWord = (n: number): string => `${n} ${n === 1 ? 'Task' : 'Tasks'}`;
 
 async function dropTasks(ws: Workspace, drag: Drag, target: Target, zone: Zone): Promise<void> {
+  const store = useStore.getState();
+  // Stapelliste: das Ziel-Fach klappt auf (P3), die abgelegte Aufgabe ist danach
+  // ausgewählt (P5) – bei mehreren bleibt die Auswahl, wie sie ist (A5).
+  const stack = !!document.querySelector('.main .list.stl');
+  if (stack && zone === 'into' && target.type === 'milestone') store.setCollapsed(target.milestone.id, false);
+  if (stack && zone === 'into' && target.type === 'group') store.setCollapsed(target.row.id, false);
+  await dropTasksIn(ws, drag, target, zone);
+  const inList = zone !== 'into' || ['milestone', 'group', 'empty'].includes(target.type);
+  if (stack && inList && drag.ids.length === 1 && useStore.getState().ws?.task(drag.id)) {
+    store.clearMulti();
+    store.select(drag.id);
+  }
+}
+
+async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone): Promise<void> {
   const store = useStore.getState();
   const t = ws.task(drag.id);
   if (!t) return;

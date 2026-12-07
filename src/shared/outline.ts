@@ -234,6 +234,64 @@ export function visibility(ws: Workspace, f: OutlineFilter | undefined): (t: Tas
 export const isCollapsed = (collapsed: Record<string, boolean>, id: string, leer = false): boolean =>
   collapsed[id] ?? leer;
 
+/** Die Kennungen der Filter-Chips im Backlog (F3); Plan-Chips sind Milestone-IDs. */
+export const CHIP_PREP = 'prep';
+export const CHIP_SIDE = 'side';
+
+/**
+ * Die Filter-Chips der Stapelliste (F4, F5): nur die Fächer der gewählten Chips.
+ * Eine Abschnittsüberschrift bleibt nur, wenn darunter etwas übrig ist. Leer heißt „Alle“.
+ */
+export function chipRows(rows: OutlineRow[], chips: ReadonlySet<string>): OutlineRow[] {
+  if (!chips.size) return rows;
+  const out: OutlineRow[] = [];
+  let key: string | null = null;
+  let header: OutlineRow | null = null;
+  for (const r of rows) {
+    if (r.type === 'project') {
+      out.push(r);
+      key = null;
+      header = null;
+      continue;
+    }
+    if (r.type === 'section') {
+      // Die Nebenquests sind Überschrift und Fach zugleich.
+      if (r.id.startsWith('sec:sidequests:')) {
+        key = CHIP_SIDE;
+        header = null;
+        if (chips.has(key)) out.push(r);
+        continue;
+      }
+      header = r;
+      key = r.id.startsWith('sec:drafts:') ? CHIP_PREP : null;
+      continue;
+    }
+    if (r.type === 'milestone') key = r.milestone.planned ? r.id : CHIP_PREP;
+    else if (r.type === 'group') key = r.id;
+    if (!key || !chips.has(key)) continue;
+    if (header) out.push(header);
+    header = null;
+    out.push(r);
+  }
+  return out;
+}
+
+/**
+ * Der Klappzustand der Stapelliste (Plan, Backlog): wer nichts angefasst hat, findet
+ * eine Aufgabe, unter der alles erledigt ist, gefaltet (S6) und vorbereitete
+ * Milestones zugeklappt (M7). Was der Nutzer selbst auf- oder zugeklappt hat, gilt weiter.
+ */
+export function withFolds(ws: Workspace, collapsed: Record<string, boolean>): Record<string, boolean> {
+  const out = { ...collapsed };
+  for (const t of ws.tasks) {
+    if (out[t.id] === undefined && !t.doc && ws.kids(t.id).length && allDone(ws, t)) out[t.id] = true;
+  }
+  for (const m of ws.milestones) {
+    if (out[m.id] === undefined && !m.planned && !isArchived(m)) out[m.id] = true;
+  }
+  return out;
+}
+
 /** Der Sammelbereich im Backlog ist keine echte Gruppe, hat aber eine ID für den Klappzustand. */
 export const unsortedId = (projectId: string): string => `unsorted:${projectId}`;
 

@@ -57,20 +57,6 @@ export function holdGhost(): { el: HTMLElement; release: () => void } | null {
 let grab: { ox: number; oy: number; w: number; h: number } | null = null;
 
 /**
- * Mitte und Größe der gezogenen Karte zu einer Zeigerposition. Wer einen Platz
- * für sie sucht, richtet sich nach der Mitte und nicht nach dem Zeiger: an
- * einer Ecke gegriffen, liegt der schon über der Nachbarkarte, während die
- * Karte sichtbar noch davor ist.
- */
-export function draggedCard(e: {
-  clientX: number;
-  clientY: number;
-}): { x: number; y: number; w: number; h: number } | null {
-  if (!grab) return null;
-  return { x: e.clientX - grab.ox + grab.w / 2, y: e.clientY - grab.oy + grab.h / 2, w: grab.w, h: grab.h };
-}
-
-/**
  * Aus `onDragStart` einer Karte aufrufen, nach dem Start in `dnd.ts`. `maxTilt`:
  * stärkste Neigung in Grad – das Board nimmt weniger, seine Karten sind breit und
  * liegen dicht beieinander.
