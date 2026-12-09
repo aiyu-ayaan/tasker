@@ -45,8 +45,8 @@ const parse = (): Place | null => {
   if (VIEWS.includes(second as View)) {
     return { scope, view: second as View, selected: third ?? null, filter };
   }
-  // Der Tisch ist der Spur gewichen – alte Adressen landen dort.
-  if (second === 'tisch') return { scope, view: 'spur', selected: third ?? null, filter };
+  // Tisch und Spur heißen heute Board – alte Adressen landen dort.
+  if (second === 'tisch' || second === 'spur') return { scope, view: 'board', selected: third ?? null, filter };
   // Den Reiter „Ready“ gibt es nicht mehr – alte Adressen landen im Backlog.
   if (second === 'ready') return { scope, view: 'backlog', selected: third ?? null, filter };
   return { scope, selected: second ?? null, filter };
@@ -54,11 +54,11 @@ const parse = (): Place | null => {
 
 /**
  * Ansichten, die ein eigener Ort sind und keine Sicht auf die Liste: Archiv,
- * Papierkorb, Galerie, Spur und Releases. Eine Auswahl sagt dort nichts darüber, wo man ist –
+ * Papierkorb, Galerie, Board und Releases. Eine Auswahl sagt dort nichts darüber, wo man ist –
  * die Ansicht muss also in der Adresse stehen und darf beim Laden nicht durch
  * den Ort der Auswahl ersetzt werden.
  */
-const PLACES: View[] = ['archive', 'trash', 'bilder', 'spur', 'board', 'releases'];
+const PLACES: View[] = ['archive', 'trash', 'bilder', 'board', 'releases'];
 
 /** Braucht die Adresse die Ansicht, oder ergibt sie sich aus der Auswahl? */
 const needsView = (s: S): boolean => {

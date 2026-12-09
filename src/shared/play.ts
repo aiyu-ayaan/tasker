@@ -6,19 +6,16 @@ import { implicitStatus } from './parentStatus.js';
 import type { Workspace } from './workspace.js';
 
 /**
- * Was Spur und Board teilen: welche Arbeit gerade dran ist (die aktiven Milestones
- * und die Nebenquests) und wann eine Aufgabe in Arbeit oder auf Erledigt darf.
+ * Welche Arbeit gerade dran ist (die aktiven Milestones und die Nebenquests) und
+ * wann eine Aufgabe in Arbeit oder auf Erledigt darf – die Regeln des Boards.
  */
 
 /**
  * Noch nicht fertig geplant (Wunsch des Nutzers): eine offene Aufgabe – oder
- * eine bereite, unter der noch etwas offen ist. Sie liegt gesperrt.
+ * eine bereite, unter der noch etwas offen ist. Sie darf noch nicht in Arbeit.
  */
 export const notReady = (ws: Workspace, t: Task): boolean =>
   t.status === 'open' || (t.status === 'ready' && implicitStatus(ws, t) === 'open');
-
-/** Gesperrt: angekettet, blockiert oder noch nicht bereit. */
-export const isLocked = (ws: Workspace, t: Task): boolean => isBlocked(ws, t) || notReady(ws, t);
 
 /**
  * Die Milestones eines Projekts auf „In Progress“, eingeplante zuerst in
@@ -65,7 +62,3 @@ export function doneRefusal(ws: Workspace, t: Task): string | null {
   const open = ws.kids(t.id).filter((k) => !isDone(k)).length + cl.total - cl.done;
   return open ? `Erst erledigt, wenn alles darunter erledigt ist – noch ${open} offen` : null;
 }
-
-/** Ein Stapel, dessen Unteraufgaben alle erledigt sind – er wartet aufs Abschließen. */
-export const stackReady = (ws: Workspace, t: Task): boolean =>
-  !isDone(t) && ws.kids(t.id).length > 0 && doneRefusal(ws, t) === null;

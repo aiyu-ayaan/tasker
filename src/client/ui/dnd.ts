@@ -298,38 +298,6 @@ export function dragSource(kind: DragKind, id: string, enabled = true) {
   };
 }
 
-/**
- * Macht ein Element zur Quelle für mehrere Aufgaben auf einmal – im Board die
- * Überschrift eines Elternteils, an der alle seine Karten einer Spalte hängen.
- */
-export function dragTasks(ids: string[]) {
-  return {
-    draggable: true,
-    onDragStart: (e: React.DragEvent) => {
-      e.stopPropagation();
-      e.dataTransfer.effectAllowed = 'move';
-      try {
-        e.dataTransfer.setData('text/plain', ids[0] ?? '');
-      } catch {
-        // Manche Browser erlauben das nicht – das Ziehen geht trotzdem.
-      }
-      const ws = useStore.getState().ws;
-      const blocked = new Set<string>();
-      for (const id of ids) {
-        blocked.add(id);
-        const t = ws?.task(id);
-        if (ws && t) for (const d of ws.desc(t)) blocked.add(d.id);
-      }
-      useDrag.setState({
-        drag: { kind: 'task', id: ids[0] ?? '', ids, blocked },
-        over: null,
-        shift: e.shiftKey,
-      });
-    },
-    onDragEnd: clear,
-  };
-}
-
 function start(kind: DragKind, id: string): Drag {
   const { ws, multi, visible, imageSel } = useStore.getState();
   let ids = [id];

@@ -13,7 +13,7 @@ dagegen nur für den eigenen Schreibtisch.
 
 - **Projekte, Milestones und Aufgaben** – Aufgaben beliebig tief verschachtelt, mit Status,
   Priorität, Kategorien, Labels und Markierungen.
-- **Ansichten** für die aktiven Milestones („Spur“ und Board), Plan, Backlog, Doku, Zeitplan und
+- **Ansichten** für die aktiven Milestones (Board), Plan, Backlog, Doku, Zeitplan und
   Releases – als Liste oder als Karten.
 - **Abhängigkeiten** zwischen Aufgaben und Milestones, auch über Projektgrenzen, mit Graph.
 - **Beschreibungen in Markdown** mit Verweisen (`$142`), Checklisten, Bildern, Galerie und

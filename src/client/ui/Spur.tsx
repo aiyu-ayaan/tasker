@@ -45,7 +45,7 @@ export function Spur({ ws }: { ws: Workspace }) {
   if (scope === 'all') {
     return (
       <div className="spur-view spur-empty">
-        <p className="spur-empty-title">Die Spur gehört zu einem Projekt</p>
+        <p className="spur-empty-title">Das Board gehört zu einem Projekt</p>
         <p className="muted">Wähl links ein Projekt aus – dann liegt hier die Arbeit seiner aktiven Milestones.</p>
       </div>
     );

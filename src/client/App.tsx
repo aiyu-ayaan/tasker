@@ -23,7 +23,6 @@ import { Releases } from './ui/Releases.js';
 import { ArchiveBar, ArchiveView, TrashBar, TrashView } from './ui/archive.js';
 import { useGlobalKeys } from './ui/keys.js';
 import { Outline } from './ui/views.js';
-import { Board } from './ui/Board.js';
 import { Spur } from './ui/Spur.js';
 import { HideDoneSwitch } from './ui/hideDone.js';
 import { SearchButton, SearchPalette } from './ui/Search.js';
@@ -117,8 +116,8 @@ function Shell({
   // Änderungen aus anderen Tabs und Geräten kommen über den Strom herein.
   useEffect(() => connectEvents(), []);
 
-  // Kurzmeldungen verschwinden von selbst wieder – in der Spur wie im Entwurf nach 2,6 s (A2).
-  const spurToast = view === 'spur';
+  // Kurzmeldungen verschwinden von selbst wieder – auf dem Board wie im Entwurf nach 2,6 s (A2).
+  const spurToast = view === 'board';
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => say(null), spurToast ? 2600 : 4000);
@@ -320,8 +319,7 @@ function Shell({
 
           <FilterBar ws={ws} />
 
-          {view === 'spur' && <Spur ws={ws} />}
-          {view === 'board' && <Board ws={ws} />}
+          {view === 'board' && <Spur ws={ws} />}
           {(view === 'plan' || view === 'backlog' || view === 'docs') && (
             <Outline ws={ws} view={view} />
           )}
@@ -475,8 +473,8 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
 
   if (view === 'archive') return <ArchiveBar />;
   if (view === 'trash') return <TrashBar ws={ws} />;
-  // Spur und Board bringen ihre eigene Leiste mit – die Filter der Seitenleiste gelten dort nicht.
-  if (view === 'spur' || view === 'board') return null;
+  // Das Board bringt seine eigene Leiste mit – die Filter der Seitenleiste gelten dort nicht.
+  if (view === 'board') return null;
   // Die Releases bringen ihre eigene Leiste mit.
   if (view === 'releases') return null;
 

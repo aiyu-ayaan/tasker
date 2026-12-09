@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { activeMilestones, doneRefusal, isLocked, playRefusal, stackReady } from './play.js';
+import { activeMilestones, doneRefusal, notReady, playRefusal } from './play.js';
 import { Builder } from './testing.js';
 
 const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
@@ -35,7 +35,7 @@ describe('Was dran ist', () => {
     assert.ok(playRefusal(ws, ws.task('stapel')!));
   });
 
-  it('ein bereiter Stapel mit einer offenen Unteraufgabe ist gesperrt', () => {
+  it('ein bereiter Stapel mit einer offenen Unteraufgabe ist noch nicht bereit', () => {
     const ws = new Builder()
       .project('p')
       .task('halb', 'p', { status: 'ready' })
@@ -44,8 +44,8 @@ describe('Was dran ist', () => {
       .task('ganz', 'p', { status: 'ready' })
       .task('k3', 'p', { parentId: 'ganz', status: 'ready' })
       .build();
-    assert.ok(isLocked(ws, ws.task('halb')!));
-    assert.ok(!isLocked(ws, ws.task('ganz')!));
+    assert.ok(notReady(ws, ws.task('halb')!));
+    assert.ok(!notReady(ws, ws.task('ganz')!));
   });
 
   it('ein Stapel darf erst auf den Erledigt-Stapel, wenn alles darunter erledigt ist', () => {
@@ -61,7 +61,5 @@ describe('Was dran ist', () => {
     assert.ok(doneRefusal(ws, ws.task('offen')!));
     assert.equal(doneRefusal(ws, ws.task('fertig')!), null);
     assert.ok(doneRefusal(ws, ws.task('liste')!));
-    assert.equal(stackReady(ws, ws.task('fertig')!), true);
-    assert.equal(stackReady(ws, ws.task('offen')!), false);
   });
 });
