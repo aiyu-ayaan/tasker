@@ -1,0 +1,515 @@
+/*
+ * Der Skill Tree – gehört zu `SkillTree.tsx`. Die Karten sind die des
+ * Abhängigkeits-Graphs (`.graph-board .tcard.gn`), die Leiste die des Boards
+ * (`.spur-view .sp-bar`). Hier stehen nur die Zustände und Animationen.
+ */
+
+.skt-board {
+  flex: 1;
+  min-height: 0;
+}
+
+.skt-board .react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-dots-color-default: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: radial-gradient(
+    120% 90% at 22% 35%,
+    color-mix(in srgb, var(--accent) 8%, var(--bg)) 0%,
+    var(--bg) 70%
+  );
+}
+
+/* Erst eingepasst, dann zu sehen. */
+.skt-board .react-flow__viewport {
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.skt-board.shown .react-flow__viewport {
+  opacity: 1;
+}
+
+.skt-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Bevor ELK sie platziert hat: gemessen, aber nicht zu sehen. `!important`, weil
+   React Flow die Sichtbarkeit nach dem Messen inline setzt. */
+.skt-board .react-flow__node.skt-pending {
+  visibility: hidden !important;
+}
+
+/* Ordnet ELK neu an, gleitet alles an seinen Platz; was neu ist, taucht auf. */
+.skt-board .react-flow__node {
+  transition: transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.skt-board .react-flow__node.skt-enter {
+  transition: none;
+  animation: skt-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes skt-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Die Karten sind Ziele zum Anklicken – ein Klick markiert. */
+.skt-board .tcard.gn {
+  cursor: pointer;
+}
+
+/* Die Anschlüsse tragen nur die Linien. */
+.skt-board .tcard.gn .react-flow__handle {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------ Zustände */
+
+.skt-node {
+  transition:
+    opacity 600ms ease,
+    filter 600ms ease,
+    box-shadow 400ms ease,
+    border-color 400ms ease;
+}
+
+/* Gesperrt: ausgegraut und halb durchsichtig. */
+.skt-board .tcard.gn.skt-locked {
+  opacity: 0.42;
+  filter: grayscale(1);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+/* Frei: ein ruhiges Leuchten lädt ein. */
+.skt-board .tcard.gn.skt-open {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--line-strong));
+  animation: skt-breathe 2.8s ease-in-out infinite;
+}
+
+@keyframes skt-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent),
+      0 0 10px -2px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+      0 0 24px 0 color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+}
+
+/* In Arbeit: hell und stetig. */
+.skt-board .tcard.gn.skt-progress {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 28px -2px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* Erledigt: satt, mit Abzeichen. */
+.skt-board .tcard.gn.skt-done {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line-strong));
+}
+
+/* Von woanders – gehört nicht zu den aktiven Milestones. */
+.skt-board .tcard.gn.skt-outside {
+  border-style: dashed;
+}
+
+.skt-from {
+  position: relative;
+  z-index: 1;
+  padding: 7px 12px 0;
+  font: 600 10.5px/1.3 var(--body);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tcard:has(.tcard-cover) .skt-from {
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.tcard:has(.skt-from) .tcard-crumb {
+  padding-top: 2px;
+}
+
+/* Die Markierung (ein Klick) – über dem Leuchten. */
+.skt-board .tcard.gn.focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* ------------------------------------------------------------ Schloss & Abzeichen */
+
+.skt-lock,
+.skt-seal {
+  position: absolute;
+  z-index: 3;
+  top: -9px;
+  right: -9px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.skt-lock {
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+}
+
+.skt-seal {
+  font: 700 13px/1 var(--body);
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.skt-seal.pop {
+  animation: skt-pop 560ms cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+
+@keyframes skt-pop {
+  from {
+    transform: scale(0) rotate(-40deg);
+  }
+}
+
+/* ------------------------------------------------------------ Animationen */
+
+/* Erledigt: die Karte federt, ein Ring läuft nach außen. */
+.skt-board .tcard.gn.skt-fx-done {
+  animation: skt-bump 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes skt-bump {
+  35% {
+    transform: scale(1.06);
+  }
+}
+
+.skt-ring {
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.skt-ring.done {
+  animation: skt-ring 900ms ease-out forwards;
+}
+
+@keyframes skt-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 85%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 30px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+
+/* Freigeschaltet: kommt die Ladung an, wird die Karte farbig, ein Glanz läuft
+   darüber und das Schloss springt auf und fliegt davon. */
+.skt-board .tcard.gn.skt-open.skt-fx-unlock,
+.skt-board .tcard.gn.skt-progress.skt-fx-unlock {
+  animation:
+    skt-unlock 900ms 450ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
+    skt-breathe 2.8s 1350ms ease-in-out infinite;
+}
+
+@keyframes skt-unlock {
+  0% {
+    opacity: 0.42;
+    filter: grayscale(1);
+    transform: scale(0.97);
+  }
+  55% {
+    opacity: 1;
+    filter: grayscale(0) brightness(1.25);
+    transform: scale(1.07);
+  }
+  100% {
+    filter: none;
+    transform: scale(1);
+  }
+}
+
+.skt-ring.unlock {
+  overflow: hidden;
+  background: linear-gradient(
+      115deg,
+      transparent 35%,
+      rgba(255, 255, 255, 0.5) 50%,
+      transparent 65%
+    )
+    no-repeat;
+  background-size: 250% 100%;
+  background-position: 160% 0;
+  animation: skt-shine 800ms 650ms ease-in-out forwards;
+}
+
+@keyframes skt-shine {
+  to {
+    background-position: -60% 0;
+  }
+}
+
+.skt-lock-off {
+  animation: skt-lock-off 900ms 450ms cubic-bezier(0.3, 0, 0.6, 1) both;
+}
+
+@keyframes skt-lock-off {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  25% {
+    transform: translateY(-3px) scale(1.3);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(14px, -40px) rotate(30deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+.skt-toast {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: -30px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font: 700 11px/1.2 var(--body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 70%, transparent);
+  pointer-events: none;
+  animation: skt-toast 1700ms 500ms ease-out both;
+}
+
+@keyframes skt-toast {
+  0% {
+    transform: translate(-50%, 8px) scale(0.8);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+  75% {
+    transform: translate(-50%, -6px);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -16px);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------ Verbindungen */
+
+.skt-edge-base {
+  stroke: var(--line-strong);
+  stroke-width: 1.6;
+  transition:
+    stroke 500ms ease,
+    opacity 500ms ease;
+}
+
+.skt-edge.idle .skt-edge-base {
+  opacity: 0.5;
+}
+
+.skt-edge.implied .skt-edge-base {
+  stroke-dasharray: 2 4;
+}
+
+.skt-edge.lit .skt-edge-base {
+  stroke: color-mix(in srgb, var(--accent) 75%, transparent);
+}
+
+.skt-edge.flow .skt-edge-base {
+  stroke: color-mix(in srgb, var(--accent) 40%, transparent);
+  stroke-width: 2.4;
+}
+
+.skt-edge.charged .skt-edge-base {
+  stroke: var(--accent);
+  opacity: 0.75;
+}
+
+/* Die Energie fließt zum freien Nachfolger. */
+.skt-edge-flow {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 6 14;
+  animation: skt-flow 1.1s linear infinite;
+  filter: drop-shadow(0 0 3px var(--accent));
+}
+
+.skt-edge.implied .skt-edge-flow {
+  stroke-width: 1.6;
+  stroke-dasharray: 3 7;
+  animation-duration: 1.6s;
+}
+
+@keyframes skt-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.skt-spark {
+  fill: #fff;
+  filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 6px var(--accent));
+}
+
+/* Gleich nach dem Erledigen: die Ladung läuft einmal die Verbindung entlang. */
+.skt-edge-charge {
+  stroke: var(--accent);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 5px var(--accent));
+  animation:
+    skt-charge 550ms ease-in forwards,
+    skt-charge-out 700ms 750ms ease-out forwards;
+}
+
+@keyframes skt-charge {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes skt-charge-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.skt-edge-end {
+  fill: var(--line-strong);
+  transition: fill 500ms ease;
+}
+
+.skt-edge.idle .skt-edge-end {
+  opacity: 0.5;
+}
+
+.skt-edge.lit .skt-edge-end,
+.skt-edge.flow .skt-edge-end,
+.skt-edge.charged .skt-edge-end {
+  fill: var(--accent);
+}
+
+/* ------------------------------------------------------------ Leiste */
+
+.skt-bar .skt-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.skt-total-n {
+  font: 600 13px/1 var(--mono);
+  color: var(--ink);
+}
+
+.skt-bar .mbar {
+  width: 90px;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  overflow: hidden;
+}
+
+.skt-bar .mbar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.skt-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.skt-legend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+.skt-legend.locked i {
+  border: 1px dashed var(--line-strong);
+}
+
+.skt-legend.open i {
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.skt-legend.progress i {
+  border: 1px solid var(--accent);
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+}
+
+.skt-legend.done i {
+  background: var(--accent);
+}
+
+.skt-legend .n {
+  font: 500 11px/1 var(--mono);
+  opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skt-board .react-flow__node,
+  .skt-board .react-flow__node.skt-enter,
+  .skt-board .tcard.gn,
+  .skt-edge-flow,
+  .skt-edge-charge,
+  .skt-ring,
+  .skt-lock-off,
+  .skt-toast,
+  .skt-seal.pop {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .skt-spark,
+  .skt-ring,
+  .skt-lock-off,
+  .skt-toast {
+    display: none;
+  }
+}

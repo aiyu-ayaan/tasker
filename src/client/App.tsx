@@ -61,6 +61,8 @@ function useDetailMotion(
 
 /** Das Abhängigkeits-Board bringt React Flow mit – erst laden, wenn es aufgeht. */
 const DepGraph = lazy(() => import('./ui/DepGraph.js'));
+/** Der Skill Tree ebenso. */
+const SkillTree = lazy(() => import('./ui/SkillTree.js'));
 import { LayoutSwitch } from './ui/Cards.js';
 
 export function App() {
@@ -320,6 +322,11 @@ function Shell({
           <FilterBar ws={ws} />
 
           {view === 'board' && <Spur ws={ws} />}
+          {view === 'skilltree' && (
+            <Suspense fallback={null}>
+              <SkillTree ws={ws} />
+            </Suspense>
+          )}
           {(view === 'plan' || view === 'backlog' || view === 'docs') && (
             <Outline ws={ws} view={view} />
           )}
@@ -473,8 +480,8 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
 
   if (view === 'archive') return <ArchiveBar />;
   if (view === 'trash') return <TrashBar ws={ws} />;
-  // Das Board bringt seine eigene Leiste mit – die Filter der Seitenleiste gelten dort nicht.
-  if (view === 'board') return null;
+  // Board und Skill Tree bringen ihre eigene Leiste mit – die Filter der Seitenleiste gelten dort nicht.
+  if (view === 'board' || view === 'skilltree') return null;
   // Die Releases bringen ihre eigene Leiste mit.
   if (view === 'releases') return null;
 
