@@ -33,3 +33,48 @@ export function dependencyScope(
   walk('source', 'target'); // was darauf wartet
   return out;
 }
+
+/**
+ * Die stillschweigenden Pfeile vom Task zu seinen Unteraufgaben – nur die, die
+ * etwas zeigen: keiner, wo die Unteraufgabe schon über einen anderen Weg vom
+ * Task aus erreichbar ist (über echte oder andere stillschweigende Pfeile),
+ * keiner, wo es den Pfeil schon gibt, und keiner, der einen Kreis schlösse.
+ */
+export function impliedEdges(
+  pairs: { source: string; target: string }[],
+  edges: { source: string; target: string }[],
+): { source: string; target: string }[] {
+  const next = new Map<string, Set<string>>();
+  const add = (s: string, t: string): void => {
+    const set = next.get(s) ?? new Set<string>();
+    set.add(t);
+    next.set(s, set);
+  };
+  for (const e of edges) add(e.source, e.target);
+  const real = new Set(edges.map((e) => `${e.source}>${e.target}`));
+  for (const p of pairs) add(p.source, p.target);
+
+  /** Kommt man von `from` nach `to`, ohne den direkten Pfeil `skip` → `to` zu nehmen? */
+  const reaches = (from: string, to: string, skip?: string): boolean => {
+    const seen = new Set<string>([from]);
+    const queue = [from];
+    while (queue.length) {
+      const at = queue.pop()!;
+      for (const n of next.get(at) ?? []) {
+        if (at === skip && n === to) continue;
+        if (n === to) return true;
+        if (seen.has(n)) continue;
+        seen.add(n);
+        queue.push(n);
+      }
+    }
+    return false;
+  };
+
+  return pairs.filter(
+    (p) =>
+      !real.has(`${p.source}>${p.target}`) &&
+      !reaches(p.target, p.source) &&
+      !reaches(p.source, p.target, p.source),
+  );
+}

@@ -4612,6 +4612,17 @@ body:has(.bulk) .toast {
   align-self: flex-end;
 }
 
+/* Task → Unteraufgabe: keine Abhängigkeit, nur der Hinweis, dass die Unteraufgabe
+   mitwartet – fein gepunktet und blasser, nicht anklickbar. */
+.graph-board .react-flow__edge.implied .react-flow__edge-path {
+  stroke-dasharray: 2 4;
+  opacity: 0.75;
+}
+
+.graph-board .react-flow__edge.implied {
+  pointer-events: none;
+}
+
 /* Die Zuordnung zum Release ist gestrichelt – eine Abhängigkeit ist es nicht. */
 .graph-board .react-flow__edge.member .react-flow__edge-path {
   stroke-dasharray: 6 4;

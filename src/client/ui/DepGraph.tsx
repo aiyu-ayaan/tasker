@@ -48,7 +48,7 @@ import {
 } from '@xyflow/react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { dependsOn } from '@shared/blocking.js';
-import { dependencyScope, type Pos } from '@shared/graphLayout.js';
+import { dependencyScope, impliedEdges, type Pos } from '@shared/graphLayout.js';
 import { isArchived, isDone, type Milestone, type Release, type Task } from '@shared/model.js';
 import { draftMilestones, plannedMilestones } from '@shared/outline.js';
 import { milestoneDone, milestoneProgressPct } from '@shared/progress.js';
@@ -67,8 +67,11 @@ import { milestoneMenu, taskMenu } from './rowMenu.js';
 type Item = Task | Milestone | Release;
 type ItemNode = Node<{ item: Item; sub: string; done: boolean; focus: boolean }, 'item'>;
 type RoutedEdge = Edge<{ route?: Pos[] }, 'routed'>;
-/** `member`: kein `deps`-Eintrag, sondern die Zuordnung eines Milestones zu seinem Release. */
-type Link = { source: string; target: string; member?: true };
+/**
+ * `member`: kein `deps`-Eintrag, sondern die Zuordnung eines Milestones zu seinem Release.
+ * `implied`: kein `deps`-Eintrag, sondern ein Task und seine Unteraufgabe (siehe `impliedLinks`).
+ */
+type Link = { source: string; target: string; member?: true; implied?: true };
 
 const isMs = (x: Item): x is Milestone => 'planned' in x;
 /** Nur Tasks und Milestones tragen eine Verweis-Nummer. */
@@ -165,6 +168,14 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
     }
     return out;
   }, [items]);
+
+  // Unteraufgaben warten stillschweigend auf alles, worauf ihr Task wartet –
+  // das zeigt ein gestrichelter Pfeil vom Task zur Unteraufgabe. Er fehlt, wo
+  // die Unteraufgabe ohnehin über einen anderen Weg am Task hängt (etwa über
+  // eine Geschwister-Aufgabe, auf die sie wartet): dort wäre er nur Rauschen.
+  const implied = useMemo(() => impliedLinks(items, links), [items, links]);
+  /** Was ELK beim Anordnen berücksichtigt: echte und stillschweigende Pfeile. */
+  const layoutLinks = useMemo(() => [...links, ...implied], [links, implied]);
 
   /* ------------------------------------------------ Positionen & Speichern */
 
@@ -270,7 +281,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
     if (!missing.length) return;
     const fresh = missing.length === boardIds.length;
     placing.current = true;
-    void elkLayout(boardIds.map(sized), links)
+    void elkLayout(boardIds.map(sized), layoutLinks)
       .then((auto) => {
         if (fresh) {
           setLayout(auto);
@@ -291,7 +302,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
       .finally(() => {
         placing.current = false;
       });
-  }, [pos, boardIds, links, place, save, sized, flow, say]);
+  }, [pos, boardIds, layoutLinks, place, save, sized, flow, say]);
 
   /* ----------------------------------------------------- Knoten & Pfeile */
 
@@ -323,22 +334,27 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
   useEffect(() => {
     setEdges((prev) => {
       const selected = new Set(prev.filter((e) => e.selected).map((e) => e.id));
-      return links.filter((l) => onBoard.has(l.source) && onBoard.has(l.target)).map((l): RoutedEdge => {
+      return layoutLinks.filter((l) => onBoard.has(l.source) && onBoard.has(l.target)).map((l): RoutedEdge => {
         const id = edgeKey(l.source, l.target);
         const done = doneOf(ws, items.get(l.source)!);
+        // Der stillschweigende Pfeil ist keine Abhängigkeit: nicht wählbar, nicht löschbar.
+        const fixed = l.implied ? { selectable: false, deletable: false, focusable: false } : {};
         return {
           id,
           type: 'routed',
           data: { route: routes?.[id] },
           source: l.source,
           target: l.target,
-          selected: selected.has(id),
-          className: [done ? 'done' : '', l.member ? 'member' : ''].filter(Boolean).join(' '),
+          selected: !l.implied && selected.has(id),
+          ...fixed,
+          className: [done ? 'done' : '', l.member ? 'member' : '', l.implied ? 'implied' : '']
+            .filter(Boolean)
+            .join(' '),
           markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
         };
       });
     });
-  }, [links, items, ws, onBoard, routes]);
+  }, [layoutLinks, items, ws, onBoard, routes]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<ItemNode>[]) =>
@@ -570,7 +586,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
 
   /** „Neu anordnen“: alles auf dem Board mit ELK, samt Pfeilverläufen. */
   const relayout = (): void => {
-    void elkLayout(boardIds.map(sized), links)
+    void elkLayout(boardIds.map(sized), layoutLinks)
       .then((auto) => {
         setLayout((prev) => {
           const next = { nodes: { ...prev?.nodes, ...auto.nodes }, edges: auto.edges };
@@ -1236,4 +1252,15 @@ function ItemList({
       </div>
     </aside>
   );
+}
+
+/** Die stillschweigenden Pfeile vom Task zu seinen Unteraufgaben (`impliedEdges`). */
+function impliedLinks(items: Map<string, Item>, links: Link[]): Link[] {
+  const pairs: { source: string; target: string }[] = [];
+  for (const x of items.values()) {
+    if (isRel(x) || isMs(x) || !x.parentId || !items.has(x.parentId)) continue;
+    pairs.push({ source: x.parentId, target: x.id });
+  }
+  const deps = links.filter((l) => !l.member);
+  return impliedEdges(pairs, deps).map((l) => ({ ...l, implied: true as const }));
 }
