@@ -2392,7 +2392,10 @@ button.prop:hover {
   height: 14px;
   margin: 0 6px 0 -22px;
   padding: 0;
-  vertical-align: -2px;
+  vertical-align: middle;
+  /* „middle“ zielt etwas unter die Textmitte – so sitzt es auf Höhe der Schrift. */
+  position: relative;
+  top: -1px;
   border: 1.5px solid var(--unclear);
   border-radius: 4px;
   background: var(--unclear-soft);
