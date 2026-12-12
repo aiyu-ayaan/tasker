@@ -38,8 +38,10 @@ import { milestoneProgressPct } from '@shared/progress.js';
 import {
   isSkillMilestone,
   linkState,
+  openKids,
   skillStep,
   skillTree,
+  waitingWhy,
   type LinkState,
   type SkillItem,
   type SkillState,
@@ -55,12 +57,16 @@ import { milestoneMenu, taskMenu } from './rowMenu.js';
 import './skilltree.css';
 
 /** Eine laufende Animation: erledigt (Abzeichen, Ring) oder freigeschaltet (Schloss springt auf). */
-type Fx = { kind: 'done' | 'unlock'; at: number };
+/** `grown`: frei, weil die letzte Unteraufgabe fertig ist – nicht, weil ein Schloss aufging. */
+type Fx = { kind: 'done' | 'unlock' | 'start'; at: number; grown?: true };
 type SkillNode = Node<
   { item: SkillItem; state: SkillState; outside: boolean; marked: boolean; fx: Fx | null },
   'skill'
 >;
-type SkillEdge = Edge<{ route?: Pos[]; implied?: true; flow: LinkState; charging: number }, 'skill'>;
+type SkillEdge = Edge<
+  { route?: Pos[]; implied?: true; flow: LinkState; charging: number; chargeRev: boolean },
+  'skill'
+>;
 
 /** So lange laufen die Animationen nach einem Wechsel – danach fallen die Markierungen weg. */
 const FX_MS = 2200;
@@ -68,7 +74,8 @@ const FX_MS = 2200;
 /** Die Übersichtskarte unten rechts färbt wie der Baum. */
 const MINI_COLOR: Record<SkillState, string> = {
   locked: 'var(--line-strong)',
-  open: 'color-mix(in srgb, var(--accent) 55%, transparent)',
+  waiting: 'color-mix(in srgb, var(--accent) 25%, var(--line-strong))',
+  open:'color-mix(in srgb, var(--accent) 55%, transparent)',
   progress: 'var(--accent)',
   done: 'var(--accent)',
 };
@@ -211,7 +218,8 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
             route: layout?.edges[id],
             ...(l.implied ? { implied: true as const } : {}),
             flow: state,
-            charging: fx.edges.get(id) ?? 0,
+            charging: fx.edges.get(id)?.at ?? 0,
+            chargeRev: !!fx.edges.get(id)?.rev,
           },
         };
       }),
@@ -294,6 +302,7 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
 
 const LEGEND: { state: SkillState; label: string }[] = [
   { state: 'locked', label: 'Gesperrt' },
+  { state: 'waiting', label: 'Unteraufgaben zuerst' },
   { state: 'open', label: 'Frei' },
   { state: 'progress', label: 'In Arbeit' },
   { state: 'done', label: 'Erledigt' },
@@ -342,16 +351,19 @@ function Bar({ tree }: { tree: Tree }) {
 
 /* ------------------------------------------------------------ Animationen */
 
+/** Eine Ladung, die einmal die Verbindung entlangläuft – `rev` von der Unteraufgabe hinauf. */
+type Charge = { at: number; rev: boolean };
+type Effects = { nodes: Map<string, Fx>; edges: Map<string, Charge> };
+
 /**
  * Vergleicht die Zustände mit denen vor der letzten Änderung: Was gerade erledigt wurde,
- * lädt seine Verbindungen auf; was dadurch frei wird, springt auf. Beim Öffnen läuft nichts.
+ * lädt seine Verbindungen auf; was dadurch frei wird, springt auf – auch eine
+ * Eltern-Aufgabe, deren letzte Unteraufgabe fertig ist. Was in Arbeit geht, zündet.
+ * Beim Öffnen läuft nichts.
  */
-function useTransitions(tree: Tree): { nodes: Map<string, Fx>; edges: Map<string, number> } {
+function useTransitions(tree: Tree): Effects {
   const before = useRef<Map<string, SkillState> | null>(null);
-  const [fx, setFx] = useState<{ nodes: Map<string, Fx>; edges: Map<string, number> }>(() => ({
-    nodes: new Map(),
-    edges: new Map(),
-  }));
+  const [fx, setFx] = useState<Effects>(() => ({ nodes: new Map(), edges: new Map() }));
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
@@ -361,30 +373,42 @@ function useTransitions(tree: Tree): { nodes: Map<string, Fx>; edges: Map<string
     if (!prev) return;
     const done = new Set<string>();
     const unlocked = new Set<string>();
+    /** Frei, weil die letzte Unteraufgabe fertig ist. */
+    const grown = new Set<string>();
+    const started = new Set<string>();
     for (const [id, s] of tree.state) {
       const p = prev.get(id);
       if (!p || p === s) continue;
       if (s === 'done') done.add(id);
       else if (p === 'locked') unlocked.add(id);
+      else if (p === 'waiting' && s === 'open') {
+        unlocked.add(id);
+        grown.add(id);
+      } else if (s === 'progress' && p !== 'done') started.add(id);
     }
-    if (!done.size && !unlocked.size) return;
+    if (!done.size && !unlocked.size && !started.size) return;
     const at = Date.now();
-    const charging = tree.links
-      .filter((l) => (done.has(l.source) && !l.implied) || (l.implied && unlocked.has(l.target)))
-      .map((l) => edgeKey(l.source, l.target));
+    const charges: [string, Charge][] = [];
+    for (const l of tree.links) {
+      const key = edgeKey(l.source, l.target);
+      if (!l.implied && done.has(l.source)) charges.push([key, { at, rev: false }]);
+      else if (l.implied && unlocked.has(l.target)) charges.push([key, { at, rev: false }]);
+      else if (l.implied && grown.has(l.source) && done.has(l.target)) charges.push([key, { at, rev: true }]);
+    }
     setFx((f) => {
       const nodes = new Map(f.nodes);
       const edges = new Map(f.edges);
       for (const id of done) nodes.set(id, { kind: 'done', at });
-      for (const id of unlocked) nodes.set(id, { kind: 'unlock', at });
-      for (const id of charging) edges.set(id, at);
+      for (const id of unlocked) nodes.set(id, { kind: 'unlock', at, ...(grown.has(id) ? { grown: true as const } : {}) });
+      for (const id of started) nodes.set(id, { kind: 'start', at });
+      for (const [id, c] of charges) edges.set(id, c);
       return { nodes, edges };
     });
     timers.current.push(
       window.setTimeout(() => {
         setFx((f) => ({
           nodes: new Map([...f.nodes].filter(([, v]) => v.at !== at)),
-          edges: new Map([...f.edges].filter(([, v]) => v !== at)),
+          edges: new Map([...f.edges].filter(([, v]) => v.at !== at)),
         }));
       }, FX_MS),
     );
@@ -445,6 +469,14 @@ const LOCK_OPEN = (
   </svg>
 );
 
+/** Unteraufgaben zuerst – ein Ast, der nach unten abzweigt. */
+const SUB_ICON = (
+  <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+    <path d="M3 1.5v6.5a1.5 1.5 0 0 0 1.5 1.5H10" stroke="currentColor" strokeWidth="1.5" fill="none" />
+    <path d="M7.8 7.2 10.2 9.5 7.8 11.8" stroke="currentColor" strokeWidth="1.5" fill="none" />
+  </svg>
+);
+
 /**
  * Eine Aufgabe ist eine Karte wie überall (`CardFace`), ein Milestone die Karte aus dem
  * Abhängigkeits-Graph. Darüber liegen Schloss, Abzeichen und die Animationen.
@@ -464,6 +496,7 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
         outside ? 'skt-outside' : '',
         marked ? 'focus' : '',
         fx ? `skt-fx-${fx.kind}` : '',
+        fx?.grown ? 'skt-fx-grown' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -479,20 +512,32 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
         </>
       )}
       {state === 'locked' && <span className="skt-lock">{LOCK_ICON}</span>}
-      {fx?.kind === 'unlock' && (
-        <span key={`u${fx.at}`} className="skt-lock skt-lock-off">
-          {LOCK_OPEN}
+      {state === 'waiting' && !ms && (
+        <span className="skt-lock skt-wait" title={waitingWhy(ws, item)}>
+          {SUB_ICON}
+          {openKids(ws, item)}
         </span>
       )}
+      {fx?.kind === 'unlock' &&
+        (fx.grown ? (
+          <span key={`u${fx.at}`} className="skt-lock skt-wait skt-lock-off">
+            {SUB_ICON}✓
+          </span>
+        ) : (
+          <span key={`u${fx.at}`} className="skt-lock skt-lock-off">
+            {LOCK_OPEN}
+          </span>
+        ))}
+      {state === 'progress' && <span className="skt-orbit" />}
       {state === 'done' && (
         <span key={fx?.kind === 'done' ? `d${fx.at}` : 'd'} className={`skt-seal ${fx?.kind === 'done' ? 'pop' : ''}`}>
           ✓
         </span>
       )}
       {fx && <span key={`r${fx.at}`} className={`skt-ring ${fx.kind}`} />}
-      {fx?.kind === 'unlock' && (
-        <span key={`t${fx.at}`} className="skt-toast">
-          Freigeschaltet
+      {fx && fx.kind !== 'done' && (
+        <span key={`t${fx.at}`} className={`skt-toast ${fx.kind}`}>
+          {fx.kind === 'start' ? 'In Arbeit' : 'Freigeschaltet'}
         </span>
       )}
       <Handle type="source" position={Position.Right} id="out" isConnectable={false} />
@@ -561,7 +606,15 @@ function SkillEdgeView(p: EdgeProps<SkillEdge>) {
           <animateMotion dur="2.6s" repeatCount="indefinite" path={path} />
         </circle>
       )}
-      {charging > 0 && <path key={charging} className="skt-edge-charge" d={path} fill="none" pathLength={1} />}
+      {charging > 0 && (
+        <path
+          key={charging}
+          className={`skt-edge-charge ${p.data?.chargeRev ? 'rev' : ''}`}
+          d={path}
+          fill="none"
+          pathLength={1}
+        />
+      )}
       <circle className="skt-edge-end" cx={target.x} cy={target.y} r={implied ? 2.5 : 3.5} />
       {implied && <circle className="skt-edge-end" cx={source.x} cy={source.y} r={2.5} />}
     </g>

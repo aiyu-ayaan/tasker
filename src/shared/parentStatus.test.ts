@@ -4,27 +4,27 @@ import { implicitStatus, implicitWhy, ownStatus, parentStatusAfter } from './par
 import { Builder } from './testing.js';
 import type { Task } from './model.js';
 
-describe('Status der Eltern-Aufgabe folgt den Unteraufgaben', () => {
-  it('eine Unteraufgabe in Arbeit macht die offene Eltern-Aufgabe „In Progress“', () => {
-    assert.equal(parentStatusAfter('open', 'progress', ['progress', 'open']), 'progress');
+describe('Status der Eltern-Aufgabe gegenüber den Unteraufgaben', () => {
+  it('eine Unteraufgabe in Arbeit oder erledigt lässt die Eltern-Aufgabe, wie sie ist', () => {
+    assert.equal(parentStatusAfter('open', 'progress', ['progress', 'open']), null);
+    assert.equal(parentStatusAfter('ready', 'progress', ['progress', 'open']), null);
+    assert.equal(parentStatusAfter('open', 'done', ['done', 'open']), null);
   });
 
-  it('eine erledigte Unteraufgabe ebenso', () => {
-    assert.equal(parentStatusAfter('open', 'done', ['done', 'open']), 'progress');
+  it('fällt alles zurück, bleibt die Eltern-Aufgabe in Arbeit', () => {
+    assert.equal(parentStatusAfter('progress', 'open', ['open', 'open']), null);
+    assert.equal(parentStatusAfter('progress', 'ready', ['ready', 'ready']), null);
   });
 
-  it('alle wieder offen: die Eltern-Aufgabe auch', () => {
-    assert.equal(parentStatusAfter('progress', 'open', ['open', 'open']), 'open');
-    assert.equal(parentStatusAfter('done', 'open', ['open']), 'open');
-  });
-
-  it('alle erledigt: die Eltern-Aufgabe bleibt in Arbeit', () => {
+  it('alle erledigt: die Eltern-Aufgabe wird nicht von selbst erledigt', () => {
     assert.equal(parentStatusAfter('progress', 'done', ['done', 'done']), null);
+    assert.equal(parentStatusAfter('open', 'done', ['done', 'done']), null);
   });
 
   it('eine wieder aufgemachte Unteraufgabe zieht die Eltern-Aufgabe aus „Erledigt“', () => {
     assert.equal(parentStatusAfter('done', 'progress', ['progress', 'done']), 'progress');
     assert.equal(parentStatusAfter('done', 'open', ['open', 'done']), 'progress');
+    assert.equal(parentStatusAfter('done', 'open', ['open']), 'progress');
   });
 
   it('eine erledigte Eltern-Aufgabe bleibt es, wenn noch eine Unteraufgabe fertig wird', () => {
@@ -35,17 +35,9 @@ describe('Status der Eltern-Aufgabe folgt den Unteraufgaben', () => {
     assert.equal(parentStatusAfter('blocked', 'open', ['open']), null);
   });
 
-  it('„Bereit“ zählt wie Offen als noch nicht angefangen', () => {
-    assert.equal(parentStatusAfter('ready', 'progress', ['progress', 'open']), 'progress');
-    // Ein offenes Kind ändert am bereiten Elternteil nichts – das zeigt die Anzeige.
+  it('ein offenes Kind ändert am bereiten Elternteil nichts – das zeigt die Anzeige', () => {
     assert.equal(parentStatusAfter('ready', 'open', ['open', 'ready']), null);
     assert.equal(parentStatusAfter('open', 'ready', ['ready', 'ready']), null);
-  });
-
-  it('fällt alles zurück, ist die Eltern-Aufgabe bereit, wenn alle Kinder es sind', () => {
-    assert.equal(parentStatusAfter('progress', 'ready', ['ready', 'ready']), 'ready');
-    assert.equal(parentStatusAfter('progress', 'ready', ['ready', 'open']), 'open');
-    assert.equal(parentStatusAfter('done', 'ready', ['ready']), 'ready');
   });
 });
 
@@ -94,8 +86,8 @@ describe('Status, den ein Task von seinen Unteraufgaben erbt', () => {
     assert.equal(build({}, { status: 'blocked', archivedAt: '2026-01-01T00:00:00Z' }), null);
   });
 
-  it('ein offener Task, unter dem gearbeitet wird, erscheint in Arbeit', () => {
-    assert.equal(build({}, { status: 'progress' }), 'progress');
+  it('ein Task, unter dem gearbeitet wird, zeigt seinen eigenen Status', () => {
+    assert.equal(build({}, { status: 'progress' }), null);
     assert.equal(build({ status: 'progress' }, { status: 'progress' }), null);
   });
 
