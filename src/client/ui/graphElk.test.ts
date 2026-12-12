@@ -72,6 +72,33 @@ describe('Anordnung mit ELK', async () => {
   });
 });
 
+describe('Linien zu Unteraufgaben', async () => {
+  const layout = await elkLayout(
+    ['task', 'next', 'sub1', 'sub2'].map((id) => ({ id, width: W, height: H })),
+    [
+      { source: 'task', target: 'next' },
+      { source: 'task', target: 'sub1', implied: true },
+      { source: 'task', target: 'sub2', implied: true },
+    ],
+  );
+
+  it('gehen mittig unten aus der Karte und enden links an der Unteraufgabe', () => {
+    const s = layout.nodes.task!;
+    for (const sub of ['sub1', 'sub2']) {
+      const route = layout.edges[edgeKey('task', sub)]!;
+      const t = layout.nodes[sub]!;
+      assert.deepEqual(route[0], { x: s.x + W / 2, y: s.y + H });
+      assert.deepEqual(route[route.length - 1], { x: t.x, y: t.y + H / 2 });
+      assert.ok(t.x > s.x, `${sub} steht rechts der Aufgabe`);
+    }
+  });
+
+  it('lassen den echten Pfeil gerade', () => {
+    const route = layout.edges[edgeKey('task', 'next')]!;
+    assert.equal(route.length, 2);
+  });
+});
+
 describe('Pfeilverlauf', () => {
   it('bleibt an beiden Enden waagerecht, auch wenn die Karte etwas anders sitzt', () => {
     const route = [
@@ -86,6 +113,20 @@ describe('Pfeilverlauf', () => {
       { x: 40, y: 52 },
       { x: 40, y: 149 },
       { x: 100, y: 149 },
+    ]);
+  });
+
+  it('bleibt senkrecht am Anfang, wenn er unten aus der Karte kommt', () => {
+    const route = [
+      { x: 50, y: 100 },
+      { x: 50, y: 160 },
+      { x: 200, y: 160 },
+    ];
+    const fitted = fitRoute(route, { x: 52, y: 100 }, { x: 200, y: 158 });
+    assert.deepEqual(fitted, [
+      { x: 52, y: 100 },
+      { x: 52, y: 158 },
+      { x: 200, y: 158 },
     ]);
   });
 

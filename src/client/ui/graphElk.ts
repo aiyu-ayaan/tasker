@@ -5,8 +5,10 @@
  * rechtwinklig auf einer eigenen Bahn – Pfeile aus derselben Karte teilen sich
  * einen Stamm, andere laufen nicht aufeinander.
  *
- * Jeder Knoten hat genau einen Anschluss links (was er benötigt) und einen
- * rechts (was auf ihn wartet), jeweils mittig – wie die Punkte der Karten.
+ * Jeder Knoten hat einen Anschluss links (was er benötigt) und einen rechts
+ * (was auf ihn wartet), jeweils mittig – wie die Punkte der Karten. Dazu kommt
+ * einer mittig unten: Von dort gehen die stillschweigenden Linien zu den
+ * Unteraufgaben ab, nicht vom rechten, der „wenn fertig“ bedeutet.
  */
 import ELK from 'elkjs/lib/elk.bundled.js';
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
@@ -40,7 +42,7 @@ const OPTIONS: Record<string, string> = {
 
 export async function elkLayout(
   nodes: Sized[],
-  links: { source: string; target: string }[],
+  links: { source: string; target: string; implied?: true }[],
 ): Promise<Layout> {
   const ids = new Set(nodes.map((n) => n.id));
   const graph: ElkNode = {
@@ -54,11 +56,16 @@ export async function elkLayout(
       ports: [
         { id: `${n.id}:in`, x: 0, y: n.height / 2, width: 0, height: 0, layoutOptions: { 'elk.port.side': 'WEST' } },
         { id: `${n.id}:out`, x: n.width, y: n.height / 2, width: 0, height: 0, layoutOptions: { 'elk.port.side': 'EAST' } },
+        { id: `${n.id}:sub`, x: n.width / 2, y: n.height, width: 0, height: 0, layoutOptions: { 'elk.port.side': 'SOUTH' } },
       ],
     })),
     edges: links
       .filter((l) => ids.has(l.source) && ids.has(l.target))
-      .map((l) => ({ id: edgeKey(l.source, l.target), sources: [`${l.source}:out`], targets: [`${l.target}:in`] })),
+      .map((l) => ({
+        id: edgeKey(l.source, l.target),
+        sources: [`${l.source}:${l.implied ? 'sub' : 'out'}`],
+        targets: [`${l.target}:in`],
+      })),
   };
   const res = await elk.layout(graph);
 
@@ -102,12 +109,19 @@ const toward = (from: Pos, to: Pos, r: number): Pos => {
   return { x: from.x + ((to.x - from.x) / l) * r, y: from.y + ((to.y - from.y) / l) * r };
 };
 
-/** Die ELK-Knicke zwischen die echten Enden setzen – waagerecht an beiden Enden. */
+/**
+ * Die ELK-Knicke zwischen die echten Enden setzen. Am Ziel endet jeder Pfeil
+ * waagerecht; am Anfang auch, außer er geht senkrecht los (Anschluss unten).
+ */
 export function fitRoute(route: Pos[], source: Pos, target: Pos): Pos[] {
   const bends = route.slice(1, -1).map((p) => ({ ...p }));
   if (bends.length) {
-    bends[0]!.y = source.y;
+    if (startsVertical(route)) bends[0]!.x = source.x;
+    else bends[0]!.y = source.y;
     bends[bends.length - 1]!.y = target.y;
   }
   return [source, ...bends, target];
 }
+
+/** Geht der Verlauf senkrecht los – also aus dem Anschluss unten? */
+export const startsVertical = (route: Pos[]): boolean => route.length > 1 && route[0]!.x === route[1]!.x;

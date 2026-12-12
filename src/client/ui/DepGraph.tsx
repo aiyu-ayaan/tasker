@@ -59,7 +59,7 @@ import { api } from '../api.js';
 import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
 import { CardFace } from './Cards.js';
-import { edgeKey, elkLayout, fitRoute, roundedPath, type Layout } from './graphElk.js';
+import { edgeKey, elkLayout, fitRoute, roundedPath, startsVertical, type Layout } from './graphElk.js';
 import { DEFAULT_MARK, MS_STATUS, STATUS_LABEL } from './icons.js';
 import { Inspector } from './Inspector.js';
 import { useMenu, type MenuItem } from './Menu.js';
@@ -67,7 +67,7 @@ import { milestoneMenu, taskMenu } from './rowMenu.js';
 
 type Item = Task | Milestone | Release;
 type ItemNode = Node<{ item: Item; sub: string; done: boolean; focus: boolean }, 'item'>;
-type RoutedEdge = Edge<{ route?: Pos[] }, 'routed'>;
+type RoutedEdge = Edge<{ route?: Pos[]; implied?: true }, 'routed'>;
 /**
  * `member`: kein `deps`-Eintrag, sondern die Zuordnung eines Milestones zu seinem Release.
  * `implied`: kein `deps`-Eintrag, sondern ein Task und seine Unteraufgabe (siehe `impliedLinks`).
@@ -335,19 +335,31 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
       return layoutLinks.filter((l) => onBoard.has(l.source) && onBoard.has(l.target)).map((l): RoutedEdge => {
         const id = edgeKey(l.source, l.target);
         const done = doneOf(ws, items.get(l.source)!);
-        // Der stillschweigende Pfeil ist keine Abhängigkeit: nicht wählbar, nicht löschbar.
-        const fixed = l.implied ? { selectable: false, deletable: false, focusable: false } : {};
+        // Die stillschweigende Linie ist keine Abhängigkeit: nicht wählbar, nicht
+        // löschbar. Sie geht unten aus der Karte, ohne Pfeilkopf – „gehört zu“
+        // ist keine Reihenfolge.
+        if (l.implied) {
+          return {
+            id,
+            type: 'routed',
+            data: { route: routes?.[id], implied: true },
+            source: l.source,
+            sourceHandle: 'sub',
+            target: l.target,
+            selectable: false,
+            deletable: false,
+            focusable: false,
+            className: ['implied', done ? 'done' : ''].filter(Boolean).join(' '),
+          };
+        }
         return {
           id,
           type: 'routed',
           data: { route: routes?.[id] },
           source: l.source,
           target: l.target,
-          selected: !l.implied && selected.has(id),
-          ...fixed,
-          className: [done ? 'done' : '', l.member ? 'member' : '', l.implied ? 'implied' : '']
-            .filter(Boolean)
-            .join(' '),
+          selected: selected.has(id),
+          className: [done ? 'done' : '', l.member ? 'member' : ''].filter(Boolean).join(' '),
           markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
         };
       });
@@ -840,9 +852,12 @@ function boardItems(list: MenuItem[]): MenuItem[] {
  * Verschieben oder frisch verbunden – die einfache Stufenform.
  */
 function RoutedEdgeView(p: EdgeProps<RoutedEdge>) {
-  const route = p.data?.route;
   const source = { x: p.sourceX, y: p.sourceY };
   const target = { x: p.targetX, y: p.targetY };
+  // Ein gespeicherter Verlauf passt nur, wenn er dort losgeht, wo der Anschluss
+  // sitzt – ein alter, der rechts startet, taugt nicht für den Anschluss unten.
+  const fromBelow = p.sourcePosition === Position.Bottom;
+  const route = p.data?.route && startsVertical(p.data.route) === fromBelow ? p.data.route : undefined;
   const path =
     route && route.length > 2
       ? roundedPath(fitRoute(route, source, target))
@@ -854,7 +869,16 @@ function RoutedEdgeView(p: EdgeProps<RoutedEdge>) {
           targetY: p.targetY,
           targetPosition: p.targetPosition,
         })[0];
-  return <BaseEdge id={p.id} path={path} markerEnd={p.markerEnd} style={p.style} interactionWidth={16} />;
+  if (!p.data?.implied) {
+    return <BaseEdge id={p.id} path={path} markerEnd={p.markerEnd} style={p.style} interactionWidth={16} />;
+  }
+  return (
+    <>
+      <BaseEdge id={p.id} path={path} style={p.style} interactionWidth={0} />
+      <circle className="gn-implied-end" cx={source.x} cy={source.y} r={3} />
+      <circle className="gn-implied-end" cx={target.x} cy={target.y} r={3} />
+    </>
+  );
 }
 
 /** Wo ein Eintrag hängt – als zweite Zeile im Knoten. */
@@ -919,6 +943,8 @@ function ItemNodeView({ data }: NodeProps<ItemNode>) {
         <CardFace ws={ws} task={item} crumb />
       )}
       <Handle type="source" position={Position.Right} />
+      {/* Nur für die Linien zu den Unteraufgaben – unsichtbar, nicht zum Verbinden. */}
+      <Handle type="source" position={Position.Bottom} id="sub" className="gn-sub" isConnectable={false} />
     </div>
   );
 }

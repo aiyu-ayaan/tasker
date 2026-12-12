@@ -4673,13 +4673,25 @@ body:has(.bulk) .toast {
 }
 
 /* Task → Unteraufgabe: keine Abhängigkeit, nur der Hinweis, dass die Unteraufgabe
-   mitwartet – fein gepunktet und blasser, nicht anklickbar. */
+   mitwartet – fein gepunktet und blasser, nicht anklickbar. Sie geht unten aus
+   der Karte und hat statt eines Pfeilkopfs Punkte an beiden Enden. */
 .graph-board .react-flow__edge.implied .react-flow__edge-path {
   stroke-dasharray: 2 4;
   opacity: 0.75;
 }
 
 .graph-board .react-flow__edge.implied {
+  pointer-events: none;
+}
+
+.graph-board .gn-implied-end {
+  fill: var(--xy-edge-stroke);
+  opacity: 0.75;
+}
+
+/* Der Anschluss unten trägt nur die Linien zu den Unteraufgaben – unsichtbar. */
+.graph-board .tcard.gn .react-flow__handle.gn-sub {
+  visibility: hidden;
   pointer-events: none;
 }
 
