@@ -1215,46 +1215,39 @@ describe('Status der Eltern-Aufgabe', () => {
     patch(ctx, 'task', id, t.version, { status });
   };
 
-  it('zieht über mehrere Ebenen mit, aber erledigt nie von selbst', () => {
+  it('geht nicht mit in Arbeit und erledigt nie von selbst – nur aus Erledigt zieht ein Kind sie heraus', () => {
     const p = mkProject();
     const top = mkTask({ projectId: p.id, title: 'Oben' });
     const mid = mkTask({ projectId: p.id, title: 'Mitte', parentId: top.id });
     const leaf = mkTask({ projectId: p.id, title: 'Blatt', parentId: mid.id });
 
     set(leaf.id, 'progress');
-    assert.equal(statusOf(mid.id), 'progress');
-    assert.equal(statusOf(top.id), 'progress');
+    assert.equal(statusOf(mid.id), 'open');
+    assert.equal(statusOf(top.id), 'open');
 
     set(leaf.id, 'done');
-    assert.equal(statusOf(mid.id), 'progress');
+    assert.equal(statusOf(mid.id), 'open');
 
     set(mid.id, 'done');
     set(leaf.id, 'progress');
     assert.equal(statusOf(mid.id), 'progress');
-
-    set(leaf.id, 'open');
-    assert.equal(statusOf(mid.id), 'open');
     assert.equal(statusOf(top.id), 'open');
+
+    // Fällt das Kind zurück, bleibt die Eltern-Aufgabe in Arbeit – ihr Status ist ihr eigener.
+    set(leaf.id, 'open');
+    assert.equal(statusOf(mid.id), 'progress');
   });
 
-  it('Bereit zählt als noch nicht angefangen', () => {
+  it('eine bereite Eltern-Aufgabe bleibt bereit, was die Kinder auch tun', () => {
     const p = mkProject();
     const top = mkTask({ projectId: p.id, title: 'Oben', status: 'ready' });
     const a = mkTask({ projectId: p.id, title: 'A', parentId: top.id, status: 'ready' });
     const b = mkTask({ projectId: p.id, title: 'B', parentId: top.id });
 
-    // Ein offenes Kind lässt die bereite Eltern-Aufgabe stehen – die Anzeige zeigt sie offen.
     set(b.id, 'open');
     assert.equal(statusOf(top.id), 'ready');
-
     set(a.id, 'progress');
-    assert.equal(statusOf(top.id), 'progress');
-
-    // Fällt alles zurück, ist sie bereit, wenn alle Kinder es sind, sonst offen.
-    set(a.id, 'ready');
-    assert.equal(statusOf(top.id), 'open');
-    set(a.id, 'progress');
-    set(b.id, 'ready');
+    assert.equal(statusOf(top.id), 'ready');
     set(a.id, 'ready');
     assert.equal(statusOf(top.id), 'ready');
   });

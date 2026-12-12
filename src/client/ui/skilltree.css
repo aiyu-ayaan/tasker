@@ -87,6 +87,27 @@
   box-shadow: none;
 }
 
+/* Unteraufgaben zuerst: nichts mehr davor, aber noch nicht dran – gedämpft, ohne
+   Leuchten; die Energie fließt hinunter zu den Unteraufgaben. */
+.skt-board .tcard.gn.skt-waiting {
+  opacity: 0.8;
+  filter: saturate(0.5);
+  box-shadow: none;
+}
+
+.skt-lock.skt-wait {
+  width: auto;
+  min-width: 24px;
+  padding: 0 7px 0 5px;
+  gap: 3px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font: 600 11px/1 var(--mono);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong));
+}
+
 /* Frei: ein ruhiges Leuchten lädt ein. */
 .skt-board .tcard.gn.skt-open {
   border-color: color-mix(in srgb, var(--accent) 70%, var(--line-strong));
@@ -107,12 +128,48 @@
   }
 }
 
-/* In Arbeit: hell und stetig. */
+/* In Arbeit: hell und stetig, ein Licht läuft um die Karte. */
 .skt-board .tcard.gn.skt-progress {
   border-color: var(--accent);
   box-shadow:
     0 0 0 2px var(--accent),
     0 0 28px -2px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+@property --skt-a {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.skt-orbit {
+  position: absolute;
+  z-index: 2;
+  inset: -5px;
+  padding: 3px;
+  border-radius: 15px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--skt-a),
+    transparent 0deg 190deg,
+    color-mix(in srgb, var(--accent) 60%, transparent) 280deg,
+    #fff 335deg,
+    color-mix(in srgb, #fff 60%, var(--accent)) 350deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 6px var(--accent)) drop-shadow(0 0 2px #fff);
+  animation: skt-orbit 2.4s linear infinite;
+}
+
+@keyframes skt-orbit {
+  to {
+    --skt-a: 360deg;
+  }
 }
 
 /* Erledigt: satt, mit Abzeichen. */
@@ -247,6 +304,64 @@
     filter: none;
     transform: scale(1);
   }
+}
+
+/* Wartete eine Eltern-Aufgabe auf ihre Unteraufgaben, wächst sie aus der gedämpften Form heraus. */
+.skt-board .tcard.gn.skt-open.skt-fx-unlock.skt-fx-grown {
+  animation:
+    skt-grow 900ms 450ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
+    skt-breathe 2.8s 1350ms ease-in-out infinite;
+}
+
+@keyframes skt-grow {
+  0% {
+    opacity: 0.8;
+    filter: saturate(0.5);
+    transform: scale(0.98);
+  }
+  55% {
+    opacity: 1;
+    filter: saturate(1) brightness(1.25);
+    transform: scale(1.07);
+  }
+  100% {
+    filter: none;
+    transform: scale(1);
+  }
+}
+
+/* Das Schloss geht auf, es bleibt aber erst bei den Unteraufgaben. */
+.skt-board .tcard.gn.skt-waiting.skt-fx-unlock {
+  animation: skt-unwait 900ms 450ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes skt-unwait {
+  from {
+    opacity: 0.42;
+    filter: grayscale(1);
+  }
+}
+
+/* In Arbeit gesetzt: die Karte zündet – kurzes Aufleuchten, zwei Wellen, „In Arbeit“. */
+.skt-board .tcard.gn.skt-progress.skt-fx-start {
+  animation: skt-ignite 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes skt-ignite {
+  30% {
+    transform: scale(1.07);
+    filter: brightness(1.35);
+  }
+}
+
+.skt-ring.start {
+  animation:
+    skt-ring 800ms ease-out,
+    skt-ring 800ms 260ms ease-out forwards;
+}
+
+.skt-toast.start {
+  animation-delay: 60ms;
 }
 
 .skt-ring.unlock {
@@ -397,6 +512,11 @@
     skt-charge-out 700ms 750ms ease-out forwards;
 }
 
+/* Von der Unteraufgabe hinauf zur Eltern-Aufgabe. */
+.skt-edge-charge.rev {
+  stroke-dashoffset: -1;
+}
+
 @keyframes skt-charge {
   to {
     stroke-dashoffset: 0;
@@ -473,6 +593,11 @@
   border: 1px dashed var(--line-strong);
 }
 
+.skt-legend.waiting i {
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
 .skt-legend.open i {
   border: 1px solid var(--accent);
   box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 70%, transparent);
@@ -507,6 +632,7 @@
   }
 
   .skt-spark,
+  .skt-orbit,
   .skt-ring,
   .skt-lock-off,
   .skt-toast {

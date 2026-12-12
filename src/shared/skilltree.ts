@@ -1,7 +1,6 @@
 import { blockers, isBlocked } from './blocking.js';
 import { impliedEdges } from './graphLayout.js';
 import { isArchived, isDone, type Milestone, type Status, type Task } from './model.js';
-import { implicitStatus } from './parentStatus.js';
 import { activeMilestones, doneRefusal } from './play.js';
 import { milestoneDone } from './progress.js';
 import type { Workspace } from './workspace.js';
@@ -15,8 +14,12 @@ import type { Workspace } from './workspace.js';
 
 export type SkillItem = Task | Milestone;
 
-/** Gesperrt, frei, in Arbeit oder erledigt. */
-export type SkillState = 'locked' | 'open' | 'progress' | 'done';
+/**
+ * Gesperrt, wartet auf die eigenen Unteraufgaben, frei, in Arbeit oder erledigt.
+ * `waiting`: nichts mehr davor, aber erst kommen die Unteraufgaben dran – eine
+ * Eltern-Aufgabe hat eigene Arbeit, die auf ihnen aufbaut (Wunsch des Nutzers).
+ */
+export type SkillState = 'locked' | 'waiting' | 'open' | 'progress' | 'done';
 
 /**
  * Ein Pfeil von `source` nach `target` heißt „`target` benötigt `source`“ (`deps`).
@@ -65,8 +68,13 @@ export function skillState(ws: Workspace, x: SkillItem): SkillState {
   // Die Aufgaben eines Milestones warten mit auf das, worauf er wartet.
   const m = milestoneOfTask(ws, x);
   if (m && msLocked(ws, m)) return 'locked';
-  return x.status === 'progress' || implicitStatus(ws, x) === 'progress' ? 'progress' : 'open';
+  // Was von Hand in Arbeit ist, zeigt sich so – auch wenn darunter noch etwas offen ist.
+  if (x.status === 'progress') return 'progress';
+  return openKids(ws, x) ? 'waiting' : 'open';
 }
+
+/** Wie viele direkte Unteraufgaben noch nicht erledigt sind. */
+export const openKids = (ws: Workspace, t: Task): number => ws.kids(t.id).filter((k) => !isDone(k)).length;
 
 const shown = (ws: Workspace, x: SkillItem): boolean =>
   isSkillMilestone(x) ? !isArchived(x) : ws.isActive(x) && !ws.isDoc(x);
@@ -114,7 +122,8 @@ export function linkState(link: SkillLink, state: Map<string, SkillState>): Link
   // „Gehört zu“: frei ist die Unteraufgabe, sobald es ihr Task ist.
   if (link.implied) return s === 'locked' || t === 'locked' ? 'idle' : 'flow';
   if (s !== 'done') return 'idle';
-  return t === 'locked' ? 'lit' : 'flow';
+  // Wartet das Ziel noch auf anderes oder auf seine Unteraufgaben, steht die Energie nur an.
+  return t === 'locked' || t === 'waiting' ? 'lit' : 'flow';
 }
 
 /** Die Reihe der Leertaste – wie in der Liste, bei Erledigt ist Schluss. */
@@ -123,22 +132,30 @@ const CYCLE: Status[] = ['open', 'ready', 'progress', 'done'];
 export type SkillStep = { status: Task['status'] } | { refusal: string } | 'same';
 
 /**
- * Ein Schritt mit der Leertaste (⇧ zurück). Gesperrtes kommt nicht voran, ein Stapel
- * ist erst erledigt, wenn alles darunter erledigt ist – dieselbe Regel wie im Inspektor.
+ * Ein Schritt mit der Leertaste (⇧ zurück). Gesperrtes kommt nicht voran; eine
+ * Eltern-Aufgabe geht wie jede andere durch die Reihe, in Arbeit aber erst, wenn ihre
+ * Unteraufgaben erledigt sind. Erledigt ist nur, unter dem alles erledigt ist – dieselbe
+ * Regel wie im Inspektor.
  */
 export function skillStep(ws: Workspace, t: Task, dir: 1 | -1): SkillStep {
   // Von Hand blockiert: der Schritt hebt das auf.
   if (t.status === 'blocked') return { status: 'open' };
   if (dir > 0 && skillState(ws, t) === 'locked') return { refusal: lockedWhy(ws, t) };
-  if (ws.kids(t.id).length) {
-    if (dir < 0) return isDone(t) ? { status: 'open' } : 'same';
-    if (isDone(t)) return 'same';
-    const why = doneRefusal(ws, t);
-    return why ? { refusal: why } : { status: 'done' };
-  }
   const at = CYCLE.indexOf(t.status);
   const next = CYCLE[Math.max(0, Math.min(CYCLE.length - 1, at + dir))] as Task['status'];
-  return next === t.status ? 'same' : { status: next };
+  if (next === t.status) return 'same';
+  if (dir > 0 && next === 'progress' && openKids(ws, t)) return { refusal: waitingWhy(ws, t) };
+  if (next === 'done') {
+    const why = doneRefusal(ws, t);
+    if (why) return { refusal: why };
+  }
+  return { status: next };
+}
+
+/** Warum eine Eltern-Aufgabe noch wartet. */
+export function waitingWhy(ws: Workspace, t: Task): string {
+  const n = openKids(ws, t);
+  return `Erst die Unteraufgaben – noch ${n} offen`;
 }
 
 /** Warum eine Aufgabe gesperrt ist – mit dem ersten Vorgänger, der noch fehlt. */

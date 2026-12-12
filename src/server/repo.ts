@@ -880,28 +880,32 @@ const nextPlayOrder = (ctx: DbCtx, projectId: string): number =>
  * Zieht den Status der Eltern-Aufgaben nach, nachdem sich der von `childId`
  * geändert hat – die Regel steht in `parentStatusAfter`. Ändert sich ein
  * Elternteil, gilt dasselbe für dessen Elternteil.
+ *
+ * Den Release-Stempel prüft es für alle noch nicht angefangenen Vorfahren, auch
+ * wenn ihr Status bleibt: er hängt daran, ob unter ihnen gearbeitet wird – fällt
+ * die letzte laufende Unteraufgabe zurück, geht der Stapel aus dem Release.
  */
 export function syncParentStatus(ctx: DbCtx, childId: string): void {
   let child = readRow(ctx, 'task', childId);
+  let moving = true;
   while (child?.['parent_id']) {
     const parent = readRow(ctx, 'task', child['parent_id'] as string);
     if (!parent || Number(parent['doc'])) return;
     const kids = ctx.sqlite
       .prepare('SELECT status FROM task WHERE parent_id = ? AND archived_at IS NULL')
       .all(parent['id']) as { status: SetStatus }[];
-    const next = parentStatusAfter(
-      parent['status'] as SetStatus,
-      child['status'] as SetStatus,
-      kids.map((k) => k.status),
-    );
-    if (!next) return;
-    // Ohne neue Version: sonst scheiterten Mehrfachauswahl und Rückgängig, die
-    // Eltern- und Unteraufgabe im selben Zug mit ihren alten Versionen ändern.
-    ctx.sqlite
-      .prepare('UPDATE task SET status = ?, done_at = ?, updated_at = ? WHERE id = ?')
-      .run(next, next === 'done' ? (parent['done_at'] ?? nowIso()) : null, nowIso(), parent['id']);
-    // Der Release-Stempel folgt dem Status – fällt der Stapel zurück, geht er aus dem Release.
-    stampOnStatus(ctx, parent['id'] as string);
+    const next = moving
+      ? parentStatusAfter(parent['status'] as SetStatus, child['status'] as SetStatus, kids.map((k) => k.status))
+      : null;
+    if (next) {
+      // Ohne neue Version: sonst scheiterten Mehrfachauswahl und Rückgängig, die
+      // Eltern- und Unteraufgabe im selben Zug mit ihren alten Versionen ändern.
+      ctx.sqlite
+        .prepare('UPDATE task SET status = ?, done_at = ?, updated_at = ? WHERE id = ?')
+        .run(next, next === 'done' ? (parent['done_at'] ?? nowIso()) : null, nowIso(), parent['id']);
+    } else moving = false;
+    // Der Release-Stempel folgt dem Status – und bei Offenem und Bereitem dem, was darunter läuft.
+    if (next || parent['status'] === 'open' || parent['status'] === 'ready') stampOnStatus(ctx, parent['id'] as string);
     child = readRow(ctx, 'task', parent['id'] as string);
   }
 }

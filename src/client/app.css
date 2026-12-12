@@ -1170,11 +1170,6 @@ button.caret:hover {
   background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
 }
 
-.list .check.implicit-progress {
-  border: 1.5px dashed var(--accent);
-  background: radial-gradient(circle, var(--accent) 0 2.5px, transparent 3px);
-}
-
 .check.st-blocked {
   border-color: var(--p1);
   background: var(--warn-soft);
