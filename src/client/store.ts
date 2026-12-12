@@ -31,6 +31,7 @@ import { fillPreviews } from './ui/previews.js';
 
 export const VIEWS = [
   'board',
+  'skilltree',
   'plan',
   'backlog',
   'docs',
@@ -58,6 +59,7 @@ export const isLayoutView = (v: View): v is LayoutView => (LAYOUT_VIEWS as reado
 
 export const VIEW_LABEL: Record<View, string> = {
   board: 'Board',
+  skilltree: 'Skill Tree',
   plan: 'Plan',
   backlog: 'Backlog',
   docs: 'Doku',
@@ -72,11 +74,12 @@ export const VIEW_LABEL: Record<View, string> = {
  * Die Reiter im Kopf. Der Papierkorb hängt wie im Prototyp unten in der Seitenleiste.
  * „Bilder“ gibt es im Prototyp nicht – auf Wunsch dazugekommen: die Galerie ist ein Bestand wie das Archiv, kein Teil der Liste.
  * „Board“ (Wunsch des Nutzers) steht als erster: die Arbeit der aktiven Milestones in vier Spalten
- * (im Code „Spur“, nach dem Entwurf).
+ * (im Code „Spur“, nach dem Entwurf). Gleich daneben dieselbe Arbeit als „Skill Tree“ zum
+ * Freischalten (Wunsch des Nutzers).
  * „Releases“ steht vor dem Plan – im Plan steht, was einem Release angehört –, die Doku hinter
  * dem Zeitplan (Wunsch des Nutzers).
  */
-export const TABS: View[] = ['board', 'releases', 'plan', 'backlog', 'timeline', 'docs', 'bilder', 'archive'];
+export const TABS: View[] = ['board', 'skilltree', 'releases', 'plan', 'backlog', 'timeline', 'docs', 'bilder', 'archive'];
 
 export type Dialog = 'none' | 'categories' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
 

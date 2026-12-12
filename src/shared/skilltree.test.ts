@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { linkState, skillStep, skillTree } from './skilltree.js';
+import { Builder } from './testing.js';
+
+const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
+
+describe('Skill Tree', () => {
+  it('zeigt die aktiven Milestones mit ihren Aufgaben und was von woanders gebraucht wird', () => {
+    const ws = new Builder()
+      .project('p')
+      .milestone('m', 'p', { status: 'progress' })
+      .milestone('ruhig', 'p')
+      .task('a', 'p', { milestoneId: 'm' })
+      .task('a1', 'p', { parentId: 'a' })
+      .task('b', 'p', { milestoneId: 'm', deps: ['fremd'] })
+      .task('fremd', 'p', { milestoneId: 'ruhig' })
+      .task('daneben', 'p', { milestoneId: 'ruhig' })
+      .task('doku', 'p', { milestoneId: 'm', doc: true })
+      .task('weg', 'p', { milestoneId: 'm', archivedAt: '2026-01-01T00:00:00Z' })
+      .build();
+    const tree = skillTree(ws, 'p');
+    assert.deepEqual(ids(tree.items), ['m', 'a', 'a1', 'b', 'fremd']);
+    assert.deepEqual([...tree.outside], ['fremd']);
+  });
+
+  it('gesperrt ist, was auf Unerledigtes wartet – auch über den Eltern-Task oder den Milestone', () => {
+    const ws = new Builder()
+      .project('p')
+      .milestone('vorher', 'p')
+      .milestone('m', 'p', { status: 'progress' })
+      .milestone('n', 'p', { status: 'progress', deps: ['vorher'] })
+      .task('a', 'p', { milestoneId: 'm', status: 'done' })
+      .task('b', 'p', { milestoneId: 'm', deps: ['a'] })
+      .task('c', 'p', { milestoneId: 'm', deps: ['b'] })
+      .task('c1', 'p', { parentId: 'c' })
+      .task('d', 'p', { milestoneId: 'm', status: 'progress' })
+      .task('e', 'p', { milestoneId: 'n' })
+      .build();
+    const { state } = skillTree(ws, 'p');
+    assert.equal(state.get('a'), 'done');
+    assert.equal(state.get('b'), 'open');
+    assert.equal(state.get('c'), 'locked');
+    assert.equal(state.get('c1'), 'locked');
+    assert.equal(state.get('d'), 'progress');
+    assert.equal(state.get('n'), 'locked');
+    assert.equal(state.get('e'), 'locked');
+  });
+
+  it('Linien: vom Milestone und vom Task nur dort, wo kein anderer Weg hinführt', () => {
+    const ws = new Builder()
+      .project('p')
+      .milestone('m', 'p', { status: 'progress' })
+      .task('a', 'p', { milestoneId: 'm' })
+      .task('b', 'p', { milestoneId: 'm', deps: ['a'] })
+      .task('b1', 'p', { parentId: 'b' })
+      .build();
+    const { links } = skillTree(ws, 'p');
+    assert.deepEqual(
+      links.map((l) => `${l.source}>${l.target}${l.implied ? '·' : ''}`),
+      ['a>b', 'm>a·', 'b>b1·'],
+    );
+  });
+
+  it('die Energie fließt erst, wenn der Vorgänger erledigt ist', () => {
+    const state = new Map([
+      ['a', 'done'],
+      ['b', 'open'],
+      ['c', 'locked'],
+      ['d', 'done'],
+      ['x', 'open'],
+    ] as const);
+    assert.equal(linkState({ source: 'a', target: 'b' }, state), 'flow');
+    assert.equal(linkState({ source: 'a', target: 'c' }, state), 'lit');
+    assert.equal(linkState({ source: 'a', target: 'd' }, state), 'charged');
+    assert.equal(linkState({ source: 'x', target: 'b' }, state), 'idle');
+    assert.equal(linkState({ source: 'x', target: 'b', implied: true }, state), 'flow');
+    assert.equal(linkState({ source: 'c', target: 'b', implied: true }, state), 'idle');
+  });
+
+  it('Leertaste: Gesperrtes kommt nicht voran, ein Stapel erst mit allem darunter', () => {
+    const ws = new Builder()
+      .project('p')
+      .task('a', 'p')
+      .task('b', 'p', { deps: ['a'] })
+      .task('hand', 'p', { status: 'blocked' })
+      .task('stapel', 'p')
+      .task('k1', 'p', { parentId: 'stapel', status: 'done' })
+      .task('k2', 'p', { parentId: 'stapel' })
+      .task('fertig', 'p')
+      .task('k3', 'p', { parentId: 'fertig', status: 'done' })
+      .task('wartet', 'p', { deps: ['a'] })
+      .task('k4', 'p', { parentId: 'wartet' })
+      .build();
+    assert.deepEqual(skillStep(ws, ws.task('wartet')!, 1), { refusal: 'Noch gesperrt – erst „a“ erledigen' });
+    assert.deepEqual(skillStep(ws, ws.task('a')!, 1), { status: 'ready' });
+    assert.deepEqual(skillStep(ws, ws.task('a')!, -1), 'same');
+    assert.deepEqual(skillStep(ws, ws.task('b')!, 1), { refusal: 'Noch gesperrt – erst „a“ erledigen' });
+    assert.deepEqual(skillStep(ws, ws.task('hand')!, 1), { status: 'open' });
+    assert.ok('refusal' in (skillStep(ws, ws.task('stapel')!, 1) as object));
+    assert.deepEqual(skillStep(ws, ws.task('fertig')!, 1), { status: 'done' });
+  });
+});

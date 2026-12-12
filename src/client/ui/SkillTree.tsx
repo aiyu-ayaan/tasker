@@ -1,0 +1,569 @@
+/**
+ * Der Skill Tree (Wunsch des Nutzers): die Arbeit der aktiven Milestones als Baum zum
+ * Freischalten. Er beginnt links mit den Aufgaben ohne Abhängigkeiten; wer eine erledigt,
+ * schaltet frei, was darauf gewartet hat. Gesperrtes ist ausgegraut und halb durchsichtig,
+ * durch die Verbindungen zu freien Aufgaben fließt Energie. Was dazugehört und in welchem
+ * Zustand es ist, steht in `@shared/skilltree.ts`.
+ *
+ * Angeordnet wird wie „Neu anordnen“ im Abhängigkeits-Graph (ELK), nur immer von selbst:
+ * verschieben lässt sich hier nichts. Bedient wird wie auf dem Board – ein Klick markiert,
+ * der Doppelklick öffnet den Inspektor, die Leertaste schaltet den Status weiter.
+ *
+ * Das Modul wird nachgeladen, damit React Flow nicht im Startpaket steckt.
+ */
+import '@xyflow/react/dist/style.css';
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  Handle,
+  MiniMap,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  applyNodeChanges,
+  getSmoothStepPath,
+  useReactFlow,
+  type Edge,
+  type EdgeProps,
+  type Node,
+  type NodeChange,
+  type NodeProps,
+} from '@xyflow/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Pos } from '@shared/graphLayout.js';
+import { type Milestone } from '@shared/model.js';
+import { ownStatus } from '@shared/parentStatus.js';
+import { milestoneProgressPct } from '@shared/progress.js';
+import {
+  isSkillMilestone,
+  linkState,
+  skillStep,
+  skillTree,
+  type LinkState,
+  type SkillItem,
+  type SkillState,
+  type SkillTree as Tree,
+} from '@shared/skilltree.js';
+import type { Workspace } from '@shared/workspace.js';
+import { useStore } from '../store.js';
+import { CardFace } from './Cards.js';
+import { edgeKey, elkLayout, fitRoute, roundedPath, startsVertical, type Layout, type Sized } from './graphElk.js';
+import { LOCK_ICON, MS_STATUS, STATUS_LABEL } from './icons.js';
+import { useMenu } from './Menu.js';
+import { milestoneMenu, taskMenu } from './rowMenu.js';
+import './skilltree.css';
+
+/** Eine laufende Animation: erledigt (Abzeichen, Ring) oder freigeschaltet (Schloss springt auf). */
+type Fx = { kind: 'done' | 'unlock'; at: number };
+type SkillNode = Node<
+  { item: SkillItem; state: SkillState; outside: boolean; marked: boolean; fx: Fx | null },
+  'skill'
+>;
+type SkillEdge = Edge<{ route?: Pos[]; implied?: true; flow: LinkState; charging: number }, 'skill'>;
+
+/** So lange laufen die Animationen nach einem Wechsel – danach fallen die Markierungen weg. */
+const FX_MS = 2200;
+
+/** Die Übersichtskarte unten rechts färbt wie der Baum. */
+const MINI_COLOR: Record<SkillState, string> = {
+  locked: 'var(--line-strong)',
+  open: 'color-mix(in srgb, var(--accent) 55%, transparent)',
+  progress: 'var(--accent)',
+  done: 'var(--accent)',
+};
+
+const dark = (): boolean =>
+  document.documentElement.dataset['theme'] === 'dark' ||
+  (document.documentElement.dataset['theme'] !== 'light' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+export default function SkillTree({ ws }: { ws: Workspace }) {
+  const scope = useStore((s) => s.scope);
+  if (scope === 'all') {
+    return (
+      <div className="spur-view spur-empty">
+        <p className="spur-empty-title">Der Skill Tree gehört zu einem Projekt</p>
+        <p className="muted">Wähl links ein Projekt aus – dann wächst hier der Baum seiner aktiven Milestones.</p>
+      </div>
+    );
+  }
+  return (
+    <ReactFlowProvider key={scope}>
+      <TreeView ws={ws} projectId={scope} />
+    </ReactFlowProvider>
+  );
+}
+
+function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
+  const flow = useReactFlow();
+  const menu = useMenu();
+  const marked = useStore((s) => s.marked);
+  const tree = useMemo(() => skillTree(ws, projectId), [ws, projectId]);
+  /** Ändert sich nur, wenn Knoten oder Verbindungen dazukommen oder wegfallen – dann wird neu angeordnet. */
+  const structKey = useMemo(
+    () => [...tree.items.map((x) => x.id), '|', ...tree.links.map((l) => edgeKey(l.source, l.target))].join(','),
+    [tree],
+  );
+
+  const fx = useTransitions(tree);
+
+  /* ------------------------------------------------- Knoten & Anordnung */
+
+  const [layout, setLayout] = useState<(Layout & { key: string }) | null>(null);
+  const [nodes, setNodes] = useState<SkillNode[]>([]);
+  /** Was schon einen Platz hatte – das gleitet beim Neu-Anordnen hin, Neues taucht auf. */
+  const placed = useRef(new Set<string>());
+  useEffect(() => {
+    // Noch ohne Platz: unsichtbar, aber gemessen – ELK braucht die echte Größe.
+    const cls = new Map(
+      tree.items.map((x) => [x.id, !layout?.nodes[x.id] ? 'skt-pending' : placed.current.has(x.id) ? '' : 'skt-enter']),
+    );
+    for (const x of tree.items) if (layout?.nodes[x.id]) placed.current.add(x.id);
+    setNodes((prev) => {
+      const old = new Map(prev.map((n) => [n.id, n]));
+      return tree.items.map((item): SkillNode => {
+        const was = old.get(item.id);
+        const at = layout?.nodes[item.id];
+        return {
+          ...(was ?? { id: item.id, type: 'skill' as const }),
+          position: at ?? was?.position ?? { x: 0, y: 0 },
+          className: cls.get(item.id) ?? '',
+          draggable: false,
+          connectable: false,
+          selectable: false,
+          data: {
+            item,
+            state: tree.state.get(item.id) ?? 'open',
+            outside: tree.outside.has(item.id),
+            marked: marked === item.id,
+            fx: fx.nodes.get(item.id) ?? null,
+          },
+        };
+      });
+    });
+  }, [tree, layout, marked, fx]);
+
+  // Nur die Größe übernimmt das Board selbst – alles andere kommt aus den Daten.
+  const onNodesChange = useCallback(
+    (changes: NodeChange<SkillNode>[]) =>
+      setNodes((n) => applyNodeChanges(changes.filter((c) => c.type === 'dimensions'), n)),
+    [],
+  );
+
+  // Sobald alle Knoten gemessen sind, ordnet ELK sie an – beim Öffnen und immer dann,
+  // wenn Aufgaben oder Abhängigkeiten dazukommen oder wegfallen.
+  const running = useRef<string | null>(null);
+  const say = useStore((s) => s.say);
+  useEffect(() => {
+    if (!tree.items.length || layout?.key === structKey || running.current === structKey) return;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const sized: Sized[] = [];
+    for (const x of tree.items) {
+      const m = byId.get(x.id)?.measured;
+      if (!m?.width || !m.height) return;
+      sized.push({ id: x.id, width: m.width, height: m.height });
+    }
+    const key = structKey;
+    running.current = key;
+    void elkLayout(sized, tree.links)
+      .then((auto) => {
+        if (running.current !== key) return;
+        running.current = null;
+        setLayout({ key, ...auto });
+      })
+      .catch((e: unknown) => {
+        running.current = null;
+        say(e instanceof Error ? e.message : 'Anordnen fehlgeschlagen');
+      });
+  }, [nodes, tree, structKey, layout, say]);
+
+  // Beim Öffnen erst zeigen, wenn alles liegt und eingepasst ist – sonst sähe man es springen.
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (shown || !nodes.length || nodes.some((n) => n.className === 'skt-pending')) return;
+    const frame = requestAnimationFrame(() => {
+      void flow.fitView({ maxZoom: 1, padding: 0.12 }).then(() => setShown(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [nodes, shown, flow]);
+
+  const edges = useMemo(
+    () =>
+      tree.links.map((l): SkillEdge => {
+        const id = edgeKey(l.source, l.target);
+        const state = linkState(l, tree.state);
+        return {
+          id,
+          type: 'skill',
+          source: l.source,
+          sourceHandle: l.implied ? 'sub' : 'out',
+          target: l.target,
+          targetHandle: 'in',
+          selectable: false,
+          focusable: false,
+          deletable: false,
+          // Solange ein Ende noch keinen Platz hat, führte die Linie ins Leere.
+          hidden: !layout?.nodes[l.source] || !layout.nodes[l.target],
+          // Was fließt, liegt über dem Rest – sonst verschluckt eine graue Linie den Funken.
+          zIndex: state === 'idle' ? 0 : 1,
+          data: {
+            route: layout?.edges[id],
+            ...(l.implied ? { implied: true as const } : {}),
+            flow: state,
+            charging: fx.edges.get(id) ?? 0,
+          },
+        };
+      }),
+    [tree, layout, fx],
+  );
+
+  /* ---------------------------------------------------- Bedienung */
+
+  const root = useRef<HTMLDivElement>(null);
+  const hover = useRef<string | null>(null);
+  useStepKey(root, hover, ws);
+
+  const openMenu = (e: React.MouseEvent, id: string): void => {
+    e.preventDefault();
+    const store = useStore.getState();
+    store.clearMulti();
+    const t = ws.task(id);
+    const m = t ? null : ws.milestone(id);
+    const items = t ? taskMenu(ws, t) : m ? milestoneMenu(ws, m) : [];
+    if (items.length) menu.openAtPoint(e.clientX, e.clientY, items);
+  };
+
+  const nodeTypes = useMemo(() => ({ skill: SkillNodeView }), []);
+  const edgeTypes = useMemo(() => ({ skill: SkillEdgeView }), []);
+
+  const empty = !tree.items.length;
+
+  return (
+    <div className="spur-view skt-view" ref={root}>
+      <Bar tree={tree} />
+      <div className={`graph-board skt-board ${shown ? 'shown' : ''}`}>
+        {empty ? (
+          <div className="spur-empty skt-empty">
+            <p className="spur-empty-title">Noch kein Baum</p>
+            <p className="muted">
+              Setz einen Milestone auf „In Progress“ – dann wächst hier der Baum seiner Aufgaben.
+            </p>
+          </div>
+        ) : (
+          <ReactFlow<SkillNode, SkillEdge>
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onNodesChange={onNodesChange}
+            onNodeClick={(_, n) => useStore.getState().mark(n.id)}
+            onNodeDoubleClick={(_, n) => useStore.getState().select(n.id)}
+            onNodeContextMenu={(e, n) => openMenu(e, n.id)}
+            onNodeMouseEnter={(_, n) => {
+              hover.current = n.id;
+            }}
+            onNodeMouseLeave={() => {
+              hover.current = null;
+            }}
+            onPaneClick={() => useStore.getState().mark(null)}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={false}
+            nodesFocusable={false}
+            edgesFocusable={false}
+            deleteKeyCode={null}
+            zoomOnDoubleClick={false}
+            colorMode={dark() ? 'dark' : 'light'}
+            minZoom={0.15}
+            maxZoom={1.6}
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={28} size={1.2} />
+            <Controls showInteractive={false} />
+            <MiniMap pannable zoomable nodeColor={(n) => MINI_COLOR[(n as SkillNode).data.state]} />
+          </ReactFlow>
+        )}
+      </div>
+      {menu.node}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ Leiste */
+
+const LEGEND: { state: SkillState; label: string }[] = [
+  { state: 'locked', label: 'Gesperrt' },
+  { state: 'open', label: 'Frei' },
+  { state: 'progress', label: 'In Arbeit' },
+  { state: 'done', label: 'Erledigt' },
+];
+
+/** Was wie weit ist – zugleich die Legende der Farben. Gezählt werden die Aufgaben der aktiven Milestones. */
+function Bar({ tree }: { tree: Tree }) {
+  const count = new Map<SkillState, number>();
+  let tasks = 0;
+  for (const x of tree.items) {
+    if (isSkillMilestone(x) || tree.outside.has(x.id)) continue;
+    tasks++;
+    const s = tree.state.get(x.id) ?? 'open';
+    count.set(s, (count.get(s) ?? 0) + 1);
+  }
+  const done = count.get('done') ?? 0;
+  return (
+    <div className="sp-bar skt-bar">
+      <span className="skt-total">
+        <span className="skt-total-n">
+          {done}/{tasks}
+        </span>{' '}
+        erledigt
+        <span className="mbar">
+          <i style={{ width: `${tasks ? (done / tasks) * 100 : 0}%` }} />
+        </span>
+      </span>
+      <span className="bar-sep" />
+      {LEGEND.map((l) => (
+        <span key={l.state} className={`skt-legend ${l.state}`}>
+          <i />
+          {l.label} <span className="n">{count.get(l.state) ?? 0}</span>
+        </span>
+      ))}
+      <span className="bar-hint">
+        <span>
+          <kbd>Leertaste</kbd> nächster Status (⇧ zurück)
+        </span>
+        <span>
+          <kbd>Doppelklick</kbd> Inspektor
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ Animationen */
+
+/**
+ * Vergleicht die Zustände mit denen vor der letzten Änderung: Was gerade erledigt wurde,
+ * lädt seine Verbindungen auf; was dadurch frei wird, springt auf. Beim Öffnen läuft nichts.
+ */
+function useTransitions(tree: Tree): { nodes: Map<string, Fx>; edges: Map<string, number> } {
+  const before = useRef<Map<string, SkillState> | null>(null);
+  const [fx, setFx] = useState<{ nodes: Map<string, Fx>; edges: Map<string, number> }>(() => ({
+    nodes: new Map(),
+    edges: new Map(),
+  }));
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+
+  useEffect(() => {
+    const prev = before.current;
+    before.current = tree.state;
+    if (!prev) return;
+    const done = new Set<string>();
+    const unlocked = new Set<string>();
+    for (const [id, s] of tree.state) {
+      const p = prev.get(id);
+      if (!p || p === s) continue;
+      if (s === 'done') done.add(id);
+      else if (p === 'locked') unlocked.add(id);
+    }
+    if (!done.size && !unlocked.size) return;
+    const at = Date.now();
+    const charging = tree.links
+      .filter((l) => (done.has(l.source) && !l.implied) || (l.implied && unlocked.has(l.target)))
+      .map((l) => edgeKey(l.source, l.target));
+    setFx((f) => {
+      const nodes = new Map(f.nodes);
+      const edges = new Map(f.edges);
+      for (const id of done) nodes.set(id, { kind: 'done', at });
+      for (const id of unlocked) nodes.set(id, { kind: 'unlock', at });
+      for (const id of charging) edges.set(id, at);
+      return { nodes, edges };
+    });
+    timers.current.push(
+      window.setTimeout(() => {
+        setFx((f) => ({
+          nodes: new Map([...f.nodes].filter(([, v]) => v.at !== at)),
+          edges: new Map([...f.edges].filter(([, v]) => v !== at)),
+        }));
+      }, FX_MS),
+    );
+  }, [tree]);
+
+  return fx;
+}
+
+/* ------------------------------------------------------------ Tastatur */
+
+/**
+ * Leertaste: der nächste Status der Karte unter der Maus, sonst der markierten (⇧ zurück).
+ * Esc hebt die Markierung auf – wie auf dem Board.
+ */
+function useStepKey(
+  root: React.RefObject<HTMLDivElement | null>,
+  hover: React.RefObject<string | null>,
+  ws: Workspace,
+): void {
+  const live = useRef(ws);
+  live.current = ws;
+  useEffect(() => {
+    const key = (e: KeyboardEvent): void => {
+      const store = useStore.getState();
+      const target = e.target as HTMLElement | null;
+      if (store.graphOpen || store.dialog !== 'none' || target?.closest?.('.draw-modal')) return;
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
+      if (e.key === 'Escape') {
+        if (!store.selected && !store.multi.size && store.marked) store.mark(null);
+        return;
+      }
+      if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Ein Knopf außerhalb des Baums (Inspektor, Seitenleiste) behält seine Leertaste.
+      if (target?.closest?.('button, a, [role="button"]') && !root.current?.contains(target)) return;
+      const ws = live.current;
+      const id = hover.current ?? store.marked ?? store.selected;
+      const t = id ? ws.task(id) : null;
+      if (!t || ws.isDoc(t)) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      const r = skillStep(ws, t, e.shiftKey ? -1 : 1);
+      if (r === 'same') return;
+      if ('refusal' in r) return store.say(r.refusal);
+      void store.patch('task', t.id, { status: r.status });
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [root, hover]);
+}
+
+/* ------------------------------------------------------------ Knoten */
+
+/** Ein offenes Schloss – das, was beim Freischalten davonfliegt. */
+const LOCK_OPEN = (
+  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+    <rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" />
+    <path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.3-.6" stroke="currentColor" strokeWidth="1.4" fill="none" />
+  </svg>
+);
+
+/**
+ * Eine Aufgabe ist eine Karte wie überall (`CardFace`), ein Milestone die Karte aus dem
+ * Abhängigkeits-Graph. Darüber liegen Schloss, Abzeichen und die Animationen.
+ */
+function SkillNodeView({ data }: NodeProps<SkillNode>) {
+  const ws = useStore((s) => s.ws);
+  const { item, state, outside, marked, fx } = data;
+  if (!ws) return null;
+  const ms = isSkillMilestone(item);
+  const from = outside && !ms ? fromLabel(ws.milestone(ws.root(item).milestoneId)) : null;
+  return (
+    <div
+      className={[
+        'tcard gn skt-node',
+        `skt-${state}`,
+        ms ? 'gn-ms' : '',
+        outside ? 'skt-outside' : '',
+        marked ? 'focus' : '',
+        fx ? `skt-fx-${fx.kind}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      title={outside ? 'Gehört nicht zu den aktiven Milestones – hier wartet aber etwas darauf' : undefined}
+    >
+      <Handle type="target" position={Position.Left} id="in" isConnectable={false} />
+      {ms ? (
+        <MilestoneFace ws={ws} m={item} />
+      ) : (
+        <>
+          {from && <div className="skt-from">{from}</div>}
+          <CardFace ws={ws} task={item} crumb />
+        </>
+      )}
+      {state === 'locked' && <span className="skt-lock">{LOCK_ICON}</span>}
+      {fx?.kind === 'unlock' && (
+        <span key={`u${fx.at}`} className="skt-lock skt-lock-off">
+          {LOCK_OPEN}
+        </span>
+      )}
+      {state === 'done' && (
+        <span key={fx?.kind === 'done' ? `d${fx.at}` : 'd'} className={`skt-seal ${fx?.kind === 'done' ? 'pop' : ''}`}>
+          ✓
+        </span>
+      )}
+      {fx && <span key={`r${fx.at}`} className={`skt-ring ${fx.kind}`} />}
+      {fx?.kind === 'unlock' && (
+        <span key={`t${fx.at}`} className="skt-toast">
+          Freigeschaltet
+        </span>
+      )}
+      <Handle type="source" position={Position.Right} id="out" isConnectable={false} />
+      <Handle type="source" position={Position.Bottom} id="sub" isConnectable={false} />
+    </div>
+  );
+}
+
+const fromLabel = (m: Milestone | null): string => (m ? `aus ◆ ${m.title || 'Ohne Titel'}` : 'aus dem Backlog');
+
+function MilestoneFace({ ws, m }: { ws: Workspace; m: Milestone }) {
+  const status = ownStatus(m);
+  return (
+    <>
+      <div className="tcard-markbar">
+        <span className="ico ms">◆</span>
+        <span className="tcard-markname">Milestone</span>
+      </div>
+      <div className="tcard-head">
+        <span className="tcard-title">{m.title || <em>Ohne Titel</em>}</span>
+      </div>
+      <div className="tcard-foot">
+        <div className="tcard-meta">
+          <span className="gn-ms-status">{MS_STATUS[status as keyof typeof MS_STATUS] ?? STATUS_LABEL[status]}</span>
+          <span className="tcard-badges">
+            <span className="tcard-count">{milestoneProgressPct(ws, m)} %</span>
+          </span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------ Verbindungen */
+
+/**
+ * Eine Verbindung: der Verlauf aus ELK, sonst die einfache Stufenform. Darüber, je nach
+ * Zustand, die fließende Energie, ein Funke und – gleich nach dem Erledigen – die Ladung,
+ * die einmal vom Vorgänger zum Nachfolger läuft.
+ */
+function SkillEdgeView(p: EdgeProps<SkillEdge>) {
+  const source = { x: p.sourceX, y: p.sourceY };
+  const target = { x: p.targetX, y: p.targetY };
+  const fromBelow = p.sourcePosition === Position.Bottom;
+  const route = p.data?.route && startsVertical(p.data.route) === fromBelow ? p.data.route : undefined;
+  const path =
+    route && route.length > 2
+      ? roundedPath(fitRoute(route, source, target))
+      : getSmoothStepPath({
+          sourceX: p.sourceX,
+          sourceY: p.sourceY,
+          sourcePosition: p.sourcePosition,
+          targetX: p.targetX,
+          targetY: p.targetY,
+          targetPosition: p.targetPosition,
+        })[0];
+  const state = p.data?.flow ?? 'idle';
+  const implied = !!p.data?.implied;
+  const charging = p.data?.charging ?? 0;
+  return (
+    <g className={`skt-edge ${state} ${implied ? 'implied' : 'dep'}`}>
+      <path className="skt-edge-base" d={path} fill="none" />
+      {state === 'flow' && <path className="skt-edge-flow" d={path} fill="none" />}
+      {state === 'flow' && !implied && (
+        <circle className="skt-spark" r={3}>
+          <animateMotion dur="2.6s" repeatCount="indefinite" path={path} />
+        </circle>
+      )}
+      {charging > 0 && <path key={charging} className="skt-edge-charge" d={path} fill="none" pathLength={1} />}
+      <circle className="skt-edge-end" cx={target.x} cy={target.y} r={implied ? 2.5 : 3.5} />
+      {implied && <circle className="skt-edge-end" cx={source.x} cy={source.y} r={2.5} />}
+    </g>
+  );
+}
