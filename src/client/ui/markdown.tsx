@@ -1,12 +1,14 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { type HeadingSection, toggleChecklistItem } from '@shared/checklist.js';
+import { questions } from '@shared/questions.js';
 import type { Drawing } from '../api.js';
 import { linkRefs, type RefResolver } from './refs.js';
 
 /**
  * Die Beschreibung als Markdown, wie im Prototyp: Checklisten sind anklickbar
- * und `![[zeichnung:Name]]` wird durch die Zeichnung selbst ersetzt.
+ * und `![[zeichnung:Name]]` wird durch die Zeichnung selbst ersetzt. Über den
+ * Prototyp hinaus werden `- ?`-Zeilen zu Fragen mit eigenem Kästchen.
  *
  * Gerendert wird in zwei Schritten – erst der Text zu HTML (bereinigt), dann
  * an den Platzhaltern aufgeteilt, damit die Zeichnungen echte Komponenten sind
@@ -65,6 +67,7 @@ function markdownDom(
     old.replaceWith(box);
     if (subtasks?.has(i)) box.after(subButton('sub', i, 'In Unteraufgabe umwandeln'));
   });
+  markQuestions(root, src);
   if (!sections?.length) return root;
 
   // Die Überschriften im HTML und die im Text werden der Reihe nach über Ebene
@@ -79,6 +82,61 @@ function markdownDom(
     h.append(subButton('head', (sections[hit] as HeadingSection).n, 'Abschnitt in Unteraufgabe umwandeln'));
   }
   return root;
+}
+
+/**
+ * Frage-Zeilen (`- ? Frage`): statt des Punkts ein Kästchen mit „?“, eine
+ * Antwort darunter (`→ …`) abgesetzt und das Kästchen mit „✓“. Die Fragen im
+ * HTML und im Text werden der Reihe nach zusammengeführt – wie die Checkboxen.
+ */
+function markQuestions(root: DocumentFragment, src: string): void {
+  const list = questions(src);
+  let n = 0;
+  for (const li of root.querySelectorAll('li')) {
+    if (n >= list.length) return;
+    // Im Zitat zählt der Text keine Frage – also auch das HTML nicht.
+    if (li.closest('blockquote')) continue;
+    const first = li.firstElementChild;
+    const host = first instanceof HTMLParagraphElement && li.firstChild === first ? first : li;
+    const text = host.firstChild;
+    if (!text || text.nodeType !== Node.TEXT_NODE) continue;
+    const m = /^\?(?:\s+|$)/.exec(text.textContent ?? '');
+    if (!m) continue;
+
+    const q = list[n] as (typeof list)[number];
+    const answered = q.answerLine !== null;
+    text.textContent = (text.textContent ?? '').slice(m[0].length);
+    const box = document.createElement('button');
+    box.type = 'button';
+    box.className = `md-q ${answered ? 'answered' : 'open'}`;
+    box.dataset['q'] = String(n);
+    box.textContent = answered ? '✓' : '?';
+    box.title = answered ? 'Beantwortet – klicken für Antwort ändern oder löschen' : 'Offene Frage – klicken zum Beantworten oder Löschen';
+    box.setAttribute('aria-label', answered ? 'Beantwortete Frage' : 'Offene Frage');
+    host.insertBefore(box, text);
+    li.classList.add('md-q-li', answered ? 'answered' : 'open');
+
+    // Die Antwort ist die Zeile nach dem ersten Umbruch – sie bekommt eine eigene Zeile.
+    if (answered) {
+      const br = [...host.childNodes].find((c) => c.nodeName === 'BR');
+      const after = br?.nextSibling;
+      if (br && after?.nodeType === Node.TEXT_NODE && /^\s*(?:→|->)/.test(after.textContent ?? '')) {
+        after.textContent = (after.textContent ?? '').replace(/^\s*(?:→|->)\s*/, '');
+        const span = document.createElement('span');
+        span.className = 'md-answer';
+        let node: ChildNode | null = after;
+        while (node && node.nodeName !== 'BR' && !/^(UL|OL|P|PRE|BLOCKQUOTE)$/.test(node.nodeName)) {
+          const next: ChildNode | null = node.nextSibling;
+          span.append(node);
+          node = next;
+        }
+        br.replaceWith(span);
+        // Ein Umbruch dahinter ist schon durch die eigene Zeile der Antwort da.
+        if (node?.nodeName === 'BR') node.remove();
+      }
+    }
+    n++;
+  }
 }
 
 function subButton(key: 'sub' | 'head', n: number, title: string): HTMLButtonElement {
@@ -159,6 +217,15 @@ export function subtaskClick(e: React.MouseEvent): { item: number } | { heading:
   const n = Number(heading ? button.dataset.head : button.dataset.sub);
   if (Number.isNaN(n)) return null;
   return heading ? { heading: n } : { item: n };
+}
+
+/** Klick auf das Kästchen einer Frage: ihre Nummer und das Kästchen, sonst `null`. */
+export function questionClick(e: React.MouseEvent): { n: number; el: HTMLElement } | null {
+  const el = (e.target as HTMLElement).closest?.('button.md-q') as HTMLElement | null;
+  if (!el) return null;
+  e.stopPropagation();
+  const n = Number(el.dataset.q);
+  return Number.isNaN(n) ? null : { n, el };
 }
 
 /**

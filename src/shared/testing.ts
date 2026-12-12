@@ -1,4 +1,4 @@
-import type { Data, Group, Milestone, Prio, Project, Status, Task } from './model.js';
+import type { Data, Group, Milestone, Prio, Project, SetStatus, Status, Task } from './model.js';
 import { Workspace } from './workspace.js';
 
 /** Kleiner Baukasten, damit die Tests lesbar bleiben. */
@@ -99,7 +99,7 @@ export class Builder {
       title: id,
       desc: '',
       prio: 0 as Prio,
-      status: 'open' as Status,
+      status: 'open' as SetStatus,
       doneAt: null,
       order: this.n++,
       categoryId: null,

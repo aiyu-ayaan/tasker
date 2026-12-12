@@ -14,8 +14,11 @@ export type MenuItem =
   | { head: string }
   /** Eine Zeile kleiner Knöpfe statt untereinander – im Prototyp die Priorität. */
   | { label: string; chips: { label: string; on?: boolean; onSelect: () => void }[] }
-  /** Ein Textfeld; Enter übergibt den Text und schließt das Menü. */
-  | { input: string; onSubmit: (value: string) => void }
+  /**
+   * Ein Textfeld; Enter übergibt den Text und schließt das Menü. `value` füllt
+   * es vor, `focus` holt den Fokus hinein, auch wenn es nicht vorn steht.
+   */
+  | { input: string; value?: string; focus?: boolean; onSubmit: (value: string) => void }
   | {
       label: string;
       /** Häkchen links – sobald ein Eintrag eines hat, rücken alle ein. */
@@ -126,7 +129,7 @@ function Panel({
     });
     // Ein Menü, das mit einem Textfeld anfängt, ist zum Tippen da – dann gehört
     // der Fokus dorthin, sonst liefen die ersten Anschläge ins Leere.
-    const field = el.querySelector<HTMLInputElement>(':scope > .ctx-input:first-child');
+    const field = el.querySelector<HTMLInputElement>(':scope > .ctx-input:first-child, :scope > .ctx-input.focus');
     (field ?? (keyboard ? (buttonsOf(el)[0] ?? el) : el)).focus();
   }, [x, y, keyboard]);
 
@@ -241,7 +244,8 @@ function Items({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
           return (
             <input
               key={i}
-              className="ctx-input"
+              className={`ctx-input ${item.focus ? 'focus' : ''}`}
+              defaultValue={item.value}
               placeholder={item.input}
               aria-label={item.input}
               onKeyDown={(e) => {

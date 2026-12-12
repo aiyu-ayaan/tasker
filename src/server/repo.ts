@@ -11,6 +11,7 @@ import type {
   ReleaseHeading,
   ReleaseStage,
   EndChange,
+  SetStatus,
   Status,
   Task,
 } from '../shared/model.js';
@@ -282,7 +283,7 @@ export function loadChangelog(ctx: DbCtx, releaseId: string): ChangelogData {
       parentId: t.parent_id,
       milestoneId: t.milestone_id,
       title: t.title,
-      status: t.status as Status,
+      status: t.status as SetStatus,
       changelog: t.changelog ?? '',
       changelogSkip: !!t.changelog_skip,
       changelogOrder: t.changelog_order ?? 0,
@@ -887,10 +888,10 @@ export function syncParentStatus(ctx: DbCtx, childId: string): void {
     if (!parent || Number(parent['doc'])) return;
     const kids = ctx.sqlite
       .prepare('SELECT status FROM task WHERE parent_id = ? AND archived_at IS NULL')
-      .all(parent['id']) as { status: Status }[];
+      .all(parent['id']) as { status: SetStatus }[];
     const next = parentStatusAfter(
-      parent['status'] as Status,
-      child['status'] as Status,
+      parent['status'] as SetStatus,
+      child['status'] as SetStatus,
       kids.map((k) => k.status),
     );
     if (!next) return;
@@ -2501,7 +2502,7 @@ const toMilestone = (r: MilestoneRow, deps: string[]): Milestone => ({
   desc: r.desc,
   // Nur die ausdrückliche Zuordnung – was über Abhängigkeiten dazukommt, rechnet der `Workspace`.
   planned: r.release_id !== null,
-  status: r.status as Status,
+  status: r.status as SetStatus,
   order: r.sort_order,
   qorder: r.queue_order,
   startDate: r.start_date,
@@ -2525,7 +2526,7 @@ const toTask = (r: TaskRow, tags: string[], deps: string[]): Task => ({
   title: r.title,
   desc: r.desc,
   prio: r.prio as Prio,
-  status: r.status as Status,
+  status: r.status as SetStatus,
   doneAt: r.done_at,
   order: r.sort_order,
   categoryId: r.category_id,

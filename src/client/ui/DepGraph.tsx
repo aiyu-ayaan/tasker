@@ -51,6 +51,7 @@ import { dependsOn } from '@shared/blocking.js';
 import { dependencyScope, impliedEdges, type Pos } from '@shared/graphLayout.js';
 import { isArchived, isDone, type Milestone, type Release, type Task } from '@shared/model.js';
 import { draftMilestones, plannedMilestones } from '@shared/outline.js';
+import { ownStatus } from '@shared/parentStatus.js';
 import { milestoneDone, milestoneProgressPct } from '@shared/progress.js';
 import { RELEASE_STATUS_LABEL, releaseLabel, releaseStatus } from '@shared/release.js';
 import type { Workspace } from '@shared/workspace.js';
@@ -906,7 +907,7 @@ function ItemNodeView({ data }: NodeProps<ItemNode>) {
           </div>
           <div className="tcard-foot">
             <div className="tcard-meta">
-              <span className="gn-ms-status">{MS_STATUS[item.status as keyof typeof MS_STATUS] ?? STATUS_LABEL[item.status]}</span>
+              <span className="gn-ms-status">{MS_STATUS[ownStatus(item) as keyof typeof MS_STATUS] ?? STATUS_LABEL[ownStatus(item)]}</span>
               <span className="tcard-badges">
                 <span className="tcard-count">{milestoneProgressPct(ws, item)} %</span>
               </span>

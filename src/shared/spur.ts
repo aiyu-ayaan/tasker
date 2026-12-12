@@ -259,10 +259,10 @@ export const STACK_STAYS = 'Stapel wandern nicht selbst – ihre Unteraufgaben s
 
 /**
  * Die Leertaste schaltet weiter (`dir` 1) oder zurück (-1): Offen → Bereit → Als Nächstes →
- * In Progress → Erledigt, an beiden Enden ist Schluss (T3, Wunsch des Nutzers). Aus Unklar
- * oder Blockiert geht es erst auf Offen (B1). Eingereihtes Offenes wird erst Bereit und
- * bleibt dabei in der Reihe. Wer nach Als Nächstes oder In Progress kommt, reiht sich
- * hinten ein (T4).
+ * In Progress → Erledigt, an beiden Enden ist Schluss (T3, Wunsch des Nutzers). Aus
+ * Blockiert geht es erst auf Offen (B1); offene Fragen halten nichts auf. Eingereihtes
+ * Offenes wird erst Bereit und bleibt dabei in der Reihe. Wer nach Als Nächstes oder In
+ * Progress kommt, reiht sich hinten ein (T4).
  * Ein Stapel wird nur abgeschlossen, wenn unter ihm alles erledigt ist (T5, B5).
  */
 export function spurStep(ws: Workspace, all: SpurLayout, t: Task, dir: 1 | -1): SpurMove {
@@ -274,7 +274,7 @@ export function spurStep(ws: Workspace, all: SpurLayout, t: Task, dir: 1 | -1): 
     const why = doneRefusal(ws, t);
     return why ? { refusal: why } : patch({ status: 'done' });
   }
-  if (t.status === 'unclear' || t.status === 'blocked') return patch({ status: 'open' });
+  if (t.status === 'blocked') return patch({ status: 'open' });
   const queued = isQueued(t);
   if (dir > 0) {
     if (t.status === 'open') return patch({ status: 'ready' });

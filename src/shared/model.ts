@@ -7,14 +7,22 @@
  */
 
 /**
- * Fortschrittskette Offen → Bereit → In Progress → Erledigt plus die beiden
- * Sonderstatus. „Bereit“ heißt: fertig geplant, kann losgehen – nur bei Aufgaben.
+ * Fortschrittskette Offen → Bereit → In Progress → Erledigt plus der
+ * Sonderstatus Blockiert – das, was gespeichert und gesetzt wird. „Bereit“
+ * heißt: fertig geplant, kann losgehen – nur bei Aufgaben.
  */
-export const TASK_STATUS = ['open', 'ready', 'progress', 'done', 'unclear', 'blocked'] as const;
-export type Status = (typeof TASK_STATUS)[number];
+export const TASK_STATUS = ['open', 'ready', 'progress', 'done', 'blocked'] as const;
+export type SetStatus = (typeof TASK_STATUS)[number];
+
+/**
+ * Was angezeigt wird: dazu „Unklar“. Das wird nicht gesetzt, sondern hängt an
+ * offenen Fragen (`- ?`) in der Beschreibung (siehe `questions.ts`).
+ */
+export const SHOWN_STATUS = ['open', 'ready', 'progress', 'done', 'unclear', 'blocked'] as const;
+export type Status = (typeof SHOWN_STATUS)[number];
 
 /** Milestones kennen kein „Bereit“ – gestartet ist für sie dasselbe. */
-export const MILESTONE_STATUS = ['open', 'progress', 'done', 'unclear', 'blocked'] as const satisfies readonly Status[];
+export const MILESTONE_STATUS = ['open', 'progress', 'done', 'blocked'] as const satisfies readonly SetStatus[];
 
 /** 0 = keine, 1 = hoch, 2 = mittel, 3 = niedrig. */
 export type Prio = 0 | 1 | 2 | 3;
@@ -155,7 +163,7 @@ export type Milestone = {
    * liefert die ausdrückliche Zuordnung, der `Workspace` rechnet nach.
    */
   planned: boolean;
-  status: Status;
+  status: SetStatus;
   order: number;
   /** Reihenfolge in der Planung. */
   qorder: number;
@@ -188,7 +196,7 @@ export type Task = {
   title: string;
   desc: string;
   prio: Prio;
-  status: Status;
+  status: SetStatus;
   doneAt: string | null;
   order: number;
   categoryId: string | null;

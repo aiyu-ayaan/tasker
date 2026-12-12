@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { isArchived, type ArchivedMember } from '@shared/model.js';
+import { ownStatus } from '@shared/parentStatus.js';
 import { releaseGroups, releaseLabel, type ReleaseGroup } from '@shared/release.js';
 import {
   dateFromWeeks,
@@ -295,7 +296,7 @@ function Row({
         </div>
         <div className="tl-sub">
           {showProject && `${project?.name ?? ''} · `}
-          {MS_STATUS[m.status as 'open' | 'progress' | 'done'] ?? STATUS_LABEL[m.status]}
+          {MS_STATUS[ownStatus(m) as 'open' | 'progress' | 'done'] ?? STATUS_LABEL[ownStatus(m)]}
           {x.fixed &&
             m.startDate &&
             ` ${x.start <= 0 ? 'seit' : 'ab'} ${day(new Date(m.startDate))}`}

@@ -377,6 +377,14 @@ export const TOOL_ICON = {
       <path d="M5 8.2l2 2 4-4.4" />
     </>,
   ),
+  /** Offene Frage: ein Fragezeichen im Kreis. */
+  question: tool(
+    <>
+      <circle cx="8" cy="8" r="6.4" />
+      <path d="M6.2 6.3a1.9 1.9 0 0 1 3.7.4c0 1.3-1.9 1.6-1.9 2.9" />
+      <circle cx="8" cy="11.4" r="0.55" fill="currentColor" />
+    </>,
+  ),
   list: tool(
     <>
       <path d="M6 4h8M6 8h8M6 12h8" />

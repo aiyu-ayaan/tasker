@@ -1,4 +1,5 @@
 import { effectiveCategory, effectiveTags } from './inherit.js';
+import { ownStatus } from './parentStatus.js';
 import { allDone } from './progress.js';
 import { isArchived, type Category, type Group, type Mark, type Milestone, type Project, type Status, type Task } from './model.js';
 import type { Workspace } from './workspace.js';
@@ -216,7 +217,8 @@ export function visibility(ws: Workspace, f: OutlineFilter | undefined): (t: Tas
     if (f?.tag && !effectiveTags(ws, t).tags.includes(f.tag)) return false;
     if (f?.categoryId && effectiveCategory(ws, t)?.category.id !== f.categoryId) return false;
     if (f?.markId && t.markId !== f.markId) return false;
-    if (f?.status && t.status !== f.status) return false;
+    // „Unklar“ heißt hier: eigene offene Fragen.
+    if (f?.status && ownStatus(t) !== f.status) return false;
     return true;
   };
 

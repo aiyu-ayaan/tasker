@@ -112,7 +112,8 @@ describe('Codecks-Import', () => {
     assert.deepEqual(boden.tags, ['art']);
     assert.equal(boden.prio, 3);
 
-    assert.equal(task('Spawn').status, 'unclear');
+    assert.equal(task('Spawn').status, 'open');
+    assert.match(task('Spawn').desc, /^- \? \(was ist unklar\?\)/);
     assert.deepEqual(task('Spawn').tags, ['game-design']);
 
     const bug = task('Absturz beim Laden');

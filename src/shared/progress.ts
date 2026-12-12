@@ -1,5 +1,6 @@
 import { checklist, checklistLines, CHECK_RE } from './checklist.js';
 import { type Milestone, type Status, type Task, isDone } from './model.js';
+import { ownStatus } from './parentStatus.js';
 import type { Workspace } from './workspace.js';
 
 /**
@@ -112,7 +113,8 @@ export function statusSegments(ws: Workspace, x: Task | Milestone): Segment[] {
   const walk = (t: Task): void => {
     const kids = ws.countedKids(t.id);
     if (kids.length) kids.forEach(walk);
-    else segs.push({ kind: 'task', status: t.status });
+    // Offene Fragen färben das Stück wie früher den Status „Unklar“.
+    else segs.push({ kind: 'task', status: ownStatus(t) });
   };
 
   const roots = isMilestone(x) ? ws.msCounted(x) : ws.countedKids(x.id);

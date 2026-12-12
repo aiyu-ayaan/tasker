@@ -1,5 +1,5 @@
 import { deepLinkPath } from '@shared/deeplink.js';
-import { TASK_STATUS, type Status } from '@shared/model.js';
+import { SHOWN_STATUS, type Status } from '@shared/model.js';
 import type { OutlineFilter } from '@shared/outline.js';
 import { pushEntry, replaceEntry } from './back.js';
 import { keepDetached } from './detached.js';
@@ -27,7 +27,7 @@ const FILTER_KEYS = ['tag', 'categoryId', 'markId', 'status'] as const;
 
 /** Ein unbekannter Status in der Adresse zählt wie keiner. */
 const asStatus = (v: string | null): Status | null =>
-  (TASK_STATUS as readonly string[]).includes(v ?? '') ? (v as Status) : null;
+  (SHOWN_STATUS as readonly string[]).includes(v ?? '') ? (v as Status) : null;
 
 const parse = (): Place | null => {
   const [scope, second, third] = location.pathname

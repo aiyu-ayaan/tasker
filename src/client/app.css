@@ -2378,6 +2378,63 @@ button.prop:hover {
   cursor: pointer;
 }
 
+/* Frage-Zeilen (`- ? Frage`): ein Kästchen in der Farbe von „Unklar“ statt des Punkts. */
+.md li.md-q-li {
+  list-style: none;
+  margin-left: -18px;
+  padding-left: 24px;
+}
+
+.md-q {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 6px 0 -22px;
+  padding: 0;
+  vertical-align: -2px;
+  border: 1.5px solid var(--unclear);
+  border-radius: 4px;
+  background: var(--unclear-soft);
+  color: var(--unclear);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.md-q:hover,
+.md-q:focus-visible {
+  background: var(--unclear);
+  color: var(--surface);
+}
+
+/* Beantwortet: gedämpft, die Antwort steht abgesetzt darunter. */
+.md-q.answered {
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--muted);
+}
+
+.md li.md-q-li.answered {
+  color: var(--muted);
+}
+
+.md li.md-q-li.answered :is(ul, ol),
+.md-answer {
+  color: var(--ink);
+}
+
+.md-answer {
+  display: block;
+}
+
+.md-answer::before {
+  content: '→ ';
+  color: var(--muted);
+}
+
 /* Neben einer offenen Checkbox: in eine Unteraufgabe umwandeln – erst beim Überfahren. */
 .md li:has(> .md-cb-sub),
 .md li:has(> p > .md-cb-sub) {

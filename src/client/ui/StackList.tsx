@@ -17,7 +17,7 @@ import {
   type OutlineRow,
   type OutlineView,
 } from '@shared/outline.js';
-import { implicitStatus } from '@shared/parentStatus.js';
+import { implicitStatus, implicitWhy, ownUnclear } from '@shared/parentStatus.js';
 import { allDone, doneCount, milestoneStats, statusSegments, total, type Segment } from '@shared/progress.js';
 import type { Schedule, ScheduledMilestone } from '@shared/schedule.js';
 import { familyColors } from '@shared/spur.js';
@@ -585,13 +585,6 @@ function Stack({ ctx, node, d, fam }: { ctx: Ctx; node: Node; d: number; fam: st
   );
 }
 
-const IMPLICIT_WHY: Partial<Record<Status, string>> = {
-  progress: 'eine Unteraufgabe ist in Arbeit',
-  blocked: 'eine Unteraufgabe ist blockiert',
-  unclear: 'eine Unteraufgabe ist unklar',
-  open: 'eine Unteraufgabe ist noch offen',
-};
-
 function StackRow({
   ctx,
   line,
@@ -618,7 +611,8 @@ function StackRow({
   const mark = ws.mark(task.markId);
   const implicit = implicitStatus(ws, task);
   const shownStatus = implicit ?? task.status;
-  const why = implicit ? IMPLICIT_WHY[implicit] : undefined;
+  const why = implicitWhy(task, implicit);
+  const inherited = implicit && !(implicit === 'unclear' && ownUnclear(task));
   const cl = checklist(task.desc);
   const counted = ws.countedKids(task.id).length > 0;
 
@@ -683,7 +677,7 @@ function StackRow({
       <div className="tt">
         <Chev open={open} none={!par} onToggle={() => ctx.toggle(task.id)} />
         <span
-          className={`sd st-${shownStatus} ${implicit ? 'imp' : ''}`}
+          className={`sd st-${shownStatus} ${inherited ? 'imp' : ''}`}
           role="button"
           tabIndex={-1}
           title={`${STATUS_LABEL[task.status]}${why ? ` · ${why}` : ''} · Klick: Status wählen · Leertaste: nächster Status`}

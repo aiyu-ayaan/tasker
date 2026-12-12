@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { effectiveCategory, effectiveTags } from '@shared/inherit.js';
-import { isDone, TASK_STATUS, type Project, type Task } from '@shared/model.js';
+import { isDone, SHOWN_STATUS, type Project, type Task } from '@shared/model.js';
 import { categoriesOf, categoryColorIndex, isLooseRoot, marksOf } from '@shared/outline.js';
+import { ownStatus } from '@shared/parentStatus.js';
 import type { Workspace } from '@shared/workspace.js';
 import type { Account } from '../api.js';
 import { archiveWorkspace, currentProjectId, useStore } from '../store.js';
@@ -171,8 +172,9 @@ export function Sidebar({
       {/* Nach dem eigenen Status filtern (Wunsch des Nutzers) – der geerbte zählt nicht. */}
       <div className="nav" aria-label="Status">
         <div className="nav-h">Status</div>
-        {TASK_STATUS.map((st) => {
-          const n = countBy((t) => t.status === st);
+        {SHOWN_STATUS.map((st) => {
+          // „Unklar“ zählt die Aufgaben mit eigenen offenen Fragen.
+          const n = countBy((t) => ownStatus(t) === st);
           return (
             <button
               key={st}

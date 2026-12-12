@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Task } from '@shared/model.js';
+import { ownStatus } from '@shared/parentStatus.js';
 import { placeLabel } from '@shared/outline.js';
 import {
   hitOf,
@@ -334,8 +335,8 @@ function HitRow({ ws, hit, words }: { ws: Workspace; hit: SearchHit; words: stri
       ) : hit.doc ? (
         <span className="doc-ico">{DOC_ICON}</span>
       ) : (
-        <span className={`search-st ${hit.item.status}`}>
-          <StatusIcon status={hit.item.status} />
+        <span className={`search-st ${ownStatus(hit.item)}`}>
+          <StatusIcon status={ownStatus(hit.item)} />
         </span>
       )}
       <span className="search-title">

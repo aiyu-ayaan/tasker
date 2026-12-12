@@ -3,8 +3,9 @@
  * (Wunsch des Nutzers). Reine Textfunktionen: sie bekommen Text und Auswahl
  * und liefern die Änderung, das Textfeld wendet sie an.
  *
- * - Enter in einem Listenpunkt (`- `, `* `, `1. `, auch mit `[ ]`) beginnt den
- *   nächsten Punkt gleicher Art; eine Checkbox kommt immer leer mit.
+ * - Enter in einem Listenpunkt (`- `, `* `, `1. `, auch mit `[ ]` oder `?`)
+ *   beginnt den nächsten Punkt gleicher Art; eine Checkbox kommt immer leer mit,
+ *   nach einer Frage (`- ? `) die nächste Frage.
  * - Enter in einem leeren Punkt beendet die Liste: eingerückt geht es eine
  *   Ebene hinauf, ganz außen verschwindet das Zeichen.
  * - Umschalt+Enter bricht im Punkt die Zeile um und rückt die neue so weit
@@ -27,13 +28,13 @@ type Item = {
   delim: string;
   /** Abstand nach dem Zeichen. */
   gap: string;
-  /** `[ ] ` samt Abstand, falls eine Checkbox dasteht. */
+  /** `[ ] ` oder `? ` (Frage) samt Abstand, falls eins dasteht. */
   box: string;
   /** Länge von Einrückung, Zeichen, Abstand und Checkbox. */
   prefix: number;
 };
 
-const ITEM = /^( *)([-*+]|(\d{1,9})([.)]))( +)(\[[ xX]\] +)?/;
+const ITEM = /^( *)([-*+]|(\d{1,9})([.)]))( +)(\[[ xX]\] +|\? +)?/;
 
 function item(line: string): Item | null {
   const m = ITEM.exec(line);
@@ -90,7 +91,8 @@ export function enterInList(value: string, selStart: number, selEnd: number): Te
 /** Der Punkt nach `it`, eingefügt bei `at`. */
 function nextItem(it: Item, at: number): TextEdit {
   const marker = it.num === null ? it.marker : `${it.num + 1}${it.delim}`;
-  const text = `\n${it.indent}${marker}${it.gap}${it.box ? '[ ] ' : ''}`;
+  const box = it.box.startsWith('?') ? '? ' : it.box ? '[ ] ' : '';
+  const text = `\n${it.indent}${marker}${it.gap}${box}`;
   return { from: at, to: at, text, selStart: at + text.length, selEnd: at + text.length };
 }
 

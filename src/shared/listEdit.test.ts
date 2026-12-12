@@ -27,6 +27,12 @@ describe('Enter in Listen', () => {
     assert.equal(enter('- [x] Erledigt|'), '- [x] Erledigt\n- [ ] |');
   });
 
+  it('setzt offene Fragen mit einer neuen Frage fort, auch nach der Antwort', () => {
+    assert.equal(enter('- ? Wie?|'), '- ? Wie?\n- ? |');
+    assert.equal(enter('- ? Wie?\n  → So.|'), '- ? Wie?\n  → So.\n- ? |');
+    assert.equal(enter('- ? a\n- ? |'), '- ? a\n|');
+  });
+
   it('setzt Aufzählungen und nummerierte Listen fort', () => {
     assert.equal(enter('- Abc|'), '- Abc\n- |');
     assert.equal(enter('* Abc|'), '* Abc\n* |');

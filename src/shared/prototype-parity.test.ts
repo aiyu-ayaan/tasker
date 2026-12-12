@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { isBlocked } from './blocking.js';
 import { effectiveCategory, effectiveTags } from './inherit.js';
-import type { Data, Prio, Status, Task } from './model.js';
+import type { Data, Prio, SetStatus, Task } from './model.js';
 import {
   allDone,
   doneCount,
@@ -81,7 +81,7 @@ function toData(d: Dump['data']): Data {
       title: m['title'] as string,
       desc: m['desc'] as string,
       planned: m['planned'] as boolean,
-      status: m['status'] as Status,
+      status: m['status'] as SetStatus,
       order: m['order'] as number,
       qorder: m['qorder'] as number,
       startDate: (m['startDate'] as string | null) ?? null,
@@ -114,7 +114,7 @@ function toData(d: Dump['data']): Data {
       title: t['title'] as string,
       desc: t['desc'] as string,
       prio: t['prio'] as Prio,
-      status: t['status'] as Status,
+      status: t['status'] as SetStatus,
       doneAt: (t['doneAt'] as string | null) ?? null,
       order: t['order'] as number,
       categoryId: (t['cat'] as string | null) ?? null,

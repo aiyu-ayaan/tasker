@@ -3,7 +3,7 @@ import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
 import { checklist } from '@shared/checklist.js';
 import { effectiveCategory, effectiveTags } from '@shared/inherit.js';
 import { isDone, type Status, type Task } from '@shared/model.js';
-import { implicitStatus } from '@shared/parentStatus.js';
+import { implicitStatus, implicitWhy, ownUnclear } from '@shared/parentStatus.js';
 import { doneCount, progressPct, total } from '@shared/progress.js';
 import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf } from '../api.js';
@@ -229,21 +229,18 @@ function Caret({
   );
 }
 
-const IMPLICIT_WHY: Partial<Record<Status, string>> = {
-  progress: 'eine Unteraufgabe ist in Arbeit',
-  blocked: 'eine Unteraufgabe ist blockiert',
-  unclear: 'eine Unteraufgabe ist unklar',
-  open: 'eine Unteraufgabe ist noch offen',
-};
-
-/** Statuspunkt; ein von den Unteraufgaben geerbter Status erscheint gestrichelt. */
+/**
+ * Statuspunkt; ein von den Unteraufgaben geerbter Status erscheint gestrichelt.
+ * „Unklar“ aus eigenen offenen Fragen ist der eigene Status und bleibt durchgezogen.
+ */
 export function StatusDot({ task, implicit }: { task: Task; implicit: Status | null }) {
   const shown = implicit ?? task.status;
-  const why = implicit ? IMPLICIT_WHY[implicit] : undefined;
+  const why = implicitWhy(task, implicit);
+  const inherited = implicit && !(implicit === 'unclear' && ownUnclear(task));
   const label = why ? `${STATUS_LABEL[task.status]} · ${why}` : STATUS_LABEL[task.status];
   return (
     <span
-      className={`check status-dot st-${shown} ${implicit ? `implicit implicit-${implicit}` : ''}`}
+      className={`check status-dot st-${shown} ${inherited ? `implicit implicit-${implicit}` : ''}`}
       role="img"
       title={`${label} · Leertaste: nächster Status, mit Shift zurück`}
       aria-label={`Status ${STATUS_LABEL[task.status]}${why ? `, ${why}` : ''}`}

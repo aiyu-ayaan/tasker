@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { implicitStatus, parentStatusAfter } from './parentStatus.js';
+import { implicitStatus, implicitWhy, ownStatus, parentStatusAfter } from './parentStatus.js';
 import { Builder } from './testing.js';
 import type { Task } from './model.js';
 
@@ -31,8 +31,7 @@ describe('Status der Eltern-Aufgabe folgt den Unteraufgaben', () => {
     assert.equal(parentStatusAfter('done', 'done', ['done', 'done']), null);
   });
 
-  it('„Unklar“ und „Blockiert“ bleiben stehen', () => {
-    assert.equal(parentStatusAfter('unclear', 'progress', ['progress']), null);
+  it('„Blockiert“ bleibt stehen', () => {
     assert.equal(parentStatusAfter('blocked', 'open', ['open']), null);
   });
 
@@ -58,8 +57,17 @@ describe('Status, den ein Task von seinen Unteraufgaben erbt', () => {
     return implicitStatus(ws, ws.task('t')!);
   };
 
-  it('eine unklare Unteraufgabe macht den offenen Task unklar', () => {
-    assert.equal(build({}, { status: 'unclear' }, {}), 'unclear');
+  it('eine offene Frage in einer Unteraufgabe macht den offenen Task unklar', () => {
+    assert.equal(build({}, { desc: '- ? Wie?' }, {}), 'unclear');
+  });
+
+  it('eine eigene offene Frage macht den Task unklar, eine beantwortete nicht', () => {
+    assert.equal(build({ desc: 'Text\n\n- ? Wie?' }), 'unclear');
+    assert.equal(build({ desc: '- ? Wie?\n  → So.' }), null);
+  });
+
+  it('Fragen in erledigten Unteraufgaben zählen nicht', () => {
+    assert.equal(build({}, { status: 'done', desc: '- ? Wie?' }), null);
   });
 
   it('auch tiefer verschachtelt', () => {
@@ -67,17 +75,19 @@ describe('Status, den ein Task von seinen Unteraufgaben erbt', () => {
   });
 
   it('blockiert gewinnt vor unklar', () => {
-    assert.equal(build({}, { status: 'unclear' }, { status: 'blocked' }), 'blocked');
+    assert.equal(build({}, { desc: '- ? Wie?' }, { status: 'blocked' }), 'blocked');
+    assert.equal(build({ desc: '- ? Wie?' }, { status: 'blocked' }), 'blocked');
   });
 
   it('gilt auch für einen Task in Arbeit', () => {
-    assert.equal(build({ status: 'progress' }, { status: 'unclear' }), 'unclear');
+    assert.equal(build({ status: 'progress' }, { desc: '- ? Wie?' }), 'unclear');
+    assert.equal(build({ status: 'progress', desc: '- ? Wie?' }), 'unclear');
   });
 
-  it('erledigte, blockierte und unklare Tasks behalten ihren eigenen Status', () => {
+  it('erledigte und blockierte Tasks behalten ihren eigenen Status', () => {
     assert.equal(build({ status: 'done' }, { status: 'blocked' }), null);
-    assert.equal(build({ status: 'unclear' }, { status: 'blocked' }), null);
-    assert.equal(build({ status: 'blocked' }, { status: 'unclear' }), null);
+    assert.equal(build({ status: 'done', desc: '- ? Wie?' }), null);
+    assert.equal(build({ status: 'blocked' }, { desc: '- ? Wie?' }), null);
   });
 
   it('archivierte Unteraufgaben zählen nicht', () => {
@@ -93,8 +103,27 @@ describe('Status, den ein Task von seinen Unteraufgaben erbt', () => {
     assert.equal(build({ status: 'ready' }, { status: 'ready' }, { parentId: 'k0' }), 'open');
     assert.equal(build({ status: 'ready' }, { status: 'ready' }), null);
     // Unklar gewinnt vor offen.
-    assert.equal(build({ status: 'ready' }, {}, { status: 'unclear' }), 'unclear');
+    assert.equal(build({ status: 'ready' }, {}, { desc: '- ? Wie?' }), 'unclear');
     // Ein offener Task mit offenen Kindern zeigt einfach seinen eigenen Status.
     assert.equal(build({}, {}), null);
+  });
+});
+
+describe('Gefilterter Status und Begründung', () => {
+  const t = (o: Partial<Task>) => {
+    const ws = new Builder().project('p1').task('t', 'p1', o).build();
+    return ws.task('t')!;
+  };
+
+  it('eigene offene Fragen machen den eigenen Status unklar', () => {
+    assert.equal(ownStatus(t({ status: 'ready', desc: '- ? Wie?' })), 'unclear');
+    assert.equal(ownStatus(t({ status: 'ready' })), 'ready');
+    assert.equal(ownStatus(t({ status: 'done', desc: '- ? Wie?' })), 'done');
+  });
+
+  it('nennt die Zahl der eigenen offenen Fragen', () => {
+    assert.equal(implicitWhy(t({ desc: '- ? A\n- ? B' }), 'unclear'), '2 Fragen sind offen');
+    assert.equal(implicitWhy(t({ desc: '- ? A' }), 'unclear'), 'eine Frage ist offen');
+    assert.equal(implicitWhy(t({}), 'unclear'), 'eine Unteraufgabe hat eine offene Frage');
   });
 });

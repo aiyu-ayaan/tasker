@@ -5,6 +5,8 @@ import { checklist, checklistItems, convertibleItems, headingSections } from '@s
 import { effectiveCategory, effectiveTags } from '@shared/inherit.js';
 import { isArchived, isDone, type Milestone, type Status, type Task } from '@shared/model.js';
 import { placeLabel } from '@shared/outline.js';
+import { ownStatus } from '@shared/parentStatus.js';
+import { answerQuestion, questions, removeQuestion } from '@shared/questions.js';
 import {
   allDone,
   doneCount,
@@ -48,7 +50,7 @@ import {
   useUpload,
 } from './imageDrop.js';
 import { imagesIn } from './imageFile.js';
-import { markdownParts, checkboxClick, subtaskClick } from './markdown.js';
+import { markdownParts, checkboxClick, questionClick, subtaskClick } from './markdown.js';
 import { focusAtEnd, insertCommand, useSmartEditor } from './editor.js';
 import { replaceText } from './caretMenu.js';
 import { useDictation } from './dictation.js';
@@ -57,6 +59,9 @@ import { LangChip } from './LangChip.js';
 import { refClick, useRefResolver } from './refs.js';
 import { categorySub, docMenu, markSub, milestoneMenu, releaseSub, taskMenu } from './rowMenu.js';
 import { type MenuItem, PropButton, useMenu } from './Menu.js';
+
+/** Ob der Inhalt bearbeitet wird – „ask“: mit einer neuen Frage-Zeile (Status „Unklar“). */
+type Editing = boolean | 'ask';
 
 /** Fortschrittskette links, Sonderstatus rechts – zusammen eine Auswahl. */
 const PROGRESS_CHAIN: Status[] = ['open', 'ready', 'progress', 'done'];
@@ -75,7 +80,8 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
   const menu = useMenu();
 
   // Der Inhalt wird als Ganzes bearbeitet – beim Wechsel des Objekts zurück.
-  const [editing, setEditing] = useState(false);
+  // „ask“ öffnet den Editor mit einer neuen Frage-Zeile (Status „Unklar“).
+  const [editing, setEditing] = useState<Editing>(false);
   useEffect(() => setEditing(false), [id]);
 
   // Fehlt einer Zeichnung das Bild für Godot (etwa nach dem Archiv), entsteht
@@ -133,7 +139,7 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
       <ArchiveBanner ws={ws} kind={kind} item={item} />
 
       <div className="d-head">
-        {task && <TaskHead ws={ws} task={task} menu={menu} />}
+        {task && <TaskHead ws={ws} task={task} menu={menu} onAsk={() => setEditing('ask')} />}
         {milestone && <MilestoneHead ws={ws} milestone={milestone} />}
       </div>
 
@@ -403,10 +409,13 @@ function TaskHead({
   ws,
   task,
   menu,
+  onAsk,
 }: {
   ws: Workspace;
   task: Task;
   menu: ReturnType<typeof useMenu>;
+  /** „Unklar“ gewählt: eine offene Frage in die Beschreibung schreiben. */
+  onAsk: () => void;
 }) {
   const patch = useStore((s) => s.patch);
   const kids = ws.countedKids(task.id);
@@ -444,6 +453,7 @@ function TaskHead({
               groups={[PROGRESS_CHAIN, SPECIAL]}
               labels={STATUS_LABEL}
               locked={locked}
+              onAsk={onAsk}
             />
           </MetaRow>
           <CoverRow ws={ws} task={task} />
@@ -761,8 +771,8 @@ function Content({
   ws: Workspace;
   kind: 'task' | 'milestone';
   item: Task | Milestone;
-  editing: boolean;
-  setEditing: (v: boolean) => void;
+  editing: Editing;
+  setEditing: (v: Editing) => void;
   placeholder: string;
 }) {
   const patch = useStore((s) => s.patch);
@@ -849,6 +859,7 @@ function Content({
    * für eine Überschrift samt ihrem Abschnitt, per Knopf neben ihr.
    */
   const toSubtasks = useStore((s) => s.checklistToSubtasks);
+  const qMenu = useMenu();
   const fileInput = useRef<HTMLInputElement>(null);
   // Im Editor zählt der ungespeicherte Text: so viele Punkte würden umgewandelt.
   const [draftCount, setDraftCount] = useState(0);
@@ -867,6 +878,7 @@ function Content({
   useEffect(() => {
     if (!editing) return;
     focusAtEnd(ref.current);
+    if (editing === 'ask' && ref.current) insertCommand(ref.current, 'question');
     setDraftCount(convertibleItems(item.desc).length);
     // Nur beim Öffnen – danach zählt, was getippt wird.
   }, [editing]);
@@ -911,6 +923,7 @@ function Content({
         {inEditor && (
           <>
             {button('Checkliste', TOOL_ICON.todo, write((el) => insertCommand(el, 'todo')))}
+            {button('Offene Frage – macht die Aufgabe „Unklar“', TOOL_ICON.question, write((el) => insertCommand(el, 'question')))}
             {button('Liste', TOOL_ICON.list, write((el) => insertCommand(el, 'list')))}
             {dictation.supported && <LangChip />}
             {dictation.supported && (
@@ -1048,6 +1061,11 @@ function Content({
         {...imageEvents}
         onClick={(e) => {
           if (refClick(e)) return;
+          const q = questionClick(e);
+          if (q) {
+            qMenu.openAt(q.el, questionMenu(kind, item.id, q.n));
+            return;
+          }
           const sub = subtaskClick(e);
           if (sub !== null) {
             void ('heading' in sub
@@ -1105,8 +1123,42 @@ function Content({
       )}
 
       {drawings.editor}
+      {qMenu.node}
     </>
   );
+}
+
+/**
+ * Das Menü am Kästchen einer Frage (Wunsch des Nutzers): löschen oder eine
+ * Antwort geben – die Antwort wie ein neues Label in einer Zeile im Menü. Eine
+ * beantwortete Frage lässt sich wieder öffnen. Gelesen wird erst beim Klick,
+ * das Menü kann schon länger offen sein.
+ */
+function questionMenu(kind: 'task' | 'milestone', id: string, n: number): MenuItem[] {
+  const current = (): Task | Milestone | null | undefined => {
+    const ws = useStore.getState().ws;
+    return kind === 'task' ? ws?.task(id) : ws?.milestone(id);
+  };
+  const write = (f: (desc: string) => string): void => {
+    const it = current();
+    if (!it) return;
+    const desc = f(it.desc);
+    if (desc !== it.desc) void useStore.getState().patch(kind, id, { desc });
+  };
+  const q = questions(current()?.desc)[n];
+  if (!q) return [];
+  const answered = q.answerLine !== null;
+  return [
+    { label: 'Frage löschen', danger: true, onSelect: () => write((d) => removeQuestion(d, n)) },
+    ...(answered ? [{ label: 'Wieder öffnen', onSelect: () => write((d) => answerQuestion(d, n, '')) }] : []),
+    { sep: true },
+    {
+      input: answered ? 'Antwort ändern …' : 'Antwort …',
+      value: q.answer ?? '',
+      focus: true,
+      onSubmit: (v: string) => write((d) => answerQuestion(d, n, v)),
+    },
+  ];
 }
 
 /* -------------------------------------------------------- Unteraufgaben */
@@ -1535,6 +1587,7 @@ function StatusGroups({
   groups,
   labels,
   locked = {},
+  onAsk,
 }: {
   kind: 'task' | 'milestone';
   item: Task | Milestone;
@@ -1542,13 +1595,21 @@ function StatusGroups({
   labels: Record<string, string>;
   /** Gesperrte Status, mit dem Grund als Tooltip. */
   locked?: Partial<Record<Status, string>>;
+  /** „Unklar“ wird nicht gesetzt: der Knopf öffnet den Editor mit einer neuen Frage. */
+  onAsk?: () => void;
 }) {
   const patch = useStore((s) => s.patch);
   const setMilestoneStatus = useStore((s) => s.setMilestoneStatus);
   const choose = (s: Status): void => {
-    if (kind === 'milestone') void setMilestoneStatus(item.id, s as 'open' | 'progress' | 'done');
+    if (s === 'unclear') onAsk?.();
+    else if (kind === 'milestone') void setMilestoneStatus(item.id, s as 'open' | 'progress' | 'done');
     else void patch(kind, item.id, { status: s });
   };
+  // Mit offener Frage leuchtet „Unklar“ – der gesetzte Status daneben bleibt sichtbar.
+  const on = (s: Status): boolean => (s === 'unclear' ? ownStatus(item) === 'unclear' : item.status === s);
+  const title = (s: Status): string =>
+    locked[s] ??
+    (s === 'unclear' ? 'Unklar – eine offene Frage (- ?) in die Beschreibung schreiben' : (labels[s] ?? ''));
 
   return (
     <div className="status-groups" role="radiogroup" aria-label="Status">
@@ -1557,10 +1618,10 @@ function StatusGroups({
           {group.map((s) => (
             <button
               key={s}
-              className={`st-${s} ${item.status === s ? 'on' : ''}`}
+              className={`st-${s} ${on(s) ? 'on' : ''}`}
               role="radio"
-              aria-checked={item.status === s}
-              title={locked[s] ?? labels[s]}
+              aria-checked={on(s)}
+              title={title(s)}
               aria-label={labels[s]}
               disabled={!!locked[s]}
               onClick={() => choose(s)}

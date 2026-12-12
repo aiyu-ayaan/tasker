@@ -306,9 +306,10 @@ const hidden = (ws: Workspace, id: string | null): OutlineRow | undefined => {
 const rowEl = (id: string): HTMLElement | null => document.querySelector(`[data-row="${id}"]`);
 
 /**
- * Die Leertaste schaltet nur durch den normalen Ablauf. Unklar und Blockiert
- * sind Sonderstatus, die ausdrücklich gesetzt werden – von dort führt sie
- * zurück auf Offen. (Abweichung vom Prototyp, auf Wunsch.)
+ * Die Leertaste schaltet nur durch den normalen Ablauf. Blockiert ist ein
+ * Sonderstatus, der ausdrücklich gesetzt wird – von dort führt sie zurück auf
+ * Offen. „Unklar“ wird gar nicht gesetzt, es hängt an offenen Fragen in der
+ * Beschreibung. (Abweichung vom Prototyp, auf Wunsch.)
  *
  * Auf Wunsch des Nutzers gibt es keine Taste mehr, die unmittelbar auf
  * „erledigt“ setzt; das frühere `S` ist damit entfallen.

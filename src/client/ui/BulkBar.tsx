@@ -1,13 +1,14 @@
 import type { BulkAction } from '@shared/api.js';
 import { projectTags } from '@shared/inherit.js';
-import type { Group, Status, Task } from '@shared/model.js';
+import { TASK_STATUS, type Group, type Task } from '@shared/model.js';
 import { categoriesOf, draftMilestones, marksOf, groupsOf, plannedMilestones, sidequestsOf } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { PRIO_LABEL, STATUS_LABEL } from './icons.js';
 import { useMenu, type Menu, type MenuItem } from './Menu.js';
 
-const STATUSES: Status[] = ['open', 'ready', 'progress', 'done', 'unclear', 'blocked'];
+/** „Unklar“ wird nicht gesetzt – es hängt an offenen Fragen in der Beschreibung. */
+const STATUSES = TASK_STATUS;
 const PRIOS = [0, 1, 2, 3] as const;
 
 /**

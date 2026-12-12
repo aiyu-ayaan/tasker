@@ -32,7 +32,7 @@ export async function handleMcp(ctx: DbCtx, bus: EventBus, req: Request): Promis
 /* ---------------------------------------------------------------- Hilfen */
 
 const STATUS_HELP =
-  'open = offen, ready = bereit (fertig geplant), progress = in Arbeit, done = erledigt, unclear = unklar, blocked = blockiert';
+  'open = offen, ready = bereit (fertig geplant), progress = in Arbeit, done = erledigt, blocked = blockiert. Unklar ist kein Status: eine Aufgabe ist unklar, solange ihre Beschreibung eine offene Frage enthält (Zeile `- ? Frage`; beantwortet mit eingerückter Zeile `→ Antwort` darunter)';
 const PRIO_HELP = '0 = keine, 1 = hoch, 2 = mittel, 3 = niedrig';
 
 /** Eine Aufgabe oder ein Milestone per ID ("t…"/"m…") oder Nummer ("$142" oder "142"). */

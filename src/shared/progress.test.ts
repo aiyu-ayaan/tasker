@@ -158,7 +158,7 @@ describe('Segmente für den Fortschrittsbalken', () => {
     const ws = new Builder()
       .project('p1')
       .milestone('m1', 'p1', { planned: true, desc: '- [ ] offen' })
-      .task('t1', 'p1', { milestoneId: 'm1', status: 'unclear' })
+      .task('t1', 'p1', { milestoneId: 'm1', desc: '- ? Wie?' })
       .build();
 
     assert.deepEqual(statusSegments(ws, ws.milestone('m1')!), [

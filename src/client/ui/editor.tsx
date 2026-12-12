@@ -1,4 +1,5 @@
 import { breakInItem, enterInList, moveLines, tabInList, type TextEdit } from '@shared/listEdit.js';
+import { QUESTION_RE } from '@shared/questions.js';
 import type { Workspace } from '@shared/workspace.js';
 import { replaceText, useCaretMenu } from './caretMenu.js';
 import { useRefPicker } from './refs.js';
@@ -39,6 +40,13 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     line: '- [ ] ',
   },
   {
+    id: 'question',
+    label: 'Offene Frage',
+    hint: '- ?',
+    keywords: ['frage', 'unklar', 'offen', 'question'],
+    line: '- ? ',
+  },
+  {
     id: 'list',
     label: 'Liste',
     hint: '-',
@@ -63,9 +71,10 @@ export function slashMatches(query: string): SlashCommand[] {
 }
 
 const LIST_ITEM = /^ *(?:[-*+]|\d{1,9}[.)]) +/;
+const ANSWER_LINE = /^\s+(?:→|->)/;
 
 /** Ein Listenzeichen ohne Inhalt – das ersetzt ein Befehl, statt eine neue Zeile zu beginnen. */
-const BARE_ITEM = /^( *)(?:[-*+]|\d{1,9}[.)]) +(?:\[[ xX]\] +)?$/;
+const BARE_ITEM = /^( *)(?:[-*+]|\d{1,9}[.)]) +(?:\[[ xX]\] +|\? +)?$/;
 
 /**
  * Befehl übernehmen: steht vor dem `/` nichts (oder nur ein leerer
@@ -74,7 +83,12 @@ const BARE_ITEM = /^( *)(?:[-*+]|\d{1,9}[.)]) +(?:\[[ xX]\] +)?$/;
 function applySlash(el: HTMLTextAreaElement, start: number, end: number, cmd: SlashCommand): void {
   const lineStart = el.value.lastIndexOf('\n', start - 1) + 1;
   const before = el.value.slice(lineStart, start);
-  const indent = /^ */.exec(before)?.[0] ?? '';
+  let indent = /^ */.exec(before)?.[0] ?? '';
+  // Unter einer Antwort (`→ …`) geht es auf der Ebene ihrer Frage weiter, nicht darunter.
+  if (ANSWER_LINE.test(before) && lineStart > 0) {
+    const above = el.value.slice(el.value.lastIndexOf('\n', lineStart - 2) + 1, lineStart - 1);
+    if (QUESTION_RE.test(above)) indent = /^ */.exec(above)?.[0] ?? '';
+  }
   if (!before.trim() || BARE_ITEM.test(before)) {
     replaceText(el, lineStart + indent.length, end, cmd.line);
     return;

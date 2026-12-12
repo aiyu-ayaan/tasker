@@ -1,5 +1,6 @@
 import type { CodecksRefChange, CodecksRefsResult, CodecksSummary } from '../shared/api.js';
-import type { Prio, Status } from '../shared/model.js';
+import type { Prio } from '../shared/model.js';
+import { prependQuestion } from '../shared/questions.js';
 import type { DbCtx } from './db.js';
 import { create } from './repo.js';
 
@@ -14,7 +15,8 @@ import { create } from './repo.js';
  *   „Backlog“ ist nur der Ablageort und wird nichts.
  * - Milestone → geplanter Milestone mit festem Enddatum.
  * - Doc-Karte → Seite in der Dokumentation.
- * - Priorität 3/2/1 → hoch/mittel/niedrig; Tag „unclear“ → Status „Unklar“.
+ * - Priorität 3/2/1 → hoch/mittel/niedrig; Tag „unclear“ → eine offene Frage oben in der
+ *   Beschreibung (damit ist die Aufgabe „Unklar“).
  * - Effort, Owner und Upvotes fallen weg.
  *
  * Der Export enthält keinen Arbeitsstand, deshalb kommt alles als offen an.
@@ -240,13 +242,12 @@ function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
       if (!summary.labels.includes(label)) summary.labels.push(label);
     }
 
-    const status: Status = unclear ? 'unclear' : 'open';
     const task = create(ctx, 'task', {
       projectId,
       title: card.title,
-      desc: descOf(card),
+      desc: unclear ? prependQuestion(descOf(card), '(was ist unklar?)') : descOf(card),
       prio: PRIO[card.priority] ?? 0,
-      status,
+      status: 'open',
       doc,
       tags,
       ...(parent

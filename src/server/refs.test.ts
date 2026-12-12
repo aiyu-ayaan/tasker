@@ -131,7 +131,8 @@ describe('Migration „Bereit“', () => {
     const fertig = task({ title: 'fertig', milestoneId: aktiv, status: 'done' });
     const imArchiv = task({ title: 'im Archiv', milestoneId: alt });
 
-    migrate(ctx.db, { migrationsFolder: 'db/migrations' });
+    // Nur bis vor „Unklar als Frage“ – das prüft der nächste Test.
+    migrate(ctx.db, { migrationsFolder: migrationsUpTo(24) });
 
     const statusOf = (id: string) =>
       (ctx.sqlite.prepare('SELECT status FROM task WHERE id = ?').get(id) as { status: string }).status;
@@ -141,5 +142,24 @@ describe('Migration „Bereit“', () => {
     );
     const columns = (ctx.sqlite.prepare('PRAGMA table_info(task)').all() as { name: string }[]).map((c) => c.name);
     assert.equal(columns.includes('ready'), false);
+  });
+
+  it('was unklar war, wird offen und bekommt oben eine offene Frage', () => {
+    const ctx = open(migrationsUpTo(24));
+    const p = create(ctx, 'project', { name: 'Spiel' }) as { id: string };
+    const task = (o: Record<string, unknown>) => (create(ctx, 'task', { projectId: p.id, ...o }) as Task).id;
+    const leer = task({ title: 'leer', status: 'unclear' });
+    const mitText = task({ title: 'mit Text', status: 'unclear', desc: 'Schon da.' });
+    const klar = task({ title: 'klar', status: 'ready', desc: 'Schon da.' });
+    const ms = (create(ctx, 'milestone', { projectId: p.id, title: 'M', status: 'unclear' }) as Milestone).id;
+
+    migrate(ctx.db, { migrationsFolder: 'db/migrations' });
+
+    const row = (table: string, id: string) =>
+      ctx.sqlite.prepare(`SELECT status, "desc" FROM ${table} WHERE id = ?`).get(id) as { status: string; desc: string };
+    assert.deepEqual(row('task', leer), { status: 'open', desc: '- ? (was ist unklar?)' });
+    assert.deepEqual(row('task', mitText), { status: 'open', desc: '- ? (was ist unklar?)\n\nSchon da.' });
+    assert.deepEqual(row('task', klar), { status: 'ready', desc: 'Schon da.' });
+    assert.deepEqual(row('milestone', ms), { status: 'open', desc: '- ? (was ist unklar?)' });
   });
 });

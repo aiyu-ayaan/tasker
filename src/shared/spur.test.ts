@@ -20,7 +20,7 @@ function setup() {
     .task('a', 'p', { milestoneId: 'm', status: 'open' })
     .task('r', 'p', { milestoneId: 'm', status: 'ready' })
     .task('b', 'p', { milestoneId: 'm', status: 'blocked' })
-    .task('u', 'p', { milestoneId: 'm', status: 'unclear' })
+    .task('u', 'p', { milestoneId: 'm', status: 'open', desc: '- ? Wie?' })
     .task('c', 'p', { milestoneId: 'm', status: 'progress', playOrder: 3 })
     .task('d', 'p', { milestoneId: 'm', status: 'progress', playOrder: 1 })
     .task('fertig', 'p', { milestoneId: 'm2', status: 'ready' })
@@ -46,7 +46,7 @@ describe('Spur', () => {
     assert.deepEqual(ids(l.now), ['d', 'c']);
     // Erledigt: zuletzt Erledigtes oben (E3).
     assert.deepEqual(ids(l.done), ['f1', 'k1', 'zu']);
-    // Vorrat zählt alles nicht Eingereihte: Offen, Bereit, Unklar, Blockiert – die offene
+    // Vorrat zählt alles nicht Eingereihte: Offen, Bereit, Blockiert (auch mit offener Frage) – die offene
     // Nebenquest bleibt im Backlog (V8, W4).
     assert.equal(l.openCount, 5);
   });
@@ -236,9 +236,9 @@ describe('Spur', () => {
       assert.deepEqual(changes(step(ws, 'k1', -1)), { c: { playOrder: 2 }, k1: { status: 'progress', playOrder: 3 } });
     });
 
-    it('aus Unklar und Blockiert erst auf Offen (B1)', () => {
+    it('aus Blockiert erst auf Offen (B1); offene Fragen halten nichts auf', () => {
       const ws = setup();
-      assert.deepEqual(changes(step(ws, 'u')), { u: { status: 'open' } });
+      assert.deepEqual(changes(step(ws, 'u')), { u: { status: 'ready' } });
       assert.deepEqual(changes(step(ws, 'b', -1)), { b: { status: 'open' } });
     });
 
