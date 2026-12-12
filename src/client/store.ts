@@ -4,8 +4,10 @@ import { dayKey } from '@shared/burnup.js';
 import type { AddonPresence, ChangeEvent, RefineState } from '@shared/events.js';
 import { isArchived, type Milestone, type Task } from '@shared/model.js';
 import {
+  container,
   doneCandidates,
   isFiltering,
+  siblings,
   placeLabel,
   unsortedId,
   visibility,
@@ -178,6 +180,12 @@ type State = {
   bulk: (action: BulkAction, message: (count: number) => string) => Promise<void>;
   /** Die ganze Auswahl endgültig löschen – über den Papierkorb, siehe `purgeAfterTrash`. */
   destroyMulti: () => Promise<void>;
+  /**
+   * Strg+G: legt an der Stelle der obersten Ausgewählten eine neue Aufgabe an
+   * und hängt die Auswahl (ohne Aufgabe: die eine ausgewählte) darunter. Ein
+   * Schritt im Rücknahme-Stapel; danach steht der Name der neuen zur Bearbeitung.
+   */
+  groupUnderNew: () => Promise<void>;
 
   /**
    * Der Rücknahme-Stapel. Er lebt im Tab, nicht auf dem Server: jede
@@ -629,6 +637,58 @@ export const useStore = create<State>((set, get) => ({
 
   destroyMulti: async () =>
     bulkRun({ type: 'trash' }, (c) => `${c} ${c === 1 ? 'Aufgabe' : 'Aufgaben'} endgültig gelöscht`, true),
+
+  groupUnderNew: async () => {
+    const { ws, multi, selected, visible } = get();
+    if (!ws) return;
+    const chosen = (multi.size ? [...multi] : selected ? [selected] : [])
+      .map((id) => ws.task(id))
+      .filter((t): t is Task => !!t);
+    // Unteraufgaben ausgewählter Aufgaben wandern ohnehin mit.
+    const picked = new Set(chosen.map((t) => t.id));
+    const top = chosen.filter((t) => !ws.ancestors(t).some((a) => picked.has(a.id)));
+    if (!top.length) return;
+    if (new Set(top.map((t) => t.projectId)).size > 1) {
+      set({ toast: 'Nur Aufgaben aus einem Projekt lassen sich zusammenfassen', toastUndo: false });
+      return;
+    }
+    const order = (id: string): number => {
+      const i = visible.indexOf(id);
+      return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+    };
+    top.sort((a, b) => order(a.id) - order(b.id));
+    const first = top[0] as Task;
+    // Die neue steht dort, wo bisher die oberste Ausgewählte stand.
+    const place = { ...container(first), ...(first.doc && !first.parentId ? { doc: true } : {}) };
+    const index = siblings(ws, first).indexOf(first);
+
+    let id: string | null = null;
+    let moved = false;
+    try {
+      const created = await api.create<Task>('task', { title: 'Neue Aufgabe', projectId: first.projectId, ...place });
+      id = created.id;
+      await api.move<Task>(id, created.version, { ...place, index: Math.max(0, index) });
+      const { undo } = await api.bulk(
+        top.map((t) => ({ id: t.id, version: t.version })),
+        { type: 'move', target: { parentId: id } },
+      );
+      moved = true;
+      await get().load();
+      get().setCollapsed(id, false);
+      set({ multi: new Set(), anchor: null });
+      const n = top.length;
+      remember(
+        `${n} ${n === 1 ? 'Aufgabe' : 'Aufgaben'} unter einer neuen Aufgabe zusammengefasst`,
+        [...undo, { op: 'purge', kind: 'task', id }],
+      );
+      get().edit(id);
+    } catch (e) {
+      // Ging das Umhängen schief, soll keine leere neue Aufgabe übrig bleiben.
+      if (id && !moved) await get().discard('task', id);
+      else await get().load();
+      set({ toast: e instanceof Error ? e.message : 'Zusammenfassen fehlgeschlagen', toastUndo: false });
+    }
+  },
 
   /* ------------------------------------------------------------ Rücknahme */
 

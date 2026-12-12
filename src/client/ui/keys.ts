@@ -46,6 +46,12 @@ export function useKeys(ws: Workspace, rows: OutlineRow[], menu: Menu, cards: Ca
         store.selectAllVisible();
         return;
       }
+      // Strg+G fasst die Auswahl unter einer neuen Aufgabe zusammen.
+      if (!typing && inList && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'g' || e.key === 'G')) {
+        e.preventDefault();
+        void store.groupUnderNew();
+        return;
+      }
       // Sonst gehören Strg und Meta dem Browser; Alt-Kombinationen kommen weiter unten.
       if (typing || e.ctrlKey || e.metaKey || !inList) return;
       // Die gehört `useGlobalKeys`.

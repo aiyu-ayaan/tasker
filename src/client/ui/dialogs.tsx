@@ -834,6 +834,10 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         </dt>
         <dd>Alle sichtbaren Tasks auswählen</dd>
         <dt>
+          <kbd>Strg</kbd>+<kbd>G</kbd>
+        </dt>
+        <dd>Auswahl unter einem neuen Task zusammenfassen</dd>
+        <dt>
           Rechtsklick / <kbd>Shift</kbd>+<kbd>F10</kbd>
         </dt>
         <dd>Kontextmenü für Task, Milestone oder Gruppe</dd>
