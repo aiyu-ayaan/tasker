@@ -5,10 +5,10 @@
  * Board; rechts werden sie verbunden.
  *
  * Das Board zeigt einen Ausschnitt: von einem Task aus alles, was er und seine
- * direkten Unteraufgaben in jeder Tiefe benötigen und was auf sie wartet; von
- * einem Milestone aus dasselbe für ihn und seine Tasks. Die direkten
- * Unteraufgaben bzw. die Tasks der obersten Ebene stehen immer da, auch ohne
- * Pfeile. Was nur daneben hängt, fehlt.
+ * Unteraufgaben in jeder Tiefe benötigen und was auf sie wartet; von einem
+ * Milestone aus dasselbe für ihn und seine Tasks. Die Unteraufgaben bzw. die
+ * Tasks des Milestones stehen immer da, auch ohne Pfeile. Was nur daneben
+ * hängt, fehlt.
  *
  * Auch Releases sind Knoten: ein Pfeil von einem Milestone zu einem Release
  * heißt „das Release benötigt den Milestone“ und ist zugleich die Zuordnung
@@ -169,10 +169,11 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
     return out;
   }, [items]);
 
-  // Unteraufgaben warten stillschweigend auf alles, worauf ihr Task wartet –
-  // das zeigt ein gestrichelter Pfeil vom Task zur Unteraufgabe. Er fehlt, wo
-  // die Unteraufgabe ohnehin über einen anderen Weg am Task hängt (etwa über
-  // eine Geschwister-Aufgabe, auf die sie wartet): dort wäre er nur Rauschen.
+  // Unteraufgaben warten stillschweigend auf alles, worauf ihr Task wartet,
+  // die Tasks eines Milestones auf alles, worauf der Milestone wartet – das
+  // zeigt ein gepunkteter Pfeil. Er fehlt, wo die Aufgabe ohnehin über einen
+  // anderen Weg daran hängt (etwa über eine Geschwister-Aufgabe, auf die sie
+  // wartet): dort wäre er nur Rauschen.
   const implied = useMemo(() => impliedLinks(items, links), [items, links]);
   /** Was ELK beim Anordnen berücksichtigt: echte und stillschweigende Pfeile. */
   const layoutLinks = useMemo(() => [...links, ...implied], [links, implied]);
@@ -242,21 +243,17 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
     [flow],
   );
 
-  // Der Ausschnitt: ein Task mit seinen direkten Unteraufgaben; ein Milestone
-  // mit all seinen Tasks der obersten Ebene und den tieferen, die Abhängigkeiten
-  // haben – die direkten jeweils auch ohne Pfeile; ein Release mit seinen
-  // Milestones. Dazu alles, was sie benötigen und was auf sie wartet.
+  // Der Ausschnitt: ein Task mit all seinen Unteraufgaben; ein Milestone mit
+  // all seinen Tasks samt Unteraufgaben – auch ohne Pfeile; ein Release mit
+  // seinen Milestones. Dazu alles, was sie benötigen und was auf sie wartet.
   const scope = useMemo(() => {
     const seeds = [focusId];
     const m = ws.milestone(focusId);
+    const t = ws.task(focusId);
     if (ws.release(focusId)) seeds.push(...ws.releaseMilestones(focusId).map((x) => x.id));
-    else if (!m) seeds.push(...ws.kids(focusId).map((k) => k.id));
-    else {
-      const linked = new Set(links.flatMap((l) => [l.source, l.target]));
-      for (const r of ws.msRoots(m)) {
-        seeds.push(r.id);
-        for (const d of ws.desc(r)) if (linked.has(d.id)) seeds.push(d.id);
-      }
+    else if (t) seeds.push(...ws.desc(t).map((d) => d.id));
+    else if (m) {
+      for (const r of ws.msRoots(m)) seeds.push(r.id, ...ws.desc(r).map((d) => d.id));
     }
     return dependencyScope(seeds, links);
   }, [ws, focusId, links]);
@@ -1254,12 +1251,17 @@ function ItemList({
   );
 }
 
-/** Die stillschweigenden Pfeile vom Task zu seinen Unteraufgaben (`impliedEdges`). */
+/**
+ * Die stillschweigenden Pfeile vom Task zu seinen Unteraufgaben und vom
+ * Milestone zu seinen Tasks der obersten Ebene (`impliedEdges`).
+ */
 function impliedLinks(items: Map<string, Item>, links: Link[]): Link[] {
   const pairs: { source: string; target: string }[] = [];
   for (const x of items.values()) {
-    if (isRel(x) || isMs(x) || !x.parentId || !items.has(x.parentId)) continue;
-    pairs.push({ source: x.parentId, target: x.id });
+    if (isRel(x) || isMs(x)) continue;
+    const owner = x.parentId ?? x.milestoneId;
+    if (!owner || !items.has(owner)) continue;
+    pairs.push({ source: owner, target: x.id });
   }
   const deps = links.filter((l) => !l.member);
   return impliedEdges(pairs, deps).map((l) => ({ ...l, implied: true as const }));
