@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
-import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
+import { inheritedBlock, isBlocked, ownBlockers } from '@shared/blocking.js';
 import { checklist, checklistItems, toggleChecklistItem } from '@shared/checklist.js';
 import { isDone, type Milestone, type Task } from '@shared/model.js';
 import { implicitStatus } from '@shared/parentStatus.js';
@@ -79,21 +79,73 @@ function useFilter(projectId: string): [Set<string>, (next: Set<string>) => void
   return [filter, set];
 }
 
+/** „Blockierte ausblenden“ merkt sich das Gerät je Projekt, wie den Filter (Wunsch des Nutzers). */
+function useHideBlocked(projectId: string): [boolean, (next: boolean) => void] {
+  const key = `tasker.spurHideBlocked.${projectId}`;
+  const [hide, setHide] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const set = (next: boolean): void => {
+    setHide(next);
+    try {
+      if (next) localStorage.setItem(key, '1');
+      else localStorage.removeItem(key);
+    } catch {
+      // Privates Fenster – dann eben nur für diese Sitzung.
+    }
+  };
+  return [hide, set];
+}
+
+/**
+ * Ausgeblendet wird, was blockiert ist und noch wartet – was schon in Arbeit ist, bleibt in
+ * „Jetzt“ stehen, Erledigtes ist nie blockiert.
+ */
+const waitsBlocked = (ws: Workspace, t: Task): boolean => !isDone(t) && t.status !== 'progress' && isBlocked(ws, t);
+
+/** Die blockierten Aufgaben ohne Unteraufgaben, die in den gewählten Gruppen warten. */
+function blockedLeaves(ws: Workspace, l: SpurLayout): Set<string> {
+  const ids = new Set<string>();
+  for (const g of l.shown) {
+    for (const r of g.roots) {
+      for (const t of [r, ...ws.desc(r)]) {
+        if (ws.kids(t.id).length === 0 && vorratKind(ws, t, g.id === SIDE) !== 'hidden' && waitsBlocked(ws, t)) ids.add(t.id);
+      }
+    }
+  }
+  return ids;
+}
+
+/** Dieselbe Spur ohne diese Aufgaben – „Vorrat n“ zählt dann auch nur, was zu sehen ist. */
+function withoutBlocked(l: SpurLayout, hidden: Set<string>): SpurLayout {
+  const queue = l.queue.filter((t) => !hidden.has(t.id));
+  const openHidden = hidden.size - (l.queue.length - queue.length);
+  return { ...l, queue, openCount: Math.max(0, l.openCount - openHidden) };
+}
+
 function SpurBoard({ ws, projectId, menu }: { ws: Workspace; projectId: string; menu: Menu }) {
   const ms = activeMilestones(ws, projectId);
   const side = sidequestRoots(ws, projectId);
   const [stored, setFilter] = useFilter(projectId);
+  const [hideBlocked, setHideBlocked] = useHideBlocked(projectId);
   // Was es nicht mehr gibt (abgeschlossener Milestone), filtert nicht mehr.
   const known = new Set([...ms.map((m) => m.id), SIDE]);
   const filter = new Set([...stored].filter((id) => known.has(id)));
-  const layout = spurLayout(ws, ms, side, filter);
-  // Die Reihenfolge zählt über alle Gruppen, auch die weggefilterten (D3).
-  const live = useRef({ ws, all: layout });
-  live.current = { ws, all: filter.size ? spurLayout(ws, ms, side, new Set()) : layout };
+  const full = spurLayout(ws, ms, side, filter);
+  const blocked = blockedLeaves(ws, full);
+  const layout = hideBlocked ? withoutBlocked(full, blocked) : full;
+  // Die Reihenfolge zählt über alle Gruppen und alle Aufgaben, auch die weggefilterten
+  // und ausgeblendeten (D3).
+  const live = useRef({ ws, all: full });
+  live.current = { ws, all: filter.size ? spurLayout(ws, ms, side, new Set()) : full };
 
   const rootRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
-  const fly = useFlip(rootRef, [ws, [...filter].join()]);
+  const fly = useFlip(rootRef, [ws, [...filter].join(), hideBlocked]);
   useDrag(rootRef, markRef, live, fly);
   useKeys(rootRef, live);
   const spotRef = useRef<HTMLStyleElement>(null);
@@ -110,7 +162,7 @@ function SpurBoard({ ws, projectId, menu }: { ws: Workspace; projectId: string; 
     setFilter(next.size === layout.groups.length && !filter.has(id) ? new Set([id]) : next);
   };
 
-  const ctx: Ctx = { ws, layout, menu };
+  const ctx: Ctx = { ws, layout, menu, hidden: hideBlocked ? blocked : NONE };
   const qpos = new Map(layout.queue.map((t, i) => [t.id, i + 1]));
 
   return (
@@ -122,7 +174,14 @@ function SpurBoard({ ws, projectId, menu }: { ws: Workspace; projectId: string; 
         if (!(e.target as HTMLElement).closest('[data-id]')) useStore.getState().mark(null);
       }}
     >
-      <FilterBar layout={layout} filter={filter} toggle={toggle} />
+      <FilterBar
+        layout={layout}
+        filter={filter}
+        toggle={toggle}
+        blocked={blocked.size}
+        hideBlocked={hideBlocked}
+        setHideBlocked={setHideBlocked}
+      />
       <div className="spur">
         <section className="sp-col sp-vorrat" data-drop="open" data-mode="zone">
           <div className="colhead">
@@ -188,7 +247,10 @@ function SpurBoard({ ws, projectId, menu }: { ws: Workspace; projectId: string; 
   );
 }
 
-type Ctx = { ws: Workspace; layout: SpurLayout; menu: Menu };
+/** `hidden`: die ausgeblendeten blockierten Aufgaben (leer, solange sie zu sehen sind). */
+type Ctx = { ws: Workspace; layout: SpurLayout; menu: Menu; hidden: ReadonlySet<string> };
+
+const NONE: ReadonlySet<string> = new Set();
 
 /* ------------------------------------------------------------ Filterleiste (F) */
 
@@ -196,10 +258,16 @@ function FilterBar({
   layout,
   filter,
   toggle,
+  blocked,
+  hideBlocked,
+  setHideBlocked,
 }: {
   layout: SpurLayout;
   filter: Set<string>;
   toggle: (id: string | null) => void;
+  blocked: number;
+  hideBlocked: boolean;
+  setHideBlocked: (next: boolean) => void;
 }) {
   return (
     <div className="sp-bar">
@@ -215,6 +283,17 @@ function FilterBar({
           </button>
         ),
       )}
+      <span className="bar-sep" />
+      <button
+        className={`fchip lockchip ${hideBlocked ? 'on' : ''}`}
+        title={hideBlocked ? 'Blockierte Aufgaben wieder zeigen' : 'Blockierte Aufgaben ausblenden'}
+        aria-pressed={hideBlocked}
+        onClick={() => setHideBlocked(!hideBlocked)}
+      >
+        {LOCK_ICON}
+        {hideBlocked ? 'Blockierte ausgeblendet' : 'Blockierte ausblenden'}
+        <span className="n">{blocked}</span>
+      </button>
       <span className="bar-hint">
         <span>
           <kbd>Ziehen</kbd> Status &amp; Reihenfolge
@@ -307,7 +386,12 @@ function VGroup({ ctx, g, qpos }: { ctx: Ctx; g: SpurGroup; qpos: Map<string, nu
 function VNode({ ctx, t, side, qpos }: { ctx: Ctx; t: Task; side: boolean; qpos: Map<string, number> }) {
   const { ws } = ctx;
   const kind = vorratKind(ws, t, side);
-  if (kind === 'hidden') return null;
+  if (kind === 'hidden' || ctx.hidden.has(t.id)) return null;
+  // Ein Stapel, unter dem nur noch Ausgeblendetes wartet, fällt mit weg.
+  if (kind === 'stack' && ctx.hidden.size) {
+    const waiting = ws.desc(t).filter((l) => ws.kids(l.id).length === 0 && vorratKind(ws, l, side) !== 'hidden');
+    if (waiting.every((l) => ctx.hidden.has(l.id))) return null;
+  }
   if (kind === 'ref') return <VRef ctx={ctx} t={t} qpos={qpos} />;
   if (kind === 'strip') return <Strip ctx={ctx} t={t} />;
   return (
@@ -591,7 +675,9 @@ function openMenu(ctx: Ctx, t: Task, e: React.MouseEvent): void {
 /** Die abgelegte Kopie: von ihr aus fliegt die Karte an ihren neuen Platz (Z4). */
 type Fly = { key: string; ghost: HTMLElement; tilt: number; src: HTMLElement };
 
-const running = (el: Element): boolean => el.getAnimations().some((a) => a.playState === 'running');
+/** Gleitet das Element gerade? Abblenden und Aufblitzen aus dem CSS zählen nicht. */
+const running = (el: Element): boolean =>
+  el.getAnimations().some((a) => a.playState === 'running' && !(a instanceof CSSTransition || a instanceof CSSAnimation));
 
 /**
  * Alles gleitet von seinem alten an den neuen Platz, sobald sich der Stand oder der Filter
@@ -653,17 +739,17 @@ function useFlip(root: RefObject<HTMLElement | null>, deps: unknown[]): MutableR
     }
   });
 
-  // Rollen und Fenstergröße verschieben alles – das ist kein Umzug, der gleiten soll.
+  // Rollen und Fenstergröße verschieben alles – das ist kein Umzug, der gleiten soll. Gerollt
+  // wird auch außerhalb der Spur (der Hauptbereich um sie herum): sonst gälten danach alte
+  // Plätze, und beim nächsten Abhaken glitte jede Karte um die Rollweite nach.
   useEffect(() => {
-    const el = root.current;
-    if (!el) return;
     const again = (): void => {
       rects.current = measure(rects.current);
     };
-    el.addEventListener('scroll', again, true);
+    window.addEventListener('scroll', again, true);
     window.addEventListener('resize', again);
     return () => {
-      el.removeEventListener('scroll', again, true);
+      window.removeEventListener('scroll', again, true);
       window.removeEventListener('resize', again);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

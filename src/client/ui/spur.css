@@ -93,6 +93,22 @@
   background: currentColor;
 }
 
+/* Zwischen den Gruppen und dem Schalter für Blockiertes. */
+.spur-view .bar-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line-strong);
+}
+
+.spur-view .fchip.lockchip svg {
+  color: var(--muted);
+}
+
+.spur-view .fchip.lockchip.on svg {
+  color: currentColor;
+}
+
 .spur-view .bar-hint {
   margin-left: auto;
   display: flex;
