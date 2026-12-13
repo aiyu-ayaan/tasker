@@ -426,7 +426,7 @@ function useTransitions(tree: Tree): Effects {
 }
 
 /** Abstand zwischen zwei Wellen beim Freischalten. */
-const WAVE_MS = 650;
+const WAVE_MS = 325;
 
 /**
  * Was gemeinsam frei wird, springt nicht auf einmal auf, sondern der Hierarchie nach
