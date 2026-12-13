@@ -285,8 +285,8 @@
 .skt-board .tcard.gn.skt-open.skt-fx-unlock,
 .skt-board .tcard.gn.skt-progress.skt-fx-unlock {
   animation:
-    skt-unlock 900ms 450ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
-    skt-breathe 2.8s 1350ms ease-in-out infinite;
+    skt-unlock 900ms calc(var(--skt-d, 0ms) + 450ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
+    skt-breathe 2.8s calc(var(--skt-d, 0ms) + 1350ms) ease-in-out infinite;
 }
 
 @keyframes skt-unlock {
@@ -309,8 +309,8 @@
 /* Wartete eine Eltern-Aufgabe auf ihre Unteraufgaben, wächst sie aus der gedämpften Form heraus. */
 .skt-board .tcard.gn.skt-open.skt-fx-unlock.skt-fx-grown {
   animation:
-    skt-grow 900ms 450ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
-    skt-breathe 2.8s 1350ms ease-in-out infinite;
+    skt-grow 900ms calc(var(--skt-d, 0ms) + 450ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
+    skt-breathe 2.8s calc(var(--skt-d, 0ms) + 1350ms) ease-in-out infinite;
 }
 
 @keyframes skt-grow {
@@ -332,7 +332,7 @@
 
 /* Das Schloss geht auf, es bleibt aber erst bei den Unteraufgaben. */
 .skt-board .tcard.gn.skt-waiting.skt-fx-unlock {
-  animation: skt-unwait 900ms 450ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: skt-unwait 900ms calc(var(--skt-d, 0ms) + 450ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 @keyframes skt-unwait {
@@ -375,7 +375,7 @@
     no-repeat;
   background-size: 250% 100%;
   background-position: 160% 0;
-  animation: skt-shine 800ms 650ms ease-in-out forwards;
+  animation: skt-shine 800ms calc(var(--skt-d, 0ms) + 650ms) ease-in-out forwards;
 }
 
 @keyframes skt-shine {
@@ -385,7 +385,7 @@
 }
 
 .skt-lock-off {
-  animation: skt-lock-off 900ms 450ms cubic-bezier(0.3, 0, 0.6, 1) both;
+  animation: skt-lock-off 900ms calc(var(--skt-d, 0ms) + 450ms) cubic-bezier(0.3, 0, 0.6, 1) both;
 }
 
 @keyframes skt-lock-off {
@@ -418,7 +418,7 @@
   background: var(--accent);
   box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 70%, transparent);
   pointer-events: none;
-  animation: skt-toast 1700ms 500ms ease-out both;
+  animation: skt-toast 1700ms calc(var(--skt-d, 0ms) + 500ms) ease-out both;
 }
 
 @keyframes skt-toast {
@@ -508,8 +508,8 @@
   stroke-dashoffset: 1;
   filter: drop-shadow(0 0 5px var(--accent));
   animation:
-    skt-charge 550ms ease-in forwards,
-    skt-charge-out 700ms 750ms ease-out forwards;
+    skt-charge 550ms calc(var(--skt-d, 0ms) + 0ms) ease-in forwards,
+    skt-charge-out 700ms calc(var(--skt-d, 0ms) + 750ms) ease-out forwards;
 }
 
 /* Von der Unteraufgabe hinauf zur Eltern-Aufgabe. */
