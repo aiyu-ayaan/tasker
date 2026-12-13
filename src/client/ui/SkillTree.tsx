@@ -31,6 +31,7 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { Pos } from '@shared/graphLayout.js';
 import { type Milestone } from '@shared/model.js';
 import { ownStatus } from '@shared/parentStatus.js';
@@ -58,13 +59,13 @@ import './skilltree.css';
 
 /** Eine laufende Animation: erledigt (Abzeichen, Ring) oder freigeschaltet (Schloss springt auf). */
 /** `grown`: frei, weil die letzte Unteraufgabe fertig ist – nicht, weil ein Schloss aufging. */
-type Fx = { kind: 'done' | 'unlock' | 'start'; at: number; grown?: true };
+type Fx = { kind: 'done' | 'unlock' | 'start'; at: number; grown?: true; delay?: number };
 type SkillNode = Node<
   { item: SkillItem; state: SkillState; outside: boolean; marked: boolean; fx: Fx | null },
   'skill'
 >;
 type SkillEdge = Edge<
-  { route?: Pos[]; implied?: true; flow: LinkState; charging: number; chargeRev: boolean },
+  { route?: Pos[]; implied?: true; flow: LinkState; charging: number; chargeRev: boolean; chargeDelay: number },
   'skill'
 >;
 
@@ -220,6 +221,7 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
             flow: state,
             charging: fx.edges.get(id)?.at ?? 0,
             chargeRev: !!fx.edges.get(id)?.rev,
+            chargeDelay: fx.edges.get(id)?.delay ?? 0,
           },
         };
       }),
@@ -352,7 +354,7 @@ function Bar({ tree }: { tree: Tree }) {
 /* ------------------------------------------------------------ Animationen */
 
 /** Eine Ladung, die einmal die Verbindung entlangläuft – `rev` von der Unteraufgabe hinauf. */
-type Charge = { at: number; rev: boolean };
+type Charge = { at: number; rev: boolean; delay: number };
 type Effects = { nodes: Map<string, Fx>; edges: Map<string, Charge> };
 
 /**
@@ -388,18 +390,24 @@ function useTransitions(tree: Tree): Effects {
     }
     if (!done.size && !unlocked.size && !started.size) return;
     const at = Date.now();
+    const wave = waves(unlocked, tree.links);
+    const delayOf = (id: string) => (wave.get(id) ?? 0) * WAVE_MS;
     const charges: [string, Charge][] = [];
     for (const l of tree.links) {
       const key = edgeKey(l.source, l.target);
-      if (!l.implied && done.has(l.source)) charges.push([key, { at, rev: false }]);
-      else if (l.implied && unlocked.has(l.target)) charges.push([key, { at, rev: false }]);
-      else if (l.implied && grown.has(l.source) && done.has(l.target)) charges.push([key, { at, rev: true }]);
+      const d = delayOf(l.target);
+      if (!l.implied && done.has(l.source)) charges.push([key, { at, rev: false, delay: d }]);
+      else if (unlocked.has(l.target) && (l.implied || unlocked.has(l.source)))
+        charges.push([key, { at, rev: false, delay: d }]);
+      else if (l.implied && grown.has(l.source) && done.has(l.target)) charges.push([key, { at, rev: true, delay: 0 }]);
     }
+    const last = Math.max(0, ...wave.values()) * WAVE_MS;
     setFx((f) => {
       const nodes = new Map(f.nodes);
       const edges = new Map(f.edges);
       for (const id of done) nodes.set(id, { kind: 'done', at });
-      for (const id of unlocked) nodes.set(id, { kind: 'unlock', at, ...(grown.has(id) ? { grown: true as const } : {}) });
+      for (const id of unlocked)
+        nodes.set(id, { kind: 'unlock', at, delay: delayOf(id), ...(grown.has(id) ? { grown: true as const } : {}) });
       for (const id of started) nodes.set(id, { kind: 'start', at });
       for (const [id, c] of charges) edges.set(id, c);
       return { nodes, edges };
@@ -410,11 +418,39 @@ function useTransitions(tree: Tree): Effects {
           nodes: new Map([...f.nodes].filter(([, v]) => v.at !== at)),
           edges: new Map([...f.edges].filter(([, v]) => v.at !== at)),
         }));
-      }, FX_MS),
+      }, FX_MS + last),
     );
   }, [tree]);
 
   return fx;
+}
+
+/** Abstand zwischen zwei Wellen beim Freischalten. */
+const WAVE_MS = 650;
+
+/**
+ * Was gemeinsam frei wird, springt nicht auf einmal auf, sondern der Hierarchie nach
+ * (Wunsch des Nutzers): erst, was direkt am Erledigten hängt, dann dessen Unteraufgaben,
+ * dann deren Unteraufgaben. Die Welle einer Karte ist eins mehr als die späteste unter
+ * den mit freigeschalteten Karten, von denen eine Linie zu ihr führt.
+ */
+function waves(unlocked: Set<string>, links: Tree['links']): Map<string, number> {
+  const from = new Map<string, string[]>();
+  for (const l of links) {
+    if (unlocked.has(l.source) && unlocked.has(l.target)) from.set(l.target, [...(from.get(l.target) ?? []), l.source]);
+  }
+  const wave = new Map<string, number>();
+  const visit = (id: string, seen: Set<string>): number => {
+    const known = wave.get(id);
+    if (known !== undefined) return known;
+    if (seen.has(id)) return 0;
+    seen.add(id);
+    const w = Math.max(-1, ...(from.get(id) ?? []).map((s) => visit(s, seen))) + 1;
+    wave.set(id, w);
+    return w;
+  };
+  for (const id of unlocked) visit(id, new Set());
+  return wave;
 }
 
 /* ------------------------------------------------------------ Tastatur */
@@ -500,6 +536,7 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
       ]
         .filter(Boolean)
         .join(' ')}
+      style={fx?.delay ? ({ '--skt-d': `${fx.delay}ms` } as CSSProperties) : undefined}
       title={outside ? 'Gehört nicht zu den aktiven Milestones – hier wartet aber etwas darauf' : undefined}
     >
       <Handle type="target" position={Position.Left} id="in" isConnectable={false} />
@@ -613,6 +650,7 @@ function SkillEdgeView(p: EdgeProps<SkillEdge>) {
           d={path}
           fill="none"
           pathLength={1}
+          style={p.data?.chargeDelay ? ({ '--skt-d': `${p.data.chargeDelay}ms` } as CSSProperties) : undefined}
         />
       )}
       <circle className="skt-edge-end" cx={target.x} cy={target.y} r={implied ? 2.5 : 3.5} />
