@@ -197,23 +197,19 @@ export async function putImage(ctx: DbCtx, input: NewImage): Promise<ImageMeta> 
 }
 
 /**
- * Die Bytes zum Ausliefern – `klein` ist die Vorschau. Noch nicht umgezogene
- * Bilder kommen aus der Datenbank, noch nicht umkopierte vom Original.
+ * Die Bytes zum Ausliefern – `klein` ist die Vorschau. Noch nicht umkopierte
+ * Kopien kommen vom Original.
  */
 export async function imageBytes(
   ctx: DbCtx,
   id: string,
   size: 'gross' | 'klein',
 ): Promise<{ bytes: Buffer; mime: string } | null> {
-  const row = ctx.sqlite
-    .prepare(
-      `SELECT project_id, mime, copy_from, ${size === 'klein' ? 'thumb' : 'bytes'} AS b FROM image WHERE id = ?`,
-    )
-    .get(id) as { project_id: string | null; mime: string; copy_from: string | null; b: Buffer | null } | undefined;
-  if (!row) return null;
+  const row = ctx.sqlite.prepare('SELECT project_id, mime, copy_from FROM image WHERE id = ?').get(id) as
+    | { project_id: string | null; mime: string; copy_from: string | null }
+    | undefined;
+  if (!row?.project_id) return null;
   const mime = size === 'klein' ? 'image/webp' : row.mime;
-  if (row.b) return { bytes: row.b, mime };
-  if (!row.project_id) return null;
   const key = row.copy_from ?? storageKey(row.project_id, id);
   const bytes = await imageStore(ctx).get(size === 'klein' ? smallKey(key) : bigKey(key, row.mime));
   return bytes ? { bytes, mime } : null;
@@ -237,8 +233,6 @@ export const getImage = (ctx: DbCtx, id: string): ImageMeta | null => {
 
 type FullRow = Row & {
   hash: string;
-  bytes: Buffer | null;
-  thumb: Buffer | null;
   copy_from: string | null;
 };
 
@@ -258,7 +252,7 @@ export function copyImageInto(
   folderId: string | null = null,
 ): string | null {
   const src = ctx.sqlite.prepare('SELECT * FROM image WHERE id = ?').get(id) as FullRow | undefined;
-  if (!src) return null;
+  if (!src?.project_id) return null;
   if (src.project_id === projectId) return src.id;
 
   const found = findInProject(ctx, projectId, src.hash);
@@ -268,13 +262,12 @@ export function copyImageInto(
   }
 
   const copyId = imageId(projectId, src.hash);
-  // Liegen die Bytes noch in der Datenbank, gehen sie gleich mit; sonst zeigt die
-  // Kopie auf dieselbe Datei wie ihr Original – auch wenn das selbst eine Kopie ist.
-  const pending = src.bytes ? null : (src.copy_from ?? (src.project_id ? storageKey(src.project_id, src.id) : null));
+  // Die Kopie zeigt auf dieselbe Datei wie ihr Original – auch wenn das selbst eine Kopie ist.
+  const pending = src.copy_from ?? storageKey(src.project_id, src.id);
   ctx.sqlite
     .prepare(
-      `INSERT INTO image (id, project_id, hash, folder_id, name, mime, width, height, size, bytes, thumb, copy_from)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO image (id, project_id, hash, folder_id, name, mime, width, height, size, copy_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       copyId,
@@ -286,8 +279,6 @@ export function copyImageInto(
       src.width,
       src.height,
       src.size,
-      src.bytes,
-      src.thumb,
       pending,
     );
   ctx.sqlite.prepare('DELETE FROM image_gone WHERE key = ?').run(storageKey(projectId, copyId));
@@ -896,8 +887,6 @@ export function purgeImagesFor<E extends { kind: string; payload: string }>(
 /* -------------------------------------------------------------- Abgleich */
 
 export type SyncResult = {
-  /** Aus der Datenbank in die Ablage umgezogen. */
-  uploaded: number;
   /** Kopien, deren Bytes jetzt im eigenen Projektordner liegen. */
   copied: number;
   /** Dateien, die in der Ablage gelöscht wurden. */
@@ -913,10 +902,8 @@ export type SyncResult = {
  *
  * 1. Bilder ohne Projekt fallen weg – die gibt es nicht mehr. Ebenso Bilder,
  *    deren Projekt weder da ist noch im Papierkorb liegt.
- * 2. Bytes, die noch in der Datenbank stehen, ziehen in die Ablage; erst danach
- *    werden die Spalten geleert.
- * 3. Kopien bekommen ihre eigene Datei.
- * 4. Was endgültig gelöscht wurde, verschwindet aus der Ablage.
+ * 2. Kopien bekommen ihre eigene Datei.
+ * 3. Was endgültig gelöscht wurde, verschwindet aus der Ablage.
  *
  * Läuft nie doppelt: ein zweiter Aufruf bekommt den laufenden Durchgang.
  */
@@ -944,7 +931,7 @@ export function kickSync(ctx: DbCtx, ms = 300): void {
 
 async function runSync(ctx: DbCtx, lane: Lane): Promise<SyncResult> {
   const store = imageStore(ctx);
-  const out: SyncResult = { uploaded: 0, copied: 0, deleted: 0, orphans: 0, errors: 0 };
+  const out: SyncResult = { copied: 0, deleted: 0, orphans: 0, errors: 0 };
 
   // 1. Ohne Projekt
   out.orphans = ctx.sqlite.transaction(() => {
@@ -965,35 +952,7 @@ async function runSync(ctx: DbCtx, lane: Lane): Promise<SyncResult> {
     return orphans.length;
   })() as number;
 
-  // 2. Aus der Datenbank in die Ablage
-  const legacy = ctx.sqlite
-    .prepare('SELECT id, project_id, mime FROM image WHERE bytes IS NOT NULL AND project_id IS NOT NULL')
-    .all() as { id: string; project_id: string; mime: string }[];
-  for (const r of legacy) {
-    const key = storageKey(r.project_id, r.id);
-    try {
-      const blobs = ctx.sqlite.prepare('SELECT bytes, thumb FROM image WHERE id = ?').get(r.id) as
-        | { bytes: Buffer | null; thumb: Buffer | null }
-        | undefined;
-      if (!blobs?.bytes) continue;
-      await store.put(bigKey(key, r.mime), blobs.bytes, r.mime);
-      if (blobs.thumb) await store.put(smallKey(key), blobs.thumb, 'image/webp');
-      // Erst wenn beides drüben ist – und nur, wenn die Zeile noch dieselbe ist.
-      const done = ctx.sqlite
-        .prepare('UPDATE image SET bytes = NULL, thumb = NULL WHERE id = ? AND project_id = ?')
-        .run(r.id, r.project_id).changes;
-      if (done) out.uploaded++;
-      else {
-        await store.delete(bigKey(key, r.mime));
-        await store.delete(smallKey(key));
-      }
-    } catch (e) {
-      out.errors++;
-      console.error(`Bild ${r.id} konnte nicht in die Ablage:`, e);
-    }
-  }
-
-  // 3. Kopien
+  // 2. Kopien
   const pending = ctx.sqlite
     .prepare('SELECT id, project_id, mime, copy_from FROM image WHERE copy_from IS NOT NULL AND project_id IS NOT NULL')
     .all() as { id: string; project_id: string; mime: string; copy_from: string }[];
@@ -1014,7 +973,7 @@ async function runSync(ctx: DbCtx, lane: Lane): Promise<SyncResult> {
     }
   }
 
-  // 4. Aufräumen
+  // 3. Aufräumen
   const gone = ctx.sqlite.prepare('SELECT key, mime, image_id FROM image_gone').all() as {
     key: string;
     mime: string;

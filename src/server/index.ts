@@ -7,7 +7,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { DATABASE_PATH, HOST, PORT, PRODUCTION, warnIfNotPersistent } from './env.js';
-import { appDb, recordBoot } from './db.js';
+import { appDb, getMeta, recordBoot, setMeta } from './db.js';
 import { dataRoutes } from './routes.js';
 import { packStoredDrawings } from './drawings.js';
 import { ensureSidequestGroups, repairStamps } from './sidequests.js';
@@ -33,7 +33,34 @@ import {
 } from './auth.js';
 
 warnIfNotPersistent();
+{
+  /**
+   * Die Migration 0027 wirft die Bildspalten der Datenbank weg. Stehen darin
+   * noch Bytes, die nie in die Ablage umgezogen sind, wären sie verloren –
+   * dann lieber gar nicht starten.
+   */
+  const hasBlobs = (appDb.sqlite.prepare("SELECT name FROM pragma_table_info('image')").all() as { name: string }[])
+    .some((c) => c.name === 'bytes');
+  const stranded = hasBlobs
+    ? (appDb.sqlite.prepare('SELECT COUNT(*) AS n FROM image WHERE bytes IS NOT NULL').get() as { n: number }).n
+    : 0;
+  if (stranded) {
+    console.error(
+      `ABBRUCH: ${stranded} Bilder liegen noch in der Datenbank und nicht in der Ablage. ` +
+        'Erst mit dem Stand vor dem Entfernen der Bildspalten starten, damit sie umziehen.',
+    );
+    process.exit(1);
+  }
+}
 runMigrations();
+// Nach dem Entfernen der Bildspalten einmal aufräumen – erst dann wird die Datei kleiner.
+if (!getMeta('bildspaltenVacuum')) {
+  appDb.sqlite.exec('VACUUM');
+  // Im WAL-Betrieb landet das Ergebnis erst mit dem Checkpoint in der Datei selbst.
+  appDb.sqlite.pragma('wal_checkpoint(TRUNCATE)');
+  setMeta('bildspaltenVacuum', new Date().toISOString());
+  console.log('Datenbank nach dem Umzug der Bilder verkleinert.');
+}
 await bootstrapAccount();
 purgeExpiredSessions();
 {
@@ -63,16 +90,15 @@ if (PRODUCTION && store.kind !== 'bucket') {
   );
 }
 /**
- * Der Abgleich mit der Ablage läuft im Hintergrund: beim ersten Start nach dem
- * Umzug zieht er alle Bilder aus der Datenbank hinüber, danach räumt er nur
- * noch hinterher. Bis dahin liefert der Server noch aus der Datenbank.
+ * Der Abgleich mit der Ablage läuft im Hintergrund: er holt nach, was ein
+ * früherer Durchgang liegen ließ, und räumt verwaiste Dateien weg.
  */
 void (async () => {
   try {
     const r = await syncImages(appDb);
-    if (r.uploaded || r.copied || r.deleted || r.orphans || r.errors) {
+    if (r.copied || r.deleted || r.orphans || r.errors) {
       console.log(
-        `Bild-Ablage (${store.kind}): ${r.uploaded} umgezogen, ${r.copied} kopiert, ` +
+        `Bild-Ablage (${store.kind}): ${r.copied} kopiert, ` +
           `${r.deleted} gelöscht, ${r.orphans} ohne Projekt entfernt, ${r.errors} Fehler.`,
       );
     }

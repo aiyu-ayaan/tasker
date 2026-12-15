@@ -85,15 +85,20 @@ const text = async (id: string, size: 'gross' | 'klein' = 'gross') =>
 const stored = async (projectId: string, id: string): Promise<boolean> =>
   !!(await store.get(bigKey(storageKey(projectId, id), 'image/webp')));
 
-/** Ein Bild wie vor dem Umzug: Bytes in der Datenbank, ID = Inhalts-Hash. */
-const legacy = (bytes: string, projectId: string | null): string => {
+/** Ein Bild von vor der Trennung der Projekte: ID = reiner Inhalts-Hash. */
+const legacy = async (bytes: string, projectId: string | null): Promise<string> => {
   const id = hashOf(Buffer.from(bytes));
   ctx.sqlite
     .prepare(
-      `INSERT INTO image (id, project_id, hash, name, mime, width, height, size, bytes, thumb)
-       VALUES (?, ?, ?, 'Alt', 'image/webp', 1, 1, ?, ?, ?)`,
+      `INSERT INTO image (id, project_id, hash, name, mime, width, height, size)
+       VALUES (?, ?, ?, 'Alt', 'image/webp', 1, 1, ?)`,
     )
-    .run(id, projectId, id, bytes.length, Buffer.from(bytes), Buffer.from('klein-' + bytes));
+    .run(id, projectId, id, bytes.length);
+  if (projectId) {
+    const key = storageKey(projectId, id);
+    await store.put(bigKey(key, 'image/webp'), Buffer.from(bytes), 'image/webp');
+    await store.put(smallKey(key), Buffer.from('klein-' + bytes), 'image/webp');
+  }
   return id;
 };
 
@@ -104,14 +109,9 @@ describe('Bilder ablegen', () => {
     assert.equal(m.size, Buffer.from('inhalt').length);
     assert.equal(await text(m.id), 'inhalt');
     assert.equal(await text(m.id, 'klein'), 'klein-inhalt');
-    // Im Ordner des Projekts – und nicht in der Datenbank.
+    // Im Ordner des Projekts.
     assert.ok(existsSync(join(root, 'projekte', P, 'bilder', `${m.id}.webp`)));
     assert.ok(existsSync(join(root, 'projekte', P, 'bilder', `${m.id}-klein.webp`)));
-    const row = ctx.sqlite.prepare('SELECT bytes, thumb FROM image WHERE id = ?').get(m.id) as {
-      bytes: Buffer | null;
-      thumb: Buffer | null;
-    };
-    assert.deepEqual(row, { bytes: null, thumb: null });
   });
 
   it('derselbe Inhalt landet je Projekt nur einmal', async () => {
@@ -483,28 +483,15 @@ describe('Projekte bleiben getrennt', () => {
   });
 });
 
-describe('Umzug aus der Datenbank', () => {
-  it('zieht Bytes in die Ablage und leert die Spalten', async () => {
-    const id = legacy('aus der db', P);
-    assert.equal(await text(id), 'aus der db');
-
-    const r = await syncImages(ctx);
-    assert.equal(r.uploaded, 1);
-    assert.ok(await stored(P, id));
-    const row = ctx.sqlite.prepare('SELECT bytes FROM image WHERE id = ?').get(id) as { bytes: Buffer | null };
-    assert.equal(row.bytes, null);
-    assert.equal(await text(id), 'aus der db');
-    assert.equal(await text(id, 'klein'), 'klein-aus der db');
-  });
-
+describe('Bilder von vor der Trennung', () => {
   it('ein altes Bild wird beim erneuten Einfügen wiedererkannt', async () => {
-    const id = legacy('schon da', P);
+    const id = await legacy('schon da', P);
     const m = await put('schon da');
     assert.equal(m.id, id);
   });
 
   it('Bilder ohne Projekt fallen weg', async () => {
-    const id = legacy('niemandes', null);
+    const id = await legacy('niemandes', null);
     const r = await syncImages(ctx);
     assert.equal(r.orphans, 1);
     assert.equal(getImage(ctx, id), null);
@@ -512,7 +499,7 @@ describe('Umzug aus der Datenbank', () => {
 
   it('fremd verwendete alte Bilder bekommen beim Start ihre Kopie', async () => {
     const q = mkProject('Anderes');
-    const id = legacy('geteilt', P);
+    const id = await legacy('geteilt', P);
     const t = mkTask({ projectId: q.id, title: 'Fremd' });
     // Wie vor der Trennung: der Text zeigt ins andere Projekt.
     ctx.sqlite.prepare('UPDATE task SET desc = ? WHERE id = ?').run(`![A](/api/bilder/${id})`, t.id);
@@ -521,10 +508,10 @@ describe('Umzug aus der Datenbank', () => {
     const kopie = imageRefs(readDesc('task', t.id))[0] as string;
     assert.equal(getImage(ctx, kopie)?.projectId, q.id);
 
-    // Die Kopie trägt die Bytes noch in der Datenbank und zieht mit um.
     const r = await syncImages(ctx);
-    assert.equal(r.uploaded, 2);
+    assert.equal(r.copied, 1);
     assert.ok(await stored(q.id, kopie));
+    assert.equal(await text(kopie, 'klein'), 'klein-geteilt');
   });
 });
 

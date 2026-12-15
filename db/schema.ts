@@ -435,14 +435,7 @@ export const images = sqliteTable(
     height: integer('height').notNull(),
     /** Größe von `bytes`, damit die Galerie nicht die Bilder selbst laden muss. */
     size: integer('size').notNull(),
-    /**
-     * Die Bytes liegen in der Bild-Ablage (Bucket), nicht hier. Gefüllt sind
-     * die beiden Spalten nur noch bei Bildern, die noch nicht dorthin umgezogen
-     * sind – der Abgleich (`syncImages`) leert sie.
-     */
-    bytes: blob('bytes'),
-    /** Vorschau, lange Seite 400 – das ist, was die Galerie zeigt. */
-    thumb: blob('thumb'),
+    // Die Bytes – Bild und Vorschau (lange Seite 400) – liegen in der Bild-Ablage, siehe imageStore.ts.
     /**
      * Eine Kopie aus einem anderen Projekt, deren Bytes noch nicht umkopiert
      * sind: der Ablage-Schlüssel des Originals (ohne Endung). Bis der Abgleich
