@@ -111,7 +111,7 @@ function Editable({
       className={className}
       contentEditable
       suppressContentEditableWarning
-      spellCheck
+      spellCheck={false}
       data-ph={placeholder}
       data-field={field}
       onKeyDown={(e) => {
@@ -367,7 +367,7 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
     : 'Designbuch · noch leer';
 
   return (
-    <div className={`book${reading ? ' reading' : ''}${panel ? ` show-${panel}` : ''}`}>
+    <div className={`book${reading ? ' reading' : ''}${panel ? ` show-${panel}` : ''}`} spellCheck={false}>
       <Toc
         book={book}
         cur={cur}
