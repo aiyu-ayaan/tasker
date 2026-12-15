@@ -359,7 +359,8 @@ export const api = {
     ),
 
   sortIntoFolder: (ids: string[], folderId: string | null) =>
-    post<{ moved: number }>('/api/bildordner/einsortieren', { ids, folderId }),
+    // In den Ordner eines anderen Projekts wird kopiert, nicht verschoben.
+    post<{ moved: number; copied: number }>('/api/bildordner/einsortieren', { ids, folderId }),
 
   settings: () => request<Settings>('/api/settings'),
 

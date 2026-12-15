@@ -44,10 +44,12 @@ import {
   getFolder,
   getImage,
   imageBytes,
+  kickSync,
   listFolders,
   listImages,
   moveFolder,
   moveImages,
+  NoProject,
   putImage,
   renameFolder,
   trashImage,
@@ -305,9 +307,9 @@ export function dataRoutes(
    * unter zwei Adressen und eine Adresse nie auf zwei Bildern – deshalb darf
    * der Browser es für immer behalten.
    */
-  app.get('/bilder/:id', (c) => {
+  app.get('/bilder/:id', async (c) => {
     const small = c.req.query('v') === 'klein';
-    const found = imageBytes(ctx, c.req.param('id'), small ? 'klein' : 'gross');
+    const found = await imageBytes(ctx, c.req.param('id'), small ? 'klein' : 'gross');
     if (!found) return c.json({ error: 'Nicht gefunden.' }, 404);
     return c.body(found.bytes as unknown as ArrayBuffer, 200, {
       'Content-Type': found.mime,
@@ -342,19 +344,30 @@ export function dataRoutes(
       return c.json({ error: 'Maße fehlen.' }, 400);
     }
 
-    const meta = putImage(ctx, {
-      projectId: typeof body['projekt'] === 'string' && body['projekt'] ? body['projekt'] : null,
-      // Die Galerie schickt mit, in welchem Ordner sie gerade steht.
-      folderId: typeof body['ordner'] === 'string' && body['ordner'] ? body['ordner'] : null,
-      name: typeof body['name'] === 'string' && body['name'] ? body['name'].slice(0, 200) : 'Bild',
-      mime: bild.type,
-      width: Math.round(width),
-      height: Math.round(height),
-      bytes: Buffer.from(await bild.arrayBuffer()),
-      thumb: Buffer.from(await vorschau.arrayBuffer()),
-    });
-    publish(c, bus, { type: 'reload', reason: 'Bild hinzugefügt' });
-    return c.json(meta, 201);
+    // Ein Bild gehört immer zu einem Projekt, und zwar zu einem, das es gibt.
+    const projectId = typeof body['projekt'] === 'string' ? body['projekt'] : '';
+    if (!projectId || !ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?').get(projectId)) {
+      return c.json({ error: new NoProject().message }, 400);
+    }
+
+    try {
+      const meta = await putImage(ctx, {
+        projectId,
+        // Die Galerie schickt mit, in welchem Ordner sie gerade steht.
+        folderId: typeof body['ordner'] === 'string' && body['ordner'] ? body['ordner'] : null,
+        name: typeof body['name'] === 'string' && body['name'] ? body['name'].slice(0, 200) : 'Bild',
+        mime: bild.type,
+        width: Math.round(width),
+        height: Math.round(height),
+        bytes: Buffer.from(await bild.arrayBuffer()),
+        thumb: Buffer.from(await vorschau.arrayBuffer()),
+      });
+      publish(c, bus, { type: 'reload', reason: 'Bild hinzugefügt' });
+      return c.json(meta, 201);
+    } catch (e) {
+      console.error('Bild konnte nicht gespeichert werden:', e);
+      return c.json({ error: 'Das Bild konnte nicht gespeichert werden.' }, 502);
+    }
   });
 
   /**
@@ -426,7 +439,7 @@ export function dataRoutes(
   app.post('/bildordner/einsortieren', async (c) => {
     const body = folderSort.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
-    return run(c, bus, () => ({ moved: moveImages(ctx, body.data.ids, body.data.folderId) }));
+    return run(c, bus, () => moveImages(ctx, body.data.ids, body.data.folderId));
   });
 
   /* ---------------------------------------------------------- Schreiben */
@@ -819,6 +832,8 @@ function runWith(
     const result = fn();
     // Wie `logScopes` nach jedem `mut` im Prototyp: der Burnup kennt jede Änderung.
     logScopes(ctx);
+    // Jede Änderung kann Bilder kopiert oder endgültig gelöscht haben – die Ablage zieht nach.
+    kickSync(ctx);
     if (o.event) publish(c, bus, o.event(result));
     return c.json(result as object, o.status ?? 200);
   } catch (e) {

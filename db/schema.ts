@@ -418,9 +418,15 @@ export const imageFolders = sqliteTable(
 export const images = sqliteTable(
   'image',
   {
-    /** Inhalts-Hash, gekürzt. */
+    /**
+     * Aus Projekt und Inhalts-Hash gebildet (siehe `imageId`): dasselbe Bild in
+     * zwei Projekten sind zwei Bilder. Ältere Bilder tragen noch den reinen
+     * Inhalts-Hash als ID – deshalb steht der Hash zusätzlich in `hash`.
+     */
     id: text('id').primaryKey(),
     projectId: text('project_id'),
+    /** Inhalts-Hash, gekürzt – damit erkennt ein Projekt ein Bild wieder, das es schon hat. */
+    hash: text('hash').notNull(),
     /** Der Ordner der Galerie; `null` heißt: ganz oben. */
     folderId: text('folder_id'),
     name: text('name').notNull(),
@@ -429,9 +435,20 @@ export const images = sqliteTable(
     height: integer('height').notNull(),
     /** Größe von `bytes`, damit die Galerie nicht die Bilder selbst laden muss. */
     size: integer('size').notNull(),
-    bytes: blob('bytes').notNull(),
+    /**
+     * Die Bytes liegen in der Bild-Ablage (Bucket), nicht hier. Gefüllt sind
+     * die beiden Spalten nur noch bei Bildern, die noch nicht dorthin umgezogen
+     * sind – der Abgleich (`syncImages`) leert sie.
+     */
+    bytes: blob('bytes'),
     /** Vorschau, lange Seite 400 – das ist, was die Galerie zeigt. */
-    thumb: blob('thumb').notNull(),
+    thumb: blob('thumb'),
+    /**
+     * Eine Kopie aus einem anderen Projekt, deren Bytes noch nicht umkopiert
+     * sind: der Ablage-Schlüssel des Originals (ohne Endung). Bis der Abgleich
+     * kopiert hat, wird von dort ausgeliefert.
+     */
+    copyFrom: text('copy_from'),
     /** Im Papierkorb: die Bytes bleiben liegen, bis er geleert wird. */
     deletedAt: text('deleted_at'),
     ...tracked,
@@ -440,8 +457,23 @@ export const images = sqliteTable(
     index('image_project_idx').on(t.projectId),
     index('image_deleted_idx').on(t.deletedAt),
     index('image_folder_idx').on(t.folderId),
+    uniqueIndex('image_project_hash_idx').on(t.projectId, t.hash),
   ],
 );
+
+/**
+ * Was in der Bild-Ablage noch gelöscht werden muss. Das endgültige Löschen
+ * passiert in einer Datenbank-Transaktion, die den Bucket nicht einschließen
+ * kann – deshalb merkt es sich hier den Schlüssel, und der Abgleich räumt ihn
+ * danach weg. So geht nichts verloren, wenn der Server dazwischen stirbt.
+ */
+export const imageGone = sqliteTable('image_gone', {
+  /** Ablage-Schlüssel ohne Endung, wie `copy_from`. */
+  key: text('key').primaryKey(),
+  /** Die Endung des großen Bildes hängt am MIME-Typ. */
+  mime: text('mime').notNull(),
+  imageId: text('image_id').notNull(),
+});
 
 /**
  * Burnup-Protokoll eines Milestones (im Prototyp `m.log`): ein Eintrag je
