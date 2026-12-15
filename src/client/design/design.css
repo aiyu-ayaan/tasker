@@ -279,6 +279,32 @@
   margin: 0 auto;
   padding: 28px 40px 50vh;
 }
+/* Hintergrundbilder: das des Projekts hinter dem Kopf, eigene hinter Abschnitten –
+   gedämpft und unten ausgeblendet wie hinter dem Inspektor. */
+.book .doc-head,
+.book .dsec:has(> .bg-cover) {
+  position: relative;
+  isolation: isolate;
+}
+.book .bg-cover {
+  position: absolute;
+  top: 0;
+  left: -40px;
+  right: -40px;
+  z-index: -1;
+  pointer-events: none;
+}
+.book .doc-head > .bg-cover {
+  top: -28px; /* bis an den oberen Rand, über das Polster des Dokuments */
+}
+.book .bg-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  opacity: 0.08;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
 .book .doc-title {
   font: 700 32px/1.1 var(--display);
   margin: 0 0 4px;
