@@ -205,6 +205,51 @@ const backspaceAfterBlock: Command = (state, dispatch) => {
   return true;
 };
 
+/**
+ * Alt+Pfeil: den Block unter der Schreibmarke (oder alle markierten) mit dem
+ * Nachbarn tauschen. In einer Liste wandern die Listenpunkte, sonst die Blöcke
+ * des Abschnitts – Fragen, Absätze, Entscheidungen, Einbettungen.
+ */
+export function moveBlock(dir: -1 | 1): Command {
+  return (state, dispatch) => {
+    const sel = state.selection;
+    const { $from, $to } = sel;
+    let depth = 1;
+    const dl = inType($from, N.list_item);
+    if (dl >= 0 && $to.depth >= dl - 1 && $to.node(dl - 1) === $from.node(dl - 1)) depth = dl;
+    const pd = depth - 1;
+    const parent = $from.node(pd);
+    const first = $from.index(pd);
+    // Steht das Ende zwischen zwei Blöcken (ausgewählter Block), zählt der davor.
+    const last = $to.depth === pd && $to.pos > $from.pos ? $to.index(pd) - 1 : $to.index(pd);
+    if (last < first) return false;
+    const target = dir < 0 ? first - 1 : last + 1;
+    if (target < 0 || target >= parent.childCount) return false;
+    if (!dispatch) return true;
+    let rangeStart = $from.start(pd);
+    for (let i = 0; i < first; i++) rangeStart += parent.child(i).nodeSize;
+    let rangeEnd = rangeStart;
+    for (let i = first; i <= last; i++) rangeEnd += parent.child(i).nodeSize;
+    const other = parent.child(target);
+    const tr = state.tr;
+    let shift: number;
+    if (dir < 0) {
+      tr.delete(rangeStart - other.nodeSize, rangeStart);
+      tr.insert(rangeEnd - other.nodeSize, other);
+      shift = -other.nodeSize;
+    } else {
+      tr.delete(rangeEnd, rangeEnd + other.nodeSize);
+      tr.insert(rangeStart, other);
+      shift = other.nodeSize;
+    }
+    if (sel instanceof NodeSelection) tr.setSelection(NodeSelection.create(tr.doc, sel.from + shift));
+    else if (sel instanceof GapCursor) tr.setSelection(new GapCursor(tr.doc.resolve(sel.from + shift)));
+    else tr.setSelection(TextSelection.create(tr.doc, sel.anchor + shift, sel.head + shift));
+    dispatch(tr.scrollIntoView());
+    return true;
+  };
+}
+
 /** Backspace am Anfang einer Frage macht sie wieder zur Zeile. */
 const backspaceQuestion: Command = (state, dispatch) => {
   const { $from, empty } = state.selection;
@@ -236,6 +281,8 @@ export function designKeymap(env: EditorEnv): Plugin[] {
       Tab: (state, dispatch) => sinkListItem(N.list_item)(state, dispatch) || inType(state.selection.$from, N.list_item) >= 0,
       'Shift-Tab': (state, dispatch) => liftListItem(N.list_item)(state, dispatch) || inType(state.selection.$from, N.list_item) >= 0,
       Backspace: chainCommands(backspaceQuestion, backspaceAfterBlock),
+      'Alt-ArrowUp': moveBlock(-1),
+      'Alt-ArrowDown': moveBlock(1),
     }),
     keymap(baseKeymap),
   ];

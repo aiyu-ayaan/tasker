@@ -321,7 +321,7 @@ export function SectionEditor({
     const state = EditorState.create({ doc, plugins: designPlugins(env) });
     const v = new EditorView(host.current, {
       state,
-      attributes: { class: 'pm body-text', spellcheck: 'true', 'aria-label': `Text von §${section.num} ${task.title}` },
+      attributes: { class: 'pm body-text', spellcheck: 'false', 'aria-label': `Text von §${section.num} ${task.title}` },
       nodeViews: {
         question: (node, view, getPos) => new QuestionView(node, view, getPos),
         decision: (node) => new DecisionView(node),
