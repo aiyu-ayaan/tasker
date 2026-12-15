@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
 import { checklist } from '@shared/checklist.js';
-import { effectiveCategory, effectiveTags } from '@shared/inherit.js';
+import { effectiveTags } from '@shared/inherit.js';
 import { isDone, type Status, type Task } from '@shared/model.js';
 import { implicitStatus, implicitWhy, ownUnclear } from '@shared/parentStatus.js';
 import { doneCount, progressPct, total } from '@shared/progress.js';
 import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf } from '../api.js';
 import { collapsedOf, useStore } from '../store.js';
-import { categoryHue, tagHue } from './colors.js';
+import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useDragging, useZone } from './dnd.js';
 import { addChild, indent, outdent } from './actions.js';
 import { cellMenu, type CellKind } from './cellMenu.js';
@@ -32,8 +32,8 @@ import type { Menu } from './Menu.js';
 
 /**
  * Die Zeilen der Liste, Aufbau wie im Prototyp: links die festen Spalten
- * (Markierung, Priorität), dann der eingerückte Baum, danach Kategorie,
- * Labels und rechts der Zähler mit Fortschrittsbalken.
+ * (Markierung, Priorität), dann der eingerückte Baum, danach die Labels
+ * und rechts der Zähler mit Fortschrittsbalken.
  */
 export function TaskRow({
   ws,
@@ -53,7 +53,7 @@ export function TaskRow({
   menu?: Menu;
   /** Karten: die Wurzel im Baum des Inspektors lässt sich nicht zuklappen. */
   fixed?: boolean;
-  /** Baum im Inspektor: ohne Kategorie und Labels, damit der Titel Platz hat. */
+  /** Baum im Inspektor: ohne Labels, damit der Titel Platz hat. */
   compact?: boolean;
   /**
    * Die Zeile steht zugleich in der Liste und wird dort bearbeitet. Zwei
@@ -159,12 +159,7 @@ export function TaskRow({
       <DrawingBadge ownerId={task.id} />
       {!doc && <LockBadge ws={ws} task={task} />}
 
-      {!compact && (
-        <>
-          <CategoryCell ws={ws} task={task} onClick={cell('cat')} />
-          <TagCell ws={ws} task={task} onClick={cell('tags')} />
-        </>
-      )}
+      {!compact && <TagCell ws={ws} task={task} onClick={cell('tags')} />}
 
       <span className="meta">
         {doc ? (
@@ -315,42 +310,6 @@ export function LockBadge({ ws, task }: { ws: Workspace; task: Task }) {
 }
 
 type CellClick = (e: React.MouseEvent<HTMLElement>) => void;
-
-/** Eigene Spalte: die Kategorie, geerbte blass. Ein Klick öffnet die Auswahl. */
-function CategoryCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: CellClick }) {
-  const effective = effectiveCategory(ws, task);
-  if (!effective) {
-    return (
-      <span className="cat-col cell" role="button" tabIndex={-1} title="Kategorie ändern" onClick={onClick}>
-        <span className="prio-none" title="Keine Kategorie">
-          –
-        </span>
-      </span>
-    );
-  }
-
-  const index = ws.categories
-    .filter((c) => c.projectId === effective.category.projectId)
-    .sort((a, b) => a.order - b.order)
-    .findIndex((c) => c.id === effective.category.id);
-
-  return (
-    <span
-      className="cat-col cell"
-      role="button"
-      tabIndex={-1}
-      title={
-        effective.from
-          ? `Geerbt von „${effective.from.title}“ – klicken zum Ändern`
-          : 'Kategorie ändern'
-      }
-      onClick={onClick}
-    >
-      <span className="cat-sw" style={{ '--h': categoryHue(index) } as React.CSSProperties} />
-      <span className={effective.from ? 'inherited-val' : ''}>{effective.category.name}</span>
-    </span>
-  );
-}
 
 /** Eigene Spalte: Labels, die aus Unteraufgaben stammen, stehen blass dahinter. */
 function TagCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: CellClick }) {

@@ -1,5 +1,4 @@
 import {
-  type Category,
   type Data,
   type Group,
   type Mark,
@@ -25,7 +24,6 @@ import { effectiveReleases } from './releaseOf.js';
  */
 export class Workspace {
   readonly projects: Project[];
-  readonly categories: Category[];
   readonly marks: Mark[];
   readonly groups: Group[];
   readonly milestones: Milestone[];
@@ -38,7 +36,6 @@ export class Workspace {
   private readonly milestoneById = new Map<string, Milestone>();
   private readonly groupById = new Map<string, Group>();
   private readonly projectById = new Map<string, Project>();
-  private readonly categoryById = new Map<string, Category>();
   private readonly markById = new Map<string, Mark>();
   private readonly releaseById = new Map<string, Release>();
   /** Kanäle je Release, nach order sortiert. */
@@ -60,7 +57,6 @@ export class Workspace {
 
   constructor(data: Data) {
     this.projects = data.projects;
-    this.categories = data.categories;
     this.marks = data.marks;
     this.groups = data.groups;
     // Im Plan steht, was zu einem Release zählt – auch über Abhängigkeiten.
@@ -75,7 +71,6 @@ export class Workspace {
     this.tasks = data.tasks;
 
     for (const p of data.projects) this.projectById.set(p.id, p);
-    for (const c of data.categories) this.categoryById.set(c.id, c);
     for (const k of data.marks) this.markById.set(k.id, k);
     for (const g of data.groups) this.groupById.set(g.id, g);
     for (const m of this.milestones) this.milestoneById.set(m.id, m);
@@ -118,8 +113,6 @@ export class Workspace {
     id ? (this.milestoneById.get(id) ?? null) : null;
   group = (id: string | null): Group | null => (id ? (this.groupById.get(id) ?? null) : null);
   project = (id: string | null): Project | null => (id ? (this.projectById.get(id) ?? null) : null);
-  category = (id: string | null): Category | null =>
-    id ? (this.categoryById.get(id) ?? null) : null;
   mark = (id: string | null): Mark | null => (id ? (this.markById.get(id) ?? null) : null);
   release = (id: string | null): Release | null => (id ? (this.releaseById.get(id) ?? null) : null);
 

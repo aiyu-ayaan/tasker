@@ -286,7 +286,7 @@ export function copyImageInto(
 }
 
 /** Wo Bilder verwendet werden können: Texte und Titelbilder. */
-export type ImageHolder = { kind: 'task' | 'milestone' | 'project' | 'category' | 'mark'; id: string };
+export type ImageHolder = { kind: 'task' | 'milestone' | 'project' | 'mark'; id: string };
 
 /**
  * Sorgt dafür, dass diese Einträge nur Bilder ihres eigenen Projekts
@@ -352,7 +352,7 @@ export function adoptAll(ctx: DbCtx): number {
         holders.push({ kind, id: r.id });
       }
     }
-    for (const kind of ['project', 'category', 'mark'] as const) {
+    for (const kind of ['project', 'mark'] as const) {
       for (const r of ctx.sqlite
         .prepare(`SELECT id FROM ${kind} WHERE cover_image_id IS NOT NULL`)
         .all() as { id: string }[]) {
@@ -552,7 +552,7 @@ export const imageRefs = (text: string | null | undefined): string[] =>
 export type Usage = {
   /**
    * Lebende, nicht archivierte Aufgaben und Milestones – und Projekte,
-   * Kategorien und Markierungen, deren Vorgabe für Titelbilder es ist.
+   * Markierungen, deren Vorgabe für Titelbilder es ist.
    */
   live: UsageEntry[];
   /** Dasselbe für Archiviertes. */
@@ -562,13 +562,13 @@ export type Usage = {
 };
 
 export type UsageEntry = {
-  kind: 'task' | 'milestone' | 'project' | 'category' | 'mark';
+  kind: 'task' | 'milestone' | 'project' | 'mark';
   id: string;
   title: string;
 };
 
 /** Wo ein Titelbild stehen kann. */
-const COVER_TABLES = ['task', 'project', 'category', 'mark'] as const;
+const COVER_TABLES = ['task', 'project', 'mark'] as const;
 
 const empty = (): Usage => ({ live: [], archived: [], trashed: [] });
 
@@ -608,16 +608,14 @@ export function usage(ctx: DbCtx): Map<string, Usage> {
   for (const r of covers) {
     add(r.cover_image_id, r.archived_at ? 'archived' : 'live', { kind: 'task', id: r.id, title: r.title });
   }
-  // … und die Vorgaben an Projekt, Kategorie und Markierung.
+  // … und die Vorgaben an Projekt und Markierung.
   const defaults = ctx.sqlite
     .prepare(
       `SELECT 'project' AS kind, id, name AS title, cover_image_id FROM project WHERE cover_image_id IS NOT NULL
        UNION ALL
-       SELECT 'category', id, name, cover_image_id FROM category WHERE cover_image_id IS NOT NULL
-       UNION ALL
        SELECT 'mark', id, emoji || ' ' || name, cover_image_id FROM mark WHERE cover_image_id IS NOT NULL`,
     )
-    .all() as { kind: 'project' | 'category' | 'mark'; id: string; title: string; cover_image_id: string }[];
+    .all() as { kind: 'project' | 'mark'; id: string; title: string; cover_image_id: string }[];
   for (const r of defaults) add(r.cover_image_id, 'live', { kind: r.kind, id: r.id, title: r.title });
 
   // Der Papierkorb: die gelöschten Zeilen liegen als JSON im Eintrag.
@@ -758,7 +756,7 @@ export function stripRefs(ctx: DbCtx, imageId: string): number {
 export function purgeImage(ctx: DbCtx, id: string): void {
   stripRefs(ctx, id);
   // Karten: ein Titelbild, das es nicht mehr gibt, fällt einfach weg – am Task
-  // wie an den Vorgaben von Projekt, Kategorie und Markierung.
+  // wie an den Vorgaben von Projekt und Markierung.
   const at = new Date().toISOString();
   for (const table of COVER_TABLES) {
     ctx.sqlite

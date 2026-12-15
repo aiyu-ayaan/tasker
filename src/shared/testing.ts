@@ -5,7 +5,6 @@ import { Workspace } from './workspace.js';
 export class Builder {
   private data: Data = {
     projects: [],
-    categories: [],
     marks: [],
     groups: [],
     milestones: [],
@@ -23,12 +22,6 @@ export class Builder {
   project(id: string, name = id): this {
     this.data.projects.push({ id,
       version: 1, name, color: '#2A6B5A', order: this.data.projects.length, coverImageId: null });
-    return this;
-  }
-
-  category(id: string, projectId: string, name = id): this {
-    this.data.categories.push({ id,
-      version: 1, projectId, name, order: this.data.categories.length, coverImageId: null });
     return this;
   }
 
@@ -105,7 +98,6 @@ export class Builder {
       status: 'open' as SetStatus,
       doneAt: null,
       order: this.n++,
-      categoryId: null,
       markId: null,
       coverImageId: null,
       playOrder: 0,

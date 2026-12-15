@@ -42,22 +42,11 @@ export type Project = {
   coverImageId: string | null;
 };
 
-export type Category = {
-  id: string;
-  /** Zählt bei jeder Änderung hoch – Grundlage der Konflikterkennung. */
-  version: number;
-  projectId: string;
-  name: string;
-  order: number;
-  /** Vorgabe für das Titelbild der Karten – siehe `coverOf` in der Kartenansicht. */
-  coverImageId: string | null;
-};
-
 export type Mark = {
   id: string;
   /** Zählt bei jeder Änderung hoch – Grundlage der Konflikterkennung. */
   version: number;
-  /** Wie Kategorien gehören Markierungen zu einem Projekt. */
+  /** Markierungen gehören zu einem Projekt. */
   projectId: string;
   emoji: string;
   name: string;
@@ -203,7 +192,6 @@ export type Task = {
   status: SetStatus;
   doneAt: string | null;
   order: number;
-  categoryId: string | null;
   markId: string | null;
   /** Titelbild der Karte (Kartenansicht, Versuch) – ID eines Galeriebildes. */
   coverImageId: string | null;
@@ -260,7 +248,6 @@ export type Catalog = {
 
 export type Data = {
   projects: Project[];
-  categories: Category[];
   marks: Mark[];
   groups: Group[];
   milestones: Milestone[];

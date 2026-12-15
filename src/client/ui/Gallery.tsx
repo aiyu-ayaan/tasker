@@ -158,8 +158,7 @@ export function Gallery() {
    * in der Liste – dafür öffnet sich der Dialog, in dem sie gesetzt werden.
    */
   const goUse = (u: ImageUse): void => {
-    if (u.kind === 'project') state.openCategories(u.id);
-    else if (u.kind === 'category') state.openCategories(ws?.category(u.id)?.projectId);
+    if (u.kind === 'project') state.openMarks(u.id);
     else if (u.kind === 'mark') state.openMarks(ws?.mark(u.id)?.projectId);
     else {
       select(u.id);
@@ -194,7 +193,7 @@ export function Gallery() {
     const list = ids.map((id) => images.find((b) => b.id === id)).filter((b) => !!b);
     return [
       ...(list.length > 1 ? [{ head: count(list.length, 'Bild', 'Bilder') + ' ausgewählt' } as MenuItem] : []),
-      // Titelbilder: für genau ein Bild – als Vorgabe für Projekt, Kategorie
+      // Titelbilder: für genau ein Bild – als Vorgabe für Projekt, Abschnitt
       // und Markierung.
       ...(ws
         ? coverMenu(ws, scope === 'all' ? null : scope, list.length === 1 ? (list[0]?.id ?? null) : null)
@@ -578,7 +577,6 @@ function FolderTile({
 /** Die Vorgaben für Titelbilder, so wie sie in der Verwendung heißen. */
 const USE_KIND: Partial<Record<ImageUse['kind'], string>> = {
   project: 'Projekt',
-  category: 'Kategorie',
   mark: 'Markierung',
 };
 

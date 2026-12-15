@@ -592,20 +592,20 @@ describe('Löschen', () => {
   });
 
   /**
-   * Ein Projekt besitzt Kategorien, Gruppen und Milestones – sie gehen mit in
+   * Ein Projekt besitzt Abschnitte, Gruppen und Milestones – sie gehen mit in
    * den Papierkorb und kommen beim Wiederherstellen samt Zuordnung zurück.
    */
   it('ein gelöschtes Projekt kommt vollständig wieder', () => {
     const p = mkProject();
     const other = create(ctx, 'project', { name: 'Website' }) as { id: string };
-    const c = create(ctx, 'category', { projectId: p.id, name: 'Technik' }) as { id: string };
+    const c = mkTask({ projectId: p.id, title: 'Technik', doc: true });
     const g = create(ctx, 'group', { projectId: p.id, title: 'G' }) as { id: string };
     const m = mkMilestone({ projectId: p.id, title: 'M' });
     const m2 = mkMilestone({ projectId: p.id, title: 'M2' });
     patch(ctx, 'milestone', m2.id, 1, { deps: [m.id] });
     const a = mkTask({ projectId: p.id, title: 'A', milestoneId: m.id });
     const kind = mkTask({ projectId: p.id, title: 'Kind', parentId: a.id });
-    patch(ctx, 'task', kind.id, 1, { categoryId: c.id, tags: ['code'] });
+    patch(ctx, 'task', kind.id, 1, { sectionId: c.id, tags: ['code'] });
     const b = mkTask({ projectId: p.id, title: 'B', groupId: g.id });
     // Das Kind wird zur Wurzel und B sein Elternteil: das Kind liegt dann vor B in der Tabelle.
     move(ctx, kind.id, 2, { parentId: b.id });
@@ -620,14 +620,13 @@ describe('Löschen', () => {
     restoreTrash(ctx, trashId);
     const boot = loadBootstrap(ctx);
     assert.deepEqual(boot.projects.map((q) => q.id).sort(), [p.id, other.id].sort());
-    assert.deepEqual(boot.categories.map((q) => q.id), [c.id]);
     assert.deepEqual(boot.groups.filter((q) => !q.kind).map((q) => q.id), [g.id]);
     assert.deepEqual(boot.milestones.map((q) => q.id).sort(), [m.id, m2.id].sort());
     assert.deepEqual(boot.milestones.find((q) => q.id === m2.id)?.deps, [m.id]);
     assert.equal(one(a.id).milestoneId, m.id);
     assert.equal(one(b.id).groupId, g.id);
     assert.equal(one(kind.id).parentId, b.id);
-    assert.equal(one(kind.id).categoryId, c.id);
+    assert.equal(one(kind.id).sectionId, c.id);
     assert.deepEqual(one(kind.id).tags, ['code']);
     assert.deepEqual(one(x.id).deps, [a.id]);
     assert.deepEqual(hiddenMismatches(ctx), []);
@@ -856,15 +855,15 @@ describe('Duplizieren', () => {
 });
 
 describe('In Milestone umwandeln', () => {
-  /** Armor mit zwei Unteraufgaben, dazu Kategorie, Label und Abhängigkeiten. */
+  /** Armor mit zwei Unteraufgaben, dazu Abschnitt, Label und Abhängigkeiten. */
   const scene = () => {
     const p = mkProject();
-    const cat = create(ctx, 'category', { projectId: p.id, name: 'Feature' }) as { id: string };
+    const cat = mkTask({ projectId: p.id, title: 'Feature', doc: true });
     const vorher = mkTask({ projectId: p.id, title: 'Vorher' });
     const armor = mkTask({
       projectId: p.id,
       title: 'Armor',
-      categoryId: cat.id,
+      sectionId: cat.id,
       tags: ['art'],
       deps: [vorher.id],
     });
@@ -891,14 +890,14 @@ describe('In Milestone umwandeln', () => {
     );
   });
 
-  it('gibt Kategorie, Labels und Blocker an die Unteraufgaben weiter', () => {
+  it('gibt Abschnitt, Labels und Blocker an die Unteraufgaben weiter', () => {
     const s = scene();
     convertToMilestone(ctx, s.armor.id, s.armor.version);
     const boot = loadBootstrap(ctx);
     const a = boot.tasks.find((t) => t.id === s.a.id) as Task;
     const b = boot.tasks.find((t) => t.id === s.b.id) as Task;
 
-    assert.equal(a.categoryId, s.cat.id);
+    assert.equal(a.sectionId, s.cat.id);
     assert.deepEqual(a.tags, ['art', 'ui']);
     assert.deepEqual(a.deps, [s.vorher.id], 'geerbte Blocker bleiben erhalten');
     assert.deepEqual(b.deps, [s.vorher.id]);
@@ -911,15 +910,15 @@ describe('In Milestone umwandeln', () => {
     assert.deepEqual(wartet.deps, [out.id]);
   });
 
-  it('nimmt eigene Kategorie und Labels der Unteraufgabe nicht weg', () => {
+  it('nimmt eigenen Abschnitt und Labels der Unteraufgabe nicht weg', () => {
     const p = mkProject();
-    const eigene = create(ctx, 'category', { projectId: p.id, name: 'Bug' }) as { id: string };
-    const andere = create(ctx, 'category', { projectId: p.id, name: 'Feature' }) as { id: string };
-    const armor = mkTask({ projectId: p.id, title: 'Armor', categoryId: andere.id });
-    const kid = mkTask({ projectId: p.id, title: 'Kind', parentId: armor.id, categoryId: eigene.id });
+    const eigene = mkTask({ projectId: p.id, title: 'Bug', doc: true });
+    const andere = mkTask({ projectId: p.id, title: 'Feature', doc: true });
+    const armor = mkTask({ projectId: p.id, title: 'Armor', sectionId: andere.id });
+    const kid = mkTask({ projectId: p.id, title: 'Kind', parentId: armor.id, sectionId: eigene.id });
 
     convertToMilestone(ctx, armor.id, armor.version);
-    assert.equal(one(kid.id).categoryId, eigene.id);
+    assert.equal(one(kid.id).sectionId, eigene.id);
   });
 
   it('ohne Unteraufgaben geht es nicht', () => {
@@ -972,7 +971,7 @@ describe('In Milestone umwandeln', () => {
     );
     const a = boot.tasks.find((t) => t.id === s.a.id) as Task;
     assert.deepEqual(a.tags, ['ui'], 'die weitergegebenen Labels sind wieder weg');
-    assert.equal(a.categoryId, null);
+    assert.equal(a.sectionId, null);
     assert.deepEqual(
       boot.tasks.find((t) => t.id === s.wartet.id)?.deps,
       [s.armor.id],

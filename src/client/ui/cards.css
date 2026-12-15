@@ -592,7 +592,7 @@
   mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 
-/* Vorgaben für Titelbilder in den Dialogen Kategorien und Markierungen: ein
+/* Vorgaben für Titelbilder im Dialog Markierungen (Projekt und Markierung): ein
    kleines Vorschaubild im Kartenformat, ohne Bild ein gestricheltes Feld. */
 .cover-slot {
   display: inline-flex;

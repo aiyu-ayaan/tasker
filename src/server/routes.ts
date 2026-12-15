@@ -660,7 +660,8 @@ export function dataRoutes(
   app.post('/intake/task', async (c) => {
     const body = intakeTask.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
-    const { aiCreated, parentId, ...fields } = body.data;
+    // `categoryId` schicken nur noch ältere Addons – Kategorien gibt es nicht mehr.
+    const { aiCreated, parentId, categoryId: _category, ...fields } = body.data;
     // Eine Unteraufgabe nur unter einer aktiven Aufgabe desselben Projekts – wie
     // „+ Unteraufgabe“ in der Web-App; den Ort bestimmt dann der Elternteil.
     if (parentId) {

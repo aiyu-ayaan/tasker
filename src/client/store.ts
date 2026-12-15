@@ -79,7 +79,7 @@ export const VIEW_LABEL: Record<View, string> = {
  */
 export const TABS: View[] = ['board', 'skilltree', 'releases', 'plan', 'backlog', 'timeline', 'design', 'bilder', 'archive'];
 
-export type Dialog = 'none' | 'categories' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
+export type Dialog = 'none' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
 
 /**
  * Der gesamte aktive Datenbestand liegt im Speicher – wie `S` im Prototyp.
@@ -106,7 +106,7 @@ type State = {
   scope: string;
   /** Zuletzt gewähltes echtes Projekt – dorthin wird angelegt, wenn „alle“ gilt. */
   lastProject: string | null;
-  /** Filter aus der Seitenleiste: Label, Kategorie, Markierung. */
+  /** Filter aus der Seitenleiste: Label, Markierung, Status. */
   filter: OutlineFilter;
   /** Seitenleiste eingeklappt – pro Gerät. */
   sideCollapsed: boolean;
@@ -282,10 +282,9 @@ type State = {
   renameProject: (id: string, name: string) => Promise<void>;
   /** Wie im Prototyp: das letzte Projekt bleibt. */
   trashProject: (id: string, forGood?: boolean) => Promise<void>;
-  /** Für welches Projekt der Kategorien-Dialog gilt; ohne Angabe das aktuelle. */
+  /** Für welches Projekt der Markierungen-Dialog gilt; ohne Angabe das aktuelle. */
   catProject: string | null;
-  openCategories: (projectId?: string) => void;
-  /** Wie `openCategories`: die Markierungen gehören zu einem Projekt. */
+  /** Die Markierungen gehören zu einem Projekt. */
   openMarks: (projectId?: string) => void;
   /**
    * Ohne Angabe ein vorbereiteter Milestone im aktuellen Projekt; mit Release
@@ -414,7 +413,7 @@ export const useStore = create<State>((set, get) => ({
   setDialog: (dialog) => set({ dialog }),
   scope: readLocal<string>(SCOPE_KEY, 'all'),
   lastProject: null,
-  filter: { tag: null, categoryId: null, markId: null, status: null },
+  filter: { tag: null, markId: null, status: null },
   sideCollapsed: readLocal<boolean>(SIDE_KEY, false),
   layouts: readLayouts(),
   setLayout: (view, layout) => {
@@ -478,8 +477,6 @@ export const useStore = create<State>((set, get) => ({
       ...(scope === 'all' ? {} : { lastProject: scope }),
       selected: null,
       editing: null,
-      // Die Kategorie gehört zum Projekt und passt nach dem Wechsel nicht mehr.
-      filter: { ...get().filter, categoryId: null },
       archive: null,
       sideOpen: false,
     });
@@ -735,7 +732,7 @@ export const useStore = create<State>((set, get) => ({
     const scope = x && s.scope !== 'all' && s.scope !== x.projectId ? x.projectId : s.scope;
     const scoped =
       scope !== s.scope
-        ? { scope, lastProject: scope, filter: { ...s.filter, categoryId: null }, archive: null }
+        ? { scope, lastProject: scope, archive: null }
         : {};
     if (scope !== s.scope) writeLocal(SCOPE_KEY, scope);
 
@@ -756,11 +753,11 @@ export const useStore = create<State>((set, get) => ({
     get().expandTo(id);
     const collapsed = get().collapsed;
     const view = homeView(ws, id, s.view);
-    const filter = scoped.filter ?? s.filter;
+    const filter = s.filter;
     const hidden = t && !visibility(ws, filter)(t);
     set({
       ...scoped,
-      ...(hidden ? { filter: { tag: null, categoryId: null, markId: null, status: null } } : {}),
+      ...(hidden ? { filter: { tag: null, markId: null, status: null } } : {}),
       view,
       collapsed,
       selected: id,
@@ -992,7 +989,6 @@ export const useStore = create<State>((set, get) => ({
   },
 
   catProject: null,
-  openCategories: (projectId) => set({ catProject: projectId ?? null, dialog: 'categories' }),
   openMarks: (projectId) => set({ catProject: projectId ?? null, dialog: 'marks' }),
 
   addMilestone: async (title, o) => {
@@ -1845,7 +1841,6 @@ const LIST_KEY = {
   heading: 'headings',
   project: 'projects',
   group: 'groups',
-  category: 'categories',
   mark: 'marks',
   pillar: 'pillars',
   term: 'terms',

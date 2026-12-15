@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  categoriesOf,
-  categoryColorIndex,
   container,
   doneCandidates,
   doneInContainer,
@@ -28,8 +26,6 @@ const titles = (rows: OutlineRow[]): string[] =>
 const build = () =>
   new Builder()
     .project('p')
-    .category('c1', 'p', 'Arena')
-    .category('c2', 'p', 'Battle')
     .mark('k1', '🐛', 'Bug')
     .mark('k2', '💡', 'Idee')
     .group('g1', 'p', 'Nice to have')
@@ -39,41 +35,14 @@ const build = () =>
     .task('t-draft', 'p', { milestoneId: 'm-draft' })
     .task('t-grp', 'p', { groupId: 'g1', markId: 'k1' })
     .task('t-lose', 'p')
-    // Markiert und mit Kategorie: bleibt trotzdem unter „Unsortiert“.
-    .task('t-bug', 'p', { markId: 'k1', categoryId: 'c1' })
+    // Markiert: bleibt trotzdem unter „Unsortiert“.
+    .task('t-bug', 'p', { markId: 'k1' })
     // Bereit ändert am Ort nichts.
     .task('r-bug', 'p', { status: 'ready', markId: 'k1' })
     .build();
 
 const backlog = (ws: ReturnType<typeof build>, collapsed: Record<string, boolean> = {}) =>
   outline(ws, { view: 'backlog', projectIds: ['p'], collapsed });
-
-describe('Kategorien', () => {
-  const ws = new Builder()
-    .project('p1')
-    .project('p2')
-    .category('c1', 'p1', 'Arena')
-    .category('c2', 'p1', 'battle')
-    .category('c3', 'p1', 'Cell')
-    .category('c4', 'p1', 'Actors')
-    .category('c5', 'p2', 'Zoo')
-    .build();
-
-  it('stehen alphabetisch, ohne Rücksicht auf Groß- und Kleinschreibung', () => {
-    assert.deepEqual(
-      categoriesOf(ws, 'p1').map((c) => c.name),
-      ['Actors', 'Arena', 'battle', 'Cell'],
-    );
-  });
-
-  it('behalten ihre Farbe aus der Anlage-Reihenfolge', () => {
-    assert.deepEqual(
-      categoriesOf(ws, 'p1').map((c) => categoryColorIndex(ws, c)),
-      [3, 0, 1, 2],
-    );
-    assert.equal(categoryColorIndex(ws, ws.category('c5')!), 0);
-  });
-});
 
 describe('Backlog-Aufbau', () => {
   it('teilt in Abschnitte und zeigt jede Gruppe genau einmal', () => {

@@ -7,8 +7,7 @@ import { doneCandidates } from '@shared/outline.js';
 import { archiveWorkspace, currentProjectId, scopeProjectIds, TABS, useStore, VIEW_LABEL, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
-import { CategoriesDialog, HelpDialog, MarksDialog, ProfileDialog } from './ui/dialogs.js';
-import { categoryHue } from './ui/colors.js';
+import { HelpDialog, MarksDialog, ProfileDialog } from './ui/dialogs.js';
 import { ARCHIVE_ICON, SIDE_ICON, STATUS_LABEL } from './ui/icons.js';
 import { tagStyle } from './ui/rows.js';
 import { Inspector } from './ui/Inspector.js';
@@ -287,7 +286,6 @@ function Shell({
           ws={ws}
           account={account}
           onProfile={() => setDialog('profile')}
-          onManageCategories={() => state.openCategories()}
           onManageMarks={() => state.openMarks()}
           onHelp={() => setDialog('help')}
         />
@@ -366,13 +364,6 @@ function Shell({
           </Suspense>
         )}
 
-        {dialog === 'categories' && (
-          <CategoriesDialog
-            ws={ws}
-            projectId={(state.catProject && ws.project(state.catProject)?.id) || projectId}
-            onClose={() => setDialog('none')}
-          />
-        )}
         {dialog === 'marks' && (
           <MarksDialog
             ws={ws}
@@ -484,9 +475,8 @@ function ArchiveDone({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
 /** Zeigt die gesetzten Filter als Chips, ein Klick nimmt sie zurück. */
 function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
   const { filter, setFilter, settings, setVelocity, view } = useStore();
-  const category = ws.category(filter.categoryId ?? null);
   const mark = ws.mark(filter.markId ?? null);
-  const any = filter.tag || category || mark || filter.status;
+  const any = filter.tag || mark || filter.status;
 
   if (view === 'archive') return <ArchiveBar />;
   if (view === 'trash') return <TrashBar ws={ws} />;
@@ -520,14 +510,6 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
 
   if (!any) return null;
 
-  // Das Farbfeld hängt wie in der Seitenleiste an der Stelle in der Projektliste.
-  const catIndex = category
-    ? ws.categories
-        .filter((c) => c.projectId === category.projectId)
-        .sort((a, b) => a.order - b.order)
-        .indexOf(category)
-    : -1;
-
   return (
     <div className="toolbar">
       <span className="sum">Gefiltert:</span>
@@ -539,11 +521,6 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
           title="Filter entfernen"
         >
           #{filter.tag} ×
-        </button>
-      )}
-      {category && (
-        <button className="tag filter-mark" onClick={() => setFilter({ categoryId: null })} title="Filter entfernen">
-          <span className="cat-sw" style={{ '--h': categoryHue(catIndex) } as React.CSSProperties} /> {category.name} ×
         </button>
       )}
       {mark && (

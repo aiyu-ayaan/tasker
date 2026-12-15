@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
 import type { Settings } from '@shared/model.js';
-import { categoriesOf, categoryColorIndex, marksOf } from '@shared/outline.js';
+import { marksOf } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
 import { api, type Account, type ApiToken } from '../api.js';
 import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
 import { CoverSlot } from './Cards.js';
-import { categoryHue } from './colors.js';
 import { THEME_LABEL } from './icons.js';
 
 /**
- * Die Dialoge aus dem Prototyp: Kategorien, Markierungen, Profil und die
+ * Die Dialoge aus dem Prototyp: Markierungen, Profil und die
  * Tastenkürzel-Hilfe. Alle liegen als Überlagerung über der Anwendung, Klick
  * daneben und Escape schließen.
  */
@@ -64,102 +63,6 @@ function Modal({
   );
 }
 
-/* ------------------------------------------------------------ Kategorien */
-
-export function CategoriesDialog({
-  ws,
-  projectId,
-  onClose,
-}: {
-  ws: Workspace;
-  projectId: string;
-  onClose: () => void;
-}) {
-  const { patch, remove, say, load } = useStore();
-  const project = ws.project(projectId);
-  const categories = categoriesOf(ws, projectId);
-  const [name, setName] = useState('');
-
-  async function add(): Promise<void> {
-    const value = name.trim();
-    if (!value) return;
-    if (categories.some((c) => c.name.toLowerCase() === value.toLowerCase())) {
-      say(`„${value}“ gibt es schon`);
-      return;
-    }
-    await api.create('category', { projectId, name: value }).catch((e: unknown) => {
-      say(e instanceof Error ? e.message : 'Anlegen fehlgeschlagen');
-    });
-    setName('');
-    await load();
-  }
-
-  return (
-    <Modal
-      title="Kategorien"
-      sub={`Für das Projekt „${project?.name ?? ''}“. Jeder Task hat höchstens eine Kategorie.`}
-      onClose={onClose}
-    >
-      {project && (
-        <div className="mk-row cover-default">
-          <CoverSlot owner={{ kind: 'project', item: project }} />
-          <span className="hint">
-            Titelbild des Projekts – gilt für jede Karte, die weder selbst noch über Markierung oder
-            Kategorie eins hat. Die Kategorien unten überschreiben es.
-          </span>
-        </div>
-      )}
-      {categories.length ? (
-        <div className="mk-list">
-          {categories.map((c) => (
-            <div className="mk-row" key={c.id}>
-              <span
-                className="cat-sw"
-                style={{ '--h': categoryHue(categoryColorIndex(ws, c)) } as React.CSSProperties}
-              />
-              <NameInput
-                value={c.name}
-                onCommit={(next) => void patch('category', c.id, { name: next })}
-              />
-              <span className="mk-count">
-                {ws.tasks.filter((t) => t.categoryId === c.id).length} Tasks
-              </span>
-              <CoverSlot owner={{ kind: 'category', item: c }} />
-              <button
-                className="icon-btn"
-                title="Löschen"
-                aria-label={`Kategorie ${c.name} löschen`}
-                onClick={() => void remove('category', c.id)}
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="hint">Noch keine Kategorien.</p>
-      )}
-
-      <h3>Neue Kategorie</h3>
-      <div className="mk-row">
-        <input
-          className="mk-in-name"
-          placeholder="Name, z.B. Player"
-          aria-label="Name der neuen Kategorie"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') void add();
-          }}
-        />
-        <button className="btn" onClick={() => void add()}>
-          Hinzufügen
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
 /* --------------------------------------------------------- Markierungen */
 
 const EMOJI_PICKS = ['🐞', '🔧', '✨', '📐', '🎨', '🎧', '🚀', '📌', '🧪', '📝', '🔒', '⚡'];
@@ -198,9 +101,18 @@ export function MarksDialog({
       sub={`Für das Projekt „${project?.name ?? ''}“. Das Emoji steht vor dem Titel, jeder Task kann eine Markierung haben.`}
       onClose={onClose}
     >
+      {project && (
+        <div className="mk-row cover-default">
+          <CoverSlot owner={{ kind: 'project', item: project }} />
+          <span className="hint">
+            Titelbild des Projekts – gilt für jede Karte, die weder selbst noch über Markierung oder
+            Abschnitt eins hat. Die Markierungen unten überschreiben es.
+          </span>
+        </div>
+      )}
       <p className="hint">
         Das Bild rechts ist die Vorgabe für Titelbilder: es gilt für Karten mit dieser Markierung, sticht
-        Projekt und Kategorie und wird vom Task überschrieben.
+        Projekt und Abschnitt und wird vom Task überschrieben.
       </p>
       <h3>Vorhanden</h3>
       {marks.length ? (
@@ -463,7 +375,7 @@ function CodecksImport({ onDone }: { onDone: () => void }) {
             {count(preview.docs, 'Doku-Seite', 'Doku-Seiten')}
             {preview.unclear ? `, davon ${preview.unclear} unklar` : ''}.
             {preview.milestones.length > 0 && <> Milestones: {preview.milestones.join(', ')}.</>}
-            {preview.categories.length > 0 && <> Kategorien: {preview.categories.join(', ')}.</>}
+            {preview.sections.length > 0 && <> Abschnitte im Designbuch: {preview.sections.join(', ')}.</>}
             {preview.labels.length > 0 && <> Labels: {preview.labels.join(', ')}.</>}
           </p>
           <button className="btn" disabled={busy} onClick={() => void run()}>
@@ -909,10 +821,6 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           <code>!1</code> … <code>!3</code>
         </dt>
         <dd>Priorität</dd>
-        <dt>
-          <code>&amp;player</code>
-        </dt>
-        <dd>Kategorie des Projekts (Anfang des Namens reicht)</dd>
         <dt>
           <code>%bug</code>
         </dt>

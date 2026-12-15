@@ -112,7 +112,6 @@
 
 .list.stl .sheet {
   --gw: 74px;
-  --cw: 122px;
   /* Labels bekommen Reserve: selten viele, dann aber ohne Abschneiden. */
   --tw: clamp(250px, 24vw, 340px);
   --sw: 148px;
@@ -127,7 +126,7 @@
   top: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: var(--gw) minmax(0, 1fr) var(--cw) var(--tw) var(--sw);
+  grid-template-columns: var(--gw) minmax(0, 1fr) var(--tw) var(--sw);
   height: var(--colh);
   align-items: center;
   margin: 0 1px;
@@ -522,7 +521,7 @@
   --tint: transparent;
   position: relative;
   display: grid;
-  grid-template-columns: var(--gw) minmax(0, 1fr) var(--cw) var(--tw) var(--sw);
+  grid-template-columns: var(--gw) minmax(0, 1fr) var(--tw) var(--sw);
   min-height: var(--rowh);
   border-bottom: 1px solid var(--line-soft);
   background: var(--tint);
@@ -808,35 +807,6 @@
   cursor: pointer;
 }
 
-.list.stl .c.cat {
-  padding-left: 12px;
-}
-
-.list.stl .sw {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  flex: none;
-  background: hsl(var(--h) 45% 55%);
-}
-
-.list.stl .c.cat .own {
-  color: var(--ink);
-}
-
-/* Geerbte Kategorie: der Name bleibt lesbar, nur gedimmt und kursiv */
-.list.stl .c.cat.inh {
-  opacity: 0.6;
-}
-
-.list.stl .c.cat .inh-n {
-  font-style: italic;
-}
-
-.list.stl .dash {
-  color: var(--faint);
-}
-
 .list.stl .tag {
   display: inline-flex;
   align-items: center;
@@ -889,7 +859,6 @@
   color: var(--faint);
 }
 
-.list.stl .r.done .c.cat,
 .list.stl .r.done .tags {
   opacity: 0.5;
 }
@@ -1058,7 +1027,6 @@
 @container (max-width: 1099.98px) {
   .list.stl .sheet {
     --tw: 200px;
-    --cw: 104px;
     --sw: 120px;
   }
   .list.stl .legend {
@@ -1066,8 +1034,8 @@
   }
 }
 
-/* Schmale Liste und Handy (W8): unter 900 px Breite der Liste keine Spaltenköpfe, keine Kategorie-
-   und Labels-Spalte, „Stand“ 110 px (Zahl + 56 px Segmentbalken), außen 12 px statt 24 px. */
+/* Schmale Liste und Handy (W8): unter 900 px Breite der Liste keine Spaltenköpfe, keine
+   Labels-Spalte, „Stand“ 110 px (Zahl + 56 px Segmentbalken), außen 12 px statt 24 px. */
 @container (max-width: 899.98px) {
   .list.stl .sheet {
     --colh: 0px;
@@ -1075,7 +1043,6 @@
     padding: 0 12px 90px;
   }
   .list.stl .colh,
-  .list.stl .c.cat,
   .list.stl .c.tags {
     display: none;
   }
@@ -1229,7 +1196,7 @@
   border: 1px solid var(--accent);
   border-radius: 8px;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
-  /* Über Kategorie und Labels, falls das Feld beim Tippen breiter wird. */
+  /* Über den Labels, falls das Feld beim Tippen breiter wird. */
   position: relative;
   z-index: 2;
 }

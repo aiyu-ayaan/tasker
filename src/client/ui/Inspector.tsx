@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DETACHED, openDetached } from '../detached.js';
 import { dependsOn, inheritedBlock } from '@shared/blocking.js';
 import { checklist, checklistItems, convertibleItems, headingSections } from '@shared/checklist.js';
-import { effectiveCategory, effectiveTags } from '@shared/inherit.js';
+import { effectiveTags } from '@shared/inherit.js';
 import { isArchived, isDone, type Milestone, type Status, type Task } from '@shared/model.js';
 import { numbered, sectionRows } from '@shared/design.js';
 import { placeLabel } from '@shared/outline.js';
@@ -24,7 +24,7 @@ import { collapsedOf, useStore } from '../store.js';
 import { Burnup } from './Burnup.js';
 import { cellMenu } from './cellMenu.js';
 import { CoverRow, Hierarchy, InspectorCover } from './Cards.js';
-import { categoryHue, tagHue } from './colors.js';
+import { tagHue } from './colors.js';
 import { dropTarget, useDrag, useZone } from './dnd.js';
 import { DrawingEmbed, useDrawings } from './Drawings.js';
 import {
@@ -58,7 +58,7 @@ import { useDictation } from './dictation.js';
 import { fillPreviews } from './previews.js';
 import { LangChip } from './LangChip.js';
 import { refClick, useRefResolver } from './refs.js';
-import { categorySub, docMenu, markSub, milestoneMenu, releaseSub, taskMenu } from './rowMenu.js';
+import { docMenu, markSub, milestoneMenu, releaseSub, taskMenu } from './rowMenu.js';
 import { type MenuItem, PropButton, useMenu } from './Menu.js';
 
 /** Ob der Inhalt bearbeitet wird – „ask“: mit einer neuen Frage-Zeile (Status „Unklar“). */
@@ -421,19 +421,11 @@ function TaskHead({
   const patch = useStore((s) => s.patch);
   const kids = ws.countedKids(task.id);
   const cl = checklist(task.desc);
-  const cat = effectiveCategory(ws, task);
   const mark = ws.mark(task.markId);
   const tags = effectiveTags(ws, task);
 
-  const catIndex = cat
-    ? ws.categories
-        .filter((c) => c.projectId === cat.category.projectId)
-        .sort((a, b) => a.order - b.order)
-        .findIndex((c) => c.id === cat.category.id)
-    : 0;
-
   // Wie im Prototyp hat eine Doku-Seite keinen Status, keinen Fortschritt und
-  // keine Priorität – nur Kategorie, Markierung und Labels.
+  // keine Priorität – nur Markierung und Labels.
   const doc = ws.isDoc(task);
 
   // Erledigt geht erst, wenn alle Unteraufgaben und Checklisten-Punkte erledigt sind.
@@ -495,27 +487,6 @@ function TaskHead({
           </PropButton>
         </MetaRow>
       )}
-
-      <MetaRow k="cat" label="Kategorie">
-        <PropButton
-          menu={menu}
-          empty={!cat || !!cat.from}
-          title={cat?.from ? `Kategorie – geerbt von „${cat.from.title}“` : 'Kategorie'}
-          items={() => categorySub(ws, task)}
-        >
-          {cat ? (
-            <>
-              <span className="cat-sw" style={{ '--h': categoryHue(catIndex) } as React.CSSProperties} />
-              <span className={cat.from ? 'inherited-val' : ''}>
-                {cat.category.name}
-                {cat.from ? ' · geerbt' : ''}
-              </span>
-            </>
-          ) : (
-            'Keine'
-          )}
-        </PropButton>
-      </MetaRow>
 
       <MetaRow k="mark" label="Markierung">
         <PropButton menu={menu} empty={!mark} title="Markierung" items={() => markSub(ws, task)}>

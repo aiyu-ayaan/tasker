@@ -97,7 +97,6 @@ function brief(boot: Bootstrap, t: Task) {
     prio: t.prio,
     project: boot.projects.find((p) => p.id === t.projectId)?.name,
     place: placeOf(boot, t),
-    ...(t.categoryId ? { category: boot.categories.find((c) => c.id === t.categoryId)?.name } : {}),
     ...(t.markId ? { mark: boot.marks.find((m) => m.id === t.markId)?.name } : {}),
     ...(t.tags.length ? { tags: t.tags } : {}),
   };
@@ -117,7 +116,6 @@ function detail(boot: Bootstrap, t: Task) {
     parentId: t.parentId,
     milestoneId: t.milestoneId,
     groupId: t.groupId,
-    categoryId: t.categoryId,
     markId: t.markId,
     doneAt: t.doneAt,
     deps: t.deps.map(ref),
@@ -171,8 +169,8 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
     {
       title: 'Projekte',
       description:
-        'Alle Projekte mit ihren Milestones, Gruppen und Kategorien sowie die projektübergreifenden ' +
-        'Markierungen. Liefert die IDs, die die anderen Werkzeuge brauchen.',
+        'Alle Projekte mit ihren Milestones, Gruppen und Markierungen. Liefert die IDs, die die ' +
+        'anderen Werkzeuge brauchen.',
       annotations: { readOnlyHint: true },
     },
     () =>
@@ -186,9 +184,6 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
               .filter((m) => m.projectId === p.id)
               .map((m) => ({ id: m.id, ref: `$${m.ref}`, title: m.title, status: m.status, planned: m.planned })),
             groups: boot.groups.filter((g) => g.projectId === p.id).map((g) => ({ id: g.id, title: g.title })),
-            categories: boot.categories
-              .filter((c) => c.projectId === p.id)
-              .map((c) => ({ id: c.id, name: c.name })),
             marks: boot.marks
               .filter((m) => m.projectId === p.id)
               .map((m) => ({ id: m.id, emoji: m.emoji, name: m.name })),
@@ -267,7 +262,6 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
         projectId: opt(z.string()).describe('Projekt (ID oder Name). Pflicht.'),
         status: opt(z.enum(TASK_STATUS)).describe(STATUS_HELP),
         prio: opt(z.number().int().min(0).max(3)).describe(PRIO_HELP),
-        categoryId: opt(z.string()),
         markId: opt(z.string()),
         tags: opt(z.array(z.string().min(1).max(60))),
         deps: opt(z.array(key)).describe('Aufgaben, auf die diese wartet (ID oder $Nummer).'),
@@ -287,7 +281,7 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
           groupId: null,
           doc: false,
         };
-        for (const f of ['desc', 'status', 'prio', 'categoryId', 'markId'] as const) {
+        for (const f of ['desc', 'status', 'prio', 'markId'] as const) {
           if (a[f] !== undefined) input[f] = a[f];
         }
         input['tags'] = withLabel(a.tags ?? [], AI_CREATED);
@@ -309,7 +303,7 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
         `wie sie sind. \`tags\` und \`deps\` ersetzen die bisherige Liste (die Labels ` +
         `"${AI_CREATED}" und "${AI_UPDATED}" bleiben). Ort ändern: \`parent\`, ` +
         `\`milestone\` oder \`groupId\` setzen – mit "${NONE}" löst sich die Aufgabe davon und ` +
-        `landet im Backlog. "${NONE}" entfernt auch Kategorie und Markierung.`,
+        `landet im Backlog. "${NONE}" entfernt auch die Markierung.`,
       inputSchema: {
         task: key.describe('ID oder $Nummer der Aufgabe.'),
         title: opt(z.string().min(1).max(500)),
@@ -317,7 +311,6 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
         status: opt(z.enum(TASK_STATUS)).describe(STATUS_HELP),
         prio: opt(z.number().int().min(0).max(3)).describe(PRIO_HELP),
         doc: opt(z.boolean()).describe('Dokumentationsseite statt Aufgabe.'),
-        categoryId: opt(z.string().max(64)).describe(`Kategorie, "${NONE}" = keine.`),
         markId: opt(z.string().max(64)).describe(`Markierung, "${NONE}" = keine.`),
         tags: opt(z.array(z.string().min(1).max(60))),
         deps: opt(z.array(key)).describe('Aufgaben, auf die diese wartet (ID oder $Nummer).'),
@@ -334,7 +327,7 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
         const t = taskOf(boot, a.task);
         let version = a.version ?? t.version;
         const { task: _t, version: _v, parent, milestone, groupId, projectId, deps, ...rest } = a;
-        const fields = { ...rest, categoryId: unlessNone(rest.categoryId), markId: unlessNone(rest.markId) };
+        const fields = { ...rest, markId: unlessNone(rest.markId) };
 
         // Erst der Ort: `move` nimmt den ganzen Teilbaum mit.
         const relocate = parent !== undefined || milestone !== undefined || groupId !== undefined;

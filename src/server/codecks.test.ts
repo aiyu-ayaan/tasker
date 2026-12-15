@@ -83,7 +83,7 @@ describe('Codecks-Import', () => {
     const summary = importCodecks(ctx, CSV);
     assert.deepEqual(summary, {
       projects: ['Spiel'],
-      categories: ['Kampf', 'Bugs'],
+      sections: ['Kampf', 'Bugs'],
       labels: ['art', 'game-design'],
       milestones: ['Sprint 1'],
       tasks: 3,
@@ -94,7 +94,8 @@ describe('Codecks-Import', () => {
 
     const data = loadBootstrap(ctx);
     const task = (title: string) => data.tasks.find((t) => t.title === title)!;
-    const cat = (name: string) => data.categories.find((c) => c.name === name)!.id;
+    // Aus jedem Deck wird ein Abschnitt im Designbuch.
+    const sec = (name: string) => data.tasks.find((t) => t.doc && t.title === name && t.maturity === 'idee')!.id;
     const [ms] = data.milestones;
 
     assert.equal(ms!.endDate, '2026-09-23');
@@ -102,13 +103,13 @@ describe('Codecks-Import', () => {
 
     const arena = task('Arena');
     assert.equal(arena.milestoneId, ms!.id);
-    assert.equal(arena.categoryId, cat('Kampf'));
+    assert.equal(arena.sectionId, sec('Kampf'));
     assert.equal(arena.prio, 1);
     assert.equal(arena.desc, 'Als Spieler will ich; eine "Arena".\n\n- [ ] Boden');
 
     const boden = task('Boden modellieren');
     assert.equal(boden.parentId, arena.id);
-    assert.equal(boden.categoryId, null);
+    assert.equal(boden.sectionId, null);
     assert.deepEqual(boden.tags, ['art']);
     assert.equal(boden.prio, 3);
 
@@ -117,12 +118,12 @@ describe('Codecks-Import', () => {
     assert.deepEqual(task('Spawn').tags, ['game-design']);
 
     const bug = task('Absturz beim Laden');
-    assert.equal(bug.categoryId, cat('Bugs'));
+    assert.equal(bug.sectionId, sec('Bugs'));
     assert.deepEqual(bug.tags, ['bug']);
     assert.equal(bug.milestoneId, null);
 
     const loose = task('Irgendwann');
-    assert.equal(loose.categoryId, null);
+    assert.equal(loose.sectionId, null);
     assert.equal(loose.groupId, null);
 
     const doc = task('Regeln');

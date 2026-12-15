@@ -7,7 +7,7 @@ import { ambiguousView, archiveWorkspace, homeView, useStore, VIEWS, type View }
 
 /**
  * Wo man gerade ist, steht in der Adresse:
- * `/<projekt|all>/<ansicht>[?label=…&kategorie=…&markierung=…]`, mit Auswahl
+ * `/<projekt|all>/<ansicht>[?label=…&markierung=…]`, mit Auswahl
  * `/<projekt|all>/<id>`. Die Ansicht ergibt sich dann aus dem Task oder
  * Milestone; nur wo er in mehreren steht (Milestone: Plan und Zeitplan) oder
  * im Archiv, kommt sie dazu:
@@ -22,8 +22,8 @@ import { ambiguousView, archiveWorkspace, homeView, useStore, VIEWS, type View }
 type Place = { scope: string; view?: View; selected: string | null; filter: OutlineFilter };
 type S = ReturnType<typeof useStore.getState>;
 
-const PARAMS = { tag: 'label', categoryId: 'kategorie', markId: 'markierung', status: 'status' } as const;
-const FILTER_KEYS = ['tag', 'categoryId', 'markId', 'status'] as const;
+const PARAMS = { tag: 'label', markId: 'markierung', status: 'status' } as const;
+const FILTER_KEYS = ['tag', 'markId', 'status'] as const;
 
 /** Ein unbekannter Status in der Adresse zählt wie keiner. */
 const asStatus = (v: string | null): Status | null =>
@@ -38,7 +38,6 @@ const parse = (): Place | null => {
   const q = new URLSearchParams(location.search);
   const filter = {
     tag: q.get(PARAMS.tag),
-    categoryId: q.get(PARAMS.categoryId),
     markId: q.get(PARAMS.markId),
     status: asStatus(q.get(PARAMS.status)),
   };
@@ -129,11 +128,8 @@ export function syncUrl(): void {
     checked = true;
 
     const ws = s.ws;
-    const { categoryId, markId } = s.filter;
+    const { markId } = s.filter;
     let filter = s.filter;
-    if (categoryId && !ws.categories.some((c) => c.id === categoryId)) {
-      filter = { ...filter, categoryId: null };
-    }
     if (markId && !ws.marks.some((m) => m.id === markId)) filter = { ...filter, markId: null };
     if (filter !== s.filter) quietly(() => useStore.setState({ filter }));
 

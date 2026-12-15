@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import type { Category, Mark, Milestone, Project, Task } from '../shared/model.js';
+import type { Mark, Milestone, Project, Task } from '../shared/model.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import {
   GONE_NOTE,
@@ -321,20 +321,17 @@ describe('Bilder löschen', () => {
     assert.equal(row.version, gesetzt.version + 1);
   });
 
-  it('Titelbild-Vorgaben an Projekt, Kategorie und Markierung zählen und fallen beim Entfernen weg', async () => {
+  it('Titelbild-Vorgaben an Projekt und Markierung zählen und fallen beim Entfernen weg', async () => {
     const p = ctx.sqlite.prepare('SELECT * FROM project WHERE id = ?').get(P) as { id: string; version: number };
-    const c = create(ctx, 'category', { projectId: P, name: 'Player' }) as Category;
     const k = create(ctx, 'mark', { projectId: P, emoji: '🐞', name: 'Bug' }) as Mark;
     const bild = await put('vorgabe');
     const gp = patch(ctx, 'project', p.id, p.version, { coverImageId: bild.id }) as Project;
-    const gc = patch(ctx, 'category', c.id, c.version, { coverImageId: bild.id }) as Category;
     const gk = patch(ctx, 'mark', k.id, k.version, { coverImageId: bild.id }) as Mark;
-    assert.deepEqual([gp.coverImageId, gc.coverImageId, gk.coverImageId], [bild.id, bild.id, bild.id]);
+    assert.deepEqual([gp.coverImageId, gk.coverImageId], [bild.id, bild.id]);
     assert.deepEqual(
       usage(ctx).get(bild.id)?.live.map((e) => [e.kind, e.title]),
       [
         ['project', 'Spiel'],
-        ['category', 'Player'],
         ['mark', '🐞 Bug'],
       ],
     );
@@ -342,7 +339,6 @@ describe('Bilder löschen', () => {
     purgeImage(ctx, bild.id);
     for (const [table, vorher] of [
       ['project', gp],
-      ['category', gc],
       ['mark', gk],
     ] as const) {
       const row = ctx.sqlite

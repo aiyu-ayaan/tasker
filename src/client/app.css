@@ -315,16 +315,6 @@
   font-size: 13px;
 }
 
-.cat-sw {
-  display: inline-block;
-  vertical-align: middle;
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  flex: none;
-  background: hsl(var(--h) 45% 55%);
-}
-
 .side-hint {
   margin: 0;
   padding: 0 8px;
@@ -823,8 +813,8 @@
 /* ----------------------------------------------------------------- Liste
  *
  * Tabellen-Layout aus dem Prototyp: links die feste Markierungs- und
- * Prioritätsspalte, dann der eingerückte Baum, danach Kategorie und Labels an
- * festen Positionen, rechts Zähler und Balken. Die Spalten hängen an der
+ * Prioritätsspalte, dann der eingerückte Baum, danach die Labels an
+ * fester Position, rechts Zähler und Balken. Die Spalten hängen an der
  * Listenbreite (`cqw`), nicht an der Zeilenbreite – sonst wandern sie mit der
  * Einrückung.
  */
@@ -997,35 +987,18 @@
   line-height: 1;
 }
 
-/* Labels und Kategorie stehen an festen Positionen ab Listenanfang. In breiten
+/* Die Labels stehen an fester Position ab Listenanfang. In breiten
    Listen wächst der Titel mit; den Labels bleiben rechts gut 250px. */
 .list .task-row {
   --tagcol: max(300px, 55cqw, 100cqw - 480px);
 }
 
-.list .task-row .cat-col {
+.list .task-row .tags {
   position: absolute;
   left: var(--tagcol);
   top: 0;
   bottom: 0;
-  width: 104px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.list .task-row .tags {
-  position: absolute;
-  left: calc(var(--tagcol) + 112px);
-  top: 0;
-  bottom: 0;
-  max-width: calc(100% - var(--tagcol) - 222px);
+  max-width: calc(100% - var(--tagcol) - 110px);
   padding-left: 10px;
   border-left: 1px solid var(--line);
   justify-content: flex-start;
@@ -1045,10 +1018,6 @@
   border-left: 1px solid var(--line);
 }
 
-.row.done .cat-col {
-  opacity: 0.5;
-}
-
 .prio-none {
   padding-left: 4px;
   color: var(--faint);
@@ -1061,8 +1030,7 @@
 
 /* Schmale Liste (Inspektor offen): die Spalten weichen, der Titel bekommt Platz. */
 @container (max-width: 620px) {
-  .list .task-row .tags,
-  .list .task-row .cat-col {
+  .list .task-row .tags {
     display: none;
   }
 
@@ -1075,13 +1043,9 @@
   .list .task-row .title {
     max-width: none;
   }
-
-  .list .task-row .cat-col {
-    display: none;
-  }
 }
 
-/* Anklickbare Zellen: Markierung, Priorität, Kategorie, Labels. Steht wie im
+/* Anklickbare Zellen: Markierung, Priorität, Labels. Steht wie im
    Prototyp hinter den Spaltenregeln – die Reihenfolge entscheidet mit. */
 .list .task-row .cell {
   cursor: pointer;
@@ -1313,7 +1277,7 @@ button.caret:hover {
   display: flex;
   align-items: center;
   gap: 4px;
-  /* Über den Spalten Kategorie und Labels, die sonst durchscheinen. */
+  /* Über der Spalte Labels, die sonst durchscheint. */
   position: relative;
   z-index: 2;
   padding-right: 4px;
@@ -1997,6 +1961,21 @@ textarea.title-edit {
 .m-jump:hover {
   background: var(--hover);
   color: var(--ink);
+}
+
+/* Abschnitt und Sprung-Knopf bleiben in einer Zeile; lange Titel enden mit „…“. */
+.m-row[data-r='design'] .m-val {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.m-row[data-r='design'] .m-val .prop {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-jump {
+  flex: none;
 }
 
 .m-row[data-r='moved'] .m-val {

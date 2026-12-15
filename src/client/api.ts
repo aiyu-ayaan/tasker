@@ -153,8 +153,8 @@ export type ImageMeta = {
 
 /** Wo ein Bild steckt, getrennt nach dem Zustand des Umgebenden. */
 export type ImageUse = {
-  /** Projekt, Kategorie und Markierung: dort ist es die Vorgabe für Titelbilder. */
-  kind: 'task' | 'milestone' | 'project' | 'category' | 'mark';
+  /** Projekt und Markierung: dort ist es die Vorgabe für Titelbilder. */
+  kind: 'task' | 'milestone' | 'project' | 'mark';
   id: string;
   title: string;
 };
