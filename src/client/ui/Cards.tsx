@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { checklist } from '@shared/checklist.js';
+import { numbered, sectionRows } from '@shared/design.js';
 import { coverFromLabel, effectiveCover } from '@shared/inherit.js';
-import { isDone, type Category, type Mark, type Project, type Task } from '@shared/model.js';
-import { categoriesOf, marksOf, type OutlineRow, type OutlineView } from '@shared/outline.js';
+import { isDone, type Mark, type Project, type Task } from '@shared/model.js';
+import { marksOf, type OutlineRow, type OutlineView } from '@shared/outline.js';
 import { implicitStatus } from '@shared/parentStatus.js';
 import { doneCount, statusSegments, total } from '@shared/progress.js';
 import type { Workspace } from '@shared/workspace.js';
@@ -229,7 +230,7 @@ function CardDrawer({
 /**
  * Das Titelbild einer Karte, in der kleinen Fassung. Nur ausdrücklich gesetzte
  * Bilder – die in der Beschreibung zählen nicht (Wunsch des Nutzers). Es gilt
- * die Kette Projekt → Markierung → Kategorie → Task → Unteraufgabe, siehe
+ * die Kette Projekt → Abschnitt → Markierung → Task → Unteraufgabe, siehe
  * `effectiveCover`.
  */
 export const coverOf = (ws: Workspace, task: Task): string | null => {
@@ -239,12 +240,11 @@ export const coverOf = (ws: Workspace, task: Task): string | null => {
 
 /**
  * Wer ein Titelbild tragen kann: der Task selbst oder – als Vorgabe für alle
- * darunter – Projekt, Kategorie und Markierung.
+ * darunter – Projekt und Markierung. Abschnitte des Designbuchs sind Tasks.
  */
 export type CoverOwner =
   | { kind: 'task'; item: Task }
   | { kind: 'project'; item: Project }
-  | { kind: 'category'; item: Category }
   | { kind: 'mark'; item: Mark };
 
 /** Für Meldungen: „Titelbild für … gesetzt“. */
@@ -254,8 +254,6 @@ export function coverOwnerLabel(o: CoverOwner): string {
       return `„${o.item.title || 'Ohne Titel'}“`;
     case 'project':
       return `Projekt „${o.item.name}“`;
-    case 'category':
-      return `Kategorie „${o.item.name}“`;
     case 'mark':
       return `Markierung ${o.item.emoji} ${o.item.name}`;
   }
@@ -265,7 +263,6 @@ export function coverOwnerLabel(o: CoverOwner): string {
 function coverProject(o: CoverOwner): string | null {
   switch (o.kind) {
     case 'task':
-    case 'category':
     case 'mark':
       return o.item.projectId;
     case 'project':
@@ -292,11 +289,11 @@ export function InspectorCover({ ws, task }: { ws: Workspace; task: Task | null 
 
 /**
  * Die Einträge „Als Titelbild für …“ im Kontextmenü der Galerie: als Vorgabe
- * für jedes Projekt, jede Kategorie und jede Markierung – so lassen sich Bilder
- * aus der Galerie auch dafür verwenden. Für den Task selbst gibt es hier nichts,
- * dafür zieht man das Bild auf Karte oder Inspektor (Wunsch des Nutzers).
- * Projekte, Kategorien und Markierungen nur die des gewählten Projekts, unter
- * „Alle Projekte“ alle, Kategorien und Markierungen dann nach Projekt überschrieben.
+ * für jedes Projekt, jeden Abschnitt des Designbuchs und jede Markierung – so
+ * lassen sich Bilder aus der Galerie auch dafür verwenden. Für den Task selbst
+ * gibt es hier nichts, dafür zieht man das Bild auf Karte oder Inspektor
+ * (Wunsch des Nutzers). Projekte, Abschnitte und Markierungen nur die des
+ * gewählten Projekts, unter „Alle Projekte“ alle, dann nach Projekt überschrieben.
  */
 export function coverMenu(ws: Workspace, projectId: string | null, imageId: string | null): MenuItem[] {
   const scoped = ws.project(projectId);
@@ -309,20 +306,22 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
       if (imageId) void setCover(o, imageId);
     },
   });
-  const categories = projects.flatMap((p): MenuItem[] => {
-    const list = categoriesOf(ws, p.id);
-    if (!list.length) return [];
-    return [
-      ...(projects.length > 1 ? [{ head: p.name }] : []),
-      ...list.map((c) => item({ kind: 'category', item: c }, c.name)),
-    ];
-  });
   const marks = projects.flatMap((p): MenuItem[] => {
     const list = marksOf(ws, p.id);
     if (!list.length) return [];
     return [
       ...(projects.length > 1 ? [{ head: p.name }] : []),
       ...list.map((k) => item({ kind: 'mark', item: k }, `${k.emoji} ${k.name}`)),
+    ];
+  });
+  const sections = projects.flatMap((p): MenuItem[] => {
+    const list = numbered(sectionRows(ws, p.id));
+    if (!list.length) return [];
+    return [
+      ...(projects.length > 1 ? [{ head: p.name }] : []),
+      ...list.map((s) =>
+        item({ kind: 'task', item: s.task }, `${'\u2002'.repeat(s.level - 1)}§${s.num} ${s.task.title || 'Ohne Titel'}`),
+      ),
     ];
   });
   const group = (label: string, sub: MenuItem[]): MenuItem[] =>
@@ -333,7 +332,7 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
       'Als Titelbild für Projekt',
       projects.map((p) => item({ kind: 'project', item: p }, p.name)),
     ),
-    ...group('Als Titelbild für Kategorie', categories),
+    ...group('Als Titelbild für Abschnitt', sections),
     ...group('Als Titelbild für Markierung', marks),
   ];
 }
@@ -453,7 +452,7 @@ function mergeDrop(
  * Rechner daraufziehen, mit Strg+V einfügen (das Feld braucht dafür den Fokus)
  * oder klicken und eine Datei wählen. Mit Titelbild steht hier nur „Entfernen“;
  * die Zeile nimmt aber weiter ein Bild an und ersetzt damit das alte.
- * Erbt der Task das Bild (vom Elternteil oder als Vorgabe von Kategorie,
+ * Erbt der Task das Bild (vom Elternteil oder als Vorgabe von Abschnitt,
  * Markierung oder Projekt), bleibt das Ablagefeld – ein eigenes Bild
  * überschreibt das geerbte, „Entfernen“ gibt es nur für das eigene.
  */
@@ -518,7 +517,7 @@ export function CoverRow({ ws, task }: { ws: Workspace; task: Task }) {
 }
 
 /**
- * Das Titelbild als Vorgabe an Projekt, Kategorie oder Markierung – ein kleines
+ * Das Titelbild als Vorgabe an Projekt oder Markierung – ein kleines
  * Feld in deren Verwaltungsdialog. Ohne Bild ein Ablagefeld (Datei vom Rechner
  * daraufziehen, Strg+V, Klick für den Dateidialog), mit Bild ein Vorschaubild
  * zum Ersetzen und ✕ zum Entfernen. Aus der Galerie geht es über deren

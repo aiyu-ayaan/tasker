@@ -1,30 +1,11 @@
-import type { Category, Mark, Project, Task } from './model.js';
+import type { Mark, Project, Task } from './model.js';
 import type { Workspace } from './workspace.js';
 
 /**
- * Kategorien werden nach unten vererbt: ohne eigene gilt die des nächsten
- * übergeordneten Tasks. `from` ist null, wenn die Kategorie dem Task selbst
- * gehört, sonst der Task, von dem sie stammt.
- *
+ * Die Markierung eines Tasks, ohne eigene die des nächsten Vorfahren.
  * Abgeleitet, nie gespeichert – wird eine Unteraufgabe verschoben, ändert sich
- * ihre geerbte Kategorie dadurch automatisch.
+ * ihre geerbte Markierung dadurch automatisch.
  */
-export function effectiveCategory(
-  ws: Workspace,
-  t: Task,
-): { category: Category; from: Task | null } | null {
-  let x: Task | null = t;
-  const seen = new Set<string>();
-  while (x && !seen.has(x.id)) {
-    seen.add(x.id);
-    const category = ws.category(x.categoryId);
-    if (category) return { category, from: x === t ? null : x };
-    x = ws.task(x.parentId);
-  }
-  return null;
-}
-
-/** Die Markierung eines Tasks, ohne eigene die des nächsten Vorfahren – wie `effectiveCategory`. */
 export function effectiveMark(ws: Workspace, t: Task): Mark | null {
   const seen = new Set<string>();
   for (let x: Task | null = t; x && !seen.has(x.id); x = ws.task(x.parentId)) {
@@ -38,18 +19,46 @@ export function effectiveMark(ws: Workspace, t: Task): Mark | null {
 /** Wem das Titelbild einer Karte gehört – der Task selbst oder eine Vorgabe darüber. */
 export type CoverFrom =
   | { kind: 'task'; task: Task }
-  | { kind: 'category'; category: Category }
+  | { kind: 'section'; section: Task }
   | { kind: 'mark'; mark: Mark }
   | { kind: 'project'; project: Project };
 
 /**
- * Das Titelbild einer Karte (Kartenansicht, Versuch) über die Kette
- * Projekt → Kategorie → Markierung → Task → Unteraufgabe → …: es gilt das
- * spezifischste gesetzte Bild, das Projekt ist die letzte Vorgabe. Zuerst der
- * Task und seine Vorfahren (der nächste gewinnt), dann seine Markierung, dann
- * seine Kategorie – beide wie die Kategorie auch geerbt –, zuletzt das Projekt.
+ * Der Abschnitt im Designbuch, zu dem ein Task gehört – sein eigener oder der
+ * des nächsten Vorfahren, wie bei der Markierung.
+ */
+export function effectiveSection(ws: Workspace, t: Task): Task | null {
+  const seen = new Set<string>();
+  for (let x: Task | null = t; x && !seen.has(x.id); x = ws.task(x.parentId)) {
+    seen.add(x.id);
+    const section = ws.task(x.sectionId);
+    if (section) return section;
+  }
+  return null;
+}
+
+/**
+ * Das Hintergrundbild eines Abschnitts im Designbuch: sein eigenes, sonst das
+ * des nächsten übergeordneten Abschnitts.
+ */
+export function sectionCover(ws: Workspace, section: Task): { imageId: string; section: Task } | null {
+  const seen = new Set<string>();
+  for (let x: Task | null = section; x && !seen.has(x.id); x = ws.task(x.parentId)) {
+    seen.add(x.id);
+    if (x.coverImageId) return { imageId: x.coverImageId, section: x };
+  }
+  return null;
+}
+
+/**
+ * Das Titelbild einer Karte über die Kette Projekt → Abschnitt → Markierung →
+ * Task → Unteraufgabe → …: es gilt das spezifischste gesetzte Bild, das
+ * Projekt ist die letzte Vorgabe. Zuerst der Task und seine Vorfahren (der
+ * nächste gewinnt), dann seine Markierung, dann sein Abschnitt im Designbuch
+ * (ohne eigenes Bild das des übergeordneten Abschnitts) – Markierung und
+ * Abschnitt auch geerbt –, zuletzt das Projekt.
  *
- * Abgeleitet, nie gespeichert – wie `effectiveCategory`.
+ * Abgeleitet, nie gespeichert.
  */
 export function effectiveCover(ws: Workspace, t: Task): { imageId: string; from: CoverFrom } | null {
   const chain: Task[] = [];
@@ -65,8 +74,9 @@ export function effectiveCover(ws: Workspace, t: Task): { imageId: string; from:
   const mark = effectiveMark(ws, t);
   if (mark?.coverImageId) return { imageId: mark.coverImageId, from: { kind: 'mark', mark } };
 
-  const category = effectiveCategory(ws, t)?.category;
-  if (category?.coverImageId) return { imageId: category.coverImageId, from: { kind: 'category', category } };
+  const section = effectiveSection(ws, t);
+  const sec = section && sectionCover(ws, section);
+  if (sec) return { imageId: sec.imageId, from: { kind: 'section', section: sec.section } };
 
   const project = ws.project(t.projectId);
   if (project?.coverImageId) return { imageId: project.coverImageId, from: { kind: 'project', project } };
@@ -79,8 +89,8 @@ export function coverFromLabel(from: CoverFrom): string {
   switch (from.kind) {
     case 'task':
       return `„${from.task.title || 'Ohne Titel'}“`;
-    case 'category':
-      return `der Kategorie „${from.category.name}“`;
+    case 'section':
+      return `dem Abschnitt „${from.section.title || 'Ohne Titel'}“`;
     case 'mark':
       return `der Markierung ${from.mark.emoji} ${from.mark.name}`;
     case 'project':

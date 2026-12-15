@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
 import { checklist } from '@shared/checklist.js';
-import { effectiveCategory, effectiveTags } from '@shared/inherit.js';
+import { effectiveTags } from '@shared/inherit.js';
 import { isDone, type Milestone, type Status, type Task } from '@shared/model.js';
 import {
   CHIP_PREP,
@@ -26,7 +26,7 @@ import './stacklist.css';
 import { useStore } from '../store.js';
 import { addChild, addIn } from './actions.js';
 import { cellMenu, type CellKind } from './cellMenu.js';
-import { categoryHue, tagHue } from './colors.js';
+import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useDragging, useZone } from './dnd.js';
 import {
   CHECK_ICON,
@@ -181,7 +181,6 @@ export function StackList({
       <div className="colh">
         <span />
         <span>Aufgabe</span>
-        <span>Kategorie</span>
         <span>Labels</span>
         <span className="right">Stand</span>
       </div>
@@ -739,7 +738,6 @@ function StackRow({
         </span>
       </div>
 
-      <CategoryCell ws={ws} task={task} onClick={cell('cat')} />
       <TagCell ws={ws} task={task} onClick={cell('tags')} />
       <div className="c stand">
         {counted && (
@@ -772,33 +770,6 @@ function Lock({ ws, task }: { ws: Workspace; task: Task }) {
 }
 
 type CellClick = (e: React.MouseEvent<HTMLElement>) => void;
-
-function CategoryCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: CellClick }) {
-  const eff = effectiveCategory(ws, task);
-  if (!eff) {
-    return (
-      <div className="c cat cell" role="button" tabIndex={-1} title="Kategorie wählen" onClick={onClick}>
-        <span className="dash">–</span>
-      </div>
-    );
-  }
-  const index = ws.categories
-    .filter((c) => c.projectId === eff.category.projectId)
-    .sort((a, b) => a.order - b.order)
-    .findIndex((c) => c.id === eff.category.id);
-  return (
-    <div
-      className={`c cat cell ${eff.from ? 'inh' : ''}`}
-      role="button"
-      tabIndex={-1}
-      title={eff.from ? `Geerbt von „${eff.from.title}“ – klicken zum Ändern` : 'Kategorie ändern'}
-      onClick={onClick}
-    >
-      <span className="sw" style={{ '--h': categoryHue(index) } as React.CSSProperties} />
-      <span className={eff.from ? 'inh-n' : 'own'}>{eff.category.name}</span>
-    </div>
-  );
-}
 
 function TagCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: CellClick }) {
   const tags = effectiveTags(ws, task);

@@ -1,7 +1,7 @@
 import type { BulkAction } from '@shared/api.js';
 import { projectTags } from '@shared/inherit.js';
 import { TASK_STATUS, type Group, type Task } from '@shared/model.js';
-import { categoriesOf, draftMilestones, marksOf, groupsOf, plannedMilestones, sidequestsOf } from '@shared/outline.js';
+import { draftMilestones, marksOf, groupsOf, plannedMilestones, sidequestsOf } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { PRIO_LABEL, STATUS_LABEL } from './icons.js';
@@ -39,9 +39,6 @@ export function BulkBar({ ws }: { ws: Workspace }) {
         </Btn>
         <Btn menu={menu} items={() => prioItems(tasks, run)}>
           Priorität
-        </Btn>
-        <Btn menu={menu} items={() => categoryItems(ws, tasks, run)}>
-          Kategorie
         </Btn>
         <Btn menu={menu} items={() => markItems(ws, tasks, run)}>
           Markierung
@@ -99,7 +96,6 @@ export function bulkMenu(ws: Workspace): MenuItem[] {
     { head: `${tasks.length} ausgewählt` },
     { label: 'Status', sub: statusItems(tasks, run) },
     { label: 'Priorität', sub: prioItems(tasks, run) },
-    { label: 'Kategorie', sub: categoryItems(ws, tasks, run) },
     { label: 'Markierung', sub: markItems(ws, tasks, run) },
     { label: 'Labels', sub: labelItems(ws, tasks, run) },
     { label: 'Verschieben nach', sub: moveItems(ws, tasks, run) },
@@ -124,7 +120,7 @@ export function bulkMenu(ws: Workspace): MenuItem[] {
  * Klick auf eine Zelle einer ausgewählten Zeile: das Menü gilt der ganzen
  * Auswahl, genau wie im Prototyp (`openCell` mit `bulkItems`).
  */
-export function bulkCellMenu(ws: Workspace, kind: 'mark' | 'prio' | 'cat' | 'tags' | 'status'): MenuItem[] {
+export function bulkCellMenu(ws: Workspace, kind: 'mark' | 'prio' | 'tags' | 'status'): MenuItem[] {
   const store = useStore.getState();
   const tasks = [...store.multi].map((id) => ws.task(id)).filter((t): t is Task => !!t);
   const word = (k: number): string => (k === 1 ? 'Aufgabe' : 'Aufgaben');
@@ -134,7 +130,6 @@ export function bulkCellMenu(ws: Workspace, kind: 'mark' | 'prio' | 'cat' | 'tag
   if (kind === 'prio') return prioItems(tasks, run);
   if (kind === 'status') return statusItems(tasks, run);
   if (kind === 'mark') return markItems(ws, tasks, run);
-  if (kind === 'cat') return categoryItems(ws, tasks, run);
   return labelItems(ws, tasks, run);
 }
 
@@ -181,30 +176,7 @@ const prioItems = (tasks: Task[], run: Run): MenuItem[] =>
       run({ type: 'patch', changes: { prio: v } }, `Priorität → ${v ? PRIO_LABEL[v] : 'keine'}`),
   }));
 
-/** Kategorien gehören einem Projekt – gemischte Auswahl kann das nicht. */
-function categoryItems(ws: Workspace, tasks: Task[], run: Run): MenuItem[] {
-  const projectIds = [...new Set(tasks.map((t) => t.projectId))];
-  if (projectIds.length !== 1) {
-    return [{ label: 'Nur für Aufgaben aus einem Projekt', disabled: true }];
-  }
-  const own = categoriesOf(ws, projectIds[0] as string);
-
-  return [
-    {
-      label: 'Keine',
-      check: allSame(tasks, (t) => t.categoryId, null),
-      onSelect: () => run({ type: 'patch', changes: { categoryId: null } }, 'Kategorie entfernt'),
-    },
-    ...own.map((c) => ({
-      label: c.name,
-      check: allSame(tasks, (t) => t.categoryId, c.id),
-      onSelect: () =>
-        run({ type: 'patch', changes: { categoryId: c.id } }, `Kategorie → ${c.name}`),
-    })),
-  ];
-}
-
-/** Markierungen gehören wie Kategorien einem Projekt – gemischte Auswahl kann das nicht. */
+/** Markierungen gehören einem Projekt – gemischte Auswahl kann das nicht. */
 function markItems(ws: Workspace, tasks: Task[], run: Run): MenuItem[] {
   const projectIds = [...new Set(tasks.map((t) => t.projectId))];
   if (projectIds.length !== 1) {

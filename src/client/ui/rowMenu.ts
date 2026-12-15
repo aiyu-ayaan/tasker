@@ -10,7 +10,6 @@ import {
   type Task,
 } from '@shared/model.js';
 import {
-  categoriesOf,
   marksOf,
   doneInContainer,
   draftMilestones,
@@ -22,7 +21,6 @@ import {
   type OutlineRow,
   type OutlineView,
 } from '@shared/outline.js';
-import { effectiveCategory } from '@shared/inherit.js';
 import { planRelease, releaseLabel, releaseStatus } from '@shared/release.js';
 import type { Workspace } from '@shared/workspace.js';
 import { collapsedOf, useStore } from '../store.js';
@@ -71,7 +69,6 @@ export function taskMenu(ws: Workspace, t: Task): MenuItem[] {
       onSelect: () => void store.patch('task', t.id, { status: done ? 'open' : 'done' }),
     },
     { label: 'Status', sub: statusSub(t) },
-    { label: 'Kategorie', sub: categorySub(ws, t) },
     { label: 'Markierung', sub: markSub(ws, t) },
     { sep: true },
     { label: 'Neuer Task darunter', kbd: 'Enter', onSelect: () => void addSibling(ws, t) },
@@ -129,7 +126,6 @@ export function docMenu(ws: Workspace, t: Task): MenuItem[] {
     { label: 'Neue Seite darunter', kbd: 'Enter', onSelect: () => void addSibling(ws, t) },
     { label: 'Neue Unterseite', kbd: '⇧ Enter', onSelect: () => void addChild(t) },
     { sep: true },
-    { label: 'Kategorie', sub: categorySub(ws, t) },
     { label: 'Verschieben nach', sub: moveSub(ws, t) },
     { label: 'In anderes Projekt', sub: taskProjectSub(ws, t, { doc: true }) },
     { sep: true },
@@ -327,7 +323,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
     { label: 'Öffnen', onSelect: () => store.setScope(p.id) },
     { label: 'Umbenennen', kbd: 'Doppelklick', onSelect: () => store.setEditProject(p.id) },
     // Im selben Dialog steht das Titelbild des Projekts.
-    { label: 'Kategorien & Titelbild …', onSelect: () => store.openCategories(p.id) },
+    { label: 'Markierungen & Titelbild …', onSelect: () => store.openMarks(p.id) },
     {
       label: 'Farbe',
       sub: PROJECT_COLORS.map(([color, name]) => ({
@@ -396,31 +392,6 @@ export function releaseSub(ws: Workspace, m: Milestone): MenuItem[] {
     })),
     { sep: true },
     { label: 'Neues Release daraus anlegen', onSelect: () => void store.releaseFromMilestone(m.id) },
-  ];
-}
-
-export function categorySub(ws: Workspace, t: Task): MenuItem[] {
-  const store = useStore.getState();
-  const effective = effectiveCategory(ws, t);
-  const own = categoriesOf(ws, t.projectId);
-
-  return [
-    ...(effective?.from
-      ? [{ head: `Geerbt: ${effective.category.name} (von „${effective.from.title}“)` }]
-      : []),
-    {
-      label: effective?.from ? 'Keine eigene' : 'Keine',
-      check: !t.categoryId,
-      onSelect: () => void store.patch('task', t.id, { categoryId: null }),
-    },
-    ...own.map((c) => ({
-      label: c.name,
-      check: t.categoryId === c.id,
-      onSelect: () => void store.patch('task', t.id, { categoryId: c.id }),
-    })),
-    { sep: true },
-    // Die Kategorien gehören zum Projekt der Aufgabe, auch unter „Alle Projekte“.
-    { label: 'Kategorien verwalten …', onSelect: () => store.openCategories(t.projectId) },
   ];
 }
 

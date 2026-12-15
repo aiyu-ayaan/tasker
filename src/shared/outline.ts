@@ -1,7 +1,7 @@
-import { effectiveCategory, effectiveTags } from './inherit.js';
+import { effectiveTags } from './inherit.js';
 import { ownStatus } from './parentStatus.js';
 import { allDone } from './progress.js';
-import { isArchived, type Category, type Group, type Mark, type Milestone, type Project, type Status, type Task } from './model.js';
+import { isArchived, type Group, type Mark, type Milestone, type Project, type Status, type Task } from './model.js';
 import type { Workspace } from './workspace.js';
 
 /**
@@ -15,7 +15,7 @@ import type { Workspace } from './workspace.js';
  * Der Backlog zeigt die vorbereiteten Milestones, die Nebenquests (eine
  * besondere Gruppe je Projekt, für ein Release optional) und „Ideen & Tasks“
  * (Unsortiert plus die eigenen Gruppen). Abweichung vom Prototyp, auf Wunsch:
- * smarte Gruppen gibt es nicht – Kategorie und Markierung schränkt die
+ * smarte Gruppen gibt es nicht – Label und Markierung schränkt die
  * Filterleiste ein, und ob eine Aufgabe fertig geplant ist, sagt ihr Status „Bereit“.
  */
 
@@ -62,7 +62,6 @@ export type OutlineView = 'plan' | 'backlog' | 'docs';
 /** Filter aus der Seitenleiste. Ein gesetzter Wert schränkt ein, `null` nicht. */
 export type OutlineFilter = {
   tag?: string | null;
-  categoryId?: string | null;
   markId?: string | null;
   /** Nur Aufgaben mit genau diesem eigenen Status (Wunsch des Nutzers). */
   status?: Status | null;
@@ -204,7 +203,7 @@ export function outline(
 }
 
 export const isFiltering = (f: OutlineFilter | undefined): boolean =>
-  !!(f && (f.tag || f.categoryId || f.markId || f.status));
+  !!(f && (f.tag || f.markId || f.status));
 
 /**
  * Ein Task ist sichtbar, wenn er selbst passt oder eine seiner Unteraufgaben –
@@ -215,7 +214,6 @@ export function visibility(ws: Workspace, f: OutlineFilter | undefined): (t: Tas
 
   const matches = (t: Task): boolean => {
     if (f?.tag && !effectiveTags(ws, t).tags.includes(f.tag)) return false;
-    if (f?.categoryId && effectiveCategory(ws, t)?.category.id !== f.categoryId) return false;
     if (f?.markId && t.markId !== f.markId) return false;
     // „Unklar“ heißt hier: eigene offene Fragen.
     if (f?.status && ownStatus(t) !== f.status) return false;
@@ -300,23 +298,6 @@ export const unsortedId = (projectId: string): string => `unsorted:${projectId}`
 /** Die Markierungen eines Projekts – jedes Projekt hat seine eigenen. */
 export const marksOf = (ws: Workspace, projectId: string): Mark[] =>
   ws.marks.filter((k) => k.projectId === projectId).sort((a, b) => a.order - b.order);
-
-/** Die Kategorien eines Projekts, alphabetisch (Wunsch des Nutzers). */
-export const categoriesOf = (ws: Workspace, projectId: string): Category[] =>
-  ws.categories
-    .filter((c) => c.projectId === projectId)
-    .sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }) || a.order - b.order);
-
-/**
- * Die Stelle in der Anlage-Reihenfolge – daran hängt die Farbe. Die Anzeige
- * ist alphabetisch, die Farbe soll sich aber nicht verschieben, sobald eine
- * neue Kategorie dazwischen einsortiert wird.
- */
-export const categoryColorIndex = (ws: Workspace, c: Category): number =>
-  ws.categories
-    .filter((x) => x.projectId === c.projectId)
-    .sort((a, b) => a.order - b.order)
-    .findIndex((x) => x.id === c.id);
 
 export const plannedMilestones = (ws: Workspace, projectId: string): Milestone[] =>
   ws.milestones

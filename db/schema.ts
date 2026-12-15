@@ -53,7 +53,11 @@ export const projects = sqliteTable('project', {
   ...tracked,
 });
 
-/** Kategorien gehören zu einem Projekt und vererben sich im Baum nach unten. */
+/**
+ * Altlast: Kategorien gibt es nicht mehr – Migration 0029 hat sie in Abschnitte
+ * des Designbuchs umgewandelt. Tabelle und `task.category_id` bleiben leer
+ * stehen, weil die Spalte nur mit Neuaufbau der Task-Tabelle wegginge.
+ */
 export const categories = sqliteTable(
   'category',
   {
@@ -248,6 +252,7 @@ export const tasks = sqliteTable(
     status: text('status', { enum: TASK_STATUS }).notNull().default('open'),
     doneAt: text('done_at'),
     order: integer('sort_order').notNull().default(0),
+    /** Altlast, immer leer – siehe `categories`. */
     categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
     markId: text('mark_id').references(() => marks.id, { onDelete: 'set null' }),
     /**

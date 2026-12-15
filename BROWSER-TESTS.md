@@ -74,7 +74,7 @@ curl -s -c jar.txt -X POST http://127.0.0.1:3121/api/login -H 'Content-Type: app
 ```
 
 Danach mit `-b jar.txt` weiterarbeiten. Angelegt wird über **`POST /api/kind/:kind`** – `project`,
-`task`, `milestone`, `category`, `mark`, `group`. Es gibt keine deutschsprachigen Routen dafür.
+`task`, `milestone`, `mark`, `group`. Es gibt keine deutschsprachigen Routen dafür.
 
 ```bash
 curl -s -b jar.txt -X POST http://127.0.0.1:3121/api/kind/project -H 'Content-Type: application/json' -d '{"name":"Demo"}'

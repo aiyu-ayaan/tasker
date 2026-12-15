@@ -12,7 +12,7 @@ dagegen nur für den eigenen Schreibtisch.
 ## Was Tasker kann
 
 - **Projekte, Milestones und Aufgaben** – Aufgaben beliebig tief verschachtelt, mit Status,
-  Priorität, Kategorien, Labels und Markierungen.
+  Priorität, Labels und Markierungen; eingeordnet werden sie über die Abschnitte des Designbuchs.
 - **Ansichten** für die aktiven Milestones (Board), Plan, Backlog, Zeitplan und Releases – als
   Liste oder als Karten.
 - **Designbuch** – ein Game Design Document direkt neben den Aufgaben: Gliederung mit Nummern bis

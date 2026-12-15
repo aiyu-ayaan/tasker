@@ -1,6 +1,5 @@
 import type {
   ArchivedMember,
-  Category,
   Data,
   Group,
   Mark,
@@ -81,7 +80,6 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
   const all = <T>(sql: string, ...p: unknown[]): T[] => ctx.sqlite.prepare(sql).all(...p) as T[];
 
   const projects = all<ProjectRow>('SELECT * FROM project ORDER BY sort_order');
-  const categories = all<CategoryRow>('SELECT * FROM category ORDER BY sort_order');
   const marks = all<MarkRow>('SELECT * FROM mark ORDER BY sort_order');
   const groups = all<GroupRow>('SELECT * FROM "group" ORDER BY sort_order');
   const milestones = all<MilestoneRow>(
@@ -175,7 +173,6 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
 
   return {
     projects: projects.map(toProject),
-    categories: categories.map(toCategory),
     marks: marks.map(toMark),
     groups: groups.map(toGroup),
     milestones: milestones.map((m) => toMilestone(m, depsOfMs.get(m.id) ?? [])),
@@ -595,7 +592,6 @@ export class NotFound extends Error {
 
 const TABLE: Record<Kind, string> = {
   project: 'project',
-  category: 'category',
   mark: 'mark',
   group: '"group"',
   release: '"release"',
@@ -610,7 +606,6 @@ const TABLE: Record<Kind, string> = {
 
 const PREFIX: Record<Kind, IdPrefix> = {
   project: 'p',
-  category: 'c',
   mark: 'k',
   group: 'g',
   release: 'r',
@@ -630,7 +625,6 @@ const COLUMN: Record<string, string> = {
   milestoneId: 'milestone_id',
   groupId: 'group_id',
   releaseId: 'release_id',
-  categoryId: 'category_id',
   markId: 'mark_id',
   coverImageId: 'cover_image_id',
   playOrder: 'play_order',
@@ -662,7 +656,7 @@ const DEFAULT_MARKS = [
  * anderen (weil er dorthin gewandert ist), nimmt er die gleichnamige seines
  * Projekts – gibt es keine, wird sie dort angelegt, damit nichts verloren geht.
  */
-const HOLDER_KINDS = new Set<string>(['task', 'milestone', 'project', 'category', 'mark']);
+const HOLDER_KINDS = new Set<string>(['task', 'milestone', 'project', 'mark']);
 /** Der Eintrag als Bild-Halter – sofern diese Art Texte oder Titelbilder hat. */
 const holder = (kind: string, id: string): ImageHolder[] =>
   HOLDER_KINDS.has(kind) ? [{ kind: kind as ImageHolder['kind'], id }] : [];
@@ -1299,7 +1293,7 @@ export function duplicate(ctx: DbCtx, id: string): { id: string } {
  * seine Wurzelaufgaben, der Task selbst wandert in den Papierkorb.
  *
  * Was der Milestone nicht kennt, wird vorher weitergereicht, damit in der
- * Liste nichts verschwindet: seine Kategorie erben Unteraufgaben ohne eigene,
+ * Liste nichts verschwindet: seinen Abschnitt im Designbuch erben Unteraufgaben ohne eigenen,
  * seine Labels kommen zu ihren dazu, und worauf er selbst gewartet hat, warten
  * sie – sie haben es ohnehin von ihm geerbt. Wer auf ihn gewartet hat, wartet
  * danach auf den Milestone. Priorität, Markierung und Status fallen weg.
@@ -1350,7 +1344,7 @@ export function convertToMilestone(
       );
       const kid = read(ctx, 'task', kidId) as Task;
       const changes = {
-        ...(row['category_id'] && !kid.categoryId ? { categoryId: row['category_id'] } : {}),
+        ...(row['section_id'] && !kid.sectionId ? { sectionId: row['section_id'] } : {}),
         ...(tags.length ? { tags: [...new Set([...kid.tags, ...tags])] } : {}),
         ...(taskDeps.length ? { deps: [...new Set([...kid.deps, ...taskDeps])] } : {}),
       };
@@ -1851,11 +1845,10 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
             ? milestoneRoots(ctx, id).flatMap((r) => [r, ...descendantIds(ctx, r)])
             : [];
 
-    // Ein Projekt besitzt Kategorien, Markierungen, Gruppen und Milestones; die
+    // Ein Projekt besitzt Markierungen, Gruppen und Milestones; die
     // Datenbank löscht sie mit, also müssen sie mit in den Eintrag.
     const owned = (table: string): Record<string, unknown>[] =>
       kind === 'project' ? rowsFor(ctx, table, 'project_id', [id]) as Record<string, unknown>[] : [];
-    const categories = owned('category');
     const marks = owned('mark');
     const groups = owned('"group"');
     const milestones = owned('milestone');
@@ -1877,7 +1870,6 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
       where,
       /** Die gelösten Wurzelaufgaben (beim Release: Milestones) – beim Wiederherstellen kehren sie zurück. */
       moved: detached,
-      categories,
       marks,
       groups,
       releases,
@@ -1921,7 +1913,7 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
       )
       .run(
         trashId,
-        kind === 'category' || kind === 'mark' ? 'task' : kind,
+        kind === 'mark' ? 'task' : kind,
         kind === 'release'
           ? [row['name'], row['title']].filter(Boolean).join(' · ')
           : String(row['title'] ?? row['name'] ?? row['term'] ?? ''),
@@ -2012,8 +2004,7 @@ type TrashPayload = {
   where?: string;
   /** Wurzelaufgaben, die ein Milestone oder eine Gruppe beim Löschen losgelassen hat. */
   moved?: string[];
-  /** Nur bei einem Projekt; ältere Einträge haben sie nicht. */
-  categories?: Record<string, unknown>[];
+  /** Nur bei einem Projekt; ältere Einträge haben sie nicht. Kategorien (ältere Einträge) werden übergangen. */
   marks?: Record<string, unknown>[];
   groups?: Record<string, unknown>[];
   /** Bei einem Projekt seine Releases; die Kanäle auch bei einem einzelnen Release. */
@@ -2093,12 +2084,13 @@ export function restoreTrash(
       throw new Error('Das Release dazu liegt im Papierkorb – stell zuerst das Release wieder her');
     }
     if (p.kind === 'task' && p.row['section_id'] && !exists('task', p.row['section_id'])) p.row['section_id'] = null;
+    // Kategorien gibt es nicht mehr – ältere Einträge zeigen noch auf eine.
+    if (p.kind === 'task') p.row['category_id'] = null;
     insertRows(ctx, p.kind === 'drawing' ? 'drawing' : TABLE[p.kind], [p.row]);
     // Aus dem Papierkorb geholt reiht sich ein Milestone hinten ein (Prototyp:
     // `qorder = order = 1e6`); „Rückgängig“ stellt dagegen den alten Platz her.
     if (p.kind === 'milestone' && o.toEnd) milestoneToEnd(ctx, p.row['id'] as string);
     // Erst was das Projekt besitzt, dann die Aufgaben, die darauf zeigen.
-    insertRows(ctx, 'category', p.categories ?? []);
     insertRows(ctx, 'mark', p.marks ?? []);
     insertRows(ctx, '"group"', p.groups ?? []);
     insertRows(ctx, '"release"', p.releases ?? []);
@@ -2110,7 +2102,7 @@ export function restoreTrash(
     const linked = p.tasks
       .filter((t) => t['section_id'])
       .map((t) => ({ id: t['id'] as string, section_id: t['section_id'] as string }));
-    insertRows(ctx, 'task', parentsFirst(p.tasks.map((t) => ({ ...t, section_id: null }))));
+    insertRows(ctx, 'task', parentsFirst(p.tasks.map((t) => ({ ...t, section_id: null, category_id: null }))));
     insertRows(ctx, 'task_tag', p.tags ?? []);
     insertRows(ctx, 'drawing', p.drawings ?? []);
     insertRows(ctx, 'dependency', p.deps ?? []);
@@ -2140,7 +2132,6 @@ export function restoreTrash(
     adoptImages(ctx, [
       ...p.tasks.map((t) => ({ kind: 'task' as const, id: t['id'] as string })),
       ...(p.milestones ?? []).map((m) => ({ kind: 'milestone' as const, id: m['id'] as string })),
-      ...(p.categories ?? []).map((c) => ({ kind: 'category' as const, id: c['id'] as string })),
       ...(p.marks ?? []).map((m) => ({ kind: 'mark' as const, id: m['id'] as string })),
       ...holder(p.kind, p.row['id'] as string),
     ]);
@@ -2336,8 +2327,6 @@ function read(ctx: DbCtx, kind: Kind, id: string): unknown {
   switch (kind) {
     case 'project':
       return toProject(row as unknown as ProjectRow);
-    case 'category':
-      return toCategory(row as unknown as CategoryRow);
     case 'mark':
       return toMark(row as unknown as MarkRow);
     case 'group':
@@ -2515,7 +2504,7 @@ function nextOrder(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): numb
           : input['groupId']
             ? ['task', 'group_id = ?', input['groupId']]
             : ['task', 'project_id = ?', input['projectId']]
-      : kind === 'category' || kind === 'mark' || kind === 'pillar'
+      : kind === 'mark' || kind === 'pillar'
         ? [kind, 'project_id = ?', input['projectId']]
         : kind === 'group'
           ? ['"group"', 'project_id = ?', input['projectId']]
@@ -2634,9 +2623,6 @@ function groupValues<R, V>(
 type ProjectRow = {
   id: string; version: number; name: string; color: string; sort_order: number; cover_image_id: string | null;
 };
-type CategoryRow = {
-  id: string; version: number; project_id: string; name: string; sort_order: number; cover_image_id: string | null;
-};
 type MarkRow = {
   id: string; version: number; project_id: string; emoji: string; name: string; sort_order: number;
   cover_image_id: string | null;
@@ -2695,11 +2681,6 @@ const toCatalog = (r: CatalogRow): Catalog => ({
 
 const toProject = (r: ProjectRow): Project => ({
   id: r.id, version: r.version, name: r.name, color: r.color, order: r.sort_order,
-  coverImageId: r.cover_image_id ?? null,
-});
-
-const toCategory = (r: CategoryRow): Category => ({
-  id: r.id, version: r.version, projectId: r.project_id, name: r.name, order: r.sort_order,
   coverImageId: r.cover_image_id ?? null,
 });
 
@@ -2765,7 +2746,6 @@ const toTask = (r: TaskRow, tags: string[], deps: string[], pillars: string[] = 
   status: r.status as SetStatus,
   doneAt: r.done_at,
   order: r.sort_order,
-  categoryId: r.category_id,
   markId: r.mark_id,
   coverImageId: r.cover_image_id ?? null,
   playOrder: r.play_order ?? 0,

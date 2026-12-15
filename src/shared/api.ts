@@ -15,7 +15,6 @@ const isoDay = z
 
 export const KINDS = [
   'project',
-  'category',
   'mark',
   'group',
   'release',
@@ -41,6 +40,7 @@ export const intakeTask = z
     title: title.min(1),
     desc: desc.optional(),
     markId: id.optional(),
+    /** Kategorien gibt es nicht mehr – ältere Godot-Addons schicken sie noch mit; sie wird übergangen. */
     categoryId: id.optional(),
     prio: prio.optional(),
     /** Als Unteraufgabe dieser Aufgabe – nur eine aktive Aufgabe desselben Projekts, keine Doku-Seite. */
@@ -56,7 +56,7 @@ export const intakeTask = z
  * mitgeht. Das Godot-Addon setzt damit um, was man in der Web-App täte.
  */
 export const TOKEN_PATCH_FIELDS: Partial<Record<Kind, readonly string[]>> = {
-  task: ['title', 'desc', 'status', 'prio', 'markId', 'categoryId', 'tags', 'deps'],
+  task: ['title', 'desc', 'status', 'prio', 'markId', 'tags', 'deps'],
   milestone: ['title', 'desc', 'status', 'startDate', 'endDate', 'endAuto', 'qorder'],
 };
 
@@ -93,7 +93,6 @@ const catalogRows = z
 
 export const createSchemas = {
   project: z.object({ name: title, color: z.string().max(32).optional() }),
-  category: z.object({ projectId: id, name: title }),
   mark: z.object({ projectId: id, emoji: z.string().min(1).max(8), name: title }),
   group: z.object({ projectId: id, title }),
   // `name` ist die Versionsbezeichnung („0.4.0“). Die Kanäle bringt das neue
@@ -121,7 +120,6 @@ export const createSchemas = {
     doc: z.boolean().optional(),
     prio: prio.optional(),
     status: z.enum(TASK_STATUS).optional(),
-    categoryId: id.nullable().optional(),
     markId: id.nullable().optional(),
     tags: z.array(tag).optional(),
     deps: z.array(id).optional(),
@@ -144,7 +142,6 @@ export const patchSchemas = {
   project: z
     .object({ name: title, color: z.string().max(32), order: z.number(), coverImageId: id.nullable() })
     .partial(),
-  category: z.object({ name: title, order: z.number(), coverImageId: id.nullable() }).partial(),
   mark: z
     .object({ emoji: z.string().min(1).max(8), name: title, order: z.number(), coverImageId: id.nullable() })
     .partial(),
@@ -180,7 +177,6 @@ export const patchSchemas = {
       prio,
       status: z.enum(TASK_STATUS),
       order: z.number(),
-      categoryId: id.nullable(),
       markId: id.nullable(),
       /** Titelbild der Karte – ID eines Galeriebildes. */
       coverImageId: id.nullable(),
@@ -266,7 +262,8 @@ export type CodecksRefsResult = {
 /** Was ein Codecks-Import anlegt – bei der Vorschau: anlegen würde. */
 export type CodecksSummary = {
   projects: string[];
-  categories: string[];
+  /** Aus den Decks werden Abschnitte im Designbuch. */
+  sections: string[];
   labels: string[];
   milestones: string[];
   tasks: number;
@@ -318,7 +315,6 @@ export const bulkBody = z.object({
         .object({
           status: z.enum(TASK_STATUS),
           prio,
-          categoryId: id.nullable(),
           markId: id.nullable(),
         })
         .partial(),

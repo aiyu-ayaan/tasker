@@ -204,6 +204,13 @@
       "when": 1797347506448,
       "tag": "0028_designbuch",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797366241543,
+      "tag": "0029_kategorien_zu_abschnitten",
+      "breakpoints": true
     }
   ]
 }

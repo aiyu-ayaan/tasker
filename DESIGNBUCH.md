@@ -377,7 +377,9 @@ Getroffen am 15.12.2026:
 - **D3 Aufgabe ↔ Abschnitt:** Eine Aufgabe gehört zu höchstens **einem** Abschnitt. Bewusst einfach
   gehalten; der Nutzer rechnet damit, das nach den ersten Wochen Nutzung umzubauen (denkbar etwa:
   Abschnitte ersetzen Kategorien). Deshalb nichts darauf aufbauen, was sich nur schwer wieder ändern
-  lässt.
+  lässt. **Seit 15.12.2026 umgesetzt:** Kategorien gibt es nicht mehr; Migration 0029 hat jede in einen
+  Abschnitt umgewandelt. Abschnitte tragen Hintergrundbilder, die an der Stelle der Kategorie vererbt
+  werden (Task → Markierung → Abschnitt → übergeordneter Abschnitt → Projekt).
 - **D4 Schreibweise im gespeicherten Text** für die markierte Stelle (U1) und Entscheidungen (T5):
   Der Nutzer sieht sie wegen D1a nie; sie wird in Schritt 2a technisch festgelegt. Bedingung: Der
   gespeicherte Text bleibt Markdown, damit Suche, Export, MCP und Godot ihn weiter lesen können.

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { isBlocked } from './blocking.js';
-import { effectiveCategory, effectiveTags } from './inherit.js';
+import { effectiveTags } from './inherit.js';
 import type { Data, Prio, SetStatus, Task } from './model.js';
 import {
   allDone,
@@ -62,9 +62,6 @@ const markIdIn = (d: Dump['data'], markId: string, projectId: string): string =>
 function toData(d: Dump['data']): Data {
   return {
     projects: d.projects.map((p, i) => ({ id: p.id, version: 1, name: p.name, color: p.color, order: i, coverImageId: null })),
-    categories: d.projects.flatMap((p) =>
-      p.categories.map((c, i) => ({ id: c.id, version: 1, projectId: p.id, name: c.name, order: i, coverImageId: null })),
-    ),
     // Der Prototyp kennt Markierungen nur global; hier hat jedes Projekt seine
     // eigenen – das erste behält die IDs, die anderen bekommen Kopien.
     marks: d.projects.flatMap((p) =>
@@ -117,7 +114,6 @@ function toData(d: Dump['data']): Data {
       status: t['status'] as SetStatus,
       doneAt: (t['doneAt'] as string | null) ?? null,
       order: t['order'] as number,
-      categoryId: (t['cat'] as string | null) ?? null,
       markId: t['mark'] ? markIdIn(d, t['mark'] as string, t['project'] as string) : null,
       coverImageId: null,
       playOrder: 0,
@@ -162,7 +158,6 @@ describe('Gleichstand mit dem Prototyp', () => {
       assert.equal(allDone(ws, t), want.allDone, 'allDone');
       assert.equal(isBlocked(ws, t), want.blocked, 'blockiert');
       assert.equal(ws.isActive(t), want.active, 'aktiv');
-      assert.equal(effectiveCategory(ws, t)?.category.id ?? null, want.cat, 'Kategorie');
       assert.deepEqual(effectiveTags(ws, t).tags, want.tags, 'Labels');
       assert.deepEqual(statusSegments(ws, t).map(segKey), want.segs, 'Segmente');
     });

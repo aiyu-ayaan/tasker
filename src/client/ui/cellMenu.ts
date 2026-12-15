@@ -4,9 +4,9 @@ import { useStore } from '../store.js';
 import { bulkCellMenu } from './BulkBar.js';
 import { PRIO_LABEL, STATUS_LABEL, statusMenuIcon } from './icons.js';
 import type { MenuItem } from './Menu.js';
-import { categorySub, markSub } from './rowMenu.js';
+import { markSub } from './rowMenu.js';
 
-export type CellKind = 'mark' | 'prio' | 'cat' | 'tags' | 'status';
+export type CellKind = 'mark' | 'prio' | 'tags' | 'status';
 
 /**
  * Das Menü hinter einer Zelle der Liste – `openCell` im Prototyp. Gehört die
@@ -25,7 +25,6 @@ export function cellMenu(kind: CellKind, id: string): () => MenuItem[] {
     if (kind === 'prio') return prioItems(id, t.prio);
     if (kind === 'status') return statusItems(id, t.status);
     if (kind === 'mark') return markSub(ws, t);
-    if (kind === 'cat') return categorySub(ws, t);
     return labelItems(id);
   };
 }

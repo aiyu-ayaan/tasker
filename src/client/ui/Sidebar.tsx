@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { effectiveCategory, effectiveTags } from '@shared/inherit.js';
+import { effectiveTags } from '@shared/inherit.js';
 import { isDone, SHOWN_STATUS, type Project, type Task } from '@shared/model.js';
-import { categoriesOf, categoryColorIndex, isLooseRoot, marksOf } from '@shared/outline.js';
+import { isLooseRoot, marksOf } from '@shared/outline.js';
 import { ownStatus } from '@shared/parentStatus.js';
 import type { Workspace } from '@shared/workspace.js';
 import type { Account } from '../api.js';
 import { archiveWorkspace, currentProjectId, useStore } from '../store.js';
-import { categoryHue, tagHue } from './colors.js';
+import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
 import { SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
 import { useMenu } from './Menu.js';
@@ -14,7 +14,7 @@ import { projectMenu } from './rowMenu.js';
 
 /**
  * Die Seitenleiste, Aufbau und Verhalten wie im Prototyp: Projekte mit „Alle
- * Projekte“, darunter Status, Kategorien, Markierungen und Labels als Filter, unten
+ * Projekte“, darunter Status, Markierungen und Labels als Filter, unten
  * Konto und Fußzeile.
  *
  * Die Zahlen beziehen sich auf die aktuelle Ansicht, nicht auf den gesamten
@@ -24,14 +24,12 @@ export function Sidebar({
   ws,
   account,
   onProfile,
-  onManageCategories,
   onManageMarks,
   onHelp,
 }: {
   ws: Workspace;
   account: Account;
   onProfile: () => void;
-  onManageCategories: () => void;
   onManageMarks: () => void;
   onHelp: () => void;
 }) {
@@ -75,9 +73,6 @@ export function Sidebar({
   }
   const tags = [...tagCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 
-  const categories = projectId
-    ? categoriesOf(ws, projectId)
-    : [];
   const marks = projectId ? marksOf(ws, projectId) : [];
 
   const trashCount = state.trash?.length ?? 0;
@@ -192,38 +187,6 @@ export function Sidebar({
       </div>
 
       {projectId && scope !== 'all' && (
-        <div className="nav" aria-label="Kategorien">
-          <div className="nav-h nav-h-row">
-            Kategorien
-            <button className="linkish" onClick={onManageCategories}>
-              Verwalten
-            </button>
-          </div>
-          {categories.map((c) => (
-            <FilterItem
-              key={c.id}
-              target={{ type: 'category', category: c }}
-              on={filter.categoryId === c.id}
-              n={countBy((t) => effectiveCategory(vws, t)?.category.id === c.id)}
-              onClick={() => setFilter({ categoryId: filter.categoryId === c.id ? null : c.id })}
-              icon={
-                <span
-                  className="cat-sw"
-                  style={{ '--h': categoryHue(categoryColorIndex(ws, c)) } as React.CSSProperties}
-                />
-              }
-              label={c.name}
-            />
-          ))}
-          {!categories.length && (
-            <button className="nav-i muted" onClick={onManageCategories}>
-              + Kategorie anlegen
-            </button>
-          )}
-        </div>
-      )}
-
-      {projectId && scope !== 'all' && (
         <div className="nav" aria-label="Markierungen">
           <div className="nav-h nav-h-row">
             Markierungen
@@ -326,7 +289,7 @@ function ProjectItem({
 }
 
 /**
- * Kategorie oder Markierung als Filter. Ein Galeriebild, hierher gezogen, wird
+ * Markierung als Filter. Ein Galeriebild, hierher gezogen, wird
  * ihr Kartenbild (Wunsch des Nutzers).
  */
 function FilterItem({
@@ -337,7 +300,7 @@ function FilterItem({
   icon,
   label,
 }: {
-  target: Extract<Target, { type: 'category' | 'mark' }>;
+  target: Extract<Target, { type: 'mark' }>;
   on: boolean;
   n: number;
   onClick: () => void;

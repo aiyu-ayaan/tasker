@@ -10,7 +10,8 @@ import { create } from './repo.js';
  * Zuordnung, wie mit dem Nutzer abgesprochen:
  * - Projekt → Projekt. Gibt es schon eines mit dem Namen, bricht der Import ab.
  * - Hero-Card → Aufgabe, ihre Karten → Unteraufgaben.
- * - Deck einer Karte ohne Hero-Card → Kategorie; Deck einer Karte unter einer
+ * - Deck einer Karte ohne Hero-Card → Abschnitt im Designbuch (Reifegrad „Idee“),
+ *   die Karte setzt ihn um; Deck einer Karte unter einer
  *   Hero-Card → Label (dort ist das Deck das Fach: Art, Coding, …). Das Deck
  *   „Backlog“ ist nur der Ablageort und wird nichts.
  * - Milestone → geplanter Milestone mit festem Enddatum.
@@ -169,7 +170,7 @@ function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
 
   const summary: CodecksSummary = {
     projects: [],
-    categories: [],
+    sections: [],
     labels: [],
     milestones: [],
     tasks: 0,
@@ -179,7 +180,7 @@ function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
   };
 
   const projectIds = new Map<string, string>();
-  const categoryIds = new Map<string, string>();
+  const sectionIds = new Map<string, string>();
   const milestoneIds = new Map<string, string>();
   const taskIds = new Map<string, string>();
 
@@ -195,14 +196,15 @@ function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
     return id;
   };
 
-  const categoryOf = (projectId: string, deck: string): string | null => {
+  /** Jedes Deck wird ein Abschnitt im Designbuch, Reifegrad „Idee“. */
+  const sectionOf = (projectId: string, deck: string): string | null => {
     if (!deck || deck === PLAIN_DECK) return null;
     const key = `${projectId}\n${deck}`;
-    let id = categoryIds.get(key);
+    let id = sectionIds.get(key);
     if (!id) {
-      id = (create(ctx, 'category', { projectId, name: deck }) as { id: string }).id;
-      categoryIds.set(key, id);
-      summary.categories.push(deck);
+      id = (create(ctx, 'task', { projectId, title: deck, doc: true, maturity: 'idee' }) as { id: string }).id;
+      sectionIds.set(key, id);
+      summary.sections.push(deck);
     }
     return id;
   };
@@ -254,7 +256,7 @@ function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
         ? { parentId: taskIds.get(parent.id) }
         : {
             milestoneId: doc ? null : milestoneOf(projectId, card),
-            categoryId: doc ? null : categoryOf(projectId, card.deck),
+            sectionId: doc ? null : sectionOf(projectId, card.deck),
           }),
     }) as { id: string };
     taskIds.set(card.id, task.id);
