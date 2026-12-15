@@ -41,13 +41,14 @@ import { findTerm, termCount } from '@shared/glossary.js';
 import type { Maturity, Pillar, Term } from '@shared/model.js';
 import { questions } from '@shared/questions.js';
 import type { Workspace } from '@shared/workspace.js';
-import { api } from '../api.js';
+import { api, imageUrl } from '../api.js';
 import { useStore } from '../store.js';
 import { refResolver, refsAsText, searchRefs, useRefResolver } from '../ui/refs.js';
 import { exportMarkdown } from './exportBook.js';
 import { addSection, createDesign, saveOutline, useBook, type Book } from './data.js';
 import { SectionEditor, freshTasks } from './SectionEditor.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
+import { setCover, uploadCover } from '../ui/Cards.js';
 import './design.css';
 
 /**
@@ -145,6 +146,44 @@ function copySectionRef(s: SectionInfo): void {
   useStore.getState().say(`Verweis auf §${s.num} kopiert ($${s.task.ref}) – im Text wird daraus „§${s.num} ${s.task.title}“`);
 }
 
+/**
+ * Ein Bild dezent hinter Kopf oder Abschnitt – wie das Titelbild hinter dem
+ * Inspektor: oben bündig, auf Breite gebracht, unten weich ausgeblendet.
+ */
+function BgCover({ id }: { id: string }) {
+  return (
+    <div className="bg-cover" aria-hidden>
+      <img src={imageUrl(id)} alt="" />
+    </div>
+  );
+}
+
+/** Dateidialog für das Hintergrundbild eines Abschnitts. */
+function pickSectionCover(s: SectionInfo): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.onchange = () => void uploadCover({ kind: 'task', item: s.task }, input.files);
+  input.click();
+}
+
+/** Ein Bild vom Rechner auf die Überschrift ziehen setzt es als Hintergrund. */
+function coverDrop(s: SectionInfo): Pick<React.HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDrop'> {
+  const files = (e: React.DragEvent): boolean => [...e.dataTransfer.types].includes('Files');
+  return {
+    onDragOver: (e) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    },
+    onDrop: (e) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      void uploadCover({ kind: 'task', item: s.task }, e.dataTransfer.files);
+    },
+  };
+}
+
 /** Rechtsklick auf einen Abschnitt in Gliederung und Dokument (C3). Wählt nichts aus. */
 function sectionMenu(book: Book, s: SectionInfo, onGo?: (id: string) => void): MenuItem[] {
   const store = useStore.getState();
@@ -162,6 +201,14 @@ function sectionMenu(book: Book, s: SectionInfo, onGo?: (id: string) => void): M
     },
     ...(s.level < MAX_LEVEL
       ? [{ label: 'Unterabschnitt anlegen', onSelect: () => void addSection(book.projectId, 'Neuer Abschnitt', s.id) }]
+      : []),
+    { sep: true },
+    {
+      label: s.task.coverImageId ? 'Hintergrundbild ersetzen …' : 'Hintergrundbild wählen …',
+      onSelect: () => pickSectionCover(s),
+    },
+    ...(s.task.coverImageId
+      ? [{ label: 'Hintergrundbild entfernen', onSelect: () => void setCover({ kind: 'task', item: s.task }, null) }]
       : []),
     { sep: true },
     {
@@ -419,15 +466,18 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
         <div className="scroller" ref={scroller} onScroll={onScroll}>
           {mode === 'doc' && (
             <div className="doc">
-              <Editable
-                tag="h1"
-                className="doc-title"
-                value={project?.name ?? ''}
-                placeholder="Ohne Namen"
-                onSave={(v) => v && void useStore.getState().renameProject(book.projectId, v)}
-              />
-              <div className="doc-sub">{sub}</div>
-              <Pillars book={book} />
+              <div className="doc-head">
+                {project?.coverImageId && <BgCover id={project.coverImageId} />}
+                <Editable
+                  tag="h1"
+                  className="doc-title"
+                  value={project?.name ?? ''}
+                  placeholder="Ohne Namen"
+                  onSave={(v) => v && void useStore.getState().renameProject(book.projectId, v)}
+                />
+                <div className="doc-sub">{sub}</div>
+                <Pillars book={book} />
+              </div>
               {!book.sections.length && <Start onPick={(k) => void useTemplate(k)} />}
               {book.sections.map((s) => (
                 <Section
@@ -770,7 +820,9 @@ function Section({
   const pillarIdx = new Map(book.pillars.map((p, i) => [p.id, i]));
   return (
     <section className={`dsec ${s.maturity}`} id={`sec-${s.id}`} data-sec={s.id} onFocusCapture={onFocus}>
+      {s.task.coverImageId && <BgCover id={s.task.coverImageId} />}
       <H
+        {...coverDrop(s)}
         onContextMenu={(e) => {
           e.preventDefault();
           menu.openAtPoint(e.clientX, e.clientY, sectionMenu(book, s));
