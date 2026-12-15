@@ -15,6 +15,8 @@ import { appEvents } from './events.js';
 import { handleMcp } from './mcp.js';
 import { createToken, listTokens, revokeToken, tokenValid } from './tokens.js';
 import { runMigrations } from './migrate.js';
+import { adoptAll, kickSync, sweepStore, syncImages } from './images.js';
+import { imageStore } from './imageStore.js';
 import { getSettings } from './settings.js';
 import {
   SESSION_COOKIE,
@@ -48,6 +50,40 @@ ensureSidequestGroups(appDb);
   if (repaired) console.log(`Release-Stempel aufgeräumt: ${repaired}`);
 }
 const boot = recordBoot();
+{
+  // Bilder bleiben in ihrem Projekt: Verweise über Projektgrenzen werden zu Kopien.
+  const adopted = adoptAll(appDb);
+  if (adopted) console.log(`Bilder anderer Projekte als Kopie übernommen: ${adopted} Einträge.`);
+}
+const store = imageStore(appDb);
+if (PRODUCTION && store.kind !== 'bucket') {
+  console.warn(
+    'WARNUNG: Keine Bild-Ablage (Bucket) eingerichtet – Bilder landen im Ordner neben der Datenbank. ' +
+      'Verbinde in Railway den Bucket mit diesem Dienst (Stil „AWS SDK (Generic)“).',
+  );
+}
+/**
+ * Der Abgleich mit der Ablage läuft im Hintergrund: beim ersten Start nach dem
+ * Umzug zieht er alle Bilder aus der Datenbank hinüber, danach räumt er nur
+ * noch hinterher. Bis dahin liefert der Server noch aus der Datenbank.
+ */
+void (async () => {
+  try {
+    const r = await syncImages(appDb);
+    if (r.uploaded || r.copied || r.deleted || r.orphans || r.errors) {
+      console.log(
+        `Bild-Ablage (${store.kind}): ${r.uploaded} umgezogen, ${r.copied} kopiert, ` +
+          `${r.deleted} gelöscht, ${r.orphans} ohne Projekt entfernt, ${r.errors} Fehler.`,
+      );
+    }
+    const swept = await sweepStore(appDb);
+    if (swept) console.log(`Bild-Ablage: ${swept} verwaiste Dateien entfernt.`);
+  } catch (e) {
+    console.error('Bild-Abgleich beim Start fehlgeschlagen:', e);
+  }
+})();
+// Was ein fehlgeschlagener Durchgang liegen ließ, holt der nächste nach.
+setInterval(() => kickSync(appDb, 0), 5 * 60_000).unref();
 
 const app = new Hono<{ Variables: { viaToken: boolean } }>();
 
@@ -235,6 +271,7 @@ app.delete('/api/tokens/:id', (c) =>
 app.get('/api/status', (c) =>
   c.json({
     database: DATABASE_PATH,
+    imageStore: store.kind,
     boots: boot.boots,
     firstBootAt: boot.firstBootAt,
   }),

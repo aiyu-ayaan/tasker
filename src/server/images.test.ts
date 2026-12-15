@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
@@ -9,10 +9,13 @@ import { createDbCtx, type DbCtx } from './db.js';
 import {
   GONE_NOTE,
   addFolder,
+  adoptAll,
+  bigKey,
   deleteFolder,
   folderTree,
   getFolder,
   getImage,
+  hashOf,
   moveFolder,
   moveImages,
   imageBytes,
@@ -20,11 +23,16 @@ import {
   listImages,
   purgeImage,
   putImage,
+  smallKey,
+  storageKey,
+  sweepStore,
+  syncImages,
   trashImage,
   untrashImage,
   usage,
 } from './images.js';
-import { archive, create, expireTrash, loadTrash, patch, purgeTrash, remove, restoreTrash } from './repo.js';
+import { folderStore, useImageStore, type ImageStore } from './imageStore.js';
+import { archive, create, expireTrash, loadTrash, move, patch, purgeTrash, remove, restoreTrash } from './repo.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-bilder-'));
 const opened: DbCtx[] = [];
@@ -35,24 +43,33 @@ after(() => {
 });
 
 let ctx: DbCtx;
+let store: ImageStore;
+let root: string;
 let n = 0;
+/** Das Projekt, in dem `put` ablegt, wenn nichts anderes gesagt ist. */
+let P: string;
 
 beforeEach(() => {
-  ctx = createDbCtx(join(dir, `b${n++}.db`));
+  ctx = createDbCtx(join(dir, `b${n}.db`));
+  root = join(dir, `ablage${n++}`);
+  store = folderStore(root);
+  useImageStore(ctx, store);
   opened.push(ctx);
   migrate(ctx.db, { migrationsFolder: 'db/migrations' });
+  P = mkProject().id;
 });
 
-const mkProject = () => create(ctx, 'project', { name: 'Spiel' }) as { id: string };
-const mkTask = (o: Record<string, unknown>) => create(ctx, 'task', o) as Task;
-const mkMilestone = (o: Record<string, unknown>) => create(ctx, 'milestone', o) as Milestone;
+const mkProject = (name = 'Spiel') => create(ctx, 'project', { name }) as Project;
+const mkTask = (o: Record<string, unknown>) => create(ctx, 'task', { projectId: P, ...o }) as Task;
+const mkMilestone = (o: Record<string, unknown>) => create(ctx, 'milestone', { projectId: P, ...o }) as Milestone;
 
 const readDesc = (kind: 'task' | 'milestone', id: string): string =>
   (ctx.sqlite.prepare(`SELECT desc FROM ${kind} WHERE id = ?`).get(id) as { desc: string }).desc;
 
-const put = (bytes: string, o: { projectId?: string | null; name?: string } = {}) =>
+const put = (bytes: string, o: { projectId?: string; name?: string; folderId?: string } = {}) =>
   putImage(ctx, {
-    projectId: o.projectId ?? null,
+    projectId: o.projectId ?? P,
+    folderId: o.folderId ?? null,
     name: o.name ?? 'Screenshot',
     mime: 'image/webp',
     width: 100,
@@ -61,30 +78,71 @@ const put = (bytes: string, o: { projectId?: string | null; name?: string } = {}
     thumb: Buffer.from('klein-' + bytes),
   });
 
+const text = async (id: string, size: 'gross' | 'klein' = 'gross') =>
+  (await imageBytes(ctx, id, size))?.bytes.toString() ?? null;
+
+/** Liegt die Datei des Bildes in der Ablage? */
+const stored = async (projectId: string, id: string): Promise<boolean> =>
+  !!(await store.get(bigKey(storageKey(projectId, id), 'image/webp')));
+
+/** Ein Bild wie vor dem Umzug: Bytes in der Datenbank, ID = Inhalts-Hash. */
+const legacy = (bytes: string, projectId: string | null): string => {
+  const id = hashOf(Buffer.from(bytes));
+  ctx.sqlite
+    .prepare(
+      `INSERT INTO image (id, project_id, hash, name, mime, width, height, size, bytes, thumb)
+       VALUES (?, ?, ?, 'Alt', 'image/webp', 1, 1, ?, ?, ?)`,
+    )
+    .run(id, projectId, id, bytes.length, Buffer.from(bytes), Buffer.from('klein-' + bytes));
+  return id;
+};
+
 describe('Bilder ablegen', () => {
-  it('legt ein Bild an und liefert seine Bytes zurück', () => {
-    const m = put('inhalt');
+  it('legt ein Bild an, die Bytes liegen in der Ablage', async () => {
+    const m = await put('inhalt');
     assert.match(m.id, /^b/);
     assert.equal(m.size, Buffer.from('inhalt').length);
-    assert.equal(imageBytes(ctx, m.id, 'gross')?.bytes.toString(), 'inhalt');
-    assert.equal(imageBytes(ctx, m.id, 'klein')?.bytes.toString(), 'klein-inhalt');
+    assert.equal(await text(m.id), 'inhalt');
+    assert.equal(await text(m.id, 'klein'), 'klein-inhalt');
+    // Im Ordner des Projekts – und nicht in der Datenbank.
+    assert.ok(existsSync(join(root, 'projekte', P, 'bilder', `${m.id}.webp`)));
+    assert.ok(existsSync(join(root, 'projekte', P, 'bilder', `${m.id}-klein.webp`)));
+    const row = ctx.sqlite.prepare('SELECT bytes, thumb FROM image WHERE id = ?').get(m.id) as {
+      bytes: Buffer | null;
+      thumb: Buffer | null;
+    };
+    assert.deepEqual(row, { bytes: null, thumb: null });
   });
 
-  it('derselbe Inhalt landet nur einmal in der Datenbank', () => {
-    const erst = put('gleich', { name: 'Erster Name' });
-    const nochmal = put('gleich', { name: 'Zweiter Name' });
+  it('derselbe Inhalt landet je Projekt nur einmal', async () => {
+    const erst = await put('gleich', { name: 'Erster Name' });
+    const nochmal = await put('gleich', { name: 'Zweiter Name' });
     assert.equal(nochmal.id, erst.id);
     // Der erste Name bleibt – es ist dieselbe Zeile, nicht eine zweite.
     assert.equal(nochmal.name, 'Erster Name');
     assert.equal(listImages(ctx).length, 1);
   });
 
-  it('ein gelöschtes Bild kommt beim erneuten Einfügen zurück', () => {
-    const m = put('wieder');
+  it('dasselbe Bild in zwei Projekten sind zwei Bilder', async () => {
+    const q = mkProject('Anderes');
+    const a = await put('gleich');
+    const b = await put('gleich', { projectId: q.id });
+    assert.notEqual(a.id, b.id);
+    assert.equal(b.projectId, q.id);
+    assert.ok(await stored(P, a.id));
+    assert.ok(await stored(q.id, b.id));
+  });
+
+  it('ohne Projekt gibt es kein Bild', async () => {
+    await assert.rejects(put('los', { projectId: '' }), /Projekt/);
+  });
+
+  it('ein gelöschtes Bild kommt beim erneuten Einfügen zurück', async () => {
+    const m = await put('wieder');
     trashImage(ctx, m.id, 'x1');
     assert.ok(getImage(ctx, m.id)?.deletedAt);
 
-    const nochmal = put('wieder');
+    const nochmal = await put('wieder');
     assert.equal(nochmal.deletedAt, null);
     // Und der Eintrag im Papierkorb ist mitgegangen, sonst stünde dort ein Geist.
     const rest = ctx.sqlite
@@ -96,8 +154,8 @@ describe('Bilder ablegen', () => {
 
 describe('Verweise im Text', () => {
   it('findet die Bilder in einer Beschreibung', () => {
-    const text = 'Vorher ![Eins](/api/bilder/bAAA) und ![Zwei](/api/bilder/bBBB) danach.';
-    assert.deepEqual(imageRefs(text), ['bAAA', 'bBBB']);
+    const t = 'Vorher ![Eins](/api/bilder/bAAA) und ![Zwei](/api/bilder/bBBB) danach.';
+    assert.deepEqual(imageRefs(t), ['bAAA', 'bBBB']);
   });
 
   it('lässt fremde Adressen in Ruhe', () => {
@@ -106,14 +164,13 @@ describe('Verweise im Text', () => {
 });
 
 describe('Verwendungen nachsehen', () => {
-  it('unterscheidet lebend, archiviert und Papierkorb', () => {
-    const p = mkProject();
-    const bild = put('geteilt');
+  it('unterscheidet lebend, archiviert und Papierkorb', async () => {
+    const bild = await put('geteilt');
     const verweis = `![B](/api/bilder/${bild.id})`;
 
-    const lebt = mkTask({ projectId: p.id, title: 'Lebt', desc: verweis });
-    const alt = mkTask({ projectId: p.id, title: 'Alt', desc: verweis });
-    const weg = mkTask({ projectId: p.id, title: 'Weg', desc: verweis });
+    const lebt = mkTask({ title: 'Lebt', desc: verweis });
+    const alt = mkTask({ title: 'Alt', desc: verweis });
+    const weg = mkTask({ title: 'Weg', desc: verweis });
     archive(ctx, 'task', alt.id);
     remove(ctx, 'task', weg.id);
 
@@ -123,16 +180,15 @@ describe('Verwendungen nachsehen', () => {
     assert.deepEqual(u?.trashed.map((e) => e.id), [weg.id]);
   });
 
-  it('findet auch Milestones', () => {
-    const p = mkProject();
-    const bild = put('ms');
-    const m = mkMilestone({ projectId: p.id, title: 'M', desc: `![B](/api/bilder/${bild.id})` });
+  it('findet auch Milestones', async () => {
+    const bild = await put('ms');
+    const m = mkMilestone({ title: 'M', desc: `![B](/api/bilder/${bild.id})` });
     const u = usage(ctx).get(bild.id);
     assert.deepEqual(u?.live, [{ kind: 'milestone', id: m.id, title: 'M' }]);
   });
 
-  it('ein Bild ohne Verweis taucht gar nicht auf', () => {
-    const bild = put('einsam');
+  it('ein Bild ohne Verweis taucht gar nicht auf', async () => {
+    const bild = await put('einsam');
     assert.equal(usage(ctx).get(bild.id), undefined);
     // Im Bestand steht es trotzdem – die Galerie zeigt es als ungenutzt.
     assert.equal(listImages(ctx).length, 1);
@@ -140,8 +196,8 @@ describe('Verwendungen nachsehen', () => {
 });
 
 describe('Bilder löschen', () => {
-  it('geht über den Papierkorb und ist umkehrbar', () => {
-    const bild = put('weg damit');
+  it('geht über den Papierkorb und ist umkehrbar', async () => {
+    const bild = await put('weg damit');
     const meta = trashImage(ctx, bild.id, 'x9');
     assert.ok(meta?.deletedAt);
 
@@ -151,28 +207,43 @@ describe('Bilder löschen', () => {
     assert.equal(eintrag.kind, 'image');
     assert.equal(eintrag.title, 'Screenshot');
     // Die Bytes liegen noch da – frei wird der Platz erst beim Leeren.
-    assert.equal(imageBytes(ctx, bild.id, 'gross')?.bytes.toString(), 'weg damit');
+    assert.equal(await text(bild.id), 'weg damit');
 
     assert.equal(untrashImage(ctx, bild.id), true);
     assert.equal(getImage(ctx, bild.id)?.deletedAt, null);
   });
 
-  it('zweimal löschen legt keinen zweiten Eintrag an', () => {
-    const bild = put('doppelt');
+  it('zweimal löschen legt keinen zweiten Eintrag an', async () => {
+    const bild = await put('doppelt');
     assert.ok(trashImage(ctx, bild.id, 'x1'));
     assert.equal(trashImage(ctx, bild.id, 'x2'), null);
   });
 
-  it('endgültig entfernt ist wirklich weg', () => {
-    const bild = put('endgueltig');
+  it('endgültig entfernt ist wirklich weg – auch aus der Ablage, nach dem Abgleich', async () => {
+    const bild = await put('endgueltig');
     trashImage(ctx, bild.id, 'x1');
     purgeImage(ctx, bild.id);
     assert.equal(getImage(ctx, bild.id), null);
-    assert.equal(imageBytes(ctx, bild.id, 'gross'), null);
+    assert.equal(await text(bild.id), null);
+    // Die Datei fällt erst im Abgleich, nicht in der Transaktion.
+    assert.ok(await stored(P, bild.id));
+    const r = await syncImages(ctx);
+    assert.equal(r.deleted, 1);
+    assert.equal(await stored(P, bild.id), false);
+    assert.equal(await store.get(smallKey(storageKey(P, bild.id))), null);
   });
 
-  it('steht im Papierkorb und kommt von dort zurück', () => {
-    const bild = put('ueber den papierkorb');
+  it('wird dasselbe Bild vor dem Abgleich neu eingefügt, bleibt die Datei', async () => {
+    const bild = await put('zurueck');
+    purgeImage(ctx, bild.id);
+    const neu = await put('zurueck');
+    assert.equal(neu.id, bild.id);
+    await syncImages(ctx);
+    assert.equal(await text(neu.id), 'zurueck');
+  });
+
+  it('steht im Papierkorb und kommt von dort zurück', async () => {
+    const bild = await put('ueber den papierkorb');
     trashImage(ctx, bild.id, 'x1');
 
     const eintrag = loadTrash(ctx).find((e) => e.id === 'x1');
@@ -185,10 +256,9 @@ describe('Bilder löschen', () => {
     assert.equal(loadTrash(ctx).length, 0);
   });
 
-  it('beim Leeren fallen die Bytes – und zwar ohne Rückgängig', () => {
-    const p = mkProject();
-    const bild = put('faellt weg');
-    const t = mkTask({ projectId: p.id, title: 'Auch weg' });
+  it('beim Leeren fallen die Bytes – und zwar ohne Rückgängig', async () => {
+    const bild = await put('faellt weg');
+    const t = mkTask({ title: 'Auch weg' });
     trashImage(ctx, bild.id, 'x1');
     remove(ctx, 'task', t.id);
 
@@ -207,12 +277,11 @@ describe('Bilder löschen', () => {
     assert.deepEqual(zurueck.rows.map((r) => r.kind), ['task']);
   });
 
-  it('hinterlässt in den Beschreibungen einen Hinweis', () => {
-    const p = mkProject();
-    const bild = put('verschwindet');
+  it('hinterlässt in den Beschreibungen einen Hinweis', async () => {
+    const bild = await put('verschwindet');
     const verweis = `![Screenshot](/api/bilder/${bild.id})`;
-    const t = mkTask({ projectId: p.id, title: 'Mit Bild', desc: `Oben\n\n${verweis}\n\nUnten` });
-    const m = mkMilestone({ projectId: p.id, title: 'M', desc: verweis });
+    const t = mkTask({ title: 'Mit Bild', desc: `Oben\n\n${verweis}\n\nUnten` });
+    const m = mkMilestone({ title: 'M', desc: verweis });
 
     // Im Papierkorb ändert sich noch nichts – das Bild ist ja noch da.
     trashImage(ctx, bild.id, 'x1');
@@ -223,14 +292,9 @@ describe('Bilder löschen', () => {
     assert.equal(readDesc('milestone', m.id), GONE_NOTE);
   });
 
-  it('der Hinweis erreicht auch Aufgaben im Papierkorb', () => {
-    const p = mkProject();
-    const bild = put('auch dort');
-    const t = mkTask({
-      projectId: p.id,
-      title: 'Liegt im Papierkorb',
-      desc: `![B](/api/bilder/${bild.id})`,
-    });
+  it('der Hinweis erreicht auch Aufgaben im Papierkorb', async () => {
+    const bild = await put('auch dort');
+    const t = mkTask({ title: 'Liegt im Papierkorb', desc: `![B](/api/bilder/${bild.id})` });
     remove(ctx, 'task', t.id);
     const eintrag = loadTrash(ctx)[0] as { id: string };
 
@@ -241,10 +305,9 @@ describe('Bilder löschen', () => {
     assert.equal(readDesc('task', t.id), GONE_NOTE);
   });
 
-  it('ein Titelbild zählt als Verwendung und fällt beim Entfernen weg', () => {
-    const p = mkProject();
-    const bild = put('titel');
-    const t = mkTask({ projectId: p.id, title: 'Karte' });
+  it('ein Titelbild zählt als Verwendung und fällt beim Entfernen weg', async () => {
+    const bild = await put('titel');
+    const t = mkTask({ title: 'Karte' });
     const gesetzt = patch(ctx, 'task', t.id, t.version, { coverImageId: bild.id }) as Task;
     assert.equal(gesetzt.coverImageId, bild.id);
     assert.deepEqual(usage(ctx).get(bild.id)?.live.map((e) => e.id), [t.id]);
@@ -258,11 +321,11 @@ describe('Bilder löschen', () => {
     assert.equal(row.version, gesetzt.version + 1);
   });
 
-  it('Titelbild-Vorgaben an Projekt, Kategorie und Markierung zählen und fallen beim Entfernen weg', () => {
-    const p = mkProject() as Project;
-    const c = create(ctx, 'category', { projectId: p.id, name: 'Player' }) as Category;
-    const k = create(ctx, 'mark', { projectId: p.id, emoji: '🐞', name: 'Bug' }) as Mark;
-    const bild = put('vorgabe');
+  it('Titelbild-Vorgaben an Projekt, Kategorie und Markierung zählen und fallen beim Entfernen weg', async () => {
+    const p = ctx.sqlite.prepare('SELECT * FROM project WHERE id = ?').get(P) as { id: string; version: number };
+    const c = create(ctx, 'category', { projectId: P, name: 'Player' }) as Category;
+    const k = create(ctx, 'mark', { projectId: P, emoji: '🐞', name: 'Bug' }) as Mark;
+    const bild = await put('vorgabe');
     const gp = patch(ctx, 'project', p.id, p.version, { coverImageId: bild.id }) as Project;
     const gc = patch(ctx, 'category', c.id, c.version, { coverImageId: bild.id }) as Category;
     const gk = patch(ctx, 'mark', k.id, k.version, { coverImageId: bild.id }) as Mark;
@@ -290,12 +353,10 @@ describe('Bilder löschen', () => {
     }
   });
 
-  it('lässt andere Bilder im selben Text unberührt', () => {
-    const p = mkProject();
-    const weg = put('weg');
-    const bleibt = put('bleibt');
+  it('lässt andere Bilder im selben Text unberührt', async () => {
+    const weg = await put('weg');
+    const bleibt = await put('bleibt');
     const t = mkTask({
-      projectId: p.id,
       title: 'Zwei Bilder',
       desc: `![A](/api/bilder/${weg.id}) und ![B](/api/bilder/${bleibt.id})`,
     });
@@ -304,8 +365,8 @@ describe('Bilder löschen', () => {
     assert.equal(readDesc('task', t.id), `${GONE_NOTE} und ![B](/api/bilder/${bleibt.id})`);
   });
 
-  it('die Frist nimmt ein altes Bild mit', () => {
-    const bild = put('zu alt');
+  it('die Frist nimmt ein altes Bild mit', async () => {
+    const bild = await put('zu alt');
     trashImage(ctx, bild.id, 'x1');
     ctx.sqlite
       .prepare('UPDATE trash SET deleted_at = ? WHERE id = ?')
@@ -316,11 +377,179 @@ describe('Bilder löschen', () => {
   });
 });
 
+describe('Projekte bleiben getrennt', () => {
+  it('ein Task, der das Projekt wechselt, nimmt Kopien seiner Bilder mit', async () => {
+    const q = mkProject('Anderes');
+    const bild = await put('wandert');
+    const titel = await put('titelbild');
+    const t = mkTask({ title: 'Umzug', desc: `Text ![B](/api/bilder/${bild.id}) Ende` });
+    patch(ctx, 'task', t.id, t.version, { coverImageId: titel.id });
+    const kind = mkTask({ title: 'Kind', parentId: t.id, desc: `![B](/api/bilder/${bild.id})` });
+    const v = (ctx.sqlite.prepare('SELECT version FROM task WHERE id = ?').get(t.id) as { version: number }).version;
+
+    const neu = move(ctx, t.id, v, { projectId: q.id }) as Task;
+    const kopie = imageRefs(readDesc('task', t.id))[0] as string;
+    assert.notEqual(kopie, bild.id);
+    assert.equal(getImage(ctx, kopie)?.projectId, q.id);
+    assert.equal(readDesc('task', t.id), `Text ![B](/api/bilder/${kopie}) Ende`);
+    // Das Kind zieht mit und zeigt auf dieselbe Kopie.
+    assert.equal(readDesc('task', kind.id), `![B](/api/bilder/${kopie})`);
+    // Und das Titelbild ebenso.
+    assert.equal(getImage(ctx, neu.coverImageId as string)?.projectId, q.id);
+
+    // Das Original bleibt im alten Projekt.
+    assert.equal(getImage(ctx, bild.id)?.projectId, P);
+    // Die Kopie liefert schon aus, bevor ihre Datei existiert – vom Original.
+    assert.equal(await stored(q.id, kopie), false);
+    assert.equal(await text(kopie), 'wandert');
+    const r = await syncImages(ctx);
+    assert.equal(r.copied, 2);
+    assert.ok(await stored(q.id, kopie));
+    assert.equal(await text(kopie), 'wandert');
+  });
+
+  it('zurückgeschoben landet der Text wieder beim Original', async () => {
+    const q = mkProject('Anderes');
+    const bild = await put('hin und her');
+    const t = mkTask({ title: 'Pendel', desc: `![B](/api/bilder/${bild.id})` });
+    const hin = move(ctx, t.id, t.version, { projectId: q.id }) as Task;
+    move(ctx, t.id, hin.version, { projectId: P });
+    assert.equal(readDesc('task', t.id), `![B](/api/bilder/${bild.id})`);
+  });
+
+  it('ein eingefügter Verweis auf ein fremdes Bild wird zur Kopie', async () => {
+    const q = mkProject('Anderes');
+    const fremd = await put('fremd', { projectId: q.id });
+    const t = mkTask({ title: 'Hier' });
+    patch(ctx, 'task', t.id, t.version, { desc: `![X](/api/bilder/${fremd.id})` });
+    const ref = imageRefs(readDesc('task', t.id))[0] as string;
+    assert.notEqual(ref, fremd.id);
+    assert.equal(getImage(ctx, ref)?.projectId, P);
+  });
+
+  it('in der Galerie in ein anderes Projekt gelegt entsteht eine Kopie', async () => {
+    const q = mkProject('Anderes');
+    const ziel = addFolder(ctx, { id: 'oZiel', projectId: q.id, parentId: null, name: 'Ziel' });
+    const bild = await put('galerie');
+    assert.deepEqual(moveImages(ctx, [bild.id], ziel.id), { moved: 0, copied: 1 });
+    // Original unverändert …
+    assert.equal(getImage(ctx, bild.id)?.projectId, P);
+    assert.equal(getImage(ctx, bild.id)?.folderId, null);
+    // … und die Kopie im Zielordner.
+    const kopie = listImages(ctx).find((b) => b.projectId === q.id);
+    assert.equal(kopie?.folderId, ziel.id);
+  });
+
+  it('ein Ordner wechselt das Projekt nicht', () => {
+    const q = mkProject('Anderes');
+    const ziel = addFolder(ctx, { id: 'oZiel', projectId: q.id, parentId: null, name: 'Ziel' });
+    const oben = addFolder(ctx, { id: 'oOben', projectId: P, parentId: null, name: 'Oben' });
+    assert.throws(() => moveFolder(ctx, oben.id, ziel.id), /Projekt/);
+    assert.equal(getFolder(ctx, oben.id)?.parentId, null);
+  });
+
+  it('ein gelöschtes Projekt nimmt seine Bilder mit und bringt sie zurück', async () => {
+    const q = mkProject('Kurzlebig');
+    const bild = await put('projektbild', { projectId: q.id });
+    const { trashId } = remove(ctx, 'project', q.id);
+    assert.ok(getImage(ctx, bild.id)?.deletedAt);
+
+    restoreTrash(ctx, trashId);
+    assert.equal(getImage(ctx, bild.id)?.deletedAt, null);
+  });
+
+  it('endgültig gelöscht ist der ganze Projektordner weg', async () => {
+    const q = mkProject('Weg');
+    const a = await put('eins', { projectId: q.id });
+    const b = await put('zwei', { projectId: q.id });
+    trashImage(ctx, b.id, 'xEinzeln');
+    addFolder(ctx, { id: 'oWeg', projectId: q.id, parentId: null, name: 'Ordner' });
+    const bleibt = await put('anderes projekt');
+    const { trashId } = remove(ctx, 'project', q.id);
+
+    const res = purgeTrash(ctx, [trashId]);
+    assert.equal(res.images, 2);
+    // Ohne Rückgängig: die Bilder sind fort.
+    assert.deepEqual(res.undo, []);
+    assert.equal(getImage(ctx, a.id), null);
+    assert.equal(getImage(ctx, b.id), null);
+    assert.equal(getFolder(ctx, 'oWeg'), null);
+    // Auch der einzelne Eintrag des schon gelöschten Bildes ist weg.
+    assert.equal(loadTrash(ctx).length, 0);
+
+    await syncImages(ctx);
+    assert.deepEqual(await store.list(`projekte/${q.id}/`), []);
+    assert.ok(await stored(P, bleibt.id));
+  });
+});
+
+describe('Umzug aus der Datenbank', () => {
+  it('zieht Bytes in die Ablage und leert die Spalten', async () => {
+    const id = legacy('aus der db', P);
+    assert.equal(await text(id), 'aus der db');
+
+    const r = await syncImages(ctx);
+    assert.equal(r.uploaded, 1);
+    assert.ok(await stored(P, id));
+    const row = ctx.sqlite.prepare('SELECT bytes FROM image WHERE id = ?').get(id) as { bytes: Buffer | null };
+    assert.equal(row.bytes, null);
+    assert.equal(await text(id), 'aus der db');
+    assert.equal(await text(id, 'klein'), 'klein-aus der db');
+  });
+
+  it('ein altes Bild wird beim erneuten Einfügen wiedererkannt', async () => {
+    const id = legacy('schon da', P);
+    const m = await put('schon da');
+    assert.equal(m.id, id);
+  });
+
+  it('Bilder ohne Projekt fallen weg', async () => {
+    const id = legacy('niemandes', null);
+    const r = await syncImages(ctx);
+    assert.equal(r.orphans, 1);
+    assert.equal(getImage(ctx, id), null);
+  });
+
+  it('fremd verwendete alte Bilder bekommen beim Start ihre Kopie', async () => {
+    const q = mkProject('Anderes');
+    const id = legacy('geteilt', P);
+    const t = mkTask({ projectId: q.id, title: 'Fremd' });
+    // Wie vor der Trennung: der Text zeigt ins andere Projekt.
+    ctx.sqlite.prepare('UPDATE task SET desc = ? WHERE id = ?').run(`![A](/api/bilder/${id})`, t.id);
+
+    assert.equal(adoptAll(ctx), 1);
+    const kopie = imageRefs(readDesc('task', t.id))[0] as string;
+    assert.equal(getImage(ctx, kopie)?.projectId, q.id);
+
+    // Die Kopie trägt die Bytes noch in der Datenbank und zieht mit um.
+    const r = await syncImages(ctx);
+    assert.equal(r.uploaded, 2);
+    assert.ok(await stored(q.id, kopie));
+  });
+});
+
+describe('Aufräumen der Ablage', () => {
+  it('löscht alte Dateien ohne Bild, junge und benutzte bleiben', async () => {
+    const bild = await put('benutzt');
+    await store.put(bigKey(storageKey(P, 'bWaise'), 'image/webp'), Buffer.from('x'), 'image/webp');
+    await store.put(bigKey(storageKey(P, 'bJung'), 'image/webp'), Buffer.from('x'), 'image/webp');
+    const alt = new Date(Date.now() - 2 * 3600_000);
+    for (const id of ['bWaise', bild.id]) {
+      utimesSync(join(root, 'projekte', P, 'bilder', `${id}.webp`), alt, alt);
+    }
+
+    assert.equal(await sweepStore(ctx), 1);
+    assert.equal(await stored(P, 'bWaise'), false);
+    assert.ok(await stored(P, 'bJung'));
+    assert.ok(await stored(P, bild.id));
+  });
+});
+
 describe('Ordner der Galerie', () => {
   const folder = (name: string, o: { projectId?: string | null; parentId?: string | null } = {}) =>
     addFolder(ctx, {
       id: 'o' + name,
-      projectId: o.projectId ?? null,
+      projectId: o.projectId === undefined ? P : o.projectId,
       parentId: o.parentId ?? null,
       name,
     });
@@ -332,44 +561,27 @@ describe('Ordner der Galerie', () => {
     assert.deepEqual(folderTree(ctx, oben.id).sort(), [drin.id, oben.id].sort());
   });
 
-  it('ein hochgeladenes Bild landet im mitgegebenen Ordner', () => {
+  it('ein hochgeladenes Bild landet im mitgegebenen Ordner', async () => {
     const o = folder('Karten');
-    const m = putImage(ctx, {
-      projectId: null,
-      folderId: o.id,
-      name: 'karte.webp',
-      mime: 'image/webp',
-      width: 10,
-      height: 10,
-      bytes: Buffer.from('karte'),
-      thumb: Buffer.from('k'),
-    });
+    const m = await put('karte', { folderId: o.id });
     assert.equal(m.folderId, o.id);
     assert.equal(getImage(ctx, m.id)?.folderId, o.id);
   });
 
-  it('sortiert Bilder ein und wieder heraus', () => {
+  it('sortiert Bilder ein und wieder heraus', async () => {
     const o = folder('Karten');
-    const a = put('a');
-    const b = put('b');
-    assert.equal(moveImages(ctx, [a.id, b.id], o.id), 2);
+    const a = await put('a');
+    const b = await put('b');
+    assert.deepEqual(moveImages(ctx, [a.id, b.id], o.id), { moved: 2, copied: 0 });
     assert.equal(getImage(ctx, a.id)?.folderId, o.id);
-    assert.equal(moveImages(ctx, [a.id], null), 1);
+    assert.deepEqual(moveImages(ctx, [a.id], null), { moved: 1, copied: 0 });
     assert.equal(getImage(ctx, a.id)?.folderId, null);
   });
 
-  it('ein Bild nimmt beim Einsortieren das Projekt des Ordners an', () => {
-    const p = mkProject();
-    const o = folder('Spielkram', { projectId: p.id });
-    const bild = put('ohne projekt');
-    moveImages(ctx, [bild.id], o.id);
-    assert.equal(getImage(ctx, bild.id)?.projectId, p.id);
-  });
-
-  it('auflösen wirft nichts weg: der Inhalt rückt eine Ebene höher', () => {
+  it('auflösen wirft nichts weg: der Inhalt rückt eine Ebene höher', async () => {
     const oben = folder('Oben');
     const unten = folder('Unten', { parentId: oben.id });
-    const bild = put('inhalt');
+    const bild = await put('inhalt');
     moveImages(ctx, [bild.id], unten.id);
 
     assert.deepEqual(deleteFolder(ctx, unten.id), { images: 0 });
@@ -381,11 +593,11 @@ describe('Ordner der Galerie', () => {
     assert.equal(getImage(ctx, bild.id)?.folderId, null);
   });
 
-  it('mit Inhalt gelöscht landen die Bilder des ganzen Astes im Papierkorb', () => {
+  it('mit Inhalt gelöscht landen die Bilder des ganzen Astes im Papierkorb', async () => {
     const oben = folder('Oben');
     const unten = folder('Unten', { parentId: oben.id });
-    const a = put('oben drin');
-    const b = put('unten drin');
+    const a = await put('oben drin');
+    const b = await put('unten drin');
     moveImages(ctx, [a.id], oben.id);
     moveImages(ctx, [b.id], unten.id);
 
@@ -413,26 +625,11 @@ describe('Ordner der Galerie', () => {
     assert.equal(getFolder(ctx, oben.id)?.parentId, null);
   });
 
-  it('umgehängt gilt das neue Projekt für den ganzen Ast', () => {
-    const a = mkProject();
-    const b = create(ctx, 'project', { name: 'Anderes' }) as { id: string };
-    const ziel = folder('Ziel', { projectId: b.id });
-    const oben = folder('Oben', { projectId: a.id });
-    const unten = folder('Unten', { projectId: a.id, parentId: oben.id });
-    const bild = put('wandert');
-    moveImages(ctx, [bild.id], unten.id);
-
-    moveFolder(ctx, oben.id, ziel.id);
-    assert.equal(getFolder(ctx, unten.id)?.projectId, b.id);
-    assert.equal(getImage(ctx, bild.id)?.projectId, b.id);
-  });
-
-  it('ein Ordner ändert nichts an den Verwendungen', () => {
-    const p = mkProject();
-    const o = folder('Egal', { projectId: p.id });
-    const bild = put('benutzt');
+  it('ein Ordner ändert nichts an den Verwendungen', async () => {
+    const o = folder('Egal');
+    const bild = await put('benutzt');
     moveImages(ctx, [bild.id], o.id);
-    const t = mkTask({ projectId: p.id, title: 'Mit Bild', desc: `![x](/api/bilder/${bild.id})` });
+    const t = mkTask({ title: 'Mit Bild', desc: `![x](/api/bilder/${bild.id})` });
     assert.deepEqual(
       usage(ctx).get(bild.id)?.live.map((e) => e.id),
       [t.id],

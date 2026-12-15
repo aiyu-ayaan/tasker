@@ -1573,8 +1573,18 @@ export const useStore = create<State>((set, get) => ({
     const before = new Map(get().images.filter((b) => ids.includes(b.id)).map((b) => [b.id, b.folderId]));
     const ziel = folderId ? `„${get().folders.find((f) => f.id === folderId)?.name ?? 'Ordner'}“` : 'ganz nach oben';
     try {
-      await api.sortIntoFolder(ids, folderId);
+      const { copied } = await api.sortIntoFolder(ids, folderId);
       await get().loadImages();
+      // Kopien in ein anderes Projekt: die Originale liegen noch, wo sie waren –
+      // zurückzulegen gibt es nichts.
+      if (copied) {
+        set({
+          toast: `${copied === 1 ? 'Bild' : `${copied} Bilder`} nach ${ziel} kopiert – das Original bleibt in seinem Projekt`,
+          toastUndo: false,
+          toastLink: null,
+        });
+        return;
+      }
       linked(
         `${ids.length === 1 ? 'Bild' : `${ids.length} Bilder`} ${folderId ? `in ${ziel} gelegt` : 'nach oben gelegt'}`,
         'Rückgängig',

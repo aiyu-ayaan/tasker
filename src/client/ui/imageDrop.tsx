@@ -27,6 +27,11 @@ export function useUpload(projectId: string | null, folderId: string | null = nu
     async (list: FileList | File[] | null | undefined): Promise<ImageMeta[]> => {
       const files = imagesIn(list);
       if (!files.length) return [];
+      // Bilder gehören immer zu einem Projekt – unter „Alle Projekte“ fehlt es.
+      if (!projectId) {
+        useStore.setState({ toast: 'Bilder gehören zu einem Projekt – wähle zuerst eines.', toastUndo: false });
+        return [];
+      }
       const { imageMaxKb, imageMaxEdge } = useStore.getState().settings;
       setBusy(true);
       useStore.setState({ toast: files.length > 1 ? `${files.length} Bilder werden vorbereitet …` : 'Bild wird vorbereitet …', toastUndo: false });

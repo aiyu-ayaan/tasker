@@ -43,7 +43,14 @@ import {
   stampOnStatus,
 } from './sidequests.js';
 import { beginRelease, marchReady, recordEndChange } from './enddates.js';
-import { purgeImagesFor, untrashImage } from './images.js';
+import {
+  adoptImages,
+  purgeImagesFor,
+  trashProjectImages,
+  untrashImage,
+  untrashProjectImages,
+  type ImageHolder,
+} from './images.js';
 import { newId, type IdPrefix } from './ids.js';
 
 /* ============================================================ Lesen */
@@ -619,6 +626,11 @@ const DEFAULT_MARKS = [
  * anderen (weil er dorthin gewandert ist), nimmt er die gleichnamige seines
  * Projekts – gibt es keine, wird sie dort angelegt, damit nichts verloren geht.
  */
+const HOLDER_KINDS = new Set<string>(['task', 'milestone', 'project', 'category', 'mark']);
+/** Der Eintrag als Bild-Halter – sofern diese Art Texte oder Titelbilder hat. */
+const holder = (kind: string, id: string): ImageHolder[] =>
+  HOLDER_KINDS.has(kind) ? [{ kind: kind as ImageHolder['kind'], id }] : [];
+
 function adoptMarks(ctx: DbCtx, taskIds: string[]): void {
   const find = ctx.sqlite.prepare(
     'SELECT t.project_id AS task_project, m.* FROM task t JOIN mark m ON m.id = t.mark_id WHERE t.id = ?',
@@ -682,6 +694,10 @@ export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): 
       ctx.sqlite.prepare('UPDATE task SET done_at = ? WHERE id = ?').run(nowIso(), id);
     }
     if (kind === 'task') adoptMarks(ctx, [id]);
+    // Ein Text von woanders (Import, MCP, Kopie) kann Bilder anderer Projekte mitbringen.
+    if (String(values['desc'] ?? '').includes('/api/bilder/') || values['coverImageId']) {
+      adoptImages(ctx, holder(kind, id));
+    }
     if (kind === 'task' && (values['status'] === 'progress' || values['status'] === 'done')) stampOnStatus(ctx, id);
     if (kind === 'project') ensureSidequestGroups(ctx);
     // Jedes Projekt ist für seine Markierungen selbst zuständig, fängt aber mit
@@ -820,8 +836,11 @@ export function patch(
           .prepare(`UPDATE task SET project_id = ? WHERE id IN (${ids.map(() => '?').join(',')})`)
           .run(target, ...ids);
         adoptMarks(ctx, ids);
+        adoptImages(ctx, ids.map((t) => ({ kind: 'task' as const, id: t })));
       }
     }
+    // Neues Projekt, neuer Text oder neues Titelbild: Bilder bleiben im eigenen Projekt.
+    adoptImages(ctx, holder(kind, id));
 
     // „Erledigt“ führt den Zeitpunkt mit, damit Burnup und Archiv ihn haben.
     if (kind === 'task' && typeof fields['status'] === 'string') {
@@ -1050,6 +1069,8 @@ export function move(ctx: DbCtx, id: string, version: number, target: MoveTarget
         .run(projectId, ...subtree);
     }
     adoptMarks(ctx, [id, ...subtree]);
+    // Im neuen Projekt bekommt der Teilbaum Kopien seiner Bilder.
+    adoptImages(ctx, [id, ...subtree].map((t) => ({ kind: 'task' as const, id: t })));
 
     if (target.index !== undefined) {
       reorder(
@@ -1784,6 +1805,8 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
         ...(milestoneIds.length ? rowsFor(ctx, 'drawing', 'milestone_id', milestoneIds) : []),
       ],
       deps: dependenciesFor(ctx, [...taskIds, ...milestoneIds, id]),
+      /** Die Bilder des Projekts: sie gehen mit in den Papierkorb und kommen mit zurück. */
+      images: kind === 'project' ? trashProjectImages(ctx, id) : [],
     };
 
     const trashId = newId('x');
@@ -1900,6 +1923,8 @@ type TrashPayload = {
   tags?: Record<string, unknown>[];
   drawings?: Record<string, unknown>[];
   deps?: Record<string, unknown>[];
+  /** Nur bei einem Projekt: die Bilder, die mit ihm in den Papierkorb gingen. */
+  images?: string[];
 };
 
 /** Schreibt einen Papierkorb-Eintrag samt allem, was daran hing, zurück. */
@@ -1983,6 +2008,15 @@ export function restoreTrash(
     }
     // Ältere Einträge zeigen noch auf Markierungen anderer Projekte.
     adoptMarks(ctx, p.tasks.map((t) => t['id'] as string));
+    if (p.kind === 'project') untrashProjectImages(ctx, p.images ?? []);
+    // … und auf Bilder anderer Projekte: die bekommt das eigene als Kopie.
+    adoptImages(ctx, [
+      ...p.tasks.map((t) => ({ kind: 'task' as const, id: t['id'] as string })),
+      ...(p.milestones ?? []).map((m) => ({ kind: 'milestone' as const, id: m['id'] as string })),
+      ...(p.categories ?? []).map((c) => ({ kind: 'category' as const, id: c['id'] as string })),
+      ...(p.marks ?? []).map((m) => ({ kind: 'mark' as const, id: m['id'] as string })),
+      ...holder(p.kind, p.row['id'] as string),
+    ]);
 
     // Was der Milestone oder die Gruppe losgelassen hat, kehrt zurück – sofern es noch lose liegt.
     const column = p.kind === 'milestone' ? 'milestone_id' : p.kind === 'group' ? 'group_id' : null;
@@ -2106,13 +2140,14 @@ export function purgeTrash(ctx: DbCtx, ids: string[]): Undoable & { images: numb
     ctx.sqlite.prepare('DELETE FROM trash WHERE id IN (SELECT value FROM json_each(?))').run(list);
 
     /**
-     * Bei einem Bild fallen hier auch die Bytes. Das lässt sich nicht
+     * Bei einem Bild fallen hier auch die Bytes, bei einem Projekt die all
+     * seiner Bilder. Das lässt sich nicht
      * zurücknehmen, deshalb kommt so ein Eintrag gar nicht erst in die
      * Rückgängig-Liste – ein Wiederherstellen würde sonst einen Eintrag
      * anlegen, dessen Bild nicht mehr da ist.
      */
-    const images = purgeImagesFor(ctx, rows);
-    const back = rows.filter((r) => r.kind !== 'image');
+    const { images, final } = purgeImagesFor(ctx, rows);
+    const back = rows.filter((r) => !final.has(r));
     return { count: rows.length, images, undo: back.length ? [{ op: 'unpurge' as const, rows: back }] : [] };
   })();
 }

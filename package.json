@@ -21,6 +21,7 @@
     "db:migrate": "tsx src/server/migrate.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1190.0",
     "@excalidraw/excalidraw": "^0.18.1",
     "@hono/node-server": "^1.15.0",
     "@modelcontextprotocol/sdk": "^1.30.1",
