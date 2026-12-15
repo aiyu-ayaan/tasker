@@ -129,7 +129,13 @@ function toData(d: Dump['data']): Data {
       archivedAt: (t['archived'] as string | null) ?? null,
       tags: t['tags'] as string[],
       deps: t['deps'] as string[],
+      maturity: t['group'] === 'doc' ? ('idee' as const) : null,
+      sectionId: null,
+      pillars: [],
     })),
+    pillars: [],
+    terms: [],
+    catalogs: [],
   };
 }
 

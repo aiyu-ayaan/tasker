@@ -14,7 +14,13 @@ import type {
   SetStatus,
   Status,
   Task,
+  Catalog,
+  Maturity,
+  Pillar,
+  Term,
 } from '../shared/model.js';
+import { MAX_LEVEL } from '../shared/design.js';
+import { checkSectionLink, logSection, sectionDepth, setOutline } from './design.js';
 import type {
   BulkAction,
   BulkItem,
@@ -64,6 +70,8 @@ export type Bootstrap = Data & {
   archiveCounts: Record<string, number>;
   /** Nur die Namen der Zeichnungen; die Szenen holt der Editor einzeln. */
   drawings: DrawingMeta[];
+  /** Archivierte Aufgaben, die einen Abschnitt des Designbuchs umsetzen – sie zählen dort weiter mit. */
+  sectionArchived: { id: string; ref: number; title: string; sectionId: string; status: SetStatus }[];
 };
 
 /** Nur aktives Material: das Archiv wird bei Bedarf gesondert geladen. */
@@ -84,6 +92,16 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
   const headings = all<HeadingRow>('SELECT * FROM release_heading ORDER BY sort_order');
   const tasks = all<TaskRow>(
     `SELECT t.* FROM task t WHERE ${ACTIVE_TASK} ORDER BY t.sort_order, t.id`,
+  );
+  const pillars = all<PillarRow>('SELECT * FROM pillar ORDER BY sort_order');
+  const terms = all<TermRow>('SELECT * FROM term ORDER BY lower(term)');
+  const catalogs = all<CatalogRow>('SELECT * FROM catalog ORDER BY name');
+  const pillarRows = all<{ task_id: string; pillar_id: string }>(
+    `SELECT sp.task_id, sp.pillar_id FROM section_pillar sp JOIN pillar p ON p.id = sp.pillar_id ORDER BY p.sort_order`,
+  );
+  // Archivierte Aufgaben zählen bei ihrem Abschnitt weiter als erledigt mit.
+  const sectionArchived = all<{ id: string; ref: number; title: string; section_id: string; status: string }>(
+    `SELECT id, ref, title, section_id, status FROM task t WHERE section_id IS NOT NULL AND NOT (${ACTIVE_TASK})`,
   );
 
   // Labels und Abhängigkeiten nur für das, was wir auch ausliefern.
@@ -153,6 +171,7 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
   const tagsOf = groupValues(tagRows, (r) => r.task_id, (r) => r.tag);
   const depsOfTask = groupValues(taskDeps, (r) => r.from_id, (r) => r.to_id);
   const depsOfMs = groupValues(msDeps, (r) => r.from_id, (r) => r.to_id);
+  const pillarsOfTask = groupValues(pillarRows, (r) => r.task_id, (r) => r.pillar_id);
 
   return {
     projects: projects.map(toProject),
@@ -167,7 +186,17 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
     })),
     stages: stages.map(toStage),
     headings: headings.map(toHeading),
-    tasks: tasks.map((t) => toTask(t, tagsOf.get(t.id) ?? [], depsOfTask.get(t.id) ?? [])),
+    tasks: tasks.map((t) => toTask(t, tagsOf.get(t.id) ?? [], depsOfTask.get(t.id) ?? [], pillarsOfTask.get(t.id) ?? [])),
+    pillars: pillars.map(toPillar),
+    terms: terms.map(toTerm),
+    catalogs: catalogs.map(toCatalog),
+    sectionArchived: sectionArchived.map((r) => ({
+      id: r.id,
+      ref: r.ref,
+      title: r.title,
+      sectionId: r.section_id,
+      status: r.status as SetStatus,
+    })),
     archivedTasks: loadArchivedInPlace(ctx),
     stubs,
     refStubs,
@@ -574,6 +603,9 @@ const TABLE: Record<Kind, string> = {
   heading: 'release_heading',
   milestone: 'milestone',
   task: 'task',
+  pillar: 'pillar',
+  term: 'term',
+  catalog: 'catalog',
 };
 
 const PREFIX: Record<Kind, IdPrefix> = {
@@ -586,6 +618,9 @@ const PREFIX: Record<Kind, IdPrefix> = {
   heading: 'h',
   milestone: 'm',
   task: 't',
+  pillar: 'v',
+  term: 'w',
+  catalog: 'y',
 };
 
 /** Spaltennamen zu den Feldern des Datenmodells. */
@@ -610,6 +645,7 @@ const COLUMN: Record<string, string> = {
   archivedAt: 'archived_at',
   hiddenBy: 'hidden_by',
   doneAt: 'done_at',
+  sectionId: 'section_id',
 };
 const col = (field: string): string => COLUMN[field] ?? field;
 
@@ -651,11 +687,34 @@ function adoptMarks(ctx: DbCtx, taskIds: string[]): void {
 export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): unknown {
   return ctx.sqlite.transaction(() => {
     const id = newId(PREFIX[kind]);
-    // Labels und Abhängigkeiten sind keine Spalten, sondern eigene Tabellen.
-    const { tags, deps, ...rest } = input;
+    // Labels, Abhängigkeiten und Säulen sind keine Spalten, sondern eigene Tabellen.
+    const { tags, deps, pillars, ...rest } = input;
     const values: Record<string, unknown> = { id, ...rest };
 
-    values['order'] = nextOrder(ctx, kind, input);
+    // Glossar und Kataloge haben keine Reihenfolge.
+    if (kind !== 'term' && kind !== 'catalog') values['order'] = nextOrder(ctx, kind, input);
+    if (kind === 'catalog') {
+      values['columns'] = JSON.stringify(values['columns'] ?? []);
+      values['rows'] = JSON.stringify(values['rows'] ?? []);
+    }
+    // Ein Abschnitt des Designbuchs: unter einem Abschnitt ist alles wieder einer, höchstens drei Ebenen.
+    if (kind === 'task' && values['parentId']) {
+      let depth = sectionDepth(ctx, values['parentId'] as string);
+      if (depth) {
+        values['doc'] = true;
+        // Tiefer als drei Ebenen geht es nicht: dann als Geschwister darüber, hinter allem anderen (O8).
+        while (depth >= MAX_LEVEL) {
+          values['parentId'] = (readRow(ctx, 'task', values['parentId'] as string) as Record<string, unknown>)['parent_id'];
+          depth--;
+        }
+        values['order'] = nextOrder(ctx, 'task', { parentId: values['parentId'] });
+      }
+    }
+    if (kind === 'task' && values['doc']) {
+      values['maturity'] ??= 'idee';
+      values['sectionId'] = null;
+    }
+    if (kind === 'task' && values['sectionId']) checkSectionLink(ctx, String(values['projectId']), values['sectionId'] as string);
     // Ohne eigene Wahl bekommt jedes Projekt reihum eine Farbe aus der Palette.
     if (kind === 'project' && !values['color']) {
       values['color'] = PROJECT_COLORS[(values['order'] as number) % PROJECT_COLORS.length];
@@ -687,6 +746,7 @@ export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): 
       .run(Object.fromEntries(fields.map((f) => [f, toSql(values[f])])));
 
     if (kind === 'task' && Array.isArray(tags)) setTags(ctx, id, tags as string[]);
+    if (kind === 'task' && Array.isArray(pillars)) setPillars(ctx, id, pillars as string[]);
     if ((kind === 'task' || kind === 'milestone') && Array.isArray(deps)) {
       setDeps(ctx, kind, id, deps as string[]);
     }
@@ -737,7 +797,15 @@ export function patch(
     if (!current) throw new NotFound();
     if (current['version'] !== version) throw new Conflict(read(ctx, kind, id));
 
-    const { tags, deps, ...fields } = changes;
+    const { tags, deps, pillars, ...fields } = changes;
+    if (kind === 'catalog') {
+      if (fields['columns'] !== undefined) fields['columns'] = JSON.stringify(fields['columns']);
+      if (fields['rows'] !== undefined) fields['rows'] = JSON.stringify(fields['rows']);
+    }
+    if (kind === 'task' && typeof fields['sectionId'] === 'string') {
+      if (Number(current['doc'])) throw new Error('Ein Abschnitt setzt keinen Abschnitt um');
+      checkSectionLink(ctx, String(current['project_id']), fields['sectionId']);
+    }
     // Ein Milestone, der das Release wechselt, soll nur sich selbst verschieben: was bisher nur über
     // ihn (Abhängigkeiten) zum alten Release zählte, wird dort festgehalten statt mitzuziehen.
     const movesRelease =
@@ -813,10 +881,19 @@ export function patch(
     }
 
     if (kind === 'task' && Array.isArray(tags)) setTags(ctx, id, tags as string[]);
+    if (kind === 'task' && Array.isArray(pillars)) setPillars(ctx, id, pillars as string[]);
     if ((kind === 'task' || kind === 'milestone') && Array.isArray(deps)) {
       setDeps(ctx, kind, id, deps as string[]);
     }
     if (kind === 'task' && typeof fields['markId'] === 'string') adoptMarks(ctx, [id]);
+    // Der Verlauf eines Abschnitts: Text, Reifegrad, Titel.
+    if (kind === 'task' && current['maturity']) {
+      for (const [field, column] of [['desc', 'desc'], ['maturity', 'maturity'], ['title', 'title']] as const) {
+        if (typeof fields[field] === 'string' && fields[field] !== current[column]) {
+          logSection(ctx, id, field, String(current[column] ?? ''), fields[field]);
+        }
+      }
+    }
 
     if (releaseBefore && fields['projectId'] === undefined) {
       const after = memberships(ctx, String(current['project_id']));
@@ -1071,6 +1148,8 @@ export function move(ctx: DbCtx, id: string, version: number, target: MoveTarget
     adoptMarks(ctx, [id, ...subtree]);
     // Im neuen Projekt bekommt der Teilbaum Kopien seiner Bilder.
     adoptImages(ctx, [id, ...subtree].map((t) => ({ kind: 'task' as const, id: t })));
+    // Designbuch: Verknüpfungen und Säulen gelten nur innerhalb eines Projekts.
+    dropForeignDesignLinks(ctx, [id, ...subtree]);
 
     if (target.index !== undefined) {
       reorder(
@@ -1195,6 +1274,7 @@ export function duplicate(ctx: DbCtx, id: string): { id: string } {
       );
       insertRows(ctx, 'task', [{ ...rest, id: copyId, parent_id: parentId, title }]);
       setTags(ctx, copyId, tagsOf(ctx, source['id'] as string));
+      setPillars(ctx, copyId, pillarsOf(ctx, source['id'] as string));
       setDeps(ctx, 'task', copyId, depsOf(ctx, 'task', source['id'] as string));
       for (const kidId of childIds(ctx, source['id'] as string)) {
         const kid = readRow(ctx, 'task', kidId);
@@ -1659,6 +1739,9 @@ export function applySteps(ctx: DbCtx, steps: Step[]): Undoable {
         case 'unpurge':
           unpurge(ctx, s.rows);
           break;
+        case 'outline':
+          undo.push(...setOutline(ctx, s.projectId, s.rows).undo);
+          break;
       }
     }
 
@@ -1776,6 +1859,10 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
     const marks = owned('mark');
     const groups = owned('"group"');
     const milestones = owned('milestone');
+    // Das Designbuch: Säulen, Glossar und Kataloge gehören dem Projekt.
+    const pillars = owned('pillar');
+    const terms = owned('term');
+    const catalogs = owned('catalog');
     // Die Kanäle gehen mit ihrem Release – beim Projekt die aller seiner Releases.
     const releases = owned('"release"');
     const releaseIds = [...releases.map((r) => r['id'] as string), ...(kind === 'release' ? [id] : [])];
@@ -1807,6 +1894,23 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
       deps: dependenciesFor(ctx, [...taskIds, ...milestoneIds, id]),
       /** Die Bilder des Projekts: sie gehen mit in den Papierkorb und kommen mit zurück. */
       images: kind === 'project' ? trashProjectImages(ctx, id) : [],
+      pillars,
+      terms,
+      catalogs,
+      sectionPillars: [
+        ...(taskIds.length ? rowsFor(ctx, 'section_pillar', 'task_id', taskIds) : []),
+        ...(kind === 'pillar' ? rowsFor(ctx, 'section_pillar', 'pillar_id', [id]) : []),
+      ],
+      sectionLog: taskIds.length ? rowsFor(ctx, 'section_log', 'task_id', taskIds) : [],
+      /** Aufgaben draußen, die einen der gelöschten Abschnitte umsetzen – sie hängen danach wieder daran. */
+      sectionLinks: taskIds.length
+        ? (ctx.sqlite
+            .prepare(
+              `SELECT id, section_id FROM task WHERE section_id IN (${taskIds.map(() => '?').join(',')})
+                 AND id NOT IN (${taskIds.map(() => '?').join(',')})`,
+            )
+            .all(...taskIds, ...taskIds) as Record<string, unknown>[])
+        : [],
     };
 
     const trashId = newId('x');
@@ -1820,7 +1924,7 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
         kind === 'category' || kind === 'mark' ? 'task' : kind,
         kind === 'release'
           ? [row['name'], row['title']].filter(Boolean).join(' · ')
-          : String(row['title'] ?? row['name'] ?? ''),
+          : String(row['title'] ?? row['name'] ?? row['term'] ?? ''),
         (row['project_id'] as string | null) ?? null,
         JSON.stringify(payload),
         nowIso(),
@@ -1925,6 +2029,12 @@ type TrashPayload = {
   deps?: Record<string, unknown>[];
   /** Nur bei einem Projekt: die Bilder, die mit ihm in den Papierkorb gingen. */
   images?: string[];
+  pillars?: Record<string, unknown>[];
+  terms?: Record<string, unknown>[];
+  catalogs?: Record<string, unknown>[];
+  sectionPillars?: Record<string, unknown>[];
+  sectionLog?: Record<string, unknown>[];
+  sectionLinks?: { id: string; section_id: string }[];
 };
 
 /** Schreibt einen Papierkorb-Eintrag samt allem, was daran hing, zurück. */
@@ -1982,6 +2092,7 @@ export function restoreTrash(
     if ((p.kind === 'stage' || p.kind === 'heading') && !exists('"release"', p.row['release_id'])) {
       throw new Error('Das Release dazu liegt im Papierkorb – stell zuerst das Release wieder her');
     }
+    if (p.kind === 'task' && p.row['section_id'] && !exists('task', p.row['section_id'])) p.row['section_id'] = null;
     insertRows(ctx, p.kind === 'drawing' ? 'drawing' : TABLE[p.kind], [p.row]);
     // Aus dem Papierkorb geholt reiht sich ein Milestone hinten ein (Prototyp:
     // `qorder = order = 1e6`); „Rückgängig“ stellt dagegen den alten Platz her.
@@ -1995,10 +2106,26 @@ export function restoreTrash(
     insertRows(ctx, 'release_heading', p.headings ?? []);
     insertRows(ctx, 'milestone', p.milestones ?? []);
     insertRows(ctx, 'milestone_log', p.milestoneLog ?? []);
-    insertRows(ctx, 'task', parentsFirst(p.tasks));
+    // Die Verknüpfung mit einem Abschnitt kommt erst danach: der Abschnitt kann später in der Liste stehen oder fehlen.
+    const linked = p.tasks
+      .filter((t) => t['section_id'])
+      .map((t) => ({ id: t['id'] as string, section_id: t['section_id'] as string }));
+    insertRows(ctx, 'task', parentsFirst(p.tasks.map((t) => ({ ...t, section_id: null }))));
     insertRows(ctx, 'task_tag', p.tags ?? []);
     insertRows(ctx, 'drawing', p.drawings ?? []);
     insertRows(ctx, 'dependency', p.deps ?? []);
+    insertRows(ctx, 'pillar', p.pillars ?? []);
+    insertRows(ctx, 'term', p.terms ?? []);
+    insertRows(ctx, 'catalog', p.catalogs ?? []);
+    // Säulen eines Abschnitts nur, solange es Abschnitt und Säule noch gibt.
+    insertRows(
+      ctx,
+      'section_pillar',
+      (p.sectionPillars ?? []).filter((r) => exists('task', r['task_id']) && exists('pillar', r['pillar_id'])),
+    );
+    insertRows(ctx, 'section_log', p.sectionLog ?? []);
+    const relink = ctx.sqlite.prepare('UPDATE task SET section_id = ? WHERE id = ? AND section_id IS NULL');
+    for (const l of [...linked, ...(p.sectionLinks ?? [])]) if (exists('task', l.section_id)) relink.run(l.section_id, l.id);
 
     // Verweise, deren Gegenstück inzwischen fehlt, fallen wieder raus.
     pruneDependencies(ctx);
@@ -2228,7 +2355,14 @@ function read(ctx: DbCtx, kind: Kind, id: string): unknown {
     case 'milestone':
       return toMilestone(row as unknown as MilestoneRow, depsOf(ctx, 'milestone', id));
     case 'task':
-      return toTask(row as unknown as TaskRow, tagsOf(ctx, id), depsOf(ctx, 'task', id));
+      // Säulen haben nur Abschnitte (mit Reifegrad) – so geht es auch auf einem Stand vor dem Designbuch.
+      return toTask(row as unknown as TaskRow, tagsOf(ctx, id), depsOf(ctx, 'task', id), row['maturity'] ? pillarsOf(ctx, id) : []);
+    case 'pillar':
+      return toPillar(row as unknown as PillarRow);
+    case 'term':
+      return toTerm(row as unknown as TermRow);
+    case 'catalog':
+      return toCatalog(row as unknown as CatalogRow);
   }
 }
 
@@ -2381,7 +2515,7 @@ function nextOrder(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): numb
           : input['groupId']
             ? ['task', 'group_id = ?', input['groupId']]
             : ['task', 'project_id = ?', input['projectId']]
-      : kind === 'category' || kind === 'mark'
+      : kind === 'category' || kind === 'mark' || kind === 'pillar'
         ? [kind, 'project_id = ?', input['projectId']]
         : kind === 'group'
           ? ['"group"', 'project_id = ?', input['projectId']]
@@ -2418,6 +2552,40 @@ const tagsOf = (ctx: DbCtx, taskId: string): string[] =>
       tag: string;
     }[]
   ).map((r) => r.tag);
+
+const pillarsOf = (ctx: DbCtx, taskId: string): string[] =>
+  (
+    ctx.sqlite
+      .prepare('SELECT sp.pillar_id FROM section_pillar sp JOIN pillar p ON p.id = sp.pillar_id WHERE sp.task_id = ? ORDER BY p.sort_order')
+      .all(taskId) as { pillar_id: string }[]
+  ).map((r) => r.pillar_id);
+
+/** Nur Säulen aus dem Projekt des Abschnitts. */
+function dropForeignDesignLinks(ctx: DbCtx, ids: string[]): void {
+  const list = JSON.stringify(ids);
+  ctx.sqlite
+    .prepare(
+      `UPDATE task SET section_id = NULL WHERE section_id IS NOT NULL
+         AND (id IN (SELECT value FROM json_each(?)) OR section_id IN (SELECT value FROM json_each(?)))
+         AND project_id <> (SELECT s.project_id FROM task s WHERE s.id = task.section_id)`,
+    )
+    .run(list, list);
+  ctx.sqlite
+    .prepare(
+      `DELETE FROM section_pillar WHERE task_id IN (SELECT value FROM json_each(?))
+         AND pillar_id NOT IN (SELECT p.id FROM pillar p JOIN task t ON t.project_id = p.project_id WHERE t.id = section_pillar.task_id)`,
+    )
+    .run(list);
+}
+
+function setPillars(ctx: DbCtx, taskId: string, ids: string[]): void {
+  ctx.sqlite.prepare('DELETE FROM section_pillar WHERE task_id = ?').run(taskId);
+  const ins = ctx.sqlite.prepare(
+    `INSERT OR IGNORE INTO section_pillar (task_id, pillar_id)
+     SELECT ?, p.id FROM pillar p JOIN task t ON t.project_id = p.project_id WHERE p.id = ? AND t.id = ?`,
+  );
+  for (const p of ids) ins.run(taskId, p, taskId);
+}
 
 const depsOf = (ctx: DbCtx, kind: 'task' | 'milestone', id: string): string[] =>
   (
@@ -2494,7 +2662,36 @@ type TaskRow = {
   archived_at: string | null; hidden_by: string | null; cover_image_id: string | null;
   play_order: number; up_next: number; changelog: string; changelog_skip: number; changelog_order: number;
   released_in: string | null; release_pending: number;
+  maturity: string | null; section_id: string | null;
 };
+type PillarRow = { id: string; version: number; project_id: string; name: string; desc: string; sort_order: number };
+type TermRow = { id: string; version: number; project_id: string; term: string; desc: string };
+type CatalogRow = {
+  id: string; version: number; project_id: string; name: string; columns: string; rows: string; view: string;
+};
+
+const toPillar = (r: PillarRow): Pillar => ({
+  id: r.id, version: r.version, projectId: r.project_id, name: r.name, desc: r.desc, order: r.sort_order,
+});
+const toTerm = (r: TermRow): Term => ({
+  id: r.id, version: r.version, projectId: r.project_id, term: r.term, desc: r.desc,
+});
+const parseJson = <T>(raw: string, fallback: T): T => {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+};
+const toCatalog = (r: CatalogRow): Catalog => ({
+  id: r.id,
+  version: r.version,
+  projectId: r.project_id,
+  name: r.name,
+  columns: parseJson(r.columns, []),
+  rows: parseJson(r.rows, []),
+  view: r.view === 'cards' ? 'cards' : 'table',
+});
 
 const toProject = (r: ProjectRow): Project => ({
   id: r.id, version: r.version, name: r.name, color: r.color, order: r.sort_order,
@@ -2553,7 +2750,7 @@ const toMilestone = (r: MilestoneRow, deps: string[]): Milestone => ({
   deps,
 });
 
-const toTask = (r: TaskRow, tags: string[], deps: string[]): Task => ({
+const toTask = (r: TaskRow, tags: string[], deps: string[], pillars: string[] = []): Task => ({
   id: r.id,
   ref: r.ref,
   version: r.version,
@@ -2580,4 +2777,7 @@ const toTask = (r: TaskRow, tags: string[], deps: string[]): Task => ({
   archivedAt: r.archived_at,
   tags,
   deps,
+  maturity: (r.maturity as Maturity | null) ?? null,
+  sectionId: r.section_id ?? null,
+  pillars,
 });

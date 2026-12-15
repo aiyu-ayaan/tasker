@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MILESTONE_STATUS, TASK_STATUS } from './model.js';
+import { CATALOG_COLUMN_TYPES, MATURITY, MILESTONE_STATUS, TASK_STATUS } from './model.js';
 
 /** Was der Client anlegen und ändern darf – die Grenze zwischen außen und innen. */
 
@@ -23,6 +23,9 @@ export const KINDS = [
   'heading',
   'milestone',
   'task',
+  'pillar',
+  'term',
+  'catalog',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 export const kindSchema = z.enum(KINDS);
@@ -76,6 +79,18 @@ export const refineStatusBody = z
   })
   .strict();
 
+const catalogColumns = z
+  .array(z.object({ id: z.string().min(1).max(40), name: z.string().max(100), type: z.enum(CATALOG_COLUMN_TYPES) }))
+  .max(40);
+const catalogRows = z
+  .array(
+    z.object({
+      id: z.string().min(1).max(40),
+      cells: z.record(z.string().max(40), z.union([z.string().max(5000), z.number(), z.null()])),
+    }),
+  )
+  .max(2000);
+
 export const createSchemas = {
   project: z.object({ name: title, color: z.string().max(32).optional() }),
   category: z.object({ projectId: id, name: title }),
@@ -110,6 +125,17 @@ export const createSchemas = {
     markId: id.nullable().optional(),
     tags: z.array(tag).optional(),
     deps: z.array(id).optional(),
+    maturity: z.enum(MATURITY).optional(),
+    sectionId: id.nullable().optional(),
+    pillars: z.array(id).max(5).optional(),
+  }),
+  pillar: z.object({ projectId: id, name: title.optional(), desc: desc.optional() }),
+  term: z.object({ projectId: id, term: title.optional(), desc: desc.optional() }),
+  catalog: z.object({
+    projectId: id,
+    name: title,
+    columns: catalogColumns.optional(),
+    rows: catalogRows.optional(),
   }),
 } satisfies Record<Kind, z.ZodType>;
 
@@ -170,7 +196,17 @@ export const patchSchemas = {
       doc: z.boolean(),
       tags: z.array(tag),
       deps: z.array(id),
+      /** Nur bei Abschnitten des Designbuchs. */
+      maturity: z.enum(MATURITY),
+      /** Welchen Abschnitt die Aufgabe umsetzt – `null` löst die Verknüpfung. */
+      sectionId: id.nullable(),
+      pillars: z.array(id).max(5),
     })
+    .partial(),
+  pillar: z.object({ name: title, desc, order: z.number() }).partial(),
+  term: z.object({ term: title, desc }).partial(),
+  catalog: z
+    .object({ name: title, columns: catalogColumns, rows: catalogRows, view: z.enum(['table', 'cards']) })
     .partial(),
 } satisfies Record<Kind, z.ZodType>;
 
@@ -346,6 +382,10 @@ export const folderSort = z.object({
   folderId: id.nullable(),
 });
 
+/** Die Gliederung des Designbuchs: alle Abschnitte eines Projekts in Lesereihenfolge. */
+export const outlineRows = z.array(z.object({ id, level: z.number().int().min(1).max(3) })).max(5000);
+export const outlineBody = z.object({ projectId: id, rows: outlineRows });
+
 export const stepSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('patch'),
@@ -376,6 +416,8 @@ export const stepSchema = z.discriminatedUnion('op', [
    * Client, also schickt er sie mit.
    */
   z.object({ op: z.literal('unpurge'), rows: z.array(trashRow).min(1).max(1000) }),
+  /** Die Gliederung des Designbuchs als Ganzes – Reihenfolge und Ebene je Abschnitt. */
+  z.object({ op: z.literal('outline'), projectId: id, rows: outlineRows }),
 ]);
 
 export const stepsBody = z.object({ steps: z.array(stepSchema).min(1).max(1000) });

@@ -1,3 +1,4 @@
+import { numbered, sectionRows } from '@shared/design.js';
 import { isArchived, isDone } from '@shared/model.js';
 import { REF_PATTERN, type RefStub } from '@shared/refs.js';
 import type { Workspace } from '@shared/workspace.js';
@@ -17,6 +18,10 @@ export type RefTarget = {
   doc: boolean;
   done: boolean;
   archived: boolean;
+  /** Bei Abschnitten des Designbuchs die aktuelle Nummer („3.2“) – angezeigt wird „§3.2 Titel“ (N1). */
+  section?: string;
+  /** Verworfener Abschnitt: bleibt blass stehen (N6). */
+  dropped?: boolean;
 };
 
 export type RefResolver = (ref: number) => RefTarget | null;
@@ -28,11 +33,24 @@ export function refResolver(ws: Workspace, stubs: RefStub[] = []): RefResolver {
   let map = cache.get(ws);
   if (!map) {
     map = new Map();
+    // Die Nummern der Abschnitte ergeben sich aus der Gliederung je Projekt (O2).
+    const nums = new Map<string, string>();
+    for (const p of ws.projects) for (const r of numbered(sectionRows(ws, p.id))) nums.set(r.id, r.num);
     for (const m of ws.milestones) {
       map.set(m.ref, { id: m.id, ref: m.ref, kind: 'milestone', title: m.title, doc: false, done: isDone(m), archived: isArchived(m) });
     }
     for (const t of ws.tasks) {
-      map.set(t.ref, { id: t.id, ref: t.ref, kind: 'task', title: t.title, doc: ws.isDoc(t), done: isDone(t), archived: !ws.isActive(t) });
+      const section = nums.get(t.id);
+      map.set(t.ref, {
+        id: t.id,
+        ref: t.ref,
+        kind: 'task',
+        title: t.title,
+        doc: ws.isDoc(t),
+        done: section ? false : isDone(t),
+        archived: !ws.isActive(t),
+        ...(section ? { section, dropped: t.maturity === 'verworfen' } : {}),
+      });
     }
     cache.set(ws, map);
   }
@@ -51,7 +69,19 @@ export function useRefResolver(): RefResolver | undefined {
   return ws ? refResolver(ws, stubs) : undefined;
 }
 
-const icon = (t: RefTarget): string => (t.kind === 'milestone' ? '◆ ' : t.doc ? '📄 ' : '');
+const icon = (t: RefTarget): string => (t.kind === 'milestone' ? '◆ ' : t.section ? `§${t.section} ` : t.doc ? '📄 ' : '');
+
+/** So steht ein Verweis im Text: „§3.2 Rüstung & Gear“, „◆ Release-Milestone“ oder nur der Titel. */
+export const refLabel = (t: RefTarget): string => `${icon(t)}${t.title || 'Ohne Titel'}`;
+
+/** `$142` in einer Textzeile als lesbarer Name – für Listen, in denen ein Link stören würde. */
+export function refsAsText(text: string, resolve: RefResolver | undefined): string {
+  if (!resolve) return text;
+  return text.replace(REF_PATTERN, (all, pre: string, n: string) => {
+    const t = resolve(Number(n));
+    return t ? pre + refLabel(t) : all;
+  });
+}
 
 /**
  * Ersetzt `$142` im fertigen, bereinigten DOM durch Links – nur im Fließtext,
@@ -77,11 +107,11 @@ export function linkRefs(root: Node, resolve: RefResolver): void {
       const target = resolve(ref);
       if (target) {
         const a = document.createElement('a');
-        a.className = `ref-link${target.done ? ' done' : ''}${target.archived ? ' archived' : ''}`;
+        a.className = `ref-link${target.done ? ' done' : ''}${target.archived || target.dropped ? ' archived' : ''}${target.section ? ' sec-ref' : ''}`;
         a.href = `#${ref}`;
         a.dataset['refId'] = target.id;
-        a.title = `$${ref} · ${target.kind === 'milestone' ? 'Milestone' : target.doc ? 'Dokument' : 'Aufgabe'}${target.archived ? ' · archiviert' : ''}${target.done ? ' · erledigt' : ''}`;
-        a.textContent = `${icon(target)}${target.title || 'Ohne Titel'}`;
+        a.title = `$${ref} · ${target.kind === 'milestone' ? 'Milestone' : target.doc ? 'Abschnitt im Designbuch' : 'Aufgabe'}${target.archived ? ' · archiviert' : ''}${target.dropped ? ' · verworfen' : ''}${target.done ? ' · erledigt' : ''}`;
+        a.textContent = refLabel(target);
         frag.append(a);
       } else {
         const span = document.createElement('span');
@@ -113,14 +143,28 @@ export function refClick(e: React.MouseEvent): boolean {
 const MAX_HITS = 8;
 
 /** Aufgaben, Dokumente und Milestones zum Suchtext – das eigene Projekt zuerst. */
-function search(ws: Workspace, q: string, projectId: string | null, self: string | null): RefTarget[] {
+export function searchRefs(
+  ws: Workspace,
+  q: string,
+  projectId: string | null,
+  self: string | null,
+  sectionsOnly = false,
+): RefTarget[] {
   const resolve = refResolver(ws);
   const needle = q.toLowerCase();
+  // Bei `§` zählt die Nummer im Designbuch („3.2“), sonst die feste Nummer.
   const all = [...ws.milestones, ...ws.tasks]
     .filter((x) => x.id !== self)
     .map((x) => ({ x, target: resolve(x.ref) as RefTarget }))
+    .filter(({ target }) => !sectionsOnly || (target.section && target.title !== undefined))
     .filter(({ x, target }) =>
-      !needle ? true : /^\d+$/.test(needle) ? String(x.ref).startsWith(needle) : target.title.toLowerCase().includes(needle),
+      !needle
+        ? true
+        : sectionsOnly && /^[\d.]+$/.test(needle)
+          ? (target.section ?? '').startsWith(needle)
+          : /^\d+$/.test(needle)
+            ? String(x.ref).startsWith(needle)
+            : target.title.toLowerCase().includes(needle),
     );
   const score = ({ x, target }: (typeof all)[number]): number =>
     (x.projectId === projectId ? 0 : 2) +
@@ -143,7 +187,7 @@ export function useRefPicker(
 ) {
   return useCaretMenu<RefTarget>(area, {
     trigger: /(^|[^\w$])\$([^\s$]{0,40})$/,
-    items: (q) => search(ws, q, o.projectId, o.self),
+    items: (q) => searchRefs(ws, q, o.projectId, o.self),
     key: (t) => t.id,
     itemClass: (t) => (t.done ? 'done' : ''),
     render: (t) => (

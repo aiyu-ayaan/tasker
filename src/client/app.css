@@ -1985,6 +1985,20 @@ textarea.title-edit {
   flex-wrap: nowrap;
 }
 
+.m-jump {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 5px;
+}
+
+.m-jump:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
 .m-row[data-r='moved'] .m-val {
   flex-wrap: wrap;
   gap: 4px 10px;

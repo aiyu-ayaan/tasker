@@ -175,7 +175,7 @@ const track = (e: DragEvent): void => {
  * Auswahl aus dem Backlog direkt auf einen Milestone im Plan legen.
  */
 const SPRING_MS = 600;
-const SPRING_VIEWS: View[] = ['plan', 'backlog', 'docs'];
+const SPRING_VIEWS: View[] = ['plan', 'backlog'];
 
 let tabHover: { view: View; el: HTMLElement; since: number } | null = null;
 
@@ -404,7 +404,7 @@ function zoneFor(drag: Drag, target: Target, e: React.DragEvent): Zone | null {
         return at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'child';
       }
       if (target.type === 'tab') {
-        return ['plan', 'backlog', 'docs', 'archive'].includes(target.view) ? 'into' : null;
+        return ['plan', 'backlog', 'design', 'archive'].includes(target.view) ? 'into' : null;
       }
       return 'into';
     case 'milestone': {
@@ -601,7 +601,7 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
             (n) => `${tasksWord(n)} liegen jetzt im Backlog › Unsortiert`,
           );
         }
-        if (target.view === 'docs') {
+        if (target.view === 'design') {
           return move(
             { ...loose, doc: true, index: END },
             () => `„${t.title}“ liegt jetzt in der Dokumentation`,

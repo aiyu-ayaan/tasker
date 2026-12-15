@@ -22,6 +22,7 @@ import {
   refineStatusBody,
   kindSchema,
   moveBody,
+  outlineBody,
   purgeBody,
   settingsBody,
   stepsBody,
@@ -57,6 +58,7 @@ import {
   usage,
 } from './images.js';
 import { newId } from './ids.js';
+import { changesSince, flattenSections, sectionLog, setOutline } from './design.js';
 import {
   Conflict,
   NotFound,
@@ -124,7 +126,11 @@ export function dataRoutes(
   // Das Burnup-Protokoll kommt mit; ein neuer Tag bekommt dabei seinen Eintrag.
   app.get('/bootstrap', (c) => {
     logScopes(ctx);
-    return c.json({ ...loadBootstrap(ctx), milestoneLog: loadLogs(ctx), addons: addons.list() });
+    const boot = loadBootstrap(ctx);
+    // Säulen, Glossar und Kataloge des Designbuchs sind per Token nicht freigegeben.
+    const viaToken = (c.get as (key: string) => unknown)('viaToken') === true;
+    const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], sectionArchived: [] } : boot;
+    return c.json({ ...shown, milestoneLog: loadLogs(ctx), addons: addons.list() });
   });
 
   app.get('/archive', (c) => {
@@ -227,6 +233,9 @@ export function dataRoutes(
         : null;
     return streamSSE(c, async (stream) => {
       const unsubscribe = bus.subscribe((envelope) => {
+        // Wie beim Startpaket: das Designbuch (außer seinen Abschnitten) geht nicht an Tokens.
+        const e = envelope.event;
+        if (viaToken && (e.type === 'upsert' || e.type === 'delete') && DESIGN_ONLY.has(e.kind)) return;
         void stream.writeSSE({ id: String(envelope.id), data: JSON.stringify(envelope) });
       });
       const leave = asAddon
@@ -485,7 +494,12 @@ export function dataRoutes(
     if (!body.success) return fail(c, body.error);
     const { id, version, ...target } = body.data;
     // Verschieben rührt an Geschwistern und am ganzen Teilbaum – neu laden.
-    return run(c, bus, () => move(ctx, id, version, target), {
+    // Kommt ein Teilbaum ins Designbuch, rückt Tieferes als Ebene 3 hoch.
+    return run(c, bus, () => {
+      const out = move(ctx, id, version, target);
+      if (target.doc || target.parentId) flattenSections(ctx, (out as Task).projectId);
+      return out;
+    }, {
       event: () => ({ type: 'reload', reason: 'Verschoben' }),
     });
   });
@@ -499,6 +513,25 @@ export function dataRoutes(
       event: () => ({ type: 'reload', reason: 'Dupliziert' }),
     });
   });
+
+  /* ------------------------------------------------------- Designbuch */
+
+  // Die Gliederung als Ganzes – der Client rechnet den Umbau, der Server prüft ihn.
+  app.post('/design/gliederung', async (c) => {
+    const body = outlineBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    return run(c, bus, () => setOutline(ctx, body.data.projectId, body.data.rows), {
+      event: () => ({ type: 'reload', reason: 'Gliederung umgebaut' }),
+    });
+  });
+
+  // Der Verlauf eines Abschnitts, auf Wunsch erst ab einem Zeitpunkt (dem letzten Release).
+  app.get('/design/verlauf/:id', (c) => c.json({ entries: sectionLog(ctx, c.req.param('id'), c.req.query('since') ?? null) }));
+
+  // Wie viel sich im Designbuch eines Projekts seit einem Zeitpunkt geändert hat.
+  app.get('/design/stand/:projectId', (c) =>
+    c.json(changesSince(ctx, c.req.param('projectId'), c.req.query('since') ?? null)),
+  );
 
   app.post('/convert', async (c) => {
     const body = convertBody.safeParse(await json(c));
@@ -788,6 +821,8 @@ export function dataRoutes(
 }
 
 /* ---------------------------------------------------------------- Hilfen */
+
+const DESIGN_ONLY = new Set<string>(['pillar', 'term', 'catalog']);
 
 const json = (c: Context): Promise<unknown> => c.req.json().catch(() => null);
 

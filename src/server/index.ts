@@ -15,6 +15,7 @@ import { appEvents } from './events.js';
 import { handleMcp } from './mcp.js';
 import { createToken, listTokens, revokeToken, tokenValid } from './tokens.js';
 import { runMigrations } from './migrate.js';
+import { flattenSections } from './design.js';
 import { adoptAll, kickSync, sweepStore, syncImages } from './images.js';
 import { imageStore } from './imageStore.js';
 import { getSettings } from './settings.js';
@@ -72,6 +73,8 @@ purgeExpiredSessions();
 }
 // Jedes Projekt hat seine Nebenquests – auch die von vor dieser Version.
 ensureSidequestGroups(appDb);
+// Das Designbuch kennt höchstens drei Ebenen – was aus der alten Doku tiefer steht, rückt hoch.
+flattenSections(appDb);
 {
   const repaired = repairStamps(appDb);
   if (repaired) console.log(`Release-Stempel aufgeräumt: ${repaired}`);

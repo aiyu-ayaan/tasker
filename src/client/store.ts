@@ -34,7 +34,7 @@ export const VIEWS = [
   'skilltree',
   'plan',
   'backlog',
-  'docs',
+  'design',
   'timeline',
   'releases',
   'bilder',
@@ -43,17 +43,15 @@ export const VIEWS = [
 ] as const;
 export type View = (typeof VIEWS)[number];
 
-/** Darstellung der Doku – Plan und Backlog sind immer die Stapelliste. */
+/** Darstellung als Liste oder Karten – seit dem Designbuch hat keine Ansicht mehr die Wahl. */
 export type Layout = 'list' | 'cards';
 
-/** Die Ansichten, die als Liste oder als Karten erscheinen können. */
-export const LAYOUT_VIEWS = ['docs'] as const;
+/** Die Ansichten, die als Liste oder als Karten erscheinen können. Die Doku-Karten sind mit dem Designbuch weggefallen. */
+export const LAYOUT_VIEWS = [] as const satisfies readonly View[];
 export type LayoutView = (typeof LAYOUT_VIEWS)[number];
 
 /** Vorgabe je Ansicht (Wunsch des Nutzers). */
-const LAYOUT_DEFAULT: Record<LayoutView, Layout> = {
-  docs: 'list',
-};
+const LAYOUT_DEFAULT: Record<LayoutView, Layout> = {};
 
 export const isLayoutView = (v: View): v is LayoutView => (LAYOUT_VIEWS as readonly View[]).includes(v);
 
@@ -62,7 +60,7 @@ export const VIEW_LABEL: Record<View, string> = {
   skilltree: 'Skill Tree',
   plan: 'Plan',
   backlog: 'Backlog',
-  docs: 'Doku',
+  design: 'Design',
   timeline: 'Zeitplan',
   releases: 'Releases',
   bilder: 'Bilder',
@@ -76,10 +74,10 @@ export const VIEW_LABEL: Record<View, string> = {
  * „Board“ (Wunsch des Nutzers) steht als erster: die Arbeit der aktiven Milestones in vier Spalten
  * (im Code „Spur“, nach dem Entwurf). Gleich daneben dieselbe Arbeit als „Skill Tree“ zum
  * Freischalten (Wunsch des Nutzers).
- * „Releases“ steht vor dem Plan – im Plan steht, was einem Release angehört –, die Doku hinter
- * dem Zeitplan (Wunsch des Nutzers).
+ * „Releases“ steht vor dem Plan – im Plan steht, was einem Release angehört –, das Designbuch
+ * („Design“, früher „Doku“) hinter dem Zeitplan (Wunsch des Nutzers).
  */
-export const TABS: View[] = ['board', 'skilltree', 'releases', 'plan', 'backlog', 'timeline', 'docs', 'bilder', 'archive'];
+export const TABS: View[] = ['board', 'skilltree', 'releases', 'plan', 'backlog', 'timeline', 'design', 'bilder', 'archive'];
 
 export type Dialog = 'none' | 'categories' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
 
@@ -401,7 +399,7 @@ function readLayouts(): Record<LayoutView, Layout> {
   const out = { ...LAYOUT_DEFAULT };
   for (const v of LAYOUT_VIEWS) {
     const l = saved?.[v];
-    if (l === 'list' || l === 'cards') out[v] = l;
+    if (l === 'list' || l === 'cards') (out as Record<string, Layout>)[v] = l;
   }
   return out;
 }
@@ -1796,7 +1794,7 @@ export function homeView(ws: Workspace, id: string, hint: View | null): View {
   const ms = m ?? (t ? ws.milestone(ws.root(t).milestoneId) : null);
   if (hint === 'timeline' && m) return 'timeline';
   if (ms?.planned) return 'plan';
-  if (t && ws.isDoc(t)) return 'docs';
+  if (t && ws.isDoc(t)) return 'design';
   return 'backlog';
 }
 
@@ -1849,6 +1847,9 @@ const LIST_KEY = {
   group: 'groups',
   category: 'categories',
   mark: 'marks',
+  pillar: 'pillars',
+  term: 'terms',
+  catalog: 'catalogs',
 } as const satisfies Record<Kind, keyof Bootstrap>;
 
 const listOf = (boot: Bootstrap, kind: Kind): Entity[] => boot[LIST_KEY[kind]];

@@ -47,9 +47,9 @@ export function Sidebar({
   const inView = (t: Task): boolean => {
     if (!inScope(t)) return false;
     // Wie im Prototyp zählt jede Ansicht, was auf ihr steht: das Archiv das
-    // Archivierte, die Doku ihre Seiten.
+    // Archivierte, das Designbuch seine Abschnitte.
     if (view === 'archive') return !vws.isActive(t);
-    if (view === 'docs') return ws.isActive(t) && ws.isDoc(t);
+    if (view === 'design') return ws.isActive(t) && ws.isDoc(t);
     if (!ws.isActive(t) || ws.isDoc(t)) return false;
     const ms = ws.milestoneOf(t);
     const inPlan = !!ms?.planned;

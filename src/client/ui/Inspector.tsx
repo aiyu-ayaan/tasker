@@ -4,6 +4,7 @@ import { dependsOn, inheritedBlock } from '@shared/blocking.js';
 import { checklist, checklistItems, convertibleItems, headingSections } from '@shared/checklist.js';
 import { effectiveCategory, effectiveTags } from '@shared/inherit.js';
 import { isArchived, isDone, type Milestone, type Status, type Task } from '@shared/model.js';
+import { numbered, sectionRows } from '@shared/design.js';
 import { placeLabel } from '@shared/outline.js';
 import { ownStatus } from '@shared/parentStatus.js';
 import { answerQuestion, questions, removeQuestion } from '@shared/questions.js';
@@ -522,6 +523,8 @@ function TaskHead({
         </PropButton>
       </MetaRow>
 
+      {!doc && <DesignRow ws={ws} task={task} menu={menu} />}
+
       <MetaRow k="tags" label="Labels">
         {task.tags.map((tag) => (
           <span key={tag} className="tag" style={{ '--h': tagHue(tag) } as React.CSSProperties}>
@@ -551,6 +554,44 @@ function TaskHead({
 
       {!doc && ws.milestoneOf(task) && <ChangelogRow task={task} />}
     </>
+  );
+}
+
+/**
+ * Zu welchem Abschnitt im Designbuch die Aufgabe gehört (höchstens einer).
+ * Das Menü verknüpft und löst, ↗ springt an die Stelle im Designbuch.
+ * Ohne Designbuch im Projekt bleibt die Zeile weg.
+ */
+function DesignRow({ ws, task, menu }: { ws: Workspace; task: Task; menu: ReturnType<typeof useMenu> }) {
+  const patch = useStore((s) => s.patch);
+  const reveal = useStore((s) => s.reveal);
+  const secs = numbered(sectionRows(ws, task.projectId));
+  const cur = secs.find((s) => s.id === task.sectionId);
+  if (!secs.length && !cur) return null;
+  return (
+    <MetaRow k="design" label="Design">
+      <PropButton
+        menu={menu}
+        empty={!cur}
+        title="Abschnitt im Designbuch"
+        items={() => [
+          { label: 'Keiner', check: !cur, onSelect: () => void patch('task', task.id, { sectionId: null }) },
+          { sep: true },
+          ...secs.map((s) => ({
+            label: `${'\u2002'.repeat(s.level - 1)}§${s.num} ${s.task.title || 'Ohne Titel'}`,
+            check: s.id === task.sectionId,
+            onSelect: () => void patch('task', task.id, { sectionId: s.id }),
+          })),
+        ]}
+      >
+        {cur ? `§${cur.num} ${cur.task.title || 'Ohne Titel'}` : 'Keiner'}
+      </PropButton>
+      {cur && (
+        <button className="m-jump" title="Im Designbuch öffnen" aria-label="Im Designbuch öffnen" onClick={() => reveal(cur.id)}>
+          ↗
+        </button>
+      )}
+    </MetaRow>
   );
 }
 
