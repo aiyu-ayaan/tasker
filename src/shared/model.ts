@@ -27,6 +27,10 @@ export const MILESTONE_STATUS = ['open', 'progress', 'done', 'blocked'] as const
 /** 0 = keine, 1 = hoch, 2 = mittel, 3 = niedrig. */
 export type Prio = 0 | 1 | 2 | 3;
 
+/** Reifegrad eines Abschnitts im Designbuch. „Umgesetzt“ ist keiner – das ergibt sich aus den Aufgaben. */
+export const MATURITY = ['idee', 'entwurf', 'fest', 'verworfen'] as const;
+export type Maturity = (typeof MATURITY)[number];
+
 export type Project = {
   id: string;
   /** Zählt bei jeder Änderung hoch – Grundlage der Konflikterkennung. */
@@ -223,6 +227,35 @@ export type Task = {
   tags: string[];
   /** IDs anderer Tasks, von denen dieser abhängt. */
   deps: string[];
+  /** Nur bei Abschnitten des Designbuchs: der Reifegrad. */
+  maturity: Maturity | null;
+  /** Der Abschnitt des Designbuchs, den diese Aufgabe umsetzt – höchstens einer. */
+  sectionId: string | null;
+  /** Nur bei Abschnitten: die Säulen, denen er dient. */
+  pillars: string[];
+};
+
+/** Eine Säule des Designbuchs: ein Satz, an dem sich jede Idee messen muss. */
+export type Pillar = { id: string; version: number; projectId: string; name: string; desc: string; order: number };
+
+/** Ein Begriff im Glossar des Designbuchs. */
+export type Term = { id: string; version: number; projectId: string; term: string; desc: string };
+
+export const CATALOG_COLUMN_TYPES = ['text', 'number', 'image', 'task'] as const;
+export type CatalogColumnType = (typeof CATALOG_COLUMN_TYPES)[number];
+export type CatalogColumn = { id: string; name: string; type: CatalogColumnType };
+/** Ein Eintrag: je Spalte ein Wert – Text, Zahl, Emoji oder Bild-Adresse, Verweisnummer einer Aufgabe. */
+export type CatalogRow = { id: string; cells: Record<string, string | number | null> };
+
+/** Ein Katalog im Designbuch (Gegner, Level, Gegenstände), eingebettet mit `![[katalog:Name]]`. */
+export type Catalog = {
+  id: string;
+  version: number;
+  projectId: string;
+  name: string;
+  columns: CatalogColumn[];
+  rows: CatalogRow[];
+  view: 'table' | 'cards';
 };
 
 export type Data = {
@@ -235,6 +268,9 @@ export type Data = {
   stages: ReleaseStage[];
   headings: ReleaseHeading[];
   tasks: Task[];
+  pillars: Pillar[];
+  terms: Term[];
+  catalogs: Catalog[];
   /**
    * Archivierte Aufgaben, deren Ort noch aktiv ist, samt ihren Unteraufgaben.
    * Sie gehören nicht zu `tasks`: die Arbeitsansichten zeigen sie nicht, nur

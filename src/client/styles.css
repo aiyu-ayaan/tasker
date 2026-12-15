@@ -39,6 +39,8 @@
   --display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
   --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  /* Nur der Lesetext im Designbuch. */
+  --read: 'IBM Plex Serif', Georgia, serif;
 }
 
 @media (prefers-color-scheme: dark) {

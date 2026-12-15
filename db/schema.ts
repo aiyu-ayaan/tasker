@@ -292,9 +292,14 @@ export const tasks = sqliteTable(
     releasedIn: text('released_in').references(() => releases.id, { onDelete: 'set null' }),
     /** Begonnen oder erledigt, als es kein aktives Release gab – wird nachgestempelt. */
     releasePending: integer('release_pending', { mode: 'boolean' }).notNull().default(false),
+    /** Nur bei Abschnitten des Designbuchs: Idee, Entwurf, Festgelegt, Verworfen. */
+    maturity: text('maturity', { enum: ['idee', 'entwurf', 'fest', 'verworfen'] }),
+    /** Der Abschnitt des Designbuchs, den diese Aufgabe umsetzt – höchstens einer. */
+    sectionId: text('section_id').references((): AnySQLiteColumn => tasks.id, { onDelete: 'set null' }),
     ...tracked,
   },
   (t) => [
+    index('task_section_idx').on(t.sectionId),
     index('task_project_idx').on(t.projectId),
     index('task_parent_idx').on(t.parentId),
     index('task_milestone_idx').on(t.milestoneId),
@@ -303,6 +308,92 @@ export const tasks = sqliteTable(
     index('task_active_idx').on(t.hiddenBy, t.archivedAt),
     uniqueIndex('task_ref_idx').on(t.ref),
   ],
+);
+
+/* ---------------------------------------------------------------- Designbuch */
+
+/** Die Säulen des Designbuchs: höchstens fünf Sätze, an denen sich jede Idee misst. */
+export const pillars = sqliteTable(
+  'pillar',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull().default(''),
+    desc: text('desc').notNull().default(''),
+    order: integer('sort_order').notNull().default(0),
+    ...tracked,
+  },
+  (t) => [index('pillar_project_idx').on(t.projectId)],
+);
+
+/** Welchen Säulen ein Abschnitt dient. */
+export const sectionPillars = sqliteTable(
+  'section_pillar',
+  {
+    taskId: text('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    pillarId: text('pillar_id')
+      .notNull()
+      .references(() => pillars.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.pillarId] }), index('section_pillar_pillar_idx').on(t.pillarId)],
+);
+
+/** Das Glossar des Designbuchs. Begriffe werden im Text von selbst erkannt. */
+export const terms = sqliteTable(
+  'term',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    term: text('term').notNull().default(''),
+    desc: text('desc').notNull().default(''),
+    ...tracked,
+  },
+  (t) => [index('term_project_idx').on(t.projectId)],
+);
+
+/**
+ * Kataloge im Designbuch (Gegner, Level, Gegenstände). Spalten und Einträge
+ * stehen als JSON am Katalog – er wird am Stück gelesen und geschrieben.
+ */
+export const catalogs = sqliteTable(
+  'catalog',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull().default(''),
+    columns: text('columns').notNull().default('[]'),
+    rows: text('rows').notNull().default('[]'),
+    view: text('view', { enum: ['table', 'cards'] }).notNull().default('table'),
+    ...tracked,
+  },
+  (t) => [index('catalog_project_idx').on(t.projectId)],
+);
+
+/**
+ * Verlauf eines Abschnitts: Text, Reifegrad, Titel. Kurz hintereinander
+ * Geschriebenes landet in einem Eintrag (siehe `logSection`).
+ */
+export const sectionLog = sqliteTable(
+  'section_log',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    taskId: text('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    at: text('at').notNull(),
+    kind: text('kind', { enum: ['desc', 'maturity', 'title'] }).notNull(),
+    before: text('before').notNull().default(''),
+    after: text('after').notNull().default(''),
+  },
+  (t) => [index('section_log_task_idx').on(t.taskId, t.at)],
 );
 
 /** Labels. Im Prototyp ein Array am Task, hier eine Zuordnung – abfragbar und zählbar. */

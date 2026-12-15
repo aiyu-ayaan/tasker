@@ -269,6 +269,20 @@ export const api = {
 
   steps: (steps: Step[]) => post<Undoable>('/api/steps', { steps }),
 
+  /** Die Gliederung des Designbuchs als Ganzes – gerechnet mit `shared/design.ts`. */
+  outline: (projectId: string, rows: { id: string; level: number }[]) =>
+    post<Undoable>('/api/design/gliederung', { projectId, rows }),
+  /** Verlauf eines Abschnitts, auf Wunsch erst ab `since` (ISO-Zeitpunkt). */
+  sectionLog: (id: string, since: string | null) =>
+    request<{ entries: { at: string; kind: 'desc' | 'maturity' | 'title'; before: string; after: string }[] }>(
+      `/api/design/verlauf/${encodeURIComponent(id)}${since ? `?since=${encodeURIComponent(since)}` : ''}`,
+    ),
+  /** Wie viele Änderungen im Designbuch seit `since`, und wann die letzte war. */
+  designStand: (projectId: string, since: string | null) =>
+    request<{ count: number; last: string | null; sections: Record<string, string> }>(
+      `/api/design/stand/${encodeURIComponent(projectId)}${since ? `?since=${encodeURIComponent(since)}` : ''}`,
+    ),
+
   /** Das verbundene Godot bitten, eine Aufgabe zu verfeinern. */
   refineInGodot: (taskId: string, prompt?: string) =>
     post<{ requestId: string }>('/api/godot/refine', { taskId, mode: 'rewrite', ...(prompt ? { prompt } : {}) }),

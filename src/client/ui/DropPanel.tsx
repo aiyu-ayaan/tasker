@@ -112,7 +112,7 @@ function Targets({ ws, projectId, other }: { ws: Workspace; projectId: string; o
         </Section>
       )}
       <Section title="Sonst">
-        <Tile target={{ type: 'tab', view: 'docs', panel: true }}>Dokumentation</Tile>
+        <Tile target={{ type: 'tab', view: 'design', panel: true }}>Designbuch</Tile>
         <Tile target={{ type: 'tab', view: 'archive', panel: true }}>Archiv</Tile>
       </Section>
     </div>

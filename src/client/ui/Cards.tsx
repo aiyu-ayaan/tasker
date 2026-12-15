@@ -858,7 +858,7 @@ export function Hierarchy({
   // Neben der Liste wird der Titel dort bearbeitet, nicht im Baum. Bewusst ohne
   // `visible`: das meldet die Liste erst nach dem Zeichnen – im ersten Durchgang
   // stünden sonst doch zwei Eingabefelder da.
-  const listEdits = state.view === 'plan' || state.view === 'backlog' || (state.view === 'docs' && !cardsOn(state));
+  const listEdits = state.view === 'plan' || state.view === 'backlog' || (state.view === 'design' && !cardsOn(state));
 
   return (
     <section className={`d-section hier-sec ${open && !empty ? '' : 'shut'}`}>

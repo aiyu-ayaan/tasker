@@ -43,6 +43,9 @@ Weitere im Prototyp gewachsene Festlegungen, die ins Produkt übernommen werden:
   danach auf den Milestone. Priorität, Markierung und Status fallen weg.
 - **Markierungen** (Emoji + Name) sind projektübergreifend und erzeugen im Backlog je eine Sammelgruppe.
 - **Dokumente** sind technisch normale Tasks in einer eigenen Ansicht; ihr Inspektor ist bewusst anders.
+  *Seit 15.12.2026 abgelöst durch das Designbuch (Reiter „Design“, `/design`): Die Doku-Seiten sind
+  jetzt Abschnitte mit Reifegrad; Plan und Abgleich in [DESIGNBUCH.md](DESIGNBUCH.md). Was unten
+  über Doku-Karten, den Doku-Inspektor und „Neue Seite“ steht, gilt nicht mehr.*
 - **Papierkorb** mit Ablauffrist statt sofortigem Löschen.
 - **Zeichnungen** gehören zu einem Task und werden über `![[zeichnung:Name]]` in die Beschreibung eingebettet.
 - **Kartenansicht (Versuch):** Neben der Liste können Plan, Backlog und Doku als Karten

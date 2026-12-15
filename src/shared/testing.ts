@@ -12,6 +12,9 @@ export class Builder {
     releases: [],
     stages: [],
     headings: [],
+    pillars: [],
+    terms: [],
+    catalogs: [],
     tasks: [],
   };
   private n = 0;
@@ -115,6 +118,9 @@ export class Builder {
       tags: [],
       deps: [],
       ...o,
+      maturity: o.maturity ?? (o.doc ? 'idee' : null),
+      sectionId: o.sectionId ?? null,
+      pillars: o.pillars ?? [],
     });
     return this;
   }

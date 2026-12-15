@@ -13,8 +13,12 @@ dagegen nur für den eigenen Schreibtisch.
 
 - **Projekte, Milestones und Aufgaben** – Aufgaben beliebig tief verschachtelt, mit Status,
   Priorität, Kategorien, Labels und Markierungen.
-- **Ansichten** für die aktiven Milestones (Board), Plan, Backlog, Doku, Zeitplan und
-  Releases – als Liste oder als Karten.
+- **Ansichten** für die aktiven Milestones (Board), Plan, Backlog, Zeitplan und Releases – als
+  Liste oder als Karten.
+- **Designbuch** – ein Game Design Document direkt neben den Aufgaben: Gliederung mit Nummern bis
+  §1.2.3, die beim Umbauen mitwandern, Säulen, Glossar, Reifegrad je Abschnitt, offene Fragen,
+  Entscheidungen, Kataloge (etwa Gegner mit Werten) und der Stand der verknüpften Aufgaben.
+  Geschrieben wird im gesetzten Text, gespeichert als Markdown; Export als PDF oder Markdown.
 - **Abhängigkeiten** zwischen Aufgaben und Milestones, auch über Projektgrenzen, mit Graph.
 - **Beschreibungen in Markdown** mit Verweisen (`$142`), Checklisten, Bildern, Galerie und
   Zeichnungen (Excalidraw).

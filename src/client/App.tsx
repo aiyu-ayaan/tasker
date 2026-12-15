@@ -63,6 +63,8 @@ function useDetailMotion(
 const DepGraph = lazy(() => import('./ui/DepGraph.js'));
 /** Der Skill Tree ebenso. */
 const SkillTree = lazy(() => import('./ui/SkillTree.js'));
+// Das Designbuch bringt seinen eigenen Editor (ProseMirror) mit – erst laden, wenn es gebraucht wird.
+const DesignBook = lazy(() => import('./design/DesignBook.js'));
 import { LayoutSwitch } from './ui/Cards.js';
 
 export function App() {
@@ -175,7 +177,10 @@ function Shell({
   // Solange ein neuer Task seinen Namen bekommt, bleibt der Inspektor zu – ein Klick
   // hinein beendete sonst das Anlegen (Wunsch des Nutzers). Enter öffnet ihn dann.
   const naming = state.editingNew && state.editing === selected;
-  const detail = useDetailMotion(naming ? null : selected, multi.size > 1);
+  // Im Designbuch zeigt das Kontextfeld den Abschnitt – kein Inspektor dafür (C4).
+  const selTask = selected ? ws?.task(selected) : null;
+  const designSection = view === 'design' && !!selTask && !!ws?.isDoc(selTask);
+  const detail = useDetailMotion(naming || designSection ? null : selected, multi.size > 1);
   const listDrag = dragged && (view === 'plan' || view === 'backlog') ? dragged : null;
   const panel = listDrag && (!detail.open || shift) ? listDrag : null;
 
@@ -327,7 +332,12 @@ function Shell({
               <SkillTree ws={ws} />
             </Suspense>
           )}
-          {(view === 'plan' || view === 'backlog' || view === 'docs') && (
+          {view === 'design' && (
+            <Suspense fallback={null}>
+              <DesignBook ws={ws} />
+            </Suspense>
+          )}
+          {(view === 'plan' || view === 'backlog') && (
             <Outline ws={ws} view={view} />
           )}
           {view === 'timeline' && <Timeline ws={ws} />}
@@ -393,7 +403,7 @@ function Shell({
 /** Was man auf einen Reiter ziehen kann – die Titel aus dem Prototyp. */
 const TAB_DROP_TITLE: Partial<Record<View, string>> = {
   backlog: 'Task hierher ziehen = zurück in den Backlog',
-  docs: 'Task hierher ziehen = in die Dokumentation',
+  design: 'Task hierher ziehen = als Kapitel ins Designbuch',
   archive: 'Hierher ziehen = archivieren',
 };
 

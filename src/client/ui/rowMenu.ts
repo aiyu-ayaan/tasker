@@ -297,9 +297,6 @@ export function listMenu(view: OutlineView, projectId: string): MenuItem[] {
     const release = store.ws ? planRelease(store.ws, projectId) : null;
     return release ? [milestone(release.id)] : [{ head: 'Erst ein Release anlegen' }];
   }
-  if (view === 'docs') {
-    return [{ label: 'Neue Seite', onSelect: () => void addAndEdit({ projectId, doc: true }) }];
-  }
   return [
     { label: 'Neuer Task', onSelect: () => void addIn(projectId, {}) },
     { sep: true },

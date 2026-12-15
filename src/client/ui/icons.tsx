@@ -415,4 +415,28 @@ export const TOOL_ICON = {
       <path d="M4.3 5.8v4.4a2 2 0 0 0 2 2h2.2" />
     </>,
   ),
+  /** Nummerierte Liste: Ziffern statt Punkte. */
+  olist: tool(
+    <>
+      <path d="M6.5 4h7.5M6.5 8h7.5M6.5 12h7.5" />
+      <path d="M2 2.8l1-.6v3.4M1.8 9.2c.2-.6.7-.9 1.2-.9.6 0 1 .4 1 .9 0 .8-2.2 1.6-2.2 2.6H4" strokeWidth="1.1" />
+    </>,
+  ),
+  /** Entscheidung: ein Wegweiser mit Haken. */
+  decision: tool(
+    <>
+      <path d="M2 2.5v11" />
+      <path d="M4.2 3.5h7.6l2 2.2-2 2.2H4.2z" />
+      <path d="M6.4 5.7l1 1 1.8-2" />
+    </>,
+  ),
+  /** Katalog: eine kleine Tabelle. */
+  catalog: tool(
+    <>
+      <rect x="1.8" y="2.5" width="12.4" height="11" rx="2" />
+      <path d="M1.8 6h12.4M1.8 9.6h12.4M6.2 6v7.5" />
+    </>,
+  ),
+  /** Verweis auf einen Abschnitt im Designbuch. */
+  section: tool(<path d="M10.6 3.6C10.1 2.6 9.2 2 8 2 6.5 2 5.4 2.9 5.4 4.1c0 2.6 5.4 2.2 5.4 5 0 .9-.6 1.6-1.5 2M5.4 4.9c-.9.4-1.5 1.1-1.5 2 0 2.8 5.4 2.4 5.4 5 0 1.2-1.1 2.1-2.6 2.1-1.2 0-2.1-.6-2.6-1.6" />),
 };
