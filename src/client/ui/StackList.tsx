@@ -18,6 +18,7 @@ import {
   type OutlineView,
 } from '@shared/outline.js';
 import { implicitStatus, implicitWhy, ownUnclear } from '@shared/parentStatus.js';
+import { openQuestions } from '@shared/questions.js';
 import { allDone, doneCount, milestoneStats, statusSegments, total, type Segment } from '@shared/progress.js';
 import type { Schedule, ScheduledMilestone } from '@shared/schedule.js';
 import { familyColors } from '@shared/spur.js';
@@ -328,6 +329,7 @@ function Band({
   const ready = leaves.filter((l) => l.status === 'ready').length;
   const lockedN = leaves.filter((l) => locked(ws, l)).length;
   const cl = checklist(m.desc);
+  const asks = openQuestions(m.desc);
   const release = ws.releaseOf(m);
   const waiting = m.deps.map((id) => ws.milestone(id)).filter((x): x is Milestone => !!x && x.status !== 'done');
   const target = { type: 'milestone', milestone: m } as const;
@@ -373,6 +375,14 @@ function Band({
             >
               {CHECK_ICON}
               {cl.done}/{cl.total}
+            </span>
+          )}
+          {asks.length > 0 && !stats.isDone && (
+            <span
+              className="qb"
+              title={`${asks.length === 1 ? 'Offene Frage' : `${asks.length} offene Fragen`} in der Beschreibung:\n${asks.map((q) => `? ${q.text}`).join('\n')}`}
+            >
+              ?{asks.length > 1 ? asks.length : ''}
             </span>
           )}
           <button
