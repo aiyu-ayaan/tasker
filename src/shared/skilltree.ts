@@ -1,8 +1,9 @@
 import { blockers, isBlocked } from './blocking.js';
 import { impliedEdges } from './graphLayout.js';
 import { isArchived, isDone, type Milestone, type Status, type Task } from './model.js';
-import { activeMilestones, doneRefusal } from './play.js';
+import { activeMilestones, doneRefusal, sidequestRoots } from './play.js';
 import { milestoneDone } from './progress.js';
+import { inSpur } from './spur.js';
 import type { Workspace } from './workspace.js';
 
 /**
@@ -12,7 +13,13 @@ import type { Workspace } from './workspace.js';
  * welchem Zustand es ist – gezeichnet wird in `SkillTree.tsx`.
  */
 
-export type SkillItem = Task | Milestone;
+/**
+ * Der Anfang des Nebenquest-Asts (Wunsch des Nutzers): eine Sternkarte, an der die
+ * Nebenquests hängen wie die Aufgaben an ihrem Milestone. Es gibt sie nur im Baum.
+ */
+export type SideHub = { hub: 'sidequests'; id: string; groupId: string; deps: string[] };
+
+export type SkillItem = Task | Milestone | SideHub;
 
 /**
  * Gesperrt, wartet auf die eigenen Unteraufgaben, frei, in Arbeit oder erledigt.
@@ -42,9 +49,19 @@ export type SkillTree = {
   state: Map<string, SkillState>;
   /** Was nicht zu den aktiven Milestones gehört, aber worauf dort etwas wartet. */
   outside: Set<string>;
+  /** Die Nebenquests im Baum – sie zählen nicht zum Fortschritt der Milestones. */
+  side: Set<string>;
 };
 
+export const isSideHub = (x: SkillItem): x is SideHub => 'hub' in x;
+
+/** Die Kennung der Sternkarte – keine Aufgabe und kein Milestone hat so eine. */
+export const sideHubId = (groupId: string): string => `sidequests:${groupId}`;
+
 export const isSkillMilestone = (x: SkillItem): x is Milestone => 'planned' in x;
+
+/** Eine echte Aufgabe – weder Milestone noch Sternkarte. */
+export const isSkillTask = (x: SkillItem): x is Task => !isSkillMilestone(x) && !isSideHub(x);
 
 /** Ein Milestone wartet auf Milestones, die weder erledigt noch weggeräumt sind. */
 function msLocked(ws: Workspace, m: Milestone): boolean {
@@ -58,6 +75,8 @@ function msLocked(ws: Workspace, m: Milestone): boolean {
 const milestoneOfTask = (ws: Workspace, t: Task): Milestone | null => ws.milestone(ws.root(t).milestoneId);
 
 export function skillState(ws: Workspace, x: SkillItem): SkillState {
+  // Die Sternkarte bekommt ihren Zustand im Baum, aus ihren Nebenquests.
+  if (isSideHub(x)) return 'open';
   if (isSkillMilestone(x)) {
     if (milestoneDone(ws, x)) return 'done';
     if (msLocked(ws, x)) return 'locked';
@@ -76,15 +95,46 @@ export function skillState(ws: Workspace, x: SkillItem): SkillState {
 /** Wie viele direkte Unteraufgaben noch nicht erledigt sind. */
 export const openKids = (ws: Workspace, t: Task): number => ws.kids(t.id).filter((k) => !isDone(k)).length;
 
-const shown = (ws: Workspace, x: SkillItem): boolean =>
+const shown = (ws: Workspace, x: Task | Milestone): boolean =>
   isSkillMilestone(x) ? !isArchived(x) : ws.isActive(x) && !ws.isDoc(x);
 
-export function skillTree(ws: Workspace, projectId: string): SkillTree {
+/**
+ * Die Nebenquests, die in den Baum gehören: wie auf dem Board nur, was bereit ist, läuft
+ * oder im laufenden Release erledigt wurde – samt allem darunter, damit der Ast ganz ist.
+ * Ein Stapel zählt, sobald etwas in ihm so weit ist.
+ */
+export function sideQuestTasks(ws: Workspace, projectId: string): Task[] {
+  const out: Task[] = [];
+  for (const r of sidequestRoots(ws, projectId)) {
+    const all = [r, ...ws.desc(r)].filter((t) => shown(ws, t));
+    if (all.some((t) => inSpur(ws, t, true))) out.push(...all);
+  }
+  return out;
+}
+
+export type SkillTreeOptions = { side?: boolean };
+
+export function skillTree(ws: Workspace, projectId: string, opts: SkillTreeOptions = {}): SkillTree {
   const items = new Map<string, SkillItem>();
   for (const m of activeMilestones(ws, projectId)) {
     items.set(m.id, m);
     for (const r of ws.msRoots(m)) {
       for (const t of [r, ...ws.desc(r)]) if (shown(ws, t)) items.set(t.id, t);
+    }
+  }
+
+  // Der Nebenquest-Ast: die Sternkarte, daran die Nebenquests.
+  const side = new Set<string>();
+  let hub: SideHub | null = null;
+  const quests = opts.side ? sideQuestTasks(ws, projectId) : [];
+  if (quests.length) {
+    const groupId = ws.root(quests[0]!).groupId!;
+    hub = { hub: 'sidequests', id: sideHubId(groupId), groupId, deps: [] };
+    items.set(hub.id, hub);
+    for (const t of quests) {
+      if (items.has(t.id)) continue;
+      items.set(t.id, t);
+      side.add(t.id);
     }
   }
 
@@ -105,14 +155,15 @@ export function skillTree(ws: Workspace, projectId: string): SkillTree {
   const pairs: { source: string; target: string }[] = [];
   for (const x of items.values()) {
     for (const id of x.deps) if (items.has(id)) deps.push({ source: id, target: x.id });
-    if (isSkillMilestone(x)) continue;
-    const owner = x.parentId ?? x.milestoneId;
+    if (!isSkillTask(x)) continue;
+    const owner = x.parentId ?? x.milestoneId ?? (hub && side.has(x.id) ? hub.id : null);
     if (owner && items.has(owner)) pairs.push({ source: owner, target: x.id });
   }
   const implied = impliedEdges(pairs, deps).map((l): SkillLink => ({ ...l, implied: true }));
 
   const state = new Map([...items.values()].map((x) => [x.id, skillState(ws, x)]));
-  return { items: [...items.values()], links: [...deps, ...implied], state, outside };
+  if (hub) state.set(hub.id, hubState([...side].map((id) => state.get(id) ?? 'open')));
+  return { items: [...items.values()], links: [...deps, ...implied], state, outside, side };
 }
 
 export function linkState(link: SkillLink, state: Map<string, SkillState>): LinkState {
@@ -164,4 +215,10 @@ export function lockedWhy(ws: Workspace, t: Task): string {
     (m): m is Milestone => !!m && !isArchived(m) && !milestoneDone(ws, m),
   );
   return first ? `Noch gesperrt – erst „${first.title || 'Ohne Titel'}“ erledigen` : 'Noch gesperrt';
+}
+
+/** Die Sternkarte ist erledigt, wenn alle Nebenquests im Baum es sind, und läuft, solange eine läuft. */
+function hubState(states: SkillState[]): SkillState {
+  if (states.every((s) => s === 'done')) return 'done';
+  return states.includes('progress') ? 'progress' : 'open';
 }
