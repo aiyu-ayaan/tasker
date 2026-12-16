@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { linkState, skillStep, skillTree } from './skilltree.js';
+import { linkState, sideHubId, skillStep, skillTree } from './skilltree.js';
 import { Builder } from './testing.js';
 
 const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
@@ -124,5 +124,30 @@ describe('Skill Tree', () => {
     assert.deepEqual(skillStep(ws, ws.task('stapel')!, -1), { status: 'open' });
     assert.deepEqual(skillStep(ws, ws.task('fertig')!, 1), { status: 'done' });
     assert.ok('refusal' in (skillStep(ws, ws.task('liste')!, 1) as object));
+  });
+
+  it('Nebenquests: ein eigener Ast mit Sternkarte – nur was bereit ist, läuft oder dran war', () => {
+    const ws = new Builder()
+      .project('p')
+      .group('sq', 'p', 'Nebenquests', 'sidequest')
+      .milestone('m', 'p', { status: 'progress' })
+      .task('a', 'p', { milestoneId: 'm' })
+      .task('bereit', 'p', { groupId: 'sq', status: 'ready' })
+      .task('stapel', 'p', { groupId: 'sq' })
+      .task('s1', 'p', { parentId: 'stapel', status: 'progress' })
+      .task('s2', 'p', { parentId: 'stapel' })
+      .task('idee', 'p', { groupId: 'sq' })
+      .build();
+    const hub = sideHubId('sq');
+    assert.deepEqual(ids(skillTree(ws, 'p').items), ['m', 'a']);
+    const tree = skillTree(ws, 'p', { side: true });
+    assert.deepEqual(ids(tree.items), ['m', 'a', hub, 'bereit', 'stapel', 's1', 's2']);
+    assert.deepEqual([...tree.side], ['bereit', 'stapel', 's1', 's2']);
+    assert.deepEqual(
+      tree.links.filter((l) => l.source === hub).map((l) => l.target),
+      ['bereit', 'stapel'],
+    );
+    assert.equal(tree.state.get(hub), 'progress');
+    assert.equal(tree.state.get('stapel'), 'waiting');
   });
 });

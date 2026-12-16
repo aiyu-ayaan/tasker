@@ -639,3 +639,8 @@
     display: none;
   }
 }
+
+/* Der Nebenquest-Ast: die Sternkarte trägt den Stern in der Farbe der Nebenquests. */
+.skt-hub .ico.ms {
+  color: var(--pts, var(--p2));
+}
