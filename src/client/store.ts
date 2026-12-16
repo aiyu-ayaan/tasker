@@ -333,8 +333,8 @@ type State = {
   setMilestoneStatus: (id: string, status: 'open' | 'progress' | 'done') => Promise<void>;
   /** `message` ersetzt die übliche Meldung – etwa „In den Papierkorb verschoben“ im Archiv. */
   remove: (kind: Kind, id: string, message?: string) => Promise<void>;
-  /** Endgültig löschen – über den Papierkorb, siehe `purgeAfterTrash`. */
-  destroy: (kind: Kind, id: string) => Promise<void>;
+  /** Endgültig löschen – über den Papierkorb, siehe `purgeAfterTrash`. `message` wie bei `remove`. */
+  destroy: (kind: Kind, id: string, message?: string) => Promise<void>;
   /** Nimmt auch die Einbettung aus der Beschreibung, mit „Rückgängig“. */
   removeDrawing: (id: string, name: string) => Promise<void>;
 
@@ -1206,11 +1206,11 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  destroy: async (kind, id) => {
+  destroy: async (kind, id, message) => {
     try {
       const { trashId } = await api.remove(kind, id);
       if (get().selected === id) set({ selected: null });
-      await purgeAfterTrash([trashId], [{ op: 'untrash', trashId }], DESTROYED[kind] ?? 'Endgültig gelöscht');
+      await purgeAfterTrash([trashId], [{ op: 'untrash', trashId }], message ?? DESTROYED[kind] ?? 'Endgültig gelöscht');
     } catch (e) {
       await get().load();
       set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen' });
