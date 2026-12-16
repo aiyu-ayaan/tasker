@@ -80,7 +80,7 @@ const FX_MS = 2200;
 const MINI_COLOR: Record<SkillState, string> = {
   locked: 'var(--line-strong)',
   waiting: 'color-mix(in srgb, var(--accent) 25%, var(--line-strong))',
-  open: 'color-mix(in srgb, var(--ink) 55%, transparent)',
+  open:'color-mix(in srgb, var(--accent) 55%, transparent)',
   progress: 'var(--accent)',
   done: 'var(--accent)',
 };
