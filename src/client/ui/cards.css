@@ -419,10 +419,10 @@
   border-radius: 2px;
 }
 
-/* Bereite Unteraufgaben sehen auf Karten aus wie offene, damit sie sich klar
-   vom Grün der erledigten abheben (Wunsch des Nutzers). */
+/* Offene Checklisten-Punkte sehen auf Karten aus wie offene Aufgaben, nicht
+   orange (Wunsch des Nutzers). */
 .tcard .segbar .sg.open,
-.tcard .segbar .sg.ready {
+.tcard .segbar .sg.cl {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
