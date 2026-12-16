@@ -216,6 +216,11 @@ function sectionMenu(book: Book, s: SectionInfo, onGo?: (id: string) => void): M
       danger: true,
       onSelect: () => void store.remove('task', s.id, `§${s.num} ${s.task.title} liegt im Papierkorb`),
     },
+    {
+      label: below ? `Endgültig löschen (mit ${below} darunter)` : 'Endgültig löschen',
+      danger: true,
+      onSelect: () => void store.destroy('task', s.id, `§${s.num} ${s.task.title} endgültig gelöscht`),
+    },
   ];
 }
 
