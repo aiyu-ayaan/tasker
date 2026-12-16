@@ -419,7 +419,10 @@
   border-radius: 2px;
 }
 
-.tcard .segbar .sg.open {
+/* Bereite Unteraufgaben sehen auf Karten aus wie offene, damit sie sich klar
+   vom Grün der erledigten abheben (Wunsch des Nutzers). */
+.tcard .segbar .sg.open,
+.tcard .segbar .sg.ready {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 

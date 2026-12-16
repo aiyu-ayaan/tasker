@@ -109,10 +109,8 @@
 }
 
 /* Frei: ein ruhiges Leuchten lädt ein. */
-/* Frei leuchtet hell-neutral wie „Bereit“ in der Liste, nicht grün – grün ist erledigt
-   (Wunsch des Nutzers). */
 .skt-board .tcard.gn.skt-open {
-  border-color: color-mix(in srgb, var(--ink) 65%, var(--line-strong));
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--line-strong));
   animation: skt-breathe 2.8s ease-in-out infinite;
 }
 
@@ -120,13 +118,13 @@
   0%,
   100% {
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent),
-      0 0 10px -2px color-mix(in srgb, var(--ink) 30%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent),
+      0 0 10px -2px color-mix(in srgb, var(--accent) 40%, transparent);
   }
   50% {
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--ink) 55%, transparent),
-      0 0 22px 0 color-mix(in srgb, var(--ink) 35%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+      0 0 24px 0 color-mix(in srgb, var(--accent) 50%, transparent);
   }
 }
 
@@ -601,8 +599,8 @@
 }
 
 .skt-legend.open i {
-  border: 1px solid var(--ink);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--ink) 50%, transparent);
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 .skt-legend.progress i {
