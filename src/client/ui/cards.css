@@ -349,12 +349,8 @@
   border-radius: 0 0 10px 10px;
 }
 
-/* Der Fuß trägt die Farbe des Status (Wunsch des Nutzers); „Offen“ bleibt grau. */
-.tcard-foot.st-ready {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-  border-top-color: color-mix(in srgb, var(--accent) 40%, var(--line));
-}
-
+/* Der Fuß trägt die Farbe des Status (Wunsch des Nutzers); „Offen“ und „Bereit“
+   bleiben grau – grün war zu nah an „Erledigt“. */
 .tcard-foot.st-progress {
   background: color-mix(in srgb, var(--info) 22%, var(--surface));
   border-top-color: color-mix(in srgb, var(--info) 45%, var(--line));
@@ -419,10 +415,7 @@
   border-radius: 2px;
 }
 
-/* Offene Checklisten-Punkte sehen auf Karten aus wie offene Aufgaben, nicht
-   orange (Wunsch des Nutzers). */
-.tcard .segbar .sg.open,
-.tcard .segbar .sg.cl {
+.tcard .segbar .sg.open {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
