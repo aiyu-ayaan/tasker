@@ -54,6 +54,10 @@ export class Workspace {
   private readonly allRootsOfMilestone = new Map<string, Task[]>();
   /** Wer hängt von diesem Task oder Milestone ab. */
   private readonly blocksOf = new Map<string, Task[]>();
+  /** Archiviertes, das mitgeladen wird (`Data.archivedTasks`). */
+  private readonly archivedById = new Map<string, Task>();
+  /** Archivierte Wurzelaufgaben je Gruppe – die erledigten Nebenquests des laufenden Releases. */
+  private readonly archivedRootsOfGroup = new Map<string, Task[]>();
 
   constructor(data: Data) {
     this.projects = data.projects;
@@ -98,9 +102,12 @@ export class Workspace {
     // Archiviertes an aktivem Ort steht nur unter seinem Ort, nicht in `tasks`.
     for (const t of data.archivedTasks ?? []) {
       if (this.taskById.has(t.id)) continue;
+      this.archivedById.set(t.id, t);
       if (t.parentId) push(this.allKidsOf, t.parentId, t);
       else if (t.milestoneId) push(this.allRootsOfMilestone, t.milestoneId, t);
+      else if (t.groupId) push(this.archivedRootsOfGroup, t.groupId, t);
     }
+    for (const list of this.archivedRootsOfGroup.values()) list.sort(byOrder);
 
     for (const list of this.kidsOf.values()) list.sort(byOrder);
     for (const list of this.allKidsOf.values()) list.sort(byOrder);
@@ -130,6 +137,12 @@ export class Workspace {
 
   /** Aktive Unteraufgaben in Reihenfolge. */
   kids = (id: string): Task[] => this.kidsOf.get(id) ?? [];
+
+  /** Ein mitgeladener archivierter Task (siehe `Data.archivedTasks`). */
+  archivedTask = (id: string): Task | null => this.archivedById.get(id) ?? null;
+
+  /** Archivierte Wurzelaufgaben einer Gruppe, soweit mitgeladen. */
+  archivedGroupRoots = (groupId: string): Task[] => this.archivedRootsOfGroup.get(groupId) ?? [];
 
   /** Unteraufgaben einschließlich archivierter. */
   allKids = (id: string): Task[] => this.allKidsOf.get(id) ?? [];
