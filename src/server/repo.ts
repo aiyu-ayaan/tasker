@@ -205,22 +205,41 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
 /**
  * Einzeln archivierte Aufgaben, deren Ort – Elternaufgabe oder Milestone –
  * noch aktiv ist, samt allem darunter. Sie zählen und stehen weiter unter
- * ihrem Ort (siehe `Workspace.countedKids`). Ohne Labels und Abhängigkeiten.
+ * ihrem Ort (siehe `Workspace.countedKids`).
+ *
+ * Dazu erledigte Nebenquests, die archiviert sind, deren Release aber noch
+ * läuft – der Skill Tree zeigt sie auf Wunsch weiter (siehe `inCurrentRelease`).
+ *
+ * Ohne Labels; die Abhängigkeiten kommen mit, damit der Skill Tree die
+ * Verbindungen auch zu Archiviertem zeichnen kann.
  */
 function loadArchivedInPlace(ctx: DbCtx): Task[] {
   const rows = ctx.sqlite
     .prepare(
       `WITH RECURSIVE sub(id) AS (
-         SELECT id FROM task
-         WHERE archived_at IS NOT NULL AND hidden_by IS NULL
-           AND (parent_id IS NOT NULL OR milestone_id IS NOT NULL)
+         SELECT t.id FROM task t
+         WHERE t.archived_at IS NOT NULL AND t.hidden_by IS NULL
+           AND (t.parent_id IS NOT NULL OR t.milestone_id IS NOT NULL
+             OR (t.status = 'done' AND t.released_in IS NOT NULL
+               AND t.group_id IN (SELECT id FROM "group" WHERE kind = 'sidequest')
+               AND (NOT EXISTS (SELECT 1 FROM release_stage s WHERE s.release_id = t.released_in)
+                 OR EXISTS (SELECT 1 FROM release_stage s WHERE s.release_id = t.released_in AND s.done_at IS NULL))))
          UNION ALL
          SELECT t.id FROM task t JOIN sub ON t.parent_id = sub.id
        )
        SELECT t.* FROM task t JOIN sub ON sub.id = t.id ORDER BY t.sort_order`,
     )
     .all() as TaskRow[];
-  return rows.map((t) => toTask(t, [], []));
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const deps = ctx.sqlite
+    .prepare(
+      `SELECT from_id, to_id FROM dependency
+       WHERE kind = 'task' AND from_id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(JSON.stringify(ids)) as { from_id: string; to_id: string }[];
+  const depsOf = groupValues(deps, (r) => r.from_id, (r) => r.to_id);
+  return rows.map((t) => toTask(t, [], depsOf.get(t.id) ?? []));
 }
 
 /**

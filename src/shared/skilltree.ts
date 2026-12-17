@@ -1,7 +1,8 @@
 import { blockers, isBlocked } from './blocking.js';
 import { impliedEdges } from './graphLayout.js';
 import { isArchived, isDone, type Milestone, type Status, type Task } from './model.js';
-import { activeMilestones, doneRefusal, sidequestRoots } from './play.js';
+import { sidequestsOf } from './outline.js';
+import { activeMilestones, doneRefusal, inCurrentRelease, sidequestRoots } from './play.js';
 import { milestoneDone } from './progress.js';
 import { inSpur } from './spur.js';
 import type { Workspace } from './workspace.js';
@@ -51,6 +52,8 @@ export type SkillTree = {
   outside: Set<string>;
   /** Die Nebenquests im Baum – sie zählen nicht zum Fortschritt der Milestones. */
   side: Set<string>;
+  /** Erledigt Archiviertes – nur mit `archived` im Baum. */
+  archived: Set<string>;
 };
 
 export const isSideHub = (x: SkillItem): x is SideHub => 'hub' in x;
@@ -77,6 +80,8 @@ const milestoneOfTask = (ws: Workspace, t: Task): Milestone | null => ws.milesto
 export function skillState(ws: Workspace, x: SkillItem): SkillState {
   // Die Sternkarte bekommt ihren Zustand im Baum, aus ihren Nebenquests.
   if (isSideHub(x)) return 'open';
+  // Im Baum steht Archiviertes nur, wenn es erledigt ist.
+  if (isArchivedTask(ws, x)) return 'done';
   if (isSkillMilestone(x)) {
     if (milestoneDone(ws, x)) return 'done';
     if (msLocked(ws, x)) return 'locked';
@@ -98,35 +103,69 @@ export const openKids = (ws: Workspace, t: Task): number => ws.kids(t.id).filter
 const shown = (ws: Workspace, x: Task | Milestone): boolean =>
   isSkillMilestone(x) ? !isArchived(x) : ws.isActive(x) && !ws.isDoc(x);
 
+/** Archiviert – selbst oder über einen Elternteil; oft nur mitgeladen (`Data.archivedTasks`). */
+const inArchive = (ws: Workspace, t: Task): boolean => !ws.task(t.id) || !ws.isActive(t);
+
+const isArchivedTask = (ws: Workspace, x: SkillItem): boolean => isSkillTask(x) && inArchive(ws, x);
+
+/** Erledigt oder nur noch aus Erledigtem bestehend – so zählt Archiviertes. */
+const finished = (ws: Workspace, t: Task): boolean => {
+  if (isDone(t)) return true;
+  const kids = ws.allKids(t.id);
+  return kids.length > 0 && kids.every((k) => finished(ws, k));
+};
+
+/**
+ * Eine Aufgabe samt allem darunter, soweit es in den Baum gehört. Mit `archived` auch,
+ * was erledigt archiviert ist (Wunsch des Nutzers) – Archivieren räumt nur auf.
+ */
+function subtree(ws: Workspace, t: Task, archived: boolean): Task[] {
+  const out: Task[] = [];
+  const walk = (x: Task): void => {
+    if (shown(ws, x)) out.push(x);
+    else if (archived && inArchive(ws, x) && !ws.isDoc(x) && finished(ws, x)) out.push(x);
+    else return;
+    for (const k of archived ? ws.allKids(x.id) : ws.kids(x.id)) walk(k);
+  };
+  walk(t);
+  return out;
+}
+
 /**
  * Die Nebenquests, die in den Baum gehören: wie auf dem Board nur, was bereit ist, läuft
  * oder im laufenden Release erledigt wurde – samt allem darunter, damit der Ast ganz ist.
  * Ein Stapel zählt, sobald etwas in ihm so weit ist.
  */
-export function sideQuestTasks(ws: Workspace, projectId: string): Task[] {
+export function sideQuestTasks(ws: Workspace, projectId: string, archived = false): Task[] {
   const out: Task[] = [];
   for (const r of sidequestRoots(ws, projectId)) {
-    const all = [r, ...ws.desc(r)].filter((t) => shown(ws, t));
+    const all = subtree(ws, r, archived);
     if (all.some((t) => inSpur(ws, t, true))) out.push(...all);
+  }
+  // Archivierte Nebenquests nur, wenn sie im laufenden Release erledigt wurden.
+  const g = archived ? sidequestsOf(ws, projectId) : null;
+  for (const r of g ? ws.archivedGroupRoots(g.id) : []) {
+    if (isDone(r) && inCurrentRelease(ws, r)) out.push(...subtree(ws, r, true));
   }
   return out;
 }
 
-export type SkillTreeOptions = { side?: boolean };
+/** `archived`: erledigt Archiviertes bleibt im Baum stehen. */
+export type SkillTreeOptions = { side?: boolean; archived?: boolean };
 
 export function skillTree(ws: Workspace, projectId: string, opts: SkillTreeOptions = {}): SkillTree {
   const items = new Map<string, SkillItem>();
   for (const m of activeMilestones(ws, projectId)) {
     items.set(m.id, m);
-    for (const r of ws.msRoots(m)) {
-      for (const t of [r, ...ws.desc(r)]) if (shown(ws, t)) items.set(t.id, t);
+    for (const r of opts.archived ? ws.msAllRoots(m) : ws.msRoots(m)) {
+      for (const t of subtree(ws, r, !!opts.archived)) items.set(t.id, t);
     }
   }
 
   // Der Nebenquest-Ast: die Sternkarte, daran die Nebenquests.
   const side = new Set<string>();
   let hub: SideHub | null = null;
-  const quests = opts.side ? sideQuestTasks(ws, projectId) : [];
+  const quests = opts.side ? sideQuestTasks(ws, projectId, opts.archived) : [];
   if (quests.length) {
     const groupId = ws.root(quests[0]!).groupId!;
     hub = { hub: 'sidequests', id: sideHubId(groupId), groupId, deps: [] };
@@ -163,7 +202,8 @@ export function skillTree(ws: Workspace, projectId: string, opts: SkillTreeOptio
 
   const state = new Map([...items.values()].map((x) => [x.id, skillState(ws, x)]));
   if (hub) state.set(hub.id, hubState([...side].map((id) => state.get(id) ?? 'open')));
-  return { items: [...items.values()], links: [...deps, ...implied], state, outside, side };
+  const archived = new Set([...items.values()].filter((x) => isArchivedTask(ws, x)).map((x) => x.id));
+  return { items: [...items.values()], links: [...deps, ...implied], state, outside, side, archived };
 }
 
 export function linkState(link: SkillLink, state: Map<string, SkillState>): LinkState {

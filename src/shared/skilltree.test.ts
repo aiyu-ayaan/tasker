@@ -1,9 +1,23 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { linkState, sideHubId, skillStep, skillTree } from './skilltree.js';
+import type { Data } from './model.js';
 import { Builder } from './testing.js';
+import { Workspace } from './workspace.js';
 
 const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
+
+const ARCH = '2026-01-01T00:00:00Z';
+
+/**
+ * Wie der Server lädt: Archiviertes – und was darunter verdeckt ist – steht nicht
+ * im aktiven Bestand, sondern kommt getrennt mit (`archivedTasks`).
+ */
+function loaded(b: Builder, hidden: string[] = []): Workspace {
+  const d: Data = b.raw();
+  const away = (t: Data['tasks'][number]): boolean => !!t.archivedAt || hidden.includes(t.id);
+  return new Workspace({ ...d, tasks: d.tasks.filter((t) => !away(t)), archivedTasks: d.tasks.filter(away) });
+}
 
 describe('Skill Tree', () => {
   it('zeigt die aktiven Milestones mit ihren Aufgaben und was von woanders gebraucht wird', () => {
@@ -149,5 +163,48 @@ describe('Skill Tree', () => {
     );
     assert.equal(tree.state.get(hub), 'progress');
     assert.equal(tree.state.get('stapel'), 'waiting');
+  });
+
+  it('Archivierte: erledigt Archiviertes bleibt auf Wunsch stehen, samt Abhängigkeiten', () => {
+    const ws = loaded(
+      new Builder()
+        .project('p')
+        .milestone('m', 'p', { status: 'progress' })
+        .task('a', 'p', { milestoneId: 'm', status: 'done', archivedAt: ARCH })
+        .task('b', 'p', { milestoneId: 'm', deps: ['a'] })
+        .task('b1', 'p', { parentId: 'b', status: 'done', archivedAt: ARCH })
+        .task('b2', 'p', { parentId: 'b' })
+        .task('stapel', 'p', { milestoneId: 'm', status: 'done', archivedAt: ARCH })
+        .task('k', 'p', { parentId: 'stapel', status: 'done' })
+        .task('verworfen', 'p', { milestoneId: 'm', archivedAt: ARCH }),
+      ['k'],
+    );
+    assert.deepEqual(ids(skillTree(ws, 'p').items), ['m', 'b', 'b2']);
+    const tree = skillTree(ws, 'p', { archived: true });
+    assert.deepEqual(ids(tree.items), ['m', 'a', 'b', 'b1', 'b2', 'stapel', 'k']);
+    assert.deepEqual([...tree.archived], ['a', 'b1', 'stapel', 'k']);
+    assert.equal(tree.state.get('a'), 'done');
+    assert.equal(tree.state.get('k'), 'done');
+    assert.ok(tree.links.some((l) => l.source === 'a' && l.target === 'b' && !l.implied));
+    assert.ok(tree.links.some((l) => l.source === 'stapel' && l.target === 'k' && l.implied));
+  });
+
+  it('Archivierte Nebenquests nur, wenn sie im laufenden Release erledigt wurden', () => {
+    const ws = loaded(
+      new Builder()
+        .project('p')
+        .group('sq', 'p', 'Nebenquests', 'sidequest')
+        .release('jetzt', 'p')
+        .release('alt', 'p')
+        .stage('s-alt', 'alt', ARCH)
+        .milestone('m', 'p', { status: 'progress' })
+        .task('a', 'p', { milestoneId: 'm' })
+        .task('neu', 'p', { groupId: 'sq', status: 'done', releasedIn: 'jetzt', archivedAt: ARCH })
+        .task('frueher', 'p', { groupId: 'sq', status: 'done', releasedIn: 'alt', archivedAt: ARCH }),
+    );
+    assert.deepEqual(ids(skillTree(ws, 'p', { side: true }).items), ['m', 'a']);
+    const tree = skillTree(ws, 'p', { side: true, archived: true });
+    assert.deepEqual(ids(tree.items), ['m', 'a', sideHubId('sq'), 'neu']);
+    assert.equal(tree.state.get(sideHubId('sq')), 'done');
   });
 });

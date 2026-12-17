@@ -65,7 +65,15 @@ import './skilltree.css';
 /** `grown`: frei, weil die letzte Unteraufgabe fertig ist – nicht, weil ein Schloss aufging. */
 type Fx = { kind: 'done' | 'unlock' | 'start'; at: number; grown?: true; delay?: number };
 type SkillNode = Node<
-  { item: SkillItem; state: SkillState; outside: boolean; side: boolean; marked: boolean; fx: Fx | null },
+  {
+    item: SkillItem;
+    state: SkillState;
+    outside: boolean;
+    side: boolean;
+    archived: boolean;
+    marked: boolean;
+    fx: Fx | null;
+  },
   'skill'
 >;
 type SkillEdge = Edge<
@@ -112,7 +120,8 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
   const menu = useMenu();
   const marked = useStore((s) => s.marked);
   const [side, setSide] = useShowSide(projectId);
-  const tree = useMemo(() => skillTree(ws, projectId, { side }), [ws, projectId, side]);
+  const [archived, setArchived] = useShowArchived(projectId);
+  const tree = useMemo(() => skillTree(ws, projectId, { side, archived }), [ws, projectId, side, archived]);
   /** Ändert sich nur, wenn Knoten oder Verbindungen dazukommen oder wegfallen – dann wird neu angeordnet. */
   const structKey = useMemo(
     () => [...tree.items.map((x) => x.id), '|', ...tree.links.map((l) => edgeKey(l.source, l.target))].join(','),
@@ -150,6 +159,7 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
             state: tree.state.get(item.id) ?? 'open',
             outside: tree.outside.has(item.id),
             side: tree.side.has(item.id),
+            archived: tree.archived.has(item.id),
             marked: marked === item.id,
             fx: fx.nodes.get(item.id) ?? null,
           },
@@ -258,7 +268,15 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
 
   return (
     <div className="spur-view skt-view" ref={root}>
-      <Bar tree={tree} ws={ws} projectId={projectId} side={side} setSide={setSide} />
+      <Bar
+        tree={tree}
+        ws={ws}
+        projectId={projectId}
+        side={side}
+        setSide={setSide}
+        archived={archived}
+        setArchived={setArchived}
+      />
       <div className={`graph-board skt-board ${shown ? 'shown' : ''}`}>
         {empty ? (
           <div className="spur-empty skt-empty">
@@ -275,7 +293,12 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
             edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
             onNodeClick={(_, n) => !isSideHub(n.data.item) && useStore.getState().mark(n.id)}
-            onNodeDoubleClick={(_, n) => !isSideHub(n.data.item) && useStore.getState().select(n.id)}
+            onNodeDoubleClick={(_, n) => {
+              if (isSideHub(n.data.item)) return;
+              // Archiviertes öffnet das Archiv – wie im Inspektor.
+              if (n.data.archived) useStore.getState().reveal(n.id);
+              else useStore.getState().select(n.id);
+            }}
             onNodeContextMenu={(e, n) => openMenu(e, n.id)}
             onNodeMouseEnter={(_, n) => {
               hover.current = n.id;
@@ -327,12 +350,16 @@ function Bar({
   projectId,
   side,
   setSide,
+  archived,
+  setArchived,
 }: {
   tree: Tree;
   ws: Workspace;
   projectId: string;
   side: boolean;
   setSide: (next: boolean) => void;
+  archived: boolean;
+  setArchived: (next: boolean) => void;
 }) {
   const count = new Map<SkillState, number>();
   let tasks = 0;
@@ -372,6 +399,18 @@ function Bar({
       >
         ★ Nebenquests <span className="n">{questsOpen}</span>
       </button>
+      <button
+        className={`fchip ${archived ? 'on' : ''}`}
+        title={
+          archived
+            ? 'Archivierte ausblenden'
+            : 'Erledigte, schon archivierte Aufgaben im Baum zeigen – Nebenquests nur aus dem laufenden Release'
+        }
+        aria-pressed={archived}
+        onClick={() => setArchived(!archived)}
+      >
+        Archivierte
+      </button>
       <span className="bar-hint">
         <span>
           <kbd>Leertaste</kbd> nächster Status (⇧ zurück)
@@ -385,25 +424,32 @@ function Bar({
 }
 
 /** Ob der Nebenquest-Ast zu sehen ist, merkt sich das Gerät je Projekt – anfangs ja. */
-function useShowSide(projectId: string): [boolean, (next: boolean) => void] {
-  const key = `tasker.skillTreeHideSide.${projectId}`;
-  const [show, setShow] = useState(() => {
+const useShowSide = (projectId: string): [boolean, (next: boolean) => void] =>
+  useDeviceFlag(`tasker.skillTreeHideSide.${projectId}`, true);
+
+/** Ob erledigt Archiviertes im Baum steht, merkt sich das Gerät je Projekt – anfangs nein. */
+const useShowArchived = (projectId: string): [boolean, (next: boolean) => void] =>
+  useDeviceFlag(`tasker.skillTreeArchived.${projectId}`, false);
+
+/** Ein Schalter pro Gerät: gespeichert wird nur, was vom Anfangswert abweicht. */
+function useDeviceFlag(key: string, initial: boolean): [boolean, (next: boolean) => void] {
+  const [on, setOn] = useState(() => {
     try {
-      return localStorage.getItem(key) !== '1';
+      return localStorage.getItem(key) === '1' ? !initial : initial;
     } catch {
-      return true;
+      return initial;
     }
   });
   const set = (next: boolean): void => {
-    setShow(next);
+    setOn(next);
     try {
-      if (next) localStorage.removeItem(key);
+      if (next === initial) localStorage.removeItem(key);
       else localStorage.setItem(key, '1');
     } catch {
       // Privates Fenster – dann eben nur für diese Sitzung.
     }
   };
-  return [show, set];
+  return [on, set];
 }
 
 /* ------------------------------------------------------------ Animationen */
@@ -574,7 +620,7 @@ const SUB_ICON = (
  */
 function SkillNodeView({ data }: NodeProps<SkillNode>) {
   const ws = useStore((s) => s.ws);
-  const { item, state, outside, side, marked, fx } = data;
+  const { item, state, outside, side, archived, marked, fx } = data;
   if (!ws) return null;
   if (isSideHub(item)) return <SideHubView hub={item} state={state} fx={fx} />;
   const ms = isSkillMilestone(item);
@@ -594,7 +640,13 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
         .filter(Boolean)
         .join(' ')}
       style={fx?.delay ? ({ '--skt-d': `${fx.delay}ms` } as CSSProperties) : undefined}
-      title={outside ? 'Gehört nicht zu den aktiven Milestones – hier wartet aber etwas darauf' : undefined}
+      title={
+        outside
+          ? 'Gehört nicht zu den aktiven Milestones – hier wartet aber etwas darauf'
+          : archived
+            ? 'Archiviert – Doppelklick öffnet das Archiv'
+            : undefined
+      }
     >
       <Handle type="target" position={Position.Left} id="in" isConnectable={false} />
       {ms ? (

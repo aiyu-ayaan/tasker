@@ -191,4 +191,26 @@ describe('Nebenquests', () => {
     move(ctx, t.id, task(t.id).version, { projectId: q.id });
     assert.equal(task(t.id).releasedIn, null);
   });
+
+  it('archivierte erledigte Nebenquests kommen mit, solange ihr Release läuft – samt Abhängigkeiten', () => {
+    const p = mkProject();
+    const r = mkRelease(p.id, '0.4');
+    const s = mkStage(r.id);
+    const g = sidequests(p.id)!;
+    const vorher = mkTask({ projectId: p.id, groupId: g.id, title: 'Vorher', status: 'ready' });
+    const t = mkTask({ projectId: p.id, groupId: g.id, title: 'Bonus', status: 'ready' });
+    patch(ctx, 'task', t.id, task(t.id).version, { deps: [vorher.id] });
+    setStatus(vorher.id, 'done');
+    setStatus(t.id, 'done');
+    archive(ctx, 'task', t.id);
+    const offen = mkTask({ projectId: p.id, groupId: g.id, title: 'Verworfen' });
+    archive(ctx, 'task', offen.id);
+
+    const got = loadBootstrap(ctx).archivedTasks ?? [];
+    assert.deepEqual(got.map((x) => x.title), ['Bonus']);
+    assert.deepEqual(got[0]?.deps, [vorher.id]);
+
+    publish(s);
+    assert.deepEqual(loadBootstrap(ctx).archivedTasks, []);
+  });
 });
