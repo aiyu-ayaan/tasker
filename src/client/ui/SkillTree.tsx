@@ -249,6 +249,7 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
   const root = useRef<HTMLDivElement>(null);
   const hover = useRef<string | null>(null);
   useStepKey(root, hover, ws);
+  useCenterSelected(root, tree);
 
   const openMenu = (e: React.MouseEvent, id: string): void => {
     e.preventDefault();
@@ -421,6 +422,47 @@ function Bar({
       </span>
     </div>
   );
+}
+
+/**
+ * Wird eine Karte des Baums im Inspektor geöffnet, rückt der Baum sie in die Mitte
+ * dessen, was neben dem Inspektor noch zu sehen ist (Wunsch des Nutzers) – der
+ * Maßstab bleibt.
+ */
+function useCenterSelected(root: React.RefObject<HTMLDivElement | null>, tree: Tree): void {
+  const flow = useReactFlow();
+  const selected = useStore((s) => s.selected);
+  const inTree = !!selected && tree.items.some((x) => x.id === selected);
+  useEffect(() => {
+    if (!selected || !inTree) return;
+    // Erst wenn der Inspektor seinen Platz hat und der Baum schmaler geworden ist.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const board = root.current?.querySelector('.skt-board')?.getBoundingClientRect();
+        const node = flow.getNode(selected);
+        if (!board || !node?.measured?.width || !node.measured.height) return;
+        let right = board.right;
+        const detail = document.querySelector<HTMLElement>('.app > .detail');
+        if (detail) {
+          // Ohne das Hereingleiten gemessen – dort steht er gleich.
+          const shift = new DOMMatrixReadOnly(getComputedStyle(detail).transform.replace('none', '')).m41;
+          right = Math.min(right, detail.getBoundingClientRect().left - shift);
+        }
+        const width = right - board.left;
+        if (width < 120) return;
+        const zoom = flow.getZoom();
+        const cx = node.position.x + node.measured.width / 2;
+        const cy = node.position.y + node.measured.height / 2;
+        void flow.setViewport(
+          { x: width / 2 - cx * zoom, y: board.height / 2 - cy * zoom, zoom },
+          { duration: 300 },
+        );
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+    // Nur beim Öffnen – nicht jedes Mal, wenn sich im Baum etwas ändert.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, inTree]);
 }
 
 /** Ob der Nebenquest-Ast zu sehen ist, merkt sich das Gerät je Projekt – anfangs ja. */
