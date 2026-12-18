@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CHIP_PREP, CHIP_SIDE, chipRows, outline, withFolds, type OutlineRow } from './outline.js';
-import { FAM_COLORS, familyColors, spurLayout } from './spur.js';
-import { activeMilestones, sidequestRoots } from './play.js';
+import { FAM_COLORS, familyColors } from './family.js';
 import { Builder } from './testing.js';
 
 /** Die Stapelliste (mockups/tabelle/VERHALTEN.md): Filter-Chips, Falten, Familienfarben. */
@@ -57,11 +56,9 @@ describe('Stapelliste', () => {
     assert.deepEqual(ids(plan), ['m1', 'a', 'b', 'b1', 'm2', 'c', 'c1']);
   });
 
-  it('Familienfarben zählen wie die Spur, danach Plan, Entwürfe, Unsortiert, Gruppen (W5)', () => {
+  it('Familienfarben: erst aktive Milestones und Nebenquests, danach Plan, Entwürfe, Unsortiert, Gruppen (W5)', () => {
     const ws = build();
     const fam = familyColors(ws, 'p');
-    const spur = spurLayout(ws, activeMilestones(ws, 'p'), sidequestRoots(ws, 'p'), new Set()).famColor;
-    for (const [id, color] of spur) assert.equal(fam.get(id), color);
     assert.equal(fam.get('a'), FAM_COLORS[0]);
     assert.equal(fam.get('s'), FAM_COLORS[2]);
     assert.equal(fam.get('c'), FAM_COLORS[3]);

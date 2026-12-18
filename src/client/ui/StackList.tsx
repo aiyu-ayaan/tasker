@@ -21,7 +21,7 @@ import { implicitStatus, implicitWhy, ownUnclear } from '@shared/parentStatus.js
 import { openQuestions } from '@shared/questions.js';
 import { allDone, doneCount, milestoneStats, statusSegments, total, type Segment } from '@shared/progress.js';
 import type { Schedule, ScheduledMilestone } from '@shared/schedule.js';
-import { familyColors } from '@shared/spur.js';
+import { familyColors } from '@shared/family.js';
 import type { Workspace } from '@shared/workspace.js';
 import './stacklist.css';
 import { useStore } from '../store.js';

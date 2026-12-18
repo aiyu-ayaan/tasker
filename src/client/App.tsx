@@ -22,7 +22,6 @@ import { Releases } from './ui/Releases.js';
 import { ArchiveBar, ArchiveView, TrashBar, TrashView } from './ui/archive.js';
 import { useGlobalKeys } from './ui/keys.js';
 import { Outline } from './ui/views.js';
-import { Spur } from './ui/Spur.js';
 import { HideDoneSwitch } from './ui/hideDone.js';
 import { SearchButton, SearchPalette } from './ui/Search.js';
 import { QuickAdd } from './ui/QuickAdd.js';
@@ -119,13 +118,12 @@ function Shell({
   // Änderungen aus anderen Tabs und Geräten kommen über den Strom herein.
   useEffect(() => connectEvents(), []);
 
-  // Kurzmeldungen verschwinden von selbst wieder – auf dem Board wie im Entwurf nach 2,6 s (A2).
-  const spurToast = view === 'board';
+  // Kurzmeldungen verschwinden von selbst wieder.
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => say(null), spurToast ? 2600 : 4000);
+    const t = setTimeout(() => say(null), 4000);
     return () => clearTimeout(t);
-  }, [toast, say, spurToast]);
+  }, [toast, say]);
 
   // Kürzel, die überall gelten: Suche, schnell ein Task, Hilfe und Seitenleiste.
   useEffect(() => {
@@ -224,7 +222,7 @@ function Shell({
   const title = scope === 'all' ? 'Alle Projekte' : (ws.project(scope)?.name ?? 'Projekt');
 
   const toastBox = toast && (
-    <div key={spurToast ? toast : undefined} className={`toast ${spurToast ? 'spur-toast' : ''}`} role="status">
+    <div className="toast" role="status">
       <span>{toast}</span>
       {state.toastUndo && (
         <button onClick={() => void state.undo()} title="Rückgängig (Strg+Z)">
@@ -324,7 +322,6 @@ function Shell({
 
           <FilterBar ws={ws} />
 
-          {view === 'board' && <Spur ws={ws} />}
           {view === 'skilltree' && (
             <Suspense fallback={null}>
               <SkillTree ws={ws} />
@@ -480,8 +477,8 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
 
   if (view === 'archive') return <ArchiveBar />;
   if (view === 'trash') return <TrashBar ws={ws} />;
-  // Board und Skill Tree bringen ihre eigene Leiste mit – die Filter der Seitenleiste gelten dort nicht.
-  if (view === 'board' || view === 'skilltree') return null;
+  // Der Skill Tree bringt seine eigene Leiste mit – die Filter der Seitenleiste gelten dort nicht.
+  if (view === 'skilltree') return null;
   // Die Releases bringen ihre eigene Leiste mit.
   if (view === 'releases') return null;
 

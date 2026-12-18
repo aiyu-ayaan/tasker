@@ -197,7 +197,7 @@ export type Task = {
   coverImageId: string | null;
   /** Platz in deiner Reihenfolge („Als Nächstes“, „Jetzt“); bei Gleichstand gilt die Baumreihenfolge. */
   playOrder: number;
-  /** Steht in „Als Nächstes“ der Spur – ein Platz, kein Status (siehe `spur.ts`). */
+  /** Stand in „Als Nächstes“ des früheren Boards – wird nirgends mehr gesetzt oder gezeigt. */
   upNext: boolean;
   /** Die Zeile fürs Changelog des Releases; leer heißt: noch nicht entschieden. */
   changelog: string;

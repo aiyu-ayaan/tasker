@@ -30,7 +30,6 @@ import { MS_STATUS } from './ui/icons.js';
 import { fillPreviews } from './ui/previews.js';
 
 export const VIEWS = [
-  'board',
   'skilltree',
   'plan',
   'backlog',
@@ -56,7 +55,6 @@ const LAYOUT_DEFAULT: Record<LayoutView, Layout> = {};
 export const isLayoutView = (v: View): v is LayoutView => (LAYOUT_VIEWS as readonly View[]).includes(v);
 
 export const VIEW_LABEL: Record<View, string> = {
-  board: 'Board',
   skilltree: 'Skill Tree',
   plan: 'Plan',
   backlog: 'Backlog',
@@ -71,13 +69,12 @@ export const VIEW_LABEL: Record<View, string> = {
 /**
  * Die Reiter im Kopf. Der Papierkorb hängt wie im Prototyp unten in der Seitenleiste.
  * „Bilder“ gibt es im Prototyp nicht – auf Wunsch dazugekommen: die Galerie ist ein Bestand wie das Archiv, kein Teil der Liste.
- * „Board“ (Wunsch des Nutzers) steht als erster: die Arbeit der aktiven Milestones in vier Spalten
- * (im Code „Spur“, nach dem Entwurf). Gleich daneben dieselbe Arbeit als „Skill Tree“ zum
- * Freischalten (Wunsch des Nutzers).
+ * Der „Skill Tree“ steht als erster: die Arbeit der aktiven Milestones zum Freischalten. Er hat
+ * das Board (vier Spalten) abgelöst (Wunsch des Nutzers).
  * „Releases“ steht vor dem Plan – im Plan steht, was einem Release angehört –, das Designbuch
  * („Design“, früher „Doku“) hinter dem Zeitplan (Wunsch des Nutzers).
  */
-export const TABS: View[] = ['board', 'skilltree', 'releases', 'plan', 'backlog', 'timeline', 'design', 'bilder', 'archive'];
+export const TABS: View[] = ['skilltree', 'releases', 'plan', 'backlog', 'timeline', 'design', 'bilder', 'archive'];
 
 export type Dialog = 'none' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
 
@@ -121,8 +118,8 @@ type State = {
   view: View;
   selected: string | null;
   /**
-   * Kartenansicht (Versuch, Wunsch des Nutzers): die markierte Karte. Wie in
-   * der Spur markiert ein Klick nur, erst der Doppelklick öffnet den Inspektor
+   * Kartenansicht (Versuch, Wunsch des Nutzers): die markierte Karte. Ein Klick
+   * markiert nur, erst der Doppelklick öffnet den Inspektor
    * (`selected`). Die Tasten gelten dort der markierten Karte.
    */
   marked: string | null;

@@ -4,7 +4,6 @@ import { isArchived, isDone, type Milestone, type Status, type Task } from './mo
 import { sidequestsOf } from './outline.js';
 import { activeMilestones, doneRefusal, inCurrentRelease, sidequestRoots } from './play.js';
 import { milestoneDone } from './progress.js';
-import { inSpur } from './spur.js';
 import type { Workspace } from './workspace.js';
 
 /**
@@ -131,16 +130,21 @@ function subtree(ws: Workspace, t: Task, archived: boolean): Task[] {
   return out;
 }
 
+/** Eine Nebenquest ist so weit: bereit, läuft oder im laufenden Release erledigt. */
+const sideReady = (ws: Workspace, t: Task): boolean =>
+  !isArchived(t) &&
+  !ws.isDoc(t) &&
+  (t.status === 'ready' || t.status === 'progress' || (isDone(t) && inCurrentRelease(ws, t)));
+
 /**
- * Die Nebenquests, die in den Baum gehören: wie auf dem Board nur, was bereit ist, läuft
- * oder im laufenden Release erledigt wurde – samt allem darunter, damit der Ast ganz ist.
- * Ein Stapel zählt, sobald etwas in ihm so weit ist.
+ * Die Nebenquests, die in den Baum gehören: nur, was so weit ist (`sideReady`) – samt allem
+ * darunter, damit der Ast ganz ist. Ein Stapel zählt, sobald etwas in ihm so weit ist.
  */
 export function sideQuestTasks(ws: Workspace, projectId: string, archived = false): Task[] {
   const out: Task[] = [];
   for (const r of sidequestRoots(ws, projectId)) {
     const all = subtree(ws, r, archived);
-    if (all.some((t) => inSpur(ws, t, true))) out.push(...all);
+    if (all.some((t) => sideReady(ws, t))) out.push(...all);
   }
   // Archivierte Nebenquests nur, wenn sie im laufenden Release erledigt wurden.
   const g = archived ? sidequestsOf(ws, projectId) : null;

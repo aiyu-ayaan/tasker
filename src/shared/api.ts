@@ -182,7 +182,7 @@ export const patchSchemas = {
       coverImageId: id.nullable(),
       /** Platz in deiner Reihenfolge („Als Nächstes“, „Jetzt“). */
       playOrder: z.number().int(),
-      /** Steht in „Als Nächstes“ der Spur. */
+      /** Stand in „Als Nächstes“ des früheren Boards – wird nirgends mehr gesetzt. */
       upNext: z.boolean(),
       /** Die Zeile fürs Changelog; `changelogSkip` heißt: bewusst keine. */
       changelog: title,
