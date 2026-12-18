@@ -752,7 +752,7 @@
   color: var(--muted);
 }
 
-/* Statuspunkt – wie in Tasker und in der Spur */
+/* Statuspunkt – wie in Tasker */
 .list.stl .sd {
   display: inline-grid;
   place-items: center;
@@ -877,7 +877,7 @@
   opacity: 0.5;
 }
 
-/* Segmentbalken – ein Abschnitt je Blatt-Aufgabe, wie in den Leisten der Spur */
+/* Segmentbalken – ein Abschnitt je Blatt-Aufgabe */
 .list.stl .segbar {
   display: flex;
   width: 68px;

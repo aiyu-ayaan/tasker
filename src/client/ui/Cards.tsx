@@ -30,7 +30,7 @@ import './cards.css';
  * Inspektor (`Hierarchy`), und zwar immer von der Wurzel an – auch wenn
  * gerade eine Unteraufgabe ausgewählt ist.
  *
- * Bedient wird wie in der Spur (Versuch, Wunsch des Nutzers): ein Klick
+ * Bedient wird so (Versuch, Wunsch des Nutzers): ein Klick
  * markiert die Karte nur (`marked` im Speicher) und deckt ihre Unteraufgaben
  * in einer Schublade unter dem Raster auf, erst der Doppelklick öffnet den
  * Inspektor.
@@ -672,7 +672,7 @@ function TaskCard({
           if (e.ctrlKey || e.metaKey) toggleMulti(task.id);
           else if (e.shiftKey) rangeMulti(task.id);
           else {
-            // Wie in der Spur: ein Klick markiert (und deckt die Unteraufgaben
+            // Ein Klick markiert (und deckt die Unteraufgaben
             // auf oder räumt sie weg), erst der zweite Klick eines Doppelklicks
             // öffnet den Inspektor.
             clearMulti();
@@ -707,7 +707,7 @@ function TaskCard({
  * sich darin nichts anklicken – so zeigt das Board seine Tasks.
  *
  * `crumb`: über dem Titel steht, zu welchen Eltern-Tasks eine Unteraufgabe
- * gehört („Icons › App-Icons ›“) – in der Spur und auf dem Board,
+ * gehört („Icons › App-Icons ›“) – im Skill Tree und auf dem Abhängigkeits-Board,
  * wo Unteraufgaben sonst nicht als solche zu erkennen sind.
  */
 export function CardFace({
@@ -717,13 +717,10 @@ export function CardFace({
   onTitleDoubleClick,
   onCell,
   crumb = false,
-  beforeFoot,
 }: {
   ws: Workspace;
   task: Task;
   crumb?: boolean;
-  /** Steht zwischen Titel und Fuß – die große Karte der Spur zeigt dort ihre Checkliste. */
-  beforeFoot?: React.ReactNode;
   /** Steht statt des Titels da, solange er bearbeitet wird. */
   titleEdit?: React.ReactNode;
   onTitleDoubleClick?: () => void;
@@ -766,7 +763,6 @@ export function CardFace({
         )}
       </div>
 
-      {beforeFoot}
 
       {/* Eine Doku-Seite hat wie im Inspektor weder Status noch Priorität noch Fortschritt. */}
       <div className={`tcard-foot${doc ? '' : ` st-${task.status}`}`}>

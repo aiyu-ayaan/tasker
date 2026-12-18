@@ -102,8 +102,8 @@ export default function SkillTree({ ws }: { ws: Workspace }) {
   const scope = useStore((s) => s.scope);
   if (scope === 'all') {
     return (
-      <div className="spur-view spur-empty">
-        <p className="spur-empty-title">Der Skill Tree gehört zu einem Projekt</p>
+      <div className="skt-view skt-center">
+        <p className="skt-center-title">Der Skill Tree gehört zu einem Projekt</p>
         <p className="muted">Wähl links ein Projekt aus – dann wächst hier der Baum seiner aktiven Milestones.</p>
       </div>
     );
@@ -268,7 +268,7 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
   const empty = !tree.items.length;
 
   return (
-    <div className="spur-view skt-view" ref={root}>
+    <div className="skt-view" ref={root}>
       <Bar
         tree={tree}
         ws={ws}
@@ -280,8 +280,8 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
       />
       <div className={`graph-board skt-board ${shown ? 'shown' : ''}`}>
         {empty ? (
-          <div className="spur-empty skt-empty">
-            <p className="spur-empty-title">Noch kein Baum</p>
+          <div className="skt-center skt-empty">
+            <p className="skt-center-title">Noch kein Baum</p>
             <p className="muted">
               Setz einen Milestone auf „In Progress“ – dann wächst hier der Baum seiner Aufgaben.
             </p>
@@ -374,7 +374,7 @@ function Bar({
   }
   const done = count.get('done') ?? 0;
   return (
-    <div className="sp-bar skt-bar">
+    <div className="skt-bar">
       <span className="skt-total">
         <span className="skt-total-n">
           {done}/{tasks}
