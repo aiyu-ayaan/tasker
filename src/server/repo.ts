@@ -207,8 +207,9 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
  * noch aktiv ist, samt allem darunter. Sie zählen und stehen weiter unter
  * ihrem Ort (siehe `Workspace.countedKids`).
  *
- * Dazu erledigte Nebenquests, die archiviert sind, deren Release aber noch
- * läuft – der Skill Tree zeigt sie auf Wunsch weiter (siehe `inCurrentRelease`).
+ * Dazu erledigte lose Aufgaben eines Releases (hineingezogen oder gestempelt), die
+ * archiviert sind, deren Release aber noch läuft – der Skill Tree zeigt sie auf Wunsch
+ * weiter (siehe `releaseTreeTasks`).
  *
  * Ohne Labels; die Abhängigkeiten kommen mit, damit der Skill Tree die
  * Verbindungen auch zu Archiviertem zeichnen kann.
@@ -220,10 +221,10 @@ function loadArchivedInPlace(ctx: DbCtx): Task[] {
          SELECT t.id FROM task t
          WHERE t.archived_at IS NOT NULL AND t.hidden_by IS NULL
            AND (t.parent_id IS NOT NULL OR t.milestone_id IS NOT NULL
-             OR (t.status = 'done' AND t.released_in IS NOT NULL
-               AND t.group_id IN (SELECT id FROM "group" WHERE kind = 'sidequest')
-               AND (NOT EXISTS (SELECT 1 FROM release_stage s WHERE s.release_id = t.released_in)
-                 OR EXISTS (SELECT 1 FROM release_stage s WHERE s.release_id = t.released_in AND s.done_at IS NULL))))
+             OR (t.status = 'done' AND COALESCE(t.release_id, t.released_in) IS NOT NULL AND t.doc = 0
+               AND (NOT EXISTS (SELECT 1 FROM release_stage s WHERE s.release_id = COALESCE(t.release_id, t.released_in))
+                 OR EXISTS (SELECT 1 FROM release_stage s
+                   WHERE s.release_id = COALESCE(t.release_id, t.released_in) AND s.done_at IS NULL))))
          UNION ALL
          SELECT t.id FROM task t JOIN sub ON t.parent_id = sub.id
        )

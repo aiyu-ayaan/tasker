@@ -57,7 +57,7 @@ export class Workspace {
   /** Archiviertes, das mitgeladen wird (`Data.archivedTasks`). */
   private readonly archivedById = new Map<string, Task>();
   /** Archivierte Wurzelaufgaben je Gruppe – die erledigten Nebenquests des laufenden Releases. */
-  private readonly archivedRootsOfGroup = new Map<string, Task[]>();
+  private readonly archivedRootsOfRelease = new Map<string, Task[]>();
   /** Ins Release gezogene aktive Wurzeln je Release, nach order sortiert. */
   private readonly assignedOfRelease = new Map<string, Task[]>();
   /** Gestempelte aktive lose Wurzeln je Release (Bonus), nach order sortiert. */
@@ -114,9 +114,9 @@ export class Workspace {
       this.archivedById.set(t.id, t);
       if (t.parentId) push(this.allKidsOf, t.parentId, t);
       else if (t.milestoneId) push(this.allRootsOfMilestone, t.milestoneId, t);
-      else if (t.groupId) push(this.archivedRootsOfGroup, t.groupId, t);
+      else if (t.releaseId ?? t.releasedIn) push(this.archivedRootsOfRelease, (t.releaseId ?? t.releasedIn)!, t);
     }
-    for (const list of this.archivedRootsOfGroup.values()) list.sort(byOrder);
+    for (const list of this.archivedRootsOfRelease.values()) list.sort(byOrder);
     for (const list of this.assignedOfRelease.values()) list.sort(byOrder);
     for (const list of this.stampedOfRelease.values()) list.sort(byOrder);
 
@@ -161,8 +161,8 @@ export class Workspace {
   /** Ein mitgeladener archivierter Task (siehe `Data.archivedTasks`). */
   archivedTask = (id: string): Task | null => this.archivedById.get(id) ?? null;
 
-  /** Archivierte Wurzelaufgaben einer Gruppe, soweit mitgeladen. */
-  archivedGroupRoots = (groupId: string): Task[] => this.archivedRootsOfGroup.get(groupId) ?? [];
+  /** Archivierte lose Wurzeln eines Releases (hineingezogen oder gestempelt), soweit mitgeladen. */
+  archivedReleaseRoots = (id: string): Task[] => this.archivedRootsOfRelease.get(id) ?? [];
 
   /** Unteraufgaben einschließlich archivierter. */
   allKids = (id: string): Task[] => this.allKidsOf.get(id) ?? [];

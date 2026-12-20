@@ -33,21 +33,18 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Pos } from '@shared/graphLayout.js';
-import { isDone, type Milestone } from '@shared/model.js';
+import type { Milestone } from '@shared/model.js';
 import { ownStatus } from '@shared/parentStatus.js';
 import { milestoneProgressPct } from '@shared/progress.js';
 import {
-  isSideHub,
   isSkillMilestone,
   isSkillTask,
   linkState,
-  sideQuestTasks,
   openKids,
   skillStep,
   skillTree,
   waitingWhy,
   type LinkState,
-  type SideHub,
   type SkillItem,
   type SkillState,
   type SkillTree as Tree,
@@ -69,7 +66,6 @@ type SkillNode = Node<
     item: SkillItem;
     state: SkillState;
     outside: boolean;
-    side: boolean;
     archived: boolean;
     marked: boolean;
     fx: Fx | null;
@@ -119,9 +115,8 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
   const flow = useReactFlow();
   const menu = useMenu();
   const marked = useStore((s) => s.marked);
-  const [side, setSide] = useShowSide(projectId);
   const [archived, setArchived] = useShowArchived(projectId);
-  const tree = useMemo(() => skillTree(ws, projectId, { side, archived }), [ws, projectId, side, archived]);
+  const tree = useMemo(() => skillTree(ws, projectId, { archived }), [ws, projectId, archived]);
   /** Ändert sich nur, wenn Knoten oder Verbindungen dazukommen oder wegfallen – dann wird neu angeordnet. */
   const structKey = useMemo(
     () => [...tree.items.map((x) => x.id), '|', ...tree.links.map((l) => edgeKey(l.source, l.target))].join(','),
@@ -158,7 +153,6 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
             item,
             state: tree.state.get(item.id) ?? 'open',
             outside: tree.outside.has(item.id),
-            side: tree.side.has(item.id),
             archived: tree.archived.has(item.id),
             marked: marked === item.id,
             fx: fx.nodes.get(item.id) ?? null,
@@ -253,7 +247,6 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
 
   const openMenu = (e: React.MouseEvent, id: string): void => {
     e.preventDefault();
-    if (id.startsWith('sidequests:')) return;
     const store = useStore.getState();
     store.clearMulti();
     const t = ws.task(id);
@@ -271,10 +264,6 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
     <div className="skt-view" ref={root}>
       <Bar
         tree={tree}
-        ws={ws}
-        projectId={projectId}
-        side={side}
-        setSide={setSide}
         archived={archived}
         setArchived={setArchived}
       />
@@ -293,9 +282,8 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
-            onNodeClick={(_, n) => !isSideHub(n.data.item) && useStore.getState().mark(n.id)}
+            onNodeClick={(_, n) => useStore.getState().mark(n.id)}
             onNodeDoubleClick={(_, n) => {
-              if (isSideHub(n.data.item)) return;
               // Archiviertes öffnet das Archiv – wie im Inspektor.
               if (n.data.archived) useStore.getState().reveal(n.id);
               else useStore.getState().select(n.id);
@@ -343,31 +331,21 @@ const LEGEND: { state: SkillState; label: string }[] = [
 
 /**
  * Was wie weit ist – zugleich die Legende der Farben. Gezählt werden die Aufgaben der
- * aktiven Milestones; die Nebenquests sind ein Bonus und zählen nur an ihrem Schalter.
+ * aktiven Milestones und des laufenden Releases.
  */
 function Bar({
   tree,
-  ws,
-  projectId,
-  side,
-  setSide,
   archived,
   setArchived,
 }: {
   tree: Tree;
-  ws: Workspace;
-  projectId: string;
-  side: boolean;
-  setSide: (next: boolean) => void;
   archived: boolean;
   setArchived: (next: boolean) => void;
 }) {
   const count = new Map<SkillState, number>();
   let tasks = 0;
-  const quests = useMemo(() => sideQuestTasks(ws, projectId), [ws, projectId]);
-  const questsOpen = quests.filter((t) => !isDone(t)).length;
   for (const x of tree.items) {
-    if (!isSkillTask(x) || tree.outside.has(x.id) || tree.side.has(x.id)) continue;
+    if (!isSkillTask(x) || tree.outside.has(x.id)) continue;
     tasks++;
     const s = tree.state.get(x.id) ?? 'open';
     count.set(s, (count.get(s) ?? 0) + 1);
@@ -393,19 +371,11 @@ function Bar({
       ))}
       <span className="bar-sep" />
       <button
-        className={`fchip skt-sidechip ${side ? 'on' : ''}`}
-        title={side ? 'Nebenquests ausblenden' : 'Nebenquests als eigenen Ast zeigen'}
-        aria-pressed={side}
-        onClick={() => setSide(!side)}
-      >
-        ★ Nebenquests <span className="n">{questsOpen}</span>
-      </button>
-      <button
         className={`fchip ${archived ? 'on' : ''}`}
         title={
           archived
             ? 'Archivierte ausblenden'
-            : 'Erledigte, schon archivierte Aufgaben im Baum zeigen – Nebenquests nur aus dem laufenden Release'
+            : 'Erledigte, schon archivierte Aufgaben im Baum zeigen'
         }
         aria-pressed={archived}
         onClick={() => setArchived(!archived)}
@@ -456,10 +426,6 @@ function useCenterSelected(root: React.RefObject<HTMLDivElement | null>, tree: T
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, inTree]);
 }
-
-/** Ob der Nebenquest-Ast zu sehen ist, merkt sich das Gerät je Projekt – anfangs ja. */
-const useShowSide = (projectId: string): [boolean, (next: boolean) => void] =>
-  useDeviceFlag(`tasker.skillTreeHideSide.${projectId}`, true);
 
 /** Ob erledigt Archiviertes im Baum steht, merkt sich das Gerät je Projekt – anfangs nein. */
 const useShowArchived = (projectId: string): [boolean, (next: boolean) => void] =>
@@ -654,9 +620,8 @@ const SUB_ICON = (
  */
 function SkillNodeView({ data }: NodeProps<SkillNode>) {
   const ws = useStore((s) => s.ws);
-  const { item, state, outside, side, archived, marked, fx } = data;
+  const { item, state, outside, archived, marked, fx } = data;
   if (!ws) return null;
-  if (isSideHub(item)) return <SideHubView hub={item} state={state} fx={fx} />;
   const ms = isSkillMilestone(item);
   const from = outside && !ms ? fromLabel(ws.milestone(ws.root(item).milestoneId)) : null;
   return (
@@ -666,7 +631,6 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
         `skt-${state}`,
         ms ? 'gn-ms' : '',
         outside ? 'skt-outside' : '',
-        side ? 'skt-side' : '',
         marked ? 'focus' : '',
         fx ? `skt-fx-${fx.kind}` : '',
         fx?.grown ? 'skt-fx-grown' : '',
@@ -727,39 +691,6 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
 }
 
 const fromLabel = (m: Milestone | null): string => (m ? `aus ◆ ${m.title || 'Ohne Titel'}` : 'aus dem Backlog');
-
-/** Die Sternkarte am Anfang des Nebenquest-Asts – sie sieht aus wie ein Milestone. */
-function SideHubView({ hub, state, fx }: { hub: SideHub; state: SkillState; fx: Fx | null }) {
-  const ws = useStore((s) => s.ws);
-  const quests = useMemo(
-    () => (ws ? sideQuestTasks(ws, ws.group(hub.groupId)?.projectId ?? '') : []),
-    [ws, hub.groupId],
-  );
-  const open = quests.filter((t) => !isDone(t)).length;
-  return (
-    <div className={`tcard gn gn-ms skt-node skt-hub skt-${state} ${fx ? `skt-fx-${fx.kind}` : ''}`}>
-      <Handle type="target" position={Position.Left} id="in" isConnectable={false} />
-      <div className="tcard-markbar">
-        <span className="ico ms">★</span>
-        <span className="tcard-markname">Bonus</span>
-      </div>
-      <div className="tcard-head">
-        <span className="tcard-title">Nebenquests</span>
-      </div>
-      <div className="tcard-foot">
-        <div className="tcard-meta">
-          <span className="gn-ms-status">optional</span>
-          <span className="tcard-badges">
-            <span className="tcard-count">{open ? `${open} offen` : 'alles erledigt'}</span>
-          </span>
-        </div>
-      </div>
-      {state === 'done' && <span className="skt-seal">✓</span>}
-      <Handle type="source" position={Position.Right} id="out" isConnectable={false} />
-      <Handle type="source" position={Position.Bottom} id="sub" isConnectable={false} />
-    </div>
-  );
-}
 
 function MilestoneFace({ ws, m }: { ws: Workspace; m: Milestone }) {
   const status = ownStatus(m);
