@@ -1,12 +1,11 @@
 import { isDone, type Task } from '@shared/model.js';
 import type { OutlineRow } from '@shared/outline.js';
-import { planRelease } from '@shared/release.js';
 import type { Workspace } from '@shared/workspace.js';
-import { currentProjectId, useStore } from '../store.js';
+import { useStore } from '../store.js';
 import { addIn } from './actions.js';
 import { TitleEdit } from './rows.js';
 
-/* Teile, die die alte Liste (Doku) und die Stapelliste (Plan, Backlog) teilen. */
+/* Teile, die die alte Liste (Doku) und die Stapelliste (Plan) teilen. */
 
 /**
  * Die Überschrift der Nebenquests ist der Name ihrer Gruppe – ein Doppelklick
@@ -34,6 +33,21 @@ export function SectionAction({ row }: { row: Extract<OutlineRow, { type: 'secti
       </button>
     );
   }
+  if (row.action === 'add-release') {
+    // Das neue Release steht zuoberst und geht im Inspektor auf – dort kommt die Version hinein.
+    return (
+      <button
+        className="linkish"
+        onClick={() =>
+          void store()
+            .addRelease(row.projectId)
+            .then((id) => id && store().select(id))
+        }
+      >
+        + Release
+      </button>
+    );
+  }
   if (row.action === 'add-group') {
     return (
       <button
@@ -51,7 +65,7 @@ export function SectionAction({ row }: { row: Extract<OutlineRow, { type: 'secti
   return (
     <button
       className="linkish"
-      // Aus dem Backlog heraus ist ein Milestone ein vorbereiteter: noch ohne Release.
+      // Unter „Vorbereitete Milestones“ angelegt: noch ohne Release.
       onClick={() =>
         void store()
           .addMilestone('', { projectId: row.projectId })
@@ -65,42 +79,6 @@ export function SectionAction({ row }: { row: Extract<OutlineRow, { type: 'secti
 
 export const openIn = (ws: Workspace, tasks: Task[]): number =>
   tasks.reduce((n, t) => n + (isDone(t) ? 0 : 1) + ws.desc(t).filter((d) => !isDone(d)).length, 0);
-
-/**
- * Der leere Plan zeigt die Wege dorthin: im Plan steht, was zu einem Release
- * gehört – zugeordnet wird in den Releases, und gibt es schon eines, lässt
- * sich ein Milestone direkt darin anlegen.
- */
-export function PlanEmpty() {
-  const { setView, addMilestone, ws } = useStore();
-  const projectId = useStore(currentProjectId);
-  const release = ws && projectId ? planRelease(ws, projectId) : null;
-  return (
-    <>
-      Nichts im Plan. Im Plan steht, was zu einem{' '}
-      <button className="linkish" onClick={() => setView('releases')}>
-        Release
-      </button>{' '}
-      gehört
-      {release && (
-        <>
-          {' '}– oder{' '}
-          <button
-            className="linkish"
-            onClick={() =>
-              void addMilestone('', { releaseId: release.id, projectId: release.projectId }).then(
-                (id) => id && useStore.getState().edit(id, true),
-              )
-            }
-          >
-            leg direkt einen an
-          </button>
-        </>
-      )}
-      .
-    </>
-  );
-}
 
 export const formatDay = (d: Date): string =>
   d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });

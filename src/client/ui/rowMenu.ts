@@ -341,10 +341,10 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
     },
     { sep: true },
     {
-      label: 'Neuer Task im Backlog',
+      label: 'Neuer Task im Plan',
       onSelect: () => {
         store.setScope(p.id);
-        store.setView('backlog');
+        store.setView('plan');
         void addIn(p.id, {});
       },
     },

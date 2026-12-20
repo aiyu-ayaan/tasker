@@ -221,6 +221,8 @@ export const moveTarget = z.object({
   projectId: id.optional(),
   /** In die Dokumentation oder heraus. Fehlt das Feld, bleibt es, wie es war. */
   doc: z.boolean().optional(),
+  /** Ins Release gezogen (nur lose Wurzeln); `null` löst. Fehlt das Feld, bleibt es. */
+  releaseId: id.nullable().optional(),
   order: z.number().optional(),
   /** Platz unter den künftigen Geschwistern; der Server nummeriert danach neu. */
   index: z.number().int().min(0).optional(),

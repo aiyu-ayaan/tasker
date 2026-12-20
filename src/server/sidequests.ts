@@ -132,11 +132,13 @@ type Row = {
   status: Status;
   released_in: string | null;
   release_pending: number;
+  /** Ins Release gezogen – nur an losen Wurzeln. */
+  release_id: string | null;
 };
 
 const taskRow = (ctx: DbCtx, id: string): Row | undefined =>
   ctx.sqlite
-    .prepare('SELECT id, project_id, parent_id, milestone_id, status, released_in, release_pending FROM task WHERE id = ?')
+    .prepare('SELECT id, project_id, parent_id, milestone_id, status, released_in, release_pending, release_id FROM task WHERE id = ?')
     .get(id) as Row | undefined;
 
 /** Die Kette nach oben, ohne die Aufgabe selbst, von unten nach oben. */
@@ -151,9 +153,13 @@ function ancestors(ctx: DbCtx, t: Row): Row[] {
   return out;
 }
 
-/** Das Release des Milestones, an dem die Wurzel der Aufgabe hängt – `null` ohne. */
+/**
+ * Das Release, zu dem die Wurzel der Aufgabe fest gehört – über ihren Milestone
+ * oder weil sie ins Release gezogen wurde. `null` ohne; dann wird gestempelt.
+ */
 function milestoneRelease(ctx: DbCtx, t: Row, member = memberships(ctx, t.project_id)): string | null {
   const root = ancestors(ctx, t).at(-1) ?? t;
+  if (root.release_id) return root.release_id;
   return root.milestone_id ? (member.get(root.milestone_id) ?? null) : null;
 }
 
@@ -307,17 +313,62 @@ export function publishRelease(ctx: DbCtx, releaseId: string): void {
   const rows = (
     ctx.sqlite
       .prepare(
-        `SELECT id, project_id, parent_id, milestone_id, status, released_in, release_pending FROM task
+        `SELECT id, project_id, parent_id, milestone_id, status, released_in, release_pending, release_id FROM task
           WHERE released_in = ? AND status <> 'done' AND archived_at IS NULL AND hidden_by IS NULL`,
       )
       .all(releaseId) as Row[]
   ).filter((t) => !milestoneRelease(ctx, t, member));
-  if (!rows.length) return;
-
   const stamp = new Date().toISOString();
-  const groupId = sidequestGroupId(ctx, release.project_id);
   const hasKids = ctx.sqlite.prepare('SELECT 1 FROM task WHERE parent_id = ? AND archived_at IS NULL LIMIT 1');
   const leaves: string[] = [];
+  const toSidequests = (id: string): void => {
+    const groupId = sidequestGroupId(ctx, release.project_id);
+    const end = ctx.sqlite
+      .prepare('SELECT coalesce(max(sort_order), -1) + 1 AS n FROM task WHERE group_id = ? AND parent_id IS NULL')
+      .get(groupId) as { n: number };
+    ctx.sqlite.prepare('UPDATE task SET group_id = ?, sort_order = ? WHERE id = ?').run(groupId, end.n, id);
+  };
+
+  // Ins Release gezogen, aber nicht fertig: die Wurzel löst sich und geht in die
+  // Nebenquests. Erledigtes darunter bleibt beim Release – als Stempel, wie bei
+  // den Bonus-Aufgaben; laufende Blätter gehen auf „Bereit“.
+  const unfinished = ctx.sqlite
+    .prepare(
+      `SELECT id FROM task WHERE release_id = ? AND parent_id IS NULL AND status <> 'done'
+         AND archived_at IS NULL AND hidden_by IS NULL`,
+    )
+    .all(releaseId) as { id: string }[];
+  for (const { id } of unfinished) {
+    const tree = ctx.sqlite
+      .prepare(
+        `WITH RECURSIVE sub(id) AS (
+           SELECT id FROM task WHERE parent_id = ?
+           UNION ALL
+           SELECT t.id FROM task t JOIN sub ON t.parent_id = sub.id
+         )
+         SELECT t.id, t.status FROM task t JOIN sub ON sub.id = t.id WHERE t.archived_at IS NULL`,
+      )
+      .all(id) as { id: string; status: Status }[];
+    for (const k of tree) {
+      if (k.status === 'done') {
+        ctx.sqlite.prepare('UPDATE task SET released_in = ?, release_pending = 0 WHERE id = ?').run(releaseId, k.id);
+      } else if (!hasKids.get(k.id) && !BACK.includes(k.status)) {
+        ctx.sqlite.prepare(`UPDATE task SET status = 'ready', done_at = NULL WHERE id = ?`).run(k.id);
+        leaves.push(k.id);
+      }
+    }
+    ctx.sqlite
+      .prepare('UPDATE task SET release_id = NULL, updated_at = ?, version = version + 1 WHERE id = ?')
+      .run(stamp, id);
+    if (!tree.length) {
+      const own = taskRow(ctx, id);
+      if (own && !BACK.includes(own.status)) {
+        ctx.sqlite.prepare(`UPDATE task SET status = 'ready', done_at = NULL WHERE id = ?`).run(id);
+      }
+    }
+    toSidequests(id);
+  }
+
   for (const t of rows) {
     ctx.sqlite
       .prepare('UPDATE task SET released_in = NULL, release_pending = 0, updated_at = ?, version = version + 1 WHERE id = ?')
@@ -326,12 +377,7 @@ export function publishRelease(ctx: DbCtx, releaseId: string): void {
       ctx.sqlite.prepare(`UPDATE task SET status = 'ready', done_at = NULL WHERE id = ?`).run(t.id);
       leaves.push(t.id);
     }
-    if (!t.parent_id && !t.milestone_id) {
-      const end = ctx.sqlite
-        .prepare('SELECT coalesce(max(sort_order), -1) + 1 AS n FROM task WHERE group_id = ? AND parent_id IS NULL')
-        .get(groupId) as { n: number };
-      ctx.sqlite.prepare('UPDATE task SET group_id = ?, sort_order = ? WHERE id = ?').run(groupId, end.n, t.id);
-    }
+    if (!t.parent_id && !t.milestone_id) toSidequests(t.id);
   }
   for (const id of leaves) syncParentStatus(ctx, id);
 }

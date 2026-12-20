@@ -12,7 +12,7 @@ import {
 import { Builder } from './testing.js';
 
 /**
- * Der Backlog zeigt vorbereitete Milestones und „Ideen & Tasks“ – smarte
+ * Der Plan zeigt Releases, vorbereitete Milestones und „Ideen & Tasks“ – smarte
  * Gruppen gibt es nicht. Hier wird geprüft, dass die Zeilenfolge genau das ergibt – sie ist auch die
  * Grundlage der Tastatur.
  */
@@ -42,28 +42,29 @@ const build = () =>
     .build();
 
 const backlog = (ws: ReturnType<typeof build>, collapsed: Record<string, boolean> = {}) =>
-  outline(ws, { view: 'backlog', projectIds: ['p'], collapsed });
+  outline(ws, { view: 'plan', projectIds: ['p'], collapsed });
 
-describe('Backlog-Aufbau', () => {
+describe('Plan-Aufbau', () => {
   it('teilt in Abschnitte und zeigt jede Gruppe genau einmal', () => {
     const rows = backlog(build());
     assert.deepEqual(
       rows.filter((r) => r.type === 'section').map((r) => r.title),
-      ['Vorbereitete Milestones', 'Ideen & Tasks'],
+      ['Releases', 'Vorbereitete Milestones', 'Ideen & Tasks'],
     );
     assert.deepEqual(titles(rows), ['Unsortiert', 'Nice to have']);
   });
 
-  it('zeigt nur vorbereitete Milestones, der Plan nur eingeplante', () => {
-    const ws = build();
-    assert.ok(kinds(backlog(ws)).includes('milestone:m-draft'));
-    assert.ok(!kinds(backlog(ws)).includes('milestone:m-plan'));
-
-    const plan = outline(ws, { view: 'plan', projectIds: ['p'], collapsed: {} });
-    assert.deepEqual(
-      plan.filter((r) => r.type === 'milestone').map((r) => r.id),
-      ['m-plan'],
-    );
+  it('zeigt eingeplante Milestones unter ihrem Release, vorbereitete darunter', () => {
+    const rows = backlog(build());
+    assert.deepEqual(kinds(rows).slice(0, 4), [
+      'section:sec:releases:p',
+      'release:plan:p',
+      'milestone:m-plan',
+      'task:t-plan',
+    ]);
+    const drafts = kinds(rows).indexOf('section:sec:drafts:p');
+    assert.ok(kinds(rows).indexOf('milestone:m-draft') > drafts);
+    assert.ok(kinds(rows).indexOf('milestone:m-plan') < drafts);
   });
 
   it('zeigt lose Aufgaben unter Unsortiert – markierte und bereite ebenso', () => {
@@ -85,7 +86,7 @@ describe('Backlog-Aufbau', () => {
   });
 
   it('blendet beim Filtern leere Gruppen und Platzhalter aus', () => {
-    const rows = outline(build(), { view: 'backlog', projectIds: ['p'], collapsed: {}, filter: { markId: 'k1' } });
+    const rows = outline(build(), { view: 'plan', projectIds: ['p'], collapsed: {}, filter: { markId: 'k1' } });
     assert.deepEqual(titles(rows), ['Unsortiert', 'Nice to have']);
     assert.equal(rows.filter((r) => r.type === 'empty').length, 0);
   });
@@ -98,7 +99,7 @@ describe('Backlog-Aufbau', () => {
       .task('eltern', 'p')
       .task('kind', 'p', { parentId: 'eltern', status: 'ready' })
       .build();
-    const rows = outline(ws, { view: 'backlog', projectIds: ['p'], collapsed: {}, filter: { status: 'ready' } });
+    const rows = outline(ws, { view: 'plan', projectIds: ['p'], collapsed: {}, filter: { status: 'ready' } });
     assert.deepEqual(
       rows.filter((r) => r.type === 'task').map((r) => r.id),
       ['fertig', 'eltern', 'kind'],
@@ -134,24 +135,16 @@ describe('Erledigte archivieren', () => {
       .task('seite', 'p', { doc: true, status: 'done' })
       .build();
 
-  it('nimmt im Plan nur eingeplante Milestones und ihre erledigten Aufgaben', () => {
-    const found = doneCandidates(ws(), { view: 'plan', projectIds: ['p'] });
-    assert.deepEqual(found.milestones.map((m) => m.id), ['fertig']);
+  it('nimmt alle erledigten Milestones und das übrige Erledigte – Aufgaben fertiger Milestones gehen mit', () => {
+    const found = doneCandidates(ws(), { projectIds: ['p'] });
+    assert.deepEqual(found.milestones.map((m) => m.id), ['fertig', 'entwurf']);
     // „imFertigen“ geht mit seinem Milestone mit und zählt nicht doppelt.
-    assert.deepEqual(found.tasks.map((t) => t.id), ['imLaufenden']);
-  });
-
-  it('nimmt im Backlog die vorbereiteten Milestones und alles Lose', () => {
-    const found = doneCandidates(ws(), { view: 'backlog', projectIds: ['p'] });
-    assert.deepEqual(found.milestones.map((m) => m.id), ['entwurf']);
-    assert.deepEqual(found.tasks.map((t) => t.id), ['lose']);
+    assert.deepEqual(found.tasks.map((t) => t.id), ['imLaufenden', 'lose']);
   });
 
   it('lässt Dokumentationsseiten in Ruhe', () => {
-    for (const view of ['plan', 'backlog'] as const) {
-      const found = doneCandidates(ws(), { view, projectIds: ['p'] });
-      assert.equal(found.tasks.some((t) => t.doc), false);
-    }
+    const found = doneCandidates(ws(), { projectIds: ['p'] });
+    assert.equal(found.tasks.some((t) => t.doc), false);
   });
 
   it('zählt eine Aufgabe mit, deren Unteraufgaben alle erledigt sind', () => {
@@ -160,7 +153,7 @@ describe('Erledigte archivieren', () => {
       .task('eltern', 'p')
       .task('kind', 'p', { parentId: 'eltern', status: 'done' })
       .build();
-    const found = doneCandidates(w, { view: 'backlog', projectIds: ['p'] });
+    const found = doneCandidates(w, { projectIds: ['p'] });
     assert.deepEqual(found.tasks.map((t) => t.id), ['eltern']);
   });
 

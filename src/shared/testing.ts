@@ -1,4 +1,4 @@
-import type { Data, Group, Milestone, Prio, Project, SetStatus, Status, Task } from './model.js';
+import type { Data, Group, Milestone, Prio, Project, Release, SetStatus, Status, Task } from './model.js';
 import { Workspace } from './workspace.js';
 
 /** Kleiner Baukasten, damit die Tests lesbar bleiben. */
@@ -70,10 +70,10 @@ export class Builder {
     return this;
   }
 
-  release(id: string, projectId: string, name = id): this {
+  release(id: string, projectId: string, name = id, o: Partial<Release> = {}): this {
     this.data.releases.push({
       id, version: 1, projectId, name, title: '', desc: '', order: this.data.releases.length, readyPlanned: null, archivedAt: null,
-      archivedMilestones: [], archivedBonus: 0 });
+      archivedMilestones: [], archivedBonus: 0, ...o });
     return this;
   }
 
@@ -106,6 +106,7 @@ export class Builder {
       changelogSkip: false,
       changelogOrder: 0,
       releasedIn: null,
+      releaseId: null,
       archivedAt: null,
       tags: [],
       deps: [],

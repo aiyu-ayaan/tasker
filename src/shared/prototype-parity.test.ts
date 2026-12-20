@@ -122,6 +122,7 @@ function toData(d: Dump['data']): Data {
       changelogSkip: false,
       changelogOrder: 0,
       releasedIn: null,
+      releaseId: null,
       archivedAt: (t['archived'] as string | null) ?? null,
       tags: t['tags'] as string[],
       deps: t['deps'] as string[],

@@ -47,18 +47,20 @@ const parse = (): Place | null => {
   // Tisch, Spur und Board gibt es nicht mehr – alte Adressen landen im Skill Tree.
   if (second === 'tisch' || second === 'spur' || second === 'board')
     return { scope, view: 'skilltree', selected: third ?? null, filter };
-  // Den Reiter „Ready“ gibt es nicht mehr – alte Adressen landen im Backlog.
-  if (second === 'ready') return { scope, view: 'backlog', selected: third ?? null, filter };
+  // Die Reiter „Ready“, „Backlog“ und „Releases“ gibt es nicht mehr – alte Adressen landen im Plan.
+  if (second === 'ready' || second === 'backlog' || second === 'releases') {
+    return { scope, view: 'plan', selected: third ?? null, filter };
+  }
   return { scope, selected: second ?? null, filter };
 };
 
 /**
  * Ansichten, die ein eigener Ort sind und keine Sicht auf die Liste: Archiv,
- * Papierkorb, Galerie, Skill Tree und Releases. Eine Auswahl sagt dort nichts darüber,
+ * Papierkorb, Galerie und Skill Tree. Eine Auswahl sagt dort nichts darüber,
  * wo man ist – die Ansicht muss also in der Adresse stehen und darf beim Laden nicht durch
  * den Ort der Auswahl ersetzt werden.
  */
-const PLACES: View[] = ['archive', 'trash', 'bilder', 'skilltree', 'releases'];
+const PLACES: View[] = ['archive', 'trash', 'bilder', 'skilltree'];
 
 /** Braucht die Adresse die Ansicht, oder ergibt sie sich aus der Auswahl? */
 const needsView = (s: S): boolean => {
@@ -137,6 +139,11 @@ export function syncUrl(): void {
     const id = s.selected;
     if (!id) return;
     const known = archived ?? ws;
+    // Ein Release steht im Plan; sein Kopf öffnet es im Inspektor.
+    if (!archived && ws.release(id)) {
+      if (s.view !== 'plan') quietly(() => useStore.setState({ view: 'plan' }));
+      return;
+    }
     if (!known.task(id) && !known.milestone(id)) {
       quietly(() => useStore.setState({ selected: null }));
       return;
@@ -161,7 +168,7 @@ export function syncUrl(): void {
     checked = false;
     const s = useStore.getState();
     // Ohne Ansicht: mit Auswahl zählt, wo sie steht – `check` rückt den Reiter zurecht.
-    const view = place.view ?? (place.selected ? 'backlog' : 'plan');
+    const view = place.view ?? 'plan';
     quietly(() =>
       useStore.setState({
         ...place,

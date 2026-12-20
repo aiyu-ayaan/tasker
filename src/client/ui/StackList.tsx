@@ -2,15 +2,16 @@ import { useLayoutEffect, useRef } from 'react';
 import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
 import { checklist } from '@shared/checklist.js';
 import { effectiveTags } from '@shared/inherit.js';
-import { isDone, type Milestone, type Status, type Task } from '@shared/model.js';
+import { isArchived, isDone, type Milestone, type Release, type Status, type Task } from '@shared/model.js';
 import {
+  activeReleases,
   CHIP_PREP,
   CHIP_SIDE,
   draftMilestones,
   groupsOf,
   groupTasks,
+  inRelease,
   isCollapsed,
-  plannedMilestones,
   sidequestsOf,
   unsortedId,
   unsortedTasks,
@@ -22,6 +23,7 @@ import { openQuestions } from '@shared/questions.js';
 import { allDone, doneCount, milestoneStats, statusSegments, total, type Segment } from '@shared/progress.js';
 import type { Schedule, ScheduledMilestone } from '@shared/schedule.js';
 import { familyColors } from '@shared/family.js';
+import { RELEASE_STATUS_LABEL, releaseStats, releaseStatus } from '@shared/release.js';
 import type { Workspace } from '@shared/workspace.js';
 import './stacklist.css';
 import { useStore } from '../store.js';
@@ -41,7 +43,7 @@ import {
   STATUS_LABEL,
 } from './icons.js';
 import type { Menu } from './Menu.js';
-import { formatDay, formatWeeks, GroupTitle, openIn, PlanEmpty, SectionAction } from './outlineParts.js';
+import { formatDay, formatWeeks, GroupTitle, openIn, SectionAction } from './outlineParts.js';
 import { rowMenu } from './rowMenu.js';
 import { DrawingBadge, TitleEdit } from './rows.js';
 
@@ -59,16 +61,22 @@ type TaskLine = Extract<OutlineRow, { type: 'task' }>;
 type EmptyLine = Extract<OutlineRow, { type: 'empty' }>;
 type GroupLine = Extract<OutlineRow, { type: 'group' }>;
 type MsLine = Extract<OutlineRow, { type: 'milestone' }>;
-type Head = MsLine | GroupLine | null;
+type RelLine = Extract<OutlineRow, { type: 'release' }>;
+type RelTasksLine = Extract<OutlineRow, { type: 'reltasks' }>;
+type Head = MsLine | GroupLine | RelTasksLine | null;
 
+type BoxBlock = { kind: 'box'; key: string; head: Head; tasks: TaskLine[]; empty: EmptyLine | null };
 type Block =
   | { kind: 'row'; row: Extract<OutlineRow, { type: 'project' | 'section' | 'hint' }> }
-  | { kind: 'box'; key: string; head: Head; tasks: TaskLine[]; empty: EmptyLine | null };
+  | BoxBlock
+  /** Ein Release umschließt die Fächer seiner Milestones und seiner Aufgaben. */
+  | { kind: 'release'; key: string; row: RelLine; boxes: BoxBlock[] };
 
 /** Die flache Zeilenfolge als Fächer: Kopf (Milestone, Gruppe oder keiner) und Inhalt. */
 function blocks(rows: OutlineRow[]): Block[] {
   const out: Block[] = [];
-  let box: Extract<Block, { kind: 'box' }> | null = null;
+  let box: BoxBlock | null = null;
+  let rel: Extract<Block, { kind: 'release' }> | null = null;
   for (const r of rows) {
     if (r.type === 'task' || r.type === 'empty') {
       if (!box) {
@@ -79,11 +87,19 @@ function blocks(rows: OutlineRow[]): Block[] {
       else box.empty = r;
       continue;
     }
-    if (r.type === 'milestone' || r.type === 'group') {
-      box = { kind: 'box', key: r.id, head: r, tasks: [], empty: null };
-      out.push(box);
+    if (r.type === 'release') {
+      rel = { kind: 'release', key: r.id, row: r, boxes: [] };
+      out.push(rel);
+      box = null;
       continue;
     }
+    if (r.type === 'milestone' || r.type === 'group' || r.type === 'reltasks') {
+      box = { kind: 'box', key: r.id, head: r, tasks: [], empty: null };
+      if (rel && r.type !== 'group') rel.boxes.push(box);
+      else out.push(box);
+      continue;
+    }
+    rel = null;
     out.push({ kind: 'row', row: r });
     // Die Nebenquests sind Überschrift und ein Fach ohne Kopf zugleich.
     box = r.type === 'section' && r.id.startsWith('sec:sidequests:')
@@ -115,6 +131,8 @@ type Ctx = {
   shown: Record<string, boolean>;
   fam: Map<string, string>;
   toggle: (id: string, empty?: boolean) => void;
+  /** Archivierte Releases zeigen – der Link an der Überschrift „Releases“. */
+  archived: { on: boolean; toggle: () => void };
 };
 
 export function StackList({
@@ -124,6 +142,8 @@ export function StackList({
   menu,
   shown,
   plan,
+  archivedReleases = false,
+  onArchivedReleases = () => undefined,
 }: {
   ws: Workspace;
   view: OutlineView;
@@ -132,6 +152,8 @@ export function StackList({
   /** Der Klappzustand, wie er gezeigt wird (mit Falten, siehe `shownCollapsed`). */
   shown: Record<string, boolean>;
   plan: Schedule | null;
+  archivedReleases?: boolean;
+  onArchivedReleases?: () => void;
 }) {
   const { setCollapsed } = useStore.getState();
   const fam = new Map<string, string>();
@@ -145,6 +167,7 @@ export function StackList({
     fam,
     // Geklappt wird gegen das, was dasteht – auch gegen eine Faltung.
     toggle: (id, empty = false) => setCollapsed(id, !isCollapsed(shown, id, empty)),
+    archived: { on: archivedReleases, toggle: onArchivedReleases },
   };
 
   // Wie hoch der klebende Kopf jedes Fachs ist: Zeilen, die ins Bild gescrollt werden,
@@ -155,7 +178,7 @@ export function StackList({
   const selected = useStore((s) => s.selected);
   const shownSel = useRef<string | null>(null);
   useLayoutEffect(() => {
-    for (const box of sheet.current?.querySelectorAll<HTMLElement>(':scope > .box') ?? []) {
+    for (const box of sheet.current?.querySelectorAll<HTMLElement>('.box') ?? []) {
       const head = box.querySelector<HTMLElement>(':scope > .band, :scope > .ghead');
       box.style.setProperty('--headh', `${head?.offsetHeight ?? 0}px`);
     }
@@ -169,9 +192,7 @@ export function StackList({
     return (
       <div className="sheet">
         <div className="box">
-          <div className="empty-drop">
-            {view === 'plan' ? <PlanEmpty /> : 'Der Backlog ist leer.'}
-          </div>
+          <div className="empty-drop">{view === 'plan' ? 'Noch nichts geplant.' : 'Leer.'}</div>
         </div>
       </div>
     );
@@ -187,6 +208,7 @@ export function StackList({
       </div>
       {parts.map((b) => {
         if (b.kind === 'box') return <Box key={b.key} ctx={ctx} block={b} plan={plan} />;
+        if (b.kind === 'release') return <RelGroup key={b.key} ctx={ctx} block={b} plan={plan} />;
         const r = b.row;
         if (r.type === 'project') {
           return (
@@ -206,22 +228,200 @@ export function StackList({
         }
         const side = r.id.startsWith('sec:sidequests:');
         const g = side ? r.place?.groupId : null;
-        return (
-          <div key={r.id} className="sec">
-            {g ? <GroupTitle id={g} title={r.title} /> : <span>{r.title}</span>}
-            {side && <span className="n">{openIn(ws, groupTasks(ws, g as string))} offen</span>}
-            <i />
-            <SectionAction row={r} />
-          </div>
-        );
+        return <Section key={r.id} ctx={ctx} row={r} side={side} groupId={g ?? null} />;
       })}
+    </div>
+  );
+}
+
+/**
+ * Abschnittsüberschrift. „Vorbereitete Milestones“ nimmt Milestones auf – dorthin
+ * gezogen verlässt einer sein Release.
+ */
+function Section({
+  ctx,
+  row,
+  side,
+  groupId,
+}: {
+  ctx: Ctx;
+  row: Extract<OutlineRow, { type: 'section' }>;
+  side: boolean;
+  groupId: string | null;
+}) {
+  const { ws } = ctx;
+  const drafts = row.action === 'add-draft-milestone';
+  const archived =
+    row.action === 'add-release'
+      ? ws.releases.filter((r) => r.projectId === row.projectId && isArchived(r)).length
+      : 0;
+  const target = drafts ? ({ type: 'drafts', projectId: row.projectId } as const) : null;
+  const zone = useZone(target);
+  return (
+    <div className={`sec ${zone ? 'dz-into' : ''}`} {...(target ? dropTarget(target) : {})}>
+      {groupId ? <GroupTitle id={groupId} title={row.title} /> : <span>{row.title}</span>}
+      {side && groupId && (
+        <span className="n">{openIn(ws, groupTasks(ws, groupId).filter((t) => !inRelease(ws, t)))} offen</span>
+      )}
+      <i />
+      {archived > 0 && (
+        <button className="linkish" onClick={ctx.archived.toggle}>
+          {ctx.archived.on ? 'Archivierte ausblenden' : `Archivierte (${archived})`}
+        </button>
+      )}
+      <SectionAction row={row} />
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Release */
+
+/**
+ * Ein Release mit seinen Milestones und Aufgaben (Wunsch des Nutzers, 20.12.2026):
+ * der Kopf zeigt Version, Stand und Prognose, alles Weitere – Kanäle, Changelog –
+ * steht im Inspektor.
+ */
+function RelGroup({ ctx, block, plan }: { ctx: Ctx; block: Extract<Block, { kind: 'release' }>; plan: Schedule | null }) {
+  const r = block.row.release;
+  const open = !isCollapsed(ctx.shown, r.id);
+  const target = { type: 'release', release: r } as const;
+  const zone = useZone(target);
+  return (
+    <section className={['rel', open ? '' : 'closed', zone === 'into' ? 'dz-on' : ''].filter(Boolean).join(' ')}>
+      <RelHead ctx={ctx} r={r} open={open} plan={plan} />
+      {open && (
+        <div className="rel-body">
+          {block.boxes.map((b) => (
+            <Box key={b.key} ctx={ctx} block={b} plan={plan} />
+          ))}
+          {!block.boxes.length && (
+            <div className="box">
+              <div className="empty-drop" {...dropTarget(target)}>
+                Leer – Milestones oder Nebenquests hierher ziehen
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RelHead({ ctx, r, open, plan }: { ctx: Ctx; r: Release; open: boolean; plan: Schedule | null }) {
+  const { ws } = ctx;
+  const { selected, multi, select, clearMulti, addMilestone, edit, editing, settings } = useStore();
+  const status = releaseStatus(ws, r);
+  const stats = releaseStats(ws, r);
+  const stages = ws.releaseStages(r.id);
+  const published = stages.filter((s) => s.doneAt).length;
+  const target = { type: 'release', release: r } as const;
+  const zone = useZone(target);
+  const dragging = useDragging(r.id);
+  // Die Prognose: das späteste Ende seiner Milestones im Zeitplan.
+  const lines = ws
+    .releaseMilestones(r.id)
+    .map((m) => plan?.byId.get(m.id))
+    .filter((x): x is ScheduledMilestone => !!x && !x.isDone);
+  const end = lines.length ? Math.max(...lines.map((x) => (x.late ? Math.max(x.end, x.forecastEnd) : x.end))) : null;
+  const late = lines.some((x) => x.late);
+  const pct = stats.total ? (stats.done / stats.total) * 100 : 0;
+
+  return (
+    <div
+      data-row={r.id}
+      className={[
+        'rhead',
+        `rs-${status}`,
+        isArchived(r) ? 'gone' : '',
+        selected === r.id && !multi.size ? 'sel' : '',
+        dragging ? 'dragging' : '',
+        zone && zone !== 'into' ? `dz-${zone}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      onClick={() => {
+        clearMulti();
+        select(r.id);
+      }}
+      {...dragSource('release', r.id, !editing)}
+      {...dropTarget(target)}
+    >
+      <span className="r-star">✦</span>
+      <Chev open={open} onToggle={() => ctx.toggle(r.id)} />
+      <span className="r-ver">{r.name || 'Ohne Version'}</span>
+      {r.title && <span className="r-title">{r.title}</span>}
+      <span className={`r-status s-${status}`}>
+        {isArchived(r) ? 'Archiviert · ' : ''}
+        {RELEASE_STATUS_LABEL[status]}
+      </span>
+      {stages.length > 0 && (status === 'ready' || published > 0) && (
+        <span className="r-stages" title={stages.map((s) => `${s.doneAt ? '✓' : '○'} ${s.name}`).join('\n')}>
+          {published}/{stages.length} Kanäle
+        </span>
+      )}
+      {end !== null && status !== 'released' && (
+        <span
+          className={`eta ${late ? 'late' : ''}`}
+          title={late ? 'Ein Milestone liegt nach seinem Enddatum' : `Prognose bei ${settings.velocity} Aufgaben pro Woche`}
+        >
+          bis {formatWeeks(end)}
+          {late ? ' ⚠' : ''}
+        </span>
+      )}
+      <span className="spacer" />
+      <button
+        className="row-add"
+        title="Milestone in diesem Release anlegen"
+        aria-label="Milestone anlegen"
+        onClick={(e) => {
+          e.stopPropagation();
+          void addMilestone('', { projectId: r.projectId, releaseId: r.id }).then((id) => id && edit(id, true));
+        }}
+      >
+        ＋
+      </button>
+      <span className="mbar r-bar" title={`${stats.done} von ${stats.total} Aufgaben erledigt`}>
+        <i style={{ width: `${pct}%` }} />
+      </span>
+      <span className="r-num">
+        <b>{stats.done}</b>/{stats.total}
+      </span>
+    </div>
+  );
+}
+
+/** Kopf des Fachs mit den Aufgaben, die mit dem Release rausgehen. */
+function RelTasksHead({ ctx, row, open }: { ctx: Ctx; row: RelTasksLine; open: boolean }) {
+  const { ws } = ctx;
+  const target = { type: 'release', release: row.release } as const;
+  const toggle = (): void => ctx.toggle(row.id);
+  const segs: Segment[] = leavesOf(ws, row.tasks).map((t) => ({ kind: 'task', status: t.status }));
+  return (
+    <div
+      data-row={row.id}
+      className="ghead rt"
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('input, textarea, button')) return;
+        toggle();
+      }}
+      {...dropTarget(target)}
+    >
+      <span className="g-lead">
+        <span className="tray">★</span>
+      </span>
+      <Chev open={open} onToggle={toggle} />
+      <span className="g-title">Aufgaben</span>
+      <span className="g-n">{openIn(ws, row.tasks)} offen</span>
+      <span className="hintline">hineingezogene zählen mit, ★ Bonus nicht</span>
+      <span className="spacer" />
+      <SegBar segments={segs} />
     </div>
   );
 }
 
 /* ---------------------------------------------------------------- Fach */
 
-function Box({ ctx, block, plan }: { ctx: Ctx; block: Extract<Block, { kind: 'box' }>; plan: Schedule | null }) {
+function Box({ ctx, block, plan }: { ctx: Ctx; block: BoxBlock; plan: Schedule | null }) {
   const { head } = block;
   const emptyGroup = head?.type === 'group' && !head.tasks.length;
   const open = head ? !isCollapsed(ctx.shown, head.id, emptyGroup) : true;
@@ -230,7 +430,9 @@ function Box({ ctx, block, plan }: { ctx: Ctx; block: Extract<Block, { kind: 'bo
       ? ({ type: 'milestone', milestone: head.milestone } as const)
       : head?.type === 'group'
         ? ({ type: 'group', row: head } as const)
-        : null;
+        : head?.type === 'reltasks'
+          ? ({ type: 'release', release: head.release } as const)
+          : null;
   const headZone = useZone(headTarget);
   const emptyZone = useZone(block.empty ? { type: 'empty', row: block.empty } : null);
   const into = headZone === 'into' || !!emptyZone;
@@ -242,6 +444,7 @@ function Box({ ctx, block, plan }: { ctx: Ctx; block: Extract<Block, { kind: 'bo
         <Band ctx={ctx} m={head.milestone} open={open} line={plan?.byId.get(head.id) ?? null} />
       )}
       {head?.type === 'group' && <GroupHead ctx={ctx} row={head} open={open} />}
+      {head?.type === 'reltasks' && <RelTasksHead ctx={ctx} row={head} open={open} />}
       {open && (
         <div className="rows">
           {tree(block.tasks).map((n) => (
@@ -397,7 +600,8 @@ function Band({
             {GRAPH_ICON}
           </button>
           <DrawingBadge ownerId={m.id} />
-          {release && (
+          {/* Unter seinem Release steht er ohnehin – der Hinweis nur, wenn er über eine Abhängigkeit mitzählt. */}
+          {release && !m.releaseId && (
             <span
               className="relchip"
               title={
@@ -724,6 +928,14 @@ function StackRow({
           )}
           <DrawingBadge ownerId={task.id} />
           <Lock ws={ws} task={task} />
+          {d === 0 && !task.releaseId && task.releasedIn && inRelease(ws, task) && (
+            <span
+              className="bonusb"
+              title="Bonus: geht mit dem Release raus, weil sie in Arbeit ging – zählt nicht dafür, ob es bereit ist. Ins Release ziehen, damit sie mitzählt."
+            >
+              ★ Bonus
+            </span>
+          )}
         </span>
         {folded && <span className="fold-n">· {total(ws, task)} erledigt</span>}
         <span className="acts">
@@ -822,7 +1034,7 @@ export function StackBar({
   onChips,
 }: {
   ws: Workspace;
-  view: 'plan' | 'backlog';
+  view: 'plan';
   /** Null bei „Alle Projekte“: dann nur „Alle“ (W7). */
   projectId: string | null;
   chips: ReadonlySet<string>;
@@ -843,15 +1055,14 @@ export function StackBar({
   );
   const parts: React.ReactNode[] = [];
   if (projectId && view === 'plan') {
-    for (const m of plannedMilestones(ws, projectId)) {
-      const s = milestoneStats(ws, m);
-      const rel = ws.releaseOf(m);
+    // Je Release ein Chip, dann die Abschnitte darunter (F3).
+    for (const r of activeReleases(ws, projectId)) {
+      const s = releaseStats(ws, r);
       parts.push(
         chip(
-          m.id,
-          m.title || 'Neuer Milestone',
+          r.id,
+          r.name || r.title || 'Ohne Version',
           <>
-            {rel && <span className="v">{rel.name || rel.title}</span>}
             <span className="mbar">
               <i style={{ width: `${s.total ? (s.done / s.total) * 100 : 0}%` }} />
             </span>
@@ -859,19 +1070,19 @@ export function StackBar({
               {s.done}/{s.total}
             </span>
           </>,
-          '◆',
+          '✦',
         ),
       );
     }
-  } else if (projectId) {
     const n = (k: number): React.ReactNode => <span className="n">{k}</span>;
+    const here = (tasks: Task[]): Task[] => tasks.filter((t) => !inRelease(ws, t));
     const prep = draftMilestones(ws, projectId).flatMap((m) => ws.msRoots(m));
     parts.push(chip(CHIP_PREP, 'Vorbereitet', n(openIn(ws, prep)), '◆'));
     const side = sidequestsOf(ws, projectId);
-    if (side) parts.push(chip(CHIP_SIDE, 'Nebenquests', n(openIn(ws, groupTasks(ws, side.id))), '★'));
-    parts.push(chip(unsortedId(projectId), 'Unsortiert', n(openIn(ws, unsortedTasks(ws, projectId)))));
+    if (side) parts.push(chip(CHIP_SIDE, 'Nebenquests', n(openIn(ws, here(groupTasks(ws, side.id)))), '★'));
+    parts.push(chip(unsortedId(projectId), 'Unsortiert', n(openIn(ws, here(unsortedTasks(ws, projectId))))));
     for (const g of groupsOf(ws, projectId)) {
-      parts.push(chip(g.id, g.title || 'Neue Gruppe', n(openIn(ws, groupTasks(ws, g.id)))));
+      parts.push(chip(g.id, g.title || 'Neue Gruppe', n(openIn(ws, here(groupTasks(ws, g.id))))));
     }
   }
   return (

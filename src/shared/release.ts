@@ -1,5 +1,5 @@
 import { isArchived, type Release, type Task } from './model.js';
-import { milestoneDone } from './progress.js';
+import { allDone, doneCount, milestoneDone, milestoneStats, sumBy, total } from './progress.js';
 import type { ScheduledMilestone } from './schedule.js';
 import type { Workspace } from './workspace.js';
 
@@ -24,17 +24,46 @@ export const RELEASE_STATUS_LABEL: Record<ReleaseStatus, string> = {
 export function releaseStatus(ws: Workspace, r: Release): ReleaseStatus {
   const stages = ws.releaseStages(r.id);
   const milestones = ws.releaseMilestones(r.id);
+  // Ins Release gezogene Aufgaben zählen wie ein Milestone (Wunsch des Nutzers).
+  const assigned = ws.releaseTasks(r.id);
   // Archivierte Milestones bringt das Release mit (`archivedMilestones`); sie gelten als fertig.
   const archivedMilestones = r.archivedMilestones.length;
   if (stages.length && stages.every((s) => s.doneAt)) return 'released';
-  if (milestones.length + archivedMilestones && milestones.every((m) => milestoneDone(ws, m))) return 'ready';
+  if (
+    milestones.length + archivedMilestones + assigned.length &&
+    milestones.every((m) => milestoneDone(ws, m)) &&
+    assigned.every((t) => allDone(ws, t))
+  ) {
+    return 'ready';
+  }
   const begun =
     archivedMilestones > 0 ||
     r.archivedBonus > 0 ||
     ws.tasks.some((t) => t.releasedIn === r.id) ||
     stages.some((s) => s.doneAt) ||
-    milestones.some((m) => m.status === 'progress' || milestoneDone(ws, m));
+    milestones.some((m) => m.status === 'progress' || milestoneDone(ws, m)) ||
+    assigned.some((t) => t.status === 'progress' || doneCount(ws, t) > 0);
   return begun ? 'progress' : 'planned';
+}
+
+/**
+ * Wie weit ein Release ist: die Aufgaben seiner Milestones – auch der
+ * archivierten – und der hineingezogenen Aufgaben, gezählt wie der Fortschritt
+ * eines Milestones. Bonus-Aufgaben zählen nicht mit.
+ */
+export function releaseStats(ws: Workspace, r: Release): { done: number; total: number } {
+  const ms = ws.releaseMilestones(r.id).map((m) => milestoneStats(ws, m));
+  const assigned = ws.releaseTasks(r.id);
+  return {
+    done:
+      sumBy(ms, (s) => s.done) +
+      sumBy(r.archivedMilestones, (m) => m.done) +
+      sumBy(assigned, (t) => doneCount(ws, t)),
+    total:
+      sumBy(ms, (s) => s.total) +
+      sumBy(r.archivedMilestones, (m) => m.total) +
+      sumBy(assigned, (t) => total(ws, t)),
+  };
 }
 
 /** Die eingeplanten Milestones eines Releases im Zeitplan – oder die eines Projekts ohne Release. */
@@ -144,13 +173,13 @@ export function activeRelease(ws: Workspace, projectId: string): Release | null 
  */
 export function taskRelease(ws: Workspace, t: Task): string | null {
   const m = ws.milestoneOf(t);
-  return (m && ws.releaseOf(m)?.id) || t.releasedIn;
+  return (m && ws.releaseOf(m)?.id) || ws.root(t).releaseId || t.releasedIn;
 }
 
 /** Bonus: gestempelt, aber in keinem Release-Milestone – zählt nicht für „bereit“. */
 export const isBonus = (ws: Workspace, t: Task): boolean => {
   const m = ws.milestoneOf(t);
-  return !!t.releasedIn && !(m && ws.releaseOf(m));
+  return !!t.releasedIn && !(m && ws.releaseOf(m)) && !ws.root(t).releaseId;
 };
 
 /**

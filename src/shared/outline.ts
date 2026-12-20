@@ -1,7 +1,7 @@
 import { effectiveTags } from './inherit.js';
 import { ownStatus } from './parentStatus.js';
 import { allDone } from './progress.js';
-import { isArchived, type Group, type Mark, type Milestone, type Project, type Status, type Task } from './model.js';
+import { isArchived, type Group, type Mark, type Milestone, type Project, type Release, type Status, type Task } from './model.js';
 import type { Workspace } from './workspace.js';
 
 /**
@@ -12,7 +12,9 @@ import type { Workspace } from './workspace.js';
  * Der Bereich kann ein Projekt sein oder alle; bei mehreren bekommt jedes eine
  * Überschrift, wie im Prototyp.
  *
- * Der Backlog zeigt die vorbereiteten Milestones, die Nebenquests (eine
+ * Der Plan ist seit dem 20.12.2026 Releases, Plan und Backlog in einem (Wunsch
+ * des Nutzers): oben die Releases mit ihren Milestones und den Aufgaben, die mit
+ * ihnen rausgehen, darunter die vorbereiteten Milestones, die Nebenquests (eine
  * besondere Gruppe je Projekt, für ein Release optional) und „Ideen & Tasks“
  * (Unsortiert plus die eigenen Gruppen). Abweichung vom Prototyp, auf Wunsch:
  * smarte Gruppen gibt es nicht – Label und Markierung schränkt die
@@ -26,7 +28,7 @@ export type Placement = {
 };
 
 /** Was die Überschrift eines Abschnitts rechts anbietet. */
-export type SectionAction = 'add-draft-milestone' | 'add-group' | 'add-task';
+export type SectionAction = 'add-release' | 'add-draft-milestone' | 'add-group' | 'add-task';
 
 export type OutlineRow =
   | { type: 'project'; id: string; project: Project }
@@ -41,6 +43,10 @@ export type OutlineRow =
     }
   /** Hinweistext ohne eigene Funktion, etwa wenn es noch keine Entwürfe gibt. */
   | { type: 'hint'; id: string; text: string }
+  /** Kopf eines Releases; darunter seine Milestones und Aufgaben. */
+  | { type: 'release'; id: string; release: Release }
+  /** Kopf der Aufgaben, die mit einem Release rausgehen – hineingezogen oder gestempelt. */
+  | { type: 'reltasks'; id: string; release: Release; tasks: Task[] }
   | { type: 'milestone'; id: string; milestone: Milestone }
   | {
       type: 'group';
@@ -57,7 +63,7 @@ export type OutlineRow =
   | { type: 'empty'; id: string; projectId: string; place: Placement }
   | { type: 'task'; id: string; task: Task; depth: number };
 
-export type OutlineView = 'plan' | 'backlog' | 'docs';
+export type OutlineView = 'plan' | 'docs';
 
 /** Filter aus der Seitenleiste. Ein gesetzter Wert schränkt ein, `null` nicht. */
 export type OutlineFilter = {
@@ -74,6 +80,8 @@ export function outline(
     projectIds: string[];
     collapsed: Record<string, boolean>;
     filter?: OutlineFilter;
+    /** Auch archivierte Releases zeigen (Link „Archivierte“ an der Überschrift). */
+    archivedReleases?: boolean;
   },
 ): OutlineRow[] {
   const rows: OutlineRow[] = [];
@@ -121,11 +129,10 @@ export function outline(
     if (!project) continue;
     const before = rows.length;
 
-    if (o.view === 'plan') {
-      for (const m of plannedMilestones(ws, projectId)) milestoneBlock(m);
-    } else if (o.view === 'docs') {
+    if (o.view === 'docs') {
       for (const t of docRoots(ws, projectId)) walk(t, 0);
     } else {
+      releases(projectId);
       drafts(projectId);
       sidequests(projectId);
       backlog(projectId);
@@ -139,7 +146,41 @@ export function outline(
 
   return rows;
 
-  /** Vorbereitete Milestones, oben im Backlog. */
+  /**
+   * Die Releases, das jüngste zuoberst: je Release seine Milestones in der
+   * Reihenfolge der Planung und die Aufgaben, die mit ihm rausgehen.
+   */
+  function releases(projectId: string): void {
+    rows.push({
+      type: 'section',
+      id: `sec:releases:${projectId}`,
+      title: 'Releases',
+      action: 'add-release',
+      projectId,
+    });
+    const list = shownReleases(ws, projectId, !!o.archivedReleases);
+    if (!list.length && !filtering) {
+      rows.push({
+        type: 'hint',
+        id: `hint:releases:${projectId}`,
+        text: 'Noch kein Release. Ein Release fasst Milestones zu einer Version zusammen – zieh sie hierher.',
+      });
+    }
+    for (const r of list) {
+      const milestones = ws.releaseMilestones(r.id);
+      const tasks = releaseRoots(ws, r);
+      if (filtering && milestones.every((m) => hidden(ws.msRoots(m))) && hidden(tasks)) continue;
+      rows.push({ type: 'release', id: r.id, release: r });
+      if (!open(r.id)) continue;
+      for (const m of milestones) milestoneBlock(m);
+      if (!tasks.length || hidden(tasks)) continue;
+      const id = relTasksId(r.id);
+      rows.push({ type: 'reltasks', id, release: r, tasks });
+      contents(tasks, id, projectId, {}, !open(id));
+    }
+  }
+
+  /** Vorbereitete Milestones, unter den Releases. */
   function drafts(projectId: string): void {
     rows.push({
       type: 'section',
@@ -166,7 +207,7 @@ export function outline(
   function sidequests(projectId: string): void {
     const g = sidequestsOf(ws, projectId);
     if (!g) return;
-    const tasks = groupTasks(ws, g.id);
+    const tasks = groupTasks(ws, g.id).filter((t) => !inRelease(ws, t));
     if (hidden(tasks)) return;
     const place = { groupId: g.id };
     rows.push({
@@ -188,9 +229,10 @@ export function outline(
       action: 'add-group',
       projectId,
     });
-    box(unsortedId(projectId), 'Unsortiert', null, projectId, {}, unsortedTasks(ws, projectId));
+    const here = (tasks: Task[]): Task[] => tasks.filter((t) => !inRelease(ws, t));
+    box(unsortedId(projectId), 'Unsortiert', null, projectId, {}, here(unsortedTasks(ws, projectId)));
     for (const g of groupsOf(ws, projectId)) {
-      box(g.id, g.title || 'Neue Gruppe', g, projectId, { groupId: g.id }, groupTasks(ws, g.id));
+      box(g.id, g.title || 'Neue Gruppe', g, projectId, { groupId: g.id }, here(groupTasks(ws, g.id)));
     }
   }
 
@@ -234,7 +276,7 @@ export function visibility(ws: Workspace, f: OutlineFilter | undefined): (t: Tas
 export const isCollapsed = (collapsed: Record<string, boolean>, id: string, leer = false): boolean =>
   collapsed[id] ?? leer;
 
-/** Die Kennungen der Filter-Chips im Backlog (F3); Plan-Chips sind Milestone-IDs. */
+/** Die Kennungen der Filter-Chips (F3); die Chips der Releases sind deren IDs. */
 export const CHIP_PREP = 'prep';
 export const CHIP_SIDE = 'side';
 
@@ -247,14 +289,18 @@ export function chipRows(rows: OutlineRow[], chips: ReadonlySet<string>): Outlin
   const out: OutlineRow[] = [];
   let key: string | null = null;
   let header: OutlineRow | null = null;
+  /** Das Release, unter dem die Zeilen gerade stehen. */
+  let rel: string | null = null;
   for (const r of rows) {
     if (r.type === 'project') {
       out.push(r);
       key = null;
       header = null;
+      rel = null;
       continue;
     }
     if (r.type === 'section') {
+      rel = null;
       // Die Nebenquests sind Überschrift und Fach zugleich.
       if (r.id.startsWith('sec:sidequests:')) {
         key = CHIP_SIDE;
@@ -266,7 +312,8 @@ export function chipRows(rows: OutlineRow[], chips: ReadonlySet<string>): Outlin
       key = r.id.startsWith('sec:drafts:') ? CHIP_PREP : null;
       continue;
     }
-    if (r.type === 'milestone') key = r.milestone.planned ? r.id : CHIP_PREP;
+    if (r.type === 'release') key = rel = r.id;
+    else if (r.type === 'milestone' || r.type === 'reltasks') key = rel ?? CHIP_PREP;
     else if (r.type === 'group') key = r.id;
     if (!key || !chips.has(key)) continue;
     if (header) out.push(header);
@@ -309,6 +356,48 @@ export const draftMilestones = (ws: Workspace, projectId: string): Milestone[] =
   ws.milestones
     .filter((m) => m.projectId === projectId && !m.planned && !isArchived(m))
     .sort((a, b) => a.order - b.order);
+
+/** Die nicht archivierten Releases eines Projekts, das jüngste (höchste `order`) zuerst. */
+export const activeReleases = (ws: Workspace, projectId: string): Release[] =>
+  ws.releases.filter((r) => r.projectId === projectId && !isArchived(r)).sort((a, b) => b.order - a.order);
+
+/**
+ * Die losen Wurzeln, die unter einem Release stehen: erst die hineingezogenen
+ * (zählen mit), dann die gestempelten (Bonus).
+ */
+export const releaseRoots = (ws: Workspace, r: Release): Task[] => [
+  ...ws.releaseTasks(r.id),
+  // Archiviert ist das Release abgeschlossen – das Gestempelte steht wieder in seiner Gruppe.
+  ...(isArchived(r) ? [] : ws.releaseStamped(r.id)),
+];
+
+/**
+ * Die Releases, die im Plan stehen: die nicht archivierten – und archivierte, wenn
+ * sie gewünscht sind oder noch Aktives tragen (dann verschwände es sonst).
+ */
+export const shownReleases = (ws: Workspace, projectId: string, archived: boolean): Release[] =>
+  ws.releases
+    .filter(
+      (r) =>
+        r.projectId === projectId &&
+        (!isArchived(r) || archived || ws.releaseMilestones(r.id).length > 0 || ws.releaseTasks(r.id).length > 0),
+    )
+    .sort((a, b) => b.order - a.order);
+
+/** Kennung des Fachs „Aufgaben“ unter einem Release – für Klappzustand und Ziehen. */
+export const relTasksId = (releaseId: string): string => `rt:${releaseId}`;
+
+/**
+ * Steht diese lose Wurzel unter einem Release statt in ihrer Gruppe? Ja, wenn sie
+ * hineingezogen ist – oder gestempelt und das Release nicht archiviert; mit dem
+ * Release archiviert taucht eine gestempelte wieder in ihrer Gruppe auf.
+ */
+export function inRelease(ws: Workspace, t: Task): boolean {
+  if (t.parentId || t.milestoneId || t.doc) return false;
+  if (t.releaseId) return !!ws.release(t.releaseId);
+  const r = ws.release(t.releasedIn);
+  return !!r && !isArchived(r);
+}
 
 /** Die eigenen Gruppen eines Projekts – die Nebenquests zählen nicht dazu. */
 export const groupsOf = (ws: Workspace, projectId: string): Group[] =>
@@ -387,7 +476,7 @@ export const doneInContainer = (ws: Workspace, projectId: string, place: Placeme
 
 /**
  * Was der Knopf „Erledigte archivieren (n)“ mitnehmen würde – wie `doneCands`
- * im Prototyp, getrennt nach Ansicht.
+ * im Prototyp, über den ganzen Plan (seit Plan und Backlog eine Ansicht sind).
  *
  * Ein Milestone zählt, wenn sein Status auf „Done“ steht; eine Aufgabe, wenn
  * sie selbst erledigt ist oder nur noch aus Erledigtem besteht. Aufgaben eines
@@ -396,13 +485,12 @@ export const doneInContainer = (ws: Workspace, projectId: string, place: Placeme
  */
 export function doneCandidates(
   ws: Workspace,
-  o: { view: 'plan' | 'backlog'; projectIds: string[] },
+  o: { projectIds: string[] },
 ): { milestones: Milestone[]; tasks: Task[] } {
   const inScope = new Set(o.projectIds);
-  const planned = o.view === 'plan';
 
   const milestones = ws.milestones.filter(
-    (m) => inScope.has(m.projectId) && !isArchived(m) && m.planned === planned && m.status === 'done',
+    (m) => inScope.has(m.projectId) && !isArchived(m) && m.status === 'done',
   );
   const taken = new Set(milestones.map((m) => m.id));
 
@@ -410,10 +498,7 @@ export function doneCandidates(
     if (t.parentId || t.doc || isArchived(t) || !inScope.has(t.projectId)) return false;
     if (!allDone(ws, t)) return false;
     const ms = ws.milestone(t.milestoneId);
-    if (ms && taken.has(ms.id)) return false;
-    // Im Plan zählt nur, was in einem eingeplanten Milestone liegt, im Backlog der Rest.
-    if (planned) return !!ms?.planned;
-    return !ms?.planned;
+    return !(ms && taken.has(ms.id));
   });
 
   return { milestones, tasks };

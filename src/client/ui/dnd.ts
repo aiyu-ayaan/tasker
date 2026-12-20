@@ -5,13 +5,17 @@ import {
   countIn,
   draftMilestones,
   groupsOf,
+  inRelease,
   plannedMilestones,
+  relTasksId,
+  sidequestsOf,
   siblings,
   type OutlineRow,
   type Placement,
 } from '@shared/outline.js';
 import type { Step } from '@shared/api.js';
 import { dependsOn } from '@shared/blocking.js';
+import { releaseLabel } from '@shared/release.js';
 import type { Mark, Milestone, Project, Release, Task } from '@shared/model.js';
 import type { Workspace } from '@shared/workspace.js';
 import { folderPath, useStore, whereLabel, type View } from '../store.js';
@@ -26,8 +30,12 @@ import { setCover, type CoverOwner } from './Cards.js';
  * - **Aufgabe** über einer Aufgabe: oben „davor“, unten „danach“, in der Mitte
  *   „hinein“. Über Milestone, Gruppe, leerem Platzhalter, Reiter (Plan,
  *   Backlog, Doku, Archiv) und Projekt in der Seitenleiste: „hinein“.
- * - **Milestone** über einem Milestone derselben Liste: davor oder danach;
- *   über dem Reiter Archiv: hinein. In den Plan bringt ihn sein Release.
+ * - **Milestone** über einem Milestone: davor oder danach – und damit in dessen
+ *   Release oder zu den vorbereiteten; über einem Release-Kopf: hinein; über der
+ *   Überschrift „Vorbereitete Milestones“: aus dem Release heraus; über dem
+ *   Reiter Archiv: hinein.
+ * - **Aufgabe** über einem Release-Kopf (oder dem Fach „Aufgaben“ darunter):
+ *   ins Release gezogen – sie gehört dann fest dazu (Wunsch des Nutzers, 20.12.2026).
  * - **Projekt** über einem Projekt, **Gruppe** über einer Gruppe desselben
  *   Projekts: davor oder danach.
  * - **Release** über einem Release desselben Projekts: davor oder danach
@@ -87,8 +95,10 @@ export type Target =
   | { type: 'project'; project: Project }
   /** Markierung in der Seitenleiste: ein Galeriebild wird ihr Kartenbild. */
   | { type: 'mark'; mark: Mark }
-  /** Ein Release im Reiter „Releases“ – nimmt nur andere Releases desselben Projekts. */
+  /** Ein Release-Kopf im Plan: nimmt Releases desselben Projekts (Reihenfolge), Milestones und Aufgaben. */
   | { type: 'release'; release: Release }
+  /** Die Überschrift „Vorbereitete Milestones“: nimmt Milestones aus ihrem Release. */
+  | { type: 'drafts'; projectId: string }
   /** Die beiden Felder im Inspektor: Ablegen setzt eine Abhängigkeit. */
   | { type: 'dep'; dir: 'by' | 'blocks'; item: Task | Milestone }
   /**
@@ -119,6 +129,8 @@ const keyOf = (t: Target): string => {
       return `mark:${t.mark.id}`;
     case 'release':
       return `rel:${t.release.id}`;
+    case 'drafts':
+      return `drafts:${t.projectId}`;
     case 'dep':
       return `dep:${t.dir}:${t.item.id}`;
     case 'cover':
@@ -172,7 +184,7 @@ const track = (e: DragEvent): void => {
  * Auswahl aus dem Backlog direkt auf einen Milestone im Plan legen.
  */
 const SPRING_MS = 600;
-const SPRING_VIEWS: View[] = ['plan', 'backlog'];
+const SPRING_VIEWS: View[] = ['plan'];
 
 let tabHover: { view: View; el: HTMLElement; since: number } | null = null;
 
@@ -401,15 +413,14 @@ function zoneFor(drag: Drag, target: Target, e: React.DragEvent): Zone | null {
         return at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'child';
       }
       if (target.type === 'tab') {
-        return ['plan', 'backlog', 'design', 'archive'].includes(target.view) ? 'into' : null;
+        return ['plan', 'design', 'archive'].includes(target.view) ? 'into' : null;
       }
+      if (target.type === 'drafts') return null;
       return 'into';
     case 'milestone': {
-      // Ob ein Milestone im Plan steht, entscheidet sein Release – hier wird nur sortiert.
-      if (target.type === 'milestone') {
-        const m = useStore.getState().ws?.milestone(drag.id);
-        return target.milestone.id === drag.id || m?.planned !== target.milestone.planned ? null : half;
-      }
+      // Davor oder danach heißt auch: ins Release des Ziels – oder zu den vorbereiteten.
+      if (target.type === 'milestone') return target.milestone.id === drag.id ? null : half;
+      if (target.type === 'release' || target.type === 'drafts') return 'into';
       return target.type === 'tab' && target.view === 'archive' ? 'into' : null;
     }
     case 'project':
@@ -543,11 +554,22 @@ async function dropTasks(ws: Workspace, drag: Drag, target: Target, zone: Zone):
   const stack = !!document.querySelector('.main .list.stl');
   if (stack && zone === 'into' && target.type === 'milestone') store.setCollapsed(target.milestone.id, false);
   if (stack && zone === 'into' && target.type === 'group') store.setCollapsed(target.row.id, false);
+  if (stack && zone === 'into' && target.type === 'release') {
+    store.setCollapsed(target.release.id, false);
+    store.setCollapsed(relTasksId(target.release.id), false);
+  }
   await dropTasksIn(ws, drag, target, zone);
-  const inList = zone !== 'into' || ['milestone', 'group', 'empty'].includes(target.type);
-  if (stack && inList && drag.ids.length === 1 && useStore.getState().ws?.task(drag.id)) {
+  const inList = zone !== 'into' || ['milestone', 'group', 'empty', 'release'].includes(target.type);
+  const now = useStore.getState().ws;
+  const moved = now?.task(drag.id);
+  if (stack && inList && drag.ids.length === 1 && moved) {
     store.clearMulti();
     store.select(drag.id);
+  }
+  // Gestempelt geht eine Aufgabe mit dem Release raus, auch wenn sie woanders liegt – sie bleibt dort stehen.
+  if (now && moved && drag.ids.length === 1 && target.type !== 'release' && !moved.releaseId && inRelease(now, moved)) {
+    const r = now.release(moved.releasedIn);
+    if (r) store.say(`„${moved.title}“ ist schon begonnen und geht mit ${releaseLabel(r)} raus`);
   }
 }
 
@@ -585,15 +607,11 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
           return;
         }
         if (target.view === 'plan') {
-          store.say('Zieh den Task auf einen Milestone im Plan');
-          return;
-        }
-        if (target.view === 'backlog') {
           if (!many) return toBacklog(t);
           return move(
             { ...loose, doc: false, index: END },
             undefined,
-            (n) => `${tasksWord(n)} liegen jetzt im Backlog › Unsortiert`,
+            (n) => `${tasksWord(n)} liegen jetzt in Unsortiert`,
           );
         }
         if (target.view === 'design') {
@@ -614,6 +632,25 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
         );
       }
 
+      case 'release': {
+        const r = target.release;
+        const side = sidequestsOf(ws, r.projectId)?.id ?? null;
+        // Eine lose Wurzel bleibt in ihrer Gruppe, alles andere kommt zu den Nebenquests.
+        const own = !t.parentId && !t.milestoneId && !t.doc && t.projectId === r.projectId;
+        return move(
+          {
+            ...loose,
+            groupId: !many && own ? t.groupId : side,
+            projectId: r.projectId,
+            doc: false,
+            releaseId: r.id,
+            index: END,
+          },
+          () => `„${t.title}“ gehört jetzt zu ${releaseLabel(r)}`,
+          (n) => `${tasksWord(n)} gehören jetzt zu ${releaseLabel(r)}`,
+        );
+      }
+
       case 'milestone':
       case 'group':
       case 'empty': {
@@ -631,6 +668,8 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
             groupId: dest.place.groupId ?? null,
             projectId: dest.projectId,
             doc: false,
+            // In eine Gruppe gezogen verlässt eine Aufgabe ihr Release.
+            releaseId: null,
             index: many ? END : countIn(ws, dest.projectId, dest.place, t.id),
           },
           (_, now) => `Liegt jetzt ${whereNow(now)}`,
@@ -657,11 +696,13 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
     store.say('Ziel nicht gefunden.');
     return;
   }
+  // Neben einer Wurzel unter einem Release gehört sie danach auch dazu – sonst zu keinem.
+  const rel = !onto.parentId && inRelease(ws, onto) ? (onto.releaseId ?? onto.releasedIn) : null;
   return move({
     ...container(onto),
     projectId: onto.projectId,
     // Neben einer Wurzel gilt auch deren Art: Doku-Seite oder Aufgabe.
-    ...(onto.parentId ? {} : { doc: onto.doc }),
+    ...(onto.parentId ? {} : { doc: onto.doc, releaseId: rel }),
     index: at + (zone === 'after' ? 1 : 0),
   });
 }
@@ -675,22 +716,55 @@ async function dropMilestone(ws: Workspace, id: string, target: Target, zone: Zo
     if (target.view === 'archive') return store.archiveItem('milestone', id);
     return;
   }
+
+  /** Zählt er nach dem Ablegen noch über eine Abhängigkeit zu einem Release? Dann sagen, warum. */
+  const stillIn = (): void => {
+    const now = useStore.getState().ws;
+    const x = now?.milestone(id);
+    const r = x && now?.releaseOf(x);
+    if (r) store.say(`„${m.title}“ zählt weiter zu ${releaseLabel(r)} – ein Milestone des Releases benötigt ihn`);
+  };
+
+  // Auf einen Release-Kopf: hinein, hinter seinen letzten Milestone. Auf „Vorbereitete Milestones“: heraus.
+  if (target.type === 'release' || target.type === 'drafts') {
+    const r = target.type === 'release' ? target.release : null;
+    const projectId = r ? r.projectId : (target as { projectId: string }).projectId;
+    const extra: Record<string, unknown> = { releaseId: r?.id ?? null };
+    if (m.projectId !== projectId) extra['projectId'] = projectId;
+    if (r) {
+      store.setCollapsed(r.id, false);
+      const list = plannedMilestones(ws, projectId).filter((y) => y.id !== id);
+      const last = ws.releaseMilestones(r.id).filter((y) => y.id !== id).at(-1);
+      const at = last ? list.indexOf(last) + 1 : list.length;
+      await store.runSteps(placeSteps('milestone', 'qorder', [...list, m], m, at, extra), () =>
+        `„${m.title}“ gehört jetzt zu ${releaseLabel(r)}`,
+      );
+      return;
+    }
+    const list = draftMilestones(ws, projectId).filter((y) => y.id !== id);
+    await store.runSteps(placeSteps('milestone', 'order', [...list, m], m, list.length, extra), null);
+    stillIn();
+    return;
+  }
   if (target.type !== 'milestone') return;
 
-  // Wie im Prototyp: der Milestone übernimmt das Projekt des Ziels.
+  // Wie im Prototyp: der Milestone übernimmt das Projekt des Ziels – und dessen Release.
   const x = target.milestone;
   const key = x.planned ? 'qorder' : 'order';
   const list = (x.planned ? plannedMilestones : draftMilestones)(ws, x.projectId).filter(
     (y) => y.id !== id,
   );
+  const toRelease = x.planned ? (ws.releaseOf(x)?.id ?? null) : null;
   const extra: Record<string, unknown> = {};
   if (m.projectId !== x.projectId) {
     extra['projectId'] = x.projectId;
-    // Das alte Release bleibt zurück; im Plan des neuen Projekts gehört er zum Release des Ziels.
-    if (x.planned) extra['releaseId'] = ws.releaseOf(x)?.id ?? null;
+    extra['releaseId'] = toRelease;
+  } else if (toRelease !== (ws.releaseOf(m)?.id ?? null)) {
+    extra['releaseId'] = toRelease;
   }
   const at = list.indexOf(x) + (zone === 'after' ? 1 : 0);
   await store.runSteps(placeSteps('milestone', key, [...list, m], m, at, extra), null);
+  if (!toRelease) stillIn();
 }
 
 async function dropProject(ws: Workspace, id: string, target: Target, zone: Zone): Promise<void> {

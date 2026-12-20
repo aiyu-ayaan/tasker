@@ -109,7 +109,10 @@ export function Timeline({ ws }: { ws: Workspace }) {
               pos={pos}
               showProject={scope === 'all'}
               showToday={minW < 0}
-              onOpen={() => state.setView('releases')}
+              onOpen={() => {
+                state.setView('plan');
+                if (g.release) state.select(g.release.id);
+              }}
             />
           )}
           {archivedOf(g).map((a) => (
@@ -175,7 +178,7 @@ function GroupHead({
         <span className="ico rel" aria-hidden="true">
           ✦
         </span>
-        <button className="linkish" onClick={onOpen} title="Zu den Releases">
+        <button className="linkish" onClick={onOpen} title="Im Plan öffnen">
           {prefix}
           {releaseLabel(g.release)}
         </button>
