@@ -97,23 +97,6 @@
   background: var(--line-strong);
 }
 
-.skt-view .bar-hint {
-  margin-left: auto;
-  display: flex;
-  gap: 14px;
-  color: var(--faint);
-  font-size: 12px;
-}
-
-.skt-view .bar-hint kbd {
-  font: 500 11px/1 var(--mono);
-  padding: 2px 5px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  color: var(--muted);
-  background: var(--surface);
-}
-
 /* ------------------------------------------------------------ Baum */
 
 .skt-board {
