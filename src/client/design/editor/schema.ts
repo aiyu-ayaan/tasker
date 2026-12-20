@@ -84,10 +84,11 @@ export const schema = new Schema({
       attrs: { checked: { default: null } },
       defining: true,
       parseDOM: [{ tag: 'li' }],
+      // Nicht `check`: so heißt in der App schon das Status-Kästchen einer Zeile.
       toDOM: (n): DOMOutputSpec =>
         n.attrs['checked'] === null
           ? ['li', 0]
-          : ['li', { class: `check${n.attrs['checked'] ? ' on' : ''}`, 'data-check': String(n.attrs['checked']) }, 0],
+          : ['li', { class: `todo${n.attrs['checked'] ? ' on' : ''}`, 'data-check': String(n.attrs['checked']) }, 0],
     },
     /** `- ? Frage`, beantwortet mit `→ Antwort` darunter. `answer`: `null` = offen. */
     question: {
