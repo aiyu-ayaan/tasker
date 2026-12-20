@@ -36,17 +36,6 @@ export function sidequestRoots(ws: Workspace, projectId: string): Task[] {
   return g ? groupTasks(ws, g.id).filter((t) => !t.doc && !isArchived(t)) : [];
 }
 
-/**
- * Eine erledigte Nebenquest zählt nur, solange ihr Release noch nicht veröffentlicht
- * ist – sonst wüchse „Erledigt“ mit jeder Nebenquest, bis sie archiviert ist.
- * Ungestempelt (von vor den Nebenquests) zählt sie nicht.
- */
-export function inCurrentRelease(ws: Workspace, t: Task): boolean {
-  if (!t.releasedIn) return false;
-  const stages = ws.releaseStages(t.releasedIn);
-  return !(stages.length && stages.every((x) => x.doneAt));
-}
-
 /** Warum eine Aufgabe nicht in Arbeit darf – `null` heißt: sie darf. */
 export function playRefusal(ws: Workspace, t: Task): string | null {
   if (isDone(t)) return null;

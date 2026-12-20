@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { linkState, sideHubId, skillStep, skillTree } from './skilltree.js';
+import { linkState, skillStep, skillTree } from './skilltree.js';
 import type { Data } from './model.js';
 import { Builder } from './testing.js';
 import { Workspace } from './workspace.js';
@@ -140,29 +140,37 @@ describe('Skill Tree', () => {
     assert.ok('refusal' in (skillStep(ws, ws.task('liste')!, 1) as object));
   });
 
-  it('Nebenquests: ein eigener Ast mit Sternkarte – nur was bereit ist, läuft oder dran war', () => {
+  it('Aufgaben im laufenden Release stehen im Baum und zählen mit – lose Nebenquests nicht', () => {
     const ws = new Builder()
       .project('p')
       .group('sq', 'p', 'Nebenquests', 'sidequest')
-      .milestone('m', 'p', { status: 'progress' })
+      .release('r', 'p')
+      .release('spaeter', 'p')
+      .milestone('m', 'p', { status: 'progress', releaseId: 'r' })
       .task('a', 'p', { milestoneId: 'm' })
+      // Hineingezogen – auch offen, wie die Aufgaben eines Milestones.
+      .task('rein', 'p', { groupId: 'sq', releaseId: 'r' })
+      .task('k', 'p', { parentId: 'rein' })
+      // Begonnen und damit gestempelt.
+      .task('stempel', 'p', { groupId: 'sq', releasedIn: 'r', status: 'progress' })
       .task('bereit', 'p', { groupId: 'sq', status: 'ready' })
-      .task('stapel', 'p', { groupId: 'sq' })
-      .task('s1', 'p', { parentId: 'stapel', status: 'progress' })
-      .task('s2', 'p', { parentId: 'stapel' })
-      .task('idee', 'p', { groupId: 'sq' })
+      .task('spaet', 'p', { groupId: 'sq', releaseId: 'spaeter' })
       .build();
-    const hub = sideHubId('sq');
-    assert.deepEqual(ids(skillTree(ws, 'p').items), ['m', 'a']);
-    const tree = skillTree(ws, 'p', { side: true });
-    assert.deepEqual(ids(tree.items), ['m', 'a', hub, 'bereit', 'stapel', 's1', 's2']);
-    assert.deepEqual([...tree.side], ['bereit', 'stapel', 's1', 's2']);
-    assert.deepEqual(
-      tree.links.filter((l) => l.source === hub).map((l) => l.target),
-      ['bereit', 'stapel'],
-    );
-    assert.equal(tree.state.get(hub), 'progress');
-    assert.equal(tree.state.get('stapel'), 'waiting');
+    const tree = skillTree(ws, 'p');
+    assert.deepEqual(ids(tree.items), ['m', 'a', 'rein', 'k', 'stempel']);
+    assert.equal(tree.outside.size, 0);
+    assert.ok(!tree.links.some((l) => l.target === 'rein' || l.target === 'stempel'));
+    assert.ok(tree.links.some((l) => l.source === 'rein' && l.target === 'k' && l.implied));
+    assert.equal(tree.state.get('rein'), 'waiting');
+  });
+
+  it('ohne laufenden Milestone steht das aktive Release mit seinen Aufgaben da', () => {
+    const ws = new Builder()
+      .project('p')
+      .release('r', 'p')
+      .task('rein', 'p', { releaseId: 'r' })
+      .build();
+    assert.deepEqual(ids(skillTree(ws, 'p').items), ['rein']);
   });
 
   it('Archivierte: erledigt Archiviertes bleibt auf Wunsch stehen, samt Abhängigkeiten', () => {
@@ -189,7 +197,7 @@ describe('Skill Tree', () => {
     assert.ok(tree.links.some((l) => l.source === 'stapel' && l.target === 'k' && l.implied));
   });
 
-  it('Archivierte Nebenquests nur, wenn sie im laufenden Release erledigt wurden', () => {
+  it('Archivierte Aufgaben eines Releases nur, solange es läuft', () => {
     const ws = loaded(
       new Builder()
         .project('p')
@@ -200,11 +208,12 @@ describe('Skill Tree', () => {
         .milestone('m', 'p', { status: 'progress' })
         .task('a', 'p', { milestoneId: 'm' })
         .task('neu', 'p', { groupId: 'sq', status: 'done', releasedIn: 'jetzt', archivedAt: ARCH })
+        .task('rein', 'p', { status: 'done', releaseId: 'jetzt', archivedAt: ARCH })
         .task('frueher', 'p', { groupId: 'sq', status: 'done', releasedIn: 'alt', archivedAt: ARCH }),
     );
-    assert.deepEqual(ids(skillTree(ws, 'p', { side: true }).items), ['m', 'a']);
-    const tree = skillTree(ws, 'p', { side: true, archived: true });
-    assert.deepEqual(ids(tree.items), ['m', 'a', sideHubId('sq'), 'neu']);
-    assert.equal(tree.state.get(sideHubId('sq')), 'done');
+    assert.deepEqual(ids(skillTree(ws, 'p').items), ['m', 'a']);
+    const tree = skillTree(ws, 'p', { archived: true });
+    assert.deepEqual(ids(tree.items).sort(), ['a', 'm', 'neu', 'rein']);
+    assert.equal(tree.state.get('neu'), 'done');
   });
 });
