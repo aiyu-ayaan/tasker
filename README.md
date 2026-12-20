@@ -13,8 +13,8 @@ dagegen nur für den eigenen Schreibtisch.
 
 - **Projekte, Milestones und Aufgaben** – Aufgaben beliebig tief verschachtelt, mit Status,
   Priorität, Labels und Markierungen; eingeordnet werden sie über die Abschnitte des Designbuchs.
-- **Ansichten** für die aktiven Milestones (ein Skill Tree zum Freischalten), Plan, Backlog, Zeitplan und Releases – als
-  Liste oder als Karten.
+- **Ansichten** für die aktiven Milestones (ein Skill Tree zum Freischalten), den Plan – Releases mit ihren
+  Milestones und Aufgaben, darunter alles Vorbereitete – und den Zeitplan.
 - **Designbuch** – ein Game Design Document direkt neben den Aufgaben: Gliederung mit Nummern bis
   §1.2.3, die beim Umbauen mitwandern, Säulen, Glossar, Reifegrad je Abschnitt, offene Fragen,
   Entscheidungen, Kataloge (etwa Gegner mit Werten) und der Stand der verknüpften Aufgaben.

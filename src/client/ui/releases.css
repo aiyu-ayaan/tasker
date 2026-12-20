@@ -1,68 +1,22 @@
-/* Der Reiter „Releases“ – siehe Releases.tsx. */
+/* Ein Release im Inspektor – siehe Releases.tsx. Den eigenen Reiter gibt es seit dem 20.12.2026 nicht mehr. */
 
-.rl {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 14px 24px 40px;
-  overflow-y: auto;
+.detail .rel-kind {
+  flex: 1;
+  align-self: center;
+  color: var(--pts);
 }
 
-.rl > .sec {
-  padding: 8px 0 0;
-}
-
-.rl-empty {
-  max-width: 440px;
-  margin: 48px auto 0;
-  text-align: center;
-}
-
-.rl-empty-title {
-  margin: 0 0 6px;
-  font: 700 20px/1.2 var(--display);
-}
-
-.rl-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-
-.rl-card.gone {
-  opacity: 0.7;
-}
-
-/* Umsortieren: gezogen wird am Zeichen, die Linie zeigt, wo das Release landet. */
 .rl-card {
   position: relative;
 }
 
-.rl-card.dragging {
-  opacity: 0.4;
+/* Im Inspektor ohne eigene Karte: der Inspektor ist schon die Fläche. */
+.rl-card.in-detail {
+  margin: 0 -14px;
 }
 
-.rl-card.dz-before::before,
-.rl-card.dz-after::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--accent);
-  border-radius: 2px;
-}
-
-.rl-card.dz-before::before {
-  top: -9px;
-}
-
-.rl-card.dz-after::after {
-  bottom: -9px;
-}
-
-.rl-grip {
-  cursor: grab;
+.rl-card.gone {
+  opacity: 0.7;
 }
 
 /* ------------------------------------------------------------------ Kopf */
@@ -494,10 +448,6 @@
 }
 
 @media (max-width: 760px) {
-  .rl {
-    padding: 10px 16px 32px;
-  }
-
   .rl-head {
     flex-wrap: wrap;
   }

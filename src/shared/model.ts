@@ -211,6 +211,11 @@ export type Task = {
    * deren Release (siehe `taskRelease`).
    */
   releasedIn: string | null;
+  /**
+   * Ins Release gezogen (Wunsch des Nutzers, 20.12.2026): gehört fest dazu und zählt
+   * wie ein Milestone für „bereit“. Nur an losen Wurzeln, siehe `taskRelease`.
+   */
+  releaseId: string | null;
   archivedAt: string | null;
   tags: string[];
   /** IDs anderer Tasks, von denen dieser abhängt. */

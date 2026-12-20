@@ -26,7 +26,9 @@ export function Outline({ ws, view }: { ws: Workspace; view: OutlineView }) {
   // Plan und Backlog sind die Stapelliste (mockups/tabelle), die Doku bleibt die alte Liste (W9).
   const stack = view !== 'docs';
   const shown = stack ? shownCollapsed(state) : collapsedOf(state);
-  const full = outline(ws, { view, projectIds, collapsed: shown, filter });
+  // Archivierte Releases auf Wunsch (Link an der Überschrift „Releases“) – nicht gemerkt.
+  const [archivedReleases, setArchivedReleases] = useState(false);
+  const full = outline(ws, { view, projectIds, collapsed: shown, filter, archivedReleases });
   const all = useHideDone(full, view === 'plan' && state.hideDone);
   // Filter-Chips der Stapelliste: nicht gemerkt, nach Reiter- oder Projektwechsel wieder „Alle“ (W6).
   const chipKey = `${view}:${projectIds.join(',')}`;
@@ -94,7 +96,7 @@ export function Outline({ ws, view }: { ws: Workspace; view: OutlineView }) {
       <div className="stl-view">
         <StackBar
           ws={ws}
-          view={view as 'plan' | 'backlog'}
+          view="plan"
           projectId={single}
           chips={chips}
           onChips={(set) => setChips({ key: chipKey, set })}
@@ -104,7 +106,16 @@ export function Outline({ ws, view }: { ws: Workspace; view: OutlineView }) {
           className={`list stl ${state.multi.size ? 'has-multi' : ''}`}
           onContextMenu={(e) => onContext(e)}
         >
-          <StackList ws={ws} view={view} rows={rows} menu={menu} shown={shown} plan={plan} />
+          <StackList
+            ws={ws}
+            view={view}
+            rows={rows}
+            menu={menu}
+            shown={shown}
+            plan={plan}
+            archivedReleases={archivedReleases}
+            onArchivedReleases={() => setArchivedReleases((v) => !v)}
+          />
         </div>
         {menu.node}
       </div>

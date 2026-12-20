@@ -211,6 +211,13 @@
       "when": 1797366241543,
       "tag": "0029_kategorien_zu_abschnitten",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797772596357,
+      "tag": "0030_release_aufgaben",
+      "breakpoints": true
     }
   ]
 }

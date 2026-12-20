@@ -297,6 +297,12 @@ export const tasks = sqliteTable(
     releasedIn: text('released_in').references(() => releases.id, { onDelete: 'set null' }),
     /** Begonnen oder erledigt, als es kein aktives Release gab – wird nachgestempelt. */
     releasePending: integer('release_pending', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * Ins Release gezogen (Wunsch des Nutzers, 20.12.2026): die Aufgabe gehört
+     * fest zum Release und zählt wie ein Milestone für „bereit“. Nur an losen
+     * Wurzeln – Unteraufgaben gehen mit ihrer Wurzel, in Milestones gilt dessen Release.
+     */
+    releaseId: text('release_id').references(() => releases.id, { onDelete: 'set null' }),
     /** Nur bei Abschnitten des Designbuchs: Idee, Entwurf, Festgelegt, Verworfen. */
     maturity: text('maturity', { enum: ['idee', 'entwurf', 'fest', 'verworfen'] }),
     /** Der Abschnitt des Designbuchs, den diese Aufgabe umsetzt – höchstens einer. */

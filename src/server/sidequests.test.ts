@@ -7,7 +7,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { pickActiveRelease } from '../shared/release.js';
 import type { Milestone, Release, ReleaseStage, Task } from '../shared/model.js';
 import { createDbCtx, type DbCtx } from './db.js';
-import { archive, create, loadBootstrap, loadChangelog, move, patch, remove } from './repo.js';
+import { archive, create, loadBootstrap, loadChangelog, move, patch, remove, restoreTrash } from './repo.js';
 import { activeReleaseId, ensureSidequestGroups, repairStamps } from './sidequests.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-sq-'));
@@ -212,5 +212,98 @@ describe('Nebenquests', () => {
 
     publish(s);
     assert.deepEqual(loadBootstrap(ctx).archivedTasks, []);
+  });
+});
+
+describe('Aufgaben im Release (Plan, Releases und Backlog in einem)', () => {
+  const into = (t: Task, releaseId: string | null) =>
+    move(ctx, t.id, task(t.id).version, { groupId: task(t.id).groupId, releaseId }) as Task;
+
+  it('eine Nebenquest lässt sich ins Release ziehen und wieder heraus – sie bleibt in ihrer Gruppe', () => {
+    const p = mkProject();
+    const r = mkRelease(p.id, '0.4');
+    const side = sidequests(p.id)!;
+    const t = mkTask({ projectId: p.id, groupId: side.id, title: 'Angeln' });
+    assert.equal(into(t, r.id).releaseId, r.id);
+    assert.equal(task(t.id).groupId, side.id);
+    // Fehlt das Feld beim Verschieben, bleibt die Zuordnung.
+    move(ctx, t.id, task(t.id).version, { groupId: side.id, index: 0 });
+    assert.equal(task(t.id).releaseId, r.id);
+    assert.equal(into(t, null).releaseId, null);
+  });
+
+  it('als Unteraufgabe, in einem Milestone oder in einem anderen Projekt verliert sie die Zuordnung', () => {
+    const p = mkProject();
+    const q = mkProject();
+    const r = mkRelease(p.id, '0.4');
+    const m = mkMilestone({ projectId: p.id, title: 'M' });
+    const parent = mkTask({ projectId: p.id, title: 'Eltern' });
+    const t = mkTask({ projectId: p.id, title: 'T' });
+    into(t, r.id);
+    assert.equal((move(ctx, t.id, task(t.id).version, { parentId: parent.id }) as Task).releaseId, null);
+    into(move(ctx, t.id, task(t.id).version, {}) as Task, r.id);
+    assert.equal((move(ctx, t.id, task(t.id).version, { milestoneId: m.id }) as Task).releaseId, null);
+    into(move(ctx, t.id, task(t.id).version, {}) as Task, r.id);
+    assert.equal((move(ctx, t.id, task(t.id).version, { projectId: q.id }) as Task).releaseId, null);
+    // Ein Release eines anderen Projekts geht nicht.
+    assert.throws(() => into(task(t.id), r.id));
+  });
+
+  it('hineingezogen wird nicht gestempelt – das Release gilt wie bei einem Milestone, auch für Unteraufgaben', () => {
+    const p = mkProject();
+    mkRelease(p.id, '0.3');
+    const r = mkRelease(p.id, '0.4');
+    const t = mkTask({ projectId: p.id, title: 'Angeln', status: 'ready' });
+    const kid = mkTask({ projectId: p.id, parentId: t.id, title: 'Rute', status: 'ready' });
+    into(t, r.id);
+    assert.equal(setStatus(kid.id, 'progress').releasedIn, null);
+    assert.equal(task(t.id).releasedIn, null);
+    // Im Changelog stehen sie trotzdem, samt Unteraufgabe.
+    assert.deepEqual(loadChangelog(ctx, r.id).tasks.map((x) => x.id).sort(), [t.id, kid.id].sort());
+  });
+
+  it('herausgezogen nimmt eine begonnene Aufgabe ihr Release als Stempel mit', () => {
+    const p = mkProject();
+    const r = mkRelease(p.id, '0.4');
+    const t = mkTask({ projectId: p.id, title: 'Angeln', status: 'ready' });
+    into(t, r.id);
+    setStatus(t.id, 'progress');
+    assert.equal(into(task(t.id), null).releasedIn, r.id);
+  });
+
+  it('beim Veröffentlichen geht Unfertiges zurück in die Nebenquests, Erledigtes darunter bleibt beim Release', () => {
+    const p = mkProject();
+    const r = mkRelease(p.id, '0.4');
+    const s = mkStage(r.id);
+    const g = create(ctx, 'group', { projectId: p.id, title: 'Ideen' }) as { id: string };
+    const fertig = mkTask({ projectId: p.id, title: 'Fertig', status: 'ready' });
+    const halb = mkTask({ projectId: p.id, groupId: g.id, title: 'Halb' });
+    const k1 = mkTask({ projectId: p.id, parentId: halb.id, title: 'K1', status: 'ready' });
+    const k2 = mkTask({ projectId: p.id, parentId: halb.id, title: 'K2', status: 'ready' });
+    into(fertig, r.id);
+    into(halb, r.id);
+    setStatus(fertig.id, 'done');
+    setStatus(k1.id, 'done');
+    setStatus(k2.id, 'progress');
+
+    publish(s);
+
+    assert.equal(task(fertig.id).releaseId, r.id);
+    assert.equal(task(halb.id).releaseId, null);
+    assert.equal(task(halb.id).groupId, sidequests(p.id)!.id);
+    assert.equal(task(k1.id).releasedIn, r.id);
+    assert.equal(task(k2.id).status, 'ready');
+    assert.deepEqual(loadChangelog(ctx, r.id).tasks.map((x) => x.id).sort(), [fertig.id, k1.id].sort());
+  });
+
+  it('ein Release im Papierkorb gibt seine Aufgaben frei, zurückgeholt nimmt es sie wieder', () => {
+    const p = mkProject();
+    const r = mkRelease(p.id, '0.4');
+    const t = mkTask({ projectId: p.id, title: 'Angeln' });
+    into(t, r.id);
+    const { trashId } = remove(ctx, 'release', r.id);
+    assert.equal(task(t.id).releaseId, null);
+    restoreTrash(ctx, trashId);
+    assert.equal(task(t.id).releaseId, r.id);
   });
 });

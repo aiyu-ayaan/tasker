@@ -18,7 +18,6 @@ import { MultiDetail } from './ui/MultiDetail.js';
 import { Sidebar } from './ui/Sidebar.js';
 import { Gallery } from './ui/Gallery.js';
 import { Timeline } from './ui/Timeline.js';
-import { Releases } from './ui/Releases.js';
 import { ArchiveBar, ArchiveView, TrashBar, TrashView } from './ui/archive.js';
 import { useGlobalKeys } from './ui/keys.js';
 import { Outline } from './ui/views.js';
@@ -178,7 +177,7 @@ function Shell({
   const selTask = selected ? ws?.task(selected) : null;
   const designSection = view === 'design' && !!selTask && !!ws?.isDoc(selTask);
   const detail = useDetailMotion(naming || designSection ? null : selected, multi.size > 1);
-  const listDrag = dragged && (view === 'plan' || view === 'backlog') ? dragged : null;
+  const listDrag = dragged && view === 'plan' ? dragged : null;
   const panel = listDrag && (!detail.open || shift) ? listDrag : null;
 
   // Als eigenes Fenster heißt es wie der Eintrag, den es zeigt – so findet man es in der Taskleiste.
@@ -332,11 +331,8 @@ function Shell({
               <DesignBook ws={ws} />
             </Suspense>
           )}
-          {(view === 'plan' || view === 'backlog') && (
-            <Outline ws={ws} view={view} />
-          )}
+          {view === 'plan' && <Outline ws={ws} view="plan" />}
           {view === 'timeline' && <Timeline ws={ws} />}
-          {view === 'releases' && <Releases ws={ws} />}
           {view === 'bilder' && <Gallery />}
           {view === 'archive' && <ArchiveView />}
           {view === 'trash' && <TrashView ws={ws} />}
@@ -390,7 +386,7 @@ function Shell({
 
 /** Was man auf einen Reiter ziehen kann – die Titel aus dem Prototyp. */
 const TAB_DROP_TITLE: Partial<Record<View, string>> = {
-  backlog: 'Task hierher ziehen = zurück in den Backlog',
+  plan: 'Task hierher ziehen = zurück in Unsortiert',
   design: 'Task hierher ziehen = als Kapitel ins Designbuch',
   archive: 'Hierher ziehen = archivieren',
 };
@@ -441,18 +437,14 @@ function Tab({ view, on, onClick }: { view: View; on: boolean; onClick: () => vo
 }
 
 /**
- * „Erledigte archivieren (n)“ neben den Reitern – wie im Prototyp nur in Plan
- * und Backlog, und nur wenn es überhaupt etwas Erledigtes gibt.
+ * „Erledigte archivieren (n)“ neben den Reitern – nur im Plan, und nur wenn es überhaupt etwas Erledigtes gibt.
  */
 function ArchiveDone({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
   const state = useStore();
   const { view, archiveDone } = state;
-  if (view !== 'plan' && view !== 'backlog') return null;
+  if (view !== 'plan') return null;
 
-  const found = doneCandidates(ws, {
-    view,
-    projectIds: scopeProjectIds(state),
-  });
+  const found = doneCandidates(ws, { projectIds: scopeProjectIds(state) });
   const n = found.milestones.length + found.tasks.length;
   if (!n) return null;
 
@@ -479,8 +471,6 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
   if (view === 'trash') return <TrashBar ws={ws} />;
   // Der Skill Tree bringt seine eigene Leiste mit – die Filter der Seitenleiste gelten dort nicht.
   if (view === 'skilltree') return null;
-  // Die Releases bringen ihre eigene Leiste mit.
-  if (view === 'releases') return null;
 
   // Wie im Prototyp: über dem Zeitplan steht allein das Tempo, sonst die Filter.
   if (view === 'timeline') {

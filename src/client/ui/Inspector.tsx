@@ -59,6 +59,7 @@ import { fillPreviews } from './previews.js';
 import { LangChip } from './LangChip.js';
 import { refClick, useRefResolver } from './refs.js';
 import { docMenu, markSub, milestoneMenu, releaseSub, taskMenu } from './rowMenu.js';
+import { ReleaseDetail } from './Releases.js';
 import { type MenuItem, PropButton, useMenu } from './Menu.js';
 
 /** Ob der Inhalt bearbeitet wird – „ask“: mit einer neuen Frage-Zeile (Status „Unklar“). */
@@ -95,7 +96,22 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
     if (missing.length) void fillPreviews(missing);
   }, [id, drawings]);
 
-  if (!task && !milestone) return null;
+  if (!task && !milestone) {
+    // Ein Release – sein Kopf im Plan öffnet es hier (Wunsch des Nutzers, 20.12.2026).
+    const release = ws.release(id);
+    if (!release) return null;
+    return (
+      <aside className="detail">
+        <div className="d-top">
+          <span className="kind rel-kind">✦ Release</span>
+          <button className="icon-btn" onClick={() => select(null)} aria-label="Details schließen">
+            ✕
+          </button>
+        </div>
+        <ReleaseDetail ws={ws} release={release} />
+      </aside>
+    );
+  }
   const kind = task ? 'task' : 'milestone';
   const item = (task ?? milestone) as Task | Milestone;
 

@@ -88,7 +88,7 @@ export async function outdent(ws: Workspace, t: Task): Promise<void> {
  */
 export async function toBacklog(t: Task): Promise<void> {
   const store = useStore.getState();
-  if (isLooseRoot(t)) {
+  if (isLooseRoot(t) && !t.releaseId) {
     store.say('Liegt schon unter „Unsortiert“');
     return;
   }
@@ -99,9 +99,10 @@ export async function toBacklog(t: Task): Promise<void> {
       milestoneId: null,
       groupId: null,
       doc: false,
+      releaseId: null,
       index: Number.MAX_SAFE_INTEGER,
     },
-    () => `„${t.title}“ liegt jetzt im Backlog › Unsortiert`,
+    () => `„${t.title}“ liegt jetzt in Unsortiert`,
   );
 }
 

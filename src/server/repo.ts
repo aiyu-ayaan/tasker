@@ -297,6 +297,20 @@ export function loadChangelog(ctx: DbCtx, releaseId: string): ChangelogData {
     )
     .all(JSON.stringify(milestones.map((m) => m.id))) as TaskRow[];
 
+  // Dazu die ins Release gezogenen Aufgaben mit allem darunter – sie zählen wie ein Milestone.
+  const fromMilestones = new Set(tasks.map((t) => t.id));
+  const assigned = ctx.sqlite
+    .prepare(
+      `WITH RECURSIVE sub(id) AS (
+         SELECT t.id FROM task t WHERE t.release_id = ? AND t.parent_id IS NULL
+         UNION
+         SELECT t.id FROM task t JOIN sub ON t.parent_id = sub.id
+       )
+       SELECT t.* FROM task t JOIN sub ON sub.id = t.id ORDER BY t.sort_order, t.id`,
+    )
+    .all(releaseId) as TaskRow[];
+  tasks.push(...assigned.filter((t) => !fromMilestones.has(t.id)));
+
   // Dazu die Bonus-Aufgaben: gestempelt, aber in keinem Release-Milestone (siehe sidequests.ts).
   const place = new Map(
     (
@@ -1107,6 +1121,8 @@ export type MoveTarget = {
   projectId?: string | undefined;
   /** In die Dokumentation oder heraus. Fehlt es, bleibt die Aufgabe, was sie ist. */
   doc?: boolean | undefined;
+  /** Ins Release gezogen (nur lose Wurzeln); `null` löst. Fehlt es, bleibt die Zuordnung. */
+  releaseId?: string | null | undefined;
   order?: number | undefined;
   /** Platz unter den künftigen Geschwistern; danach wird lückenlos neu nummeriert. */
   index?: number | undefined;
@@ -1133,11 +1149,16 @@ export function move(ctx: DbCtx, id: string, version: number, target: MoveTarget
       current['project_id'];
     // Das Dokumentations-Kennzeichen wird nur angefasst, wenn es ausdrücklich mitgeschickt wurde.
     const doc = target.doc === undefined ? (Number(current['doc']) ? 1 : 0) : target.doc ? 1 : 0;
+    // Ins Release gezogen: nur lose Wurzeln (keine Unteraufgabe, kein Milestone, keine Doku).
+    // Fehlt das Feld, bleibt die Zuordnung – außer über die Projektgrenze.
+    const kept = projectId === current['project_id'] ? ((current['release_id'] as string | null) ?? null) : null;
+    const releaseId = parentId || milestoneId || doc ? null : target.releaseId === undefined ? kept : target.releaseId;
+    if (releaseId) checkRelease(ctx, releaseId, String(projectId));
 
     ctx.sqlite
       .prepare(
         `UPDATE task SET parent_id = ?, milestone_id = ?, group_id = ?, project_id = ?,
-           doc = ?, sort_order = ?, updated_at = ?, version = version + 1 WHERE id = ?`,
+           doc = ?, release_id = ?, sort_order = ?, updated_at = ?, version = version + 1 WHERE id = ?`,
       )
       .run(
         parentId,
@@ -1145,6 +1166,7 @@ export function move(ctx: DbCtx, id: string, version: number, target: MoveTarget
         groupId,
         projectId,
         doc,
+        releaseId,
         target.order ?? current['sort_order'],
         nowIso(),
         id,
@@ -1342,6 +1364,8 @@ export function convertToMilestone(
       desc: row['desc'],
       ref: row['ref'],
       deps: deps.filter(isMs),
+      // Ins Release gezogen: der Milestone bleibt im Release.
+      ...(row['release_id'] ? { releaseId: row['release_id'] } : {}),
     }) as { id: string };
 
     // Die Zeichnungen gehen als Kopie mit, die Originale bleiben beim Task im
@@ -1801,6 +1825,7 @@ function moveBack(ctx: DbCtx, id: string, version: number, target: MoveTarget): 
       groupId: before.groupId,
       projectId: before.projectId,
       doc: before.doc,
+      releaseId: before.releaseId,
       order: before.order,
     },
   };
@@ -2103,6 +2128,14 @@ export function restoreTrash(
       throw new Error('Das Release dazu liegt im Papierkorb – stell zuerst das Release wieder her');
     }
     if (p.kind === 'task' && p.row['section_id'] && !exists('task', p.row['section_id'])) p.row['section_id'] = null;
+    // Ins Release gezogen zählt nur als lose Wurzel – und nur, solange es das Release gibt.
+    if (
+      p.kind === 'task' &&
+      p.row['release_id'] &&
+      (p.row['parent_id'] || p.row['milestone_id'] || !exists('"release"', p.row['release_id']))
+    ) {
+      p.row['release_id'] = null;
+    }
     // Kategorien gibt es nicht mehr – ältere Einträge zeigen noch auf eine.
     if (p.kind === 'task') p.row['category_id'] = null;
     insertRows(ctx, p.kind === 'drawing' ? 'drawing' : TABLE[p.kind], [p.row]);
@@ -2173,6 +2206,13 @@ export function restoreTrash(
         .prepare(
           `UPDATE milestone SET release_id = ?, updated_at = ?, version = version + 1
             WHERE id IN (SELECT value FROM json_each(?)) AND release_id IS NULL AND project_id = ?`,
+        )
+        .run(p.row['id'], nowIso(), JSON.stringify(p.moved), pid);
+      ctx.sqlite
+        .prepare(
+          `UPDATE task SET release_id = ?, updated_at = ?, version = version + 1
+            WHERE id IN (SELECT value FROM json_each(?)) AND release_id IS NULL AND project_id = ?
+              AND parent_id IS NULL AND milestone_id IS NULL AND doc = 0`,
         )
         .run(p.row['id'], nowIso(), JSON.stringify(p.moved), pid);
     }
@@ -2437,13 +2477,17 @@ function detachRoots(ctx: DbCtx, column: 'milestone_id' | 'group_id', id: string
  * bleiben sie bestehen. Gibt die gelösten IDs zurück.
  */
 function detachMilestones(ctx: DbCtx, releaseId: string): string[] {
-  const ids = (
-    ctx.sqlite.prepare('SELECT id FROM milestone WHERE release_id = ?').all(releaseId) as { id: string }[]
-  ).map((r) => r.id);
-  if (ids.length) {
+  const ids: string[] = [];
+  // Ebenso die hineingezogenen Aufgaben – die IDs beider Arten unterscheiden sich am Präfix.
+  for (const table of ['milestone', 'task']) {
+    const found = (
+      ctx.sqlite.prepare(`SELECT id FROM ${table} WHERE release_id = ?`).all(releaseId) as { id: string }[]
+    ).map((r) => r.id);
+    if (!found.length) continue;
     ctx.sqlite
-      .prepare('UPDATE milestone SET release_id = NULL, updated_at = ?, version = version + 1 WHERE release_id = ?')
+      .prepare(`UPDATE ${table} SET release_id = NULL, updated_at = ?, version = version + 1 WHERE release_id = ?`)
       .run(nowIso(), releaseId);
+    ids.push(...found);
   }
   return ids;
 }
@@ -2666,7 +2710,7 @@ type TaskRow = {
   done_at: string | null; sort_order: number; category_id: string | null; mark_id: string | null;
   archived_at: string | null; hidden_by: string | null; cover_image_id: string | null;
   play_order: number; up_next: number; changelog: string; changelog_skip: number; changelog_order: number;
-  released_in: string | null; release_pending: number;
+  released_in: string | null; release_pending: number; release_id: string | null;
   maturity: string | null; section_id: string | null;
 };
 type PillarRow = { id: string; version: number; project_id: string; name: string; desc: string; sort_order: number };
@@ -2773,6 +2817,7 @@ const toTask = (r: TaskRow, tags: string[], deps: string[], pillars: string[] = 
   changelogSkip: !!r.changelog_skip,
   changelogOrder: r.changelog_order ?? 0,
   releasedIn: r.released_in ?? null,
+  releaseId: r.release_id ?? null,
   archivedAt: r.archived_at,
   tags,
   deps,

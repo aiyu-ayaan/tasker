@@ -1,8 +1,9 @@
 /**
- * Der Reiter „Releases“: je Release Version, Titel und Status, seine
- * Milestones, die Kanäle zum Abhaken und das Changelog (siehe PHASE-2.md,
- * „Releases“). Aufgebaut – welcher Milestone in welches Release gehört und was
- * wovon abhängt – wird im Abhängigkeitsgraphen; hier steht die Übersicht.
+ * Ein Release im Inspektor: Version, Titel und Status, seine Milestones und
+ * Aufgaben, die Kanäle zum Abhaken und das Changelog (siehe PHASE-2.md,
+ * „Releases“). Einen eigenen Reiter gibt es seit dem 20.12.2026 nicht mehr: die
+ * Releases stehen im Plan über den Milestones, ihr Kopf öffnet sie hier (Wunsch
+ * des Nutzers).
  *
  * Die archivierten Milestones eines Releases bringt das Release selbst mit
  * (`archivedMilestones`), ebenso die Zahl der archivierten Bonus-Aufgaben
@@ -23,77 +24,14 @@ import {
   type ChangelogTask,
 } from '@shared/changelog.js';
 import { isArchived, type Release } from '@shared/model.js';
-import { milestoneProgressPct } from '@shared/progress.js';
+import { allDone, milestoneProgressPct } from '@shared/progress.js';
 import { RELEASE_STATUS_LABEL, releaseBonus, releaseLabel, releaseStatus } from '@shared/release.js';
 import type { Workspace } from '@shared/workspace.js';
 import { api } from '../api.js';
-import { currentProjectId, scopeProjectIds, useStore } from '../store.js';
+import { useStore } from '../store.js';
 import { GRAPH_ICON } from './icons.js';
-import { dragSource, dropTarget, useDragging, useZone } from './dnd.js';
 import { useMenu, type MenuItem } from './Menu.js';
-import { SectionRow } from './rows.js';
 import './releases.css';
-
-export function Releases({ ws }: { ws: Workspace }) {
-  const state = useStore();
-  const { addRelease } = state;
-  const projectIds = scopeProjectIds(state);
-  const projectId = currentProjectId(state);
-  const [showArchived, setShowArchived] = useState(false);
-  // Das eben angelegte Release bekommt den Fokus auf die Version.
-  const [fresh, setFresh] = useState<string | null>(null);
-
-  // Das jüngste zuerst: daran wird gearbeitet.
-  const all = ws.releases.filter((r) => projectIds.includes(r.projectId)).sort((a, b) => b.order - a.order);
-  const active = all.filter((r) => !isArchived(r));
-  const archived = all.filter(isArchived);
-  const many = projectIds.length > 1;
-
-  const add = async (): Promise<void> => {
-    if (projectId) setFresh(await addRelease(projectId));
-  };
-
-  return (
-    <div className="rl">
-      {/* Die Überschrift wie bei den Abschnitten der Liste, das Anlegen rechts daran. */}
-      <SectionRow
-        title="Releases"
-        action={
-          <>
-            {archived.length > 0 && (
-              <button className="linkish" onClick={() => setShowArchived((v) => !v)}>
-                {showArchived ? 'Archivierte ausblenden' : `Archivierte anzeigen (${archived.length})`}
-              </button>
-            )}
-            {projectId && (
-              <button
-                className="linkish"
-                title={many ? `Legt in „${ws.project(projectId)?.name}“ an` : undefined}
-                onClick={() => void add()}
-              >
-                + Release
-              </button>
-            )}
-          </>
-        }
-      />
-
-      {!all.length && (
-        <div className="rl-empty">
-          <p className="rl-empty-title">Noch kein Release</p>
-          <p className="muted">
-            Ein Release fasst Milestones zu einer Version zusammen, mit Kanälen zum Abhaken und einem Changelog aus den
-            Aufgaben.
-          </p>
-        </div>
-      )}
-
-      {[...active, ...(showArchived ? archived : [])].map((r) => (
-        <ReleaseCard key={r.id} ws={ws} release={r} showProject={many} autoFocus={fresh === r.id} />
-      ))}
-    </div>
-  );
-}
 
 /* ------------------------------------------------------------ Changelog laden */
 
@@ -155,18 +93,10 @@ const patchHeading = (id: string, changes: Record<string, unknown>): Step[] => {
 
 /* ------------------------------------------------------------------- Karte */
 
-function ReleaseCard({
-  ws,
-  release,
-  showProject,
-  autoFocus,
-}: {
-  ws: Workspace;
-  release: Release;
-  showProject: boolean;
-  autoFocus: boolean;
-}) {
-  const { patch, remove, addStage, openGraph, select } = useStore();
+export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release }) {
+  const { patch, remove, addStage, openGraph, select, moveTask } = useStore();
+  // Ein frisch angelegtes Release hat noch keine Version – dort beginnt die Eingabe.
+  const autoFocus = !release.name && !release.title;
   const menu = useMenu();
   const { data, act } = useChangelog(release.id);
   const stages = ws.releaseStages(release.id);
@@ -184,13 +114,9 @@ function ReleaseCard({
   const bonus = releaseBonus(ws, release);
   // Je Bonus-Aufgabe nur die oberste gestempelte – die Unteraufgaben zählen in ihr.
   const bonusRoots = bonus.tasks.filter((t) => !bonus.tasks.some((x) => x.id === t.parentId));
+  const assigned = ws.releaseTasks(release.id);
   const gone = isArchived(release);
   const [stage, setStage] = useState('');
-  const target = { type: 'release', release } as const;
-  const zone = useZone(target);
-  const dragging = useDragging(release.id);
-  const card = useRef<HTMLElement>(null);
-  const drag = dragSource('release', release.id);
 
   const addFresh = (): void => {
     const name = stage.trim();
@@ -225,25 +151,9 @@ function ReleaseCard({
   };
 
   return (
-    <section
-      ref={card}
-      className={`rl-card ${gone ? 'gone' : ''} ${zone ? `dz-${zone}` : ''} ${dragging ? 'dragging' : ''}`}
-      data-status={status}
-      {...dropTarget(target)}
-    >
+    <section className={`rl-card in-detail ${gone ? 'gone' : ''}`} data-status={status}>
       <header className="rl-head">
-        {/* Am Zeichen wird gezogen – Version und Titel bleiben Eingabefelder. */}
-        <span
-          className="ico rel rl-grip"
-          title="Ziehen zum Umsortieren"
-          {...drag}
-          onDragStart={(e) => {
-            drag.onDragStart(e);
-            if (card.current) e.dataTransfer.setDragImage(card.current, 24, 24);
-          }}
-        >
-          ✦
-        </span>
+        <span className="ico rel">✦</span>
         <CommitInput
           className="rl-version"
           value={release.name}
@@ -259,7 +169,6 @@ function ReleaseCard({
           label="Titel"
           onCommit={(title) => void patch('release', release.id, { title })}
         />
-        {showProject && <span className="chip">{ws.project(release.projectId)?.name}</span>}
         <span className={`rl-status s-${status}`}>
           {gone ? 'Archiviert · ' : ''}
           {RELEASE_STATUS_LABEL[status]}
@@ -332,6 +241,35 @@ function ReleaseCard({
             + Milestone
           </button>
         </div>
+
+        {assigned.length > 0 && (
+          <div className="rl-lane">
+            <span className="rl-lbl" title="Ins Release gezogen – zählen wie ein Milestone dafür, ob es bereit ist">
+              Aufgaben
+            </span>
+            {assigned.map((t) => (
+              <span className={`rl-ms ${allDone(ws, t) ? 'done' : ''} ${t.status === 'progress' ? 'now' : ''}`} key={t.id}>
+                <button className="rl-ms-t" title="Details öffnen" onClick={() => select(t.id)}>
+                  <span className="ico">★</span> {t.title || 'Ohne Titel'}
+                </button>
+                <button
+                  className="rl-x"
+                  title="Aus dem Release nehmen"
+                  aria-label={`${t.title} aus dem Release nehmen`}
+                  onClick={() =>
+                    void moveTask(
+                      t.id,
+                      { parentId: null, milestoneId: null, groupId: t.groupId, releaseId: null },
+                      () => `„${t.title}“ gehört nicht mehr zu ${releaseLabel(release)}`,
+                    )
+                  }
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
 
         {(bonusRoots.length > 0 || release.archivedBonus > 0) && (
           <div className="rl-lane">

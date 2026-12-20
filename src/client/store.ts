@@ -32,10 +32,8 @@ import { fillPreviews } from './ui/previews.js';
 export const VIEWS = [
   'skilltree',
   'plan',
-  'backlog',
   'design',
   'timeline',
-  'releases',
   'bilder',
   'archive',
   'trash',
@@ -57,10 +55,8 @@ export const isLayoutView = (v: View): v is LayoutView => (LAYOUT_VIEWS as reado
 export const VIEW_LABEL: Record<View, string> = {
   skilltree: 'Skill Tree',
   plan: 'Plan',
-  backlog: 'Backlog',
   design: 'Design',
   timeline: 'Zeitplan',
-  releases: 'Releases',
   bilder: 'Bilder',
   archive: 'Archiv',
   trash: 'Papierkorb',
@@ -71,10 +67,10 @@ export const VIEW_LABEL: Record<View, string> = {
  * „Bilder“ gibt es im Prototyp nicht – auf Wunsch dazugekommen: die Galerie ist ein Bestand wie das Archiv, kein Teil der Liste.
  * Der „Skill Tree“ steht als erster: die Arbeit der aktiven Milestones zum Freischalten. Er hat
  * das Board (vier Spalten) abgelöst (Wunsch des Nutzers).
- * „Releases“ steht vor dem Plan – im Plan steht, was einem Release angehört –, das Designbuch
- * („Design“, früher „Doku“) hinter dem Zeitplan (Wunsch des Nutzers).
+ * Releases, Plan und Backlog sind seit dem 20.12.2026 ein Reiter, der Plan; das Designbuch
+ * („Design“, früher „Doku“) steht hinter dem Zeitplan (Wunsch des Nutzers).
  */
-export const TABS: View[] = ['skilltree', 'releases', 'plan', 'backlog', 'timeline', 'design', 'bilder', 'archive'];
+export const TABS: View[] = ['skilltree', 'plan', 'timeline', 'design', 'bilder', 'archive'];
 
 export type Dialog = 'none' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
 
@@ -817,9 +813,9 @@ export const useStore = create<State>((set, get) => ({
   archiveDone: async () => {
     const state = get();
     const { ws, view } = state;
-    if (!ws || (view !== 'plan' && view !== 'backlog')) return;
+    if (!ws || view !== 'plan') return;
 
-    const found = doneCandidates(ws, { view, projectIds: scopeProjectIds(state) });
+    const found = doneCandidates(ws, { projectIds: scopeProjectIds(state) });
     const steps: Step[] = [
       ...found.milestones.map((m) => ({ op: 'archive' as const, kind: 'milestone' as const, id: m.id })),
       ...found.tasks.map((t) => ({ op: 'archive' as const, kind: 'task' as const, id: t.id })),
@@ -929,7 +925,7 @@ export const useStore = create<State>((set, get) => ({
       const p = await api.create<{ id: string }>('project', { name });
       await get().load();
       get().setScope(p.id);
-      set({ view: 'backlog', toast: `Projekt „${name}“ angelegt` });
+      set({ view: 'plan', toast: `Projekt „${name}“ angelegt` });
     } catch (e) {
       set({ toast: e instanceof Error ? e.message : 'Anlegen fehlgeschlagen' });
     }
@@ -1048,7 +1044,7 @@ export const useStore = create<State>((set, get) => ({
       set({
         toast: 'Release angelegt – die Version fehlt noch',
         toastUndo: false,
-        toastLink: { toast: 'Release angelegt – die Version fehlt noch', label: 'Zu den Releases', run: () => get().setView('releases') },
+        toastLink: { toast: 'Release angelegt – die Version fehlt noch', label: 'Zum Release', run: () => { get().setView('plan'); get().select(release.id); } },
       });
     } catch (e) {
       await get().load();
@@ -1137,6 +1133,7 @@ export const useStore = create<State>((set, get) => ({
             groupId: current.groupId,
             projectId: current.projectId,
             doc: current.doc,
+            releaseId: current.releaseId,
             order: current.order,
           },
         },
@@ -1784,11 +1781,9 @@ export const scopeProjectIds = (s: State): string[] =>
 export function homeView(ws: Workspace, id: string, hint: View | null): View {
   const m = ws.milestone(id);
   const t = m ? null : ws.task(id);
-  const ms = m ?? (t ? ws.milestone(ws.root(t).milestoneId) : null);
-  if (hint === 'timeline' && m) return 'timeline';
-  if (ms?.planned) return 'plan';
+  if (hint === 'timeline' && m?.planned) return 'timeline';
   if (t && ws.isDoc(t)) return 'design';
-  return 'backlog';
+  return 'plan';
 }
 
 /** Der Klappzustand, der gerade gilt: gefiltert ein eigener, sonst der gemerkte. */
@@ -1796,12 +1791,12 @@ export const collapsedOf = (s: Pick<State, 'filter' | 'collapsed' | 'filterColla
   isFiltering(s.filter) ? s.filterCollapsed : s.collapsed;
 
 /**
- * Was die Stapelliste (Plan, Backlog) zugeklappt zeigt: dazu die gefalteten
+ * Was die Stapelliste (Plan) zugeklappt zeigt: dazu die gefalteten
  * erledigten Stapel und die vorbereiteten Milestones (S6, M7). Gefiltert ist alles
  * offen wie heute; Karten und Doku behalten ihren eigenen Zustand.
  */
 export const shownCollapsed = (s: State): Record<string, boolean> =>
-  isFiltering(s.filter) || !s.ws || (s.view !== 'plan' && s.view !== 'backlog')
+  isFiltering(s.filter) || !s.ws || s.view !== 'plan'
     ? collapsedOf(s)
     : withFolds(s.ws, s.collapsed);
 

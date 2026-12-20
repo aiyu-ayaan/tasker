@@ -1283,3 +1283,215 @@
 .list.stl :is(.band, .ghead) {
   scroll-margin-top: var(--colh);
 }
+
+/* ------------------------------------------------------------ Release (Plan, seit 20.12.2026) */
+
+/* Ein Release umschließt die Fächer seiner Milestones und Aufgaben; die Linie links hält sie zusammen. */
+.list.stl .rel {
+  position: relative;
+  margin: 0 0 18px;
+}
+
+.list.stl .rel-body {
+  position: relative;
+  padding-left: 18px;
+}
+
+.list.stl .rel-body::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 0;
+  bottom: 16px;
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--pts) 40%, var(--line));
+}
+
+.list.stl .rhead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  margin-bottom: 10px;
+  padding: 8px 14px 8px 0;
+  border: 1px solid color-mix(in srgb, var(--pts) 35%, var(--line));
+  border-radius: 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pts) 14%, var(--surface)), var(--surface) 70%);
+  cursor: pointer;
+  user-select: none;
+}
+
+.list.stl .rel.closed .rhead {
+  margin-bottom: 0;
+}
+
+.list.stl .rhead:hover {
+  filter: brightness(1.06);
+}
+
+.list.stl .rhead.gone {
+  opacity: 0.65;
+}
+
+.list.stl .rhead.sel::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1.5px solid var(--accent);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.list.stl .rel.dz-on > .rhead {
+  outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: -2px;
+}
+
+.list.stl .rhead.dragging {
+  opacity: 0.35;
+}
+
+.list.stl .rhead:is(.dz-before, .dz-after)::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.list.stl .rhead.dz-before::before {
+  top: -7px;
+}
+
+.list.stl .rhead.dz-after::before {
+  bottom: -7px;
+}
+
+/* Das Zeichen steht wie die Raute des Milestones in der Spalte der Markierungen. */
+.list.stl .r-star {
+  flex: none;
+  width: 28px;
+  margin-left: 14px;
+  margin-right: -6px;
+  text-align: center;
+  color: var(--pts);
+  font-size: 15px;
+}
+
+.list.stl .r-ver {
+  font: 700 18px/1.2 var(--display);
+  white-space: nowrap;
+}
+
+.list.stl .r-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 15px/1.2 var(--body);
+  color: var(--muted);
+}
+
+.list.stl .r-status {
+  flex: none;
+  font: 600 10.5px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--muted);
+}
+
+.list.stl .r-status.s-progress {
+  background: color-mix(in srgb, var(--info) 20%, transparent);
+  color: var(--info);
+}
+
+.list.stl .r-status.s-ready {
+  background: color-mix(in srgb, var(--ok) 20%, transparent);
+  color: var(--ok);
+}
+
+.list.stl .r-status.s-released {
+  background: var(--ok);
+  color: var(--surface);
+}
+
+.list.stl .r-stages {
+  font: 500 11.5px/1 var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.list.stl .rhead .eta {
+  white-space: nowrap;
+}
+
+.list.stl .rhead .spacer {
+  flex: 1;
+}
+
+.list.stl .rhead:hover .row-add {
+  opacity: 1;
+}
+
+.list.stl .r-bar {
+  flex: none;
+  width: 110px;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow: hidden;
+}
+
+.list.stl .r-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+
+.list.stl .r-num {
+  flex: none;
+  min-width: 56px;
+  text-align: right;
+  font: 500 13px/1 var(--mono);
+  color: var(--muted);
+}
+
+.list.stl .r-num b {
+  font: 700 20px/1 var(--display);
+  color: var(--ink);
+  margin-right: 2px;
+}
+
+/* Das Fach „Aufgaben“ unter einem Release. */
+.list.stl .ghead.rt .tray {
+  color: var(--pts);
+  font-size: 13px;
+}
+
+/* Gestempelt statt hineingezogen: geht mit raus, zählt aber nicht. */
+.list.stl .bonusb {
+  font: 600 10.5px/1 var(--mono);
+  color: var(--pts);
+  border: 1px solid color-mix(in srgb, var(--pts) 45%, var(--line));
+  border-radius: 5px;
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+
+/* „Vorbereitete Milestones“ als Ablageziel: ein Milestone verlässt dort sein Release. */
+.list.stl .sec.dz-into {
+  color: var(--accent);
+}
+
+.list.stl .sec.dz-into i {
+  height: 2px;
+  background: var(--accent);
+}

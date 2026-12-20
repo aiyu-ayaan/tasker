@@ -102,7 +102,7 @@ describe('Verweis-Nummern', () => {
       // `cover_image_id`, `play_order` und die Changelog-Spalten kommen mit späteren Migrationen dazu
       // (`ready` kam und ging wieder).
       ({ ref: _ref, ready: _ready, cover_image_id: _cover, play_order: _play, up_next: _un, changelog: _cl, changelog_skip: _cs, changelog_order: _co,
-         released_in: _ri, release_pending: _rp, maturity: _mt, section_id: _si, ...rest }) => rest,
+         released_in: _ri, release_pending: _rp, release_id: _rid, maturity: _mt, section_id: _si, ...rest }) => rest,
     );
     assert.deepEqual(after, before);
 

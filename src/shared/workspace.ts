@@ -58,6 +58,10 @@ export class Workspace {
   private readonly archivedById = new Map<string, Task>();
   /** Archivierte Wurzelaufgaben je Gruppe – die erledigten Nebenquests des laufenden Releases. */
   private readonly archivedRootsOfGroup = new Map<string, Task[]>();
+  /** Ins Release gezogene aktive Wurzeln je Release, nach order sortiert. */
+  private readonly assignedOfRelease = new Map<string, Task[]>();
+  /** Gestempelte aktive lose Wurzeln je Release (Bonus), nach order sortiert. */
+  private readonly stampedOfRelease = new Map<string, Task[]>();
 
   constructor(data: Data) {
     this.projects = data.projects;
@@ -97,6 +101,11 @@ export class Workspace {
         if (!isArchived(t)) push(this.rootsOfMilestone, t.milestoneId, t);
       }
       for (const d of t.deps) push(this.blocksOf, d, t);
+      // Lose Wurzeln, die mit einem Release rausgehen: hineingezogen oder gestempelt.
+      if (!t.parentId && !t.milestoneId && !t.doc && !isArchived(t)) {
+        if (t.releaseId) push(this.assignedOfRelease, t.releaseId, t);
+        else if (t.releasedIn) push(this.stampedOfRelease, t.releasedIn, t);
+      }
     }
 
     // Archiviertes an aktivem Ort steht nur unter seinem Ort, nicht in `tasks`.
@@ -108,6 +117,8 @@ export class Workspace {
       else if (t.groupId) push(this.archivedRootsOfGroup, t.groupId, t);
     }
     for (const list of this.archivedRootsOfGroup.values()) list.sort(byOrder);
+    for (const list of this.assignedOfRelease.values()) list.sort(byOrder);
+    for (const list of this.stampedOfRelease.values()) list.sort(byOrder);
 
     for (const list of this.kidsOf.values()) list.sort(byOrder);
     for (const list of this.allKidsOf.values()) list.sort(byOrder);
@@ -134,6 +145,15 @@ export class Workspace {
 
   /** Die aktiven Milestones eines Releases, in der Reihenfolge der Planung – auch die mitgezählten. */
   releaseMilestones = (id: string): Milestone[] => this.milestonesOfRelease.get(id) ?? [];
+
+  /** Die ins Release gezogenen aktiven Aufgaben (lose Wurzeln) – sie zählen wie ein Milestone. */
+  releaseTasks = (id: string): Task[] => this.assignedOfRelease.get(id) ?? [];
+
+  /**
+   * Lose Wurzeln, die mit dem Release rausgehen, ohne hineingezogen zu sein: vom
+   * Server gestempelt (Bonus, zählt nicht für „bereit“).
+   */
+  releaseStamped = (id: string): Task[] => this.stampedOfRelease.get(id) ?? [];
 
   /** Aktive Unteraufgaben in Reihenfolge. */
   kids = (id: string): Task[] => this.kidsOf.get(id) ?? [];
