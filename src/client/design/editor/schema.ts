@@ -1,10 +1,11 @@
 import { Schema, type DOMOutputSpec } from 'prosemirror-model';
+import { tableNodes } from 'prosemirror-tables';
 
 /**
  * Der Text eines Abschnitts als Dokument für ProseMirror. Gespeichert bleibt
  * Markdown (D4) – `markdown.ts` liest und schreibt es. Was im Designbuch
  * besonders aussieht, ist ein eigener Knoten: Frage, Entscheidung, Verweis,
- * eingebettete Zeichnung oder Katalog, markierte Stelle mit Aufgabe.
+ * eingebettete Zeichnung oder Katalog, markierte Stelle mit Aufgabe, Tabelle.
  */
 export const schema = new Schema({
   nodes: {
@@ -46,15 +47,23 @@ export const schema = new Schema({
       parseDOM: [{ tag: 'pre', preserveWhitespace: 'full' }],
       toDOM: (): DOMOutputSpec => ['pre', ['code', 0]],
     },
-    /** Was der Editor nicht als eigenen Block kennt (Tabellen): bleibt Zeichen für Zeichen stehen. */
-    raw_block: {
-      content: 'text*',
-      group: 'block',
-      code: true,
-      marks: '',
-      parseDOM: [{ tag: 'pre.raw', preserveWhitespace: 'full' }],
-      toDOM: (): DOMOutputSpec => ['pre', { class: 'raw', title: 'Markdown, wie es gespeichert ist' }, 0],
-    },
+    /**
+     * Tabelle (`| a | b |`): Zeilen aus Zellen, die erste Zeile ist der Kopf.
+     * Eine Zelle ist eine Textzeile – mehr kann eine Markdown-Tabelle nicht.
+     */
+    ...tableNodes({
+      tableGroup: 'block',
+      cellContent: 'inline*',
+      cellAttributes: {
+        align: {
+          default: null,
+          getFromDOM: (dom) => dom.style.textAlign || null,
+          setDOMAttr: (value, attrs) => {
+            if (value) attrs['style'] = `${(attrs['style'] as string | undefined) ?? ''}text-align: ${String(value)};`;
+          },
+        },
+      },
+    }),
     bullet_list: {
       content: 'list_item+',
       group: 'block',

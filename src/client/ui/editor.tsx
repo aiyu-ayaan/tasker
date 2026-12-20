@@ -1,5 +1,6 @@
 import { breakInItem, enterInList, moveLines, tabInList, type TextEdit } from '@shared/listEdit.js';
 import { QUESTION_RE } from '@shared/questions.js';
+import { insertTable } from '@shared/table.js';
 import type { Workspace } from '@shared/workspace.js';
 import { replaceText, useCaretMenu } from './caretMenu.js';
 import { useRefPicker } from './refs.js';
@@ -17,8 +18,8 @@ import { useRefPicker } from './refs.js';
  */
 
 /**
- * Ein Befehl im `/`-Menü. Bisher beginnen alle einen Zeilenanfang; weitere
- * Befehle kommen einfach in die Liste darunter.
+ * Ein Befehl im `/`-Menü. Die meisten beginnen einen Zeilenanfang (`line`),
+ * die Tabelle ist ein Block für sich (`insertTable`).
  */
 export type SlashCommand = {
   id: string;
@@ -29,6 +30,8 @@ export type SlashCommand = {
   keywords: string[];
   /** Was am Zeilenanfang eingefügt wird. */
   line: string;
+  /** Statt `line`: eine Tabelle als eigener Block. */
+  table?: true;
 };
 
 export const SLASH_COMMANDS: SlashCommand[] = [
@@ -52,6 +55,14 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     hint: '-',
     keywords: ['liste', 'aufzählung', 'punkte', 'bullet'],
     line: '- ',
+  },
+  {
+    id: 'table',
+    label: 'Tabelle',
+    hint: '| |',
+    keywords: ['tabelle', 'table', 'spalten', 'zeilen'],
+    line: '',
+    table: true,
   },
 ];
 
@@ -81,6 +92,11 @@ const BARE_ITEM = /^( *)(?:[-*+]|\d{1,9}[.)]) +(?:\[[ xX]\] +|\? +)?$/;
  * Listenpunkt), beginnt der Befehl diese Zeile; sonst eine neue darunter.
  */
 function applySlash(el: HTMLTextAreaElement, start: number, end: number, cmd: SlashCommand): void {
+  if (cmd.table) {
+    const e = insertTable(el.value, start, end);
+    replaceText(el, e.from, e.to, e.text, e.selStart, e.selEnd);
+    return;
+  }
   const lineStart = el.value.lastIndexOf('\n', start - 1) + 1;
   const before = el.value.slice(lineStart, start);
   let indent = /^ */.exec(before)?.[0] ?? '';

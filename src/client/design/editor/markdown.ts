@@ -1,6 +1,7 @@
 import MarkdownIt, { type StateBlock, type StateCore, type StateInline, type Token } from 'markdown-it';
 import type { Mark, Node as PMNode } from 'prosemirror-model';
 import { MarkdownParser, MarkdownSerializer, MarkdownSerializerState } from 'prosemirror-markdown';
+import { type Align, tableMarkdown } from '@shared/table.js';
 import { schema } from './schema.js';
 
 /**
@@ -13,10 +14,10 @@ import { schema } from './schema.js';
  * - markierte Stelle mit Aufgabe: `==Text==($181)`
  * - Einbettung:   `![[zeichnung:Name]]`, `![[katalog:Name]]` – eine Zeile für sich
  * - Checkliste:   `- [ ] Punkt` / `- [x] Punkt`
+ * - Tabelle:      `| a | b |`, darunter `| --- | --- |` (`table.ts`)
  *
  * Wie in Tasker sonst (`marked` mit `breaks`) ist ein einfacher Zeilenumbruch
- * ein Umbruch. Was der Editor nicht als Block kennt (Tabellen), bleibt als
- * roher Block Zeichen für Zeichen stehen.
+ * ein Umbruch.
  */
 
 const md = new MarkdownIt('default', { html: false, linkify: false, typographer: false, breaks: true });
@@ -121,19 +122,6 @@ md.block.ruler.at('list', (s, start, end, silent) => {
   return listRule(s, start, stop, silent);
 }, { alt: ['paragraph', 'reference', 'blockquote'] });
 
-// Tabellen kennt der Editor nicht als Block: sie bleiben als roher Text stehen.
-const tableRule = ruleOf('table');
-md.block.ruler.at('table', (s, start, end, silent) => {
-  const before = s.tokens.length;
-  if (!tableRule(s, start, end, silent)) return false;
-  if (silent) return true;
-  s.tokens.length = before;
-  const t = s.push('raw_block', 'pre', 0);
-  t.content = s.getLines(start, s.line, s.blkIndent, false).replace(/\n$/, '');
-  t.map = [start, s.line];
-  return true;
-}, { alt: ['paragraph', 'reference'] });
-
 /* ----------------------------------------------------------- Inline-Regeln */
 
 /** `$142` – nicht hinter einem Wortzeichen oder `$`. */
@@ -198,6 +186,12 @@ const listTight = (tokens: Token[], i: number): boolean => {
   return false;
 };
 
+/** Die Ausrichtung einer Zelle – markdown-it schreibt sie als `style="text-align:…"`. */
+const cellAlign = (tok: Token): Align => {
+  const m = /text-align:\s*(left|center|right)/.exec(String(tok.attrGet('style') ?? ''));
+  return (m?.[1] as Align | undefined) ?? null;
+};
+
 const parser = new MarkdownParser(schema, md, {
   blockquote: { block: 'blockquote' },
   paragraph: { block: 'paragraph' },
@@ -210,7 +204,12 @@ const parser = new MarkdownParser(schema, md, {
   heading: { block: 'heading', getAttrs: (tok) => ({ level: Number(tok.tag.slice(1)) }) },
   code_block: { block: 'code_block', noCloseToken: true },
   fence: { block: 'code_block', getAttrs: (tok) => ({ params: tok.info || '' }), noCloseToken: true },
-  raw_block: { block: 'raw_block', noCloseToken: true },
+  table: { block: 'table' },
+  thead: { ignore: true },
+  tbody: { ignore: true },
+  tr: { block: 'table_row' },
+  th: { block: 'table_header', getAttrs: (tok) => ({ align: cellAlign(tok) }) },
+  td: { block: 'table_cell', getAttrs: (tok) => ({ align: cellAlign(tok) }) },
   hr: { node: 'horizontal_rule' },
   question: { block: 'question', getAttrs: (tok) => ({ answer: tok.meta?.answer ?? null }) },
   decision: { block: 'decision', getAttrs: (tok) => ({ date: tok.meta?.date ?? '' }) },
@@ -310,8 +309,20 @@ const serializer = new MarkdownSerializer(
       state.write(fence);
       state.closeBlock(node);
     },
-    raw_block(state, node) {
-      state.text(node.textContent, false);
+    table(state, node) {
+      const rows: string[][] = [];
+      const align: Align[] = [];
+      node.forEach((row, _, r) => {
+        const cells: string[] = [];
+        row.forEach((cell) => {
+          if (r === 0) align.push(cell.attrs['align'] as Align);
+          cells.push(inlineText(state, cell));
+          // Verbundene Zellen kennt Markdown nicht: der Rest der Spanne bleibt leer.
+          for (let i = 1; i < (cell.attrs['colspan'] as number); i++) cells.push('');
+        });
+        rows.push(cells);
+      });
+      state.write(tableMarkdown(rows, align));
       state.closeBlock(node);
     },
     heading(state, node) {

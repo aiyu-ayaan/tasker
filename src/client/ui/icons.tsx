@@ -437,6 +437,41 @@ export const TOOL_ICON = {
       <path d="M1.8 6h12.4M1.8 9.6h12.4M6.2 6v7.5" />
     </>,
   ),
+  /** Tabelle: Kopfzeile, zwei Spalten. */
+  table: tool(
+    <>
+      <rect x="1.8" y="2.5" width="12.4" height="11" rx="2" />
+      <path d="M1.8 6.2h12.4M1.8 9.8h12.4M8 2.5v11" />
+    </>,
+  ),
+  /** Zeile darunter einfügen. */
+  rowAdd: tool(
+    <>
+      <rect x="1.8" y="2" width="12.4" height="6" rx="1.5" />
+      <path d="M8 10.2v4.6M5.7 12.5h4.6" />
+    </>,
+  ),
+  /** Spalte rechts einfügen. */
+  colAdd: tool(
+    <>
+      <rect x="2" y="1.8" width="6" height="12.4" rx="1.5" />
+      <path d="M10.2 8h4.6M12.5 5.7v4.6" />
+    </>,
+  ),
+  /** Zeile löschen. */
+  rowDel: tool(
+    <>
+      <rect x="1.8" y="2" width="12.4" height="6" rx="1.5" />
+      <path d="M5.7 12.5h4.6" />
+    </>,
+  ),
+  /** Spalte löschen. */
+  colDel: tool(
+    <>
+      <rect x="2" y="1.8" width="6" height="12.4" rx="1.5" />
+      <path d="M10.2 8h4.6" />
+    </>,
+  ),
   /** Verweis auf einen Abschnitt im Designbuch. */
   section: tool(<path d="M10.6 3.6C10.1 2.6 9.2 2 8 2 6.5 2 5.4 2.9 5.4 4.1c0 2.6 5.4 2.2 5.4 5 0 .9-.6 1.6-1.5 2M5.4 4.9c-.9.4-1.5 1.1-1.5 2 0 2.8 5.4 2.4 5.4 5 0 1.2-1.1 2.1-2.6 2.1-1.2 0-2.1-.6-2.6-1.6" />),
 };

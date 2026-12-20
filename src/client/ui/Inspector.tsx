@@ -953,6 +953,7 @@ function Content({
             {button('Checkliste', TOOL_ICON.todo, write((el) => insertCommand(el, 'todo')))}
             {button('Offene Frage – macht die Aufgabe „Unklar“', TOOL_ICON.question, write((el) => insertCommand(el, 'question')))}
             {button('Liste', TOOL_ICON.list, write((el) => insertCommand(el, 'list')))}
+            {button('Tabelle', TOOL_ICON.table, write((el) => insertCommand(el, 'table')))}
             {dictation.supported && <LangChip />}
             {dictation.supported && (
               <button

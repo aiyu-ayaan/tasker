@@ -7,6 +7,7 @@ import { keymap } from 'prosemirror-keymap';
 import type { Node as PMNode, NodeType, ResolvedPos } from 'prosemirror-model';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type Transaction } from 'prosemirror-state';
+import { addRowAfter, goToNextCell, isInTable, selectedRect, tableEditing } from 'prosemirror-tables';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { ligatureAt } from '@shared/ligatures.js';
 import { termHits } from '@shared/glossary.js';
@@ -111,7 +112,11 @@ export function insertBlock(node: PMNode, select: 'inside' | 'after' = 'after'):
     if (end >= tr.doc.content.size || tr.doc.resolve(end).nodeAfter?.type !== N.paragraph) {
       tr.insert(end, N.paragraph.create());
     }
-    if (select === 'inside' && node.isTextblock === false && node.firstChild?.isTextblock) {
+    if (select === 'inside' && node.type === N.table) {
+      // In die erste Zelle, ihr Text markiert – Tippen ersetzt ihn.
+      const first = node.firstChild?.firstChild;
+      tr.setSelection(TextSelection.create(tr.doc, at + 3, at + 3 + (first?.content.size ?? 0)));
+    } else if (select === 'inside' && node.isTextblock === false && node.firstChild?.isTextblock) {
       tr.setSelection(TextSelection.create(tr.doc, at + 2));
     } else if (select === 'inside' && node.isTextblock) {
       tr.setSelection(TextSelection.create(tr.doc, at + 1));
@@ -122,6 +127,40 @@ export function insertBlock(node: PMNode, select: 'inside' | 'after' = 'after'):
     return true;
   };
 }
+
+/** Eine neue Tabelle: Kopf mit zwei Spalten, eine leere Zeile – wie in Beschreibungen. */
+export const newTable = (): PMNode =>
+  N.table.create(null, [
+    N.table_row.create(null, [N.table_header.create(null, schema.text('Spalte 1')), N.table_header.create(null, schema.text('Spalte 2'))]),
+    N.table_row.create(null, [N.table_cell.create(), N.table_cell.create()]),
+  ]);
+
+/**
+ * In der Zeile darunter weiter – in derselben Spalte oder (`first`) vorn. In
+ * der letzten Zeile kommt eine neue dazu.
+ */
+function rowBelow(first: boolean): Command {
+  return (state, dispatch) => {
+    if (!isInTable(state)) return false;
+    if (!dispatch) return true;
+    let tr = state.tr;
+    let rect = selectedRect(state);
+    if (rect.bottom >= rect.map.height) {
+      addRowAfter(state, (t) => (tr = t));
+      rect = selectedRect(state.apply(tr));
+    }
+    const cell = rect.tableStart + rect.map.map[rect.bottom * rect.map.width + (first ? 0 : rect.left)]!;
+    dispatch(tr.setSelection(TextSelection.create(tr.doc, cell + 1)).scrollIntoView());
+    return true;
+  };
+}
+
+/** Tab: nächste Zelle, hinter der letzten eine neue Zeile. */
+const tabInTable: Command = (state, dispatch) =>
+  isInTable(state) && (goToNextCell(1)(state, dispatch) || rowBelow(true)(state, dispatch));
+
+/** In einer Zelle steht nur eine Zeile – Enter geht in die Zelle darunter. */
+const enterInTable = rowBelow(false);
 
 export const newDecision = (): PMNode =>
   N.decision.create({ date: todayStamp() }, [N.decision_title.create(), N.decision_why.create()]);
@@ -272,14 +311,19 @@ export function designKeymap(env: EditorEnv): Plugin[] {
         env.onLink();
         return true;
       },
-      Enter: chainCommands(enterQuestion, enterDecision, enterList),
+      Enter: chainCommands(enterInTable, enterQuestion, enterDecision, enterList),
       'Shift-Enter': (state, dispatch) => {
+        if (isInTable(state)) return enterInTable(state, dispatch);
         if (state.selection.$from.parent.type.spec.code) return false;
         dispatch?.(state.tr.replaceSelectionWith(N.hard_break.create()).scrollIntoView());
         return true;
       },
-      Tab: (state, dispatch) => sinkListItem(N.list_item)(state, dispatch) || inType(state.selection.$from, N.list_item) >= 0,
-      'Shift-Tab': (state, dispatch) => liftListItem(N.list_item)(state, dispatch) || inType(state.selection.$from, N.list_item) >= 0,
+      Tab: (state, dispatch) =>
+        tabInTable(state, dispatch) || sinkListItem(N.list_item)(state, dispatch) || inType(state.selection.$from, N.list_item) >= 0,
+      'Shift-Tab': (state, dispatch) =>
+        (isInTable(state) && (goToNextCell(-1)(state, dispatch) || true)) ||
+        liftListItem(N.list_item)(state, dispatch) ||
+        inType(state.selection.$from, N.list_item) >= 0,
       Backspace: chainCommands(backspaceQuestion, backspaceAfterBlock),
       'Alt-ArrowUp': moveBlock(-1),
       'Alt-ArrowDown': moveBlock(1),
@@ -500,6 +544,8 @@ export const clickBelow = new Plugin({
 
 export function designPlugins(env: EditorEnv): Plugin[] {
   return [
+    // Zuerst, damit Pfeiltasten und Mehrfachauswahl in Tabellen bei ihr landen.
+    tableEditing(),
     designInputRules(env),
     ...designKeymap(env),
     history(),

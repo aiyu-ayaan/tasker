@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { toggleMark } from 'prosemirror-commands';
-import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { EditorState, TextSelection, type Command, type Transaction } from 'prosemirror-state';
+import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { guideQuestion } from '@shared/design.js';
 import type { SectionInfo } from '@shared/designStats.js';
@@ -20,6 +21,7 @@ import {
   designPlugins,
   insertBlock,
   newDecision,
+  newTable,
   refreshDecorations,
   toggleList,
   toggleQuestion,
@@ -44,6 +46,7 @@ const SLASH: Slash[] = [
   { id: 'todo', label: 'TodoListe', hint: '[ ]', keywords: ['todo', 'checkliste', 'checkbox', 'aufgaben'] },
   { id: 'question', label: 'Offene Frage', hint: '?', keywords: ['frage', 'unklar', 'offen', 'question'] },
   { id: 'list', label: 'Liste', hint: '-', keywords: ['liste', 'aufzählung', 'punkte', 'list'] },
+  { id: 'table', label: 'Tabelle', hint: '', keywords: ['tabelle', 'table', 'spalten', 'zeilen'] },
   { id: 'decision', label: 'Entscheidung', hint: '', keywords: ['entscheidung', 'beschluss', 'decision'] },
   { id: 'catalog', label: 'Katalog', hint: '', keywords: ['katalog', 'tabelle', 'gegner', 'liste'] },
   { id: 'draw', label: 'Zeichnung', hint: '', keywords: ['zeichnung', 'skizze', 'excalidraw', 'draw'] },
@@ -97,6 +100,8 @@ export function SectionEditor({
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [href, setHref] = useState('');
   const [focused, setFocused] = useState(false);
+  // Steht die Schreibmarke in einer Tabelle, zeigt die Leiste Zeilen und Spalten.
+  const [inTable, setInTable] = useState(false);
 
   // Was die Erweiterungen nachschlagen, immer zum neuesten Stand.
   const latest = useRef({ book, ws, stubs, task, section });
@@ -247,6 +252,7 @@ export function SectionEditor({
     else if (id === 'todo') toggleList(N.bullet_list, false)(state, dispatch);
     else if (id === 'question') toggleQuestion(state, dispatch);
     else if (id === 'decision') insertBlock(newDecision(), 'inside')(state, dispatch);
+    else if (id === 'table') insertBlock(newTable(), 'inside')(state, dispatch);
     else if (id === 'ref' || id === 'section') v.dispatch(state.tr.insertText(id === 'ref' ? '$' : '§'));
     v.focus();
   };
@@ -337,6 +343,7 @@ export function SectionEditor({
         }
         readMenu(next);
         readBubble(v);
+        setInTable(isInTable(next));
       },
       handleKeyDown(_v, e) {
         const m = menuRef.current;
@@ -464,6 +471,12 @@ export function SectionEditor({
     e.preventDefault();
     runCommand(id);
   };
+  /** Zeilen und Spalten der Tabelle unter der Schreibmarke. */
+  const table = (cmd: Command) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    const v = view.current;
+    if (v) cmd(v.state, v.dispatch);
+  };
   const mark = (m: (typeof M)[keyof typeof M]) => (e: React.MouseEvent) => {
     e.preventDefault();
     const v = view.current;
@@ -514,6 +527,9 @@ export function SectionEditor({
           <button type="button" title="Entscheidung" onMouseDown={run('decision')}>
             {TOOL_ICON.decision}
           </button>
+          <button type="button" title="Tabelle" onMouseDown={run('table')}>
+            {TOOL_ICON.table}
+          </button>
           <button type="button" title="Katalog" onMouseDown={run('catalog')}>
             {TOOL_ICON.catalog}
           </button>
@@ -529,6 +545,23 @@ export function SectionEditor({
           <button type="button" title="Verweis auf Abschnitt (§)" onMouseDown={run('section')}>
             {TOOL_ICON.section}
           </button>
+          {inTable && (
+            <>
+              <span className="sep" />
+              <button type="button" title="Zeile darunter" onMouseDown={table(addRowAfter)}>
+                {TOOL_ICON.rowAdd}
+              </button>
+              <button type="button" title="Spalte rechts" onMouseDown={table(addColumnAfter)}>
+                {TOOL_ICON.colAdd}
+              </button>
+              <button type="button" title="Zeile löschen" onMouseDown={table(deleteRow)}>
+                {TOOL_ICON.rowDel}
+              </button>
+              <button type="button" title="Spalte löschen" onMouseDown={table(deleteColumn)}>
+                {TOOL_ICON.colDel}
+              </button>
+            </>
+          )}
         </div>
       )}
       <div ref={host} className="body" />
