@@ -412,14 +412,6 @@ function Bar({
       >
         Archivierte
       </button>
-      <span className="bar-hint">
-        <span>
-          <kbd>Leertaste</kbd> nächster Status (⇧ zurück)
-        </span>
-        <span>
-          <kbd>Doppelklick</kbd> Inspektor
-        </span>
-      </span>
     </div>
   );
 }
