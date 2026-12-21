@@ -236,6 +236,7 @@ describe('Routen', () => {
       imageMaxKb: 500,
       imageMaxEdge: 2560,
       designImageFolder: 'GDD',
+      coverImageFolder: 'Cardimages',
     };
     assert.deepEqual((await send('GET', '/settings')).body, vorgabe);
     const set = await send('PATCH', '/settings', { velocity: 12, theme: 'dark' });
@@ -253,6 +254,8 @@ describe('Routen', () => {
     const ordner = await send('PATCH', '/settings', { designImageFolder: '  Designbuch ' });
     assert.equal((ordner.body as { designImageFolder: string }).designImageFolder, 'Designbuch');
     assert.equal((await send('PATCH', '/settings', { designImageFolder: '   ' })).status, 400);
+    const titel = await send('PATCH', '/settings', { coverImageFolder: 'Karten' });
+    assert.equal((titel.body as { coverImageFolder: string }).coverImageFolder, 'Karten');
   });
 
   it('schreibt nach jeder Änderung das Burnup-Protokoll fort', async () => {

@@ -286,6 +286,8 @@ export type Settings = {
   imageMaxEdge: number;
   /** Ordner der Galerie (oben im Projekt), in dem Bilder aus dem Designbuch landen. */
   designImageFolder: string;
+  /** Ordner der Galerie (oben im Projekt), in dem hochgeladene Titelbilder landen. */
+  coverImageFolder: string;
 };
 
 /** Erledigt ist kein eigenes Feld – es ist genau dieser Status. */

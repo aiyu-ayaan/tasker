@@ -309,6 +309,21 @@ export function ProfileDialog({
         Bilder, die im Designbuch hochgeladen werden, landen in diesem Ordner oben im Projekt – fehlt
         er, wird er angelegt.
       </p>
+      <label className="field pf-folder">
+        <span>Ordner für Titelbilder</span>
+        <input
+          type="text"
+          maxLength={120}
+          defaultValue={settings.coverImageFolder}
+          key={`cover${settings.coverImageFolder}`}
+          onBlur={(e) => {
+            const name = e.target.value.trim();
+            if (!name) e.target.value = settings.coverImageFolder;
+            else if (name !== settings.coverImageFolder) void setImageLimits({ coverImageFolder: name });
+          }}
+        />
+      </label>
+      <p className="pf-hint">Hier landen Titelbilder, die auf eine Karte gezogen oder eingefügt werden.</p>
 
       <h3>Passwort</h3>
       <PasswordForm />
