@@ -57,6 +57,7 @@ function markdownDom(
     a.setAttribute('rel', 'noopener noreferrer');
   }
   if (resolve) linkRefs(root, resolve);
+  markKeys(root);
   markBlocks(root);
 
   // Im Text zählt eine Checkbox im Blockiert-Block nicht mit – hier also auch nicht.
@@ -146,6 +147,83 @@ function markQuestions(root: DocumentFragment, src: string): void {
     }
     n++;
   }
+}
+
+/** `[[Strg]]` – eine Taste; davor kein `!`, das ist eine eingebettete Zeichnung. */
+const KEY = /(^|[^!])\[\[([^\[\]\n]{1,24})\]\]/g;
+
+/** Maustasten, in `[[…]]` geschrieben, und welche Seite der Maus sie zeigen. */
+const MOUSE: Record<string, { side: 'left' | 'right' | 'middle'; title: string }> = {
+  lmb: { side: 'left', title: 'Linke Maustaste' },
+  linksklick: { side: 'left', title: 'Linke Maustaste' },
+  rmb: { side: 'right', title: 'Rechte Maustaste' },
+  rechtsklick: { side: 'right', title: 'Rechte Maustaste' },
+  mmb: { side: 'middle', title: 'Mittlere Maustaste' },
+  mittelklick: { side: 'middle', title: 'Mittlere Maustaste' },
+};
+
+/** Gefüllter Teil der Maus je Taste (viewBox 12 × 16). */
+const MOUSE_FILL = {
+  left: 'M6 1A5 5 0 0 0 1 6V7H6Z',
+  right: 'M6 1A5 5 0 0 1 11 6V7H6Z',
+  middle: 'M5 3.2h2v3.4H5Z',
+} as const;
+
+/**
+ * Tasten (`[[Strg]]+[[K]]`) werden zu Tastenkappen, Maustasten (`[[LMB]]`,
+ * `[[Rechtsklick]]` …) zu einer kleinen Maus mit der gedrückten Taste. In Code
+ * und Links bleibt der Text, wie er ist.
+ */
+function markKeys(root: DocumentFragment): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement?.closest('code, pre, a')) continue;
+    if ((n.textContent ?? '').includes('[[')) nodes.push(n as Text);
+  }
+  for (const node of nodes) {
+    const text = node.textContent ?? '';
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    for (const m of text.matchAll(KEY)) {
+      const label = (m[2] as string).trim();
+      if (!label) continue;
+      const start = (m.index ?? 0) + (m[1] as string).length;
+      frag.append(text.slice(last, start));
+      frag.append(keyCap(label));
+      last = (m.index ?? 0) + m[0].length;
+    }
+    if (last === 0) continue;
+    frag.append(text.slice(last));
+    node.replaceWith(frag);
+  }
+}
+
+function keyCap(label: string): HTMLElement {
+  const kbd = document.createElement('kbd');
+  kbd.className = 'md-key';
+  const mouse = MOUSE[label.toLowerCase()];
+  if (!mouse) {
+    kbd.textContent = label;
+    return kbd;
+  }
+  kbd.classList.add('md-mouse');
+  kbd.title = mouse.title;
+  kbd.setAttribute('aria-label', mouse.title);
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 12 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const body = document.createElementNS(ns, 'rect');
+  for (const [k, v] of Object.entries({ x: '1', y: '1', width: '10', height: '14', rx: '5' })) body.setAttribute(k, v);
+  const split = document.createElementNS(ns, 'path');
+  split.setAttribute('d', 'M1 7H11M6 1V7');
+  const fill = document.createElementNS(ns, 'path');
+  fill.setAttribute('class', 'on');
+  fill.setAttribute('d', MOUSE_FILL[mouse.side]);
+  svg.append(fill, body, split);
+  kbd.append(svg);
+  return kbd;
 }
 
 /** Steht am Anfang jedes Blockiert-Blocks, bis `markBlocks` ihn findet. */
