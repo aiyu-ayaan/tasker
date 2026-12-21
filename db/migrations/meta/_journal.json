@@ -225,6 +225,13 @@
       "when": 1797865784418,
       "tag": "0031_label_bilder",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797866471772,
+      "tag": "0032_blockiert_als_block",
+      "breakpoints": true
     }
   ]
 }

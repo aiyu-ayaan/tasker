@@ -2365,6 +2365,41 @@ button.prop:hover {
   color: var(--muted);
 }
 
+/* Blockiert-Block (`!> Grund`): wie ein Zitat, aber rot – dezenter Grund, roter Text. */
+.md blockquote.md-blocked {
+  padding: 6px 10px 6px 12px;
+  border-left: 3px solid var(--bad);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--bad) 9%, transparent);
+  color: var(--bad);
+}
+
+.md blockquote.md-blocked > :last-child {
+  margin-bottom: 0;
+}
+
+.md-block {
+  display: block;
+  margin: 0 0 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+  cursor: pointer;
+}
+
+.md-block:hover,
+.md-block:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+}
+
 /* Tabelle: schmal gerahmt, Kopf abgesetzt; zu breite scrollen seitlich.
    Dasselbe Aussehen wie im Designbuch (`.book .pm table`). */
 .md table {

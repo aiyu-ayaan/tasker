@@ -385,6 +385,13 @@ export const TOOL_ICON = {
       <circle cx="8" cy="11.4" r="0.55" fill="currentColor" />
     </>,
   ),
+  /** Blockiert: ein Kreis mit Querbalken, wie beim Status. */
+  blocked: tool(
+    <>
+      <circle cx="8" cy="8" r="6.4" />
+      <path d="M5 8h6" />
+    </>,
+  ),
   list: tool(
     <>
       <path d="M6 4h8M6 8h8M6 12h8" />

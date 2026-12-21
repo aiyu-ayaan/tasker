@@ -31,9 +31,6 @@ describe('Status der Eltern-Aufgabe gegenüber den Unteraufgaben', () => {
     assert.equal(parentStatusAfter('done', 'done', ['done', 'done']), null);
   });
 
-  it('„Blockiert“ bleibt stehen', () => {
-    assert.equal(parentStatusAfter('blocked', 'open', ['open']), null);
-  });
 
   it('ein offenes Kind ändert am bereiten Elternteil nichts – das zeigt die Anzeige', () => {
     assert.equal(parentStatusAfter('ready', 'open', ['open', 'ready']), null);
@@ -63,12 +60,12 @@ describe('Status, den ein Task von seinen Unteraufgaben erbt', () => {
   });
 
   it('auch tiefer verschachtelt', () => {
-    assert.equal(build({}, {}, { parentId: 'k0', status: 'blocked' }), 'blocked');
+    assert.equal(build({}, {}, { parentId: 'k0', desc: '!> wartet' }), 'blocked');
   });
 
   it('blockiert gewinnt vor unklar', () => {
-    assert.equal(build({}, { desc: '- ? Wie?' }, { status: 'blocked' }), 'blocked');
-    assert.equal(build({ desc: '- ? Wie?' }, { status: 'blocked' }), 'blocked');
+    assert.equal(build({}, { desc: '- ? Wie?' }, { desc: '!> wartet' }), 'blocked');
+    assert.equal(build({ desc: '- ? Wie?' }, { desc: '!> wartet' }), 'blocked');
   });
 
   it('gilt auch für einen Task in Arbeit', () => {
@@ -76,14 +73,14 @@ describe('Status, den ein Task von seinen Unteraufgaben erbt', () => {
     assert.equal(build({ status: 'progress', desc: '- ? Wie?' }), 'unclear');
   });
 
-  it('erledigte und blockierte Tasks behalten ihren eigenen Status', () => {
-    assert.equal(build({ status: 'done' }, { status: 'blocked' }), null);
+  it('erledigte Tasks behalten ihren eigenen Status, ein eigener Block gewinnt vor Fragen darunter', () => {
+    assert.equal(build({ status: 'done' }, { desc: '!> wartet' }), null);
     assert.equal(build({ status: 'done', desc: '- ? Wie?' }), null);
-    assert.equal(build({ status: 'blocked' }, { desc: '- ? Wie?' }), null);
+    assert.equal(build({ desc: '!> wartet' }, { desc: '- ? Wie?' }), 'blocked');
   });
 
   it('archivierte Unteraufgaben zählen nicht', () => {
-    assert.equal(build({}, { status: 'blocked', archivedAt: '2026-01-01T00:00:00Z' }), null);
+    assert.equal(build({}, { desc: '!> wartet', archivedAt: '2026-01-01T00:00:00Z' }), null);
   });
 
   it('ein Task, unter dem gearbeitet wird, zeigt seinen eigenen Status', () => {

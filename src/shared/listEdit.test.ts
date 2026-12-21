@@ -33,6 +33,11 @@ describe('Enter in Listen', () => {
     assert.equal(enter('- ? a\n- ? |'), '- ? a\n|');
   });
 
+  it('setzt einen Blockiert-Block fort, eine leere Zeile beendet ihn', () => {
+    assert.equal(enter('!> Wartet|'), '!> Wartet\n!> |');
+    assert.equal(enter('!> a\n!> |'), '!> a\n|');
+  });
+
   it('setzt Aufzählungen und nummerierte Listen fort', () => {
     assert.equal(enter('- Abc|'), '- Abc\n- |');
     assert.equal(enter('* Abc|'), '* Abc\n* |');

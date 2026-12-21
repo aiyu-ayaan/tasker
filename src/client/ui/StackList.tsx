@@ -18,7 +18,7 @@ import {
   type OutlineRow,
   type OutlineView,
 } from '@shared/outline.js';
-import { implicitStatus, implicitWhy, ownUnclear } from '@shared/parentStatus.js';
+import { implicitStatus, implicitWhy, ownImplicit } from '@shared/parentStatus.js';
 import { openQuestions } from '@shared/questions.js';
 import { allDone, doneCount, milestoneStats, statusSegments, total, type Segment } from '@shared/progress.js';
 import type { Schedule, ScheduledMilestone } from '@shared/schedule.js';
@@ -824,7 +824,7 @@ function StackRow({
   const implicit = implicitStatus(ws, task);
   const shownStatus = implicit ?? task.status;
   const why = implicitWhy(task, implicit);
-  const inherited = implicit && !(implicit === 'unclear' && ownUnclear(task));
+  const inherited = implicit && !ownImplicit(task, implicit);
   const cl = checklist(task.desc);
   const counted = ws.countedKids(task.id).length > 0;
 
@@ -979,7 +979,7 @@ function Lock({ ws, task }: { ws: Workspace; task: Task }) {
   const reasons = [
     own.length ? `Blockiert durch: ${own.map((b) => b.title).join(', ')}` : '',
     ...inherited.deps.map((x) => `Geerbt von „${x.via.title}“: ${x.blocker.title}`),
-    inherited.statusVia ? `„${inherited.statusVia.title}“ ist als Blockiert markiert` : '',
+    inherited.statusVia ? `„${inherited.statusVia.title}“ ist blockiert` : '',
   ].filter(Boolean);
   if (!reasons.length) return null;
   return (

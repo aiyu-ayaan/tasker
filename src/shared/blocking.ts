@@ -1,3 +1,4 @@
+import { ownBlocked } from './blockNotes.js';
 import { isArchived, type Milestone, type Task, isDone } from './model.js';
 import { milestoneDone } from './progress.js';
 import type { Workspace } from './workspace.js';
@@ -26,7 +27,7 @@ export function ownBlockers(ws: Workspace, t: Task): Blocker[] {
 export type InheritedBlock = {
   /** Blocker von Eltern-Tasks, mit dem Task, über den sie gelten. */
   deps: { blocker: Blocker; via: Task }[];
-  /** Erster Elternteil mit Status „blockiert“. */
+  /** Erster Elternteil mit einem Blockiert-Block (`!>`) in der Beschreibung. */
   statusVia: Task | null;
 };
 
@@ -46,7 +47,7 @@ export function inheritedBlock(ws: Workspace, t: Task): InheritedBlock {
       if (deps.some((x) => x.blocker.id === blocker.id)) continue;
       deps.push({ blocker, via: a });
     }
-    if (!statusVia && a.status === 'blocked') statusVia = a;
+    if (!statusVia && ownBlocked(a)) statusVia = a;
   }
 
   return { deps, statusVia };
@@ -57,7 +58,7 @@ export function blockers(ws: Workspace, t: Task): Blocker[] {
 }
 
 export function isBlocked(ws: Workspace, t: Task): boolean {
-  if (t.status === 'blocked') return true;
+  if (ownBlocked(t)) return true;
   if (blockers(ws, t).length > 0) return true;
   return inheritedBlock(ws, t).statusVia !== null;
 }

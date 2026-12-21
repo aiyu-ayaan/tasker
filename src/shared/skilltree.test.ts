@@ -119,7 +119,6 @@ describe('Skill Tree', () => {
       .project('p')
       .task('a', 'p')
       .task('b', 'p', { deps: ['a'] })
-      .task('hand', 'p', { status: 'blocked' })
       .task('stapel', 'p', { status: 'ready' })
       .task('k1', 'p', { parentId: 'stapel', status: 'done' })
       .task('k2', 'p', { parentId: 'stapel' })
@@ -133,7 +132,6 @@ describe('Skill Tree', () => {
     assert.deepEqual(skillStep(ws, ws.task('a')!, 1), { status: 'ready' });
     assert.deepEqual(skillStep(ws, ws.task('a')!, -1), 'same');
     assert.deepEqual(skillStep(ws, ws.task('b')!, 1), { refusal: 'Noch gesperrt – erst „a“ erledigen' });
-    assert.deepEqual(skillStep(ws, ws.task('hand')!, 1), { status: 'open' });
     assert.deepEqual(skillStep(ws, ws.task('stapel')!, 1), { refusal: 'Erst die Unteraufgaben – noch 1 offen' });
     assert.deepEqual(skillStep(ws, ws.task('stapel')!, -1), { status: 'open' });
     assert.deepEqual(skillStep(ws, ws.task('fertig')!, 1), { status: 'done' });

@@ -1,3 +1,4 @@
+import { blockNotes, ownBlocked } from './blockNotes.js';
 import { blockers, isBlocked } from './blocking.js';
 import { impliedEdges } from './graphLayout.js';
 import { isArchived, isDone, type Milestone, type Release, type Status, type Task } from './model.js';
@@ -217,8 +218,6 @@ export type SkillStep = { status: Task['status'] } | { refusal: string } | 'same
  * Regel wie im Inspektor.
  */
 export function skillStep(ws: Workspace, t: Task, dir: 1 | -1): SkillStep {
-  // Von Hand blockiert: der Schritt hebt das auf.
-  if (t.status === 'blocked') return { status: 'open' };
   if (dir > 0 && skillState(ws, t) === 'locked') return { refusal: lockedWhy(ws, t) };
   const at = CYCLE.indexOf(t.status);
   const next = CYCLE[Math.max(0, Math.min(CYCLE.length - 1, at + dir))] as Task['status'];
@@ -239,6 +238,9 @@ export function waitingWhy(ws: Workspace, t: Task): string {
 
 /** Warum eine Aufgabe gesperrt ist – mit dem ersten Vorgänger, der noch fehlt. */
 export function lockedWhy(ws: Workspace, t: Task): string {
+  // Ein eigener Blockiert-Block sagt selbst, warum.
+  const note = ownBlocked(t) ? blockNotes(t.desc).map((b) => b.text).find(Boolean) : undefined;
+  if (ownBlocked(t)) return note ? `Blockiert – ${note}` : 'Blockiert';
   const first = blockers(ws, t)[0] ?? milestoneOfTask(ws, t)?.deps.map((id) => ws.milestone(id)).find(
     (m): m is Milestone => !!m && !isArchived(m) && !milestoneDone(ws, m),
   );

@@ -740,7 +740,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         <dt>
           <kbd>Leertaste</kbd> / <kbd>Shift</kbd>+<kbd>Leertaste</kbd>
         </dt>
-        {/* Abweichung vom Prototyp, auf Wunsch: Unklar und Blockiert nur ausdrücklich. */}
+        {/* Abweichung vom Prototyp, auf Wunsch: Unklar und Blockiert hängen an der Beschreibung. */}
         <dd>Status weiter / zurück: Offen → In Progress → Erledigt</dd>
         <dt>
           <kbd>F2</kbd> / <kbd>E</kbd>
@@ -865,7 +865,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           <code>~progress</code>
         </dt>
         <dd>
-          Status (<code>~o</code> Offen, <code>~p</code> In Progress, <code>~b</code> Blockiert,{' '}
+          Status (<code>~o</code> Offen, <code>~p</code> In Progress,{' '}
           <code>~e</code> Erledigt)
         </dd>
         <dt>

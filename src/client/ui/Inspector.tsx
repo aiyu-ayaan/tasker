@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { DETACHED, openDetached } from '../detached.js';
+import { ownBlocked, removeBlockNote } from '@shared/blockNotes.js';
 import { dependsOn, inheritedBlock } from '@shared/blocking.js';
 import { checklist, checklistItems, convertibleItems, headingSections } from '@shared/checklist.js';
 import { effectiveTags, inheritedTagLabel } from '@shared/inherit.js';
-import { isArchived, isDone, type Milestone, type Status, type Task } from '@shared/model.js';
+import { isArchived, isDone, type Milestone, type SetStatus, type Status, type Task } from '@shared/model.js';
 import { numbered, sectionRows } from '@shared/design.js';
 import { placeLabel } from '@shared/outline.js';
-import { ownStatus } from '@shared/parentStatus.js';
-import { answerQuestion, questions, removeQuestion } from '@shared/questions.js';
+import { answerQuestion, hasOpenQuestion, questions, removeQuestion } from '@shared/questions.js';
 import {
   allDone,
   doneCount,
@@ -51,7 +51,7 @@ import {
   useUpload,
 } from './imageDrop.js';
 import { imagesIn } from './imageFile.js';
-import { markdownParts, checkboxClick, questionClick, subtaskClick } from './markdown.js';
+import { markdownParts, blockClick, checkboxClick, questionClick, subtaskClick } from './markdown.js';
 import { focusAtEnd, insertCommand, useSmartEditor } from './editor.js';
 import { replaceText } from './caretMenu.js';
 import { useDictation } from './dictation.js';
@@ -62,8 +62,11 @@ import { docMenu, markSub, milestoneMenu, releaseSub, taskMenu } from './rowMenu
 import { ReleaseDetail } from './Releases.js';
 import { type MenuItem, PropButton, useMenu } from './Menu.js';
 
-/** Ob der Inhalt bearbeitet wird – „ask“: mit einer neuen Frage-Zeile (Status „Unklar“). */
-type Editing = boolean | 'ask';
+/**
+ * Ob der Inhalt bearbeitet wird – „question“: mit einer neuen Frage-Zeile
+ * (Status „Unklar“), „blocked“: mit einem neuen Blockiert-Block.
+ */
+type Editing = boolean | 'question' | 'blocked';
 
 /** Fortschrittskette links, Sonderstatus rechts – zusammen eine Auswahl. */
 const PROGRESS_CHAIN: Status[] = ['open', 'ready', 'progress', 'done'];
@@ -82,7 +85,7 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
   const menu = useMenu();
 
   // Der Inhalt wird als Ganzes bearbeitet – beim Wechsel des Objekts zurück.
-  // „ask“ öffnet den Editor mit einer neuen Frage-Zeile (Status „Unklar“).
+  // „question“ und „blocked“ öffnen den Editor mit einer neuen Frage oder einem Blockiert-Block.
   const [editing, setEditing] = useState<Editing>(false);
   useEffect(() => setEditing(false), [id]);
 
@@ -156,7 +159,7 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
       <ArchiveBanner ws={ws} kind={kind} item={item} />
 
       <div className="d-head">
-        {task && <TaskHead ws={ws} task={task} menu={menu} onAsk={() => setEditing('ask')} />}
+        {task && <TaskHead ws={ws} task={task} menu={menu} onAsk={setEditing} />}
         {milestone && <MilestoneHead ws={ws} milestone={milestone} />}
       </div>
 
@@ -431,8 +434,8 @@ function TaskHead({
   ws: Workspace;
   task: Task;
   menu: ReturnType<typeof useMenu>;
-  /** „Unklar“ gewählt: eine offene Frage in die Beschreibung schreiben. */
-  onAsk: () => void;
+  /** „Unklar“ oder „Blockiert“ gewählt: den Editor öffnen, mit neuer Frage oder neuem Block. */
+  onAsk: (e: Editing) => void;
 }) {
   const patch = useStore((s) => s.patch);
   const kids = ws.countedKids(task.id);
@@ -907,7 +910,7 @@ function Content({
   useEffect(() => {
     if (!editing) return;
     focusAtEnd(ref.current);
-    if (editing === 'ask' && ref.current) insertCommand(ref.current, 'question');
+    if (typeof editing === 'string' && ref.current) insertCommand(ref.current, editing);
     setDraftCount(convertibleItems(item.desc).length);
     // Nur beim Öffnen – danach zählt, was getippt wird.
   }, [editing]);
@@ -953,6 +956,7 @@ function Content({
           <>
             {button('Checkliste', TOOL_ICON.todo, write((el) => insertCommand(el, 'todo')))}
             {button('Offene Frage – macht die Aufgabe „Unklar“', TOOL_ICON.question, write((el) => insertCommand(el, 'question')))}
+            {button('Blockiert – Grund dafür; macht die Aufgabe „Blockiert“', TOOL_ICON.blocked, write((el) => insertCommand(el, 'blocked')))}
             {button('Liste', TOOL_ICON.list, write((el) => insertCommand(el, 'list')))}
             {button('Tabelle', TOOL_ICON.table, write((el) => insertCommand(el, 'table')))}
             {dictation.supported && <LangChip />}
@@ -1096,6 +1100,11 @@ function Content({
             qMenu.openAt(q.el, questionMenu(kind, item.id, q.n));
             return;
           }
+          const b = blockClick(e);
+          if (b) {
+            qMenu.openAt(b.el, blockMenu(kind, item.id, b.n));
+            return;
+          }
           const sub = subtaskClick(e);
           if (sub !== null) {
             void ('heading' in sub
@@ -1187,6 +1196,26 @@ function questionMenu(kind: 'task' | 'milestone', id: string, n: number): MenuIt
       value: q.answer ?? '',
       focus: true,
       onSubmit: (v: string) => write((d) => answerQuestion(d, n, v)),
+    },
+  ];
+}
+
+/**
+ * Das Menü am Kopf eines Blockiert-Blocks: die Blockade aufheben, also den
+ * Block löschen. Gelesen wird erst beim Klick.
+ */
+function blockMenu(kind: 'task' | 'milestone', id: string, n: number): MenuItem[] {
+  return [
+    {
+      label: 'Blockade aufheben',
+      danger: true,
+      onSelect: () => {
+        const ws = useStore.getState().ws;
+        const it = kind === 'task' ? ws?.task(id) : ws?.milestone(id);
+        if (!it) return;
+        const desc = removeBlockNote(it.desc, n);
+        if (desc !== it.desc) void useStore.getState().patch(kind, id, { desc });
+      },
     },
   ];
 }
@@ -1428,7 +1457,7 @@ function Deps({
                 <button className="linkish" onClick={() => select(inherited.statusVia!.id)}>
                   {inherited.statusVia.title}
                 </button>{' '}
-                ist als Blockiert markiert
+                ist blockiert
               </span>
             </div>
           )}
@@ -1625,21 +1654,34 @@ function StatusGroups({
   labels: Record<string, string>;
   /** Gesperrte Status, mit dem Grund als Tooltip. */
   locked?: Partial<Record<Status, string>>;
-  /** „Unklar“ wird nicht gesetzt: der Knopf öffnet den Editor mit einer neuen Frage. */
-  onAsk?: () => void;
+  /**
+   * „Unklar“ und „Blockiert“ werden nicht gesetzt: der Knopf öffnet den Editor mit
+   * einer neuen Frage oder einem neuen Blockiert-Block (ist schon einer da, nur den Editor).
+   */
+  onAsk?: (e: Editing) => void;
 }) {
   const patch = useStore((s) => s.patch);
   const setMilestoneStatus = useStore((s) => s.setMilestoneStatus);
   const choose = (s: Status): void => {
-    if (s === 'unclear') onAsk?.();
+    if (s === 'unclear') onAsk?.('question');
+    else if (s === 'blocked') onAsk?.(on('blocked') ? true : 'blocked');
     else if (kind === 'milestone') void setMilestoneStatus(item.id, s as 'open' | 'progress' | 'done');
-    else void patch(kind, item.id, { status: s });
+    else void patch(kind, item.id, { status: s as SetStatus });
   };
-  // Mit offener Frage leuchtet „Unklar“ – der gesetzte Status daneben bleibt sichtbar.
-  const on = (s: Status): boolean => (s === 'unclear' ? ownStatus(item) === 'unclear' : item.status === s);
+  // Mit offener Frage leuchtet „Unklar“, mit einem Block „Blockiert“ – der gesetzte Status daneben bleibt sichtbar.
+  const on = (s: Status): boolean =>
+    s === 'unclear'
+      ? item.status !== 'done' && hasOpenQuestion(item.desc)
+      : s === 'blocked'
+        ? ownBlocked(item)
+        : item.status === s;
   const title = (s: Status): string =>
     locked[s] ??
-    (s === 'unclear' ? 'Unklar – eine offene Frage (- ?) in die Beschreibung schreiben' : (labels[s] ?? ''));
+    (s === 'unclear'
+      ? 'Unklar – eine offene Frage (- ?) in die Beschreibung schreiben'
+      : s === 'blocked'
+        ? 'Blockiert – einen Blockiert-Block (!> Grund) in die Beschreibung schreiben'
+        : (labels[s] ?? ''));
 
   return (
     <div className="status-groups" role="radiogroup" aria-label="Status">

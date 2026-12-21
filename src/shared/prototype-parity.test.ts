@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { prependBlockNote } from './blockNotes.js';
 import { isBlocked } from './blocking.js';
 import { effectiveTags } from './inherit.js';
 import type { Data, Prio, SetStatus, Task } from './model.js';
@@ -58,6 +59,15 @@ const dump = JSON.parse(
 const markIdIn = (d: Dump['data'], markId: string, projectId: string): string =>
   projectId === d.projects[0]?.id ? markId : `${markId}:${projectId}`;
 
+/**
+ * „Blockiert“ ist kein gesetzter Status mehr, sondern ein `!>`-Block in der
+ * Beschreibung – wie es die Migration 0032 mit den alten Daten macht.
+ */
+const statusOf = (x: Record<string, unknown>): { status: SetStatus; desc: string } =>
+  x['status'] === 'blocked'
+    ? { status: 'open', desc: prependBlockNote(x['desc'] as string, '(warum blockiert?)') }
+    : { status: x['status'] as SetStatus, desc: x['desc'] as string };
+
 /** Übersetzt den Prototyp-State ins neue Datenmodell. */
 function toData(d: Dump['data']): Data {
   return {
@@ -76,9 +86,8 @@ function toData(d: Dump['data']): Data {
       // Im Prototyp ist „eingeplant“ ein Schalter; hier heißt es: gehört zu einem Release.
       releaseId: m['planned'] ? `plan:${m['project'] as string}` : null,
       title: m['title'] as string,
-      desc: m['desc'] as string,
       planned: m['planned'] as boolean,
-      status: m['status'] as SetStatus,
+      ...statusOf(m),
       order: m['order'] as number,
       qorder: m['qorder'] as number,
       startDate: (m['startDate'] as string | null) ?? null,
@@ -109,9 +118,8 @@ function toData(d: Dump['data']): Data {
       groupId: realGroupId(t['group'] as string | null),
       doc: t['group'] === 'doc',
       title: t['title'] as string,
-      desc: t['desc'] as string,
       prio: t['prio'] as Prio,
-      status: t['status'] as SetStatus,
+      ...statusOf(t),
       doneAt: (t['doneAt'] as string | null) ?? null,
       order: t['order'] as number,
       markId: t['mark'] ? markIdIn(d, t['mark'] as string, t['project'] as string) : null,

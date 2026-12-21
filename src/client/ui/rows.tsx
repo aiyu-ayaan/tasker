@@ -3,7 +3,7 @@ import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
 import { checklist } from '@shared/checklist.js';
 import { effectiveTags, inheritedTagLabel } from '@shared/inherit.js';
 import { isDone, type Status, type Task } from '@shared/model.js';
-import { implicitStatus, implicitWhy, ownUnclear } from '@shared/parentStatus.js';
+import { implicitStatus, implicitWhy, ownImplicit } from '@shared/parentStatus.js';
 import { doneCount, progressPct, total } from '@shared/progress.js';
 import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf } from '../api.js';
@@ -226,12 +226,12 @@ function Caret({
 
 /**
  * Statuspunkt; ein von den Unteraufgaben geerbter Status erscheint gestrichelt.
- * „Unklar“ aus eigenen offenen Fragen ist der eigene Status und bleibt durchgezogen.
+ * „Unklar“ und „Blockiert“ aus der eigenen Beschreibung sind der eigene Status und bleiben durchgezogen.
  */
 export function StatusDot({ task, implicit }: { task: Task; implicit: Status | null }) {
   const shown = implicit ?? task.status;
   const why = implicitWhy(task, implicit);
-  const inherited = implicit && !(implicit === 'unclear' && ownUnclear(task));
+  const inherited = implicit && !ownImplicit(task, implicit);
   const label = why ? `${STATUS_LABEL[task.status]} · ${why}` : STATUS_LABEL[task.status];
   return (
     <span
@@ -298,7 +298,7 @@ export function LockBadge({ ws, task }: { ws: Workspace; task: Task }) {
   const reasons = [
     own.length ? `Blockiert durch: ${own.map((b) => b.title).join(', ')}` : '',
     ...inherited.deps.map((x) => `Geerbt von „${x.via.title}“: ${x.blocker.title}`),
-    inherited.statusVia ? `„${inherited.statusVia.title}“ ist als Blockiert markiert` : '',
+    inherited.statusVia ? `„${inherited.statusVia.title}“ ist blockiert` : '',
   ].filter(Boolean);
 
   if (!reasons.length) return null;

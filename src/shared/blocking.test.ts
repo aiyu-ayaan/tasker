@@ -36,8 +36,8 @@ describe('Blockierungen', () => {
     assert.equal(isBlocked(ws, ws.task('t1')!), false);
   });
 
-  it('der Status blockiert auch ohne Abhängigkeit', () => {
-    const ws = new Builder().project('p1').task('t1', 'p1', { status: 'blocked' }).build();
+  it('ein Blockiert-Block blockiert auch ohne Abhängigkeit', () => {
+    const ws = new Builder().project('p1').task('t1', 'p1', { desc: '!> wartet' }).build();
     assert.equal(isBlocked(ws, ws.task('t1')!), true);
   });
 
@@ -131,7 +131,7 @@ describe('Geerbte Blockierungen', () => {
   it('ein blockierter Elternteil blockiert den Ast', () => {
     const ws2 = new Builder()
       .project('p1')
-      .task('parent', 'p1', { status: 'blocked' })
+      .task('parent', 'p1', { desc: '!> wartet' })
       .task('kind', 'p1', { parentId: 'parent' })
       .build();
     assert.equal(inheritedBlock(ws2, ws2.task('kind')!).statusVia?.id, 'parent');
