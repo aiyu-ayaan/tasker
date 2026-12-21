@@ -236,13 +236,12 @@ function watchDetached(): void {
 
 function scrollStep(): void {
   springStep();
-  // Die Stapelliste scrollt in sich selbst, unter ihren klebenden Spaltenköpfen.
+  // Die Stapelliste scrollt in sich selbst; ohne Spaltenköpfe zählt ihre Oberkante.
   const own = document.querySelector<HTMLElement>('.main .list.stl');
   const main = own ?? document.querySelector<HTMLElement>('.main');
   if (main && pointerY !== null) {
     const box = main.getBoundingClientRect();
-    const head = (own ? own.querySelector('.colh') : main.querySelector('.mhead'))?.getBoundingClientRect();
-    // Schmale Stapelliste: ohne Spaltenköpfe (W8) zählt die Oberkante der Liste.
+    const head = own ? undefined : main.querySelector('.mhead')?.getBoundingClientRect();
     const top = head && head.height ? head.bottom : box.top;
     const speed = (d: number): number => Math.ceil(MAX_STEP * (1 - d / EDGE) ** 2);
     if (pointerY >= top && pointerY < top + EDGE) main.scrollTop -= speed(pointerY - top);
