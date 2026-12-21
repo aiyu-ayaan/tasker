@@ -162,6 +162,14 @@ const MOUSE: Record<string, { side: 'left' | 'right' | 'middle'; title: string }
   mittelklick: { side: 'middle', title: 'Mittlere Maustaste' },
 };
 
+/** Pfeiltasten, als Name in `[[…]]` geschrieben. */
+const ARROWS: Record<string, { sign: string; title: string }> = {
+  hoch: { sign: '↑', title: 'Pfeil hoch' },
+  runter: { sign: '↓', title: 'Pfeil runter' },
+  links: { sign: '←', title: 'Pfeil links' },
+  rechts: { sign: '→', title: 'Pfeil rechts' },
+};
+
 /** Gefüllter Teil der Maus je Taste (viewBox 12 × 16). */
 const MOUSE_FILL = {
   left: 'M6 1A5 5 0 0 0 1 6V7H6Z',
@@ -170,7 +178,7 @@ const MOUSE_FILL = {
 } as const;
 
 /**
- * Tasten (`[[Strg]]+[[K]]`) werden zu Tastenkappen, Maustasten (`[[LMB]]`,
+ * Tasten (`[[Strg]]+[[K]]`, `[[Hoch]]` als ↑) werden zu Tastenkappen, Maustasten (`[[LMB]]`,
  * `[[Rechtsklick]]` …) zu einer kleinen Maus mit der gedrückten Taste. In Code
  * und Links bleibt der Text, wie er ist.
  */
@@ -202,6 +210,13 @@ function markKeys(root: DocumentFragment): void {
 function keyCap(label: string): HTMLElement {
   const kbd = document.createElement('kbd');
   kbd.className = 'md-key';
+  const arrow = ARROWS[label.toLowerCase()];
+  if (arrow) {
+    kbd.textContent = arrow.sign;
+    kbd.title = arrow.title;
+    kbd.setAttribute('aria-label', arrow.title);
+    return kbd;
+  }
   const mouse = MOUSE[label.toLowerCase()];
   if (!mouse) {
     kbd.textContent = label;
