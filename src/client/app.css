@@ -187,6 +187,19 @@
   opacity: 0.45;
 }
 
+/* Das Bild eines Labels aus dem Designbuch, klein vor der Zahl. */
+.nav-i .lbl-pic {
+  margin-left: auto;
+  width: 22px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: cover;
+  opacity: 0.85;
+}
+.nav-i .lbl-pic + .n {
+  margin-left: 6px;
+}
+
 /* Statusfilter: das Zeichen in der Farbe des Status, wie in der Zeile. */
 .st-nav {
   display: inline-grid;

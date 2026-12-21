@@ -617,6 +617,12 @@ export function usage(ctx: DbCtx): Map<string, Usage> {
     )
     .all() as { kind: 'project' | 'mark'; id: string; title: string; cover_image_id: string }[];
   for (const r of defaults) add(r.cover_image_id, 'live', { kind: r.kind, id: r.id, title: r.title });
+  // … und die Bilder der Labels im Designbuch – sie hängen am Projekt.
+  for (const p of labelCoverRows(ctx)) {
+    for (const [tag, imageId] of Object.entries(p.covers)) {
+      add(imageId, 'live', { kind: 'project', id: p.id, title: `Label #${tag}` });
+    }
+  }
 
   // Der Papierkorb: die gelöschten Zeilen liegen als JSON im Eintrag.
   const entries = ctx.sqlite
@@ -765,7 +771,28 @@ export function purgeImage(ctx: DbCtx, id: string): void {
       )
       .run(at, id);
   }
+  for (const p of labelCoverRows(ctx)) {
+    const kept = Object.fromEntries(Object.entries(p.covers).filter(([, imageId]) => imageId !== id));
+    if (Object.keys(kept).length === Object.keys(p.covers).length) continue;
+    ctx.sqlite
+      .prepare('UPDATE project SET label_covers = ?, updated_at = ?, version = version + 1 WHERE id = ?')
+      .run(JSON.stringify(kept), at, p.id);
+  }
   dropRow(ctx, id);
+}
+
+/** Die Projekte mit Bildern an Labels, die Zuordnung schon gelesen. */
+function labelCoverRows(ctx: DbCtx): { id: string; covers: Record<string, string> }[] {
+  const rows = ctx.sqlite
+    .prepare("SELECT id, label_covers FROM project WHERE label_covers NOT IN ('', '{}')")
+    .all() as { id: string; label_covers: string }[];
+  return rows.map((r) => {
+    try {
+      return { id: r.id, covers: JSON.parse(r.label_covers) as Record<string, string> };
+    } catch {
+      return { id: r.id, covers: {} };
+    }
+  });
 }
 
 /**

@@ -50,6 +50,11 @@ export const projects = sqliteTable('project', {
    * gesetzt ist. Ohne Fremdschlüssel wie am Task.
    */
   coverImageId: text('cover_image_id'),
+  /**
+   * Bilder der Labels, die an Abschnitten des Designbuchs hängen: JSON
+   * `{ Label: Bild-ID }`. Greifen in der Kette nach dem Abschnitt, vor dem Projekt.
+   */
+  labelCovers: text('label_covers').notNull().default('{}'),
   ...tracked,
 });
 

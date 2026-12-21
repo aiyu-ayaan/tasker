@@ -140,7 +140,14 @@ export const createSchemas = {
 export const patchSchemas = {
   // `coverImageId`: Vorgabe für das Titelbild der Karten – ID eines Galeriebildes.
   project: z
-    .object({ name: title, color: z.string().max(32), order: z.number(), coverImageId: id.nullable() })
+    .object({
+      name: title,
+      color: z.string().max(32),
+      order: z.number(),
+      coverImageId: id.nullable(),
+      // Bilder der Labels an Abschnitten des Designbuchs – immer die ganze Zuordnung.
+      labelCovers: z.record(tag, id),
+    })
     .partial(),
   mark: z
     .object({ emoji: z.string().min(1).max(8), name: title, order: z.number(), coverImageId: id.nullable() })

@@ -21,6 +21,8 @@ export type CoverFrom =
   | { kind: 'task'; task: Task }
   | { kind: 'section'; section: Task }
   | { kind: 'mark'; mark: Mark }
+  /** Das Bild des Labels, das am Abschnitt hängt – `section` trägt das Label. */
+  | { kind: 'label'; tag: string; section: Task }
   | { kind: 'project'; project: Project };
 
 /**
@@ -51,12 +53,12 @@ export function sectionCover(ws: Workspace, section: Task): { imageId: string; s
 }
 
 /**
- * Das Titelbild einer Karte über die Kette Projekt → Abschnitt → Markierung →
- * Task → Unteraufgabe → …: es gilt das spezifischste gesetzte Bild, das
- * Projekt ist die letzte Vorgabe. Zuerst der Task und seine Vorfahren (der
- * nächste gewinnt), dann seine Markierung, dann sein Abschnitt im Designbuch
- * (ohne eigenes Bild das des übergeordneten Abschnitts) – Markierung und
- * Abschnitt auch geerbt –, zuletzt das Projekt.
+ * Das Titelbild einer Karte über die Kette Projekt → Label → Abschnitt →
+ * Markierung → Task → Unteraufgabe → …: es gilt das spezifischste gesetzte
+ * Bild, das Projekt ist die letzte Vorgabe. Zuerst der Task und seine Vorfahren
+ * (der nächste gewinnt), dann seine Markierung, dann sein Abschnitt im
+ * Designbuch (ohne eigenes Bild das des übergeordneten Abschnitts) – Markierung
+ * und Abschnitt auch geerbt –, dann das Label des Abschnitts, zuletzt das Projekt.
  *
  * Abgeleitet, nie gespeichert.
  */
@@ -79,6 +81,10 @@ export function effectiveCover(ws: Workspace, t: Task): { imageId: string; from:
   if (sec) return { imageId: sec.imageId, from: { kind: 'section', section: sec.section } };
 
   const project = ws.project(t.projectId);
+  const label = section && sectionLabel(ws, section);
+  const labelImage = label && project?.labelCovers[label.tag];
+  if (label && labelImage) return { imageId: labelImage, from: { kind: 'label', tag: label.tag, section: label.section } };
+
   if (project?.coverImageId) return { imageId: project.coverImageId, from: { kind: 'project', project } };
 
   return null;
@@ -93,18 +99,50 @@ export function coverFromLabel(from: CoverFrom): string {
       return `dem Abschnitt „${from.section.title || 'Ohne Titel'}“`;
     case 'mark':
       return `der Markierung ${from.mark.emoji} ${from.mark.name}`;
+    case 'label':
+      return `dem Label #${from.tag} (Abschnitt „${from.section.title || 'Ohne Titel'}“)`;
     case 'project':
       return `dem Projekt „${from.project.name}“`;
   }
 }
 
+/**
+ * Das Label eines Abschnitts im Designbuch: sein eigenes (ein Abschnitt hat
+ * höchstens eins), sonst das des nächsten übergeordneten Abschnitts.
+ * `section` ist der Abschnitt, an dem es hängt.
+ */
+export function sectionLabel(ws: Workspace, section: Task): { tag: string; section: Task } | null {
+  const seen = new Set<string>();
+  for (let x: Task | null = section; x && !seen.has(x.id); x = ws.task(x.parentId)) {
+    seen.add(x.id);
+    const tag = x.tags[0];
+    if (tag) return { tag, section: x };
+  }
+  return null;
+}
+
+/** Ein geerbtes Label: aus einer Unteraufgabe (`sub`) oder vom Abschnitt im Designbuch (`section`). */
+export type InheritedTag = { tag: string; from: Task; via: 'sub' | 'section' };
+
 export type EffectiveTags = {
   /** Eigene zuerst, danach die geerbten. */
   tags: string[];
   own: string[];
-  /** Aus Unteraufgaben übernommen, mit Herkunft für den Tooltip. */
-  extra: { tag: string; from: Task }[];
+  /** Vom Abschnitt und aus Unteraufgaben übernommen, mit Herkunft für den Tooltip. */
+  extra: InheritedTag[];
 };
+
+/** Für Tooltips: woher ein geerbtes Label kommt. */
+export const inheritedTagLabel = (x: InheritedTag): string =>
+  x.via === 'section'
+    ? `Vom Abschnitt „${x.from.title || 'Ohne Titel'}“ im Designbuch`
+    : `Aus Unteraufgabe „${x.from.title || 'Ohne Titel'}“`;
+
+/** Das Label, das ein Task über seinen Abschnitt im Designbuch bekommt. */
+function labelViaSection(ws: Workspace, t: Task): { tag: string; section: Task } | null {
+  const section = effectiveSection(ws, t);
+  return section && ws.isActive(section) ? sectionLabel(ws, section) : null;
+}
 
 /**
  * Die Labels, die in diesen Projekten schon vorkommen, sortiert – die
@@ -116,20 +154,41 @@ export function projectTags(ws: Workspace, projectIds: Iterable<string>): string
 }
 
 /**
- * Labels wandern umgekehrt nach oben: ein Task zeigt zusätzlich alle Labels
- * seiner Unteraufgaben. Gespeichert bleibt bei jedem Task nur, was direkt an
- * ihm hängt.
+ * Labels kommen von zwei Seiten: vom Abschnitt im Designbuch nach unten (der
+ * Abschnitt des Tasks oder seines nächsten Vorfahren, ohne eigenes Label das
+ * des übergeordneten Abschnitts), und aus den Unteraufgaben nach oben – deren
+ * eigene wie die über ihren Abschnitt. Gespeichert bleibt bei jedem Task nur,
+ * was direkt an ihm hängt.
+ *
+ * Ein Abschnitt selbst erbt nur von übergeordneten Abschnitten, nicht von
+ * seinen Unterabschnitten.
  */
 export function effectiveTags(ws: Workspace, t: Task): EffectiveTags {
   const own = t.tags;
   const seen = new Set(own);
-  const extra: { tag: string; from: Task }[] = [];
+  const extra: InheritedTag[] = [];
+  const push = (tag: string, from: Task, via: InheritedTag['via']): void => {
+    if (seen.has(tag)) return;
+    seen.add(tag);
+    extra.push({ tag, from, via });
+  };
+
+  if (t.doc) {
+    const parent = ws.task(t.parentId);
+    const up = !own.length && parent ? sectionLabel(ws, parent) : null;
+    if (up) push(up.tag, up.section, 'section');
+    return { tags: [...own, ...extra.map((x) => x.tag)], own, extra };
+  }
+
+  const mine = labelViaSection(ws, t);
+  if (mine) push(mine.tag, mine.section, 'section');
 
   for (const d of ws.desc(t)) {
-    for (const tag of d.tags) {
-      if (seen.has(tag)) continue;
-      seen.add(tag);
-      extra.push({ tag, from: d });
+    for (const tag of d.tags) push(tag, d, 'sub');
+    // Eine Unteraufgabe mit eigenem Abschnitt bringt dessen Label mit.
+    if (d.sectionId) {
+      const via = labelViaSection(ws, d);
+      if (via) push(via.tag, d, 'sub');
     }
   }
 

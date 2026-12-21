@@ -40,6 +40,11 @@ export type Project = {
   order: number;
   /** Vorgabe für das Titelbild der Karten – siehe `coverOf` in der Kartenansicht. */
   coverImageId: string | null;
+  /**
+   * Bilder der Labels an Abschnitten des Designbuchs, `{ Label: Bild-ID }` –
+   * siehe `effectiveCover`.
+   */
+  labelCovers: Record<string, string>;
 };
 
 export type Mark = {

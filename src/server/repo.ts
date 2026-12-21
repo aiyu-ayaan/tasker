@@ -674,6 +674,7 @@ const COLUMN: Record<string, string> = {
   hiddenBy: 'hidden_by',
   doneAt: 'done_at',
   sectionId: 'section_id',
+  labelCovers: 'label_covers',
 };
 const col = (field: string): string => COLUMN[field] ?? field;
 
@@ -826,6 +827,9 @@ export function patch(
     if (current['version'] !== version) throw new Conflict(read(ctx, kind, id));
 
     const { tags, deps, pillars, ...fields } = changes;
+    if (kind === 'project' && fields['labelCovers'] !== undefined) {
+      fields['labelCovers'] = JSON.stringify(fields['labelCovers']);
+    }
     if (kind === 'catalog') {
       if (fields['columns'] !== undefined) fields['columns'] = JSON.stringify(fields['columns']);
       if (fields['rows'] !== undefined) fields['rows'] = JSON.stringify(fields['rows']);
@@ -2686,6 +2690,7 @@ function groupValues<R, V>(
 
 type ProjectRow = {
   id: string; version: number; name: string; color: string; sort_order: number; cover_image_id: string | null;
+  label_covers: string | null;
 };
 type MarkRow = {
   id: string; version: number; project_id: string; emoji: string; name: string; sort_order: number;
@@ -2746,6 +2751,7 @@ const toCatalog = (r: CatalogRow): Catalog => ({
 const toProject = (r: ProjectRow): Project => ({
   id: r.id, version: r.version, name: r.name, color: r.color, order: r.sort_order,
   coverImageId: r.cover_image_id ?? null,
+  labelCovers: parseJson(r.label_covers ?? '{}', {}),
 });
 
 const toMark = (r: MarkRow): Mark => ({
