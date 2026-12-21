@@ -10,7 +10,7 @@ import { doneCount, statusSegments, total } from '@shared/progress.js';
 import type { Workspace } from '@shared/workspace.js';
 import { api, imageUrl } from '../api.js';
 import { collapsedOf, isLayoutView, useStore, type Layout, type LayoutView, type View } from '../store.js';
-import { hasFiles, refreshGallery } from './imageDrop.js';
+import { hasFiles, refreshGallery, topFolder } from './imageDrop.js';
 import { ImageRejected, imagesIn, prepareImage } from './imageFile.js';
 import { addChild } from './actions.js';
 import { bulkMenu } from './BulkBar.js';
@@ -351,23 +351,6 @@ export async function setCover(owner: CoverOwner, imageId: string | null): Promi
   );
 }
 
-/** Der Ordner „Cardimages“ oben im Projekt – legt ihn an, wenn es ihn nicht gibt. */
-async function coverFolder(projectId: string | null): Promise<string> {
-  const find = (): string | undefined =>
-    useStore.getState().folders.find((f) => f.projectId === projectId && !f.parentId && f.name === COVER_FOLDER)?.id;
-  // Ohne geladene Galerie kennt der Speicher die Ordner noch nicht.
-  if (!useStore.getState().imagesLoaded) await useStore.getState().loadImages();
-  const known = find();
-  if (known) return known;
-  const folder = await api.addFolder({
-    projectId,
-    parentId: null,
-    name: COVER_FOLDER,
-  });
-  await useStore.getState().loadImages();
-  return folder.id;
-}
-
 /**
  * Eine Datei vom Rechner (gezogen oder eingefügt) wird zum Titelbild: wie jedes
  * Bild verkleinert und als WebP hochgeladen, abgelegt in „Cardimages“.
@@ -384,7 +367,7 @@ export async function uploadCover(owner: CoverOwner, list: FileList | File[] | n
       maxEdge: imageMaxEdge,
     });
     const projectId = coverProject(owner);
-    const folderId = await coverFolder(projectId);
+    const folderId = await topFolder(projectId, COVER_FOLDER);
     const meta = await api.addImage({ ...prepared, projectId, folderId });
     await setCover(owner, meta.id);
   } catch (e) {

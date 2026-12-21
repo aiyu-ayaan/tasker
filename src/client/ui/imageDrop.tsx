@@ -20,7 +20,28 @@ export type Uploader = {
   busy: boolean;
 };
 
-export function useUpload(projectId: string | null, folderId: string | null = null): Uploader {
+/**
+ * Wohin hochgeladen wird: ein Ordner der Galerie (`null` = ganz oben) oder ein
+ * Ordner oben im Projekt, der nach Namen gesucht und bei Bedarf angelegt wird.
+ */
+export type UploadFolder = string | null | { top: string };
+
+/** Der Ordner mit diesem Namen oben im Projekt – legt ihn an, wenn es ihn nicht gibt. */
+export async function topFolder(projectId: string | null, name: string): Promise<string> {
+  const find = (): string | undefined =>
+    useStore.getState().folders.find((f) => f.projectId === projectId && !f.parentId && f.name === name)?.id;
+  // Ohne geladene Galerie kennt der Speicher die Ordner noch nicht.
+  if (!useStore.getState().imagesLoaded) await useStore.getState().loadImages();
+  const known = find();
+  if (known) return known;
+  const folder = await api.addFolder({ projectId, parentId: null, name });
+  await useStore.getState().loadImages();
+  return folder.id;
+}
+
+export function useUpload(projectId: string | null, folder: UploadFolder = null): Uploader {
+  const top = folder && typeof folder === 'object' ? folder.top : null;
+  const folderAt = typeof folder === 'string' ? folder : null;
   const [busy, setBusy] = useState(false);
 
   const upload = useCallback(
@@ -37,6 +58,7 @@ export function useUpload(projectId: string | null, folderId: string | null = nu
       useStore.setState({ toast: files.length > 1 ? `${files.length} Bilder werden vorbereitet …` : 'Bild wird vorbereitet …', toastUndo: false });
       const done: ImageMeta[] = [];
       try {
+        const folderId = top ? await topFolder(projectId, top) : folderAt;
         for (const file of files) {
           const prepared = await prepareImage(file, { maxKb: imageMaxKb, maxEdge: imageMaxEdge });
           done.push(await api.addImage({ ...prepared, projectId, folderId }));
@@ -60,7 +82,7 @@ export function useUpload(projectId: string | null, folderId: string | null = nu
       }
       return done;
     },
-    [projectId, folderId],
+    [projectId, folderAt, top],
   );
 
   return { upload, busy };

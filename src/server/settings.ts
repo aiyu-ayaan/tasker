@@ -29,7 +29,19 @@ export function setSetting(ctx: DbCtx, key: string, value: string): void {
     .run();
 }
 
-const DEFAULTS: Settings = { velocity: 8, theme: 'system', imageMaxKb: 500, imageMaxEdge: 2560 };
+const DEFAULTS: Settings = {
+  velocity: 8,
+  theme: 'system',
+  imageMaxKb: 500,
+  imageMaxEdge: 2560,
+  designImageFolder: 'GDD',
+};
+
+/** Ordnername ohne Ränder; leer oder zu lang fällt auf die Vorgabe zurück. */
+const folderName = (raw: string | null | undefined): string => {
+  const name = (raw ?? '').trim();
+  return name && name.length <= 120 ? name : DEFAULTS.designImageFolder;
+};
 
 /** Zahl aus der Tabelle, mit Grenzen – Unsinn in der Zeile fällt auf die Vorgabe zurück. */
 const num = (ctx: DbCtx, key: string, fallback: number, min: number, max: number): number => {
@@ -44,6 +56,7 @@ export function getSettings(ctx: DbCtx): Settings {
     theme: ['system', 'light', 'dark'].includes(theme) ? theme : DEFAULTS.theme,
     imageMaxKb: num(ctx, 'bild.maxKb', DEFAULTS.imageMaxKb, 50, 5000),
     imageMaxEdge: num(ctx, 'bild.maxKante', DEFAULTS.imageMaxEdge, 400, 8000),
+    designImageFolder: folderName(getSetting(ctx, 'bild.ordnerDesign')),
   };
 }
 
@@ -61,6 +74,9 @@ export function putSettings(ctx: DbCtx, patch: Partial<Settings>): Settings {
       'bild.maxKante',
       String(Math.min(8000, Math.max(400, Math.round(patch.imageMaxEdge)))),
     );
+  }
+  if (patch.designImageFolder !== undefined) {
+    setSetting(ctx, 'bild.ordnerDesign', folderName(patch.designImageFolder));
   }
   return getSettings(ctx);
 }

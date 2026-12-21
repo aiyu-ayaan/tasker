@@ -91,7 +91,8 @@ export function SectionEditor({
   const registry = useMemo(() => new EmbedRegistry(), []);
   const slots = useSyncExternalStore(registry.subscribe, registry.get);
   const drawings = useDrawings({ kind: 'task', id: task.id }, task.desc);
-  const uploader = useUpload(task.projectId);
+  const gddFolder = useStore((s) => s.settings.designImageFolder);
+  const uploader = useUpload(task.projectId, { top: gddFolder });
   const file = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [active, setActive] = useState(0);

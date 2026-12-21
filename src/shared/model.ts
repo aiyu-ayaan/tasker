@@ -284,6 +284,8 @@ export type Settings = {
   imageMaxKb: number;
   /** Längere Kante eines Bildes in Pixeln; größeres wird verkleinert. */
   imageMaxEdge: number;
+  /** Ordner der Galerie (oben im Projekt), in dem Bilder aus dem Designbuch landen. */
+  designImageFolder: string;
 };
 
 /** Erledigt ist kein eigenes Feld – es ist genau dieser Status. */

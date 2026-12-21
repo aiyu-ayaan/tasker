@@ -230,8 +230,8 @@ type State = {
   setCollapsed: (id: string, value: boolean) => void;
   say: (message: string | null) => void;
   setVelocity: (velocity: number) => Promise<void>;
-  /** Obergrenze und Kantenlänge für hochgeladene Bilder. */
-  setImageLimits: (patch: { imageMaxKb?: number; imageMaxEdge?: number }) => Promise<void>;
+  /** Obergrenze und Kantenlänge für hochgeladene Bilder, Ordner fürs Designbuch. */
+  setImageLimits: (patch: { imageMaxKb?: number; imageMaxEdge?: number; designImageFolder?: string }) => Promise<void>;
 
   /** Der Bestand für die Galerie – samt Verwendungen, aber ohne die Bytes. */
   images: ImageEntry[];
@@ -427,7 +427,7 @@ export const useStore = create<State>((set, get) => ({
   editing: null,
   collapsed: readLocal<Record<string, boolean>>(COLLAPSED_KEY, {}),
   filterCollapsed: {},
-  settings: { velocity: 8, theme: 'system', imageMaxKb: 500, imageMaxEdge: 2560 },
+  settings: { velocity: 8, theme: 'system', imageMaxKb: 500, imageMaxEdge: 2560, designImageFolder: 'GDD' },
   archive: null,
   archiveQuery: '',
   trash: null,
