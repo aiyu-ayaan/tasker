@@ -50,6 +50,13 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     line: '- ? ',
   },
   {
+    id: 'blocked',
+    label: 'Blockiert',
+    hint: '!>',
+    keywords: ['blockiert', 'blockade', 'wartet', 'grund', 'blocked'],
+    line: '!> ',
+  },
+  {
     id: 'list',
     label: 'Liste',
     hint: '-',

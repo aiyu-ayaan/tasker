@@ -143,7 +143,7 @@ describe('Segmente für den Fortschrittsbalken', () => {
       .task('t1', 'p1', { desc: '- [x] a\n- [ ] b' })
       .task('t2', 'p1', { parentId: 't1', status: 'progress' })
       .task('t3', 'p1', { parentId: 't1' })
-      .task('t4', 'p1', { parentId: 't3', status: 'blocked' })
+      .task('t4', 'p1', { parentId: 't3', desc: '!> wartet' })
       .build();
 
     assert.deepEqual(statusSegments(ws, ws.task('t1')!), [

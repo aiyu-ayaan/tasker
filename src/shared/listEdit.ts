@@ -5,7 +5,8 @@
  *
  * - Enter in einem Listenpunkt (`- `, `* `, `1. `, auch mit `[ ]` oder `?`)
  *   beginnt den nächsten Punkt gleicher Art; eine Checkbox kommt immer leer mit,
- *   nach einer Frage (`- ? `) die nächste Frage.
+ *   nach einer Frage (`- ? `) die nächste Frage. In einem Blockiert-Block (`!> `)
+ *   geht es mit `!> ` weiter, in einer leeren `!>`-Zeile endet er.
  * - Enter in einem leeren Punkt beendet die Liste: eingerückt geht es eine
  *   Ebene hinauf, ganz außen verschwindet das Zeichen.
  * - Umschalt+Enter bricht im Punkt die Zeile um und rückt die neue so weit
@@ -15,6 +16,8 @@
  * - Alt und Pfeil hoch/runter schieben die Zeile der Schreibmarke (oder alle
  *   markierten) nach oben oder unten.
  */
+
+import { BLOCK_RE } from './blockNotes.js';
 
 /** Ersetze `from..to` durch `text`, danach steht die Auswahl bei `selStart..selEnd`. */
 export type TextEdit = { from: number; to: number; text: string; selStart: number; selEnd: number };
@@ -71,6 +74,8 @@ export function enterInList(value: string, selStart: number, selEnd: number): Te
   const start = lineStartAt(value, selStart);
   const end = lineEndAt(value, selStart);
   const line = value.slice(start, end);
+  const block = BLOCK_RE.exec(line);
+  if (block) return nextBlockLine(start, end, line, block[0], selStart);
   const it = item(line);
   if (!it) return nextAfterBody(value, start, line, selStart);
   // Vor oder im Listenzeichen gilt das normale Enter.
@@ -86,6 +91,17 @@ export function enterInList(value: string, selStart: number, selEnd: number): Te
   }
 
   return nextItem(it, selStart);
+}
+
+/**
+ * Enter in einem Blockiert-Block (`!> Grund`): die nächste Zeile gehört auch
+ * dazu. In einer leeren `!>`-Zeile endet der Block – das Zeichen verschwindet.
+ */
+function nextBlockLine(start: number, end: number, line: string, prefix: string, at: number): TextEdit | null {
+  if (at - start < prefix.length) return null;
+  if (!line.slice(prefix.length).trim()) return { from: start, to: end, text: '', selStart: start, selEnd: start };
+  const text = `\n${/^ */.exec(line)?.[0] ?? ''}!> `;
+  return { from: at, to: at, text, selStart: at + text.length, selEnd: at + text.length };
 }
 
 /** Der Punkt nach `it`, eingefügt bei `at`. */

@@ -162,4 +162,23 @@ describe('Migration „Bereit“', () => {
     assert.deepEqual(row('task', klar), { status: 'ready', desc: 'Schon da.' });
     assert.deepEqual(row('milestone', ms), { status: 'open', desc: '- ? (was ist unklar?)' });
   });
+
+  it('was blockiert war, wird offen und bekommt oben einen Blockiert-Block', () => {
+    const ctx = open(migrationsUpTo(31));
+    const p = create(ctx, 'project', { name: 'Spiel' }) as { id: string };
+    const task = (o: Record<string, unknown>) => (create(ctx, 'task', { projectId: p.id, ...o }) as Task).id;
+    const leer = task({ title: 'leer', status: 'blocked' });
+    const mitText = task({ title: 'mit Text', status: 'blocked', desc: 'Schon da.' });
+    const offen = task({ title: 'offen', status: 'progress', desc: 'Schon da.' });
+    const ms = (create(ctx, 'milestone', { projectId: p.id, title: 'M', status: 'blocked' }) as Milestone).id;
+
+    migrate(ctx.db, { migrationsFolder: 'db/migrations' });
+
+    const row = (table: string, id: string) =>
+      ctx.sqlite.prepare(`SELECT status, "desc" FROM ${table} WHERE id = ?`).get(id) as { status: string; desc: string };
+    assert.deepEqual(row('task', leer), { status: 'open', desc: '!> (warum blockiert?)' });
+    assert.deepEqual(row('task', mitText), { status: 'open', desc: '!> (warum blockiert?)\n\nSchon da.' });
+    assert.deepEqual(row('task', offen), { status: 'progress', desc: 'Schon da.' });
+    assert.deepEqual(row('milestone', ms), { status: 'open', desc: '!> (warum blockiert?)' });
+  });
 });

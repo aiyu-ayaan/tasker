@@ -7,7 +7,7 @@ import { useStore } from '../store.js';
 import { PRIO_LABEL, STATUS_LABEL } from './icons.js';
 import { useMenu, type Menu, type MenuItem } from './Menu.js';
 
-/** „Unklar“ wird nicht gesetzt – es hängt an offenen Fragen in der Beschreibung. */
+/** „Unklar“ und „Blockiert“ werden nicht gesetzt – sie hängen an der Beschreibung (`- ?`, `!>`). */
 const STATUSES = TASK_STATUS;
 const PRIOS = [0, 1, 2, 3] as const;
 

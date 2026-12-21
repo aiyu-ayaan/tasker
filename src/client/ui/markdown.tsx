@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { type HeadingSection, toggleChecklistItem } from '@shared/checklist.js';
+import { BLOCK_RE, blockNotes } from '@shared/blockNotes.js';
 import { questions } from '@shared/questions.js';
 import type { Drawing } from '../api.js';
 import { linkRefs, type RefResolver } from './refs.js';
@@ -46,7 +47,7 @@ function markdownDom(
   subtasks?: ReadonlySet<number>,
   sections?: readonly HeadingSection[],
 ): DocumentFragment {
-  const raw = marked.parse(src ?? '', { async: false, gfm: true, breaks: true }) as string;
+  const raw = marked.parse(withBlockQuotes(src ?? ''), { async: false, gfm: true, breaks: true }) as string;
   const root = DOMPurify.sanitize(raw, { RETURN_DOM_FRAGMENT: true });
 
   // Links nach draußen öffnen einen neuen Tab – sonst verlässt ein Klick die Anwendung.
@@ -56,16 +57,24 @@ function markdownDom(
     a.setAttribute('rel', 'noopener noreferrer');
   }
   if (resolve) linkRefs(root, resolve);
+  markBlocks(root);
 
-  root.querySelectorAll('input[type="checkbox"]').forEach((old, i) => {
+  // Im Text zählt eine Checkbox im Blockiert-Block nicht mit – hier also auch nicht.
+  let i = 0;
+  root.querySelectorAll('input[type="checkbox"]').forEach((old) => {
+    if (old.closest('blockquote.md-blocked')) {
+      old.setAttribute('disabled', '');
+      return;
+    }
+    const n = i++;
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.className = 'md-cb';
-    box.dataset['cb'] = String(i);
+    box.dataset['cb'] = String(n);
     if (old.hasAttribute('checked')) box.setAttribute('checked', '');
     box.setAttribute('aria-label', 'Checklisten-Punkt umschalten');
     old.replaceWith(box);
-    if (subtasks?.has(i)) box.after(subButton('sub', i, 'In Unteraufgabe umwandeln'));
+    if (subtasks?.has(n)) box.after(subButton('sub', n, 'In Unteraufgabe umwandeln'));
   });
   markQuestions(root, src);
   if (!sections?.length) return root;
@@ -136,6 +145,47 @@ function markQuestions(root: DocumentFragment, src: string): void {
       }
     }
     n++;
+  }
+}
+
+/** Steht am Anfang jedes Blockiert-Blocks, bis `markBlocks` ihn findet. */
+const BLOCK_MARK = /^BLOCKNOTE(\d+)END$/;
+
+/**
+ * Blockiert-Blöcke (`!> Grund`, siehe `blockNotes.ts`) werden für Markdown zu
+ * einem Zitat, das als eigenen ersten Absatz eine Marke mit seiner Nummer
+ * trägt. Danach eine Leerzeile, damit der Text darunter nicht ins Zitat rutscht.
+ */
+function withBlockQuotes(src: string): string {
+  const notes = blockNotes(src);
+  if (!notes.length) return src;
+  const lines = src.split('\n');
+  for (const b of [...notes].reverse()) {
+    const indent = /^ */.exec(lines[b.from] as string)?.[0] ?? '';
+    const body = lines.slice(b.from, b.to).map((l) => `${indent}> ${l.replace(BLOCK_RE, '')}`);
+    const after = (lines[b.to] ?? '').trim() ? [''] : [];
+    lines.splice(b.from, b.to - b.from, `${indent}> BLOCKNOTE${b.n}END`, `${indent}>`, ...body, ...after);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Die markierten Zitate werden zu Blockiert-Blöcken: rot abgesetzt, oben ein
+ * Knopf „Blockiert“, der das Menü des Blocks öffnet.
+ */
+function markBlocks(root: DocumentFragment): void {
+  for (const p of root.querySelectorAll('blockquote > p:first-child')) {
+    const m = BLOCK_MARK.exec(p.textContent?.trim() ?? '');
+    if (!m) continue;
+    const quote = p.parentElement as HTMLElement;
+    quote.classList.add('md-blocked');
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'md-block';
+    head.dataset['b'] = m[1];
+    head.textContent = 'Blockiert';
+    head.title = 'Blockiert – klicken zum Aufheben';
+    p.replaceWith(head);
   }
 }
 
@@ -217,6 +267,15 @@ export function subtaskClick(e: React.MouseEvent): { item: number } | { heading:
   const n = Number(heading ? button.dataset.head : button.dataset.sub);
   if (Number.isNaN(n)) return null;
   return heading ? { heading: n } : { item: n };
+}
+
+/** Klick auf den Kopf eines Blockiert-Blocks: seine Nummer und der Kopf, sonst `null`. */
+export function blockClick(e: React.MouseEvent): { n: number; el: HTMLElement } | null {
+  const el = (e.target as HTMLElement).closest?.('button.md-block') as HTMLElement | null;
+  if (!el) return null;
+  e.stopPropagation();
+  const n = Number(el.dataset.b);
+  return Number.isNaN(n) ? null : { n, el };
 }
 
 /** Klick auf das Kästchen einer Frage: ihre Nummer und das Kästchen, sonst `null`. */

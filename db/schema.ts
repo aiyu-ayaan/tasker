@@ -24,9 +24,12 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
-/** Fortschrittskette plus Blockiert; „Bereit“ gibt es nur bei Aufgaben. „Unklar“ hängt an offenen Fragen in der Beschreibung. */
-export const TASK_STATUS = ['open', 'ready', 'progress', 'done', 'blocked'] as const;
-export const MILESTONE_STATUS = ['open', 'progress', 'done', 'blocked'] as const;
+/**
+ * Die Fortschrittskette; „Bereit“ gibt es nur bei Aufgaben. „Unklar“ hängt an offenen Fragen,
+ * „Blockiert“ an `!>`-Blöcken in der Beschreibung.
+ */
+export const TASK_STATUS = ['open', 'ready', 'progress', 'done'] as const;
+export const MILESTONE_STATUS = ['open', 'progress', 'done'] as const;
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
