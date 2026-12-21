@@ -539,7 +539,7 @@ function TaskHead({
         <TagInput task={task} menu={menu} />
       </MetaRow>
 
-      {!doc && ws.milestoneOf(task) && <ChangelogRow task={task} />}
+      {!doc && <ChangelogRow task={task} />}
     </>
   );
 }
@@ -562,6 +562,7 @@ function DesignRow({ ws, task, menu }: { ws: Workspace; task: Task; menu: Return
         empty={!cur}
         title="Abschnitt im Designbuch"
         items={() => [
+          { filter: 'Abschnitt suchen …' },
           { label: 'Keiner', check: !cur, onSelect: () => void patch('task', task.id, { sectionId: null }) },
           { sep: true },
           ...secs.map((s) => ({
@@ -585,7 +586,7 @@ function DesignRow({ ws, task, menu }: { ws: Workspace; task: Task; menu: Return
 /**
  * Die Zeile fürs Changelog des Releases. Drei Zustände: leer heißt „noch nicht
  * entschieden“, ein Text ist der Eintrag, „Technisch“ heißt bewusst keiner.
- * Nur an Aufgaben in einem Milestone – nur über ihn kommen sie in ein Release.
+ * Steht immer da, auch bevor die Aufgabe in einem Milestone und damit in einem Release ist.
  */
 function ChangelogRow({ task }: { task: Task }) {
   const patch = useStore((s) => s.patch);
