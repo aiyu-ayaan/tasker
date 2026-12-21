@@ -683,9 +683,7 @@ function Band({
           >
             ＋
           </button>
-        </div>
-        <div className="b-l2">
-          <SegBar segments={statusSegments(ws, m)} className="big" />
+          {/* Legende und Balken stehen in der Zeile des Titels – der Kopf bleibt einzeilig. */}
           <span className="legend">
             {stats.done > 0 && <Legend color="var(--ok)" text={`${stats.done} erledigt`} />}
             {prog > 0 && <Legend color="var(--info)" text={`${prog} in Arbeit`} />}
@@ -696,6 +694,7 @@ function Band({
           </span>
         </div>
       </div>
+      <SegBar segments={statusSegments(ws, m)} className="big" />
       <div className="b-num" title={`${stats.done} von ${stats.total} Aufgaben erledigt`}>
         <b>{stats.done}</b>/{stats.total}
       </div>
