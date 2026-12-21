@@ -76,7 +76,8 @@ function ImageCell({
   onCommit: (v: string) => void;
   big?: boolean;
 }) {
-  const uploader = useUpload(projectId);
+  const gddFolder = useStore((s) => s.settings.designImageFolder);
+  const uploader = useUpload(projectId, { top: gddFolder });
   const file = useRef<HTMLInputElement>(null);
   const v = value === null || value === undefined ? '' : String(value);
   return (

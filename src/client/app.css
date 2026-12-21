@@ -790,6 +790,11 @@
   max-width: 220px;
 }
 
+.pf-folder {
+  max-width: 320px;
+  margin-top: 14px;
+}
+
 .avatar-in {
   flex: none;
   width: 46px;

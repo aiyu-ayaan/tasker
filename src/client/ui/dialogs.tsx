@@ -291,6 +291,24 @@ export function ProfileDialog({
         Kilobyte und Pixel. Hochgeladene Bilder werden im Browser verkleinert und nach WebP
         umgewandelt, bis sie darunter liegen – erst über die Qualität, dann über die Kantenlänge.
       </p>
+      <label className="field pf-folder">
+        <span>Ordner fürs Designbuch</span>
+        <input
+          type="text"
+          maxLength={120}
+          defaultValue={settings.designImageFolder}
+          key={`gdd${settings.designImageFolder}`}
+          onBlur={(e) => {
+            const name = e.target.value.trim();
+            if (!name) e.target.value = settings.designImageFolder;
+            else if (name !== settings.designImageFolder) void setImageLimits({ designImageFolder: name });
+          }}
+        />
+      </label>
+      <p className="pf-hint">
+        Bilder, die im Designbuch hochgeladen werden, landen in diesem Ordner oben im Projekt – fehlt
+        er, wird er angelegt.
+      </p>
 
       <h3>Passwort</h3>
       <PasswordForm />

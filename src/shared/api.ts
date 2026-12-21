@@ -455,6 +455,7 @@ export const settingsBody = z
     theme: z.enum(['system', 'light', 'dark']),
     imageMaxKb: z.number().int().min(50).max(5000),
     imageMaxEdge: z.number().int().min(400).max(8000),
+    designImageFolder: z.string().trim().min(1).max(120),
   })
   .partial();
 

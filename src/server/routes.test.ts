@@ -230,7 +230,13 @@ describe('Routen', () => {
   });
 
   it('Einstellungen werden begrenzt und bleiben erhalten', async () => {
-    const vorgabe = { velocity: 8, theme: 'system', imageMaxKb: 500, imageMaxEdge: 2560 };
+    const vorgabe = {
+      velocity: 8,
+      theme: 'system',
+      imageMaxKb: 500,
+      imageMaxEdge: 2560,
+      designImageFolder: 'GDD',
+    };
     assert.deepEqual((await send('GET', '/settings')).body, vorgabe);
     const set = await send('PATCH', '/settings', { velocity: 12, theme: 'dark' });
     assert.deepEqual(set.body, { ...vorgabe, velocity: 12, theme: 'dark' });
@@ -244,6 +250,9 @@ describe('Routen', () => {
       imageMaxKb: 250,
       imageMaxEdge: 1920,
     });
+    const ordner = await send('PATCH', '/settings', { designImageFolder: '  Designbuch ' });
+    assert.equal((ordner.body as { designImageFolder: string }).designImageFolder, 'Designbuch');
+    assert.equal((await send('PATCH', '/settings', { designImageFolder: '   ' })).status, 400);
   });
 
   it('schreibt nach jeder Änderung das Burnup-Protokoll fort', async () => {
