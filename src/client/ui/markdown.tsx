@@ -168,6 +168,10 @@ const ARROWS: Record<string, { sign: string; title: string }> = {
   runter: { sign: '↓', title: 'Pfeil runter' },
   links: { sign: '←', title: 'Pfeil links' },
   rechts: { sign: '→', title: 'Pfeil rechts' },
+  up: { sign: '↑', title: 'Pfeil hoch' },
+  down: { sign: '↓', title: 'Pfeil runter' },
+  left: { sign: '←', title: 'Pfeil links' },
+  right: { sign: '→', title: 'Pfeil rechts' },
 };
 
 /** Gefüllter Teil der Maus je Taste (viewBox 12 × 16). */
