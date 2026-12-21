@@ -23,7 +23,8 @@
   font: 400 13.5px/1.4 var(--body);
   --rowh: 33px;
   --indent: 22px;
-  --colh: 27px;
+  /* Keine Spaltenköpfe mehr: klebende Köpfe stehen ganz oben. */
+  --colh: 0px;
 }
 
 .list.stl button {
@@ -118,37 +119,6 @@
   max-width: 1500px;
   margin: 0 auto;
   padding: 0 24px 90px;
-}
-
-/* Spaltenköpfe */
-.list.stl .colh {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  display: grid;
-  grid-template-columns: var(--gw) minmax(0, 1fr) var(--tw) var(--sw);
-  height: var(--colh);
-  align-items: center;
-  margin: 0 1px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-  font: 600 10.5px/1 var(--mono);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-.list.stl .colh span {
-  padding: 0 10px;
-}
-
-.list.stl .colh span:first-child {
-  padding-left: 12px;
-}
-
-.list.stl .colh .right {
-  text-align: right;
-  padding-right: 14px;
 }
 
 /* Abschnittsüberschriften */
@@ -1036,15 +1006,13 @@
   }
 }
 
-/* Schmale Liste und Handy (W8): unter 900 px Breite der Liste keine Spaltenköpfe, keine
+/* Schmale Liste und Handy (W8): unter 900 px Breite der Liste keine
    Labels-Spalte, „Stand“ 110 px (Zahl + 56 px Segmentbalken), außen 12 px statt 24 px. */
 @container (max-width: 899.98px) {
   .list.stl .sheet {
-    --colh: 0px;
     --sw: 110px;
     padding: 0 12px 90px;
   }
-  .list.stl .colh,
   .list.stl .c.tags {
     display: none;
   }

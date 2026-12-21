@@ -200,12 +200,6 @@ export function StackList({
 
   return (
     <div className="sheet" ref={sheet}>
-      <div className="colh">
-        <span />
-        <span>Aufgabe</span>
-        <span>Labels</span>
-        <span className="right">Stand</span>
-      </div>
       {parts.map((b) => {
         if (b.kind === 'box') return <Box key={b.key} ctx={ctx} block={b} plan={plan} />;
         if (b.kind === 'release') return <RelGroup key={b.key} ctx={ctx} block={b} plan={plan} />;
