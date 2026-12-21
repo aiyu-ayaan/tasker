@@ -19,6 +19,11 @@ export type MenuItem =
    * es vor, `focus` holt den Fokus hinein, auch wenn es nicht vorn steht.
    */
   | { input: string; value?: string; focus?: boolean; onSubmit: (value: string) => void }
+  /**
+   * Ein Suchfeld vorn im Menü: Tippen blendet die Einträge seiner Ebene aus,
+   * deren Beschriftung den Text nicht enthält; Enter wählt den ersten Treffer.
+   */
+  | { filter: string }
   | {
       label: string;
       /** Häkchen links – sobald ein Eintrag eines hat, rücken alle ein. */
@@ -228,10 +233,33 @@ function Items({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
 
   // Häkchen nur einrücken, wenn es in dieser Ebene überhaupt welche gibt.
   const hasCheck = items.some((i) => 'check' in i);
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
 
   return (
     <>
       {items.map((item, i) => {
+        if ('filter' in item) {
+          return (
+            <input
+              key={i}
+              className="ctx-input"
+              value={query}
+              placeholder={item.filter}
+              aria-label={item.filter}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                const level = e.currentTarget.parentElement;
+                if (level) buttonsOf(level)[0]?.click();
+              }}
+            />
+          );
+        }
+        // Beim Suchen zählen nur die Treffer – Trennlinien und Überschriften fallen weg.
+        if (q && ('sep' in item || 'head' in item)) return null;
+        if (q && 'label' in item && !item.label.toLowerCase().includes(q)) return null;
         if ('sep' in item) return <div key={i} className="ctx-sep" role="separator" />;
         if ('head' in item)
           return (
