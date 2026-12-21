@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
 import { checklist } from '@shared/checklist.js';
-import { effectiveTags } from '@shared/inherit.js';
+import { effectiveTags, inheritedTagLabel } from '@shared/inherit.js';
 import { isArchived, isDone, type Milestone, type Release, type Status, type Task } from '@shared/model.js';
 import {
   activeReleases,
@@ -999,7 +999,7 @@ function TagCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: Ce
       className="c tags cell"
       role="button"
       tabIndex={-1}
-      title={tags.extra.length ? 'Blasse Labels kommen aus Unteraufgaben – klicken zum Ändern' : 'Labels ändern'}
+      title={tags.extra.length ? 'Blasse Labels kommen vom Abschnitt oder aus Unteraufgaben – klicken zum Ändern' : 'Labels ändern'}
       onClick={onClick}
     >
       {tags.own.map((tag) => (
@@ -1012,7 +1012,7 @@ function TagCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: Ce
           key={x.tag}
           className="tag inh"
           style={{ '--h': tagHue(x.tag) } as React.CSSProperties}
-          title={`Aus Unteraufgabe „${x.from.title}“`}
+          title={inheritedTagLabel(x)}
         >
           {x.tag}
         </span>

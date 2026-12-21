@@ -95,6 +95,8 @@ export type Target =
   | { type: 'project'; project: Project }
   /** Markierung in der Seitenleiste: ein Galeriebild wird ihr Kartenbild. */
   | { type: 'mark'; mark: Mark }
+  /** Ein Label in der Seitenleiste, das an Abschnitten des Designbuchs hängt: ein Galeriebild wird sein Bild – in jedem dieser Projekte. */
+  | { type: 'label'; tag: string; projects: Project[] }
   /** Ein Release-Kopf im Plan: nimmt Releases desselben Projekts (Reihenfolge), Milestones und Aufgaben. */
   | { type: 'release'; release: Release }
   /** Die Überschrift „Vorbereitete Milestones“: nimmt Milestones aus ihrem Release. */
@@ -127,6 +129,8 @@ const keyOf = (t: Target): string => {
       return `proj:${t.project.id}`;
     case 'mark':
       return `mark:${t.mark.id}`;
+    case 'label':
+      return `label:${t.tag}`;
     case 'release':
       return `rel:${t.release.id}`;
     case 'drafts':
@@ -394,10 +398,10 @@ function zoneFor(drag: Drag, target: Target, e: React.DragEvent): Zone | null {
     return drag.kind === 'image' ? 'into' : null;
   }
   // Seitenleiste: ein Galeriebild wird das Kartenbild von Projekt oder Markierung.
-  if (drag.kind === 'image' && (target.type === 'project' || target.type === 'mark')) {
+  if (drag.kind === 'image' && (target.type === 'project' || target.type === 'mark' || target.type === 'label')) {
     return 'into';
   }
-  if (target.type === 'mark') return null;
+  if (target.type === 'mark' || target.type === 'label') return null;
   if (drag.kind === 'image' || drag.kind === 'folder') return null;
 
   switch (drag.kind) {
@@ -447,6 +451,12 @@ async function applyDrop(drag: Drag, target: Target, zone: Zone): Promise<void> 
   if (drag.kind === 'image' && (target.type === 'cover' || target.type === 'task')) {
     const id = drag.ids[0];
     return id ? setCover({ kind: 'task', item: target.task }, id) : undefined;
+  }
+  if (drag.kind === 'image' && target.type === 'label') {
+    const id = drag.ids[0];
+    if (!id) return;
+    for (const p of target.projects) await setCover({ kind: 'label', item: p, tag: target.tag }, id);
+    return;
   }
   if (drag.kind === 'image' && (target.type === 'project' || target.type === 'mark')) {
     const id = drag.ids[0];

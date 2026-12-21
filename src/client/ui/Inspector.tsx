@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DETACHED, openDetached } from '../detached.js';
 import { dependsOn, inheritedBlock } from '@shared/blocking.js';
 import { checklist, checklistItems, convertibleItems, headingSections } from '@shared/checklist.js';
-import { effectiveTags } from '@shared/inherit.js';
+import { effectiveTags, inheritedTagLabel } from '@shared/inherit.js';
 import { isArchived, isDone, type Milestone, type Status, type Task } from '@shared/model.js';
 import { numbered, sectionRows } from '@shared/design.js';
 import { placeLabel } from '@shared/outline.js';
@@ -531,7 +531,7 @@ function TaskHead({
             key={x.tag}
             className="tag inherited-val"
             style={{ '--h': tagHue(x.tag) } as React.CSSProperties}
-            title={`Aus Unteraufgabe „${x.from.title}“ – hier nur angezeigt`}
+            title={`${inheritedTagLabel(x)} – hier nur angezeigt`}
           >
             {x.tag}
           </span>

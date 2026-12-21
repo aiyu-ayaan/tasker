@@ -245,7 +245,13 @@ export const coverOf = (ws: Workspace, task: Task): string | null => {
 export type CoverOwner =
   | { kind: 'task'; item: Task }
   | { kind: 'project'; item: Project }
-  | { kind: 'mark'; item: Mark };
+  | { kind: 'mark'; item: Mark }
+  /** Ein Label an Abschnitten des Designbuchs – sein Bild steht am Projekt. */
+  | { kind: 'label'; item: Project; tag: string };
+
+/** Das Bild, das der Halter gerade trägt. */
+export const ownerCover = (o: CoverOwner): string | null =>
+  o.kind === 'label' ? (o.item.labelCovers[o.tag] ?? null) : o.item.coverImageId;
 
 /** Für Meldungen: „Titelbild für … gesetzt“. */
 export function coverOwnerLabel(o: CoverOwner): string {
@@ -256,6 +262,8 @@ export function coverOwnerLabel(o: CoverOwner): string {
       return `Projekt „${o.item.name}“`;
     case 'mark':
       return `Markierung ${o.item.emoji} ${o.item.name}`;
+    case 'label':
+      return `Label #${o.tag}`;
   }
 }
 
@@ -266,6 +274,7 @@ function coverProject(o: CoverOwner): string | null {
     case 'mark':
       return o.item.projectId;
     case 'project':
+    case 'label':
       return o.item.id;
   }
 }
@@ -301,7 +310,7 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
   const item = (o: CoverOwner, label = coverOwnerLabel(o)): MenuItem => ({
     label,
     disabled: !imageId,
-    check: !!imageId && o.item.coverImageId === imageId,
+    check: !!imageId && ownerCover(o) === imageId,
     onSelect: () => {
       if (imageId) void setCover(o, imageId);
     },
@@ -324,6 +333,14 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
       ),
     ];
   });
+  const labels = projects.flatMap((p): MenuItem[] => {
+    const list = bookLabels(ws, p.id);
+    if (!list.length) return [];
+    return [
+      ...(projects.length > 1 ? [{ head: p.name }] : []),
+      ...list.map((tag) => item({ kind: 'label', item: p, tag }, `#${tag}`)),
+    ];
+  });
   const group = (label: string, sub: MenuItem[]): MenuItem[] =>
     sub.length ? [{ label, disabled: !imageId, sub }] : [];
 
@@ -334,13 +351,30 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
     ),
     ...group('Als Titelbild für Abschnitt', sections),
     ...group('Als Titelbild für Markierung', marks),
+    ...group('Als Titelbild für Label', labels),
   ];
+}
+
+/**
+ * Die Labels, die an Abschnitten des Designbuchs hängen – nur sie können ein
+ * Bild tragen. Von A bis Z.
+ */
+export function bookLabels(ws: Workspace, projectId: string): string[] {
+  const tags = sectionRows(ws, projectId).flatMap((s) => s.task.tags.slice(0, 1));
+  return [...new Set(tags)].sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }));
 }
 
 /** Setzt oder entfernt das Titelbild (`null`) – am Task oder als Vorgabe. */
 export async function setCover(owner: CoverOwner, imageId: string | null): Promise<void> {
   const store = useStore.getState();
-  await store.patch(owner.kind, owner.item.id, { coverImageId: imageId });
+  if (owner.kind === 'label') {
+    // Den Stand erst jetzt lesen – die Zuordnung wird als Ganzes geschrieben.
+    const cur = store.ws?.project(owner.item.id)?.labelCovers ?? owner.item.labelCovers;
+    const { [owner.tag]: _old, ...rest } = cur;
+    await store.patch('project', owner.item.id, { labelCovers: imageId ? { ...rest, [owner.tag]: imageId } : rest });
+  } else {
+    await store.patch(owner.kind, owner.item.id, { coverImageId: imageId });
+  }
   // Die Galerie soll die neue Verwendung sehen.
   refreshGallery();
   store.say(
@@ -506,7 +540,7 @@ export function CoverRow({ ws, task }: { ws: Workspace; task: Task }) {
 export function CoverSlot({ owner }: { owner: Exclude<CoverOwner, { kind: 'task' }> }) {
   const file = useRef<HTMLInputElement>(null);
   const drop = useFileDrop(owner);
-  const id = owner.item.coverImageId;
+  const id = ownerCover(owner);
   const pick = (): void => file.current?.click();
 
   return (

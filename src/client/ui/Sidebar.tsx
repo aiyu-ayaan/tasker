@@ -4,13 +4,14 @@ import { isDone, SHOWN_STATUS, type Project, type Task } from '@shared/model.js'
 import { isLooseRoot, marksOf } from '@shared/outline.js';
 import { ownStatus } from '@shared/parentStatus.js';
 import type { Workspace } from '@shared/workspace.js';
-import type { Account } from '../api.js';
+import { imageUrl, type Account } from '../api.js';
 import { archiveWorkspace, currentProjectId, useStore } from '../store.js';
 import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
 import { SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
 import { useMenu } from './Menu.js';
 import { projectMenu } from './rowMenu.js';
+import { bookLabels, setCover } from './Cards.js';
 
 /**
  * Die Seitenleiste, Aufbau und Verhalten wie im Prototyp: Projekte mit „Alle
@@ -74,6 +75,8 @@ export function Sidebar({
   const tags = [...tagCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 
   const marks = projectId ? marksOf(ws, projectId) : [];
+  // Labels an Abschnitten des Designbuchs nehmen ein Bild an – je Projekt im Bereich.
+  const bookProjects = ws.projects.filter((p) => scope === 'all' || p.id === scope);
 
   const trashCount = state.trash?.length ?? 0;
 
@@ -215,19 +218,41 @@ export function Sidebar({
 
       <div className="nav" aria-label="Labels">
         <div className="nav-h">Labels</div>
-        {tags.map(([g, n]) => (
-          <button
-            key={g}
-            className={`nav-i ${filter.tag === g ? 'on' : ''}`}
-            onClick={() => setFilter({ tag: filter.tag === g ? null : g })}
-          >
-            <span className="hash" style={{ color: `hsl(${tagHue(g)} 45% 50%)` }}>
-              #
-            </span>
-            <span>{g}</span>
-            <span className={n ? 'n' : 'n zero'}>{n}</span>
-          </button>
-        ))}
+        {tags.map(([g, n]) => {
+          const books = bookProjects.filter((p) => bookLabels(ws, p.id).includes(g));
+          return books.length ? (
+            <BookLabelItem
+              key={g}
+              target={{ type: 'label', tag: g, projects: books }}
+              on={filter.tag === g}
+              n={n}
+              onClick={() => setFilter({ tag: filter.tag === g ? null : g })}
+              onMenu={(x, y) =>
+                menu.openAtPoint(x, y, [
+                  {
+                    label: 'Bild entfernen',
+                    disabled: !books.some((p) => p.labelCovers[g]),
+                    onSelect: () => {
+                      for (const p of books) if (p.labelCovers[g]) void setCover({ kind: 'label', item: p, tag: g }, null);
+                    },
+                  },
+                ])
+              }
+            />
+          ) : (
+            <button
+              key={g}
+              className={`nav-i ${filter.tag === g ? 'on' : ''}`}
+              onClick={() => setFilter({ tag: filter.tag === g ? null : g })}
+            >
+              <span className="hash" style={{ color: `hsl(${tagHue(g)} 45% 50%)` }}>
+                #
+              </span>
+              <span>{g}</span>
+              <span className={n ? 'n' : 'n zero'}>{n}</span>
+            </button>
+          );
+        })}
         {!tags.length && <p className="side-hint">Noch keine Labels.</p>}
       </div>
       </div>
@@ -317,6 +342,48 @@ function FilterItem({
     >
       <span className="hash mk">{icon}</span>
       <span>{label}</span>
+      <span className={n ? 'n' : 'n zero'}>{n}</span>
+    </button>
+  );
+}
+
+/**
+ * Ein Label, das an Abschnitten des Designbuchs hängt: „§“ statt „#“, und ein
+ * Galeriebild, hierher gezogen, wird sein Bild (Wunsch des Nutzers). Es gilt
+ * für alle Aufgaben dieser Abschnitte ohne eigenes oder Abschnittsbild.
+ */
+function BookLabelItem({
+  target,
+  on,
+  n,
+  onClick,
+  onMenu,
+}: {
+  target: Extract<Target, { type: 'label' }>;
+  on: boolean;
+  n: number;
+  onClick: () => void;
+  onMenu: (x: number, y: number) => void;
+}) {
+  const zone = useZone(target);
+  const g = target.tag;
+  const image = target.projects.map((p) => p.labelCovers[g]).find(Boolean);
+  return (
+    <button
+      className={`nav-i ${on ? 'on' : ''} ${zone ? 'dz-on' : ''}`}
+      onClick={onClick}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onMenu(e.clientX, e.clientY);
+      }}
+      title="Label aus dem Designbuch · filtern · Bild hierher ziehen = Kartenbild für seine Abschnitte"
+      {...dropTarget(target)}
+    >
+      <span className="hash" style={{ color: `hsl(${tagHue(g)} 45% 50%)` }}>
+        §
+      </span>
+      <span>{g}</span>
+      {image && <img className="lbl-pic" src={imageUrl(image, 'klein')} alt="" />}
       <span className={n ? 'n' : 'n zero'}>{n}</span>
     </button>
   );

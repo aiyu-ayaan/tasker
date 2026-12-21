@@ -38,6 +38,8 @@ import {
   type TocFilter,
 } from '@shared/designStats.js';
 import { findTerm, termCount } from '@shared/glossary.js';
+import { projectTags, sectionLabel } from '@shared/inherit.js';
+import { tagHue } from '../ui/colors.js';
 import type { Maturity, Pillar, Term } from '@shared/model.js';
 import { questions } from '@shared/questions.js';
 import type { Workspace } from '@shared/workspace.js';
@@ -854,6 +856,7 @@ function Section({
         >
           {MATURITY_LABEL[s.maturity]}
         </button>
+        <SectionLabel s={s} menu={menu} />
         {s.task.pillars
           .filter((p) => pillarIdx.has(p))
           .sort((a, b) => (pillarIdx.get(a) as number) - (pillarIdx.get(b) as number))
@@ -874,6 +877,50 @@ function Section({
       </div>
       <SectionEditor section={s} book={book} reading={reading} onJump={onJump} onAddTerm={onAddTerm} />
     </section>
+  );
+}
+
+/**
+ * Das Label des Abschnitts – höchstens eins. Es gilt für die Unterabschnitte
+ * und für alle Aufgaben, die mit dem Abschnitt verknüpft sind; ein Abschnitt
+ * ohne eigenes zeigt das geerbte blass.
+ */
+function SectionLabel({ s, menu }: { s: SectionInfo; menu: ReturnType<typeof useMenu> }) {
+  const ws = useStore((x) => x.ws);
+  if (!ws) return null;
+  const own = s.task.tags[0];
+  const parent = ws.task(s.task.parentId);
+  const inherited = !own && parent ? sectionLabel(ws, parent) : null;
+  const tag = own ?? inherited?.tag;
+  const set = (next: string | null): void => void useStore.getState().patch('task', s.id, { tags: next ? [next] : [] });
+  const items = (): MenuItem[] => {
+    const cur = useStore.getState().ws;
+    const all = cur ? projectTags(cur, [s.task.projectId]) : [];
+    return [
+      ...(all.length > 8 ? [{ filter: 'Label suchen …' }] : []),
+      { label: inherited ? `Keins – erbt #${inherited.tag}` : 'Keins', check: !own, onSelect: () => set(null) },
+      ...(all.length ? [{ sep: true } as const] : []),
+      ...all.map((g) => ({ label: `#${g}`, check: own === g, onSelect: () => set(g) })),
+      { sep: true },
+      { input: 'Neues Label …', onSubmit: (v) => set(v.replace(/^#+/, '').trim() || null) },
+    ];
+  };
+  return (
+    <button
+      type="button"
+      className={tag ? `tag lchip ${own ? '' : 'inherited'}` : 'lchip empty'}
+      style={tag ? ({ '--h': tagHue(tag) } as React.CSSProperties) : undefined}
+      title={
+        own
+          ? 'Label des Abschnitts – gilt auch für Unterabschnitte und verknüpfte Aufgaben'
+          : inherited
+            ? `Geerbt vom Abschnitt „${inherited.section.title || 'Ohne Titel'}“`
+            : 'Label vergeben – gilt auch für Unterabschnitte und verknüpfte Aufgaben'
+      }
+      onClick={(e) => menu.openAt(e.currentTarget, items, e.detail === 0)}
+    >
+      {tag ? `#${tag}` : '+ Label'}
+    </button>
   );
 }
 

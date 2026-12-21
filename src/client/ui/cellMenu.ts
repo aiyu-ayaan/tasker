@@ -52,10 +52,13 @@ function labelItems(id: string): MenuItem[] {
   if (!ws || !t) return [];
   const all = projectTags(ws, [t.projectId]);
   const extra = effectiveTags(ws, t).extra;
+  const fromSection = extra.filter((x) => x.via === 'section');
+  const fromSubs = extra.filter((x) => x.via === 'sub');
 
   return [
-    ...(extra.length
-      ? [{ head: `Aus Unteraufgaben: ${extra.map((x) => `#${x.tag}`).join(' ')}` }]
+    ...fromSection.map((x) => ({ head: `Vom Abschnitt „${x.from.title || 'Ohne Titel'}“: #${x.tag}` })),
+    ...(fromSubs.length
+      ? [{ head: `Aus Unteraufgaben: ${fromSubs.map((x) => `#${x.tag}`).join(' ')}` }]
       : []),
     ...(all.length
       ? all.map((g) => ({

@@ -545,6 +545,25 @@
   background: var(--sunk);
   text-decoration: line-through;
 }
+.book .lchip {
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.book .lchip.empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: 99px;
+  background: none;
+  color: var(--faint);
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.book .dsec:hover .lchip.empty,
+.book .lchip.empty:focus-visible {
+  opacity: 1;
+}
 .book .pchip {
   border-radius: 99px;
   padding: 0 7px;

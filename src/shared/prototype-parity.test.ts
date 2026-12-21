@@ -61,7 +61,7 @@ const markIdIn = (d: Dump['data'], markId: string, projectId: string): string =>
 /** Übersetzt den Prototyp-State ins neue Datenmodell. */
 function toData(d: Dump['data']): Data {
   return {
-    projects: d.projects.map((p, i) => ({ id: p.id, version: 1, name: p.name, color: p.color, order: i, coverImageId: null })),
+    projects: d.projects.map((p, i) => ({ id: p.id, version: 1, name: p.name, color: p.color, order: i, coverImageId: null, labelCovers: {} })),
     // Der Prototyp kennt Markierungen nur global; hier hat jedes Projekt seine
     // eigenen – das erste behält die IDs, die anderen bekommen Kopien.
     marks: d.projects.flatMap((p) =>

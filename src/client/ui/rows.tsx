@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
 import { checklist } from '@shared/checklist.js';
-import { effectiveTags } from '@shared/inherit.js';
+import { effectiveTags, inheritedTagLabel } from '@shared/inherit.js';
 import { isDone, type Status, type Task } from '@shared/model.js';
 import { implicitStatus, implicitWhy, ownUnclear } from '@shared/parentStatus.js';
 import { doneCount, progressPct, total } from '@shared/progress.js';
@@ -321,7 +321,7 @@ function TagCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: Ce
       tabIndex={-1}
       title={
         tags.extra.length
-          ? 'Blasse Labels kommen aus Unteraufgaben – klicken zum Ändern'
+          ? 'Blasse Labels kommen vom Abschnitt oder aus Unteraufgaben – klicken zum Ändern'
           : 'Labels ändern'
       }
       onClick={onClick}
@@ -337,7 +337,7 @@ function TagCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: Ce
           key={x.tag}
           className="tag inherited-val"
           style={tagStyle(x.tag)}
-          title={`Aus Unteraufgabe „${x.from.title}“`}
+          title={inheritedTagLabel(x)}
         >
           {x.tag}
         </span>

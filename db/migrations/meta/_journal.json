@@ -218,6 +218,13 @@
       "when": 1797772596357,
       "tag": "0030_release_aufgaben",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797865784418,
+      "tag": "0031_label_bilder",
+      "breakpoints": true
     }
   ]
 }

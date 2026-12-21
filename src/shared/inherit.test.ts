@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { effectiveCover, effectiveSection, effectiveTags, projectTags } from './inherit.js';
+import { effectiveCover, effectiveSection, effectiveTags, projectTags, sectionLabel } from './inherit.js';
 import { Builder } from './testing.js';
 
 describe('Der Abschnitt im Designbuch vererbt nach unten', () => {
@@ -166,5 +166,66 @@ describe('Titelbilder: Unterabschnitte erben das Bild ihres Abschnitts', () => {
 
   it('das eigene Bild des Tasks sticht den Abschnitt', () => {
     assert.deepEqual(cover('g'), ['bg', 'task']);
+  });
+});
+
+describe('Labels an Abschnitten des Designbuchs', () => {
+  // §4 „Game Design“, §5 „Data“; §5.5 erbt, §5.6 hat ein eigenes.
+  const build = (labelCovers: Record<string, string> = {}, sectionCover?: string) => {
+    const b = new Builder()
+      .project('p1')
+      .task('s4', 'p1', { doc: true, tags: ['Game Design'] })
+      .task('s41', 'p1', { doc: true, parentId: 's4' })
+      .task('s5', 'p1', { doc: true, tags: ['Data'], coverImageId: sectionCover ?? null })
+      .task('s55', 'p1', { doc: true, parentId: 's5' })
+      .task('s56', 'p1', { doc: true, parentId: 's5', tags: ['UI'] })
+      .task('a', 'p1', { sectionId: 's41', tags: ['code'] })
+      .task('a1', 'p1', { parentId: 'a' })
+      .task('b', 'p1', { sectionId: 's55' })
+      .task('c', 'p1', { sectionId: 's56' })
+      .task('m', 'p1')
+      .task('m1', 'p1', { parentId: 'm', sectionId: 's55' })
+      .task('n', 'p1', { sectionId: 's55', tags: ['Data'] });
+    b.raw().projects[0]!.labelCovers = labelCovers;
+    b.raw().projects[0]!.coverImageId = 'bp';
+    return b.build();
+  };
+  const ws = build();
+  const extra = (id: string) => effectiveTags(ws, ws.task(id)!).extra.map((x) => [x.tag, x.from.id, x.via]);
+
+  it('der Abschnitt gibt sein Label an verknüpfte Aufgaben und deren Unteraufgaben', () => {
+    assert.deepEqual(effectiveTags(ws, ws.task('a')!).tags, ['code', 'Game Design']);
+    assert.deepEqual(extra('a'), [['Game Design', 's4', 'section']]);
+    assert.deepEqual(extra('a1'), [['Game Design', 's4', 'section']]);
+  });
+
+  it('ein Unterabschnitt erbt – oder hat sein eigenes, das gewinnt', () => {
+    assert.deepEqual(extra('b'), [['Data', 's5', 'section']]);
+    assert.deepEqual(extra('c'), [['UI', 's56', 'section']]);
+  });
+
+  it('nach oben wandert auch das Label vom Abschnitt einer Unteraufgabe', () => {
+    assert.deepEqual(extra('m'), [['Data', 'm1', 'sub']]);
+  });
+
+  it('ein eigenes gleiches Label erscheint nur einmal', () => {
+    assert.deepEqual(effectiveTags(ws, ws.task('n')!).tags, ['Data']);
+  });
+
+  it('Abschnitte erben nur von oben, nicht von Unterabschnitten', () => {
+    assert.deepEqual(extra('s55'), [['Data', 's5', 'section']]);
+    assert.deepEqual(extra('s5'), []);
+    assert.equal(sectionLabel(ws, ws.task('s41')!)?.tag, 'Game Design');
+  });
+
+  it('Titelbild: das Label nach dem Abschnitt, vor dem Projekt', () => {
+    const cover = (w: ReturnType<typeof build>, id: string) => {
+      const e = effectiveCover(w, w.task(id)!);
+      return e && [e.imageId, e.from.kind];
+    };
+    assert.deepEqual(cover(build({ Data: 'bd' }), 'b'), ['bd', 'label']);
+    assert.deepEqual(cover(build({ Data: 'bd' }, 'b5'), 'b'), ['b5', 'section']);
+    assert.deepEqual(cover(build({ Data: 'bd' }), 'c'), ['bp', 'project']);
+    assert.deepEqual(cover(build({ Data: 'bd' }), 'm'), ['bp', 'project']);
   });
 });
