@@ -337,9 +337,6 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
   ];
 }
 
-/** Der Ordner der Galerie, in dem hochgeladene Titelbilder landen – je Projekt. */
-const COVER_FOLDER = 'Cardimages';
-
 /** Setzt oder entfernt das Titelbild (`null`) – am Task oder als Vorgabe. */
 export async function setCover(owner: CoverOwner, imageId: string | null): Promise<void> {
   const store = useStore.getState();
@@ -353,7 +350,7 @@ export async function setCover(owner: CoverOwner, imageId: string | null): Promi
 
 /**
  * Eine Datei vom Rechner (gezogen oder eingefügt) wird zum Titelbild: wie jedes
- * Bild verkleinert und als WebP hochgeladen, abgelegt in „Cardimages“.
+ * Bild verkleinert und als WebP hochgeladen, abgelegt im Titelbild-Ordner aus den Einstellungen.
  */
 export async function uploadCover(owner: CoverOwner, list: FileList | File[] | null | undefined): Promise<void> {
   const file = imagesIn(list)[0];
@@ -361,13 +358,13 @@ export async function uploadCover(owner: CoverOwner, list: FileList | File[] | n
   const store = useStore.getState();
   store.say('Titelbild wird vorbereitet …');
   try {
-    const { imageMaxKb, imageMaxEdge } = store.settings;
+    const { imageMaxKb, imageMaxEdge, coverImageFolder } = store.settings;
     const prepared = await prepareImage(file, {
       maxKb: imageMaxKb,
       maxEdge: imageMaxEdge,
     });
     const projectId = coverProject(owner);
-    const folderId = await topFolder(projectId, COVER_FOLDER);
+    const folderId = await topFolder(projectId, coverImageFolder);
     const meta = await api.addImage({ ...prepared, projectId, folderId });
     await setCover(owner, meta.id);
   } catch (e) {

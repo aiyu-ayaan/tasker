@@ -456,6 +456,7 @@ export const settingsBody = z
     imageMaxKb: z.number().int().min(50).max(5000),
     imageMaxEdge: z.number().int().min(400).max(8000),
     designImageFolder: z.string().trim().min(1).max(120),
+    coverImageFolder: z.string().trim().min(1).max(120),
   })
   .partial();
 
