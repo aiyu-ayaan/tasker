@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node live/dev.mjs",
+    "demo": "node live/dev.mjs --demo",
     "dev:server": "tsx watch --env-file-if-exists=.env src/server/index.ts",
     "dev:client": "vite",
     "build": "pnpm build:client && pnpm build:server",
