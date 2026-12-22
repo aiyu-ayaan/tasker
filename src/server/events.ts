@@ -10,7 +10,7 @@ import type { ChangeEvent, Envelope } from '../shared/events.js';
  * Datenverlust.
  */
 /** Whom a change concerns: whoever may open one of these projects, or one person. */
-export type Audience = { projects: string[] } | { user: string };
+export type Audience = { projects: string[]; /** Also them, whatever they may open. */ people?: string[] } | { user: string };
 
 type Listener = (e: Envelope, to: Audience) => void;
 

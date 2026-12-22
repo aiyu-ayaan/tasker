@@ -25,6 +25,8 @@ import {
   outlineBody,
   purgeBody,
   settingsBody,
+  shareLinkBody,
+  sharePersonBody,
   stepsBody,
   patchBody,
   patchSchemas,
@@ -34,7 +36,8 @@ import { CLIENT_HEADER, type ChangeEvent } from '../shared/events.js';
 import type { Task } from '../shared/model.js';
 import { loadLogs, logScopes } from './burnup.js';
 import { convertCodecksRefs, importCodecks } from './codecks.js';
-import { canOpen, claim, guard, hears, ownedBy, touchedBy, userOf } from './access.js';
+import { claim, guard, heard, isOwner, ownedBy, projectRole, readable, touchedBy, userOf, viewerOf } from './access.js';
+import { accessInfo, addPerson, fileOf, openFile, removePerson, setLink, shareInfo } from './shares.js';
 import type { DbCtx } from './db.js';
 import { drawable, renderDrawing } from './drawingImage.js';
 import { createDrawing, drawingPreview, loadDrawings, patchDrawing, removeDrawing } from './drawings.js';
@@ -108,6 +111,9 @@ const INTAKE_TAG = 'ai-created';
 /** Längere Kante eines Zeichnungsbilds, wenn der Client keine nennt. */
 const DRAWING_EDGE = 1600;
 
+/** Streams of people without an account, all together; each one holds a connection open. */
+const MAX_GUEST_STREAMS = 1000;
+
 /** Lebenszeichen im Änderungs-Strom, damit Proxys die Verbindung nicht schließen. */
 const PING_MS = 25_000;
 /** So lange hält ein Strom, dann beginnt der Browser einen neuen – unter Railways 15 Minuten. */
@@ -122,9 +128,10 @@ export function dataRoutes(
   const app = new Hono();
   const run = (...args: RunArgs) => runWith(ctx, ...args);
   const addons = new AddonHub(bus, o);
-  const scopeOf = (c: Context): string[] => ownedBy(ctx, userOf(c).id);
+  let guestStreams = 0;
+  const scopeOf = (c: Context): string[] => readable(ctx, userOf(c).id);
   /** The connected add-ons of the user's own projects. */
-  const addonsFor = (userId: string) => addons.list().filter((a) => canOpen(ctx, userId, a.projectId));
+  const addonsFor = (userId: string) => addons.list().filter((a) => isOwner(ctx, userId, a.projectId));
 
   app.use('*', guard(ctx) as MiddlewareHandler);
 
@@ -133,12 +140,19 @@ export function dataRoutes(
   // Das Burnup-Protokoll kommt mit; ein neuer Tag bekommt dabei seinen Eintrag.
   app.get('/bootstrap', (c) => {
     logScopes(ctx);
+    const viaToken = (c.get as (key: string) => unknown)('viaToken') === true;
+    const file = c.req.query('file');
+    if (file && !viaToken) {
+      const boot = openFile(ctx, viewerOf(c), file);
+      if (!boot) return c.json({ error: tx('routes.notFound') }, 404);
+      const isProject = fileOf(ctx, file)?.kind === 'project';
+      return c.json({ ...boot, milestoneLog: isProject ? loadLogs(ctx, [file]) : {}, addons: [] });
+    }
     const scope = scopeOf(c);
     const boot = loadBootstrap(ctx, scope);
     // Säulen, Glossar und Kataloge des Designbuchs sowie die Notizen sind per Token nicht freigegeben.
-    const viaToken = (c.get as (key: string) => unknown)('viaToken') === true;
     const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], notes: [], sectionArchived: [] } : boot;
-    return c.json({ ...shown, milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id) });
+    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id) });
   });
 
   app.get('/archive', (c) => {
@@ -150,7 +164,7 @@ export function dataRoutes(
   // Milestones und Aufgaben eines Releases samt Archiviertem – daraus baut der Client das Changelog.
   app.get('/changelog/:releaseId', (c) => run(c, bus, () => loadChangelog(ctx, c.req.param('releaseId'))));
 
-  app.get('/trash', (c) => c.json({ entries: loadTrash(ctx, scopeOf(c)), days: TRASH_DAYS }));
+  app.get('/trash', (c) => c.json({ entries: loadTrash(ctx, ownedBy(ctx, userOf(c).id)), days: TRASH_DAYS }));
 
   app.get('/settings', (c) => c.json(getSettings(ctx, userOf(c).id)));
 
@@ -236,17 +250,23 @@ export function dataRoutes(
     const viaToken = (c.get as (key: string) => unknown)('viaToken') === true;
     const project = c.req.query('project') ?? '';
     const asAddon =
-      viaToken && c.req.query('addon') === 'godot' && !!ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?').get(project)
+      viaToken && c.req.query('addon') === 'godot' && isOwner(ctx, userOf(c).id, project) && !!fileOf(ctx, project)
         ? { projectId: project, name: (c.req.query('name') ?? '').trim().slice(0, 60) || 'Godot' }
         : null;
-    const user = userOf(c);
+    const viewer = viewerOf(c);
+    const file = c.req.query('file') ?? null;
+    if (!viewer && guestStreams >= MAX_GUEST_STREAMS) return c.json({ error: tx('index.tooFast') }, 429);
     return streamSSE(c, async (stream) => {
+      if (!viewer) guestStreams++;
       const unsubscribe = bus.subscribe((envelope, to) => {
-        if (!hears(ctx, user.id, to)) return;
+        const e = heard(ctx, viewer, file, envelope.event, to);
+        if (!e) return;
+        // Godot runs on the owner's computer and is only their business.
+        if ((e.type === 'addons' || e.type === 'godot') && !(viewer && !file)) return;
+        if (e.type === 'godot' && 'projects' in to && !to.projects.some((id) => isOwner(ctx, viewer!.id, id))) return;
         // Wie beim Startpaket: das Designbuch (außer seinen Abschnitten) geht nicht an Tokens.
-        const e = envelope.event;
         if (viaToken && (e.type === 'upsert' || e.type === 'delete') && SESSION_ONLY.has(e.kind)) return;
-        const seen = e.type === 'addons' ? { ...envelope, event: { ...e, addons: addonsFor(user.id) } } : envelope;
+        const seen = { ...envelope, event: e.type === 'addons' ? { ...e, addons: addonsFor(viewer!.id) } : e };
         void stream.writeSSE({ id: String(envelope.id), data: JSON.stringify(seen) });
       });
       const leave = asAddon
@@ -275,6 +295,7 @@ export function dataRoutes(
       }
       unsubscribe();
       leave();
+      if (!viewer) guestStreams--;
     });
   });
 
@@ -304,7 +325,7 @@ export function dataRoutes(
     if (!body.success) return fail(c, body.error);
     const { requestId, state, message } = body.data;
     const project = addons.projectOf(requestId);
-    return project && canOpen(ctx, userOf(c).id, project) && addons.status(requestId, state, message ?? null)
+    return project && isOwner(ctx, userOf(c).id, project) && addons.status(requestId, state, message ?? null)
       ? c.json({ ok: true })
       : c.json({ error: tx('routes.thisJobDoesNotExist') }, 404);
   });
@@ -336,7 +357,8 @@ export function dataRoutes(
     return c.body(found.bytes as unknown as ArrayBuffer, 200, {
       'Content-Type': found.mime,
       'Content-Length': String(found.bytes.length),
-      'Cache-Control': 'public, max-age=31536000, immutable',
+      // Not for shared caches: a proxy would hand it to people who may not see it.
+      'Cache-Control': 'private, max-age=31536000, immutable',
       ETag: `"${c.req.param('id')}${small ? '-k' : ''}"`,
     });
   });
@@ -471,6 +493,50 @@ export function dataRoutes(
     const body = folderSort.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
     return run(c, bus, () => moveImages(ctx, body.data.ids, body.data.folderId));
+  });
+
+  /* ------------------------------------------------------------- Sharing */
+
+  const told = (c: Context, people: string[] = []): void =>
+    void bus.publish({ type: 'access' }, c.req.header(CLIENT_HEADER) ?? null, { projects: touchedBy(c), people });
+  /** `guard` lets every id through that belongs to the owner; only projects and pages can be shared. */
+  const shareable = (c: Context) => fileOf(ctx, c.req.param('id') as string);
+
+  app.get('/share/:id', (c) =>
+    shareable(c) ? c.json(shareInfo(ctx, c.req.param('id'))) : c.json({ error: tx('routes.notFound') }, 404),
+  );
+
+  app.put('/share/:id', async (c) => {
+    const body = shareLinkBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    if (!shareable(c)) return c.json({ error: tx('routes.notFound') }, 404);
+    setLink(ctx, c.req.param('id'), body.data.level, body.data.role);
+    told(c);
+    return c.json(shareInfo(ctx, c.req.param('id')));
+  });
+
+  app.post('/share/:id/people', async (c) => {
+    const body = sharePersonBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    const file = shareable(c);
+    if (!file) return c.json({ error: tx('routes.notFound') }, 404);
+    const id = c.req.param('id');
+    const error = addPerson(ctx, id, file.projectId, body.data.email, body.data.role);
+    if (error) return c.json({ error }, 400);
+    const info = shareInfo(ctx, id);
+    told(c, info.people.map((p) => p.id));
+    return c.json(info);
+  });
+
+  // The owner removes somebody, or somebody leaves.
+  app.delete('/share/:id/people/:userId', (c) => {
+    const file = shareable(c);
+    const { id, userId } = c.req.param();
+    const me = userOf(c).id;
+    const owns = !!file && isOwner(ctx, me, file.projectId);
+    if (!file || (!owns && userId !== me) || !removePerson(ctx, id, userId)) return c.json({ error: tx('routes.notFound') }, 404);
+    told(c, [userId]);
+    return c.json(owns ? shareInfo(ctx, id) : { ok: true });
   });
 
   /* ---------------------------------------------------------- Schreiben */
@@ -635,7 +701,7 @@ export function dataRoutes(
     const body = codecksRefsBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
     const { csvs, dryRun } = body.data;
-    return run(c, bus, () => convertCodecksRefs(ctx, csvs, { scope: scopeOf(c), ...(dryRun ? { dryRun } : {}) }), {
+    return run(c, bus, () => convertCodecksRefs(ctx, csvs, { scope: ownedBy(ctx, userOf(c).id), ...(dryRun ? { dryRun } : {}) }), {
       ...(dryRun ? {} : { event: () => ({ type: 'reload', reason: tx('routes.codecksLinksConverted') }) as const }),
     });
   });

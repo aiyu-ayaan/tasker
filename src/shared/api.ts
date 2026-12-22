@@ -516,3 +516,31 @@ export const archiveQuery = z.object({
  * mit – statt das ganze Archiv zu laden.
  */
 export type Stub = { id: string; title: string; archived: true };
+
+/* ------------------------------------------------------------------ Sharing */
+
+export type ShareRole = 'view' | 'edit';
+/** What somebody may do with a project or note. Only the owner shares and deletes it. */
+export type Role = ShareRole | 'owner';
+export type ShareLevel = 'restricted' | 'account' | 'everyone';
+
+const shareRole = z.enum(['view', 'edit']);
+export const shareLinkBody = z.object({ level: z.enum(['restricted', 'account', 'everyone']), role: shareRole });
+export const sharePersonBody = z.object({ email: z.string().trim().toLowerCase().min(1).max(200), role: shareRole });
+
+export type SharePerson = { id: string; name: string; email: string; avatar: string; role: ShareRole };
+
+/** Who may open a project or note, for its owner. */
+export type ShareInfo = {
+  level: ShareLevel;
+  role: ShareRole;
+  people: SharePerson[];
+  /** Where it is open to others as well: a page above, or its project. */
+  inherited: { id: string; title: string; kind: 'project' | 'note' }[];
+};
+
+/** A project of the start data: what one may do there, and whose it is. */
+export type ProjectAccess = { role: Role; owner: { name: string; avatar: string } | null };
+
+/** A single page somebody else shared by name. */
+export type SharedNote = { id: string; title: string; icon: string; role: ShareRole; owner: string };

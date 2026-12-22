@@ -3,12 +3,16 @@ import { matchedRoutes } from 'hono/route';
 import type { User } from './auth.js';
 import type { DbCtx } from './db.js';
 import type { Audience } from './events.js';
+import type { Role, ShareRole } from '../shared/api.js';
+import type { ChangeEvent } from '../shared/events.js';
+import type { Note } from '../shared/model.js';
 import { tx } from '../shared/i18n/index.js';
 
 /**
  * Who may open what. Everything hangs off a project, so a project has an owner and
- * everything else is looked up through its project. The only exception is a gallery
- * folder without a project; it has an owner of its own.
+ * everything else is looked up through its project. Exceptions are a gallery folder
+ * without a project, which has an owner of its own, and a note, which can be shared
+ * alone together with the pages below it.
  *
  * `guard` stands in front of all data routes and refuses a request that names the id
  * of something the user may not open, wherever in the request it stands. A route only
@@ -67,11 +71,112 @@ export const ownerOf = (ctx: DbCtx, id: string): string | null =>
 export const ownedBy = (ctx: DbCtx, userId: string): string[] =>
   (ctx.sqlite.prepare('SELECT id FROM resource_owner WHERE user_id = ?').all(userId) as { id: string }[]).map((r) => r.id);
 
-export const canOpen = (ctx: DbCtx, userId: string, id: string): boolean => ownerOf(ctx, id) === userId;
+export const isOwner = (ctx: DbCtx, userId: string, id: string): boolean => ownerOf(ctx, id) === userId;
 
-/** Whether a change concerns this person, see `EventBus`. */
-export const hears = (ctx: DbCtx, userId: string, to: Audience): boolean =>
-  'user' in to ? to.user === userId : to.projects.some((id) => canOpen(ctx, userId, id));
+/* ------------------------------------------------------------------- Roles */
+
+/** Who is asking; `null` is somebody who is not signed in. */
+export type Viewer = { id: string } | null;
+
+const RANK: Record<Role, number> = { view: 1, edit: 2, owner: 3 };
+const higher = (a: Role | null, b: Role | null): Role | null => (!a ? b : !b ? a : RANK[a] >= RANK[b] ? a : b);
+export const allows = (role: Role | null, need: Role): boolean => !!role && RANK[role] >= RANK[need];
+
+/** The highest role from the link and the list of people of these projects and notes. */
+function granted(ctx: DbCtx, who: Viewer, ids: string[]): ShareRole | null {
+  const row = ctx.sqlite
+    .prepare(
+      `SELECT role FROM share_link WHERE id IN (SELECT value FROM json_each(:ids)) AND (level = 'everyone' OR :user IS NOT NULL)
+       UNION ALL SELECT role FROM share_member WHERE id IN (SELECT value FROM json_each(:ids)) AND user_id = :user
+       ORDER BY role LIMIT 1`, // 'edit' sorts before 'view'
+    )
+    .get({ ids: JSON.stringify(ids), user: who?.id ?? null }) as { role: ShareRole } | undefined;
+  return row?.role ?? null;
+}
+
+/** On a project, or on a gallery folder without one. What is in the trash is the owner's alone. */
+export function projectRole(ctx: DbCtx, who: Viewer, id: string): Role | null {
+  if (who && isOwner(ctx, who.id, id)) return 'owner';
+  return ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?').get(id) ? granted(ctx, who, [id]) : null;
+}
+
+/** The page itself and those above it, innermost first. */
+export const pathOf = (ctx: DbCtx, noteId: string): { id: string; projectId: string; title: string }[] =>
+  ctx.sqlite
+    .prepare(
+      `WITH RECURSIVE up(id, parent_id, project_id, title, depth) AS (
+         SELECT id, parent_id, project_id, title, 0 FROM note WHERE id = ?
+         UNION ALL SELECT n.id, n.parent_id, n.project_id, n.title, up.depth + 1 FROM note n JOIN up ON n.id = up.parent_id WHERE up.depth < 200
+       ) SELECT id, project_id AS projectId, title FROM up ORDER BY depth`,
+    )
+    .all(noteId) as { id: string; projectId: string; title: string }[];
+
+/** A page follows its project and the pages above it; the highest role counts. */
+export function noteRole(ctx: DbCtx, who: Viewer, noteId: string): Role | null {
+  const path = pathOf(ctx, noteId);
+  const project = path[0]?.projectId;
+  if (!project) return null;
+  return higher(projectRole(ctx, who, project), granted(ctx, who, path.map((n) => n.id)));
+}
+
+/** A picture can also be seen by whoever may open a page that shows it. */
+function imageRole(ctx: DbCtx, who: Viewer, imageId: string, projectId: string): Role | null {
+  const role = projectRole(ctx, who, projectId);
+  if (role) return role;
+  const notes = ctx.sqlite
+    .prepare("SELECT id FROM note WHERE project_id = ? AND instr(desc, '/api/bilder/' || ?) > 0")
+    .all(projectId, imageId) as { id: string }[];
+  return notes.some((n) => noteRole(ctx, who, n.id)) ? 'view' : null;
+}
+
+/** Projects the person owns or is listed on. One opened by its link is not in the lists. */
+export const readable = (ctx: DbCtx, userId: string): string[] => [
+  ...ownedBy(ctx, userId),
+  ...(
+    ctx.sqlite
+      .prepare(
+        `SELECT p.id FROM share_member s JOIN project p ON p.id = s.id
+          WHERE s.user_id = :user AND NOT EXISTS (SELECT 1 FROM resource_owner o WHERE o.id = s.id AND o.user_id = :user)`,
+      )
+      .all({ user: userId }) as { id: string }[]
+  ).map((r) => r.id),
+];
+
+/* ------------------------------------------------------------------ Events */
+
+/** A page alone, as its readers get it: nothing leads to what lies around it. */
+export const asRoot = (note: Note, fileId: string): Note => (note.id === fileId ? { ...note, parentId: null } : note);
+
+/**
+ * What of a change this listener gets, or `null`. `file` is the one project or page it has
+ * open by link; without it, it hears of everything in its lists. Asked anew for every
+ * change, so that taking access away works at once.
+ */
+export function heard(ctx: DbCtx, who: Viewer, file: string | null, event: ChangeEvent, to: Audience): ChangeEvent | null {
+  if ('user' in to) return who?.id === to.user ? event : null;
+  if (who && to.people?.includes(who.id)) return event;
+  const page = file ? pathOf(ctx, file)[0] : undefined;
+  const home = file ? (page?.projectId ?? file) : null;
+  if (event.type === 'access') {
+    return home ? (to.projects.includes(home) ? event : null) : to.projects.some((id) => who && projectRole(ctx, who, id)) ? event : null;
+  }
+  // The object of a change can lie in one project and mention another.
+  const object = event.type === 'upsert' ? (event.object as { id: string; projectId?: string }) : null;
+  const within = object?.projectId
+    ? [object.projectId]
+    : event.type === 'upsert' && event.kind === 'project'
+      ? [object?.id as string]
+      : to.projects;
+  if (!page) {
+    const mine = within.filter((id) => (!home || id === home) && projectRole(ctx, who, id));
+    return (event.type === 'upsert' ? mine.length === within.length : mine.length > 0) ? event : null;
+  }
+  if (!within.includes(page.projectId) || !noteRole(ctx, who, page.id)) return null;
+  if (event.type === 'reload' || (event.type === 'delete' && event.kind === 'note')) return { type: 'reload', reason: '' };
+  if (event.type !== 'upsert' || event.kind !== 'note') return null;
+  const note = event.object as Note;
+  return pathOf(ctx, note.id).some((n) => n.id === page.id) ? { ...event, object: asRoot(note, page.id) } : null;
+}
 
 /* ------------------------------------------------------------------- Guard */
 
@@ -79,21 +184,29 @@ const BY_PROJECT = ['task', 'milestone', '"group"', '"release"', 'pillar', 'term
 
 const LOOKUP = `
   WITH ask(id) AS (SELECT value FROM json_each(?))
-  SELECT x.id, x.id AS resource FROM ask JOIN resource_owner x ON x.id = ask.id
-  UNION ALL SELECT x.id, x.id FROM ask JOIN project x ON x.id = ask.id
-  UNION ALL SELECT x.id, COALESCE(x.project_id, x.id) FROM ask JOIN image_folder x ON x.id = ask.id
-  UNION ALL SELECT x.id, ${TRASH_PROJECT} FROM ask JOIN trash x ON x.id = ask.id
-  UNION ALL SELECT x.id, r.project_id FROM ask JOIN release_stage x ON x.id = ask.id JOIN "release" r ON r.id = x.release_id
-  UNION ALL SELECT x.id, r.project_id FROM ask JOIN release_heading x ON x.id = ask.id JOIN "release" r ON r.id = x.release_id
-  UNION ALL SELECT x.id, COALESCE(t.project_id, m.project_id) FROM ask JOIN drawing x ON x.id = ask.id
+  SELECT x.id, x.id AS project, 'project' AS kind FROM ask JOIN resource_owner x ON x.id = ask.id
+  UNION SELECT x.id, x.id, 'project' FROM ask JOIN project x ON x.id = ask.id
+  UNION SELECT x.id, COALESCE(x.project_id, x.id), 'folder' FROM ask JOIN image_folder x ON x.id = ask.id
+  UNION SELECT x.id, ${TRASH_PROJECT}, 'trash' FROM ask JOIN trash x ON x.id = ask.id
+  UNION SELECT x.id, r.project_id, 'stage' FROM ask JOIN release_stage x ON x.id = ask.id JOIN "release" r ON r.id = x.release_id
+  UNION SELECT x.id, r.project_id, 'heading' FROM ask JOIN release_heading x ON x.id = ask.id JOIN "release" r ON r.id = x.release_id
+  UNION SELECT x.id, COALESCE(t.project_id, m.project_id), 'drawing' FROM ask JOIN drawing x ON x.id = ask.id
     LEFT JOIN task t ON t.id = x.task_id LEFT JOIN milestone m ON m.id = x.milestone_id
-  ${BY_PROJECT.map((t) => `UNION ALL SELECT x.id, x.project_id FROM ask JOIN ${t} x ON x.id = ask.id`).join('\n  ')}`;
+  ${BY_PROJECT.map((t) => `UNION SELECT x.id, x.project_id, '${t.replaceAll('"', '')}' FROM ask JOIN ${t} x ON x.id = ask.id`).join('\n  ')}`;
 
-/** What the ids belong to. An id nobody knows is left out; `null` is something without an owner. */
-export const resourcesOf = (ctx: DbCtx, ids: Iterable<string>): (string | null)[] => {
-  const rows = ctx.sqlite.prepare(LOOKUP).all(JSON.stringify([...ids])) as { resource: string | null }[];
-  return [...new Set(rows.map((r) => r.resource))];
-};
+type Ref = { id: string; project: string | null; kind: string };
+
+/** What the ids are and which project they belong to. An id nobody knows is left out. */
+const refsOf = (ctx: DbCtx, ids: Iterable<string>): Ref[] => ctx.sqlite.prepare(LOOKUP).all(JSON.stringify([...ids])) as Ref[];
+
+const roleOn = (ctx: DbCtx, who: Viewer, ref: Ref): Role | null =>
+  !ref.project
+    ? null
+    : ref.kind === 'note'
+      ? noteRole(ctx, who, ref.id)
+      : ref.kind === 'image'
+        ? imageRole(ctx, who, ref.id, ref.project)
+        : projectRole(ctx, who, ref.project);
 
 /** Large and free of ids: the scene and picture of a drawing, and imported files. */
 const NO_IDS = new Set(['scene', 'svg', 'csv', 'csvs']);
@@ -111,60 +224,80 @@ function collect(value: unknown, out: Set<string>): void {
 }
 
 /**
- * All data routes. `ids`: the request names what it is about, and the guard is enough.
- * `own`: the route lists or creates something and has to filter or claim by itself.
- * A route that is missing here does not answer, so a new one cannot be forgotten.
+ * All data routes, with the role they need on everything the request names. `self`: the
+ * route lists or creates something and has to filter or claim by itself; what it names
+ * needs `view` to read and `edit` to write. A route that is missing here does not answer,
+ * so a new one cannot be forgotten.
  */
-export const ROUTES: Record<string, 'ids' | 'own'> = {
-  'GET /bootstrap': 'own',
-  'GET /archive': 'own',
-  'GET /changelog/:releaseId': 'ids',
-  'GET /trash': 'own',
-  'GET /settings': 'own',
-  'PATCH /settings': 'own',
-  'GET /graph/:id': 'ids',
-  'PUT /graph/:id': 'ids',
-  'GET /drawings': 'ids',
-  'POST /drawings': 'ids',
-  'PATCH /drawings/:id': 'ids',
-  'DELETE /drawings/:id': 'ids',
-  'GET /zeichnungsbild': 'ids',
-  'GET /events': 'own',
-  'POST /godot/refine': 'ids',
-  'POST /godot/status': 'own',
-  'GET /bilder': 'own',
-  'GET /bilder/:id': 'ids',
-  'POST /bilder': 'ids',
-  'POST /bilder/:id/loeschen': 'ids',
-  'POST /bilder/:id/zurueck': 'ids',
-  'POST /bildordner': 'own',
-  'PATCH /bildordner/:id': 'ids',
-  'DELETE /bildordner/:id': 'ids',
-  'POST /bildordner/einsortieren': 'ids',
-  'POST /trash/:id/restore': 'ids',
-  'DELETE /trash/:id': 'ids',
-  'POST /trash/purge': 'ids',
-  'POST /move': 'ids',
-  'POST /duplicate': 'ids',
-  'POST /design/gliederung': 'ids',
-  'GET /design/verlauf/:id': 'ids',
-  'GET /design/stand/:projectId': 'ids',
-  'POST /convert': 'ids',
-  'POST /convert-milestone': 'ids',
-  'POST /checklist': 'ids',
-  'POST /bulk': 'ids',
-  'POST /steps': 'ids',
-  'POST /import/codecks': 'own',
-  'POST /import/codecks-refs': 'own',
-  'POST /intake/task': 'ids',
-  'DELETE /intake/task/:id': 'ids',
+export const ROUTES: Record<string, Role | 'self'> = {
+  'GET /bootstrap': 'self',
+  'GET /archive': 'self',
+  'GET /changelog/:releaseId': 'view',
+  'GET /trash': 'self',
+  'GET /settings': 'self',
+  'PATCH /settings': 'self',
+  'GET /graph/:id': 'view',
+  'PUT /graph/:id': 'edit',
+  'GET /drawings': 'view',
+  'POST /drawings': 'edit',
+  'PATCH /drawings/:id': 'edit',
+  'DELETE /drawings/:id': 'edit',
+  'GET /zeichnungsbild': 'view',
+  'GET /events': 'self',
+  // Runs on the owner's computer.
+  'POST /godot/refine': 'owner',
+  'POST /godot/status': 'self',
+  'GET /bilder': 'self',
+  'GET /bilder/:id': 'view',
+  'POST /bilder': 'edit',
+  'POST /bilder/:id/loeschen': 'edit',
+  'POST /bilder/:id/zurueck': 'edit',
+  'POST /bildordner': 'self',
+  'PATCH /bildordner/:id': 'edit',
+  'DELETE /bildordner/:id': 'edit',
+  'POST /bildordner/einsortieren': 'edit',
+  'POST /trash/:id/restore': 'edit',
+  'DELETE /trash/:id': 'owner',
+  'POST /trash/purge': 'owner',
+  'POST /move': 'edit',
+  'POST /duplicate': 'edit',
+  'POST /design/gliederung': 'edit',
+  'GET /design/verlauf/:id': 'view',
+  'GET /design/stand/:projectId': 'view',
+  'POST /convert': 'edit',
+  'POST /convert-milestone': 'edit',
+  'POST /checklist': 'edit',
+  'POST /bulk': 'edit',
+  'POST /steps': 'edit',
+  'POST /import/codecks': 'self',
+  'POST /import/codecks-refs': 'self',
+  'POST /intake/task': 'edit',
+  'DELETE /intake/task/:id': 'edit',
   // Creating a project is the one case without an id; the route claims it.
-  'POST /kind/:kind': 'own',
-  'PATCH /kind/:kind/:id': 'ids',
-  'DELETE /kind/:kind/:id': 'ids',
-  'POST /kind/:kind/:id/archive': 'ids',
-  'POST /kind/:kind/:id/restore': 'ids',
+  'POST /kind/:kind': 'self',
+  'PATCH /kind/:kind/:id': 'edit',
+  'DELETE /kind/:kind/:id': 'edit',
+  'POST /kind/:kind/:id/archive': 'edit',
+  'POST /kind/:kind/:id/restore': 'edit',
+  'GET /share/:id': 'owner',
+  'PUT /share/:id': 'owner',
+  'POST /share/:id/people': 'owner',
+  // The owner removes anybody, everybody else only themselves; the route checks it.
+  'DELETE /share/:id/people/:userId': 'view',
 };
+
+/** What works without signing in, on something that is open to everyone. Writing is limited to the text of a page. */
+export const GUEST_ROUTES = [
+  'GET /bootstrap',
+  'GET /events',
+  'GET /changelog/:releaseId',
+  'GET /drawings',
+  'GET /zeichnungsbild',
+  'GET /bilder/:id',
+  'GET /design/verlauf/:id',
+  'GET /design/stand/:projectId',
+  'PATCH /kind/:kind/:id',
+];
 
 /** The route that will answer, as it is written in `ROUTES`. */
 function routeOf(c: Context): string | undefined {
@@ -183,32 +316,75 @@ const part = (raw: string): string => {
   }
 };
 
-/** What `guard` leaves for the routes. */
-export type AccessVars = { user: User; viaToken: boolean; touched: string[] };
+type Step = { op?: unknown; kind?: unknown; changes?: unknown };
+const TEXT_FIELDS = new Set(['title', 'desc', 'icon']);
+/** Only the text of a page, not where it sits. */
+const isText = (kind: unknown, changes: unknown): boolean =>
+  kind === 'note' && !!changes && typeof changes === 'object' && Object.keys(changes).every((k) => TEXT_FIELDS.has(k));
 
-export const userOf = (c: Context): User => (c.get as (key: string) => unknown)('user') as User;
+/** What a request does, as far as it matters for access. */
+function intent(route: string, c: Context, body: unknown): { text: boolean; subpage: string | null; removesProject: boolean } {
+  const b = (body ?? {}) as { changes?: unknown; steps?: unknown; parentId?: unknown };
+  const steps = (Array.isArray(b.steps) ? b.steps : []) as Step[];
+  const [, kind] = c.req.path.replace(/^\/api(?=\/)/, '').split('/').filter(Boolean).map(part);
+  return {
+    text:
+      (route === 'PATCH /kind/:kind/:id' && isText(kind, b.changes)) ||
+      (route === 'POST /steps' && steps.length > 0 && steps.every((s) => s?.op === 'patch' && isText(s.kind, s.changes))),
+    subpage: route === 'POST /kind/:kind' && kind === 'note' && typeof b.parentId === 'string' ? b.parentId : null,
+    removesProject:
+      (route === 'DELETE /kind/:kind/:id' && kind === 'project') ||
+      steps.some((s) => (s?.op === 'trash' || s?.op === 'purge') && s.kind === 'project'),
+  };
+}
+
+/** What `guard` leaves for the routes. */
+export type AccessVars = { user: User | null; viaToken: boolean; touched: string[] };
+
+export const viewerOf = (c: Context): User | null => ((c.get as (key: string) => unknown)('user') as User | undefined) ?? null;
+/** For routes that nobody reaches without signing in. */
+export const userOf = (c: Context): User => viewerOf(c) as User;
 export const touchedBy = (c: Context): string[] => ((c.get as (key: string) => unknown)('touched') as string[] | undefined) ?? [];
 
 export const guard = (ctx: DbCtx): MiddlewareHandler<{ Variables: AccessVars }> => async (c, next) => {
-  const user = c.get('user') as User | undefined;
-  if (!user) return c.json({ error: tx('index.notSignedIn') }, 401);
+  const user = viewerOf(c);
   const route = routeOf(c);
-  if (!route) return c.json({ error: tx('routes.notFound') }, 404);
+  // "Not found" instead of "not allowed": the answer must not say that the id exists.
+  // Without an account it is always "sign in", also for what does not exist.
+  const refuse = () => (user ? c.json({ error: tx('routes.notFound') }, 404) : c.json({ error: tx('index.notSignedIn') }, 401));
+  if (!route || (!user && !GUEST_ROUTES.includes(route))) return refuse();
 
+  const writes = c.req.method !== 'GET' && c.req.method !== 'HEAD';
   const ids = new Set<string>();
   collect(c.req.path.split('/').map(part), ids);
   collect(c.req.queries(), ids);
-  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
-    // Read the way the route reads it, whatever content type the client claims.
-    collect(await (route === 'POST /bilder' ? c.req.parseBody() : c.req.json()).catch(() => null), ids);
+  // Read the way the route reads it, whatever content type the client claims.
+  const body: unknown = writes ? await (route === 'POST /bilder' ? c.req.parseBody() : c.req.json()).catch(() => null) : null;
+  collect(body, ids);
+
+  const refs = refsOf(ctx, ids);
+  const does = intent(route, c, body);
+  const rule = ROUTES[route] as Role | 'self';
+  const need: Role = does.removesProject ? 'owner' : rule === 'self' ? (writes ? 'edit' : 'view') : rule;
+
+  // A page shared alone gives rights on its text and on new pages below it, nothing else.
+  const alone = !writes || does.text || !!does.subpage || route === 'DELETE /share/:id/people/:userId';
+  const parent = does.subpage && refs.find((r) => r.id === does.subpage && r.kind === 'note');
+  for (const ref of refs) {
+    if (ref.kind === 'project' && parent && ref.project === parent.project) continue;
+    const role = ref.kind === 'note' && !alone ? ref.project && projectRole(ctx, user, ref.project) : roleOn(ctx, user, ref);
+    if (allows(role || null, need)) continue;
+    // Somebody who sees it anyway learns why it does not work.
+    return roleOn(ctx, user, ref) ? c.json({ error: tx('routes.viewOnly') }, 403) : refuse();
   }
-
-  const touched = resourcesOf(ctx, ids);
-  // "Not found" instead of "not allowed": the answer must not say that the id exists.
-  if (touched.some((r) => r === null || !canOpen(ctx, user.id, r))) return c.json({ error: tx('routes.notFound') }, 404);
+  if (!user && (!refs.length || (writes && !does.text))) return refuse();
   // Some routes answer or store something for an id nobody knows.
-  if (!touched.length && /^(GET|PUT) .*:/.test(route)) return c.json({ error: tx('routes.notFound') }, 404);
+  if (!refs.length && /^(GET|PUT) .*:|\/share\//.test(route)) return refuse();
 
-  c.set('touched', touched as string[]);
+  const touched = [...new Set(refs.map((r) => r.project as string))];
+  if (writes && new Set(touched.map((id) => ownerOf(ctx, id))).size > 1) {
+    return c.json({ error: tx('routes.differentOwners') }, 403);
+  }
+  c.set('touched', touched);
   await next();
 };
