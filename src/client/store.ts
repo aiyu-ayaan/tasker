@@ -78,6 +78,9 @@ export const VIEW_LABEL: Record<View, string> = {
  */
 export const TABS: View[] = ['skilltree', 'plan', 'timeline', 'design', 'notes', 'bilder', 'archive'];
 
+/** Views that leave room for a page beside them. */
+export const PANE_VIEWS: View[] = ['plan', 'timeline', 'skilltree'];
+
 export type Dialog = 'none' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
 
 /**
@@ -119,6 +122,11 @@ type State = {
   sideOpen: boolean;
   view: View;
   selected: string | null;
+  /**
+   * The open page of the notes, apart from the selected task: both are seen together. In the overview the page
+   * fills the view, in `PANE_VIEWS` it stands beside it, below the inspector of a selected task.
+   */
+  note: string | null;
   /**
    * Kartenansicht (Versuch, Wunsch des Nutzers): die markierte Karte. Ein Klick
    * markiert nur, erst der Doppelklick öffnet den Inspektor
@@ -209,6 +217,8 @@ type State = {
    * verstecken würde.
    */
   reveal: (id: string) => void;
+  /** Follows a link in a text: a task opens beside the page that names it instead of taking its place. */
+  follow: (id: string) => void;
   /**
    * Die Zeichnung, die das Abzeichen an einer Zeile geöffnet hat (`openDraw` im
    * Prototyp) – unabhängig davon, was im Inspektor steht.
@@ -445,6 +455,7 @@ export const useStore = create<State>((set, get) => ({
   sideOpen: false,
   view: 'plan',
   selected: null,
+  note: null,
   marked: null,
   mark: (marked) => set({ marked }),
   editing: null,
@@ -484,11 +495,11 @@ export const useStore = create<State>((set, get) => ({
       // Was inzwischen weg ist – archiviert, gelöscht, woanders hin – fällt aus der Auswahl.
       const multi = new Set([...get().multi].filter((id) => ws.task(id)));
       // The open note can also go with its parent page or on another device.
-      const isSelected = (n: Note): boolean => n.id === get().selected;
-      const noteGone = !!get().boot?.notes.some(isSelected) && !boot.notes.some(isSelected);
+      const isOpen = (n: Note): boolean => n.id === get().note;
+      const noteGone = !!get().boot?.notes.some(isOpen) && !boot.notes.some(isOpen);
       set({
         boot, ws, settings, scope, lastProject, loading: false, multi, addons: boot.addons ?? [],
-        ...(noteGone ? { selected: null } : {}),
+        ...(noteGone ? { note: null } : {}),
       });
       /**
        * Archiv und Papierkorb ziehen mit: offen neu geholt, sonst verworfen und
@@ -508,8 +519,12 @@ export const useStore = create<State>((set, get) => ({
 
   setScope: (scope) => {
     writeLocal(SCOPE_KEY, scope);
+    const { view, note } = get();
+    // A project opens with its overview; beside another view a page of its own may stay.
+    const stays = view !== 'notes' && (scope === 'all' || get().boot?.notes.find((n) => n.id === note)?.projectId === scope);
     set({
       scope,
+      ...(stays ? {} : { note: null }),
       ...(scope === 'all' ? {} : { lastProject: scope }),
       selected: null,
       editing: null,
@@ -569,8 +584,8 @@ export const useStore = create<State>((set, get) => ({
       editing: null,
       sideOpen: false,
       marked: null,
-      // A note only opens in the notes view, there is no inspector for it.
-      ...(get().boot?.notes.some((n) => n.id === get().selected) ? { selected: null } : {}),
+      // The tab leads to the overview itself. From a page to any other view, the page comes along.
+      ...(view === 'notes' ? { note: null } : {}),
     }),
 
   setVelocity: async (velocity) => {
@@ -786,7 +801,16 @@ export const useStore = create<State>((set, get) => ({
       const collapsed = { ...s.collapsed };
       for (const up of [...path.slice(0, -1), ...notePath(s.boot?.projects ?? [], note.projectId)]) collapsed[up.id] = false;
       writeLocal(COLLAPSED_KEY, collapsed);
-      set({ view: 'notes', selected: id, collapsed, multi: new Set(), editing: null, sideOpen: false });
+      set({
+        // Beside the plan it takes the place of the inspector; in the overview an open task stays next to it.
+        ...(s.view === 'notes' ? {} : { selected: null }),
+        ...(PANE_VIEWS.includes(s.view) ? {} : { view: 'notes' }),
+        note: id,
+        collapsed,
+        multi: new Set(),
+        editing: null,
+        sideOpen: false,
+      });
       return;
     }
     const m = ws?.milestone(id) ?? null;
@@ -831,6 +855,15 @@ export const useStore = create<State>((set, get) => ({
     requestAnimationFrame(() =>
       document.querySelector(`[data-row="${id}"]`)?.scrollIntoView({ block: 'nearest' }),
     );
+  },
+
+  follow: (id) => {
+    const { ws, view, select, reveal } = get();
+    const t = ws?.task(id);
+    const m = ws?.milestone(id);
+    const active = t ? ws?.isActive(t) && !ws.isDoc(t) : m && !isArchived(m);
+    if (view === 'notes' && active) select(id);
+    else reveal(id);
   },
 
   undo: async () => {
@@ -1346,7 +1379,7 @@ export const useStore = create<State>((set, get) => ({
         });
         return;
       case 'delete':
-        set(drop(boot, event.kind, event.id));
+        set({ ...drop(boot, event.kind, event.id), ...(event.id === get().note ? { note: null } : {}) });
         return;
       case 'settings':
         set({ settings: event.settings });
@@ -1902,6 +1935,10 @@ export const viewOnly = (s: State): boolean => {
   const id = s.scope === 'all' ? null : currentProjectId(s);
   return !!id && !mayEdit(s, id);
 };
+
+/** The open page, if the current view shows one. */
+export const shownNote = (s: State): Note | null =>
+  (s.view === 'notes' || PANE_VIEWS.includes(s.view)) ? (s.boot?.notes.find((n) => n.id === s.note) ?? null) : null;
 
 /** Only a page is open, not its project: its place cannot be changed. */
 export const pageAlone = (s: State): boolean => !!FILE && !s.boot?.projects.some((p) => p.id === FILE);

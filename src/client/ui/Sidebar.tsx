@@ -6,7 +6,7 @@ import { ownStatus } from '@shared/parentStatus.js';
 import { noteTree, type TreeNode } from '@shared/notes.js';
 import type { Workspace } from '@shared/workspace.js';
 import { imageUrl, type Account } from '../api.js';
-import { archiveWorkspace, currentProjectId, mayEdit, partsOf, useStore } from '../store.js';
+import { archiveWorkspace, currentProjectId, mayEdit, partsOf, shownNote, useStore } from '../store.js';
 import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON, SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
@@ -85,7 +85,7 @@ export function Sidebar({
 
   const foreign = ws.projects.filter((p) => state.boot?.access[p.id]?.owner);
   const notes = state.boot?.notes ?? [];
-  const openPage = notes.find((n) => n.id === state.selected);
+  const openPage = shownNote(state);
   const trashCount = state.trash?.length ?? 0;
 
   const projectRow = ({ note: p, kids }: TreeNode<Project>, depth: number): React.ReactNode => {

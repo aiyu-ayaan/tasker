@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Note } from '@shared/model.js';
 import { noteTree, placeNote, type NoteDrop, type NoteNode } from '@shared/notes.js';
-import { mayEdit, pageAlone, roleIn, useStore } from '../store.js';
+import { mayEdit, pageAlone, roleIn, shownNote, useStore } from '../store.js';
 import { copyLink } from './Share.js';
 import { withTransition } from '../motion.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON } from './icons.js';
@@ -57,7 +57,8 @@ export function noteMenu(note: Note): MenuItem[] {
 /** The pages of one project, under its row in the sidebar. `depth` is that of the project. */
 export function PageTree({ projectId, depth: top }: { projectId: string; depth: number }) {
   const state = useStore();
-  const { selected, collapsed, setCollapsed, addNote } = state;
+  const { collapsed, setCollapsed, addNote } = state;
+  const openId = shownNote(state)?.id;
   const menu = useMenu();
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; where: NoteDrop } | null>(null);
@@ -82,8 +83,8 @@ export function PageTree({ projectId, depth: top }: { projectId: string; depth: 
       <div key={note.id}>
         <div className="nav-row note-row" style={{ '--d': depth } as React.CSSProperties}>
           <button
-            className={`nav-i ${selected === note.id ? 'on' : ''} ${zone}`}
-            aria-current={selected === note.id ? 'page' : undefined}
+            className={`nav-i ${openId === note.id ? 'on' : ''} ${zone}`}
+            aria-current={openId === note.id ? 'page' : undefined}
             title={tx('notes.dragToMove', title)}
             onClick={() => withTransition(() => state.reveal(note.id))}
             onContextMenu={(e) => {

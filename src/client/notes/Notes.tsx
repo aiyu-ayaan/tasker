@@ -12,7 +12,7 @@ import { LiveBar } from './LiveBar.js';
 import { withTransition } from '../motion.js';
 import { mayEdit, pageAlone, projectFor, roleIn, scopeProjectIds, useStore } from '../store.js';
 import { copyLink } from '../ui/Share.js';
-import { DOC_ICON } from '../ui/icons.js';
+import { DOC_ICON, EXPAND_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { noteMenu, noteTitle } from '../ui/NotesNav.js';
 import '../design/design.css';
@@ -35,11 +35,14 @@ const dayLabel = (day: string, ago: number): string => {
   return date.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'long', ...(thisYear ? {} : { year: 'numeric' }) });
 };
 
-/** The notes: the open page, or an overview of the latest ones. The page tree is in the sidebar. */
-export default function Notes({ ws }: { ws: Workspace }) {
+/**
+ * The notes: the open page, or an overview of the latest ones. The page tree is in the sidebar.
+ * `beside`: this page, in the pane next to another view.
+ */
+export default function Notes({ ws, beside }: { ws: Workspace; beside?: string }) {
   const state = useStore();
   const notes = state.boot?.notes ?? [];
-  const note = notes.find((n) => n.id === state.selected);
+  const note = notes.find((n) => n.id === (beside ?? state.note));
   const id = note?.id ?? null;
   const scroller = useRef<HTMLDivElement>(null);
   const homeTop = useRef(0);
@@ -62,8 +65,8 @@ export default function Notes({ ws }: { ws: Workspace }) {
         >
           {/* One editor per page: the key keeps the texts apart. */}
           {note ? (
-            <Page key={note.id} ws={ws} note={note} notes={notes} />
-          ) : (
+            <Page key={note.id} ws={ws} note={note} notes={notes} beside={!!beside} />
+          ) : beside ? null : (
             <Home ws={ws} last={last.current} notes={notes.filter((n) => scopeProjectIds(state).includes(n.projectId))} />
           )}
         </div>
@@ -137,8 +140,8 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
   );
 }
 
-function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] }) {
-  const { patch, addNote, select } = useStore.getState();
+function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: Note[]; beside: boolean }) {
+  const { patch, addNote, setView } = useStore.getState();
   const reveal = (id: string): void => withTransition(() => useStore.getState().reveal(id));
   const book = useBook(note.projectId);
   const menu = useMenu();
@@ -174,7 +177,7 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
       <div className="notes-main">
       <nav className="notes-path" aria-label={tx('notes.path')}>
         {!pageAlone(state) && (
-          <button onClick={() => withTransition(() => select(null))}>
+          <button onClick={() => withTransition(() => setView('notes'))}>
             <span className="dot" style={{ background: project?.color }} /> {project?.name}
           </button>
         )}
@@ -187,7 +190,7 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
           ))}
         <span className="docbar-sp" />
         {live && <LiveBar page={live.page} full={live.full} />}
-        <small>{tx('notes.edited', when(note.updatedAt))}</small>
+        <small className="notes-edited">{tx('notes.edited', when(note.updatedAt))}</small>
         {!canWrite && <small>{tx('share.viewOnly')}</small>}
         <button className="notes-share" onClick={() => (owns ? state.setSharing(note.id) : copyLink(note.id))}>
           {owns ? (state.boot?.shared.includes(note.id) ? tx('share.shared') : tx('share.share')) : tx('share.copyLink')}
@@ -200,6 +203,21 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
         >
           ⋯
         </button>
+        {beside && (
+          <>
+            <button
+              className="notes-tool"
+              title={tx('notes.fullSize')}
+              aria-label={tx('notes.fullSize')}
+              onClick={() => withTransition(() => useStore.setState({ view: 'notes' }))}
+            >
+              {EXPAND_ICON}
+            </button>
+            <button className="notes-tool" aria-label={tx('notes.close')} title={tx('notes.close')} onClick={() => useStore.setState({ note: null })}>
+              ✕
+            </button>
+          </>
+        )}
       </nav>
 
       {!canWrite && note.icon && <span className="notes-icon">{note.icon}</span>}

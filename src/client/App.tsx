@@ -8,7 +8,7 @@ import { FILE } from './file.js';
 import { Login, resetToken } from './Login.js';
 import { ShareDialog } from './ui/Share.js';
 import { doneCandidates } from '@shared/outline.js';
-import { archiveWorkspace, currentProjectId, pageAlone, partOfView, partsOf, scopeProjectIds, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
+import { archiveWorkspace, currentProjectId, pageAlone, partOfView, partsOf, scopeProjectIds, shownNote, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
 import { HelpDialog, MarksDialog, ProfileDialog } from './ui/dialogs.js';
@@ -244,9 +244,9 @@ function Shell({
   // Im Designbuch zeigt das Kontextfeld den Abschnitt – kein Inspektor dafür (C4).
   const selTask = selected ? ws?.task(selected) : null;
   const designSection = view === 'design' && !!selTask && !!ws?.isDoc(selTask);
-  // An open note fills the view itself.
-  const openNote = !!state.boot?.notes.some((n) => n.id === selected);
-  const detail = useDetailMotion(naming || designSection || openNote ? null : selected, multi.size > 1);
+  // One pane: a selected task lies on top of the page that is open beside the view.
+  const page = view === 'notes' ? null : (shownNote(state)?.id ?? null);
+  const detail = useDetailMotion((naming || designSection ? null : selected) ?? page, multi.size > 1);
   const listDrag = dragged && view === 'plan' ? dragged : null;
   const panel = listDrag && (!detail.open || shift) ? listDrag : null;
 
@@ -462,10 +462,17 @@ function Shell({
         {multi.size > 1 ? (
           <MultiDetail ws={ws} />
         ) : (
-          detail.id && (
+          detail.id &&
+          (state.boot?.notes.some((n) => n.id === detail.id) ? (
+            <aside className="detail page-pane" aria-label={tx('notes.title')}>
+              <Suspense fallback={null}>
+                <Notes ws={ws} beside={detail.id} />
+              </Suspense>
+            </aside>
+          ) : (
             // Im Archiv sieht der Inspektor auch das Archivierte.
             <Inspector ws={(view === 'archive' && archiveWorkspace(state)) || ws} id={detail.id} />
-          )
+          ))
         )}
         <DropPanel ws={ws} drag={panel} hint={!!listDrag && !panel} />
 

@@ -341,6 +341,20 @@ export const WINDOW_ICON = (
   </svg>
 );
 
+/** A page from the pane to full size: two arrows apart. */
+export const EXPAND_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <path
+      d="M9.5 2.5h4v4M13.3 2.7 9.3 6.7M6.5 13.5h-4v-4M2.7 13.3l4-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 /** „Erledigte archivieren“ im schmalen Kopf. */
 export const ARCHIVE_ICON = (
   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">

@@ -12,7 +12,6 @@
 }
 .notes-path {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 2px 4px;
   margin: 0 -6px 18px;
@@ -35,7 +34,7 @@
   background: var(--hover);
   color: var(--ink);
 }
-.notes-path button + button:not([aria-haspopup])::before {
+.notes-path button + button:not([aria-haspopup], .notes-tool)::before {
   content: '/';
   margin-right: 8px;
   color: var(--faint);
@@ -43,6 +42,27 @@
 .notes-path .dot {
   display: inline-block;
   margin-right: 3px;
+}
+/* One row: the path gives way, the buttons stay. */
+.notes-path > * {
+  flex: none;
+}
+.notes-path > button:not([aria-haspopup], .notes-tool, .notes-share) {
+  flex: 0 1 auto;
+  min-width: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notes-path > .docbar-sp {
+  flex: 1 1 0;
+}
+.notes-path .notes-tool {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
 }
 .notes-icon {
   margin: 0 0 6px -6px;
@@ -236,6 +256,16 @@
     margin: 0 -10px;
     width: calc(100% + 20px);
     padding-inline: 10px;
+  }
+}
+
+/* Narrow, in the pane or on a phone. */
+@container (max-width: 700px) {
+  .book.notes .doc {
+    padding: 8px 24px 30vh;
+  }
+  .notes-path > .notes-edited {
+    display: none;
   }
 }
 

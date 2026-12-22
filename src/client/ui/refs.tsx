@@ -135,7 +135,7 @@ export function refClick(e: React.MouseEvent): boolean {
   e.preventDefault();
   e.stopPropagation();
   const id = a.dataset['refId'];
-  if (id) useStore.getState().reveal(id);
+  if (id) useStore.getState().follow(id);
   return true;
 }
 

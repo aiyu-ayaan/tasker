@@ -5409,6 +5409,37 @@ body:has(.bulk) .toast {
   animation: detail-out 180ms ease-in forwards;
 }
 
+/* A page beside the view: it brings its own margins and scrolls by itself. */
+.detail.page-pane {
+  display: flex;
+  flex-direction: column;
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.d-back {
+  display: block;
+  max-width: 100%;
+  margin: -6px 0 10px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.d-back:hover {
+  background: var(--hover);
+}
+
 /* Beim Ziehen: erst geht der Inspektor, dann kommt das Panel – danach umgekehrt. */
 .app.drag-panel > .detail {
   transform: translateX(32px);
