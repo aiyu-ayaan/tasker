@@ -13,6 +13,7 @@
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   height: 100%;
+  transition: grid-template-columns 220ms var(--ease);
 }
 
 /* Der Inspektor als eigenes Fenster (`detached.ts`): er nimmt das ganze Fenster. */
@@ -33,16 +34,25 @@
   grid-template-columns: var(--side-w) minmax(360px, 1fr) minmax(440px, 38%);
 }
 
+/* The track stays at zero width instead of going away, so that it can slide. */
 .app.side-collapsed {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: 0 minmax(0, 1fr);
 }
 
 .app.side-collapsed.with-detail {
-  grid-template-columns: minmax(360px, 1fr) minmax(440px, 38%);
+  grid-template-columns: 0 minmax(360px, 1fr) minmax(440px, 38%);
 }
 
-.app.side-collapsed .side {
-  display: none;
+@media (min-width: 901px) {
+  .side {
+    width: var(--side-w);
+    transition: transform 220ms var(--ease), visibility 220ms;
+  }
+
+  .app.side-collapsed .side {
+    transform: translateX(-100%);
+    visibility: hidden;
+  }
 }
 
 .main {
@@ -79,7 +89,10 @@
   overflow-x: hidden;
   /* Platz für Fokusrahmen am Rand */
   margin: 0 -6px;
-  padding: 0 6px;
+  padding: 0 6px 16px;
+  /* Rows fade out where the list goes on, instead of being cut in half. */
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 16px);
+  mask-image: linear-gradient(to top, transparent, #000 16px);
 }
 
 .side > .side-scroll > .nav {
@@ -129,9 +142,7 @@
 
 .nav-h {
   padding: 0 8px 8px;
-  font: 600 11px/1 var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 600 12px/1 var(--body);
   color: var(--muted);
 }
 
@@ -170,8 +181,8 @@
 }
 
 .nav-i.on {
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line);
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  font-weight: 500;
 }
 
 .nav-i.muted {
@@ -180,7 +191,7 @@
 
 .nav-i .n {
   margin-left: auto;
-  font: 12px var(--mono);
+  font: 12px var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -280,8 +291,15 @@
   padding-right: 54px;
 }
 .note-ico {
+  display: inline-grid;
+  place-items: center;
   flex: none;
+  width: 18px;
   line-height: 1;
+  color: var(--faint);
+}
+.nav-i .note-ico {
+  margin-right: -2px;
 }
 .note-caret {
   display: grid;
@@ -297,6 +315,38 @@
 }
 .note-caret:hover {
   color: var(--ink);
+}
+.note-caret svg {
+  transition: rotate 180ms var(--ease);
+}
+.note-caret[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+/* Folded pages stay in the document (inert), so that opening and closing can move. */
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 200ms var(--ease), opacity 160ms;
+}
+.fold[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.fold > div {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.notes-nav .nav-i:focus-visible {
+  outline-offset: -2px;
+}
+/* The line from a page down to its last subpage. */
+.note-kids > div::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 4px calc(11px + var(--d) * 14px);
+  width: 1px;
+  background: var(--line-strong);
 }
 .note-row .note-caret {
   position: absolute;
@@ -377,13 +427,20 @@
   margin-top: 4px;
   width: 100%;
   padding: 6px 8px;
-  border: 1px dashed var(--line);
+  border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
 }
 
+.new-proj:hover {
+  background: var(--hover);
+}
+
+.new-proj::placeholder {
+  color: var(--muted);
+}
+
 .new-proj:focus {
-  border-style: solid;
   border-color: var(--accent);
   outline: none;
   background: var(--surface);
@@ -434,13 +491,14 @@
 }
 
 .dot.all {
-  background: conic-gradient(#2a6b5a 0 33%, #3f63a8 0 66%, #a8651a 0);
+  background: conic-gradient(#1f6350 0 33%, #3f63a8 0 66%, #a8651a 0);
 }
 
 .hash {
   width: 9px;
   text-align: center;
-  font: 500 13px var(--mono);
+  font: 500 13px var(--body);
+  font-variant-numeric: tabular-nums;
 }
 
 .hash.mk {
@@ -504,9 +562,9 @@
 
 .side-foot {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 0 8px;
   font-size: 12px;
   color: var(--muted);
@@ -533,10 +591,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 20px;
-  padding: 18px 24px 0;
+  gap: 0 20px;
+  padding: 12px 24px 0;
+  container: mhead / inline-size;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
+}
+
+.mhead > :not(.tabs) {
+  margin-bottom: 10px;
 }
 
 /* Titelzeile: Menü, Titel (gekürzt), Aktionen als Icons rechts. */
@@ -547,8 +610,8 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font: 700 24px/1.1 var(--display);
-  letter-spacing: -0.015em;
+  font: 700 18px/1.3 var(--display);
+  letter-spacing: -0.01em;
 }
 
 .menu-btn {
@@ -569,8 +632,9 @@
 }
 
 /* Die Reiter stehen in einer eigenen Zeile und lassen sich seitlich
-   verschieben, wenn sie nicht hineinpassen. */
+   verschieben, wenn sie nicht hineinpassen. Mit genug Platz: siehe unten. */
 .tabs {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 18px;
@@ -591,14 +655,48 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 4px 10px;
+  padding: 8px 4px 13px;
   border: 0;
-  border-bottom: 2px solid transparent;
   border-radius: 6px 6px 0 0;
   background: none;
   color: var(--muted);
   font-weight: 500;
   cursor: pointer;
+  transition: color 120ms;
+}
+
+/* One marker for all tabs: it slides to the chosen one. */
+.tab-ink {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  pointer-events: none;
+  transition: transform 260ms var(--ease), width 260ms var(--ease);
+}
+
+/* Room enough: title, tabs and actions share one row. */
+@container mhead (min-width: 860px) {
+  .mhead > h1 {
+    flex: 0 1 auto;
+    max-width: 30%;
+  }
+
+  .tabs {
+    flex: 1 1 0;
+    align-self: flex-end;
+    margin-left: 8px;
+  }
+
+  .tab {
+    padding-bottom: 16px;
+  }
+
+  .tab-actions {
+    order: 1;
+  }
 }
 
 .tab:hover {
@@ -607,7 +705,6 @@
 
 .tab.on {
   color: var(--ink);
-  border-color: var(--accent);
 }
 
 .tab.dz-on {
@@ -716,7 +813,8 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-variant-numeric: tabular-nums;
 }
 
 .spacer {
@@ -783,9 +881,7 @@
 
 .help-card h3 {
   margin: 18px 0 8px;
-  font: 600 11px var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 600 12px var(--body);
   color: var(--muted);
 }
 
@@ -860,9 +956,10 @@
 }
 
 .mk-count {
-  font: 12px var(--mono);
+  font: 12px var(--body);
   color: var(--faint);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .mk-picks {
@@ -912,6 +1009,57 @@
 
 .pf-grid .field {
   margin-bottom: 10px;
+}
+
+.font-pick {
+  display: grid;
+  gap: 2px;
+}
+
+.font-pick label {
+  display: grid;
+  grid-template-columns: 16px 190px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  letter-spacing: var(--track);
+  cursor: pointer;
+}
+
+.font-pick label:hover {
+  background: var(--hover);
+}
+
+.font-pick label:has(:checked) {
+  background: var(--accent-soft);
+}
+
+.font-pick input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.font-pick b {
+  font: 600 var(--ui-size)/1.4 var(--body);
+}
+
+.font-pick span {
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--ui-size)/1.4 var(--read);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .font-pick label {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+
+  .font-pick span {
+    display: none;
+  }
 }
 
 .pf-hint {
@@ -1357,9 +1505,7 @@ button.caret:hover {
   align-items: center;
   gap: 12px;
   padding: 22px 12px 6px;
-  font: 600 11px/1 var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 600 12px/1 var(--body);
   color: var(--muted);
 }
 
@@ -1531,7 +1677,7 @@ textarea.title-edit {
   align-items: center;
   gap: 4px;
   flex: none;
-  font: 500 11px/1 var(--mono);
+  font: 500 11px/1 var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1555,8 +1701,9 @@ textarea.title-edit {
   border-radius: 5px;
   background: none;
   color: var(--muted);
-  font: 500 11px/1 var(--mono);
+  font: 500 11px/1 var(--body);
   cursor: pointer;
+  font-variant-numeric: tabular-nums;
 }
 
 .draw-badge:hover {
@@ -1612,7 +1759,7 @@ textarea.title-edit {
 .pts {
   min-width: 30px;
   text-align: right;
-  font: 400 12px/1 var(--mono);
+  font: 400 12px/1 var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1834,9 +1981,7 @@ textarea.title-edit {
 }
 
 .kind {
-  font: 600 11px/1 var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 600 12px/1 var(--body);
   color: var(--accent);
 }
 
@@ -2069,9 +2214,7 @@ textarea.title-edit {
 .m-lbl {
   flex: none;
   width: 76px;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--faint);
 }
 
@@ -2255,10 +2398,11 @@ button.prop:hover {
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: 12px var(--mono);
+  font: 12px var(--body);
   padding: 0;
   width: 96px;
   color-scheme: light dark;
+  font-variant-numeric: tabular-nums;
 }
 
 .prop.date input:focus {
@@ -2534,10 +2678,8 @@ button.prop:hover {
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   opacity: 0.8;
   cursor: pointer;
 }
@@ -2961,8 +3103,6 @@ button.prop:hover {
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .gal-item.gone {
@@ -2996,9 +3136,7 @@ button.prop:hover {
 
 .detail h3 {
   margin: 0 0 9px;
-  font: 600 11px/1 var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 600 12px/1 var(--body);
   color: var(--muted);
 }
 
@@ -3037,7 +3175,8 @@ button.prop:hover {
 }
 .bd-lbl {
   fill: var(--muted);
-  font: 10px var(--mono);
+  font: 10px var(--body);
+  font-variant-numeric: tabular-nums;
 }
 .bd-dead-lbl {
   fill: var(--p1);
@@ -3459,7 +3598,7 @@ button.prop:hover {
   }
 
   .app.side-collapsed.with-detail {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 0 minmax(0, 1fr);
   }
 
   .app.side-collapsed .detail {
@@ -3563,9 +3702,7 @@ button.prop:hover {
 
 .ctx-head {
   padding: 8px 10px 3px;
-  font: 600 10px/1 var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 600 11px/1 var(--body);
   color: var(--faint);
 }
 
@@ -3605,11 +3742,12 @@ button.prop:hover {
   min-width: 26px;
   padding: 3px 5px;
   border-radius: 5px;
-  font: 12px var(--mono);
+  font: 12px var(--body);
   border: 1px solid var(--line);
   background: none;
   color: inherit;
   cursor: pointer;
+  font-variant-numeric: tabular-nums;
 }
 
 .ctx-chips button:hover,
@@ -3679,8 +3817,9 @@ button.prop:hover {
   border-radius: 5px;
   background: none;
   color: var(--muted);
-  font: 11px var(--mono);
+  font: 11px var(--body);
   cursor: pointer;
+  font-variant-numeric: tabular-nums;
 }
 
 .ref-no:hover {
@@ -3734,7 +3873,8 @@ button.prop:hover {
 
 .ref-pick-i .no {
   color: var(--faint);
-  font: 11px var(--mono);
+  font: 11px var(--body);
+  font-variant-numeric: tabular-nums;
 }
 
 .refs-preview {
@@ -3763,9 +3903,10 @@ button.prop:hover {
 /* -------------------------------------------- Prognose und Archivzeilen */
 
 .eta {
-  font: 12px var(--mono);
+  font: 12px var(--body);
   color: var(--muted);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .eta.late,
@@ -3780,8 +3921,9 @@ button.prop:hover {
 
 /* Archiv und Papierkorb – die Regeln aus dem Prototyp. */
 .toolbar .sum {
-  font: 12px var(--mono);
+  font: 12px var(--body);
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .toolbar .sum kbd {
@@ -4100,8 +4242,9 @@ button.prop:hover {
 .tl-axis {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--line);
-  font: 11px var(--mono);
+  font: 11px var(--body);
   color: var(--faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .tl-weeks {
@@ -4149,7 +4292,7 @@ button.prop:hover {
 }
 
 .tl-dates {
-  font: 12px var(--mono);
+  font: 12px var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -4248,9 +4391,10 @@ button.prop:hover {
 
 .tl-done {
   padding-left: 4px;
-  font: 12px var(--mono);
+  font: 12px var(--body);
   line-height: 22px;
   color: var(--ok);
+  font-variant-numeric: tabular-nums;
 }
 
 .warn-text {
@@ -4506,6 +4650,7 @@ body:has(.bulk) .toast {
 /* Schmal (Handy): Seitenleiste als Overlay, Inspektor bildschirmfüllend. */
 @media (max-width: 900px) {
   .app,
+  .app.side-collapsed,
   .app.with-detail {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4516,7 +4661,7 @@ body:has(.bulk) .toast {
     width: 270px;
     z-index: 30;
     transform: translateX(-105%);
-    transition: transform 0.2s ease;
+    transition: transform 260ms var(--ease);
     box-shadow: var(--shadow);
     padding-top: calc(18px + env(safe-area-inset-top, 0px));
   }
@@ -4544,17 +4689,13 @@ body:has(.bulk) .toast {
     display: grid;
   }
 
-  .app.side-collapsed .side {
-    display: flex;
-  }
-
   .app.side-collapsed.with-detail {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .mhead {
-    padding: 14px 16px 0;
-    gap: 10px;
+    padding: 12px 16px 0;
+    gap: 0 10px;
   }
 
   /* Die Reiter reichen bis an den Rand, die Ränder blenden aus, damit man
@@ -4686,9 +4827,7 @@ body:has(.bulk) .toast {
 
 .graph-sec {
   padding: 12px 12px 4px;
-  font: 600 11px var(--body);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 600 12px var(--body);
   color: var(--faint);
 }
 
@@ -5092,9 +5231,7 @@ body:has(.bulk) .toast {
 
 .search-group {
   padding: 10px 14px 4px;
-  font: 600 11px var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 600 12px var(--body);
   color: var(--faint);
 }
 
@@ -5154,7 +5291,8 @@ body:has(.bulk) .toast {
 
 .search-hit .no {
   color: var(--faint);
-  font: 11px var(--mono);
+  font: 11px var(--body);
+  font-variant-numeric: tabular-nums;
 }
 
 .search-sub {
@@ -5313,10 +5451,9 @@ body:has(.bulk) .toast {
 
 .dp-sec h3 {
   margin: 14px 0 6px;
-  font: 500 11px var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 500 12px var(--body);
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Schmal eine Spalte, in der breiten Inspektor-Spalte mehrere nebeneinander. */
@@ -5388,4 +5525,95 @@ body:has(.bulk) .toast {
 
 .dp-hint kbd {
   margin-right: 4px;
+}
+
+/* ------------------------------------------------------------- Movement
+   Only in answer to an action, and only to show where something comes from or
+   goes. The title of a note travels between the overview and its page (`motion.ts`). */
+
+.head-icon,
+.menu-btn,
+.icon-btn,
+.side-foot button,
+.seg button {
+  transition: color 120ms, border-color 120ms, background-color 120ms;
+}
+
+.nav-more {
+  transition: opacity 120ms;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* `margin`, not `transform`: a submenu is fixed to the window, and a transformed menu would catch it. */
+@keyframes menu-in {
+  from {
+    margin-top: -6px;
+    opacity: 0;
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+.main > :not(.mhead) {
+  animation: fade-in 160ms ease-out;
+}
+
+.ctx {
+  animation: menu-in 130ms var(--ease);
+}
+
+.ctx-sub {
+  animation: fade-in 100ms ease-out;
+}
+
+.help,
+.search,
+.app.side-open + .scrim {
+  animation: fade-in 140ms ease-out;
+}
+
+.help-card,
+.search-card,
+.toast {
+  animation: card-in 200ms var(--ease);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+::view-transition-group(note-title) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease);
+}
+
+/* Both pictures of the title keep their proportions while the box between them changes. */
+::view-transition-old(note-title),
+::view-transition-new(note-title) {
+  width: auto;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }

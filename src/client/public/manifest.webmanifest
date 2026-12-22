@@ -7,8 +7,8 @@
   "display": "standalone",
   "launch_handler": { "client_mode": "focus-existing" },
   "protocol_handlers": [{ "protocol": "web+tasker", "url": "/?open=%s" }],
-  "background_color": "#111513",
-  "theme_color": "#111513",
+  "background_color": "#1a1e1f",
+  "theme_color": "#1a1e1f",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

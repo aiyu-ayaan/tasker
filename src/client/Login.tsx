@@ -32,7 +32,10 @@ export function Login({ onDone }: { onDone: (account: Account) => void }) {
   return (
     <div className="login">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-brand">{tx('login.tasker')}</div>
+        <div className="login-brand">
+          <span className="mark" aria-hidden="true" />
+          {tx('login.tasker')}
+        </div>
         <h1>{tx('login.signIn')}</h1>
         <p className="muted lead-sm">{tx('login.yourProjectsLiveOnYour')}</p>
 

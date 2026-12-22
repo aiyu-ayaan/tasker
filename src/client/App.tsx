@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type Account } from './api.js';
 import { connectEvents } from './events.js';
 import { DETACHED } from './detached.js';
@@ -317,7 +317,7 @@ function Shell({
             )}
 
             {/* Die Aktionen stehen als Icons rechts in der Titelzeile, die Reiter
-                darunter in einer eigenen Zeile – bewusst anders als im Prototyp. */}
+                dazwischen – oder, wenn es eng wird, darunter in einer eigenen Zeile. */}
             <span className="tab-actions">
               <SearchButton />
               <LayoutSwitch />
@@ -437,11 +437,24 @@ function Tabs({
 }) {
   const nav = useRef<HTMLElement>(null);
   useWheelScrollX(nav);
+  // Where the marker stands. Measured again when a tab changes its width (font, window).
+  const [ink, setInk] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = nav.current;
+    const measure = (): void => {
+      const on = el?.querySelector<HTMLElement>('.tab.on');
+      setInk(on ? { left: on.offsetLeft, width: on.offsetWidth } : null);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    for (const tab of el?.querySelectorAll('.tab') ?? []) watch.observe(tab);
+    return () => watch.disconnect();
+  }, [view, parts.tasks, parts.notes]);
   useEffect(() => {
     const el = nav.current;
     const on = el?.querySelector<HTMLElement>('.tab.on');
     if (!el || !on || el.scrollWidth <= el.clientWidth) return;
-    const left = on.offsetLeft - el.offsetLeft;
+    const left = on.offsetLeft;
     if (left < el.scrollLeft || left + on.offsetWidth > el.scrollLeft + el.clientWidth) {
       el.scrollTo({
         left: left - (el.clientWidth - on.offsetWidth) / 2,
@@ -454,6 +467,9 @@ function Tabs({
       {TABS.filter((v) => parts[partOfView(v) ?? 'tasks'] || !partOfView(v)).map((v) => (
         <Tab key={v} view={v} on={view === v} onClick={() => onSelect(v)} />
       ))}
+      {ink && (
+        <span className="tab-ink" style={{ width: ink.width, transform: `translateX(${ink.left}px)` }} aria-hidden="true" />
+      )}
     </nav>
   );
 }
