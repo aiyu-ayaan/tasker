@@ -1,0 +1,115 @@
+package com.aiyu.tasker.ui.parts
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.aiyu.tasker.engine.logic.notePath
+import com.aiyu.tasker.engine.logic.projectContent
+import com.aiyu.tasker.engine.model.Note
+import com.aiyu.tasker.engine.model.Project
+import com.aiyu.tasker.engine.model.ProjectMode
+import com.aiyu.tasker.engine.store.View
+import com.aiyu.tasker.ui.Confirm
+import com.aiyu.tasker.ui.Layer
+import com.aiyu.tasker.ui.Prompt
+import com.aiyu.tasker.ui.R
+import com.aiyu.tasker.ui.Shell
+import com.aiyu.tasker.ui.theme.hexColor
+import kotlinx.serialization.json.JsonPrimitive
+
+val ProjectMode.label: Int
+    get() = when (this) {
+        ProjectMode.Both -> R.string.mode_both
+        ProjectMode.Tasks -> R.string.mode_tasks
+        ProjectMode.Notes -> R.string.mode_notes
+    }
+
+private val ProjectColors = listOf(
+    "#2A6B5A" to R.string.color_fir, "#3F63A8" to R.string.color_blue, "#A8651A" to R.string.color_ochre, "#7A4FA0" to R.string.color_violet,
+    "#B04A6A" to R.string.color_berry, "#3E8A8A" to R.string.color_teal, "#6B7A2A" to R.string.color_olive, "#8A5A44" to R.string.color_brown,
+)
+
+/** `projectMenu` in `src/client/ui/rowMenu.ts`. */
+@Composable
+fun projectMenu(shell: Shell, id: String): List<MenuItem> {
+    val state by shell.tasker.state.collectAsState()
+    val ws = state.ws ?: return emptyList()
+    val p = ws.project(id) ?: return emptyList()
+    val t = shell.tasker
+    val copy = rememberCopy()
+    val open = MenuItem.Entry(stringResource(R.string.open)) { t.setScope(id) }
+    val copyLink = MenuItem.Entry(stringResource(R.string.copy_link)) { copy(t.api.shareLink(id)) }
+    if (!state.owns(id)) return listOf(
+        open, copyLink, MenuItem.Line,
+        MenuItem.Entry(stringResource(R.string.leave), danger = true, enabled = state.account != null && ws.project(p.parentId) == null) { t.leaveShared(id) },
+    )
+    val has = state.boot?.let { projectContent(it, id) }
+    // Not under itself, nor under what sits below it.
+    val above = ws.projects.filter { x -> state.owns(x.id) && notePath(ws.projects, x.id).none { it.id == id } }
+    val rename = stringResource(R.string.rename)
+    val save = stringResource(R.string.save)
+    val forever = stringResource(R.string.delete_forever)
+    val foreverText = stringResource(R.string.delete_forever_project, p.name)
+    return listOf(
+        open,
+        MenuItem.Entry(stringResource(R.string.new_subproject)) { shell.open(Layer.NewProject(id)) },
+        MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) },
+        MenuItem.Entry(rename) { shell.prompt = Prompt(rename, p.name, action = save) { t.patch("project", id, mapOf("name" to JsonPrimitive(it))) } },
+        MenuItem.Entry(stringResource(R.string.marks_cover)) { shell.open(Layer.Marks(id)) },
+        MenuItem.Entry(stringResource(R.string.colour), sub = {
+            ProjectColors.map { (hex, name) ->
+                MenuItem.Entry(stringResource(name), { Dot(hexColor(hex), size = 18.dp) }, p.color.equals(hex, ignoreCase = true)) {
+                    t.patch("project", id, mapOf("color" to JsonPrimitive(hex)))
+                }
+            }
+        }),
+        MenuItem.Entry(stringResource(R.string.project_for), sub = {
+            ProjectMode.entries.map { m ->
+                // A half that has something in it stays: it would show anyway.
+                val blocked = (m == ProjectMode.Notes && has?.tasks == true) || (m == ProjectMode.Tasks && has?.notes == true)
+                MenuItem.Entry(stringResource(m.label), check = p.mode == m, enabled = !blocked) { t.patch("project", id, mapOf("mode" to JsonPrimitive(m.name.lowercase()))) }
+            }
+        }),
+        MenuItem.Line,
+        MenuItem.Entry(stringResource(R.string.move_up), enabled = t.canMoveBy(id, -1)) { t.moveBy(id, -1) },
+        MenuItem.Entry(stringResource(R.string.move_down), enabled = t.canMoveBy(id, 1)) { t.moveBy(id, 1) },
+        MenuItem.Entry(stringResource(R.string.move_under), enabled = above.isNotEmpty() || p.parentId != null, sub = {
+            listOf(MenuItem.Entry(stringResource(R.string.top_level), check = p.parentId == null) { t.placeProject(id, null) }) +
+                above.map { x -> MenuItem.Entry(x.name, check = p.parentId == x.id) { t.placeProject(id, x.id) } }
+        }),
+        MenuItem.Line,
+        MenuItem.Entry(stringResource(R.string.new_task)) { t.setScope(id); t.setView(View.Plan); shell.open(Layer.QuickAdd) },
+        MenuItem.Line,
+        MenuItem.Entry(stringResource(R.string.to_trash), danger = true, enabled = ws.projects.size > 1) { t.trash("project", id) },
+        MenuItem.Entry(forever, danger = true, enabled = ws.projects.size > 1) { shell.confirm = Confirm(forever, foreverText, forever) { t.destroy("project", id) } },
+    )
+}
+
+/** `noteMenu` in `src/client/ui/NotesNav.tsx`. */
+@Composable
+fun noteMenu(shell: Shell, id: String, addPage: (Project?, Note?) -> Unit): List<MenuItem> {
+    val state by shell.tasker.state.collectAsState()
+    val notes = state.boot?.notes.orEmpty()
+    val note = notes.find { it.id == id } ?: return emptyList()
+    val t = shell.tasker
+    val copy = rememberCopy()
+    val share = if (state.owns(note.projectId)) MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) }
+    else MenuItem.Entry(stringResource(R.string.copy_link)) { copy(t.api.shareLink(id)) }
+    if (!state.mayEdit(note.projectId)) return listOf(share)
+    val sub = MenuItem.Entry(stringResource(R.string.add_subpage)) { addPage(null, note) }
+    // Its place and the trash are a matter of the project, which is not open here.
+    if (state.file == id) return listOf(sub, share)
+    val beside = notes.filter { it.projectId == note.projectId && it.parentId == note.parentId }.sortedBy { it.order }
+    val above = beside.getOrNull(beside.indexOf(note) - 1)
+    return listOf(
+        sub, share, MenuItem.Line,
+        MenuItem.Entry(stringResource(R.string.move_up), enabled = t.canMoveBy(id, -1)) { t.moveBy(id, -1) },
+        MenuItem.Entry(stringResource(R.string.move_down), enabled = t.canMoveBy(id, 1)) { t.moveBy(id, 1) },
+        MenuItem.Entry(stringResource(R.string.page_in), enabled = above != null) { above?.let { t.placeNote(id, it.id) } },
+        MenuItem.Entry(stringResource(R.string.page_out), enabled = note.parentId != null) { t.placeNote(id, notes.find { it.id == note.parentId }?.parentId) },
+        MenuItem.Line,
+        MenuItem.Entry(stringResource(R.string.to_trash), danger = true) { t.trash("note", id) },
+    )
+}

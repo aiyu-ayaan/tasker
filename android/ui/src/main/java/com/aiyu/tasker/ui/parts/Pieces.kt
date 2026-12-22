@@ -1,0 +1,75 @@
+package com.aiyu.tasker.ui.parts
+
+import android.content.ClipData
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.RoundedPolygon
+import com.aiyu.tasker.ui.theme.tagColors
+import kotlinx.coroutines.launch
+
+@Composable
+fun Dot(color: Color, modifier: Modifier = Modifier, size: Dp = 10.dp) = Box(modifier.size(size).background(color, CircleShape))
+
+/** A label in the hue of its name; [faded] if it is inherited. */
+@Composable
+fun Tag(name: String, modifier: Modifier = Modifier, faded: Boolean = false, onClick: (() -> Unit)? = null) {
+    val (back, front) = tagColors(name)
+    Text(
+        name,
+        modifier.clip(MaterialTheme.shapes.extraSmall)
+            .background(if (faded) back.copy(alpha = .5f) else back)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        if (faded) front.copy(alpha = .75f) else front, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+    )
+}
+
+/** Nothing here, and what to do about it. */
+@Composable
+fun EmptyState(icon: ImageVector, title: String, text: String? = null, modifier: Modifier = Modifier, shape: RoundedPolygon = MaterialShapes.Cookie7Sided, action: (@Composable () -> Unit)? = null) =
+    Column(modifier.fillMaxWidth().padding(32.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+        ShapeIcon(icon, shape, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, size = 88.dp)
+        Text(title, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        if (text != null) Text(text, Modifier.widthIn(max = 420.dp), MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        action?.invoke()
+    }
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier, count: String? = null, action: (@Composable () -> Unit)? = null) = Row(
+    modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+) {
+    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    if (count != null) Text(count, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+    Spacer(Modifier.weight(1f))
+    action?.invoke()
+}
+
+/** The person's emoji or letters. */
+@Composable
+fun Avatar(text: String, modifier: Modifier = Modifier, size: Dp = 40.dp) = Box(
+    modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), Alignment.Center,
+) { Text(text.ifEmpty { "🙂" }, color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
+
+@Composable
+fun rememberCopy(): (String) -> Unit {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    return { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text))) } }
+}
