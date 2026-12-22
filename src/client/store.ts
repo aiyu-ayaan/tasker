@@ -784,7 +784,7 @@ export const useStore = create<State>((set, get) => ({
     if (note) {
       if (s.scope !== 'all' && s.scope !== note.projectId) get().setScope(note.projectId);
       const collapsed = { ...s.collapsed };
-      for (const up of path.slice(0, -1)) collapsed[up.id] = false;
+      for (const up of [...path.slice(0, -1), ...notePath(s.boot?.projects ?? [], note.projectId)]) collapsed[up.id] = false;
       writeLocal(COLLAPSED_KEY, collapsed);
       set({ view: 'notes', selected: id, collapsed, multi: new Set(), editing: null, sideOpen: false });
       return;

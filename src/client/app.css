@@ -55,6 +55,44 @@
   }
 }
 
+/* ---------------------------------------------------------- Scrollbar
+   A slim pill without track or arrows. `scrollbar-width` and `scrollbar-color` would switch
+   it off in Chromium, so they are only for browsers that cannot do this (Firefox). */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: none;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background: var(--line-strong) content-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: var(--faint);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+}
+
 .main {
   display: flex;
   flex-direction: column;
@@ -78,7 +116,7 @@
   flex: none;
 }
 
-/* Status bis Labels: der einzige scrollende Teil der Seitenleiste. */
+/* Projects, pages and filters: they scroll together, head and account stay. */
 .side > .side-scroll {
   flex: 1 1 0;
   min-height: 0;
@@ -87,9 +125,10 @@
   gap: 22px;
   overflow-y: auto;
   overflow-x: hidden;
-  /* Platz für Fokusrahmen am Rand */
-  margin: 0 -6px;
-  padding: 0 6px 16px;
+  /* Out to the edge, so that the scrollbar stands there; the room is kept, so that nothing jumps. */
+  margin: 0 -12px;
+  padding: 0 2px 16px 12px;
+  scrollbar-gutter: stable;
   /* Rows fade out where the list goes on, instead of being cut in half. */
   -webkit-mask-image: linear-gradient(to top, transparent, #000 16px);
   mask-image: linear-gradient(to top, transparent, #000 16px);
@@ -288,8 +327,8 @@
 .proj-row .new-proj {
   padding-left: calc(8px + var(--d) * 14px);
 }
-.note-row .nav-i .dot {
-  margin-left: auto;
+.page-new {
+  padding-left: calc(22px + var(--d) * 14px);
 }
 .note-row:hover .nav-i,
 .note-row:focus-within .nav-i {
@@ -342,7 +381,7 @@
   min-height: 0;
   overflow: hidden;
 }
-.notes-nav .nav-i:focus-visible {
+.note-kids .nav-i:focus-visible {
   outline-offset: -2px;
 }
 /* The line from a page down to its last subpage. */
@@ -380,20 +419,8 @@
   .side .nav-i {
     min-height: 40px;
   }
-  .note-row .note-caret {
+  .side .note-caret {
     height: 40px;
-  }
-}
-
-/* A low window: the whole sidebar scrolls, or nothing would be left for the pages. */
-@media (max-height: 620px) {
-  .side {
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .side > .side-scroll {
-    flex: none;
-    overflow: visible;
   }
 }
 
@@ -403,25 +430,6 @@
     padding-block: 8px;
     font-size: 15px;
   }
-}
-
-.notes-nav .nav-h {
-  padding-left: 3px;
-}
-.notes-home {
-  margin-right: auto;
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
-}
-.notes-home:hover,
-.notes-home.on {
-  color: var(--ink);
 }
 
 @media (hover: none) {

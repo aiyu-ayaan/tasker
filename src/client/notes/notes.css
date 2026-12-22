@@ -6,7 +6,6 @@
 .notes .center {
   border: 0;
   container-type: inline-size;
-  scrollbar-width: thin;
 }
 .book.notes .doc {
   max-width: 800px;

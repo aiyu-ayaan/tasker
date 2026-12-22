@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import type { Note } from '@shared/model.js';
 import { noteTree, placeNote, type NoteDrop, type NoteNode } from '@shared/notes.js';
-import { mayEdit, pageAlone, projectFor, roleIn, scopeProjectIds, useStore } from '../store.js';
+import { mayEdit, pageAlone, roleIn, useStore } from '../store.js';
 import { copyLink } from './Share.js';
 import { withTransition } from '../motion.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON } from './icons.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import { tx } from '../../shared/i18n/index.js';
 
-/** Folds the whole section; stored next to the folded pages. */
-const SECTION = 'notes-nav';
 const MIME = 'application/x-tasker-note';
 
 export const noteTitle = (n: Note): string => n.title || tx('notes.untitled');
@@ -56,18 +54,16 @@ export function noteMenu(note: Note): MenuItem[] {
   ];
 }
 
-/** The page tree of the notes in the sidebar, visible in every view. */
-export function NotesNav() {
+/** The pages of one project, under its row in the sidebar. `depth` is that of the project. */
+export function PageTree({ projectId, depth: top }: { projectId: string; depth: number }) {
   const state = useStore();
-  const { selected, collapsed, setCollapsed, setView, addNote, scope, view } = state;
+  const { selected, collapsed, setCollapsed, addNote } = state;
   const menu = useMenu();
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; where: NoteDrop } | null>(null);
 
-  const ids = scopeProjectIds(state);
   const all = state.boot?.notes ?? [];
-  const tree = ids.flatMap((id) => noteTree(all.filter((n) => n.projectId === id)));
-  const folded = !!collapsed[SECTION];
+  const tree = noteTree(all.filter((n) => n.projectId === projectId));
 
   /** The drop spot under the pointer – `null` where the page cannot go. */
   const spot = (e: React.DragEvent, note: Note): { id: string; where: NoteDrop } | null => {
@@ -122,13 +118,6 @@ export function NotesNav() {
             <span className="note-ico">{note.icon || DOC_ICON}</span>
             <span className={note.title ? '' : 'muted'}>{title}</span>
             {state.boot?.shared.includes(note.id) && SHARED_ICON}
-            {scope === 'all' && !depth && (
-              <span
-                className="dot"
-                style={{ background: state.ws?.project(note.projectId)?.color }}
-                title={state.ws?.project(note.projectId)?.name}
-              />
-            )}
           </button>
           {kids.length > 0 && (
             <button
@@ -168,40 +157,9 @@ export function NotesNav() {
   };
 
   return (
-    <div className="nav notes-nav" aria-label={tx('notes.title')}>
-      <div className="nav-h nav-h-row">
-        <button
-          className="note-caret"
-          aria-expanded={!folded}
-          aria-label={folded ? tx('notes.expand') : tx('notes.collapse')}
-          onClick={() => setCollapsed(SECTION, !folded)}
-        >
-          {CHEVRON_RIGHT}
-        </button>
-        <button
-          className={`notes-home ${view === 'notes' && !selected ? 'on' : ''}`}
-          onClick={() =>
-            withTransition(() => {
-              state.select(null);
-              setView('notes');
-            })
-          }
-        >
-          {tx('notes.title')}
-        </button>
-        {mayEdit(state, projectFor(state, 'notes') ?? '') && (
-          <button className="linkish" onClick={() => void addNote()}>
-            + {tx('notes.newPage')}
-          </button>
-        )}
-      </div>
-      <div className="fold" inert={folded}>
-        <div>
-          {tree.map((n) => row(n, 0))}
-          {!tree.length && <p className="side-hint">{tx('notes.empty')}</p>}
-        </div>
-      </div>
+    <>
+      {tree.map((n) => row(n, top + 1))}
       {menu.node}
-    </div>
+    </>
   );
 }
