@@ -54,7 +54,7 @@ fun NavBar(tabs: List<NavTab>, selected: Int, compact: Boolean, onSelect: (Int) 
     val height = lerp(48.dp, 44.dp, p)
     BoxWithConstraints(modifier.padding(bottom = lerp(12.dp, 4.dp, p).coerceAtLeast(0.dp)), Alignment.Center) {
         val slot = minOf(lerp(50.dp, 44.dp, p), (maxWidth - 8.dp) / tabs.size)
-        val named = maxWidth >= 50.dp * tabs.size + 120.dp
+        val named = maxWidth >= 50.dp * tabs.size + 100.dp
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = lerp(6.dp, 4.dp, p).coerceAtLeast(0.dp)) {
             Row(Modifier.padding(4.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEachIndexed { i, tab ->

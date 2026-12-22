@@ -165,7 +165,8 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
     val more = stringResource(R.string.more)
     val threshold = with(LocalDensity.current) { 8.dp.toPx() }
     val small = remember { ScrolledAway(threshold) }
-    LaunchedEffect(view) { small.away = false }
+    // A short view could not scroll the hidden top bar back in.
+    LaunchedEffect(view, state.scope) { small.away = false; scroll.state.heightOffset = 0f }
     Scaffold(
         topBar = {
             Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
@@ -217,6 +218,8 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
     }
 }
 
+private val MAIN_VIEWS = setOf(View.Notes, View.Plan, View.Timeline, View.Design)
+
 /** The tabs of the desktop as a floating bar, with the button for new things above it. */
 @Composable
 private fun ViewBar(state: TaskerState, view: View, views: List<View>, small: ScrolledAway) {
@@ -240,7 +243,19 @@ private fun ViewBar(state: TaskerState, view: View, views: List<View>, small: Sc
     }
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp)) {
         Box(Modifier.align(Alignment.End).padding(end = 4.dp, bottom = 12.dp)) { add() }
-        NavBar(views.map { NavTab(stringResource(it.label), it.icon) }, views.indexOf(view), small.away, { small.away = false; t.setView(views[it]) }, Modifier.fillMaxWidth())
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Four views and "More" on a phone; everything where there is room, or when there are not more than five.
+            val main = if (views.size <= 5 || maxWidth >= 520.dp) views else views.filter { it in MAIN_VIEWS }
+            val rest = if (main.size == views.size) emptyList() else views - main.toSet() + listOfNotNull(View.Trash.takeIf { state.file == null })
+            // A view from "More" that is open takes over the last slot, so the bar always says where one is.
+            val more = NavTab(stringResource(if (view in rest) view.label else R.string.nav_more), if (view in rest) view.icon else Icons.Rounded.MoreHoriz)
+            val moreTitle = stringResource(R.string.nav_more)
+            NavBar(main.map { NavTab(stringResource(it.label), it.icon) } + listOfNotNull(more.takeIf { rest.isNotEmpty() }), if (view in rest) main.size else main.indexOf(view), small.away, {
+                small.away = false
+                if (it < main.size) t.setView(main[it])
+                else shell.menu(moreTitle) { rest.map { v -> MenuItem.Entry(stringResource(v.label), { Icon(v.icon, null) }, check = v == view) { t.setView(v) } } }
+            }, Modifier.fillMaxWidth())
+        }
     }
 }
 
