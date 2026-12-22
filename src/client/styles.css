@@ -274,20 +274,20 @@ dd {
   font: 700 19px/1 var(--display);
 }
 
-/* The one moment at the door: the outline in the mark writes itself. */
+/* The one moment at the door: the mark builds itself, piece by piece. */
 .login-brand .mark {
   animation: mark-write 700ms var(--ease) 80ms backwards;
 }
 
 @keyframes mark-write {
   0% {
-    background-size: 0 5px, 0 4px, 0 4px;
+    background-size: 0 6px, 13px 0, 5px 0;
   }
   40% {
-    background-size: 100% 5px, 0 4px, 0 4px;
+    background-size: 100% 6px, 13px 0, 5px 0;
   }
   70% {
-    background-size: 100% 5px, 12px 4px, 0 4px;
+    background-size: 100% 6px, 13px 13px, 5px 0;
   }
 }
 
