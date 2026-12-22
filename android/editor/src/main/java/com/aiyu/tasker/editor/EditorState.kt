@@ -1,0 +1,241 @@
+package com.aiyu.tasker.editor
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.aiyu.tasker.engine.live.LivePage
+import com.aiyu.tasker.engine.live.LivePageState
+import com.aiyu.tasker.engine.live.Person
+import com.aiyu.tasker.engine.text.*
+
+/** Stands before the text of each field: a keyboard says nothing when Backspace finds nothing to delete. */
+internal const val START = "\u200B"
+
+/** The page being written, and where one writes. Everything here happens on the main thread. */
+internal class EditorState {
+    var doc by mutableStateOf(DocNode("doc", content = listOf(DocNode("paragraph"))))
+        private set
+    var lines by mutableStateOf(linesOf(doc))
+        private set
+    var writable by mutableStateOf(false)
+    var people by mutableStateOf<List<Person>>(emptyList())
+    /** The line one writes in, and what its field holds. */
+    var path by mutableStateOf<List<Int>?>(null)
+        private set
+    var input by mutableStateOf(TextFieldValue(START))
+        private set
+    /** Counts up when a line should get the focus. */
+    var focusCall by mutableIntStateOf(0)
+        private set
+    /** Marks chosen in the toolbar for what is typed next. */
+    var pending by mutableStateOf<Set<String>?>(null)
+        private set
+
+    /** The line whose field really has the focus; `path` can be ahead of it. */
+    var focusedOnce: List<Int>? = null
+    var page: LivePage? = null
+    var onMarkdown: (String) -> Unit = {}
+    private var written: String? = null
+    private var seen = -1
+
+    private class Step(val doc: DocNode, val caret: Caret?, val at: Long, val typing: Boolean)
+    private val undone = ArrayDeque<Step>()
+    private val done = ArrayDeque<Step>()
+
+    val line: Line? get() = lines.find { it.path == path }
+    /** The selection in terms of [Line.text]. */
+    val selection: TextRange get() = input.selection.let { TextRange((it.min - 1).coerceAtLeast(0), (it.max - 1).coerceAtLeast(0)) }
+    private val caret: Caret? get() = path?.let { Caret(it, selection.end) }
+
+    /* -------------------------------------------------- From outside */
+
+    fun load(text: String) {
+        if (text == written) return
+        written = text
+        done.clear(); undone.clear()
+        show(withTrailingLine(parseMarkdown(text)), caret)
+    }
+
+    fun absorb(state: LivePageState) {
+        writable = state.canWrite && !state.full
+        people = state.people
+        val new = state.doc ?: return
+        if (state.remote == seen) return
+        seen = state.remote
+        show(new, state.caret.takeIf { path != null })
+    }
+
+    /** Shows a page that did not come from one's own typing. */
+    private fun show(new: DocNode, at: Caret?) {
+        doc = new
+        lines = linesOf(new)
+        val target = lines.find { it.path == at?.path }
+        if (path == null) return
+        if (target == null) { path = null; return }
+        val moved = target.path != path
+        val end = at!!.offset.coerceAtMost(target.text.length) + 1
+        // Somebody else changed another line: the keyboard must not notice.
+        if (input.text != START + target.text || moved) input = TextFieldValue(START + target.text, TextRange(end))
+        path = target.path
+        if (moved) focusCall++
+    }
+
+    /* -------------------------------------------------- Changing */
+
+    /** `op` gets the page and the caret as they are when it is carried out. */
+    fun act(typing: Boolean = false, op: (DocNode, Caret) -> Edited) {
+        if (!writable) return
+        val at = caret ?: Caret(lines.last().path, lines.last().text.length)
+        val before = Step(doc, caret, System.currentTimeMillis(), typing)
+        var e = op(doc, at)
+        val live = page
+        if (live != null) {
+            // Somebody else was quicker: once more on what they wrote.
+            var tries = 0
+            while (!live.edit(e.doc, seen)) {
+                if (tries++ > 5) return
+                absorb(live.state.value)
+                e = op(doc, caret ?: Caret(lines.last().path, lines.last().text.length))
+            }
+        } else if (e.doc != doc) {
+            val last = done.lastOrNull()
+            if (!(typing && last?.typing == true && before.at - lastTyped < 700)) done += before
+            if (done.size > 200) done.removeFirst()
+            undone.clear()
+            lastTyped = before.at
+        }
+        take(e)
+    }
+    private var lastTyped = 0L
+
+    private fun take(e: Edited, value: TextFieldValue? = null) {
+        val ends = withTrailingLine(e.doc)
+        val changed = ends != doc
+        doc = ends
+        if (changed) lines = linesOf(ends)
+        pending = e.marks
+        val c = e.caret
+        if (c != null) {
+            val text = lines.first { it.path == c.path }.text
+            val other = c.path != path
+            path = c.path
+            input = value ?: TextFieldValue(START + text, TextRange(c.offset + 1))
+            if (other) focusCall++
+        } else line?.let { if (input.text != START + it.text) input = input.copy(START + it.text) }
+        page?.setCaret(caret)
+        if (changed && page == null) serializeMarkdown(doc).let { written = it; onMarkdown(it) }
+    }
+
+    fun undo() = page?.undo() ?: step(done, undone)
+    fun redo() = page?.redo() ?: step(undone, done)
+    private fun step(from: ArrayDeque<Step>, to: ArrayDeque<Step>) {
+        val s = from.removeLastOrNull() ?: return
+        to += Step(doc, caret, 0, false)
+        take(Edited(s.doc, s.caret))
+    }
+
+    /* -------------------------------------------------- Typing */
+
+    fun typed(at: List<Int>, new: TextFieldValue) {
+        if (at != path) focus(at, 0)
+        val now = line ?: return
+        val old = input
+        if (!new.text.startsWith(START) && old.selection.collapsed && START + new.text == old.text) {
+            act { doc, c -> Edits.backspace(doc, c.path) }
+            return
+        }
+        // A selection may have reached over the sign at the start.
+        val lead = if (new.text.startsWith(START)) 1 else 0
+        val text = new.text.substring(lead).replace(START, "")
+        val caretAt = (new.selection.end - lead).coerceIn(0, text.length)
+        val shown = TextFieldValue(START + text, TextRange((new.selection.start + 1 - lead).coerceIn(1, text.length + 1), caretAt + 1), new.composition?.takeIf { lead == 1 })
+        if (text == now.text) {
+            input = shown
+            pending = null
+            page?.setCaret(caret)
+            return
+        }
+        // What was typed ends at the caret; so in "aab" it is clear which "a" is new.
+        val tail = text.length - caretAt
+        val to = if (tail <= now.text.length && now.text.endsWith(text.substring(caretAt))) now.text.length - tail
+            else now.text.length - now.text.commonSuffixWith(text).length.coerceAtMost(minOf(now.text.length, text.length))
+        val from = now.text.substring(0, to).commonPrefixWith(text.substring(0, text.length - (now.text.length - to)).ifEmpty { "" }).length
+        val insert = text.substring(from, text.length - (now.text.length - to))
+        val caretBefore = selection.end
+        val marks = pending
+        var key = false
+        act(typing = true) { doc, c ->
+            val shift = c.offset - caretBefore
+            val a = (from + shift).coerceAtLeast(0)
+            val b = (to + shift).coerceAtLeast(a)
+            when {
+                insert == "\n" -> Edits.enter(if (a < b) Edits.replace(doc, c.path, a, b, "").doc else doc, Caret(c.path, a))
+                '\n' in insert -> Edits.paste(doc, c.path, a, b, insert)
+                else -> Edits.replace(doc, c.path, a, b, insert, marks).also { key = insert.isNotEmpty() }
+            }
+        }
+        // As it was typed, with what the keyboard is still composing.
+        if (key && line?.text == text) {
+            input = shown
+            caret?.let { Edits.shortcut(doc, it) }?.let { act { doc, c -> Edits.shortcut(doc, c) ?: Edited(doc, c) } }
+        } else if (line?.text == text) input = shown
+    }
+
+    fun focus(at: List<Int>, offset: Int, ask: Boolean = false) {
+        if (path != at) {
+            val text = lines.find { it.path == at }?.text ?: return
+            path = at
+            input = TextFieldValue(START + text, TextRange(offset.coerceAtMost(text.length) + 1))
+            pending = null
+        }
+        if (ask) focusCall++
+        page?.setCaret(caret)
+    }
+
+    fun blur(at: List<Int>) {
+        if (path != at) return
+        path = null
+        page?.setCaret(null)
+    }
+
+    /* -------------------------------------------------- Toolbar */
+
+    /** With a selection the marks of it, else what the next letter would get. */
+    fun has(mark: String): Boolean {
+        pending?.let { if (selection.collapsed) return mark in it }
+        val l = line ?: return false
+        val s = selection
+        return l.spans.any { it.type == mark && if (s.collapsed) s.start > it.from && s.start <= it.to else it.from <= s.start && it.to >= s.end }
+    }
+
+    fun mark(type: String) {
+        val s = selection
+        if (s.collapsed) {
+            val now = pending ?: MARKS.filter(::has).toSet()
+            pending = if (type in now) now - type else now + type
+        } else keepingSelection { doc, c -> Edits.toggleMark(doc, c.path, c.offset - s.length, c.offset, type) }
+    }
+
+    fun link(href: String?) {
+        val s = selection
+        val span = line?.spans?.find { it.type == "link" && s.start >= it.from && s.end <= it.to }
+        val (from, to) = if (s.collapsed) (span ?: return).let { it.from to it.to } else s.start to s.end
+        keepingSelection { doc, c -> Edits.setLink(doc, c.path, from, to, href) }
+    }
+
+    /** The place a task was made of refers to it from now on. */
+    fun linkTask(at: List<Int>, from: Int, to: Int, ref: Int) = act { doc, _ ->
+        if (linesOf(doc).any { it.path == at && it.text.length >= to }) Edits.link(doc, at, from, to, ref) else Edited(doc, null)
+    }
+
+    private fun keepingSelection(op: (DocNode, Caret) -> Edited) {
+        val before = input
+        act(op = op)
+        if (input.text == before.text) input = before
+    }
+
+    companion object { val MARKS = listOf("strong", "em", "strike", "code") }
+}
