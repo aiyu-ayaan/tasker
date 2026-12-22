@@ -4,7 +4,7 @@ import type { OutlineFilter } from '@shared/outline.js';
 import { pushEntry, replaceEntry } from './back.js';
 import { keepDetached } from './detached.js';
 import { FILE } from './file.js';
-import { ambiguousView, archiveWorkspace, homeView, useStore, VIEWS, type View } from './store.js';
+import { ambiguousView, archiveWorkspace, homeView, shownNote, useStore, VIEWS, type View } from './store.js';
 
 /**
  * Wo man gerade ist, steht in der Adresse:
@@ -16,14 +16,18 @@ import { ambiguousView, archiveWorkspace, homeView, useStore, VIEWS, type View }
  * sich inzwischen bewegt hat, wird beim Laden dort gesucht, wo es jetzt ist.
  *
  * So landet man nach F5 wieder beim selben Projekt, Reiter, Filter und
- * Inspektor. Jeder Ortswechsel ist ein Eintrag im Verlauf – „Zurück“ im
+ * Inspektor. The open page of the notes stands in the path of the overview
+ * (`/<projekt|all>/notes/<id>`), with a task beside it as `?task=`; next to any
+ * other view it is `?page=`. Jeder Ortswechsel ist ein Eintrag im Verlauf – „Zurück“ im
  * Browser geht ihn wieder zurück. Der Server liefert für jeden Pfad die App
  * aus (SPA-Fallback).
  */
-type Place = { scope: string; view?: View; selected: string | null; filter: OutlineFilter };
+type Place = { scope: string; view?: View; selected: string | null; note: string | null; filter: OutlineFilter };
 type S = ReturnType<typeof useStore.getState>;
 
 const PARAMS = { tag: 'label', markId: 'markierung', status: 'status' } as const;
+const TASK = 'task';
+const PAGE = 'page';
 const FILTER_KEYS = ['tag', 'markId', 'status'] as const;
 
 /** Ein unbekannter Status in der Adresse zählt wie keiner. */
@@ -41,17 +45,19 @@ const parse = (): Place | null => {
     markId: q.get(PARAMS.markId),
     status: asStatus(q.get(PARAMS.status)),
   };
+  if (second === 'notes') return { scope, view: 'notes', note: third ?? null, selected: q.get(TASK), filter };
+  const note = q.get(PAGE);
   if (VIEWS.includes(second as View)) {
-    return { scope, view: second as View, selected: third ?? null, filter };
+    return { scope, view: second as View, selected: third ?? null, note, filter };
   }
   // Tisch, Spur und Board gibt es nicht mehr – alte Adressen landen im Skill Tree.
   if (second === 'tisch' || second === 'spur' || second === 'board')
-    return { scope, view: 'skilltree', selected: third ?? null, filter };
+    return { scope, view: 'skilltree', selected: third ?? null, note, filter };
   // Die Reiter „Ready“, „Backlog“ und „Releases“ gibt es nicht mehr – alte Adressen landen im Plan.
   if (second === 'ready' || second === 'backlog' || second === 'releases') {
-    return { scope, view: 'plan', selected: third ?? null, filter };
+    return { scope, view: 'plan', selected: third ?? null, note, filter };
   }
-  return { scope, selected: second ?? null, filter };
+  return { scope, selected: second ?? null, note, filter };
 };
 
 /**
@@ -72,9 +78,12 @@ const needsView = (s: S): boolean => {
 
 const format = (s: S): string => {
   const { scope, view, selected, filter } = s;
+  const inNotes = view === 'notes';
+  const note = shownNote(s)?.id ?? null;
   // The page a link leads to needs no more than the link.
-  if (FILE && view === 'notes' && selected === FILE) return `/s/${FILE}`;
-  const path = [...(FILE ? ['s', FILE] : [scope]), ...(needsView(s) ? [view] : []), ...(selected ? [selected] : [])]
+  if (FILE && inNotes && note === FILE && !selected) return `/s/${FILE}`;
+  const open = inNotes ? note : selected;
+  const path = [...(FILE ? ['s', FILE] : [scope]), ...(needsView(s) ? [view] : []), ...(open ? [open] : [])]
     .map(encodeURIComponent)
     .join('/');
   const q = new URLSearchParams();
@@ -82,6 +91,8 @@ const format = (s: S): string => {
     const value = filter[key];
     if (value) q.set(PARAMS[key], value);
   }
+  const beside = inNotes ? selected : note;
+  if (beside) q.set(inNotes ? TASK : PAGE, beside);
   // Ein abgelöster Inspektor bleibt einer, auch nach F5 und beim Folgen eines Links.
   keepDetached(q);
   const search = q.toString();
@@ -90,7 +101,7 @@ const format = (s: S): string => {
 
 /** Was man angesteuert hat – ohne die Frage, wie die Adresse es schreibt. */
 const intent = (s: S): string =>
-  [s.scope, s.view, s.selected, ...FILTER_KEYS.map((k) => s.filter[k] ?? '')].join('|');
+  [s.scope, s.view, s.selected, s.note, ...FILTER_KEYS.map((k) => s.filter[k] ?? '')].join('|');
 
 const here = (): string => location.pathname + location.search;
 
@@ -138,17 +149,19 @@ export function syncUrl(): void {
     if (markId && !ws.marks.some((m) => m.id === markId)) filter = { ...filter, markId: null };
     if (filter !== s.filter) quietly(() => useStore.setState({ filter }));
 
+    const isNote = (x: string | null): boolean => !!s.boot?.notes.some((n) => n.id === x);
+    if (s.note && !isNote(s.note)) quietly(() => useStore.setState({ note: null }));
     const id = s.selected;
     if (!id) return;
-    // A note is open in the notes view and nowhere else.
-    if (s.boot?.notes.some((n) => n.id === id)) {
-      if (s.view !== 'notes') quietly(() => useStore.setState({ view: 'notes' }));
+    // A page without its view in the address: it opens in the overview.
+    if (isNote(id)) {
+      quietly(() => useStore.setState({ view: 'notes', note: id, selected: null }));
       return;
     }
     const known = archived ?? ws;
     // Ein Release steht im Plan; sein Kopf öffnet es im Inspektor.
     if (!archived && ws.release(id)) {
-      if (s.view !== 'plan') quietly(() => useStore.setState({ view: 'plan' }));
+      if (s.view !== 'plan' && s.view !== 'notes') quietly(() => useStore.setState({ view: 'plan' }));
       return;
     }
     if (!known.task(id) && !known.milestone(id)) {
@@ -243,11 +256,12 @@ export function syncUrl(): void {
     let merge = false;
     if (moved) {
       // Von einer Auswahl zur nächsten – Öffnen und Schließen bleiben eigene Schritte.
-      const browsing =
-        !!s.selected && !!prev.selected && intent({ ...s, selected: null }) === intent({ ...prev, selected: null });
+      const next = (key: 'selected' | 'note'): boolean =>
+        !!s[key] && !!prev[key] && intent({ ...s, [key]: null }) === intent({ ...prev, [key]: null });
+      const browsing = next('selected') || next('note');
       const now = Date.now();
       merge = browsing && now - lastSelectAt < BROWSE_MS;
-      lastSelectAt = browsing || (s.selected && !prev.selected) ? now : 0;
+      lastSelectAt = browsing || (s.selected && !prev.selected) || (s.note && !prev.note) ? now : 0;
     }
     write(!moved || merge || quiet || prev.loading || !prev.ws);
   });

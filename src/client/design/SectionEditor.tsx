@@ -8,6 +8,7 @@ import { guideQuestion } from '@shared/design.js';
 import { mergeText } from '@shared/mergeText.js';
 import type { Catalog } from '@shared/model.js';
 import { mayEdit, pageAlone, useStore } from '../store.js';
+import { useDrag } from '../ui/dnd.js';
 import { useDictation } from '../ui/dictation.js';
 import { DrawingEmbed, useDrawings } from '../ui/Drawings.js';
 import { TOOL_ICON } from '../ui/icons.js';
@@ -462,7 +463,7 @@ export function SectionEditor({
           const t = resolve(node.attrs['n'] as number);
           if (!t) return true;
           if (t.section) onJumpRef.current(t.id);
-          else useStore.getState().reveal(t.id);
+          else useStore.getState().follow(t.id);
           event.preventDefault();
           return true;
         }
@@ -473,7 +474,7 @@ export function SectionEditor({
           const sup = (e.target as HTMLElement).closest<HTMLElement>('sup.linked-ref');
           if (!sup) return false;
           const t = resolve(Number(sup.dataset['ref']));
-          if (t) useStore.getState().reveal(t.id);
+          if (t) useStore.getState().follow(t.id);
           return true;
         },
         focus: () => {
@@ -497,6 +498,22 @@ export function SectionEditor({
         return true;
       },
       handleDrop(v2, e) {
+        // A row dragged here from the plan becomes a link to it.
+        const drag = useDrag.getState().drag;
+        if (drag) {
+          const l = latest.current;
+          const refs = (drag.kind === 'task' ? drag.ids : [drag.id]).map((id) => (l.ws?.task(id) ?? l.ws?.milestone(id))?.ref);
+          const pos = v2.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos;
+          if (pos !== undefined && (drag.kind === 'task' || drag.kind === 'milestone')) {
+            let tr = v2.state.tr.setSelection(TextSelection.near(v2.state.doc.resolve(pos)));
+            // Right after a word `$142` would not be a reference when it is read again.
+            const before = tr.selection.$from.parent.textBetween(0, tr.selection.$from.parentOffset, undefined, ' ');
+            if (before && !/\s$/.test(before)) tr = tr.insertText(' ');
+            for (const n of refs) if (n) tr = tr.replaceSelectionWith(N.ref.create({ n })).insertText(' ');
+            v2.dispatch(tr);
+          }
+          return true;
+        }
         const files = (e as DragEvent).dataTransfer?.files;
         if (!files?.length) return false;
         const at = v2.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos;

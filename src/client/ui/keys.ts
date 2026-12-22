@@ -3,7 +3,7 @@ import { DETACHED } from '../detached.js';
 import { isDone, type Milestone, type Status, type Task } from '@shared/model.js';
 import { container, isCollapsed, siblings, type OutlineRow } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
-import { shownCollapsed, useStore } from '../store.js';
+import { shownCollapsed, shownNote, useStore } from '../store.js';
 import { addAndEdit, addChild, addSibling, indent, moveRowBy, outdent, toBacklog } from './actions.js';
 import type { Menu } from './Menu.js';
 import { locationMenu, rowMenu } from './rowMenu.js';
@@ -282,6 +282,8 @@ export function useGlobalKeys(): void {
         // Liste (Wunsch des Nutzers).
         // Ein abgelöster Inspektor ist ein eigenes Fenster – das schließt erst sein ✕.
         else if (store.selected && !DETACHED) store.select(null);
+        // Then the page beside the view; a page that fills the view stays.
+        else if (store.view !== 'notes' && shownNote(store)) useStore.setState({ note: null });
         return;
       }
       if (typing) return;

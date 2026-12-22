@@ -20,7 +20,8 @@ import { releaseLabel } from '@shared/release.js';
 import { schedule } from '@shared/schedule.js';
 import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf, imageMarkdown } from '../api.js';
-import { collapsedOf, useStore } from '../store.js';
+import { collapsedOf, shownNote, useStore } from '../store.js';
+import { noteTitle } from './NotesNav.js';
 import { Burnup } from './Burnup.js';
 import { cellMenu } from './cellMenu.js';
 import { CoverRow, Hierarchy, InspectorCover } from './Cards.js';
@@ -112,6 +113,7 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
             ✕
           </button>
         </div>
+        <BackToPage />
         <ReleaseDetail ws={ws} release={release} />
       </aside>
     );
@@ -123,6 +125,7 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
     <aside className="detail">
       {/* Das Titelbild liegt dezent im Hintergrund – in jeder Ansicht. */}
       <InspectorCover ws={ws} task={task} />
+      <BackToPage />
       <div className="d-top">
         <Crumbs ws={ws} task={task} milestone={milestone} />
         {!DETACHED && (
@@ -186,6 +189,17 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
 
       {menu.node}
     </aside>
+  );
+}
+
+/** The task lies on top of a page: closing it leads back there. */
+function BackToPage() {
+  const page = useStore((s) => (s.view === 'notes' || DETACHED ? null : shownNote(s)));
+  if (!page) return null;
+  return (
+    <button className="d-back" onClick={() => useStore.getState().select(null)} title={tx('notes.backTo', noteTitle(page))}>
+      ← {page.icon} {noteTitle(page)}
+    </button>
   );
 }
 
