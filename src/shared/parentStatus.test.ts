@@ -111,8 +111,8 @@ describe('Gefilterter Status und Begründung', () => {
   });
 
   it('nennt die Zahl der eigenen offenen Fragen', () => {
-    assert.equal(implicitWhy(t({ desc: '- ? A\n- ? B' }), 'unclear'), '2 Fragen sind offen');
-    assert.equal(implicitWhy(t({ desc: '- ? A' }), 'unclear'), 'eine Frage ist offen');
-    assert.equal(implicitWhy(t({}), 'unclear'), 'eine Unteraufgabe hat eine offene Frage');
+    assert.equal(implicitWhy(t({ desc: '- ? A\n- ? B' }), 'unclear'), '2 questions are open');
+    assert.equal(implicitWhy(t({ desc: '- ? A' }), 'unclear'), 'a question is open');
+    assert.equal(implicitWhy(t({}), 'unclear'), 'a subtask has an open question');
   });
 });

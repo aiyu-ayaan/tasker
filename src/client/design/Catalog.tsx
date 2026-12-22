@@ -4,6 +4,7 @@ import { imageUrl } from '../api.js';
 import { useStore } from '../store.js';
 import { useUpload } from '../ui/imageDrop.js';
 import { refLabel, useRefResolver } from '../ui/refs.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Ein Katalog im Text (T6–T9): Gegner, Level, Gegenstände. Spalten frei
@@ -12,13 +13,13 @@ import { refLabel, useRefResolver } from '../ui/refs.js';
  * Fokus hat.
  */
 
-const TYPE_LABEL: Record<CatalogColumnType, string> = { text: 'Text', number: 'Zahl', image: 'Bild', task: 'Aufgabe' };
+const TYPE_LABEL: Record<CatalogColumnType, string> = { text: tx('catalog.text'), number: tx('catalog.number'), image: tx('catalog.image'), task: tx('catalog.task') };
 const uid = (): string => Math.random().toString(36).slice(2, 10);
 
 export const NEW_CATALOG_COLUMNS = (): CatalogColumn[] => [
-  { id: uid(), name: 'Bild', type: 'image' },
-  { id: uid(), name: 'Name', type: 'text' },
-  { id: uid(), name: 'Aufgabe', type: 'task' },
+  { id: uid(), name: tx('catalog.image'), type: 'image' },
+  { id: uid(), name: tx('catalog.name'), type: 'text' },
+  { id: uid(), name: tx('catalog.task'), type: 'task' },
 ];
 
 /** Ein Feld, das seinen Entwurf behält, solange man darin schreibt. */
@@ -85,12 +86,12 @@ function ImageCell({
       {isUrl(v) ? (
         <img src={v} alt="" />
       ) : (
-        <Cell value={v} onCommit={onCommit} className="emoji" placeholder="❔" label="Emoji oder Bild" />
+        <Cell value={v} onCommit={onCommit} className="emoji" placeholder="❔" label={tx('catalog.emojiOrImage')} />
       )}
       <button
         type="button"
         className="cat-pic"
-        title={isUrl(v) ? 'Bild entfernen' : 'Bild hochladen'}
+        title={isUrl(v) ? tx('catalog.removeImage') : tx('catalog.uploadImage')}
         onClick={() => (isUrl(v) ? onCommit('') : file.current?.click())}
       >
         {isUrl(v) ? '✕' : '⤒'}
@@ -138,11 +139,11 @@ export function CatalogBlock({
     return (
       <div className="cat missing">
         <div className="cat-head">
-          <b>Katalog: {name}</b>
-          <span className="n">gibt es nicht (mehr)</span>
+          <b>{tx('catalog.catalog')}{' '}{name}</b>
+          <span className="n">{tx('catalog.doesNotExistAnymore')}</span>
           <span className="sp" />
           <button type="button" className="linkbtn" onClick={onCreate}>
-            Anlegen
+            {tx('catalog.create')}
           </button>
         </div>
       </div>
@@ -164,7 +165,7 @@ export function CatalogBlock({
   const rowName = (r: CatalogRow): string => String((nameCol && r.cells[nameCol.id]) ?? '').trim();
 
   const makeTask = async (row: CatalogRow, col: CatalogColumn): Promise<void> => {
-    const title = `${c.name}: ${rowName(row) || 'Eintrag'}`;
+    const title = `${c.name}: ${rowName(row) || tx('catalog.entry')}`;
     const id = await addTask({ projectId, title, sectionId });
     const t = id ? useStore.getState().ws?.task(id) : null;
     if (!t) return;
@@ -172,7 +173,7 @@ export function CatalogBlock({
     void patch('catalog', c.id, {
       rows: fresh.rows.map((r) => (r.id === row.id ? { ...r, cells: { ...r.cells, [col.id]: t.ref } } : r)),
     });
-    say(`$${t.ref} angelegt und mit §${sectionNum} verknüpft`);
+    say(tx('catalog.createdAndLinkedTo', t.ref, sectionNum));
   };
 
   const taskCell = (row: CatalogRow, col: CatalogColumn) => {
@@ -191,14 +192,14 @@ export function CatalogBlock({
           >
             {refLabel(target)}
           </a>
-          <button type="button" className="x" title="Verknüpfung lösen" onClick={() => setCell(row, col, null)}>
+          <button type="button" className="x" title={tx('catalog.unlink')} onClick={() => setCell(row, col, null)}>
             ✕
           </button>
         </span>
       );
     return (
       <button type="button" className="linkbtn" onClick={() => void makeTask(row, col)}>
-        ＋ Aufgabe
+        {tx('catalog.task2')}
       </button>
     );
   };
@@ -213,10 +214,10 @@ export function CatalogBlock({
   const head = (
     <div className="cat-head">
       <b>
-        Katalog:{' '}
+        {tx('catalog.catalog')}{' '}
         <Cell
           value={c.name}
-          label="Name des Katalogs"
+          label={tx('catalog.catalogName')}
           className="cat-name"
           onCommit={(v) => {
             const to = v.trim();
@@ -226,14 +227,14 @@ export function CatalogBlock({
           }}
         />
       </b>
-      <span className="n">{c.rows.length} Einträge</span>
+      <span className="n">{c.rows.length}{' '}{tx('catalog.entries')}</span>
       <span className="sp" />
       <nav className="dseg">
         <button type="button" className={c.view === 'table' ? 'on' : ''} onClick={() => save({ view: 'table' })}>
-          Tabelle
+          {tx('catalog.table')}
         </button>
         <button type="button" className={c.view === 'cards' ? 'on' : ''} onClick={() => save({ view: 'cards' })}>
-          Karten
+          {tx('catalog.cards')}
         </button>
       </nav>
     </div>
@@ -251,7 +252,7 @@ export function CatalogBlock({
           {c.rows.map((r) => (
             <div className="ecard" key={r.id}>
               {imageCol && <ImageCell big value={r.cells[imageCol.id]} projectId={projectId} onCommit={(v) => setCell(r, imageCol, v)} />}
-              <div className="nm">{rowName(r) || 'Ohne Namen'}</div>
+              <div className="nm">{rowName(r) || tx('catalog.unnamed')}</div>
               {textCols[0] && <div className="rl">{String(r.cells[textCols[0].id] ?? '') || '–'}</div>}
               <div className="st">
                 {stats.map((s) => (
@@ -264,7 +265,7 @@ export function CatalogBlock({
             </div>
           ))}
           <button type="button" className="ecard add" onClick={addRow}>
-            ＋ Eintrag
+            {tx('catalog.entry2')}
           </button>
         </div>
       </div>
@@ -283,14 +284,14 @@ export function CatalogBlock({
                 <span className="th">
                   <Cell
                     value={col.name}
-                    label="Spaltenname"
+                    label={tx('catalog.columnName')}
                     className="th-in"
                     onCommit={(v) => save({ columns: c.columns.map((x) => (x.id === col.id ? { ...x, name: v.trim() } : x)) })}
                   />
                   <button
                     type="button"
                     className="th-more"
-                    title="Spalte bearbeiten"
+                    title={tx('catalog.editColumn')}
                     onClick={(e) => {
                       const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
                       setColMenu(colMenu?.id === col.id ? null : { id: col.id, left: Math.min(b.left, innerWidth - 210), top: b.bottom + 4 });
@@ -315,10 +316,10 @@ export function CatalogBlock({
                     </div>
                     <div className="col-acts">
                       <button type="button" disabled={i === 0} onClick={() => moveCol(i, -1)}>
-                        ← nach links
+                        {tx('catalog.moveLeft')}
                       </button>
                       <button type="button" disabled={i === c.columns.length - 1} onClick={() => moveCol(i, 1)}>
-                        nach rechts →
+                        {tx('catalog.moveRight')}
                       </button>
                       <button
                         type="button"
@@ -328,7 +329,7 @@ export function CatalogBlock({
                           save({ columns: c.columns.filter((x) => x.id !== col.id) });
                         }}
                       >
-                        Spalte löschen
+                        {tx('catalog.deleteColumn')}
                       </button>
                     </div>
                   </div>
@@ -338,8 +339,8 @@ export function CatalogBlock({
             <th className="add-col">
               <button
                 type="button"
-                title="Spalte hinzufügen"
-                onClick={() => save({ columns: [...c.columns, { id: uid(), name: 'Neue Spalte', type: 'text' }] })}
+                title={tx('catalog.addColumn')}
+                onClick={() => save({ columns: [...c.columns, { id: uid(), name: tx('catalog.newColumn'), type: 'text' }] })}
               >
                 ＋
               </button>
@@ -366,7 +367,7 @@ export function CatalogBlock({
                 </td>
               ))}
               <td className="row-x">
-                <button type="button" className="x" title="Eintrag löschen" onClick={() => save({ rows: c.rows.filter((x) => x.id !== r.id) })}>
+                <button type="button" className="x" title={tx('catalog.deleteEntry')} onClick={() => save({ rows: c.rows.filter((x) => x.id !== r.id) })}>
                   ✕
                 </button>
               </td>
@@ -374,7 +375,7 @@ export function CatalogBlock({
           ))}
           <tr className="add-row">
             <td colSpan={c.columns.length + 1} onClick={addRow}>
-              ＋ Eintrag
+              {tx('catalog.entry2')}
             </td>
           </tr>
         </tbody>

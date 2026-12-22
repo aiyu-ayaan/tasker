@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATALOG_COLUMN_TYPES, MATURITY, MILESTONE_STATUS, TASK_STATUS } from './model.js';
+import { tx } from './i18n/index.js';
 
 /** Was der Client anlegen und ändern darf – die Grenze zwischen außen und innen. */
 
@@ -10,7 +11,7 @@ const prio = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
 const tag = z.string().min(1).max(60);
 const isoDay = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum muss YYYY-MM-DD sein')
+  .regex(/^\d{4}-\d{2}-\d{2}$/, tx('api.dateMustBeYyyyMm'))
   .nullable();
 
 export const KINDS = [
@@ -378,7 +379,7 @@ export const folderPatch = z
   .object({ name: folderName, parentId: id.nullable() })
   .partial()
   .refine((b) => b.name !== undefined || b.parentId !== undefined, {
-    message: 'Nichts zu ändern',
+    message: tx('api.nothingToChange'),
   });
 
 /** Bilder in einen Ordner legen – `folderId: null` heißt: ganz nach oben. */
@@ -445,7 +446,7 @@ export const sceneSchema = z.object({
 /** Eine Zeichnung gehört einer Aufgabe oder einem Milestone – genau einem von beiden. */
 export const drawingCreate = z
   .object({ taskId: id.optional(), milestoneId: id.optional(), name: title.optional() })
-  .refine((b) => !b.taskId !== !b.milestoneId, { message: 'taskId oder milestoneId angeben' });
+  .refine((b) => !b.taskId !== !b.milestoneId, { message: tx('api.specifyTaskidOrMilestoneid') });
 
 export const drawingPatch = z.object({
   version: z.number().int().positive(),
@@ -476,11 +477,11 @@ const point = z.object({ x: z.number().finite(), y: z.number().finite() });
 export const graphLayout = z.object({
   nodes: z
     .record(id, point)
-    .refine((n) => Object.keys(n).length <= 5000, { message: 'Zu viele Knoten' }),
+    .refine((n) => Object.keys(n).length <= 5000, { message: tx('api.tooManyNodes') }),
   /** Die Knickpunkte der Pfeile aus „Neu anordnen“ – je `quelle>ziel`. */
   edges: z
     .record(z.string().max(200), z.array(point).max(200))
-    .refine((e) => Object.keys(e).length <= 10000, { message: 'Zu viele Pfeile' })
+    .refine((e) => Object.keys(e).length <= 10000, { message: tx('api.tooManyArrows') })
     .optional(),
 });
 export type GraphLayout = z.infer<typeof graphLayout>;

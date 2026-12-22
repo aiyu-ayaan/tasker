@@ -5,6 +5,7 @@ import { BLOCK_RE, blockNotes } from '@shared/blockNotes.js';
 import { questions } from '@shared/questions.js';
 import type { Drawing } from '../api.js';
 import { linkRefs, type RefResolver } from './refs.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Beschreibung als Markdown, wie im Prototyp: Checklisten sind anklickbar
@@ -73,9 +74,9 @@ function markdownDom(
     box.className = 'md-cb';
     box.dataset['cb'] = String(n);
     if (old.hasAttribute('checked')) box.setAttribute('checked', '');
-    box.setAttribute('aria-label', 'Checklisten-Punkt umschalten');
+    box.setAttribute('aria-label', tx('markdown.toggleChecklistItem'));
     old.replaceWith(box);
-    if (subtasks?.has(n)) box.after(subButton('sub', n, 'In Unteraufgabe umwandeln'));
+    if (subtasks?.has(n)) box.after(subButton('sub', n, tx('markdown.convertToSubtask')));
   });
   markQuestions(root, src);
   if (!sections?.length) return root;
@@ -89,7 +90,7 @@ function markdownDom(
     const hit = sections.findIndex((s, i) => i >= at && s.level === level && letters(s.title) === text);
     if (hit < 0) continue;
     at = hit + 1;
-    h.append(subButton('head', (sections[hit] as HeadingSection).n, 'Abschnitt in Unteraufgabe umwandeln'));
+    h.append(subButton('head', (sections[hit] as HeadingSection).n, tx('markdown.convertSectionToSubtask')));
   }
   return root;
 }
@@ -121,8 +122,8 @@ function markQuestions(root: DocumentFragment, src: string): void {
     box.className = `md-q ${answered ? 'answered' : 'open'}`;
     box.dataset['q'] = String(n);
     box.textContent = answered ? '✓' : '?';
-    box.title = answered ? 'Beantwortet – klicken für Antwort ändern oder löschen' : 'Offene Frage – klicken zum Beantworten oder Löschen';
-    box.setAttribute('aria-label', answered ? 'Beantwortete Frage' : 'Offene Frage');
+    box.title = answered ? tx('markdown.answeredClickToChangeOr') : tx('markdown.openQuestionClickToAnswer');
+    box.setAttribute('aria-label', answered ? tx('markdown.answeredQuestion') : tx('markdown.openQuestion'));
     host.insertBefore(box, text);
     li.classList.add('md-q-li', answered ? 'answered' : 'open');
 
@@ -280,8 +281,8 @@ function markBlocks(root: DocumentFragment): void {
     head.type = 'button';
     head.className = 'md-block';
     head.dataset['b'] = m[1];
-    head.textContent = 'Blockiert';
-    head.title = 'Blockiert – klicken zum Aufheben';
+    head.textContent = tx('markdown.blocked');
+    head.title = tx('markdown.blockedClickToLift');
     p.replaceWith(head);
   }
 }
@@ -292,7 +293,7 @@ function subButton(key: 'sub' | 'head', n: number, title: string): HTMLButtonEle
   b.className = 'md-cb-sub';
   b.dataset[key] = String(n);
   b.title = title;
-  b.textContent = '↳ Unteraufgabe';
+  b.textContent = tx('markdown.subtask');
   return b;
 }
 

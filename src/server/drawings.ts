@@ -3,6 +3,7 @@ import type { DbCtx } from './db.js';
 import { newId } from './ids.js';
 import { isPacked, pack, unpack } from './packing.js';
 import { Conflict, NotFound } from './repo.js';
+import { tx } from '../shared/i18n/index.js';
 
 /**
  * Zeichnungen gehören wie im Prototyp zu einer Aufgabe oder einem Milestone und
@@ -245,7 +246,7 @@ function readDrawing(ctx: DbCtx, id: string): Drawing {
 
 /** Namen müssen je Besitzer eindeutig sein, damit `![[zeichnung:Name]]` trifft. */
 function uniqueName(wanted: string | undefined, existing: { name: string }[]): string {
-  const base = (wanted ?? '').trim() || 'Zeichnung';
+  const base = (wanted ?? '').trim() || tx('drawings.drawing');
   const taken = new Set(existing.map((d) => d.name));
   if (!taken.has(base)) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;

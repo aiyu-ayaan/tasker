@@ -13,6 +13,7 @@ import {
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { dropTarget, useZone, type Drag, type Target } from './dnd.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Das Ablage-Panel (Wunsch des Nutzers): wird eine Aufgabe gezogen, gleitet
@@ -41,11 +42,11 @@ export function DropPanel({ ws, drag, hint }: { ws: Workspace; drag: Drag | null
   return (
     <>
       <aside className={`drop-panel ${drag ? 'in' : ''}`} aria-hidden={!drag}>
-        <div className="dp-head">Ablegen in …</div>
+        <div className="dp-head">{tx('dropPanel.dropInto')}</div>
         {projectId && <Targets ws={ws} projectId={projectId} other={other} />}
       </aside>
       <div className={`dp-hint ${hint ? 'in' : ''}`} aria-hidden={!hint}>
-        <kbd>Shift</kbd> halten: alle Ablageziele
+        <kbd>{tx('dropPanel.holdShift')}</kbd>{' '}{tx('dropPanel.toShowAllDropTargets')}
       </div>
     </>
   );
@@ -59,7 +60,7 @@ function Targets({ ws, projectId, other }: { ws: Workspace; projectId: string; o
   );
   const milestone = (m: Milestone) => (
     <Tile key={m.id} target={{ type: 'milestone', milestone: m }}>
-      <span className="dp-ms">◆</span> {m.title || 'Ohne Titel'}
+      <span className="dp-ms">◆</span> {m.title || tx('dropPanel.untitled')}
     </Tile>
   );
   const drafts = draftMilestones(ws, projectId);
@@ -69,11 +70,11 @@ function Targets({ ws, projectId, other }: { ws: Workspace; projectId: string; o
   return (
     <div className="dp-body">
       {sq && (
-        <Section title="Nebenquests">
+        <Section title={tx('dropPanel.sideQuests')}>
           {group({
             type: 'group',
             id: sq.id,
-            title: `★ ${sq.title || 'Nebenquests'}`,
+            title: `★ ${sq.title || tx('dropPanel.sideQuests')}`,
             group: sq,
             projectId,
             place: { groupId: sq.id },
@@ -81,11 +82,11 @@ function Targets({ ws, projectId, other }: { ws: Workspace; projectId: string; o
           })}
         </Section>
       )}
-      <Section title="Backlog">
+      <Section title={tx('dropPanel.backlog')}>
         {group({
           type: 'group',
           id: unsortedId(projectId),
-          title: 'Unsortiert',
+          title: tx('dropPanel.unsorted'),
           group: null,
           projectId,
           place: {},
@@ -95,7 +96,7 @@ function Targets({ ws, projectId, other }: { ws: Workspace; projectId: string; o
           group({
             type: 'group',
             id: g.id,
-            title: g.title || 'Neue Gruppe',
+            title: g.title || tx('dropPanel.newGroup'),
             group: g,
             projectId,
             place: { groupId: g.id },
@@ -103,17 +104,17 @@ function Targets({ ws, projectId, other }: { ws: Workspace; projectId: string; o
           }),
         )}
       </Section>
-      {drafts.length > 0 && <Section title="Vorbereitete Milestones">{drafts.map(milestone)}</Section>}
-      {planned.length > 0 && <Section title="Im Plan">{planned.map(milestone)}</Section>}
+      {drafts.length > 0 && <Section title={tx('dropPanel.preparedMilestones')}>{drafts.map(milestone)}</Section>}
+      {planned.length > 0 && <Section title={tx('dropPanel.inThePlan')}>{planned.map(milestone)}</Section>}
       {other && (
-        <Section title={`Abhängigkeit zu „${other.title || 'Ohne Titel'}“`}>
-          <Tile target={{ type: 'dep', dir: 'by', item: other }}>Benötigt</Tile>
-          <Tile target={{ type: 'dep', dir: 'blocks', item: other }}>Blockiert</Tile>
+        <Section title={tx('dropPanel.dependencyOn', other.title || tx('dropPanel.untitled'))}>
+          <Tile target={{ type: 'dep', dir: 'by', item: other }}>{tx('dropPanel.requires')}</Tile>
+          <Tile target={{ type: 'dep', dir: 'blocks', item: other }}>{tx('dropPanel.blocked')}</Tile>
         </Section>
       )}
-      <Section title="Sonst">
-        <Tile target={{ type: 'tab', view: 'design', panel: true }}>Designbuch</Tile>
-        <Tile target={{ type: 'tab', view: 'archive', panel: true }}>Archiv</Tile>
+      <Section title={tx('dropPanel.otherwise')}>
+        <Tile target={{ type: 'tab', view: 'design', panel: true }}>{tx('dropPanel.designBook')}</Tile>
+        <Tile target={{ type: 'tab', view: 'archive', panel: true }}>{tx('dropPanel.archive')}</Tile>
       </Section>
     </div>
   );

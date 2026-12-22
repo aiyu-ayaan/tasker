@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { api, imageMarkdown, type ImageMeta } from '../api.js';
 import { useStore } from '../store.js';
 import { ImageRejected, imagesIn, prepareImage } from './imageFile.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Bilder kommen auf zwei Wegen herein: eingefügt aus der Zwischenablage oder
@@ -50,12 +51,12 @@ export function useUpload(projectId: string | null, folder: UploadFolder = null)
       if (!files.length) return [];
       // Bilder gehören immer zu einem Projekt – unter „Alle Projekte“ fehlt es.
       if (!projectId) {
-        useStore.setState({ toast: 'Bilder gehören zu einem Projekt – wähle zuerst eines.', toastUndo: false });
+        useStore.setState({ toast: tx('imageDrop.imagesBelongToAProject'), toastUndo: false });
         return [];
       }
       const { imageMaxKb, imageMaxEdge } = useStore.getState().settings;
       setBusy(true);
-      useStore.setState({ toast: files.length > 1 ? `${files.length} Bilder werden vorbereitet …` : 'Bild wird vorbereitet …', toastUndo: false });
+      useStore.setState({ toast: files.length > 1 ? tx('imageDrop.preparingImages', files.length) : tx('imageDrop.preparingImage'), toastUndo: false });
       const done: ImageMeta[] = [];
       try {
         const folderId = top ? await topFolder(projectId, top) : folderAt;
@@ -64,7 +65,7 @@ export function useUpload(projectId: string | null, folder: UploadFolder = null)
           done.push(await api.addImage({ ...prepared, projectId, folderId }));
         }
         useStore.setState({
-          toast: done.length > 1 ? `${done.length} Bilder hinzugefügt` : 'Bild hinzugefügt',
+          toast: done.length > 1 ? tx('imageDrop.imagesAdded', done.length) : tx('imageDrop.imageAdded'),
           toastUndo: false,
         });
       } catch (e) {
@@ -74,7 +75,7 @@ export function useUpload(projectId: string | null, folder: UploadFolder = null)
               ? e.message
               : e instanceof Error
                 ? e.message
-                : 'Das Bild konnte nicht hinzugefügt werden.',
+                : tx('imageDrop.theImageCouldNotBe'),
           toastUndo: false,
         });
       } finally {
@@ -160,10 +161,10 @@ export async function appendImages(
   await store.patch(kind, item.id, { desc });
   // Erst jetzt: die Galerie soll die neue Verwendung sehen, nicht den Stand davor.
   refreshGallery();
-  const wohin = `„${item.title || 'Ohne Titel'}“`;
+  const wohin = tx('imageDrop.text', item.title || tx('imageDrop.untitled'));
   store.say(
     list.length === 1
-      ? `„${list[0]?.name}“ zu ${wohin} hinzugefügt`
-      : `${list.length} Bilder zu ${wohin} hinzugefügt`,
+      ? tx('imageDrop.addedTo', list[0]?.name, wohin)
+      : tx('imageDrop.imagesAddedTo', list.length, wohin),
   );
 }

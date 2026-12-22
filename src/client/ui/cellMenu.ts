@@ -5,6 +5,7 @@ import { bulkCellMenu } from './BulkBar.js';
 import { PRIO_LABEL, STATUS_LABEL, statusMenuIcon } from './icons.js';
 import type { MenuItem } from './Menu.js';
 import { markSub } from './rowMenu.js';
+import { tx } from '../../shared/i18n/index.js';
 
 export type CellKind = 'mark' | 'prio' | 'tags' | 'status';
 
@@ -40,7 +41,7 @@ const statusItems = (id: string, current: Status): MenuItem[] =>
 
 const prioItems = (id: string, current: Prio): MenuItem[] =>
   ([0, 1, 2, 3] as const).map((v) => ({
-    label: v ? `P${v} · ${PRIO_LABEL[v]}` : 'Keine',
+    label: v ? `P${v} · ${PRIO_LABEL[v]}` : tx('cellMenu.none'),
     check: current === v,
     onSelect: () => void useStore.getState().patch('task', id, { prio: v }),
   }));
@@ -56,9 +57,9 @@ function labelItems(id: string): MenuItem[] {
   const fromSubs = extra.filter((x) => x.via === 'sub');
 
   return [
-    ...fromSection.map((x) => ({ head: `Vom Abschnitt „${x.from.title || 'Ohne Titel'}“: #${x.tag}` })),
+    ...fromSection.map((x) => ({ head: tx('cellMenu.fromSection', x.from.title || tx('cellMenu.untitled'), x.tag) })),
     ...(fromSubs.length
-      ? [{ head: `Aus Unteraufgaben: ${fromSubs.map((x) => `#${x.tag}`).join(' ')}` }]
+      ? [{ head: tx('cellMenu.fromSubtasks', fromSubs.map((x) => `#${x.tag}`).join(' ')) }]
       : []),
     ...(all.length
       ? all.map((g) => ({
@@ -73,10 +74,10 @@ function labelItems(id: string): MenuItem[] {
             void useStore.getState().patch('task', id, { tags });
           },
         }))
-      : [{ label: 'Noch keine Labels', disabled: true }]),
+      : [{ label: tx('cellMenu.noLabelsYet'), disabled: true }]),
     { sep: true },
     {
-      input: 'Neues Label …',
+      input: tx('cellMenu.newLabel'),
       onSubmit: (value) => {
         const tag = value.replace(/^#+/, '').trim();
         const cur = useStore.getState().ws?.task(id);

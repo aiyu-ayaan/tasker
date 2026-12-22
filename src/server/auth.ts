@@ -4,6 +4,7 @@ import { eq, lt, ne } from 'drizzle-orm';
 import { sessions } from '../../db/schema.js';
 import { db } from './db.js';
 import { ACCOUNT, accountSetting as getSetting, setAccountSetting as setSetting } from './settings.js';
+import { tx } from '../shared/i18n/index.js';
 
 export const SESSION_COOKIE = 'tasker_session';
 const KEEP_DAYS = 90;
@@ -17,14 +18,14 @@ export function getAccount(): Account | null {
   if (!email || !getSetting(ACCOUNT.passwordHash)) return null;
   return {
     email,
-    name: getSetting(ACCOUNT.name) ?? 'Konto',
+    name: getSetting(ACCOUNT.name) ?? tx('auth.account'),
     avatar: getSetting(ACCOUNT.avatar) ?? '🙂',
   };
 }
 
 /** Name und Avatar gehören dem Nutzer; die E-Mail ist die Anmeldung und bleibt. */
 export function updateAccount(patch: { name?: string; avatar?: string }): Account | null {
-  if (patch.name !== undefined) setSetting(ACCOUNT.name, patch.name.trim() || 'Konto');
+  if (patch.name !== undefined) setSetting(ACCOUNT.name, patch.name.trim() || tx('auth.account'));
   if (patch.avatar !== undefined) setSetting(ACCOUNT.avatar, patch.avatar.trim() || '🙂');
   return getAccount();
 }
@@ -49,30 +50,30 @@ export async function bootstrapAccount(): Promise<void> {
   if (!existing) {
     if (!email || !password) {
       console.warn(
-        'WARNUNG: Es gibt noch kein Konto und TASKER_EMAIL/TASKER_PASSWORD sind nicht gesetzt. ' +
-          'Eine Anmeldung ist damit nicht möglich.',
+        tx('auth.warningThereIsNoAccount') +
+          tx('auth.signInIsThereforeNot'),
       );
       return;
     }
     setSetting(ACCOUNT.email, email);
-    setSetting(ACCOUNT.name, process.env.TASKER_NAME?.trim() || email.split('@')[0] || 'Konto');
+    setSetting(ACCOUNT.name, process.env.TASKER_NAME?.trim() || email.split('@')[0] || tx('auth.account'));
     setSetting(ACCOUNT.avatar, getSetting(ACCOUNT.avatar) ?? '🙂');
     await storePassword(password);
-    console.log(`Konto angelegt für ${email}.`);
+    console.log(tx('auth.accountCreatedFor', email));
     return;
   }
 
   if (reset) {
     if (!password) {
-      console.warn('TASKER_PASSWORD_RESET=1 gesetzt, aber kein TASKER_PASSWORD – nichts geändert.');
+      console.warn(tx('auth.taskerPasswordReset1Is'));
       return;
     }
     await storePassword(password);
     if (email) setSetting(ACCOUNT.email, email);
     db.delete(sessions).run();
     console.warn(
-      'Passwort wurde zurückgesetzt und alle Sitzungen beendet. ' +
-        'Entferne TASKER_PASSWORD_RESET jetzt wieder aus den Variablen.',
+      tx('auth.passwordWasResetAndAll') +
+        tx('auth.nowRemoveTaskerPasswordReset'),
     );
   }
 }

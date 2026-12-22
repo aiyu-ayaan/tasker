@@ -28,6 +28,7 @@ import {
 } from './api.js';
 import { MS_STATUS } from './ui/icons.js';
 import { fillPreviews } from './ui/previews.js';
+import { LOCALE, tx } from '../shared/i18n/index.js';
 
 export const VIEWS = [
   'skilltree',
@@ -53,13 +54,13 @@ const LAYOUT_DEFAULT: Record<LayoutView, Layout> = {};
 export const isLayoutView = (v: View): v is LayoutView => (LAYOUT_VIEWS as readonly View[]).includes(v);
 
 export const VIEW_LABEL: Record<View, string> = {
-  skilltree: 'Skill Tree',
-  plan: 'Plan',
-  design: 'Design',
-  timeline: 'Zeitplan',
-  bilder: 'Bilder',
-  archive: 'Archiv',
-  trash: 'Papierkorb',
+  skilltree: tx('store.skillTree'),
+  plan: tx('store.plan'),
+  design: tx('store.design'),
+  timeline: tx('store.timeline'),
+  bilder: tx('store.images'),
+  archive: tx('store.archive'),
+  trash: tx('store.trash'),
 };
 
 /**
@@ -429,7 +430,7 @@ export const useStore = create<State>((set, get) => ({
   editing: null,
   collapsed: readLocal<Record<string, boolean>>(COLLAPSED_KEY, {}),
   filterCollapsed: {},
-  settings: { velocity: 8, theme: 'system', imageMaxKb: 500, imageMaxEdge: 2560, designImageFolder: 'GDD', coverImageFolder: 'Cardimages' },
+  settings: { velocity: 8, theme: 'system', imageMaxKb: 500, imageMaxEdge: 2560, designImageFolder: 'GDD', coverImageFolder: tx('store.cardImages') },
   archive: null,
   archiveQuery: '',
   trash: null,
@@ -461,7 +462,7 @@ export const useStore = create<State>((set, get) => ({
         get().view === 'bilder' || get().imagesLoaded ? get().loadImages() : null,
       ]);
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : 'Laden fehlgeschlagen', loading: false });
+      set({ error: e instanceof Error ? e.message : tx('store.loadingFailed'), loading: false });
     }
   },
 
@@ -518,7 +519,7 @@ export const useStore = create<State>((set, get) => ({
     try {
       set({ settings: await api.putSettings({ velocity }) });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Tempo konnte nicht gesetzt werden' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotSetVelocity') });
     }
   },
 
@@ -526,7 +527,7 @@ export const useStore = create<State>((set, get) => ({
     try {
       set({ settings: await api.putSettings(patch) });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Einstellung konnte nicht gesetzt werden' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotChangeTheSetting') });
     }
   },
 
@@ -552,7 +553,7 @@ export const useStore = create<State>((set, get) => ({
       if (get().selected === id) set({ selected: parent });
       await get().load();
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Entfernen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.removingFailed') });
     }
   },
 
@@ -618,7 +619,7 @@ export const useStore = create<State>((set, get) => ({
     const { visible, ws } = get();
     if (!ws) return;
     const multi = new Set(visible.filter((id) => ws.task(id)));
-    set({ multi, toast: `${multi.size} Aufgaben ausgewählt` });
+    set({ multi, toast: tx('store.tasksSelected', multi.size) });
   },
 
   clearMulti: () => {
@@ -629,7 +630,7 @@ export const useStore = create<State>((set, get) => ({
   bulk: async (action, message) => bulkRun(action, message),
 
   destroyMulti: async () =>
-    bulkRun({ type: 'trash' }, (c) => `${c} ${c === 1 ? 'Aufgabe' : 'Aufgaben'} endgültig gelöscht`, true),
+    bulkRun({ type: 'trash' }, (c) => tx('store.permanentlyDeleted', c, c === 1 ? tx('store.task') : tx('store.tasks')), true),
 
   groupUnderNew: async () => {
     const { ws, multi, selected, visible } = get();
@@ -642,7 +643,7 @@ export const useStore = create<State>((set, get) => ({
     const top = chosen.filter((t) => !ws.ancestors(t).some((a) => picked.has(a.id)));
     if (!top.length) return;
     if (new Set(top.map((t) => t.projectId)).size > 1) {
-      set({ toast: 'Nur Aufgaben aus einem Projekt lassen sich zusammenfassen', toastUndo: false });
+      set({ toast: tx('store.onlyTasksFromOneProject'), toastUndo: false });
       return;
     }
     const order = (id: string): number => {
@@ -658,7 +659,7 @@ export const useStore = create<State>((set, get) => ({
     let id: string | null = null;
     let moved = false;
     try {
-      const created = await api.create<Task>('task', { title: 'Neue Aufgabe', projectId: first.projectId, ...place });
+      const created = await api.create<Task>('task', { title: tx('store.newTask'), projectId: first.projectId, ...place });
       id = created.id;
       await api.move<Task>(id, created.version, { ...place, index: Math.max(0, index) });
       const { undo } = await api.bulk(
@@ -671,7 +672,7 @@ export const useStore = create<State>((set, get) => ({
       set({ multi: new Set(), anchor: null });
       const n = top.length;
       remember(
-        `${n} ${n === 1 ? 'Aufgabe' : 'Aufgaben'} unter einer neuen Aufgabe zusammengefasst`,
+        tx('store.combinedUnderANewTask', n, n === 1 ? tx('store.task') : tx('store.tasks')),
         [...undo, { op: 'purge', kind: 'task', id }],
       );
       get().edit(id);
@@ -679,7 +680,7 @@ export const useStore = create<State>((set, get) => ({
       // Ging das Umhängen schief, soll keine leere neue Aufgabe übrig bleiben.
       if (id && !moved) await get().discard('task', id);
       else await get().load();
-      set({ toast: e instanceof Error ? e.message : 'Zusammenfassen fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.combiningFailed'), toastUndo: false });
     }
   },
 
@@ -768,7 +769,7 @@ export const useStore = create<State>((set, get) => ({
     const stack = get().undoStack;
     const entry = stack[stack.length - 1];
     if (!entry) {
-      set({ toast: 'Nichts zum Rückgängigmachen', toastUndo: false });
+      set({ toast: tx('store.nothingToUndo'), toastUndo: false });
       return;
     }
     set({ undoStack: stack.slice(0, -1) });
@@ -776,16 +777,16 @@ export const useStore = create<State>((set, get) => ({
     try {
       await api.steps(entry.steps);
       await get().load();
-      set({ toast: 'Rückgängig gemacht', toastUndo: false });
+      set({ toast: tx('store.undone'), toastUndo: false });
     } catch (e) {
       await get().load();
       const stale = e instanceof ApiError && e.status === 409;
       set({
         toast: stale
-          ? 'Inzwischen woanders geändert – Rückgängig nicht mehr möglich.'
+          ? tx('store.changedElsewhereInTheMeantime')
           : e instanceof Error
             ? e.message
-            : 'Rückgängig fehlgeschlagen',
+            : tx('store.undoFailed'),
         toastUndo: false,
       });
     }
@@ -803,10 +804,10 @@ export const useStore = create<State>((set, get) => ({
       if (stale) await get().load();
       set({
         toast: stale
-          ? 'Inzwischen woanders geändert – nichts geändert, bitte nochmal.'
+          ? tx('store.changedElsewhereInTheMeantime2')
           : e instanceof Error
             ? e.message
-            : 'Änderung fehlgeschlagen',
+            : tx('store.changeFailed'),
         toastUndo: false,
       });
     }
@@ -823,10 +824,10 @@ export const useStore = create<State>((set, get) => ({
       ...found.tasks.map((t) => ({ op: 'archive' as const, kind: 'task' as const, id: t.id })),
     ];
     if (!steps.length) {
-      set({ toast: 'Nichts Erledigtes zum Archivieren', toastUndo: false });
+      set({ toast: tx('store.nothingFinishedToArchive'), toastUndo: false });
       return;
     }
-    await get().runSteps(steps, (n) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} archiviert`);
+    await get().runSteps(steps, (n) => `${n} ${n === 1 ? tx('store.entry') : tx('store.entries')} archiviert`);
   },
 
   toggle: (id) => get().setCollapsed(id, !collapsedOf(get())[id]),
@@ -903,11 +904,11 @@ export const useStore = create<State>((set, get) => ({
       if (e instanceof ApiError && e.status === 409 && e.current) {
         // Woanders geändert: den neuen Stand übernehmen und sagen, was los war.
         set(replace(get().boot ?? boot, kind, e.current as Task | Milestone));
-        set({ toast: 'Inzwischen woanders geändert – neuer Stand übernommen.' });
+        set({ toast: tx('store.changedElsewhereInTheMeantime3') });
         return;
       }
       set(replace(get().boot ?? boot, kind, current));
-      set({ toast: e instanceof Error ? e.message : 'Änderung fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.changeFailed') });
     }
   },
 
@@ -917,7 +918,7 @@ export const useStore = create<State>((set, get) => ({
       await get().load();
       return created.id;
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Anlegen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
       return null;
     }
   },
@@ -927,9 +928,9 @@ export const useStore = create<State>((set, get) => ({
       const p = await api.create<{ id: string }>('project', { name });
       await get().load();
       get().setScope(p.id);
-      set({ view: 'plan', toast: `Projekt „${name}“ angelegt` });
+      set({ view: 'plan', toast: tx('store.projectCreated', name) });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Anlegen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
     }
   },
 
@@ -944,7 +945,7 @@ export const useStore = create<State>((set, get) => ({
     await get().patch('project', id, { name: next });
     // Nur melden, wenn es geklappt hat – sonst steht dort schon der Fehler.
     if (get().ws?.project(id)?.name === next) {
-      set({ toast: `Projekt heißt jetzt „${next}“`, toastUndo: true });
+      set({ toast: tx('store.projectIsNowCalled', next), toastUndo: true });
     }
   },
 
@@ -953,7 +954,7 @@ export const useStore = create<State>((set, get) => ({
     const p = ws?.project(id);
     if (!ws || !p) return;
     if (ws.projects.length <= 1) {
-      set({ toast: 'Das letzte Projekt kann nicht gelöscht werden', toastUndo: false });
+      set({ toast: tx('store.theLastProjectCannotBe'), toastUndo: false });
       return;
     }
     try {
@@ -964,22 +965,22 @@ export const useStore = create<State>((set, get) => ({
       if (get().scope === id) get().setScope(fallback);
       if (get().lastProject === id) set({ lastProject: fallback === 'all' ? null : fallback });
       const n = entry?.taskCount ?? 0;
-      const tasks = `${n} ${n === 1 ? 'Task' : 'Tasks'}`;
+      const tasks = `${n} ${n === 1 ? tx('store.task') : tx('store.tasks')}`;
       if (forGood) {
         await purgeAfterTrash(
           [trashId],
           [{ op: 'untrash', trashId }],
-          `Projekt „${p.name}“ mit ${tasks} endgültig gelöscht`,
+          tx('store.projectWithPermanentlyDeleted', p.name, tasks),
         );
       } else {
         await get().load();
-        remember(`Projekt „${p.name}“ mit ${tasks} im Papierkorb`, [{ op: 'untrash', trashId }]);
+        remember(tx('store.projectWithMovedToTrash', p.name, tasks), [{ op: 'untrash', trashId }]);
       }
       if (get().selected && !get().ws?.task(get().selected) && !get().ws?.milestone(get().selected)) {
         set({ selected: null });
       }
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
     }
   },
 
@@ -998,7 +999,7 @@ export const useStore = create<State>((set, get) => ({
       await get().load();
       return created.id;
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Anlegen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
       return null;
     }
   },
@@ -1011,7 +1012,7 @@ export const useStore = create<State>((set, get) => ({
       await get().load();
       return created.id;
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Anlegen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
       return null;
     }
   },
@@ -1022,7 +1023,7 @@ export const useStore = create<State>((set, get) => ({
       await get().load();
       return created.id;
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Anlegen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
       return null;
     }
   },
@@ -1032,7 +1033,7 @@ export const useStore = create<State>((set, get) => ({
       await api.create('stage', { releaseId, name });
       await get().load();
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Anlegen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
     }
   },
 
@@ -1044,13 +1045,13 @@ export const useStore = create<State>((set, get) => ({
       await api.patch('milestone', m.id, m.version, { releaseId: release.id });
       await get().load();
       set({
-        toast: 'Release angelegt – die Version fehlt noch',
+        toast: tx('store.releaseCreatedTheVersionIs'),
         toastUndo: false,
-        toastLink: { toast: 'Release angelegt – die Version fehlt noch', label: 'Zum Release', run: () => { get().setView('plan'); get().select(release.id); } },
+        toastLink: { toast: tx('store.releaseCreatedTheVersionIs'), label: tx('store.goToRelease'), run: () => { get().setView('plan'); get().select(release.id); } },
       });
     } catch (e) {
       await get().load();
-      set({ toast: e instanceof Error ? e.message : 'Anlegen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
     }
   },
 
@@ -1059,9 +1060,9 @@ export const useStore = create<State>((set, get) => ({
       const copy = await api.duplicate(id);
       await get().load();
       // Anlegen lässt sich nicht zurücknehmen – deshalb nur die Meldung.
-      set({ selected: copy.id, toast: 'Dupliziert', toastUndo: false });
+      set({ selected: copy.id, toast: tx('store.duplicated'), toastUndo: false });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Duplizieren fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.duplicatingFailed') });
     }
   },
 
@@ -1074,13 +1075,11 @@ export const useStore = create<State>((set, get) => ({
       // Der neue Milestone steht im Backlog – gleich hinschauen.
       get().reveal(msId);
       remember(
-        `„${task.title || 'Ohne Titel'}“ ist jetzt ein Milestone mit ${count} ${
-          count === 1 ? 'Task' : 'Tasks'
-        }`,
+        tx('store.isNowAMilestoneWith', task.title || tx('store.untitled'), count, count === 1 ? tx('store.task') : tx('store.tasks')),
         undo,
       );
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Umwandeln fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.convertingFailed') });
     }
   },
 
@@ -1093,13 +1092,11 @@ export const useStore = create<State>((set, get) => ({
       // Der neue Task steht im Backlog unter „Unsortiert“ – gleich hinschauen.
       get().reveal(taskId);
       remember(
-        `„${ms.title || 'Ohne Titel'}“ ist jetzt ein Task${
-          count ? ` mit ${count} ${count === 1 ? 'Unteraufgabe' : 'Unteraufgaben'}` : ''
-        }`,
+        tx('store.isNowATask', ms.title || tx('store.untitled'), count ? tx('store.withSubtasks', count, count === 1 ? tx('store.subtask') : tx('store.subtasks')) : ''),
         undo,
       );
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Umwandeln fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.convertingFailed') });
     }
   },
 
@@ -1110,9 +1107,9 @@ export const useStore = create<State>((set, get) => ({
       const { count, undo } = await api.checklist(id, task.version, items, headings);
       get().setCollapsed(id, false);
       await get().load();
-      remember(count === 1 ? 'Eine Unteraufgabe angelegt' : `${count} Unteraufgaben angelegt`, undo);
+      remember(count === 1 ? tx('store.oneSubtaskCreated') : tx('store.subtasksCreated', count), undo);
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Umwandeln fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.convertingFailed') });
     }
   },
 
@@ -1146,26 +1143,26 @@ export const useStore = create<State>((set, get) => ({
       } else pushUndo(back);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
-        set({ toast: 'Inzwischen woanders geändert – bitte nochmal.' });
+        set({ toast: tx('store.changedElsewhereInTheMeantime4') });
         await get().load();
         return;
       }
-      set({ toast: e instanceof Error ? e.message : 'Verschieben fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.movingFailed') });
     }
   },
 
   archiveItem: async (kind, id) => {
     const ws = get().ws;
-    const title = (kind === 'task' ? ws?.task(id)?.title : ws?.milestone(id)?.title) || 'Ohne Titel';
+    const title = (kind === 'task' ? ws?.task(id)?.title : ws?.milestone(id)?.title) || tx('store.untitled');
     try {
       await api.archive(kind, id);
       if (get().selected === id) set({ selected: null });
       await get().load();
-      remember(`„${title}“ archiviert${kind === 'milestone' ? ' – samt Tasks' : ''}`, [
+      remember(tx('store.archived', title, kind === 'milestone' ? tx('store.includingTasks') : ''), [
         { op: 'unarchive', kind, id },
       ]);
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Archivieren fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.archivingFailed') });
     }
   },
 
@@ -1184,9 +1181,9 @@ export const useStore = create<State>((set, get) => ({
     }
     await get().patch('milestone', id, changes);
     if (get().ws?.milestone(id)?.status !== status) return; // Fehler steht schon in der Meldung.
-    const now = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+    const now = new Date().toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' });
     set({
-      toast: `◆ ${m.title}: ${MS_STATUS[status]}${autoStart ? ` · Start ${now}` : ''}${autoEnd ? ` · Ende ${now}` : ''}`,
+      toast: `◆ ${m.title}: ${MS_STATUS[status]}${autoStart ? tx('store.start', now) : ''}${autoEnd ? tx('store.end', now) : ''}`,
       toastUndo: true,
     });
   },
@@ -1196,9 +1193,9 @@ export const useStore = create<State>((set, get) => ({
       const { trashId } = await api.remove(kind, id);
       if (get().selected === id) set({ selected: null });
       await get().load();
-      remember(message ?? REMOVED[kind] ?? 'In den Papierkorb gelegt', [{ op: 'untrash', trashId }]);
+      remember(message ?? REMOVED[kind] ?? tx('store.movedToTrash'), [{ op: 'untrash', trashId }]);
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
     }
   },
 
@@ -1206,10 +1203,10 @@ export const useStore = create<State>((set, get) => ({
     try {
       const { trashId } = await api.remove(kind, id);
       if (get().selected === id) set({ selected: null });
-      await purgeAfterTrash([trashId], [{ op: 'untrash', trashId }], message ?? DESTROYED[kind] ?? 'Endgültig gelöscht');
+      await purgeAfterTrash([trashId], [{ op: 'untrash', trashId }], message ?? DESTROYED[kind] ?? tx('store.permanentlyDeleted2'));
     } catch (e) {
       await get().load();
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
     }
   },
 
@@ -1217,9 +1214,9 @@ export const useStore = create<State>((set, get) => ({
     try {
       const { undo } = await api.deleteDrawing(id);
       await get().load();
-      remember(`Zeichnung „${name}“ gelöscht`, undo);
+      remember(tx('store.drawingDeleted', name), undo);
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
     }
   },
 
@@ -1239,7 +1236,7 @@ export const useStore = create<State>((set, get) => ({
         set({ refines: { ...get().refines, [taskId]: { requestId, state: 'sent', message: null } } });
       }
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Godot ist nicht erreichbar', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.godotIsNotReachable'), toastUndo: false });
     }
   },
 
@@ -1305,7 +1302,7 @@ export const useStore = create<State>((set, get) => ({
           : page,
       });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Archiv konnte nicht geladen werden' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotLoadTheArchive') });
     }
   },
 
@@ -1334,14 +1331,14 @@ export const useStore = create<State>((set, get) => ({
       const ws = get().ws;
       const m = kind === 'milestone' ? ws?.milestone(id) : null;
       const t = kind === 'task' ? ws?.task(id) : null;
-      const where = m ? (m.planned ? 'im Plan' : 'im Backlog') : ws && t ? whereLabel(ws, t) : '';
+      const where = m ? (m.planned ? tx('store.inThePlan') : tx('store.inTheBacklog')) : ws && t ? whereLabel(ws, t) : '';
       linked(
-        `Wiederhergestellt ${where}${r.moved ? ' (der ursprüngliche Ort ist archiviert)' : ''}`,
-        'Anzeigen',
+        tx('store.restored', where, r.moved ? tx('store.theOriginalLocationIsArchived') : ''),
+        tx('store.show'),
         () => get().reveal(id),
       );
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Wiederherstellen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.restoringFailed') });
     }
   },
 
@@ -1350,7 +1347,7 @@ export const useStore = create<State>((set, get) => ({
       const t = await api.trash();
       set({ trash: t.entries, trashDays: t.days });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Papierkorb konnte nicht geladen werden' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotLoadTheTrash') });
     }
   },
 
@@ -1361,14 +1358,14 @@ export const useStore = create<State>((set, get) => ({
       await get().load();
       const title = entry?.title ?? '';
       if (r.kind === 'project') {
-        linked(`Projekt „${title}“ ${r.label} wiederhergestellt`, 'Öffnen', () => get().setScope(r.id));
+        linked(tx('store.projectRestored', title, r.label), tx('store.open'), () => get().setScope(r.id));
       } else {
-        const message = `„${title || 'Ohne Titel'}“ wiederhergestellt ${r.label}`.trim();
-        if (r.kind === 'task' || r.kind === 'milestone') linked(message, 'Anzeigen', () => get().reveal(r.id));
+        const message = tx('store.restored2', title || tx('store.untitled'), r.label).trim();
+        if (r.kind === 'task' || r.kind === 'milestone') linked(message, tx('store.show'), () => get().reveal(r.id));
         else set({ toast: message, toastUndo: false });
       }
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Wiederherstellen fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.restoringFailed'), toastUndo: false });
     }
   },
 
@@ -1378,9 +1375,9 @@ export const useStore = create<State>((set, get) => ({
       // Mit einem Bild ändern sich auch Beschreibungen (der Hinweis tritt an seine
       // Stelle) – dafür braucht es den ganzen Bestand neu, nicht nur den Papierkorb.
       await Promise.all([images ? get().load() : get().loadTrash(), images ? get().loadImages() : null]);
-      remember(`Endgültig gelöscht${bildHinweis(images)}`, undo);
+      remember(tx('store.permanentlyDeleted3', bildHinweis(images)), undo);
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
     }
   },
 
@@ -1394,11 +1391,11 @@ export const useStore = create<State>((set, get) => ({
       set({ trashConfirm: false });
       await Promise.all([images ? get().load() : get().loadTrash(), images ? get().loadImages() : null]);
       remember(
-        `${count} ${count === 1 ? 'Eintrag' : 'Einträge'} endgültig gelöscht${bildHinweis(images)}`,
+        tx('store.permanentlyDeleted4', count, count === 1 ? tx('store.entry') : tx('store.entries'), bildHinweis(images)),
         undo,
       );
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen' });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
     }
   },
 
@@ -1420,12 +1417,12 @@ export const useStore = create<State>((set, get) => ({
         folderAt: at && folders.some((f) => f.id === at) ? at : null,
       });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Bilder konnten nicht geladen werden' });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotLoadImages') });
     }
   },
 
   trashImage: async (id) => {
-    const name = get().images.find((b) => b.id === id)?.name ?? 'Bild';
+    const name = get().images.find((b) => b.id === id)?.name ?? tx('store.image');
     try {
       await api.trashImage(id);
       if (get().imageSel.has(id)) {
@@ -1435,9 +1432,9 @@ export const useStore = create<State>((set, get) => ({
       }
       await Promise.all([get().loadImages(), get().trash ? get().loadTrash() : null]);
       // Kein `remember`: das Zurückholen läuft über den Papierkorb, nicht über Schritte.
-      linked(`„${name}“ in den Papierkorb gelegt`, 'Rückgängig', () => void get().restoreImage(id));
+      linked(tx('store.movedToTrash2', name), tx('store.undo'), () => void get().restoreImage(id));
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed'), toastUndo: false });
     }
   },
 
@@ -1452,15 +1449,15 @@ export const useStore = create<State>((set, get) => ({
       for (const id of ids) await api.trashImage(id);
       set({ imageSel: new Set() });
       await Promise.all([get().loadImages(), get().trash ? get().loadTrash() : null]);
-      linked(`${ids.length} Bilder in den Papierkorb gelegt`, 'Rückgängig', () => {
+      linked(tx('store.imagesMovedToTrash', ids.length), tx('store.undo'), () => {
         void (async () => {
           for (const id of ids) await api.restoreImage(id);
           await Promise.all([get().loadImages(), get().trash ? get().loadTrash() : null]);
-          set({ toast: 'Bilder wiederhergestellt', toastUndo: false, toastLink: null });
+          set({ toast: tx('store.imagesRestored'), toastUndo: false, toastLink: null });
         })();
       });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed'), toastUndo: false });
     }
   },
 
@@ -1472,13 +1469,13 @@ export const useStore = create<State>((set, get) => ({
       const rest = new Set(get().imageSel);
       for (const id of ids) rest.delete(id);
       set({ imageSel: rest });
-      const name = ids.length === 1 ? `„${get().images.find((b) => b.id === ids[0])?.name ?? 'Bild'}“` : `${ids.length} Bilder`;
+      const name = ids.length === 1 ? tx('store.text', get().images.find((b) => b.id === ids[0])?.name ?? tx('store.image')) : tx('store.images2', ids.length);
       // Bilder kennen kein „Rückgängig“ – `purgeTrash` lässt sie ohnehin aus.
-      await purgeAfterTrash(trashIds, [], `${name} endgültig gelöscht`);
+      await purgeAfterTrash(trashIds, [], tx('store.permanentlyDeleted5', name));
     } catch (e) {
       // Was schon im Papierkorb liegt, bleibt dort – verloren geht nichts.
       await Promise.all([get().loadImages(), get().trash ? get().loadTrash() : null]);
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed'), toastUndo: false });
     }
   },
 
@@ -1507,9 +1504,9 @@ export const useStore = create<State>((set, get) => ({
     try {
       const folder = await api.addFolder({ projectId, parentId, name });
       await get().loadImages();
-      set({ toast: `Ordner „${folder.name}“ angelegt`, toastUndo: false, toastLink: null });
+      set({ toast: tx('store.folderCreated', folder.name), toastUndo: false, toastLink: null });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Ordner anlegen fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreateFolder'), toastUndo: false });
     }
   },
 
@@ -1518,7 +1515,7 @@ export const useStore = create<State>((set, get) => ({
       await api.patchFolder(id, { name });
       await get().loadImages();
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Umbenennen fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.renamingFailed'), toastUndo: false });
     }
   },
 
@@ -1527,9 +1524,9 @@ export const useStore = create<State>((set, get) => ({
     try {
       const folder = await api.patchFolder(id, { parentId });
       await get().loadImages();
-      linked(`„${folder.name}“ verschoben`, 'Rückgängig', () => void get().moveFolder(id, before));
+      linked(tx('store.moved', folder.name), tx('store.undo'), () => void get().moveFolder(id, before));
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Verschieben fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.movingFailed'), toastUndo: false });
     }
   },
 
@@ -1540,20 +1537,20 @@ export const useStore = create<State>((set, get) => ({
    */
   deleteFolder: async (id, withContents = false) => {
     const folder = get().folders.find((f) => f.id === id);
-    const name = folder?.name ?? 'Ordner';
+    const name = folder?.name ?? tx('store.folder');
     try {
       const { images } = await api.deleteFolder(id, withContents);
       if (get().folderAt === id) get().openFolder(folder?.parentId ?? null);
       await Promise.all([get().loadImages(), get().trash ? get().loadTrash() : null]);
       set({
         toast: withContents
-          ? `Ordner „${name}“ gelöscht${images ? ` – ${images === 1 ? 'ein Bild liegt' : `${images} Bilder liegen`} im Papierkorb` : ''}`
-          : `Ordner „${name}“ aufgelöst – der Inhalt liegt eine Ebene höher`,
+          ? tx('store.folderDeleted', name, images ? tx('store.inTheTrash', images === 1 ? tx('store.oneImageIs') : tx('store.imagesAre', images)) : '')
+          : tx('store.folderDissolvedItsContentIs', name),
         toastUndo: false,
         toastLink: null,
       });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Löschen fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed'), toastUndo: false });
     }
   },
 
@@ -1561,7 +1558,7 @@ export const useStore = create<State>((set, get) => ({
     if (!ids.length) return;
     // Wo sie herkamen – je Bild, denn eine Auswahl kann aus mehreren Ordnern stammen.
     const before = new Map(get().images.filter((b) => ids.includes(b.id)).map((b) => [b.id, b.folderId]));
-    const ziel = folderId ? `„${get().folders.find((f) => f.id === folderId)?.name ?? 'Ordner'}“` : 'ganz nach oben';
+    const ziel = folderId ? tx('store.text', get().folders.find((f) => f.id === folderId)?.name ?? tx('store.folder')) : tx('store.theVeryTop');
     try {
       const { copied } = await api.sortIntoFolder(ids, folderId);
       await get().loadImages();
@@ -1569,15 +1566,15 @@ export const useStore = create<State>((set, get) => ({
       // zurückzulegen gibt es nichts.
       if (copied) {
         set({
-          toast: `${copied === 1 ? 'Bild' : `${copied} Bilder`} nach ${ziel} kopiert – das Original bleibt in seinem Projekt`,
+          toast: tx('store.copiedToTheOriginalStays', copied === 1 ? tx('store.image') : tx('store.images2', copied), ziel),
           toastUndo: false,
           toastLink: null,
         });
         return;
       }
       linked(
-        `${ids.length === 1 ? 'Bild' : `${ids.length} Bilder`} ${folderId ? `in ${ziel} gelegt` : 'nach oben gelegt'}`,
-        'Rückgängig',
+        `${ids.length === 1 ? tx('store.image') : tx('store.images2', ids.length)} ${folderId ? tx('store.putInto', ziel) : tx('store.movedUp')}`,
+        tx('store.undo'),
         () => {
           void (async () => {
             // Je Herkunft ein Aufruf – so landet jedes Bild wieder dort, wo es lag.
@@ -1585,12 +1582,12 @@ export const useStore = create<State>((set, get) => ({
             for (const [id, folder] of before) groups.set(folder, [...(groups.get(folder) ?? []), id]);
             for (const [folder, list] of groups) await api.sortIntoFolder(list, folder);
             await get().loadImages();
-            set({ toast: 'Zurückgelegt', toastUndo: false, toastLink: null });
+            set({ toast: tx('store.putBack'), toastUndo: false, toastLink: null });
           })();
         },
       );
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Verschieben fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.movingFailed'), toastUndo: false });
     }
   },
 
@@ -1598,9 +1595,9 @@ export const useStore = create<State>((set, get) => ({
     try {
       await api.restoreImage(id);
       await Promise.all([get().loadImages(), get().trash ? get().loadTrash() : null]);
-      set({ toast: 'Bild wiederhergestellt', toastUndo: false });
+      set({ toast: tx('store.imageRestored'), toastUndo: false });
     } catch (e) {
-      set({ toast: e instanceof Error ? e.message : 'Wiederherstellen fehlgeschlagen', toastUndo: false });
+      set({ toast: e instanceof Error ? e.message : tx('store.restoringFailed'), toastUndo: false });
     }
   },
 }));
@@ -1628,11 +1625,11 @@ export function folderPath(id: string | null, list?: ImageFolder[]): ImageFolder
 /** Wo etwas liegt, in Worten – `whereLabel` aus dem Prototyp. */
 export function whereLabel(ws: Workspace, t: Task): string {
   const project = ws.project(t.projectId)?.name ?? '';
-  if (t.parentId) return `unter „${ws.task(t.parentId)?.title ?? ''}“`;
+  if (t.parentId) return tx('store.under', ws.task(t.parentId)?.title ?? '');
   const m = ws.milestone(t.milestoneId);
-  if (m) return `in ◆ ${m.title}${m.planned ? '' : ' (Backlog)'}`;
-  if (t.doc) return `in Dokumentation · ${project}`;
-  return `im Backlog › ${placeLabel(ws, t)} · ${project}`;
+  if (m) return `in ◆ ${m.title}${m.planned ? '' : tx('store.backlog')}`;
+  if (t.doc) return tx('store.inDocumentation', project);
+  return tx('store.inBacklog', placeLabel(ws, t), project);
 }
 
 /**
@@ -1659,13 +1656,13 @@ export function archiveWorkspace(s: State): Workspace | null {
  * bestehen. Das sagt die Meldung ausdrücklich, sonst sucht man sie.
  */
 const REMOVED: Partial<Record<Kind, string>> = {
-  release: 'Release im Papierkorb – seine Milestones bleiben bestehen',
-  milestone: 'Milestone im Papierkorb – seine Tasks liegen unter „Unsortiert“',
-  group: 'Gruppe gelöscht – ihre Tasks liegen unter „Unsortiert“',
+  release: tx('store.releaseInTheTrashIts'),
+  milestone: tx('store.milestoneInTheTrashIts'),
+  group: tx('store.groupDeletedItsTasksAre'),
 };
 
 const DESTROYED: Partial<Record<Kind, string>> = {
-  milestone: 'Milestone endgültig gelöscht – seine Tasks liegen unter „Unsortiert“',
+  milestone: tx('store.milestonePermanentlyDeletedItsTasks'),
 };
 
 /**
@@ -1724,11 +1721,11 @@ async function bulkRun(
   } catch (e) {
     if (e instanceof ApiError && e.status === 409) {
       await load();
-      useStore.setState({ toast: 'Inzwischen woanders geändert – nichts geändert, bitte nochmal.' });
+      useStore.setState({ toast: tx('store.changedElsewhereInTheMeantime2') });
       return;
     }
     if (forGood) await load();
-    useStore.setState({ toast: e instanceof Error ? e.message : 'Stapel-Änderung fehlgeschlagen' });
+    useStore.setState({ toast: e instanceof Error ? e.message : tx('store.bulkChangeFailed') });
   }
 }
 
@@ -1744,7 +1741,7 @@ const UNDO_DEPTH = 25;
  * in die Meldung, denn „Rückgängig“ bringt genau die nicht zurück.
  */
 const bildHinweis = (n: number): string =>
-  n ? ` · ${n === 1 ? 'ein Bild ist' : `${n} Bilder sind`} damit endgültig weg` : '';
+  n ? tx('store.goneForGoodWithIt', n === 1 ? tx('store.oneImageIs') : tx('store.imagesAre', n)) : '';
 
 function remember(message: string, steps: Step[]): void {
   if (!steps.length) {
@@ -1761,7 +1758,7 @@ function linked(message: string, label: string, run: () => void): void {
 }
 
 /** Nur den Stapel füllen, ohne Meldung – für Änderungen, die man ohnehin sieht. */
-function pushUndo(steps: Step[], label = 'Änderung'): void {
+function pushUndo(steps: Step[], label = tx('store.change')): void {
   if (!steps.length) return;
   useStore.setState((s) => ({
     undoStack: [...s.undoStack, { label, steps }].slice(-UNDO_DEPTH),
@@ -1898,10 +1895,10 @@ async function patchArchived(kind: Kind, id: string, changes: Record<string, unk
     useStore.setState({
       toast:
         e instanceof ApiError && e.status === 409
-          ? 'Inzwischen woanders geändert – neuer Stand übernommen.'
+          ? tx('store.changedElsewhereInTheMeantime3')
           : e instanceof Error
             ? e.message
-            : 'Änderung fehlgeschlagen',
+            : tx('store.changeFailed'),
       toastUndo: false,
     });
   }

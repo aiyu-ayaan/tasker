@@ -6,6 +6,7 @@
 import { MAX_LEVEL, outlineToTree, validOutline, type OutlineRow } from '../shared/design.js';
 import type { Step } from '../shared/api.js';
 import type { DbCtx } from './db.js';
+import { tx } from '../shared/i18n/index.js';
 
 const ACTIVE = 'hidden_by IS NULL AND archived_at IS NULL';
 const nowIso = (): string => new Date().toISOString();
@@ -30,8 +31,8 @@ export function checkSectionLink(ctx: DbCtx, projectId: string, sectionId: strin
   const row = ctx.sqlite
     .prepare(`SELECT project_id FROM task WHERE id = ? AND ${ACTIVE}`)
     .get(sectionId) as { project_id: string } | undefined;
-  if (!row || !sectionDepth(ctx, sectionId)) throw new Error('Kein Abschnitt des Designbuchs');
-  if (row.project_id !== projectId) throw new Error('Der Abschnitt gehört zu einem anderen Projekt');
+  if (!row || !sectionDepth(ctx, sectionId)) throw new Error(tx('design.notASectionOfThe'));
+  if (row.project_id !== projectId) throw new Error(tx('design.theSectionBelongsToAnother'));
 }
 
 /** Die Gliederung eines Projekts, wie sie in der Datenbank steht – Ebenen ungekappt. */
@@ -109,9 +110,9 @@ export function setOutline(ctx: DbCtx, projectId: string, rows: OutlineRow[]): {
     const before = rawOutline(ctx, projectId);
     const have = new Set(before.map((r) => r.id));
     if (rows.length !== have.size || rows.some((r) => !have.has(r.id)) || new Set(rows.map((r) => r.id)).size !== rows.length) {
-      throw new Error('Die Gliederung hat sich inzwischen geändert – bitte neu laden');
+      throw new Error(tx('design.theOutlineHasChangedIn'));
     }
-    if (!validOutline(rows)) throw new Error('Tiefer als drei Ebenen geht es nicht');
+    if (!validOutline(rows)) throw new Error(tx('design.deeperThanThreeLevelsIs'));
     writeOutline(ctx, rows);
     return {
       count: rows.length,

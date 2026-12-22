@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { AddonPresence, RefineState } from '../shared/events.js';
 import type { EventBus } from './events.js';
+import { tx } from '../shared/i18n/index.js';
 
 /**
  * Editor-Addons (Godot), die gerade verbunden sind, und die Aufträge
@@ -110,8 +111,8 @@ export class AddonHub {
       taskId,
       projectId,
       state: 'sent',
-      timer: setTimeout(() => this.fail(requestId, 'Godot hat nicht reagiert.'), this.acceptMs),
-      until: setTimeout(() => this.fail(requestId, 'Zeitüberschreitung – Godot ist nicht fertig geworden.'), this.finishMs),
+      timer: setTimeout(() => this.fail(requestId, tx('addons.godotDidNotRespond')), this.acceptMs),
+      until: setTimeout(() => this.fail(requestId, tx('addons.timeoutGodotDidNotFinish')), this.finishMs),
     };
     this.requests.set(requestId, request);
     target.send('godot-refine', { requestId, taskId, mode, ...(prompt ? { prompt } : {}) });

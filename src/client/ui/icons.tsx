@@ -1,5 +1,6 @@
 import type { Prio, Settings, Status } from '@shared/model.js';
 import type { Segment } from '@shared/progress.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /** Die Symbole der Seitenleiste, unverändert aus dem Prototyp. */
 export const SIDE_ICON = (
@@ -10,9 +11,9 @@ export const SIDE_ICON = (
 );
 
 export const THEME_LABEL: Record<Settings['theme'], string> = {
-  system: 'System',
-  light: 'Hell',
-  dark: 'Dunkel',
+  system: tx('icons.system'),
+  light: tx('icons.light'),
+  dark: tx('icons.dark'),
 };
 
 export const THEME_ICON: Record<Settings['theme'], React.ReactNode> = {
@@ -41,26 +42,26 @@ export const THEME_ICON: Record<Settings['theme'], React.ReactNode> = {
 };
 
 export const STATUS_LABEL: Record<Status, string> = {
-  open: 'Offen',
-  ready: 'Bereit',
-  progress: 'In Progress',
-  done: 'Erledigt',
-  unclear: 'Unklar',
-  blocked: 'Blockiert',
+  open: tx('icons.open'),
+  ready: tx('icons.ready'),
+  progress: tx('icons.inProgress'),
+  done: tx('icons.done'),
+  unclear: tx('icons.unclear'),
+  blocked: tx('icons.blocked'),
 };
 
 export const PRIO_LABEL: Record<1 | 2 | 3, string> = {
-  1: 'Hoch',
-  2: 'Mittel',
-  3: 'Niedrig',
+  1: tx('icons.high'),
+  2: tx('icons.medium'),
+  3: tx('icons.low'),
 };
 
 /** Signalbalken wie im Prototyp: P1 = drei volle Balken, P0 bleibt blass sichtbar. */
 export function PrioIcon({ prio, cell = false }: { prio: Prio; cell?: boolean }) {
-  const label = prio ? `Priorität ${PRIO_LABEL[prio]}` : 'Keine Priorität';
+  const label = prio ? tx('icons.priority', PRIO_LABEL[prio]) : tx('icons.noPriority');
   // In der Listenzelle wie im Prototyp (`prioIconAny`): mit Stufe und Hinweis aufs Klicken.
   const title = cell
-    ? `${prio ? `Priorität: P${prio} · ${PRIO_LABEL[prio]}` : 'Keine Priorität'} – klicken zum Ändern`
+    ? tx('icons.clickToChange', prio ? tx('icons.priorityP', prio, PRIO_LABEL[prio]) : tx('icons.noPriority'))
     : label;
   return (
     <span className={`prio-ico p${prio}`} role="img" aria-label={label} title={title}>
@@ -84,9 +85,9 @@ export function PrioIcon({ prio, cell = false }: { prio: Prio; cell?: boolean })
 
 /** Nur diese drei Stufen kennt ein Milestone. */
 export const MS_STATUS: Record<'open' | 'progress' | 'done', string> = {
-  open: 'Offen',
-  progress: 'In Progress',
-  done: 'Done',
+  open: tx('icons.open'),
+  progress: tx('icons.inProgress'),
+  done: tx('icons.done'),
 };
 
 /** Statuszeichen im Inspektor: dieselbe Kreis-Familie für Tasks und Milestones. */
@@ -180,13 +181,13 @@ export function SegBar({ segments, className = '' }: { segments: Segment[]; clas
 }
 
 const SEG_TITLE: Record<string, string> = {
-  done: 'erledigt',
-  prog: 'in Arbeit',
-  cl: 'Checkliste offen',
-  blocked: 'blockiert',
-  unclear: 'unklar',
-  ready: 'bereit',
-  open: 'offen',
+  done: tx('icons.segDone'),
+  prog: tx('icons.inProgress2'),
+  cl: tx('icons.checklistOpen'),
+  blocked: tx('icons.segBlocked'),
+  unclear: tx('icons.segUnclear'),
+  ready: tx('icons.segReady'),
+  open: tx('icons.segOpen'),
 };
 
 /** Die Aufklapppfeile des Prototyps (`CHEV_D`, `CHEV_R`). */
@@ -346,7 +347,7 @@ export const ARCHIVE_ICON = (
 );
 
 /** Ohne eigene Markierung gilt die Standard-Markierung „Aufgabe“. */
-export const DEFAULT_MARK = { emoji: '📋', name: 'Aufgabe' };
+export const DEFAULT_MARK = { emoji: '📋', name: tx('icons.task') };
 
 /** Werkzeugleiste der Beschreibung – alle gleich groß, Strich wie die übrigen. */
 const tool = (children: React.ReactNode) => (

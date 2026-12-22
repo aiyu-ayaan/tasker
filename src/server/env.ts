@@ -1,5 +1,6 @@
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { mkdirSync } from 'node:fs';
+import { tx } from '../shared/i18n/index.js';
 
 // Railway setzt PORT selbst und erwartet, dass wir darauf und auf 0.0.0.0 hören.
 export const PORT = Number(process.env.PORT ?? 3000);
@@ -24,9 +25,9 @@ export function warnIfNotPersistent(): void {
   if (!PRODUCTION) return;
   if (!isAbsolute(RAW_DATABASE_PATH)) {
     console.warn(
-      `WARNUNG: DATABASE_PATH ist relativ ("${RAW_DATABASE_PATH}") und zeigt damit auf ${DATABASE_PATH}. ` +
-        'Liegt das nicht auf einem gemounteten Volume, sind die Daten nach dem nächsten Deploy verloren. ' +
-        'Setze DATABASE_PATH auf den absoluten Mount-Pfad des Volumes, z.B. /data/tasker.db.',
+      tx('env.warningDatabasePathIsRelative', RAW_DATABASE_PATH, DATABASE_PATH) +
+        tx('env.unlessThatIsOnA') +
+        tx('env.setDatabasePathToThe'),
     );
   }
 }

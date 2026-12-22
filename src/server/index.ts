@@ -32,6 +32,7 @@ import {
   sessionValid,
   updateAccount,
 } from './auth.js';
+import { tx } from '../shared/i18n/index.js';
 
 warnIfNotPersistent();
 {
@@ -47,8 +48,8 @@ warnIfNotPersistent();
     : 0;
   if (stranded) {
     console.error(
-      `ABBRUCH: ${stranded} Bilder liegen noch in der Datenbank und nicht in der Ablage. ` +
-        'Erst mit dem Stand vor dem Entfernen der Bildspalten starten, damit sie umziehen.',
+      tx('index.abortImagesAreStillIn', stranded) +
+        tx('index.startOnceWithTheVersion'),
     );
     process.exit(1);
   }
@@ -60,7 +61,7 @@ if (!getMeta('bildspaltenVacuum')) {
   // Im WAL-Betrieb landet das Ergebnis erst mit dem Checkpoint in der Datei selbst.
   appDb.sqlite.pragma('wal_checkpoint(TRUNCATE)');
   setMeta('bildspaltenVacuum', new Date().toISOString());
-  console.log('Datenbank nach dem Umzug der Bilder verkleinert.');
+  console.log(tx('index.databaseShrunkAfterMovingThe'));
 }
 await bootstrapAccount();
 purgeExpiredSessions();
@@ -68,7 +69,7 @@ purgeExpiredSessions();
   // Zeichnungen gepackt ablegen – einmalig für den Bestand, danach ohne Wirkung.
   const packed = packStoredDrawings(appDb);
   if (packed.drawings || packed.trash) {
-    console.log(`Zeichnungen gepackt: ${packed.drawings} im Bestand, ${packed.trash} im Papierkorb.`);
+    console.log(tx('index.drawingsPackedInStockIn', packed.drawings, packed.trash));
   }
 }
 // Jedes Projekt hat seine Nebenquests – auch die von vor dieser Version.
@@ -77,19 +78,19 @@ ensureSidequestGroups(appDb);
 flattenSections(appDb);
 {
   const repaired = repairStamps(appDb);
-  if (repaired) console.log(`Release-Stempel aufgeräumt: ${repaired}`);
+  if (repaired) console.log(tx('index.releaseStampsCleanedUp', repaired));
 }
 const boot = recordBoot();
 {
   // Bilder bleiben in ihrem Projekt: Verweise über Projektgrenzen werden zu Kopien.
   const adopted = adoptAll(appDb);
-  if (adopted) console.log(`Bilder anderer Projekte als Kopie übernommen: ${adopted} Einträge.`);
+  if (adopted) console.log(tx('index.imagesOfOtherProjectsAdopted', adopted));
 }
 const store = imageStore(appDb);
 if (PRODUCTION && store.kind !== 'bucket') {
   console.warn(
-    'WARNUNG: Keine Bild-Ablage (Bucket) eingerichtet – Bilder landen im Ordner neben der Datenbank. ' +
-      'Verbinde in Railway den Bucket mit diesem Dienst (Stil „AWS SDK (Generic)“).',
+    tx('index.warningNoImageStoreBucket') +
+      tx('index.inRailwayConnectTheBucket'),
   );
 }
 /**
@@ -101,14 +102,14 @@ void (async () => {
     const r = await syncImages(appDb);
     if (r.copied || r.deleted || r.orphans || r.errors) {
       console.log(
-        `Bild-Ablage (${store.kind}): ${r.copied} kopiert, ` +
-          `${r.deleted} gelöscht, ${r.orphans} ohne Projekt entfernt, ${r.errors} Fehler.`,
+        tx('index.imageStoreCopied', store.kind, r.copied) +
+          tx('index.deletedWithoutProjectRemovedErrors', r.deleted, r.orphans, r.errors),
       );
     }
     const swept = await sweepStore(appDb);
-    if (swept) console.log(`Bild-Ablage: ${swept} verwaiste Dateien entfernt.`);
+    if (swept) console.log(tx('index.imageStoreOrphanedFilesRemoved', swept));
   } catch (e) {
-    console.error('Bild-Abgleich beim Start fehlgeschlagen:', e);
+    console.error(tx('index.imageSyncAtStartupFailed'), e);
   }
 })();
 // Was ein fehlgeschlagener Durchgang liegen ließ, holt der nächste nach.
@@ -166,22 +167,23 @@ app.post('/api/login', async (c) => {
   const client = clientOf(c);
   const locked = loginLocked(client);
   if (locked) {
-    return c.json({ error: `Zu viele Versuche. Bitte in ${Math.ceil(locked / 60)} Minuten erneut.` }, 429);
+    return c.json({ error: tx('index.tooManyAttemptsPleaseTry', Math.ceil(locked / 60)) }, 429);
   }
 
   const parsed = loginBody.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'Ungültige Anfrage.' }, 400);
+  if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
 
   const { email, password, keepSignedIn } = parsed.data;
   if (!(await checkPassword(email, password, client))) {
-    return c.json({ error: 'E-Mail oder Passwort stimmt nicht.' }, 401);
+    return c.json({ error: tx('index.wrongEmailOrPassword') }, 401);
   }
 
   const session = createSession(keepSignedIn, c.req.header('user-agent'));
   setCookie(c, SESSION_COOKIE, session.token, {
     httpOnly: true,
     sameSite: 'Lax',
-    secure: PRODUCTION,
+    // Browsers drop Secure cookies on plain http; self-hosting on a LAN without TLS needs the opt-out.
+    secure: PRODUCTION && process.env.TASKER_INSECURE_COOKIE !== '1',
     path: '/',
     ...(session.maxAgeSeconds ? { maxAge: session.maxAgeSeconds } : {}),
   });
@@ -196,7 +198,7 @@ app.post('/api/login', async (c) => {
  */
 app.all('/mcp', async (c) => {
   if (!tokenValid(appDb, c.req.header('authorization'))) {
-    return c.json({ error: 'Ungültiges oder fehlendes Token.' }, 401, {
+    return c.json({ error: tx('index.invalidOrMissingToken') }, 401, {
       'WWW-Authenticate': 'Bearer realm="tasker"',
     });
   }
@@ -233,7 +235,7 @@ app.use('/api/*', async (c, next) => {
   const forToken = TOKEN_ROUTES[c.req.method]?.test(c.req.path) ?? false;
   const session = sessionValid(getCookie(c, SESSION_COOKIE));
   const viaToken = !session && forToken && tokenValid(appDb, c.req.header('authorization'));
-  if (!session && !viaToken) return c.json({ error: 'Nicht angemeldet.' }, 401);
+  if (!session && !viaToken) return c.json({ error: tx('index.notSignedIn') }, 401);
   c.set('viaToken', viaToken);
   await next();
 });
@@ -262,22 +264,22 @@ const accountBody = z.object({
 
 app.patch('/api/account', async (c) => {
   const parsed = accountBody.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'Ungültige Anfrage.' }, 400);
+  if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
   return c.json({ account: updateAccount(parsed.data) });
 });
 
 const passwordBody = z.object({
   current: z.string().min(1).max(200),
-  next: z.string().min(8, 'Mindestens 8 Zeichen.').max(200),
+  next: z.string().min(8, tx('index.atLeast8Characters')).max(200),
 });
 
 app.post('/api/password', async (c) => {
   const parsed = passwordBody.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
-    return c.json({ error: parsed.error.issues[0]?.message ?? 'Ungültige Anfrage.' }, 400);
+    return c.json({ error: parsed.error.issues[0]?.message ?? tx('index.invalidRequest') }, 400);
   }
   if (!(await changePassword(parsed.data.current, parsed.data.next, getCookie(c, SESSION_COOKIE)))) {
-    return c.json({ error: 'Aktuelles Passwort stimmt nicht.' }, 403);
+    return c.json({ error: tx('index.currentPasswordIsWrong') }, 403);
   }
   return c.json({ ok: true });
 });
@@ -288,12 +290,12 @@ app.get('/api/tokens', (c) => c.json({ tokens: listTokens(appDb) }));
 
 app.post('/api/tokens', async (c) => {
   const parsed = tokenBody.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'Name fehlt.' }, 400);
+  if (!parsed.success) return c.json({ error: tx('index.nameIsMissing') }, 400);
   return c.json(createToken(appDb, parsed.data.name), 201);
 });
 
 app.delete('/api/tokens/:id', (c) =>
-  revokeToken(appDb, c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: 'Nicht gefunden.' }, 404),
+  revokeToken(appDb, c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: tx('index.notFound') }, 404),
 );
 
 // Betriebsdaten – hinter der Anmeldung, weil sie den Datenbankpfad verraten.
@@ -321,5 +323,5 @@ if (PRODUCTION) {
 }
 
 serve({ fetch: app.fetch, hostname: HOST, port: PORT }, (info) => {
-  console.log(`Tasker läuft auf http://${HOST}:${info.port} (Datenbank: ${DATABASE_PATH})`);
+  console.log(tx('index.taskerIsRunningOnHttp', HOST, info.port, DATABASE_PATH));
 });

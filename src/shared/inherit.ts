@@ -1,5 +1,6 @@
 import type { Mark, Project, Task } from './model.js';
 import type { Workspace } from './workspace.js';
+import { tx } from './i18n/index.js';
 
 /**
  * Die Markierung eines Tasks, ohne eigene die des nächsten Vorfahren.
@@ -94,15 +95,15 @@ export function effectiveCover(ws: Workspace, t: Task): { imageId: string; from:
 export function coverFromLabel(from: CoverFrom): string {
   switch (from.kind) {
     case 'task':
-      return `„${from.task.title || 'Ohne Titel'}“`;
+      return tx('inherit.text', from.task.title || tx('inherit.untitled'));
     case 'section':
-      return `dem Abschnitt „${from.section.title || 'Ohne Titel'}“`;
+      return tx('inherit.theSection', from.section.title || tx('inherit.untitled'));
     case 'mark':
-      return `der Markierung ${from.mark.emoji} ${from.mark.name}`;
+      return tx('inherit.theMark', from.mark.emoji, from.mark.name);
     case 'label':
-      return `dem Label #${from.tag} (Abschnitt „${from.section.title || 'Ohne Titel'}“)`;
+      return tx('inherit.theLabelSection', from.tag, from.section.title || tx('inherit.untitled'));
     case 'project':
-      return `dem Projekt „${from.project.name}“`;
+      return tx('inherit.theProject', from.project.name);
   }
 }
 
@@ -135,8 +136,8 @@ export type EffectiveTags = {
 /** Für Tooltips: woher ein geerbtes Label kommt. */
 export const inheritedTagLabel = (x: InheritedTag): string =>
   x.via === 'section'
-    ? `Vom Abschnitt „${x.from.title || 'Ohne Titel'}“ im Designbuch`
-    : `Aus Unteraufgabe „${x.from.title || 'Ohne Titel'}“`;
+    ? tx('inherit.fromSectionInTheDesign', x.from.title || tx('inherit.untitled'))
+    : tx('inherit.fromSubtask', x.from.title || tx('inherit.untitled'));
 
 /** Das Label, das ein Task über seinen Abschnitt im Designbuch bekommt. */
 function labelViaSection(ws: Workspace, t: Task): { tag: string; section: Task } | null {

@@ -1,4 +1,5 @@
 import { useDictationLang } from './dictation.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Das Kürzel neben dem Mikrofon: in welcher Sprache diktiert wird. Ein Klick
@@ -7,13 +8,13 @@ import { useDictationLang } from './dictation.js';
  */
 export function LangChip() {
   const [lang, toggle] = useDictationLang();
-  const name = lang === 'de' ? 'Deutsch' : 'Englisch';
+  const name = lang === 'de' ? tx('langChip.german') : tx('langChip.english');
   return (
     <button
       type="button"
       className="d-lang"
-      title={`Diktiert wird auf ${name} – klicken zum Umstellen`}
-      aria-label={`Diktiersprache ${name}, umstellen`}
+      title={tx('langChip.dictatingInClickToSwitch', name)}
+      aria-label={tx('langChip.dictationLanguageSwitch', name)}
       onMouseDown={(e) => e.preventDefault()}
       onClick={toggle}
     >

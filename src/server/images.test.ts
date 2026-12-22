@@ -134,7 +134,7 @@ describe('Bilder ablegen', () => {
   });
 
   it('ohne Projekt gibt es kein Bild', async () => {
-    await assert.rejects(put('los', { projectId: '' }), /Projekt/);
+    await assert.rejects(put('los', { projectId: '' }), /project/);
   });
 
   it('ein gelöschtes Bild kommt beim erneuten Einfügen zurück', async () => {
@@ -440,7 +440,7 @@ describe('Projekte bleiben getrennt', () => {
     const q = mkProject('Anderes');
     const ziel = addFolder(ctx, { id: 'oZiel', projectId: q.id, parentId: null, name: 'Ziel' });
     const oben = addFolder(ctx, { id: 'oOben', projectId: P, parentId: null, name: 'Oben' });
-    assert.throws(() => moveFolder(ctx, oben.id, ziel.id), /Projekt/);
+    assert.throws(() => moveFolder(ctx, oben.id, ziel.id), /project/);
     assert.equal(getFolder(ctx, oben.id)?.parentId, null);
   });
 

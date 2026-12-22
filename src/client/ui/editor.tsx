@@ -4,6 +4,7 @@ import { insertTable } from '@shared/table.js';
 import type { Workspace } from '@shared/workspace.js';
 import { replaceText, useCaretMenu } from './caretMenu.js';
 import { useRefPicker } from './refs.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Das Beschreibungsfeld etwas klüger als ein nacktes Textfeld – über den
@@ -37,37 +38,37 @@ export type SlashCommand = {
 export const SLASH_COMMANDS: SlashCommand[] = [
   {
     id: 'todo',
-    label: 'TodoListe',
+    label: tx('editor.todolist'),
     hint: '- [ ]',
-    keywords: ['todo', 'checkliste', 'checkbox', 'aufgaben'],
+    keywords: ['todo', 'checklist', 'checkbox', 'tasks'],
     line: '- [ ] ',
   },
   {
     id: 'question',
-    label: 'Offene Frage',
+    label: tx('editor.openQuestion'),
     hint: '- ?',
-    keywords: ['frage', 'unklar', 'offen', 'question'],
+    keywords: ['unclear', 'open', 'question'],
     line: '- ? ',
   },
   {
     id: 'blocked',
-    label: 'Blockiert',
+    label: tx('editor.blocked'),
     hint: '!>',
-    keywords: ['blockiert', 'blockade', 'wartet', 'grund', 'blocked'],
+    keywords: ['blocked', 'blockade', 'wartet', 'grund', 'blocked'],
     line: '!> ',
   },
   {
     id: 'list',
-    label: 'Liste',
+    label: tx('editor.list'),
     hint: '-',
-    keywords: ['liste', 'aufzählung', 'punkte', 'bullet'],
+    keywords: ['list', tx('editor.bulleted'), 'points', 'bullet'],
     line: '- ',
   },
   {
     id: 'table',
-    label: 'Tabelle',
+    label: tx('editor.table'),
     hint: '| |',
-    keywords: ['tabelle', 'table', 'spalten', 'zeilen'],
+    keywords: ['table', 'table', 'spalten', 'zeilen'],
     line: '',
     table: true,
   },

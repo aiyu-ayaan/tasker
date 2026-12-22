@@ -1,4 +1,5 @@
 import type { TextEdit } from './listEdit.js';
+import { tx } from './i18n/index.js';
 
 /**
  * Tabellen in Beschreibungen und im Designbuch – gespeichert als Markdown
@@ -10,7 +11,7 @@ import type { TextEdit } from './listEdit.js';
 export type Align = 'left' | 'center' | 'right' | null;
 
 /** Was neu eingefügt wird: Kopfzeile, Trennzeile, eine leere Zeile. */
-export const TABLE_TEMPLATE = '| Spalte 1 | Spalte 2 |\n| --- | --- |\n|  |  |';
+export const TABLE_TEMPLATE = tx('table.column1Column2');
 
 /** Eine Zelle als Markdown: `|` maskiert, Umbrüche werden Leerzeichen. */
 export const tableCell = (text: string): string => text.replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|').trim();
@@ -50,5 +51,5 @@ export function insertTable(value: string, from: number, to = from): TextEdit {
     ? `${blank(prev) ? '' : '\n'}${TABLE_TEMPLATE}${after}`
     : `${line.trimEnd()}\n\n${TABLE_TEMPLATE}${after}`;
   const at = lineStart + text.indexOf(TABLE_TEMPLATE) + 2;
-  return { from: lineStart, to: lineEnd, text, selStart: at, selEnd: at + 'Spalte 1'.length };
+  return { from: lineStart, to: lineEnd, text, selStart: at, selEnd: at + tx('table.column1').length };
 }

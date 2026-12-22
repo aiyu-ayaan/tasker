@@ -61,6 +61,7 @@ import { refClick, useRefResolver } from './refs.js';
 import { docMenu, markSub, milestoneMenu, releaseSub, taskMenu } from './rowMenu.js';
 import { ReleaseDetail } from './Releases.js';
 import { type MenuItem, PropButton, useMenu } from './Menu.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /**
  * Ob der Inhalt bearbeitet wird – „question“: mit einer neuen Frage-Zeile
@@ -106,8 +107,8 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
     return (
       <aside className="detail">
         <div className="d-top">
-          <span className="kind rel-kind">✦ Release</span>
-          <button className="icon-btn" onClick={() => select(null)} aria-label="Details schließen">
+          <span className="kind rel-kind">{tx('inspector.release')}</span>
+          <button className="icon-btn" onClick={() => select(null)} aria-label={tx('inspector.closeDetails')}>
             ✕
           </button>
         </div>
@@ -127,11 +128,11 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
         {!DETACHED && (
           <button
             className="icon-btn"
-            title="In eigenem Fenster öffnen – bleibt offen, während du hier weiterarbeitest"
-            aria-label="In eigenem Fenster öffnen"
+            title={tx('inspector.openInItsOwnWindow')}
+            aria-label={tx('inspector.openInOwnWindow')}
             onClick={() => {
               if (!openDetached(item.projectId, item.id)) {
-                useStore.getState().say('Das Fenster wurde blockiert – Pop-ups für Tasker erlauben.');
+                useStore.getState().say(tx('inspector.theWindowWasBlockedAllow'));
               }
             }}
           >
@@ -140,8 +141,8 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
         )}
         <button
           className="icon-btn"
-          title="Weitere Aktionen"
-          aria-label="Weitere Aktionen"
+          title={tx('inspector.moreActions')}
+          aria-label={tx('inspector.moreActions')}
           aria-haspopup="menu"
           onClick={(e) => menu.openAt(e.currentTarget, moreMenu(ws, kind, item), e.detail === 0)}
         >
@@ -150,7 +151,7 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
         <button
           className="icon-btn"
           onClick={() => (DETACHED ? window.close() : select(null))}
-          aria-label={DETACHED ? 'Fenster schließen' : 'Details schließen'}
+          aria-label={DETACHED ? tx('inspector.closeWindow') : tx('inspector.closeDetails')}
         >
           ✕
         </button>
@@ -169,7 +170,7 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
         item={item}
         editing={editing}
         setEditing={setEditing}
-        placeholder={task ? 'Ohne Titel' : 'Neuer Milestone'}
+        placeholder={task ? tx('inspector.untitled') : tx('inspector.newMilestone')}
       />
 
       {milestone && <Burnup ws={ws} milestone={milestone} />}
@@ -211,23 +212,23 @@ function Crumbs({
 
   const middle: React.ReactNode[] = [];
   if (milestone) {
-    middle.push(<span key="plan">{milestone.planned ? 'Plan' : 'Backlog'}</span>);
+    middle.push(<span key="plan">{milestone.planned ? tx('inspector.plan') : tx('inspector.backlog')}</span>);
     middle.push(
       <span key="kind" className="kind">
-        ◆ Milestone
+        {tx('inspector.milestone')}
       </span>,
     );
   } else if (task) {
     const root = ws.root(task);
     const ms = ws.milestone(root.milestoneId);
-    if (ms) middle.push(link(ms, `◆ ${ms.title || 'Ohne Titel'}`));
+    if (ms) middle.push(link(ms, `◆ ${ms.title || tx('inspector.untitled')}`));
     // Wie im Prototyp als Text – das Symbol-Raster brach hier die Zeile um.
-    else if (root.doc) middle.push(<span key="doc">📄 Dokumentation</span>);
+    else if (root.doc) middle.push(<span key="doc">{tx('inspector.documentation')}</span>);
     else {
-      middle.push(<span key="bl">Backlog</span>);
+      middle.push(<span key="bl">{tx('inspector.backlog')}</span>);
       middle.push(<span key="grp">{placeLabel(ws, root)}</span>);
     }
-    for (const a of ws.ancestors(task)) middle.push(link(a, a.title || 'Ohne Titel'));
+    for (const a of ws.ancestors(task)) middle.push(link(a, a.title || tx('inspector.untitled')));
   }
 
   return (
@@ -255,12 +256,12 @@ function RefNo({ item }: { item: Task | Milestone }) {
   return (
     <button
       className="ref-no"
-      title={`Verweis-Nummer – ${text} in einem Text verlinkt hierher. Klicken zum Kopieren.`}
+      title={tx('inspector.referenceNumberInAText', text)}
       onClick={() =>
         void navigator.clipboard
           .writeText(text)
           .then(() => say(`${text} kopiert`))
-          .catch(() => say(`Kopieren nicht möglich – die Nummer ist ${text}`))
+          .catch(() => say(tx('inspector.couldNotCopyTheNumber', text)))
       }
     >
       {text}
@@ -283,9 +284,9 @@ function ArchiveBanner({
   if (isArchived(item)) {
     return (
       <div className="arch-banner">
-        <span>Archiviert am {new Date(item.archivedAt as string).toLocaleDateString('de-DE')}</span>
+        <span>{tx('inspector.archivedOn')}{' '}{new Date(item.archivedAt as string).toLocaleDateString(LOCALE)}</span>
         <button className="btn tiny" onClick={() => void unarchive(kind, item.id)}>
-          ↩ Wiederherstellen
+          {tx('inspector.restore')}
         </button>
       </div>
     );
@@ -304,7 +305,7 @@ function ArchiveBanner({
 
   return (
     <div className="arch-banner">
-      <span>Liegt in einem archivierten {'planned' in holder ? 'Milestone' : 'Task'}:</span>
+      <span>{tx('inspector.isInAnArchived')}{' '}{'planned' in holder ? tx('inspector.milestone2') : tx('inspector.task')}:</span>
       <button className="linkish" onClick={() => select(holder.id)}>
         {holder.title}
       </button>
@@ -346,14 +347,14 @@ function GodotRefine({ task }: { task: Task }) {
   const text = !run
     ? null
     : run.state === 'sent'
-      ? 'An Godot geschickt …'
+      ? tx('inspector.sentToGodot')
       : run.state === 'accepted'
-        ? 'Godot hat übernommen …'
+        ? tx('inspector.godotHasTakenOver')
         : run.state === 'working'
-          ? `${run.message ?? 'Godot arbeitet'} …`
+          ? tx('inspector.text', run.message ?? tx('inspector.godotIsWorking'))
           : run.state === 'done'
-            ? `Fertig${told}`
-            : `Fehlgeschlagen${told}`;
+            ? tx('inspector.done', told)
+            : tx('inspector.failed', told);
 
   const send = (): void => {
     if (busy || !editor) return;
@@ -366,15 +367,15 @@ function GodotRefine({ task }: { task: Task }) {
     <div className={`d-godot ${run?.state ?? ''} ${busy ? 'busy' : ''}`}>
       {editor && (
         <div className="d-godot-bar">
-          <span className="d-godot-ai" title="Claude überarbeitet die Aufgabe mit Blick auf die offene Szene">
+          <span className="d-godot-ai" title={tx('inspector.claudeIsReworkingTheTask')}>
             {AI_ICON}
           </span>
           <input
             ref={input}
             value={prompt}
             disabled={busy}
-            placeholder="Was soll sich ändern? (optional)"
-            aria-label="Auftrag für Claude in Godot"
+            placeholder={tx('inspector.whatShouldChangeOptional')}
+            aria-label={tx('inspector.instructionForClaudeInGodot')}
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -389,8 +390,8 @@ function GodotRefine({ task }: { task: Task }) {
               type="button"
               className={`d-tool ${dictation.active ? 'on' : ''}`}
               disabled={busy}
-              title={dictation.active ? 'Diktieren beenden' : 'Diktieren – klicken oder gedrückt halten'}
-              aria-label={dictation.active ? 'Diktieren beenden' : 'Diktieren'}
+              title={dictation.active ? tx('inspector.stopDictating') : tx('inspector.dictateClickOrHold')}
+              aria-label={dictation.active ? tx('inspector.stopDictating') : tx('inspector.dictate')}
               aria-pressed={dictation.active}
               onMouseDown={(e) => e.preventDefault()}
               {...dictation.press}
@@ -402,18 +403,18 @@ function GodotRefine({ task }: { task: Task }) {
             type="button"
             className="d-godot-go"
             disabled={busy}
-            title={`An ${editor.name} schicken (Enter)`}
+            title={tx('inspector.sendToEnter', editor.name)}
             onClick={send}
           >
             {busy ? <span className="d-spin" aria-hidden /> : AI_ICON}
-            In Godot verfeinern
+            {tx('inspector.refineInGodot')}
           </button>
         </div>
       )}
       {dictation.active && (
         <p className="d-dictation">
           <span className="d-dictation-dot" aria-hidden />
-          {dictation.interim || 'Hört zu …'}
+          {dictation.interim || tx('inspector.listening')}
         </p>
       )}
       {text && (
@@ -450,7 +451,7 @@ function TaskHead({
   // Erledigt geht erst, wenn alle Unteraufgaben und Checklisten-Punkte erledigt sind.
   const open = kids.filter((k) => !isDone(k)).length + cl.total - cl.done;
   const locked: Partial<Record<Status, string>> = open
-    ? { done: `Erst erledigt, wenn alles darunter erledigt ist – noch ${open} offen` }
+    ? { done: tx('inspector.onlyDoneOnceEverythingBelow', open) }
     : {};
 
   return (
@@ -458,7 +459,7 @@ function TaskHead({
       {!doc && (
         // Rechts neben dem Status steht das Titelbild.
         <div className="status-line">
-          <MetaRow k="status" label="Status">
+          <MetaRow k="status" label={tx('inspector.status')}>
             <StatusGroups
               kind="task"
               item={task}
@@ -476,20 +477,20 @@ function TaskHead({
       {doc && <CoverRow ws={ws} task={task} />}
 
       {!doc && (cl.total > 0 || kids.length > 0) && (
-        <MetaRow k="prog" label="Fortschritt">
+        <MetaRow k="prog" label={tx('inspector.progress')}>
           <SegBar segments={statusSegments(ws, task)} />
         </MetaRow>
       )}
 
       {!doc && (
-        <MetaRow k="prio" label="Priorität">
+        <MetaRow k="prio" label={tx('inspector.priority')}>
           <PropButton
             menu={menu}
             empty={!task.prio}
-            title="Priorität"
+            title={tx('inspector.priority')}
             items={() =>
               ([0, 1, 2, 3] as const).map((v) => ({
-                label: v ? `P${v} · ${PRIO_LABEL[v]}` : 'Keine',
+                label: v ? `P${v} · ${PRIO_LABEL[v]}` : tx('inspector.none'),
                 check: task.prio === v,
                 onSelect: () => void patch('task', task.id, { prio: v }),
               }))
@@ -501,26 +502,26 @@ function TaskHead({
                 {PRIO_LABEL[task.prio]}
               </>
             ) : (
-              'Keine'
+              tx('inspector.none')
             )}
           </PropButton>
         </MetaRow>
       )}
 
-      <MetaRow k="mark" label="Markierung">
-        <PropButton menu={menu} empty={!mark} title="Markierung" items={() => markSub(ws, task)}>
-          {mark ? `${mark.emoji} ${mark.name}` : 'Keine'}
+      <MetaRow k="mark" label={tx('inspector.mark')}>
+        <PropButton menu={menu} empty={!mark} title={tx('inspector.mark')} items={() => markSub(ws, task)}>
+          {mark ? `${mark.emoji} ${mark.name}` : tx('inspector.none')}
         </PropButton>
       </MetaRow>
 
       {!doc && <DesignRow ws={ws} task={task} menu={menu} />}
 
-      <MetaRow k="tags" label="Labels">
+      <MetaRow k="tags" label={tx('inspector.labels')}>
         {task.tags.map((tag) => (
           <span key={tag} className="tag" style={{ '--h': tagHue(tag) } as React.CSSProperties}>
             {tag}
             <button
-              aria-label={`Label ${tag} entfernen`}
+              aria-label={tx('inspector.removeLabel', tag)}
               onClick={() =>
                 void patch('task', task.id, { tags: task.tags.filter((g) => g !== tag) })
               }
@@ -534,7 +535,7 @@ function TaskHead({
             key={x.tag}
             className="tag inherited-val"
             style={{ '--h': tagHue(x.tag) } as React.CSSProperties}
-            title={`${inheritedTagLabel(x)} – hier nur angezeigt`}
+            title={tx('inspector.onlyShownHere', inheritedTagLabel(x))}
           >
             {x.tag}
           </span>
@@ -559,26 +560,26 @@ function DesignRow({ ws, task, menu }: { ws: Workspace; task: Task; menu: Return
   const cur = secs.find((s) => s.id === task.sectionId);
   if (!secs.length && !cur) return null;
   return (
-    <MetaRow k="design" label="Design">
+    <MetaRow k="design" label={tx('inspector.design')}>
       <PropButton
         menu={menu}
         empty={!cur}
-        title="Abschnitt im Designbuch"
+        title={tx('inspector.sectionInTheDesignBook')}
         items={() => [
-          { filter: 'Abschnitt suchen …' },
-          { label: 'Keiner', check: !cur, onSelect: () => void patch('task', task.id, { sectionId: null }) },
+          { filter: tx('inspector.searchSection') },
+          { label: tx('inspector.none'), check: !cur, onSelect: () => void patch('task', task.id, { sectionId: null }) },
           { sep: true },
           ...secs.map((s) => ({
-            label: `${'\u2002'.repeat(s.level - 1)}§${s.num} ${s.task.title || 'Ohne Titel'}`,
+            label: `${'\u2002'.repeat(s.level - 1)}§${s.num} ${s.task.title || tx('inspector.untitled')}`,
             check: s.id === task.sectionId,
             onSelect: () => void patch('task', task.id, { sectionId: s.id }),
           })),
         ]}
       >
-        {cur ? `§${cur.num} ${cur.task.title || 'Ohne Titel'}` : 'Keiner'}
+        {cur ? `§${cur.num} ${cur.task.title || tx('inspector.untitled')}` : tx('inspector.none')}
       </PropButton>
       {cur && (
-        <button className="m-jump" title="Im Designbuch öffnen" aria-label="Im Designbuch öffnen" onClick={() => reveal(cur.id)}>
+        <button className="m-jump" title={tx('inspector.openInTheDesignBook')} aria-label={tx('inspector.openInTheDesignBook')} onClick={() => reveal(cur.id)}>
           ↗
         </button>
       )}
@@ -602,12 +603,12 @@ function ChangelogRow({ task }: { task: Task }) {
     void patch('task', task.id, { changelog: next, ...(next && task.changelogSkip ? { changelogSkip: false } : {}) });
   };
   return (
-    <MetaRow k="changelog" label="Changelog">
+    <MetaRow k="changelog" label={tx('inspector.changelog')}>
       <input
         className={`cl-in ${task.changelogSkip ? 'off' : ''}`}
         value={text}
-        placeholder={task.changelogSkip ? 'Kein Eintrag – zu technisch' : 'Zeile fürs Changelog – noch nicht entschieden'}
-        aria-label="Zeile fürs Changelog"
+        placeholder={task.changelogSkip ? tx('inspector.noEntryTooTechnical') : tx('inspector.changelogLineNotDecidedYet')}
+        aria-label={tx('inspector.changelogLine')}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -617,10 +618,10 @@ function ChangelogRow({ task }: { task: Task }) {
       <button
         className={`prop ${task.changelogSkip ? '' : 'empty'}`}
         aria-pressed={task.changelogSkip}
-        title="Kein Eintrag im Changelog – etwa weil zu technisch"
+        title={tx('inspector.noChangelogEntryForExample')}
         onClick={() => void patch('task', task.id, { changelogSkip: !task.changelogSkip })}
       >
-        Technisch
+        {tx('inspector.technical')}
       </button>
     </MetaRow>
   );
@@ -631,11 +632,11 @@ function TagInput({ task, menu }: { task: Task; menu: ReturnType<typeof useMenu>
   return (
     <button
       className="prop empty"
-      title="Labels ändern"
+      title={tx('inspector.changeLabels')}
       aria-haspopup="menu"
       onClick={(e) => menu.openAt(e.currentTarget, cellMenu('tags', task.id), e.detail === 0)}
     >
-      + Label
+      {tx('inspector.label')}
     </button>
   );
 }
@@ -654,24 +655,22 @@ function MilestoneHead({ ws, milestone }: { ws: Workspace; milestone: Milestone 
   const weeks = stats.open / Math.max(1, settings.velocity);
 
   const forecast = stats.isDone
-    ? '✓ Done'
+    ? tx('inspector.done2')
     : milestone.planned && line && stats.open
-      ? `Prognose ${formatWeeks(line.forecastEnd)}`
+      ? tx('inspector.forecast', formatWeeks(line.forecastEnd))
       : stats.open
-        ? `≈ ${weeks.toFixed(1)} Wochen`
-        : 'nicht geschätzt';
+        ? tx('inspector.weeks', weeks.toFixed(1))
+        : tx('inspector.notEstimated');
 
   const forecastTitle = milestone.planned
-    ? `Position ${line ? line.pos : '–'} im Plan · ${
-        line && line.sharing > 1
-          ? `teilt sich ${settings.velocity} Aufgaben/Woche mit ${line.sharing - 1} ${line.sharing === 2 ? 'weiterem aktiven Milestone' : 'weiteren aktiven Milestones'}`
-          : `${weeks.toFixed(1)} Wochen bei ${settings.velocity} Aufgaben/Woche`
-      }${line?.late ? ' · liegt nach dem Enddatum' : ''}`
-    : 'Ein Datum gibt es, sobald der Milestone im Plan ist';
+    ? tx('inspector.positionInThePlan', line ? line.pos : '–', line && line.sharing > 1
+          ? tx('inspector.sharesTasksWeekWith', settings.velocity, line.sharing - 1, line.sharing === 2 ? tx('inspector.otherActiveMilestone') : tx('inspector.otherActiveMilestones'))
+          : tx('inspector.weeksAtTasksWeek', weeks.toFixed(1), settings.velocity), line?.late ? tx('inspector.isPastTheEndDate') : '')
+    : tx('inspector.thereIsADateOnce');
 
   return (
     <>
-      <MetaRow k="status" label="Status">
+      <MetaRow k="status" label={tx('inspector.status')}>
         <StatusGroups
           kind="milestone"
           item={milestone}
@@ -680,37 +679,37 @@ function MilestoneHead({ ws, milestone }: { ws: Workspace; milestone: Milestone 
         />
         {stats.tasksDone && !stats.isDone && (
           <span className="hint ms-hint">
-            Alle Tasks erledigt –{' '}
+            {tx('inspector.allTasksDone')}{' '}
             <button
               className="linkish"
               onClick={() => void setMilestoneStatus(milestone.id, 'done')}
             >
-              Done
+              {tx('inspector.done3')}
             </button>
             ?
           </span>
         )}
       </MetaRow>
 
-      <MetaRow k="prog" label="Fortschritt">
+      <MetaRow k="prog" label={tx('inspector.progress')}>
         <SegBar segments={statusSegments(ws, milestone)} />
         <span className={`m-sub ${line?.late ? 'late' : ''}`} title={forecastTitle}>
           {forecast}
         </span>
       </MetaRow>
 
-      <MetaRow k="span" label="Zeitraum">
+      <MetaRow k="span" label={tx('inspector.period')}>
         <DateProp
           value={milestone.startDate}
-          label="Start"
-          title="Startdatum – wird beim Wechsel auf In Progress automatisch gesetzt"
+          label={tx('inspector.start')}
+          title={tx('inspector.startDateSetAutomaticallyWhen')}
           onChange={(v) => void patch('milestone', milestone.id, { startDate: v })}
         />
         <span className="m-dash">–</span>
         <DateProp
           value={milestone.endDate}
-          label="Ende"
-          title="Enddatum – beim Start des Releases aus der Prognose, sonst beim Wechsel auf Done gesetzt"
+          label={tx('inspector.end')}
+          title={tx('inspector.endDateFromTheForecast')}
           onChange={(v) =>
             void patch('milestone', milestone.id, { endDate: v, ...(v ? {} : { endAuto: false }) })
           }
@@ -718,29 +717,29 @@ function MilestoneHead({ ws, milestone }: { ws: Workspace; milestone: Milestone 
       </MetaRow>
 
       {milestone.endChanges.length > 0 && (
-        <MetaRow k="moved" label="Verschoben">
+        <MetaRow k="moved" label={tx('inspector.postponed')}>
           {milestone.endChanges.map((c) => (
-            <span key={c.at} className="m-sub" title={`am ${new Date(c.at).toLocaleDateString('de-DE')}`}>
+            <span key={c.at} className="m-sub" title={tx('inspector.on', new Date(c.at).toLocaleDateString(LOCALE))}>
               {shortDay(c.from)} → {shortDay(c.to)}
             </span>
           ))}
         </MetaRow>
       )}
 
-      <MetaRow k="release" label="Release">
+      <MetaRow k="release" label={tx('inspector.release2')}>
         <PropButton
           menu={menu}
           empty={!release || viaDeps}
-          title={viaDeps ? 'Release – zählt mit, weil ein Milestone des Releases ihn benötigt' : 'Release'}
+          title={viaDeps ? tx('inspector.releaseCountsBecauseAMilestone') : tx('inspector.release2')}
           items={() => releaseSub(ws, milestone)}
         >
           {release ? (
             <span className={viaDeps ? 'inherited-val' : ''}>
               ✦ {releaseLabel(release)}
-              {viaDeps ? ' · über Abhängigkeit' : ''}
+              {viaDeps ? tx('inspector.viaDependency') : ''}
             </span>
           ) : (
-            'Keines'
+            tx('inspector.none')
           )}
         </PropButton>
       </MetaRow>
@@ -773,7 +772,7 @@ function DateProp({
       />
       {value && (
         <button
-          aria-label={`${label}datum entfernen`}
+          aria-label={tx('inspector.removeDate', label)}
           onClick={(e) => {
             e.preventDefault();
             onChange(null);
@@ -947,18 +946,18 @@ function Content({
       <div
         className={`d-tools ${inEditor ? 'in-editor' : ''}`}
         role="toolbar"
-        aria-label="Werkzeuge der Beschreibung"
+        aria-label={tx('inspector.descriptionTools')}
         onClick={(e) => e.stopPropagation()}
         // Im Editor bleibt die Schreibmarke im Feld stehen.
         onMouseDown={(e) => inEditor && e.preventDefault()}
       >
         {inEditor && (
           <>
-            {button('Checkliste', TOOL_ICON.todo, write((el) => insertCommand(el, 'todo')))}
-            {button('Offene Frage – macht die Aufgabe „Unklar“', TOOL_ICON.question, write((el) => insertCommand(el, 'question')))}
-            {button('Blockiert – Grund dafür; macht die Aufgabe „Blockiert“', TOOL_ICON.blocked, write((el) => insertCommand(el, 'blocked')))}
-            {button('Liste', TOOL_ICON.list, write((el) => insertCommand(el, 'list')))}
-            {button('Tabelle', TOOL_ICON.table, write((el) => insertCommand(el, 'table')))}
+            {button(tx('inspector.checklist'), TOOL_ICON.todo, write((el) => insertCommand(el, 'todo')))}
+            {button(tx('inspector.openQuestionMarksTheTask'), TOOL_ICON.question, write((el) => insertCommand(el, 'question')))}
+            {button(tx('inspector.blockedReasonForItMarks'), TOOL_ICON.blocked, write((el) => insertCommand(el, 'blocked')))}
+            {button(tx('inspector.list'), TOOL_ICON.list, write((el) => insertCommand(el, 'list')))}
+            {button(tx('inspector.table'), TOOL_ICON.table, write((el) => insertCommand(el, 'table')))}
             {dictation.supported && <LangChip />}
             {dictation.supported && (
               <button
@@ -966,10 +965,10 @@ function Content({
                 className={`d-tool ${dictation.active ? 'on' : ''}`}
                 title={
                   dictation.active
-                    ? 'Diktieren beenden'
-                    : 'Diktieren – klicken oder gedrückt halten; der Text kommt an die Schreibmarke'
+                    ? tx('inspector.stopDictating')
+                    : tx('inspector.dictateClickOrHoldThe')
                 }
-                aria-label={dictation.active ? 'Diktieren beenden' : 'Diktieren'}
+                aria-label={dictation.active ? tx('inspector.stopDictating') : tx('inspector.dictate')}
                 aria-pressed={dictation.active}
                 {...dictation.press}
               >
@@ -977,7 +976,7 @@ function Content({
               </button>
             )}
             {button(
-              'Verweis auf Task oder Milestone ($)',
+              tx('inspector.linkToTaskOrMilestone'),
               TOOL_ICON.ref,
               write((el) => {
                 const before = el.value.slice(0, el.selectionStart);
@@ -986,9 +985,9 @@ function Content({
             )}
           </>
         )}
-        {button('Bild hochladen', TOOL_ICON.image, () => fileInput.current?.click())}
+        {button(tx('inspector.uploadImage'), TOOL_ICON.image, () => fileInput.current?.click())}
         {button(
-          'Neue Zeichnung einbinden',
+          tx('inspector.embedNewDrawing'),
           TOOL_ICON.draw,
           () =>
             void drawings.add(
@@ -1006,7 +1005,7 @@ function Content({
           <>
             <span className="d-tool-sep" />
             {button(
-              `${count === 1 ? 'Offene Checkbox' : `${count} offene Checkboxen`} zu Unteraufgaben`,
+              tx('inspector.intoSubtasks', count === 1 ? tx('inspector.openCheckbox') : tx('inspector.openCheckboxes', count)),
               TOOL_ICON.subtasks,
               () =>
                 void (async () => {
@@ -1040,7 +1039,7 @@ function Content({
           ref={ref}
           className={`d-content ${fileOver.over ? 'dz-on' : ''}`}
           spellCheck
-          aria-label="Inhalt: erste Zeile ist der Titel"
+          aria-label={tx('inspector.contentTheFirstLineIs')}
           defaultValue={item.title + (item.desc ? `\n\n${item.desc}` : '')}
           onInput={(e) => {
             picker.onInput();
@@ -1062,19 +1061,19 @@ function Content({
         {picker.node}
         {dictation.active && (
           <p className="d-dictation" aria-live="polite">
-            <span className="d-dictation-dot" aria-hidden /> {dictation.interim || 'Hört zu …'}
+            <span className="d-dictation-dot" aria-hidden /> {dictation.interim || tx('inspector.listening')}
           </p>
         )}
         <div className="d-editbar">
-          <button className="btn tiny ghost" onClick={() => setEditing(false)} title="Änderungen verwerfen">
-            Abbrechen
+          <button className="btn tiny ghost" onClick={() => setEditing(false)} title={tx('inspector.discardChanges')}>
+            {tx('inspector.cancel')}
           </button>
           <button
             className="btn tiny"
-            title="Übernehmen – auch mit Esc oder Strg+Enter"
+            title={tx('inspector.applyAlsoWithEscOr')}
             onClick={() => void commit(ref.current?.value ?? '')}
           >
-            Fertig
+            {tx('inspector.done3')}
           </button>
         </div>
         {drawings.editor}
@@ -1085,13 +1084,11 @@ function Content({
   return (
     <>
       <div
-        className={`d-card ${imageDrag || fileOver.over ? 'drop-ready' : ''} ${
-          descZone || fileOver.over ? 'dz-on' : ''
-        }`}
+        className={`d-card ${imageDrag || fileOver.over ? 'drop-ready' : ''} ${descZone || fileOver.over ? 'dz-on' : ''}`}
         role="button"
         tabIndex={0}
-        aria-label="Inhalt bearbeiten"
-        title="Klicken zum Bearbeiten"
+        aria-label={tx('inspector.editContent')}
+        title={tx('inspector.clickToEdit')}
         {...imageEvents}
         onClick={(e) => {
           if (refClick(e)) return;
@@ -1138,7 +1135,7 @@ function Content({
           {item.title || <em>{placeholder}</em>}
         </h2>
         <div className="md">
-          {parts.length === 0 && <p className="hint">Klicken, um eine Beschreibung zu schreiben …</p>}
+          {parts.length === 0 && <p className="hint">{tx('inspector.clickToWriteADescription')}</p>}
           {parts.map((part, i) =>
             part.kind === 'html' ? (
               <div key={i} dangerouslySetInnerHTML={{ __html: part.html }} />
@@ -1188,11 +1185,11 @@ function questionMenu(kind: 'task' | 'milestone', id: string, n: number): MenuIt
   if (!q) return [];
   const answered = q.answerLine !== null;
   return [
-    { label: 'Frage löschen', danger: true, onSelect: () => write((d) => removeQuestion(d, n)) },
-    ...(answered ? [{ label: 'Wieder öffnen', onSelect: () => write((d) => answerQuestion(d, n, '')) }] : []),
+    { label: tx('inspector.deleteQuestion'), danger: true, onSelect: () => write((d) => removeQuestion(d, n)) },
+    ...(answered ? [{ label: tx('inspector.reopen'), onSelect: () => write((d) => answerQuestion(d, n, '')) }] : []),
     { sep: true },
     {
-      input: answered ? 'Antwort ändern …' : 'Antwort …',
+      input: answered ? tx('inspector.changeAnswer') : tx('inspector.answer'),
       value: q.answer ?? '',
       focus: true,
       onSubmit: (v: string) => write((d) => answerQuestion(d, n, v)),
@@ -1207,7 +1204,7 @@ function questionMenu(kind: 'task' | 'milestone', id: string, n: number): MenuIt
 function blockMenu(kind: 'task' | 'milestone', id: string, n: number): MenuItem[] {
   return [
     {
-      label: 'Blockade aufheben',
+      label: tx('inspector.liftBlock'),
       danger: true,
       onSelect: () => {
         const ws = useStore.getState().ws;
@@ -1230,7 +1227,7 @@ function MilestoneChildren({ ws, milestone }: { ws: Workspace; milestone: Milest
     <section className="d-section">
       <div className="h3row">
         <h3>
-          Tasks · {roots.filter((t) => allDone(ws, t)).length}/{roots.length}
+          {tx('inspector.tasks')}{' '}{roots.filter((t) => allDone(ws, t)).length}/{roots.length}
         </h3>
         <button
           className="linkish"
@@ -1238,14 +1235,14 @@ function MilestoneChildren({ ws, milestone }: { ws: Workspace; milestone: Milest
             void add({ projectId: milestone.projectId, milestoneId: milestone.id }, milestone.id)
           }
         >
-          + Task
+          {tx('inspector.task2')}
         </button>
       </div>
       {roots.length ? (
         <ChildList ws={ws} tasks={roots} doc={false} />
       ) : (
         <p className="hint" style={{ margin: 0 }}>
-          Noch keine Tasks. Zieh welche aus dem Backlog auf den Milestone oder leg neue an.
+          {tx('inspector.noTasksYetDragSome')}
         </p>
       )}
     </section>
@@ -1276,7 +1273,7 @@ function ChildList({ ws, tasks, doc }: { ws: Workspace; tasks: Task[]; doc: bool
           <button
             key={k.id}
             className={`child ${done && !doc ? 'done' : ''}`}
-            title={archived ? 'Archiviert – im Archiv öffnen' : undefined}
+            title={archived ? tx('inspector.archivedOpenInTheArchive') : undefined}
             onClick={() => (archived ? reveal(k.id) : select(k.id))}
           >
             {doc ? (
@@ -1290,7 +1287,7 @@ function ChildList({ ws, tasks, doc }: { ws: Workspace; tasks: Task[]; doc: bool
                   {mark.emoji}
                 </span>
               )}
-              {k.title || <em>Ohne Titel</em>}
+              {k.title || <em>{tx('inspector.untitled')}</em>}
             </span>
             <span className="pts">
               {doc
@@ -1336,11 +1333,11 @@ function Deps({
   // Milestones, warten dürfen auf ihn aber auch Tasks.
   const word = isMs
     ? dir === 'by'
-      ? 'Milestone'
-      : 'Milestone oder Task'
+      ? tx('inspector.milestone2')
+      : tx('inspector.milestoneOrTask')
     : dir === 'by'
-      ? 'Task oder Milestone'
-      : 'Task';
+      ? tx('inspector.taskOrMilestone')
+      : tx('inspector.task');
   const [query, setQuery] = useState('');
   // Zuklappen wie beim Baum (Wunsch des Nutzers) – gilt für alle Aufgaben.
   const open = useStore((s) => !collapsedOf(s)[DEPS_KEY]);
@@ -1385,7 +1382,7 @@ function Deps({
   // Dasselbe Zeichen wie in der Trefferliste: ◆ für Milestones, sonst die Markierung.
   const glyph = (x: Task | Milestone) =>
     'planned' in x ? (
-      <span className="ico ms" title="Milestone">
+      <span className="ico ms" title={tx('inspector.milestone2')}>
         ◆
       </span>
     ) : (
@@ -1397,12 +1394,12 @@ function Deps({
       <span className="st">{finished(x) ? '✓' : '●'}</span>
       {glyph(x)}
       <button className="linkish" onClick={() => select(x.id)}>
-        {x.title || 'Ohne Titel'}
+        {x.title || tx('inspector.untitled')}
       </button>
       {x.projectId !== item.projectId && (
         <span className="muted">· {ws.project(x.projectId)?.name}</span>
       )}
-      <button className="x" aria-label="Abhängigkeit entfernen" onClick={onRemove}>
+      <button className="x" aria-label={tx('inspector.removeDependency')} onClick={onRemove}>
         ×
       </button>
     </div>
@@ -1415,24 +1412,24 @@ function Deps({
           className="hier-toggle"
           onClick={() => setCollapsed(DEPS_KEY, open)}
           aria-expanded={open}
-          title={open ? 'Abhängigkeiten zuklappen' : 'Abhängigkeiten aufklappen'}
+          title={open ? tx('inspector.collapseDependencies') : tx('inspector.expandDependencies')}
         >
           {open ? CHEVRON_DOWN : CHEVRON_RIGHT}
-          <h3>{count ? `Abhängigkeiten · ${count}` : 'Abhängigkeiten'}</h3>
+          <h3>{count ? tx('inspector.dependencies', count) : tx('inspector.dependencies2')}</h3>
         </button>
         <button
           className="linkish"
-          title="Abhängigkeiten des Projekts als Graph bearbeiten"
+          title={tx('inspector.editTheProjectSDependencies')}
           onClick={() => openGraph({ projectId: item.projectId, focusId: item.id })}
         >
-          Graph öffnen
+          {tx('inspector.openGraph')}
         </button>
       </div>
 
       {/* Zugeklappt bleibt nur die Überschrift – beim Ziehen gehen die Ablagefelder trotzdem auf. */}
       {open && (deps.length > 0 || inherited.deps.length > 0 || inherited.statusVia) && (
         <>
-          <div className="sub">Benötigt</div>
+          <div className="sub">{tx('inspector.requires')}</div>
           {deps.map((d) => row(d, () => removeDep(d.id)))}
           {inherited.deps.map((x) => (
             <div key={x.blocker.id} className="dep inherited">
@@ -1442,7 +1439,7 @@ function Deps({
                 {x.blocker.title}
               </button>
               <span className="via">
-                geerbt von{' '}
+                {tx('inspector.inheritedFrom')}{' '}
                 <button className="linkish" onClick={() => select(x.via.id)}>
                   {x.via.title}
                 </button>
@@ -1453,11 +1450,11 @@ function Deps({
             <div className="dep inherited">
               <span className="st">!</span>
               <span>
-                Übergeordneter Task{' '}
+                {tx('inspector.parentTask')}{' '}
                 <button className="linkish" onClick={() => select(inherited.statusVia!.id)}>
                   {inherited.statusVia.title}
                 </button>{' '}
-                ist blockiert
+                {tx('inspector.isBlocked')}
               </span>
             </div>
           )}
@@ -1466,7 +1463,7 @@ function Deps({
 
       {open && rev.length > 0 && (
         <>
-          <div className="sub">Blockiert</div>
+          <div className="sub">{tx('inspector.blocked')}</div>
           {rev.map((d) => row(d, () => removeReverse(d)))}
         </>
       )}
@@ -1483,24 +1480,24 @@ function Deps({
         </div>
       ) : open ? (
         <div className="dep-add">
-          <div className="seg small" role="radiogroup" aria-label="Richtung der neuen Abhängigkeit">
+          <div className="seg small" role="radiogroup" aria-label={tx('inspector.directionOfTheNewDependency')}>
             <button
               className={dir === 'by' ? 'on' : ''}
               role="radio"
               aria-checked={dir === 'by'}
-              title={`Kann erst starten, wenn der gewählte ${word} erledigt ist`}
+              title={tx('inspector.canOnlyStartOnceThe', word)}
               onClick={() => setDir('by')}
             >
-              Benötigt
+              {tx('inspector.requires')}
             </button>
             <button
               className={dir === 'blocks' ? 'on' : ''}
               role="radio"
               aria-checked={dir === 'blocks'}
-              title={`Der gewählte ${word} muss hierauf warten`}
+              title={tx('inspector.theChosenHasToWait', word)}
               onClick={() => setDir('blocks')}
             >
-              Blockiert
+              {tx('inspector.blocks')}
             </button>
           </div>
           <input
@@ -1508,8 +1505,8 @@ function Deps({
             autoComplete="off"
             spellCheck={false}
             className="dep-q"
-            placeholder={`${word} suchen …`}
-            aria-label={`${word} für Abhängigkeit suchen`}
+            placeholder={tx('inspector.search', word)}
+            aria-label={tx('inspector.searchForDependency', word)}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -1535,13 +1532,13 @@ function Deps({
               >
                 <span className={`st ${finished(x) ? 'ok' : ''}`}>{finished(x) ? '✓' : '●'}</span>
                 {glyph(x)}
-                <span className="lab">{x.title || 'Ohne Titel'}</span>
+                <span className="lab">{x.title || tx('inspector.untitled')}</span>
                 <span className="where">{whereLabel(ws, x)}</span>
               </button>
             ))
           ) : (
             <p className="hint" style={{ margin: '6px 0 0' }}>
-              Kein passender {word} – bereits verknüpfte oder zirkuläre werden ausgeblendet.
+              {tx('inspector.noMatching')}{' '}{word}{' '}{tx('inspector.alreadyLinkedOrCircularOnes')}
             </p>
           )}
         </div>
@@ -1559,7 +1556,7 @@ function DepDrop({ dir, item }: { dir: 'by' | 'blocks'; item: Task | Milestone }
   const zone = useZone(target);
   return (
     <div className={`dep-drop ${zone ? 'on' : ''}`} {...dropTarget(target)}>
-      {dir === 'by' ? 'Benötigt' : 'Blockiert'}
+      {dir === 'by' ? tx('inspector.requires') : tx('inspector.blocks')}
     </div>
   );
 }
@@ -1609,12 +1606,12 @@ function depCandidates(
 
 /** Wo etwas liegt – kurz, für die Trefferliste. */
 function whereLabel(ws: Workspace, x: Task | Milestone): string {
-  if ('planned' in x) return `${MS_STATUS[x.status as 'open' | 'progress' | 'done'] ?? STATUS_LABEL[x.status]}${x.planned ? '' : ' · Backlog'}`;
-  if (x.parentId) return `unter „${ws.task(x.parentId)?.title ?? ''}“`;
+  if ('planned' in x) return `${MS_STATUS[x.status as 'open' | 'progress' | 'done'] ?? STATUS_LABEL[x.status]}${x.planned ? '' : tx('inspector.backlog2')}`;
+  if (x.parentId) return tx('inspector.under', ws.task(x.parentId)?.title ?? '');
   const ms = ws.milestone(x.milestoneId);
-  if (ms) return `in ◆ ${ms.title}${ms.planned ? '' : ' (Backlog)'}`;
-  if (x.doc) return 'in Dokumentation';
-  return `im Backlog › ${placeLabel(ws, x)}`;
+  if (ms) return `in ◆ ${ms.title}${ms.planned ? '' : tx('inspector.backlog3')}`;
+  if (x.doc) return tx('inspector.inDocumentation');
+  return tx('inspector.inBacklog', placeLabel(ws, x));
 }
 
 /* ---------------------------------------------------------------- Teile */
@@ -1678,13 +1675,13 @@ function StatusGroups({
   const title = (s: Status): string =>
     locked[s] ??
     (s === 'unclear'
-      ? 'Unklar – eine offene Frage (- ?) in die Beschreibung schreiben'
+      ? tx('inspector.unclearWriteAnOpenQuestion')
       : s === 'blocked'
-        ? 'Blockiert – einen Blockiert-Block (!> Grund) in die Beschreibung schreiben'
+        ? tx('inspector.blockedWriteABlockedBlock')
         : (labels[s] ?? ''));
 
   return (
-    <div className="status-groups" role="radiogroup" aria-label="Status">
+    <div className="status-groups" role="radiogroup" aria-label={tx('inspector.status')}>
       {groups.map((group, i) => (
         <div key={i} className="seg status-seg">
           {group.map((s) => (
@@ -1733,5 +1730,5 @@ const norm = (s: string): string =>
 const formatWeeks = (weeks: number): string => {
   const d = new Date();
   d.setDate(d.getDate() + Math.round(weeks * 7));
-  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  return d.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' });
 };

@@ -9,17 +9,18 @@
  */
 import type { Maturity, Task } from './model.js';
 import type { Workspace } from './workspace.js';
+import { tx } from './i18n/index.js';
 
 export const MAX_LEVEL = 3;
 
 export const MATURITIES = ['idee', 'entwurf', 'fest', 'verworfen'] as const satisfies readonly Maturity[];
 export const MATURITY_LABEL: Record<Maturity, string> = {
-  idee: 'Idee',
-  entwurf: 'Entwurf',
-  fest: 'Festgelegt',
-  verworfen: 'Verworfen',
+  idee: tx('design.idea'),
+  entwurf: tx('design.draft'),
+  fest: tx('design.settled'),
+  verworfen: tx('design.discarded'),
 };
-export const LEVEL_NAME = ['', 'Kapitel', 'Unterabschnitt', 'Unter-Unterabschnitt'] as const;
+export const LEVEL_NAME = ['', tx('design.chapter'), tx('design.subsection'), tx('design.subSubsection')] as const;
 
 /** Eine Zeile der Gliederung: welcher Abschnitt, auf welcher Ebene. */
 export type OutlineRow = { id: string; level: number };
@@ -194,8 +195,8 @@ export function makeChapter(rows: OutlineRow[], id: string): Moved | null {
 /** Warum Einrücken nicht geht – oder `null`, wenn es geht (O11). */
 export function indentBlocked(rows: OutlineRow[], id: string): string | null {
   const i = at(rows, id);
-  if (rows[i]!.level >= MAX_LEVEL) return 'Tiefer als drei Ebenen geht es nicht';
-  if (prevSib(rows, i) < 0) return 'Darüber steht kein Abschnitt auf gleicher Ebene, unter den es rücken könnte';
+  if (rows[i]!.level >= MAX_LEVEL) return tx('design.deeperThanThreeLevelsIs');
+  if (prevSib(rows, i) < 0) return tx('design.thereIsNoSectionOn');
   return null;
 }
 
@@ -272,9 +273,9 @@ export function dropLevel(rows: OutlineRow[], id: string, targetId: string, afte
 /** Die Meldung nach einem Umbau (O10) – ohne Nummernwechsel keine. */
 export function movedMessage(before: string, after: string, title: string, flattened: number): string | null {
   if (before === after) return null;
-  const many = flattened === 1 ? 'ein Abschnitt darunter rückt' : `${flattened} Abschnitte darunter rücken`;
-  const extra = flattened ? `, ${many} auf Ebene 3 hoch (tiefer geht es nicht)` : '';
-  return `§${before} ${title || 'Ohne Titel'} ist jetzt §${after}${extra} – Verweise im Text ziehen mit`;
+  const many = flattened === 1 ? tx('design.oneSectionBelowMoves') : tx('design.sectionsBelowMove', flattened);
+  const extra = flattened ? tx('design.upToLevel3Deeper', many) : '';
+  return tx('design.isNowLinksInThe', before, title || tx('design.untitled'), after, extra);
 }
 
 /* ------------------------------------------------------------- Vorlagen */
@@ -282,29 +283,29 @@ export function movedMessage(before: string, after: string, title: string, flatt
 /** Vorlagen für ein neues Designbuch (E3): Ebene, Titel, Leitfrage. */
 export const TEMPLATES = {
   gdd: {
-    name: 'GDD-Vorlage',
-    desc: 'Die üblichen Kapitel, jedes mit einer Leitfrage.',
+    name: tx('design.gddTemplate'),
+    desc: tx('design.theUsualChaptersEachWith'),
     secs: [
-      [1, 'Vision', 'Worum geht es, in zwei Sätzen? Für wen ist das Spiel?'],
-      [2, 'Spielgefühl & Zielgruppe', 'Wie soll es sich anfühlen? Welche Spiele kommen dem nahe?'],
-      [1, 'Core Loop', 'Was tut man in den ersten 30 Sekunden – und was immer wieder?'],
-      [1, 'Mechaniken', 'Ein Unterabschnitt je System: Steuerung, Kampf, Fortschritt …'],
-      [1, 'Inhalte', 'Gegner, Level, Gegenstände – am besten als Katalog.'],
-      [1, 'Welt & Ton', 'Stil, Stimmung, Musik. Bilder aus der Galerie oder eine Zeichnung.'],
-      [1, 'UI & Steuerung', 'Was sieht man auf dem Bildschirm? Welche Tasten, welcher Controller?'],
-      [1, 'Umfang & Technik', 'Plattformen, Grenzen – und was bewusst nicht drin ist.'],
+      [1, tx('design.vision'), tx('design.whatIsItAboutIn')],
+      [2, tx('design.gameFeelAudience'), tx('design.howShouldItFeelWhich')],
+      [1, tx('design.coreLoop'), tx('design.whatDoYouDoIn')],
+      [1, tx('design.mechanics'), tx('design.oneSubsectionPerSystemControls')],
+      [1, tx('design.content'), tx('design.enemiesLevelsItemsBestAs')],
+      [1, tx('design.worldTone'), tx('design.styleMoodMusicImagesFrom')],
+      [1, tx('design.uiControls'), tx('design.whatDoYouSeeOn')],
+      [1, tx('design.scopeTech'), tx('design.platformsLimitsAndWhatIs')],
     ],
   },
   pitch: {
-    name: 'Kurzer Pitch',
-    desc: 'Drei Abschnitte, um eine Idee festzuhalten.',
+    name: tx('design.shortPitch'),
+    desc: tx('design.threeSectionsToCaptureAn'),
     secs: [
-      [1, 'Vision', 'Worum geht es, in zwei Sätzen?'],
-      [1, 'Core Loop', 'Was tut man immer wieder?'],
-      [1, 'Was wir noch nicht wissen', 'Offene Fragen sammeln: Zeile mit „- ?“ beginnen.'],
+      [1, tx('design.vision'), tx('design.whatIsItAboutIn2')],
+      [1, tx('design.coreLoop'), tx('design.whatDoYouDoOver')],
+      [1, tx('design.whatWeDonTKnow'), tx('design.collectOpenQuestionsStartA')],
     ],
   },
-  empty: { name: 'Leer', desc: 'Ein Abschnitt, den Rest baust du selbst.', secs: [[1, 'Neuer Abschnitt', 'Hier schreiben …']] },
+  empty: { name: tx('design.empty'), desc: tx('design.oneSectionYouBuildThe'), secs: [[1, tx('design.newSection'), tx('design.writeHere')]] },
 } as const satisfies Record<string, { name: string; desc: string; secs: readonly (readonly [number, string, string])[] }>;
 export type TemplateKey = keyof typeof TEMPLATES;
 
@@ -318,7 +319,7 @@ export function guideQuestion(title: string): string {
   for (const tpl of Object.values(TEMPLATES)) {
     for (const [, name, q] of tpl.secs) if (name.toLowerCase() === t) return q;
   }
-  return 'Hier schreiben …';
+  return tx('design.writeHere');
 }
 
 /* ---------------------------------------------------------- Säulen-Farben */

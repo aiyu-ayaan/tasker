@@ -17,6 +17,7 @@ import { useBackClose } from '../back.js';
 import { currentProjectId, homeView, useStore, VIEW_LABEL } from '../store.js';
 import { ARCHIVE_ICON, DOC_ICON, SEARCH_ICON, StatusIcon } from './icons.js';
 import { tagStyle } from './rows.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Suche (Wunsch des Nutzers, über den Prototyp hinaus): eine Palette über
@@ -76,8 +77,8 @@ export function SearchButton() {
     <button
       className="head-icon"
       onClick={() => setDialog('search')}
-      title="Suchen ( / )"
-      aria-label="Suchen"
+      title={tx('search.search')}
+      aria-label={tx('search.search2')}
     >
       {SEARCH_ICON}
     </button>
@@ -149,10 +150,10 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
   const rows: Row[] = [
     ...hits.slice(0, MAX_HITS).map((hit): Row => ({
       type: 'hit',
-      group: empty ? 'Zuletzt geöffnet' : several ? (ws.project(hit.projectId)?.name ?? '') : '',
+      group: empty ? tx('search.recentlyOpened') : several ? (ws.project(hit.projectId)?.name ?? '') : '',
       hit,
     })),
-    ...(archived?.entries ?? []).slice(0, MAX_ARCHIVE).map((entry): Row => ({ type: 'archive', group: 'Im Archiv', entry })),
+    ...(archived?.entries ?? []).slice(0, MAX_ARCHIVE).map((entry): Row => ({ type: 'archive', group: tx('search.inTheArchive'), entry })),
   ];
   const at = Math.min(sel, rows.length - 1);
 
@@ -210,15 +211,15 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
 
   return (
     <div className="search" onClick={onClose}>
-      <div className="search-card" role="dialog" aria-label="Suchen" onClick={(e) => e.stopPropagation()}>
+      <div className="search-card" role="dialog" aria-label={tx('search.search2')} onClick={(e) => e.stopPropagation()}>
         <div className="search-field">
           {SEARCH_ICON}
           <input
             ref={input}
             autoFocus
             value={text}
-            placeholder="Titel, Beschreibung, $Nummer oder #Label"
-            aria-label="Suchen"
+            placeholder={tx('search.titleDescriptionNumberOrLabel')}
+            aria-label={tx('search.search2')}
             autoComplete="off"
             spellCheck={false}
             role="combobox"
@@ -228,17 +229,17 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKeyDown}
           />
-          <kbd>Esc</kbd>
+          <kbd>{tx('search.esc')}</kbd>
         </div>
 
         <div className="search-scope">
           {several && project && chip(!all, project.name, () => setAll(false))}
-          {several && project && chip(all, 'Alle Projekte', () => setAll(true))}
+          {several && project && chip(all, tx('search.allProjects'), () => setAll(true))}
           <span className="spacer" />
-          {chip(withArchive, 'Archiv', () => setWithArchive(!withArchive))}
+          {chip(withArchive, tx('search.archive'), () => setWithArchive(!withArchive))}
         </div>
 
-        <div className="search-list" id="search-list" role="listbox" aria-label="Treffer" ref={list}>
+        <div className="search-list" id="search-list" role="listbox" aria-label={tx('search.results')} ref={list}>
           {rows.map((row, i) => {
             const head = row.group !== group ? row.group : '';
             group = row.group;
@@ -263,24 +264,24 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
               </div>
             );
           })}
-          {more > 0 && <div className="search-note">{more} weitere Treffer – such genauer.</div>}
+          {more > 0 && <div className="search-note">{more}{' '}{tx('search.moreResultsNarrowYourSearch')}</div>}
           {moreArchived > 0 && (
-            <div className="search-note">{moreArchived} weitere im Archiv – der Reiter „Archiv“ zeigt alle.</div>
+            <div className="search-note">{moreArchived}{' '}{tx('search.moreInTheArchiveThe')}</div>
           )}
           {!rows.length && (
             <div className="search-none">
               {empty ? (
-                'Tippen, um in allen Reitern zu suchen.'
+                tx('search.typeToSearchInAll')
               ) : (
                 <>
-                  Nichts gefunden.
+                  {tx('search.nothingFound')}
                   {several && project && !all && (
                     <>
                       {' '}
-                      <kbd>Tab</kbd> sucht in allen Projekten.
+                      <kbd>{tx('search.tab')}</kbd>{' '}{tx('search.searchesInAllProjects')}
                     </>
                   )}
-                  {!withArchive && ' Das Archiv ist nicht dabei.'}
+                  {!withArchive && tx('search.theArchiveIsNotIncluded')}
                 </>
               )}
             </div>
@@ -289,14 +290,14 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
 
         <div className="search-foot">
           <span>
-            <kbd>↑</kbd> <kbd>↓</kbd> wählen
+            <kbd>↑</kbd> <kbd>↓</kbd>{' '}{tx('search.select')}
           </span>
           <span>
-            <kbd>Enter</kbd> hinspringen
+            <kbd>{tx('search.enter')}</kbd>{' '}{tx('search.jumpThere')}
           </span>
           {several && project && (
             <span>
-              <kbd>Tab</kbd> Bereich wechseln
+              <kbd>{tx('search.tab')}</kbd>{' '}{tx('search.switchScope')}
             </span>
           )}
         </div>
@@ -316,12 +317,12 @@ function Marked({ text, words }: { text: string; words: string[] }) {
 
 /** Wo ein Treffer liegt: Reiter, Behälter, Eltern. */
 function placeOf(ws: Workspace, hit: SearchHit, hint: Parameters<typeof homeView>[2]): string {
-  if (hit.kind === 'milestone') return `Milestone · ${VIEW_LABEL[homeView(ws, hit.id, hint)]}`;
+  if (hit.kind === 'milestone') return tx('search.milestone', VIEW_LABEL[homeView(ws, hit.id, hint)]);
   const t = hit.item as Task;
   return [
     VIEW_LABEL[homeView(ws, t.id, hint)],
     ...(hit.doc ? [] : [placeLabel(ws, t)]),
-    ...ws.ancestors(t).map((a) => a.title || 'Ohne Titel'),
+    ...ws.ancestors(t).map((a) => a.title || tx('search.untitled')),
   ].join(' › ');
 }
 
@@ -340,7 +341,7 @@ function HitRow({ ws, hit, words }: { ws: Workspace; hit: SearchHit; words: stri
         </span>
       )}
       <span className="search-title">
-        <span className="lab">{hit.title ? <Marked text={hit.title} words={words} /> : <em>Ohne Titel</em>}</span>
+        <span className="lab">{hit.title ? <Marked text={hit.title} words={words} /> : <em>{tx('search.untitled')}</em>}</span>
         {tags.slice(0, 3).map((tag) => (
           <span key={tag} className="tag" style={tagStyle(tag)}>
             #{tag}
@@ -367,22 +368,22 @@ function ArchiveRow({
   withProject: boolean;
 }) {
   const from = entry.parentTitle
-    ? `aus „${entry.parentTitle}“`
+    ? tx('search.from', entry.parentTitle)
     : entry.milestoneTitle
-      ? `aus ◆ ${entry.milestoneTitle}`
+      ? tx('common.fromMilestone', entry.milestoneTitle)
       : entry.kind === 'milestone'
-        ? 'Milestone'
+        ? tx('search.milestone2')
         : '';
-  const day = new Date(entry.archivedAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+  const day = new Date(entry.archivedAt).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <>
       {entry.kind === 'milestone' ? <span className="ico ms">◆</span> : <span className="doc-ico">{ARCHIVE_ICON}</span>}
       <span className="search-title">
-        <span className="lab">{entry.title ? <Marked text={entry.title} words={words} /> : <em>Ohne Titel</em>}</span>
+        <span className="lab">{entry.title ? <Marked text={entry.title} words={words} /> : <em>{tx('search.untitled')}</em>}</span>
       </span>
       <span className="no" />
       <span className="search-sub">
-        {[withProject ? ws.project(entry.projectId)?.name : '', `archiviert am ${day}`, from].filter(Boolean).join(' · ')}
+        {[withProject ? ws.project(entry.projectId)?.name : '', tx('search.archivedOn', day), from].filter(Boolean).join(' · ')}
       </span>
     </>
   );

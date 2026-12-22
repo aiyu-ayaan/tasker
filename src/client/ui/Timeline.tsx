@@ -13,6 +13,7 @@ import {
 import type { Workspace } from '@shared/workspace.js';
 import { scopeProjectIds, useStore } from '../store.js';
 import { MS_STATUS, STATUS_LABEL } from './icons.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /** Ein Stück Balken – Anfang und Ende in Wochen ab heute. */
 type Segment = { cls: string; from: number; to: number; title: string };
@@ -43,7 +44,7 @@ export function Timeline({ ws }: { ws: Workspace }) {
   const ids = new Set(scopeProjectIds(state));
   const list = all.filter((x) => ids.has(x.milestone.projectId));
 
-  if (!list.length) return <div className="empty-state">Kein Milestone mit Aufgaben oder Zeitraum.</div>;
+  if (!list.length) return <div className="empty-state">{tx('timeline.noMilestoneWithTasksOr')}</div>;
   const groups = releaseGroups(ws, list);
   const grouped = groups.some((g) => g.release);
   const archivedOf = (g: ReleaseGroup): ArchivedMember[] =>
@@ -70,30 +71,23 @@ export function Timeline({ ws }: { ws: Workspace }) {
   return (
     <div className="tl">
       <p className="tl-note">
-        Jeder Milestone mit Aufgaben oder festem Zeitraum steht hier, <b>je Projekt nacheinander</b>{' '}
-        – erst die im Plan in dessen Reihenfolge, dann die übrigen, außer eine Abhängigkeit erzwingt etwas anderes. Projekte laufen
-        unabhängig voneinander. Hat ein Milestone ein <b>Startdatum</b>, beginnt
-        er dort – so steuerst du den Zeitplan; der blassere Teil des Balkens ist die bereits
-        vergangene Zeit, die Restarbeit wird ab heute gerechnet. Die Dauer ergibt sich aus den
-        offenen Aufgaben und deinem Tempo. Sind mehrere Milestones eines Projekts <b>In Progress</b>,
-        teilen sie sich das Tempo zu gleichen Teilen; wird einer fertig, geht sein Anteil an die
-        übrigen.
+        {tx('timeline.everyMilestoneWithTasksOr')}{' '}<b>{tx('timeline.oneAfterAnotherPerProject')}</b>{' '}
+        {tx('timeline.firstThoseInThePlan')}{' '}<b>{tx('timeline.startDate')}</b>{tx('timeline.itBeginsThereThatIs')}{' '}<b>{tx('timeline.inProgress')}</b>{tx('timeline.theyShareTheVelocityEqually')}
         {grouped && (
           <>
             {' '}
-            Milestones eines <b>Releases</b> stehen zusammen; die Marke ✦ am Ende des Bandes zeigt,
-            wann sein letzter Milestone fertig ist.
+            {tx('timeline.milestonesOfA')}{' '}<b>{tx('timeline.release')}</b>{' '}{tx('timeline.standTogetherTheMarkerAt')}
           </>
         )}
       </p>
 
       <div className="tl-axis">
-        <span>Milestone</span>
-        <span>Zeitraum</span>
+        <span>{tx('timeline.milestone')}</span>
+        <span>{tx('timeline.period')}</span>
         <div className="tl-weeks">
           {ticks.map((w) => (
             <span key={w} style={{ left: `${pos(w)}%` }}>
-              KW{isoWeek(dateFromWeeks(w))}
+              {tx('timeline.wk')}{isoWeek(dateFromWeeks(w))}
             </span>
           ))}
         </div>
@@ -167,7 +161,7 @@ function GroupHead({
   if (!g.release) {
     return (
       <div className="tl-row tl-grouphead loose">
-        <div className="tl-name">{prefix}Ohne Release</div>
+        <div className="tl-name">{prefix}{tx('timeline.noRelease')}</div>
       </div>
     );
   }
@@ -178,22 +172,22 @@ function GroupHead({
         <span className="ico rel" aria-hidden="true">
           ✦
         </span>
-        <button className="linkish" onClick={onOpen} title="Im Plan öffnen">
+        <button className="linkish" onClick={onOpen} title={tx('timeline.openInThePlan')}>
           {prefix}
           {releaseLabel(g.release)}
         </button>
       </div>
-      <div className="tl-dates">{g.done ? '✓ fertig' : `fertig ${day(dateFromWeeks(g.end))}`}</div>
+      <div className="tl-dates">{g.done ? tx('timeline.finished') : tx('timeline.finishedOn', day(dateFromWeeks(g.end)))}</div>
       <div className="tl-track" style={{ '--wk': `${100 / span}%` } as CSSProperties}>
-        {showToday && <span className="tl-today" style={{ left: `${pos(0)}%` }} title="Heute" />}
+        {showToday && <span className="tl-today" style={{ left: `${pos(0)}%` }} title={tx('timeline.today')} />}
         {!g.done && g.end > from && (
           <>
             <i
               className="tl-band"
               style={{ left: `${pos(from)}%`, width: `${pos(g.end) - pos(from)}%` }}
-              title={`${g.rows.length} ${g.rows.length === 1 ? 'Milestone' : 'Milestones'} bis ${day(dateFromWeeks(g.end))}`}
+              title={tx('timeline.countUntil', g.rows.length, g.rows.length === 1 ? tx('timeline.milestone') : tx('timeline.milestones'), day(dateFromWeeks(g.end)))}
             />
-            <span className="tl-mark" style={{ left: `${pos(g.end)}%` }} title={`Release fertig ${day(dateFromWeeks(g.end))}`}>
+            <span className="tl-mark" style={{ left: `${pos(g.end)}%` }} title={tx('timeline.releaseDone', day(dateFromWeeks(g.end)))}>
               ✦
             </span>
           </>
@@ -237,7 +231,7 @@ function Row({
         cls: 'donebar',
         from: x.start,
         to: x.end,
-        title: `Done${x.fixedEnd && m.endDate ? ` am ${day(new Date(m.endDate))}` : ''}`,
+        title: tx('timeline.done', x.fixedEnd && m.endDate ? tx('timeline.suffixOn', day(new Date(m.endDate))) : ''),
       });
       note = (
         <span className="tl-done" style={{ paddingLeft: `${pos(x.end)}%` }}>
@@ -245,10 +239,10 @@ function Row({
         </span>
       );
     } else {
-      note = <span className="tl-done">✓ Done</span>;
+      note = <span className="tl-done">{tx('timeline.done2')}</span>;
     }
   } else if (!x.open && !x.fixedEnd && !x.fixed) {
-    note = <span className="tl-done">keine offenen Aufgaben</span>;
+    note = <span className="tl-done">{tx('timeline.noOpenTasks')}</span>;
   } else {
     // Ein Startdatum in der Vergangenheit bekommt einen blassen Vorlauf.
     if (x.fixed && x.start < 0 && m.startDate) {
@@ -256,7 +250,7 @@ function Row({
         cls: 'past',
         from: x.start,
         to: Math.min(0, x.end),
-        title: `Läuft seit ${day(new Date(m.startDate))}`,
+        title: tx('timeline.runningSince', day(new Date(m.startDate))),
       });
     }
     segments.push({
@@ -265,15 +259,15 @@ function Row({
       to: x.end,
       title:
         x.sharing > 1
-          ? `${x.open} offene Aufgaben · teilt sich das Tempo mit ${x.sharing - 1} ${x.sharing === 2 ? 'weiterem aktiven Milestone' : 'weiteren aktiven Milestones'}`
-          : `${x.open} offene Aufgaben ≈ ${(x.open / velocity).toFixed(1)} Wochen`,
+          ? tx('timeline.openTasksSharesVelocityWith', x.open, x.sharing - 1, x.sharing === 2 ? tx('timeline.otherActiveMilestone') : tx('timeline.otherActiveMilestones'))
+          : tx('timeline.openTasksWeeks', x.open, (x.open / velocity).toFixed(1)),
     });
     if (x.late) {
       segments.push({
         cls: 'over',
         from: Math.max(x.end, workFrom),
         to: x.forecastEnd,
-        title: `Prognose ${day(dateFromWeeks(x.forecastEnd))} – nach dem Enddatum`,
+        title: tx('timeline.forecastPastTheEndDate', day(dateFromWeeks(x.forecastEnd))),
       });
     }
   }
@@ -294,7 +288,7 @@ function Row({
         <div className="tl-name">
           <span className="dot" style={{ background: color }} aria-hidden="true" />
           <button className="linkish" onClick={onSelect}>
-            {m.title || 'Ohne Titel'}
+            {m.title || tx('timeline.untitled')}
           </button>
         </div>
         <div className="tl-sub">
@@ -302,24 +296,24 @@ function Row({
           {MS_STATUS[ownStatus(m) as 'open' | 'progress' | 'done'] ?? STATUS_LABEL[ownStatus(m)]}
           {x.fixed &&
             m.startDate &&
-            ` ${x.start <= 0 ? 'seit' : 'ab'} ${day(new Date(m.startDate))}`}
-          {` · ${x.done}/${x.total} erledigt`}
+            ` ${tx(x.start <= 0 ? 'timeline.since' : 'timeline.from', day(new Date(m.startDate)))}`}
+          {` · ${tx('common.countDone', `${x.done}/${x.total}`)}`}
           {x.early ? (
             <>
               {' '}
-              · <span className="warn-text">startet vor Ende von {waits.join(', ')}</span>
+              · <span className="warn-text">{tx('timeline.startsBeforeTheEndOf')}{' '}{waits.join(', ')}</span>
             </>
           ) : waits.length ? (
             <>
               {' '}
-              · <span className="wait">wartet auf {waits.join(', ')}</span>
+              · <span className="wait">{tx('timeline.waitsFor')}{' '}{waits.join(', ')}</span>
             </>
           ) : null}
           {x.late && (
             <>
               {' · '}
               <span className="warn-text">
-                Prognose {day(dateFromWeeks(x.forecastEnd))} – nach dem Enddatum
+                {tx('timeline.forecast')}{' '}{day(dateFromWeeks(x.forecastEnd))}{' '}{tx('timeline.pastTheEndDate')}
               </span>
             </>
           )}
@@ -329,7 +323,7 @@ function Row({
       <div className="tl-dates">{dates}</div>
 
       <div className="tl-track" style={{ '--wk': `${100 / span}%` } as CSSProperties}>
-        {showToday && <span className="tl-today" style={{ left: `${pos(0)}%` }} title="Heute" />}
+        {showToday && <span className="tl-today" style={{ left: `${pos(0)}%` }} title={tx('timeline.today')} />}
         {segments
           .filter((s) => s.to > s.from)
           .map((s, i) => (
@@ -382,31 +376,31 @@ function ArchivedRow({
       <div>
         <div className="tl-name">
           <span className="dot" style={{ background: color }} aria-hidden="true" />
-          <span title="Liegt im Archiv">{a.title || 'Ohne Titel'}</span>
+          <span title={tx('timeline.isInTheArchive')}>{a.title || tx('timeline.untitled')}</span>
         </div>
         <div className="tl-sub">
-          archiviert · {a.done}/{a.total} erledigt
-          {a.inherited && ' · über Abhängigkeit'}
+          {tx('timeline.archived')}{' '}{a.done}/{a.total}{' '}{tx('timeline.done3')}
+          {a.inherited && tx('timeline.viaDependency')}
         </div>
       </div>
 
       <div className="tl-dates">{dates}</div>
 
       <div className="tl-track" style={{ '--wk': `${100 / span}%` } as CSSProperties}>
-        {showToday && <span className="tl-today" style={{ left: `${pos(0)}%` }} title="Heute" />}
+        {showToday && <span className="tl-today" style={{ left: `${pos(0)}%` }} title={tx('timeline.today')} />}
         {bar ? (
           <>
             <i
               className="tl-bar donebar"
               style={{ left: `${pos(start)}%`, width: `${pos(end) - pos(start)}%`, background: color }}
-              title="Archiviert"
+              title={tx('timeline.archived2')}
             />
             <span className="tl-done" style={{ paddingLeft: `${pos(end)}%` }}>
               ✓
             </span>
           </>
         ) : (
-          <span className="tl-done">✓ archiviert</span>
+          <span className="tl-done">{tx('timeline.archived3')}</span>
         )}
       </div>
     </div>
@@ -414,4 +408,4 @@ function ArchivedRow({
 }
 
 const day = (d: Date): string =>
-  d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  d.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' });

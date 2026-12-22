@@ -3,6 +3,7 @@ import { REF_PATTERN } from '@shared/refs.js';
 import type { Book } from './data.js';
 import type { RefResolver } from '../ui/refs.js';
 import { refLabel } from '../ui/refs.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /**
  * Das Designbuch als eine Markdown-Datei (X2, D9): Säulen, Abschnitte mit
@@ -11,11 +12,11 @@ import { refLabel } from '../ui/refs.js';
  * draußen niemandem etwas.
  */
 export function exportMarkdown(book: Book, title: string, resolve: RefResolver, onlyFest: boolean): string {
-  const out: string[] = [`# ${title}`, '', `*Designbuch · Stand ${new Date().toLocaleDateString('de-DE')}*`, ''];
+  const out: string[] = [`# ${title}`, '', tx('exportBook.designBookAsOf', new Date().toLocaleDateString(LOCALE)), ''];
 
   if (book.pillars.length) {
-    out.push('## Säulen', '');
-    book.pillars.forEach((p, i) => out.push(`- **${pillarLetter(i)} · ${p.name || 'ohne Namen'}** – ${p.desc}`.trimEnd()));
+    out.push(tx('exportBook.pillars'), '');
+    book.pillars.forEach((p, i) => out.push(`- **${pillarLetter(i)} · ${p.name || tx('exportBook.unnamed')}** – ${p.desc}`.trimEnd()));
     out.push('');
   }
 
@@ -26,7 +27,7 @@ export function exportMarkdown(book: Book, title: string, resolve: RefResolver, 
     });
   const catalog = (name: string): string => {
     const c = book.catalogs.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
-    if (!c || !c.columns.length) return `*Katalog „${name}“*`;
+    if (!c || !c.columns.length) return tx('exportBook.catalog', name);
     const cell = (v: unknown, type: string): string => {
       if (v === null || v === undefined || v === '') return '';
       if (type === 'task') {
@@ -37,7 +38,7 @@ export function exportMarkdown(book: Book, title: string, resolve: RefResolver, 
       return String(v).replace(/\|/g, '\\|').replace(/\n/g, ' ');
     };
     return [
-      `**Katalog: ${c.name}**`,
+      tx('exportBook.catalog2', c.name),
       '',
       `| ${c.columns.map((x) => x.name || ' ').join(' | ')} |`,
       `| ${c.columns.map((x) => (x.type === 'number' ? '---:' : '---')).join(' | ')} |`,
@@ -52,20 +53,20 @@ export function exportMarkdown(book: Book, title: string, resolve: RefResolver, 
       .map((p, i) => (s.task.pillars.includes(p.id) ? pillarLetter(i) : null))
       .filter(Boolean)
       .join(', ');
-    out.push(`*${MATURITY_LABEL[s.maturity]}${pillars ? ` · Säulen ${pillars}` : ''}*`, '');
+    out.push(`*${MATURITY_LABEL[s.maturity]}${pillars ? tx('exportBook.pillars2', pillars) : ''}*`, '');
     const body = (s.task.desc || '')
       .replace(/^!\[\[katalog:([^\]\n]+)\]\][ \t]*$/gm, (_m, name: string) => catalog(name))
       .replace(/==([^=\n]+)==\(\$(\d+)\)/g, '$1')
-      .replace(/^>\s?\[!Entscheidung(?:\s+([^\]]*))?\]\s*(.*)$/gm, (_m, date: string | undefined, t: string) =>
-        `> **Entscheidung${date ? ` ${date}` : ''}:** ${t}`,
+      .replace(/^>\s?\[!(?:Decision|Entscheidung)(?:\s+([^\]]*))?\]\s*(.*)$/gm, (_m, date: string | undefined, t: string) =>
+        tx('exportBook.decisionLine', date ? ` ${date}` : '', t),
       );
     if (body.trim()) out.push(refs(body).trim(), '');
   }
 
-  const terms = [...book.terms].filter((t) => t.term.trim()).sort((a, b) => a.term.localeCompare(b.term, 'de', { sensitivity: 'base' }));
+  const terms = [...book.terms].filter((t) => t.term.trim()).sort((a, b) => a.term.localeCompare(b.term, LOCALE, { sensitivity: 'base' }));
   if (terms.length) {
-    out.push('## Glossar', '');
-    for (const t of terms) out.push(`**${t.term}** – ${t.desc || '*noch ohne Erklärung*'}`, '');
+    out.push(tx('exportBook.glossary'), '');
+    for (const t of terms) out.push(`**${t.term}** – ${t.desc || tx('exportBook.noExplanationYet')}`, '');
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }

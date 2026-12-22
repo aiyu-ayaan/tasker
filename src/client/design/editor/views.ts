@@ -1,6 +1,7 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView, NodeView, ViewMutationRecord } from 'prosemirror-view';
 import { shortDay } from '@shared/designStats.js';
+import { tx } from '../../../shared/i18n/index.js';
 
 /**
  * Wie die besonderen Blöcke im Editor aussehen. Was keine Schreibstelle ist
@@ -45,8 +46,8 @@ export class QuestionView implements NodeView {
     this.btn.addEventListener('click', () => this.toggle());
     this.answer = fixed(el('div', 'qa'));
     this.input = el('input');
-    this.input.placeholder = 'Antwort (optional)';
-    this.input.setAttribute('aria-label', 'Antwort');
+    this.input.placeholder = tx('views.answerOptional');
+    this.input.setAttribute('aria-label', tx('views.answer'));
     this.input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === 'Escape') {
         e.preventDefault();
@@ -66,7 +67,7 @@ export class QuestionView implements NodeView {
     const answered = this.node.attrs['answer'] !== null;
     this.dom.classList.toggle('answered', answered);
     this.icon.textContent = answered ? '✓' : '?';
-    this.btn.textContent = answered ? 'wieder öffnen' : 'beantworten';
+    this.btn.textContent = answered ? tx('views.reopen') : 'beantworten';
     this.answer.hidden = !answered;
     if (document.activeElement !== this.input) this.input.value = (this.node.attrs['answer'] as string | null) ?? '';
   }
@@ -124,7 +125,7 @@ export class DecisionView implements NodeView {
 
   private render(): void {
     const date = (this.node.attrs['date'] as string) || '';
-    this.head.textContent = date ? `Entscheidung · ${shortDay(date)}` : 'Entscheidung';
+    this.head.textContent = date ? tx('views.decision', shortDay(date)) : tx('views.decision2');
     this.head.title = date;
   }
 

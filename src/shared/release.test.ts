@@ -120,7 +120,7 @@ describe('Release', () => {
   it('nennt Version und Titel, soweit vorhanden', () => {
     assert.equal(releaseLabel({ name: '0.4.0', title: 'Zirkus' }), '0.4.0 · Zirkus');
     assert.equal(releaseLabel({ name: '', title: 'Zirkus' }), 'Zirkus');
-    assert.equal(releaseLabel({ name: '', title: '' }), 'Ohne Version');
+    assert.equal(releaseLabel({ name: '', title: '' }), 'No version');
   });
 });
 

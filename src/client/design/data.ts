@@ -11,6 +11,7 @@ import type { Catalog, Pillar, Release, Task, Term } from '@shared/model.js';
 import type { Workspace } from '@shared/workspace.js';
 import { api } from '../api.js';
 import { useStore } from '../store.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /** Alles, was das Designbuch eines Projekts zeigt – einmal je Stand ausgerechnet. */
 export type Book = {
@@ -108,10 +109,10 @@ export async function saveOutline(book: Book, id: string, moved: Moved | null): 
   try {
     const { undo } = await api.outline(book.projectId, moved.rows);
     await useStore.getState().load();
-    const msg = movedMessage(before.num, after.num, before.task.title, moved.flattened) ?? 'Gliederung umgebaut';
+    const msg = movedMessage(before.num, after.num, before.task.title, moved.flattened) ?? tx('data.outlineRebuilt');
     useStore.getState().sayUndo(msg, undo);
   } catch (e) {
-    fail(e, 'Umbauen fehlgeschlagen');
+    fail(e, tx('data.restructuringFailed'));
   }
 }
 
@@ -125,7 +126,7 @@ export async function createDesign<T extends { id: string }>(
     await useStore.getState().load();
     return created;
   } catch (e) {
-    fail(e, 'Anlegen fehlgeschlagen');
+    fail(e, tx('data.couldNotCreate'));
     return null;
   }
 }

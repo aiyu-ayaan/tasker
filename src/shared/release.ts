@@ -2,6 +2,7 @@ import { isArchived, type Release, type Task } from './model.js';
 import { allDone, doneCount, milestoneDone, milestoneStats, sumBy, total } from './progress.js';
 import type { ScheduledMilestone } from './schedule.js';
 import type { Workspace } from './workspace.js';
+import { tx } from './i18n/index.js';
 
 /**
  * Wo ein Release steht. Gespeichert wird das nicht: es ergibt sich aus seinen
@@ -10,10 +11,10 @@ import type { Workspace } from './workspace.js';
 export type ReleaseStatus = 'planned' | 'progress' | 'ready' | 'released';
 
 export const RELEASE_STATUS_LABEL: Record<ReleaseStatus, string> = {
-  planned: 'Geplant',
-  progress: 'In Arbeit',
-  ready: 'Bereit',
-  released: 'Veröffentlicht',
+  planned: tx('release.planned'),
+  progress: tx('release.inProgress'),
+  ready: tx('release.ready'),
+  released: tx('release.published'),
 };
 
 /**
@@ -112,7 +113,7 @@ export function releaseGroups(ws: Workspace, list: ScheduledMilestone[]): Releas
 
 /** „0.4.0 · Zirkus-Update“ – was davon da ist. */
 export const releaseLabel = (r: Pick<Release, 'name' | 'title'>): string =>
-  [r.name, r.title].filter(Boolean).join(' · ') || 'Ohne Version';
+  [r.name, r.title].filter(Boolean).join(' · ') || tx('release.noVersion');
 
 /**
  * Wohin ein im Plan angelegter Milestone kommt – im Plan steht nur, was zu

@@ -36,13 +36,13 @@ describe('Tabelle ins Textfeld einfügen', () => {
   it('in einer leeren Zeile steht sie an ihrer Stelle', () => {
     const r = apply('', 0);
     assert.equal(r.text, TABLE_TEMPLATE);
-    assert.equal(r.sel, 'Spalte 1');
+    assert.equal(r.sel, 'Column 1');
   });
 
   it('nach Text kommt sie mit Leerzeile darunter', () => {
     const r = apply('Werte:', 6);
     assert.equal(r.text, `Werte:\n\n${TABLE_TEMPLATE}`);
-    assert.equal(r.sel, 'Spalte 1');
+    assert.equal(r.sel, 'Column 1');
   });
 
   it('ein getipptes /tabelle fällt weg', () => {

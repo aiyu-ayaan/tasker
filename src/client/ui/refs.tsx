@@ -4,6 +4,7 @@ import { REF_PATTERN, type RefStub } from '@shared/refs.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { replaceText, useCaretMenu } from './caretMenu.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Verweise im Text ($142): in der Anzeige ein Link mit dem aktuellen Titel,
@@ -72,7 +73,7 @@ export function useRefResolver(): RefResolver | undefined {
 const icon = (t: RefTarget): string => (t.kind === 'milestone' ? '◆ ' : t.section ? `§${t.section} ` : t.doc ? '📄 ' : '');
 
 /** So steht ein Verweis im Text: „§3.2 Rüstung & Gear“, „◆ Release-Milestone“ oder nur der Titel. */
-export const refLabel = (t: RefTarget): string => `${icon(t)}${t.title || 'Ohne Titel'}`;
+export const refLabel = (t: RefTarget): string => `${icon(t)}${t.title || tx('refs.untitled')}`;
 
 /** `$142` in einer Textzeile als lesbarer Name – für Listen, in denen ein Link stören würde. */
 export function refsAsText(text: string, resolve: RefResolver | undefined): string {
@@ -110,13 +111,13 @@ export function linkRefs(root: Node, resolve: RefResolver): void {
         a.className = `ref-link${target.done ? ' done' : ''}${target.archived || target.dropped ? ' archived' : ''}${target.section ? ' sec-ref' : ''}`;
         a.href = `#${ref}`;
         a.dataset['refId'] = target.id;
-        a.title = `$${ref} · ${target.kind === 'milestone' ? 'Milestone' : target.doc ? 'Abschnitt im Designbuch' : 'Aufgabe'}${target.archived ? ' · archiviert' : ''}${target.dropped ? ' · verworfen' : ''}${target.done ? ' · erledigt' : ''}`;
+        a.title = `$${ref} · ${target.kind === 'milestone' ? tx('refs.milestone') : target.doc ? tx('refs.sectionInTheDesignBook') : tx('refs.task')}${target.archived ? tx('common.suffixArchived') : ''}${target.dropped ? tx('common.suffixDiscarded') : ''}${target.done ? tx('common.suffixDone') : ''}`;
         a.textContent = refLabel(target);
         frag.append(a);
       } else {
         const span = document.createElement('span');
         span.className = 'ref-link missing';
-        span.title = `$${ref} gibt es nicht (mehr) – gelöscht oder nie angelegt`;
+        span.title = tx('refs.doesNotExistAnymoreDeleted', ref);
         span.textContent = `$${ref}`;
         frag.append(span);
       }
@@ -194,7 +195,7 @@ export function useRefPicker(
       <>
         <span className="lab">
           {icon(t)}
-          {t.title || 'Ohne Titel'}
+          {t.title || tx('refs.untitled')}
         </span>
         <span className="no">${t.ref}</span>
       </>

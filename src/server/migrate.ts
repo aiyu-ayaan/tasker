@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { db } from './db.js';
+import { tx } from '../shared/i18n/index.js';
 
 const FOLDER = 'db/migrations';
 
@@ -10,11 +11,11 @@ const FOLDER = 'db/migrations';
  */
 export function runMigrations(): void {
   if (!existsSync(FOLDER)) {
-    console.log('Keine Migrationen vorhanden – übersprungen.');
+    console.log(tx('migrate.noMigrations'));
     return;
   }
   migrate(db, { migrationsFolder: FOLDER });
-  console.log('Migrationen angewendet.');
+  console.log(tx('migrate.migrationsApplied'));
 }
 
 // Auch direkt aufrufbar: npm run db:migrate

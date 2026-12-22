@@ -176,7 +176,7 @@ describe('Editor-Addons', () => {
       requestId: string;
     };
     await wait(300);
-    assert.deepEqual(events('godot').at(-1), { type: 'godot', requestId, taskId: t.id, state: 'failed', message: 'Godot hat nicht reagiert.' });
+    assert.deepEqual(events('godot').at(-1), { type: 'godot', requestId, taskId: t.id, state: 'failed', message: 'Godot did not respond.' });
     await godot.close();
   });
 

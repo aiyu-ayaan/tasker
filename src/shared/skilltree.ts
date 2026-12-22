@@ -7,6 +7,7 @@ import { activeMilestones, doneRefusal } from './play.js';
 import { milestoneDone } from './progress.js';
 import { activeRelease } from './release.js';
 import type { Workspace } from './workspace.js';
+import { tx } from './i18n/index.js';
 
 /**
  * Der Skill Tree (Wunsch des Nutzers): die Arbeit der aktiven Milestones als Baum, der
@@ -233,16 +234,16 @@ export function skillStep(ws: Workspace, t: Task, dir: 1 | -1): SkillStep {
 /** Warum eine Eltern-Aufgabe noch wartet. */
 export function waitingWhy(ws: Workspace, t: Task): string {
   const n = openKids(ws, t);
-  return `Erst die Unteraufgaben – noch ${n} offen`;
+  return tx('skilltree.subtasksFirstStillOpen', n);
 }
 
 /** Warum eine Aufgabe gesperrt ist – mit dem ersten Vorgänger, der noch fehlt. */
 export function lockedWhy(ws: Workspace, t: Task): string {
   // Ein eigener Blockiert-Block sagt selbst, warum.
   const note = ownBlocked(t) ? blockNotes(t.desc).map((b) => b.text).find(Boolean) : undefined;
-  if (ownBlocked(t)) return note ? `Blockiert – ${note}` : 'Blockiert';
+  if (ownBlocked(t)) return note ? tx('skilltree.blocked', note) : tx('skilltree.blocked2');
   const first = blockers(ws, t)[0] ?? milestoneOfTask(ws, t)?.deps.map((id) => ws.milestone(id)).find(
     (m): m is Milestone => !!m && !isArchived(m) && !milestoneDone(ws, m),
   );
-  return first ? `Noch gesperrt – erst „${first.title || 'Ohne Titel'}“ erledigen` : 'Noch gesperrt';
+  return first ? tx('skilltree.stillLockedFinishFirst', first.title || tx('skilltree.untitled')) : tx('skilltree.stillLocked');
 }

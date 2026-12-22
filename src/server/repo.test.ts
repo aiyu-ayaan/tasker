@@ -492,7 +492,7 @@ describe('Löschen', () => {
     assert.deepEqual(active(), []);
     assert.equal(loadArchive(ctx, { limit: 50, offset: 0 }).total, 0);
     assert.equal(loadTrash(ctx)[0]?.taskCount, 2);
-    assert.equal(loadTrash(ctx)[0]?.where, 'aus dem Archiv');
+    assert.equal(loadTrash(ctx)[0]?.where, 'from the archive');
 
     restoreTrash(ctx, trashId, { toEnd: true });
     assert.deepEqual(active(), []);
@@ -527,7 +527,7 @@ describe('Löschen', () => {
     move(ctx, b.id, one(b.id).version, { parentId: a.id });
 
     const r = restoreTrash(ctx, trashId, { toEnd: true });
-    assert.equal(r.label, 'im Plan');
+    assert.equal(r.label, 'in the plan');
     assert.equal(one(a.id).milestoneId, m.id);
     assert.equal(one(b.id).parentId, a.id);
     const ms = loadBootstrap(ctx).milestones.sort((x, y) => x.qorder - y.qorder);
@@ -543,8 +543,8 @@ describe('Löschen', () => {
 
     const r = restoreTrash(ctx, trashId, { toEnd: true });
     assert.equal(one(kind.id).parentId, null);
-    assert.equal(r.label, 'im Backlog › Unsortiert · Spiel');
-    assert.equal(loadTrash(ctx).find((e) => e.title === 'Eltern')?.where, 'im Backlog › Unsortiert · Spiel');
+    assert.equal(r.label, 'in backlog › Unsorted · Spiel');
+    assert.equal(loadTrash(ctx).find((e) => e.title === 'Eltern')?.where, 'in backlog › Unsorted · Spiel');
   });
 
   it('ohne sein Projekt lässt sich ein Eintrag nicht wiederherstellen', () => {
@@ -554,7 +554,7 @@ describe('Löschen', () => {
     const { trashId } = remove(ctx, 'task', t.id);
     remove(ctx, 'project', p.id);
 
-    assert.throws(() => restoreTrash(ctx, trashId), /stell zuerst das Projekt wieder her/);
+    assert.throws(() => restoreTrash(ctx, trashId), /restore the project first/);
   });
 
   it('endgültig Gelöschtes kommt mit Rückgängig zurück in den Papierkorb', () => {
@@ -834,7 +834,7 @@ describe('Duplizieren', () => {
       .sort((x, y) => x.order - y.order)
       .map((t) => t.title);
 
-    assert.deepEqual(inMs, ['A', 'A (Kopie)', 'B'], 'die Kopie liegt direkt unter dem Original');
+    assert.deepEqual(inMs, ['A', 'A (copy)', 'B'], 'die Kopie liegt direkt unter dem Original');
     const made = boot.tasks.find((t) => t.id === copy.id) as Task;
     assert.deepEqual(made.tags, ['ui']);
     assert.equal(made.version, 1);
@@ -850,7 +850,7 @@ describe('Duplizieren', () => {
     const copy = duplicate(ctx, kid.id);
     const made = loadBootstrap(ctx).tasks.find((t) => t.id === copy.id) as Task;
     assert.equal(made.parentId, a.id);
-    assert.equal(made.title, 'A1 (Kopie)');
+    assert.equal(made.title, 'A1 (copy)');
   });
 });
 
@@ -924,7 +924,7 @@ describe('In Milestone umwandeln', () => {
   it('ohne Unteraufgaben geht es nicht', () => {
     const p = mkProject();
     const t = mkTask({ projectId: p.id, title: 'Allein' });
-    assert.throws(() => convertToMilestone(ctx, t.id, t.version), /Unteraufgaben/);
+    assert.throws(() => convertToMilestone(ctx, t.id, t.version), /subtasks/);
   });
 
   it('nimmt die Zeichnungen mit, die Rücknahme gibt sie dem Task zurück', () => {
@@ -1357,8 +1357,8 @@ describe('Releases', () => {
 
     const inside = patch(ctx, 'milestone', m.id, m.version, { releaseId: r.id }) as Milestone;
     assert.equal(inside.releaseId, r.id);
-    assert.throws(() => patch(ctx, 'milestone', m.id, inside.version, { releaseId: foreign.id }), /anderen Projekt/);
-    assert.throws(() => patch(ctx, 'milestone', m.id, inside.version, { releaseId: 'rGibtEsNicht' }), /gibt es nicht/);
+    assert.throws(() => patch(ctx, 'milestone', m.id, inside.version, { releaseId: foreign.id }), /another project/);
+    assert.throws(() => patch(ctx, 'milestone', m.id, inside.version, { releaseId: 'rGibtEsNicht' }), /no longer exists/);
   });
 
   it('mit dem Release kommt ein Milestone in den Plan – ans Ende', () => {
@@ -1368,7 +1368,7 @@ describe('Releases', () => {
     const n = mkMilestone({ projectId: p.id, title: 'N', releaseId: r.id });
     assert.equal(m.planned, false);
     assert.equal(n.planned, true);
-    assert.throws(() => mkMilestone({ projectId: mkProject().id, title: 'X', releaseId: r.id }), /anderen Projekt/);
+    assert.throws(() => mkMilestone({ projectId: mkProject().id, title: 'X', releaseId: r.id }), /another project/);
 
     const planned = patch(ctx, 'milestone', m.id, m.version, { releaseId: r.id }) as Milestone;
     assert.equal(planned.planned, true);
@@ -1433,7 +1433,7 @@ describe('Releases', () => {
 
     const again = remove(ctx, 'stage', s.id);
     remove(ctx, 'release', r.id);
-    assert.throws(() => restoreTrash(ctx, again.trashId), /Release dazu/);
+    assert.throws(() => restoreTrash(ctx, again.trashId), /release is in the trash/);
   });
 
   it('ein gelöschtes Projekt kommt mit Releases, Kanälen und Zuordnung zurück', () => {

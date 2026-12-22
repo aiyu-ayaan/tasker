@@ -1,5 +1,6 @@
 import type { Release, ReleaseHeading, Status, Task } from './model.js';
 import { releaseLabel } from './release.js';
+import { tx } from './i18n/index.js';
 
 /**
  * Das Changelog eines Releases (siehe PHASE-2.md, „Releases“): die Zeilen
@@ -105,7 +106,7 @@ export function changelogMarkdown(release: Pick<Release, 'name' | 'title' | 'des
   let listOpen = false;
   for (const item of items) {
     if (item.kind === 'heading') {
-      pending = item.heading.title.trim() || 'Ohne Titel';
+      pending = item.heading.title.trim() || tx('changelog.untitled');
       continue;
     }
     if (!item.done) continue;

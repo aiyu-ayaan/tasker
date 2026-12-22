@@ -7,6 +7,7 @@ import './app.css';
 import { installLigatures } from './ligatures.js';
 import { installTouchMenu } from './touchMenu.js';
 import { syncUrl } from './url.js';
+import { tx } from '../shared/i18n/index.js';
 
 installBack();
 syncUrl();
@@ -14,7 +15,7 @@ installLigatures();
 installTouchMenu();
 
 const root = document.getElementById('root');
-if (!root) throw new Error('#root fehlt');
+if (!root) throw new Error(tx('main.rootIsMissing'));
 
 createRoot(root).render(
   <StrictMode>

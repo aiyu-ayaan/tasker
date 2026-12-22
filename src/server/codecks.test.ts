@@ -114,7 +114,7 @@ describe('Codecks-Import', () => {
     assert.equal(boden.prio, 3);
 
     assert.equal(task('Spawn').status, 'open');
-    assert.match(task('Spawn').desc, /^- \? \(was ist unklar\?\)/);
+    assert.match(task('Spawn').desc, /^- \? \(what is unclear\?\)/);
     assert.deepEqual(task('Spawn').tags, ['game-design']);
 
     const bug = task('Absturz beim Laden');
@@ -141,12 +141,12 @@ describe('Codecks-Import', () => {
 
   it('bricht ab, wenn das Projekt schon existiert – ohne Reste', () => {
     create(ctx, 'project', { name: 'Spiel' });
-    assert.throws(() => importCodecks(ctx, CSV), /gibt es schon/);
+    assert.throws(() => importCodecks(ctx, CSV), /already exists/);
     assert.equal(loadBootstrap(ctx).tasks.length, 0);
   });
 
   it('lehnt eine Datei ohne die nötigen Spalten ab', () => {
-    assert.throws(() => importCodecks(ctx, '"Title";"Content"\n"a";"b"'), /es fehlt/);
+    assert.throws(() => importCodecks(ctx, '"Title";"Content"\n"a";"b"'), /missing/);
   });
 });
 

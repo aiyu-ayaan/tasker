@@ -88,6 +88,7 @@ import {
 import { getGraph, getSettings, putGraph, putSettings } from './settings.js';
 import { endSignature } from './enddates.js';
 import { stampSignature } from './sidequests.js';
+import { tx } from '../shared/i18n/index.js';
 
 /**
  * Alle Datenrouten. Die Anmeldung liegt davor, siehe index.ts.
@@ -135,7 +136,7 @@ export function dataRoutes(
 
   app.get('/archive', (c) => {
     const q = archiveQuery.safeParse(c.req.query());
-    if (!q.success) return c.json({ error: 'Ungültige Abfrage.' }, 400);
+    if (!q.success) return c.json({ error: tx('routes.invalidQuery') }, 400);
     return c.json(loadArchive(ctx, q.data));
   });
 
@@ -151,7 +152,7 @@ export function dataRoutes(
   app.get('/drawings', (c) => {
     const taskId = c.req.query('taskId');
     const milestoneId = c.req.query('milestoneId');
-    if (!taskId === !milestoneId) return c.json({ error: 'taskId oder milestoneId angeben.' }, 400);
+    if (!taskId === !milestoneId) return c.json({ error: tx('routes.specifyTaskidOrMilestoneid') }, 400);
     const owner = taskId
       ? ({ kind: 'task', id: taskId } as const)
       : ({ kind: 'milestone', id: milestoneId as string } as const);
@@ -176,13 +177,13 @@ export function dataRoutes(
     const milestoneId = c.req.query('milestoneId');
     const name = c.req.query('name');
     if (!taskId === !milestoneId || !name) {
-      return c.json({ error: 'taskId oder milestoneId und name angeben.' }, 400);
+      return c.json({ error: tx('routes.specifyTaskidOrMilestoneidAnd') }, 400);
     }
     const owner = taskId
       ? ({ kind: 'task', id: taskId } as const)
       : ({ kind: 'milestone', id: milestoneId as string } as const);
     const drawing = drawingPreview(ctx, owner, name);
-    if (!drawing) return c.json({ error: 'Nicht gefunden.' }, 404);
+    if (!drawing) return c.json({ error: tx('routes.notFound') }, 404);
 
     const dark = c.req.query('thema') === 'dunkel';
     const wanted = Number(c.req.query('kante') ?? DRAWING_EDGE);
@@ -203,8 +204,8 @@ export function dataRoutes(
         'Content-Length': String(png.length),
       });
     } catch (e) {
-      console.error(`Zeichnung ${drawing.id} ließ sich nicht zeichnen:`, e);
-      return c.json({ error: 'Die Zeichnung ließ sich nicht als Bild ausgeben.' }, 500);
+      console.error(tx('routes.drawingCouldNotBeRendered', drawing.id), e);
+      return c.json({ error: tx('routes.theDrawingCouldNotBe') }, 500);
     }
   });
 
@@ -281,9 +282,9 @@ export function dataRoutes(
     const task = ctx.sqlite.prepare('SELECT project_id FROM task WHERE id = ?').get(body.data.taskId) as
       | { project_id: string }
       | undefined;
-    if (!task) return c.json({ error: 'Nicht gefunden.' }, 404);
+    if (!task) return c.json({ error: tx('routes.notFound') }, 404);
     const requestId = addons.refine(body.data.taskId, task.project_id, body.data.mode, body.data.prompt);
-    if (!requestId) return c.json({ error: 'Für dieses Projekt ist gerade kein Godot verbunden.' }, 409);
+    if (!requestId) return c.json({ error: tx('routes.noGodotIsConnectedFor') }, 409);
     return c.json({ requestId }, 202);
   });
 
@@ -294,7 +295,7 @@ export function dataRoutes(
     const { requestId, state, message } = body.data;
     return addons.status(requestId, state, message ?? null)
       ? c.json({ ok: true })
-      : c.json({ error: 'Diesen Auftrag gibt es nicht (mehr).' }, 404);
+      : c.json({ error: tx('routes.thisJobDoesNotExist') }, 404);
   });
 
   /* --------------------------------------------------------------- Bilder */
@@ -319,7 +320,7 @@ export function dataRoutes(
   app.get('/bilder/:id', async (c) => {
     const small = c.req.query('v') === 'klein';
     const found = await imageBytes(ctx, c.req.param('id'), small ? 'klein' : 'gross');
-    if (!found) return c.json({ error: 'Nicht gefunden.' }, 404);
+    if (!found) return c.json({ error: tx('routes.notFound') }, 404);
     return c.body(found.bytes as unknown as ArrayBuffer, 200, {
       'Content-Type': found.mime,
       'Content-Length': String(found.bytes.length),
@@ -335,22 +336,22 @@ export function dataRoutes(
    */
   app.post('/bilder', async (c) => {
     const body = await c.req.parseBody().catch(() => null);
-    if (!body) return c.json({ error: 'Kein Bild empfangen.' }, 400);
+    if (!body) return c.json({ error: tx('routes.noImageReceived') }, 400);
     const bild = body['bild'];
     const vorschau = body['vorschau'];
     if (!(bild instanceof File) || !(vorschau instanceof File)) {
-      return c.json({ error: 'Kein Bild empfangen.' }, 400);
+      return c.json({ error: tx('routes.noImageReceived') }, 400);
     }
-    if (!ALLOWED.has(bild.type)) return c.json({ error: `${bild.type} wird nicht angenommen.` }, 400);
+    if (!ALLOWED.has(bild.type)) return c.json({ error: tx('routes.isNotAccepted', bild.type) }, 400);
 
     const limit = getSettings(ctx).imageMaxKb * 1024;
     // Etwas Luft: die Grenze zieht der Browser, hier hängt nur das Netz.
-    if (bild.size > limit * 1.5) return c.json({ error: 'Das Bild ist zu groß.' }, 413);
+    if (bild.size > limit * 1.5) return c.json({ error: tx('routes.theImageIsTooLarge') }, 413);
 
     const width = Number(body['breite']);
     const height = Number(body['hoehe']);
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
-      return c.json({ error: 'Maße fehlen.' }, 400);
+      return c.json({ error: tx('routes.dimensionsAreMissing') }, 400);
     }
 
     // Ein Bild gehört immer zu einem Projekt, und zwar zu einem, das es gibt.
@@ -364,18 +365,18 @@ export function dataRoutes(
         projectId,
         // Die Galerie schickt mit, in welchem Ordner sie gerade steht.
         folderId: typeof body['ordner'] === 'string' && body['ordner'] ? body['ordner'] : null,
-        name: typeof body['name'] === 'string' && body['name'] ? body['name'].slice(0, 200) : 'Bild',
+        name: typeof body['name'] === 'string' && body['name'] ? body['name'].slice(0, 200) : tx('routes.image'),
         mime: bild.type,
         width: Math.round(width),
         height: Math.round(height),
         bytes: Buffer.from(await bild.arrayBuffer()),
         thumb: Buffer.from(await vorschau.arrayBuffer()),
       });
-      publish(c, bus, { type: 'reload', reason: 'Bild hinzugefügt' });
+      publish(c, bus, { type: 'reload', reason: tx('routes.imageAdded') });
       return c.json(meta, 201);
     } catch (e) {
-      console.error('Bild konnte nicht gespeichert werden:', e);
-      return c.json({ error: 'Das Bild konnte nicht gespeichert werden.' }, 502);
+      console.error(tx('routes.imageCouldNotBeSaved'), e);
+      return c.json({ error: tx('routes.theImageCouldNotBe') }, 502);
     }
   });
 
@@ -422,7 +423,7 @@ export function dataRoutes(
       if (body.data.parentId !== undefined) {
         // `null` kommt auch zurück, wenn der Ordner in sich selbst sollte.
         meta = moveFolder(ctx, id, body.data.parentId);
-        if (!meta) throw new Conflict('Ein Ordner kann nicht in sich selbst liegen.');
+        if (!meta) throw new Conflict(tx('routes.aFolderCannotBeInside'));
       }
       if (body.data.name !== undefined) meta = renameFolder(ctx, id, body.data.name);
       return meta;
@@ -470,13 +471,13 @@ export function dataRoutes(
 
   app.post('/trash/:id/restore', (c) =>
     run(c, bus, () => restoreTrash(ctx, c.req.param('id'), { toEnd: true }), {
-      event: () => ({ type: 'reload', reason: 'Aus dem Papierkorb geholt' }),
+      event: () => ({ type: 'reload', reason: tx('routes.takenOutOfTheTrash') }),
     }),
   );
 
   app.delete('/trash/:id', (c) =>
     run(c, bus, () => purgeTrash(ctx, [c.req.param('id')]), {
-      event: () => ({ type: 'reload', reason: 'Endgültig gelöscht' }),
+      event: () => ({ type: 'reload', reason: tx('routes.permanentlyDeleted') }),
     }),
   );
 
@@ -485,7 +486,7 @@ export function dataRoutes(
     const body = purgeBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
     return run(c, bus, () => purgeTrash(ctx, body.data.ids), {
-      event: () => ({ type: 'reload', reason: 'Papierkorb geleert' }),
+      event: () => ({ type: 'reload', reason: tx('routes.trashEmptied') }),
     });
   });
 
@@ -500,7 +501,7 @@ export function dataRoutes(
       if (target.doc || target.parentId) flattenSections(ctx, (out as Task).projectId);
       return out;
     }, {
-      event: () => ({ type: 'reload', reason: 'Verschoben' }),
+      event: () => ({ type: 'reload', reason: tx('routes.moved') }),
     });
   });
 
@@ -510,7 +511,7 @@ export function dataRoutes(
     // Die Kopie bringt einen ganzen Teilbaum mit – andere Tabs laden neu.
     return run(c, bus, () => duplicate(ctx, body.data.id), {
       status: 201,
-      event: () => ({ type: 'reload', reason: 'Dupliziert' }),
+      event: () => ({ type: 'reload', reason: tx('routes.duplicated') }),
     });
   });
 
@@ -521,7 +522,7 @@ export function dataRoutes(
     const body = outlineBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
     return run(c, bus, () => setOutline(ctx, body.data.projectId, body.data.rows), {
-      event: () => ({ type: 'reload', reason: 'Gliederung umgebaut' }),
+      event: () => ({ type: 'reload', reason: tx('routes.outlineRebuilt') }),
     });
   });
 
@@ -539,7 +540,7 @@ export function dataRoutes(
     // Aus einem Task wird ein Milestone, die Unteraufgaben ziehen um – neu laden.
     return run(c, bus, () => convertToMilestone(ctx, body.data.id, body.data.version), {
       status: 201,
-      event: () => ({ type: 'reload', reason: 'In Milestone umgewandelt' }),
+      event: () => ({ type: 'reload', reason: tx('routes.convertedToMilestone') }),
     });
   });
 
@@ -549,7 +550,7 @@ export function dataRoutes(
     // Aus einem Milestone wird ein Task, seine Aufgaben ziehen darunter – neu laden.
     return run(c, bus, () => convertToTask(ctx, body.data.id, body.data.version), {
       status: 201,
-      event: () => ({ type: 'reload', reason: 'In Task umgewandelt' }),
+      event: () => ({ type: 'reload', reason: tx('routes.convertedToTask') }),
     });
   });
 
@@ -560,7 +561,7 @@ export function dataRoutes(
     // Neue Unteraufgaben und eine geänderte Beschreibung – neu laden.
     return run(c, bus, () => checklistToSubtasks(ctx, id, version, items, headings), {
       status: 201,
-      event: () => ({ type: 'reload', reason: 'Checkboxen umgewandelt' }),
+      event: () => ({ type: 'reload', reason: tx('routes.checkboxesConverted') }),
     });
   });
 
@@ -569,7 +570,7 @@ export function dataRoutes(
     if (!body.success) return fail(c, body.error);
     // Ein Stapel rührt an vielen Zeilen auf einmal – die anderen Tabs laden neu.
     return run(c, bus, () => bulk(ctx, body.data.items, body.data.action), {
-      event: () => ({ type: 'reload', reason: 'Mehrfachauswahl geändert' }),
+      event: () => ({ type: 'reload', reason: tx('routes.multiSelectionChanged') }),
     });
   });
 
@@ -591,7 +592,7 @@ export function dataRoutes(
     }
 
     return run(c, bus, () => applySteps(ctx, body.data.steps), {
-      event: () => ({ type: 'reload', reason: 'Mehrere Änderungen' }),
+      event: () => ({ type: 'reload', reason: tx('routes.severalChanges') }),
     });
   });
 
@@ -601,7 +602,7 @@ export function dataRoutes(
     if (!body.success) return fail(c, body.error);
     const { csv, dryRun } = body.data;
     return run(c, bus, () => importCodecks(ctx, csv, { dryRun }), {
-      ...(dryRun ? {} : { event: () => ({ type: 'reload', reason: 'Aus Codecks importiert' }) as const }),
+      ...(dryRun ? {} : { event: () => ({ type: 'reload', reason: tx('routes.importedFromCodecks') }) as const }),
     });
   });
 
@@ -610,7 +611,7 @@ export function dataRoutes(
     if (!body.success) return fail(c, body.error);
     const { csvs, dryRun } = body.data;
     return run(c, bus, () => convertCodecksRefs(ctx, csvs, { dryRun }), {
-      ...(dryRun ? {} : { event: () => ({ type: 'reload', reason: 'Codecks-Verweise umgewandelt' }) as const }),
+      ...(dryRun ? {} : { event: () => ({ type: 'reload', reason: tx('routes.codecksLinksConverted') }) as const }),
     });
   });
 
@@ -642,7 +643,7 @@ export function dataRoutes(
   // Mit der Zeichnung ändert sich auch die Beschreibung ihres Besitzers.
   app.delete('/drawings/:id', (c) =>
     run(c, bus, () => removeDrawing(ctx, c.req.param('id')), {
-      event: () => ({ type: 'reload', reason: 'Zeichnung gelöscht' }),
+      event: () => ({ type: 'reload', reason: tx('routes.drawingDeleted') }),
     }),
   );
 
@@ -670,12 +671,12 @@ export function dataRoutes(
         .get(parentId) as
         | { project_id: string; doc: number; archived_at: string | null; hidden_by: string | null }
         | undefined;
-      if (!parent) return c.json({ error: 'parentId: Aufgabe nicht gefunden.' }, 404);
+      if (!parent) return c.json({ error: tx('routes.parentidTaskNotFound') }, 404);
       if (parent.project_id !== fields.projectId) {
-        return c.json({ error: 'parentId: gehört zu einem anderen Projekt.' }, 400);
+        return c.json({ error: tx('routes.parentidBelongsToAnotherProject') }, 400);
       }
-      if (parent.doc) return c.json({ error: 'parentId: ist eine Doku-Seite.' }, 400);
-      if (parent.archived_at || parent.hidden_by) return c.json({ error: 'parentId: liegt im Archiv.' }, 400);
+      if (parent.doc) return c.json({ error: tx('routes.parentidIsADocPage') }, 400);
+      if (parent.archived_at || parent.hidden_by) return c.json({ error: tx('routes.parentidIsInTheArchive') }, 400);
     }
     const input = {
       ...fields,
@@ -708,24 +709,24 @@ export function dataRoutes(
   app.delete('/intake/task/:id', (c) => {
     const id = c.req.param('id');
     const version = Number(c.req.query('version'));
-    if (!Number.isInteger(version) || version < 1) return c.json({ error: 'version fehlt.' }, 400);
+    if (!Number.isInteger(version) || version < 1) return c.json({ error: tx('routes.versionIsMissing') }, 400);
     const row = ctx.sqlite
       .prepare('SELECT t.version FROM intake_task i JOIN task t ON t.id = i.task_id WHERE i.task_id = ?')
       .get(id) as { version: number } | undefined;
-    if (!row) return c.json({ error: 'Nicht über den Eingang angelegt.' }, 404);
-    if (row.version !== version) return c.json({ error: 'Inzwischen geändert.' }, 409);
+    if (!row) return c.json({ error: tx('routes.notCreatedViaTheIntake') }, 404);
+    if (row.version !== version) return c.json({ error: tx('routes.changedInTheMeantime') }, 409);
     const used =
       ctx.sqlite.prepare('SELECT 1 FROM task WHERE parent_id = ?').get(id) ??
       ctx.sqlite.prepare("SELECT 1 FROM dependency WHERE kind = 'task' AND to_id = ?").get(id);
-    if (used) return c.json({ error: 'Inzwischen verwendet.' }, 409);
+    if (used) return c.json({ error: tx('routes.usedInTheMeantime') }, 409);
     return run(c, bus, () => remove(ctx, 'task', id), {
-      event: () => ({ type: 'reload', reason: 'Gelöscht' }),
+      event: () => ({ type: 'reload', reason: tx('routes.deleted') }),
     });
   });
 
   app.post('/kind/:kind', async (c) => {
     const kind = parseKind(c.req.param('kind'));
-    if (!kind) return c.json({ error: 'Unbekannter Typ.' }, 404);
+    if (!kind) return c.json({ error: tx('routes.unknownType') }, 404);
 
     const body = createSchemas[kind].safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
@@ -738,16 +739,16 @@ export function dataRoutes(
       // Ein neues Release bringt die Kanäle des vorherigen mit – das ist kein Einzelstück.
       event: (object) =>
         kind === 'release'
-          ? { type: 'reload', reason: 'Release angelegt' }
+          ? { type: 'reload', reason: tx('routes.releaseCreated') }
           : stamped && stampSignature(ctx, stamped, (object as { id: string }).id) !== stampsBefore
-            ? { type: 'reload', reason: 'Release-Stempel geändert' }
+            ? { type: 'reload', reason: tx('routes.releaseStampChanged') }
             : { type: 'upsert', kind, object },
     });
   });
 
   app.patch('/kind/:kind/:id', async (c) => {
     const kind = parseKind(c.req.param('kind'));
-    if (!kind) return c.json({ error: 'Unbekannter Typ.' }, 404);
+    if (!kind) return c.json({ error: tx('routes.unknownType') }, 404);
 
     const body = patchBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
@@ -756,7 +757,7 @@ export function dataRoutes(
     if ((c.get as (key: string) => unknown)('viaToken') === true) {
       const allowed = TOKEN_PATCH_FIELDS[kind] ?? [];
       const denied = Object.keys(body.data.changes).filter((k) => !allowed.includes(k));
-      if (denied.length) return c.json({ error: `Per Token nicht änderbar: ${denied.join(', ')}.` }, 403);
+      if (denied.length) return c.json({ error: tx('routes.notChangeableViaToken', denied.join(', ')) }, 403);
     }
 
     const changes = patchSchemas[kind].safeParse(body.data.changes);
@@ -779,15 +780,15 @@ export function dataRoutes(
         // Der Status einer Unteraufgabe kann den der Eltern-Aufgaben mitziehen.
         event: (object) =>
           !inBootstrap(ctx, kind, c.req.param('id'))
-            ? { type: 'reload', reason: 'Im Archiv geändert' }
+            ? { type: 'reload', reason: tx('routes.changedInTheArchive') }
             : archivedBefore !== null && archivedSignature(ctx, c.req.param('id')) !== archivedBefore
-              ? { type: 'reload', reason: 'Archivierte Milestones eines Releases geändert' }
+              ? { type: 'reload', reason: tx('routes.archivedMilestonesOfARelease') }
               : stamped && stampSignature(ctx, stamped, c.req.param('id')) !== stampsBefore
-              ? { type: 'reload', reason: 'Release-Stempel geändert' }
+              ? { type: 'reload', reason: tx('routes.releaseStampChanged') }
               : endsBefore !== null && endSignature(ctx, stamped as string, c.req.param('id')) !== endsBefore
-              ? { type: 'reload', reason: 'Release begonnen' }
+              ? { type: 'reload', reason: tx('routes.releaseStarted') }
               : kind === 'task' && 'status' in changes.data && (object as Task).parentId
-              ? { type: 'reload', reason: 'Status geändert' }
+              ? { type: 'reload', reason: tx('routes.statusChanged') }
               : { type: 'upsert', kind, object },
       },
     );
@@ -795,26 +796,26 @@ export function dataRoutes(
 
   app.delete('/kind/:kind/:id', (c) => {
     const kind = parseKind(c.req.param('kind'));
-    if (!kind) return c.json({ error: 'Unbekannter Typ.' }, 404);
+    if (!kind) return c.json({ error: tx('routes.unknownType') }, 404);
     // Mit dem Eintrag gehen Unteraufgaben und Verweise – das ist kein Einzelstück.
     return run(c, bus, () => remove(ctx, kind, c.req.param('id')), {
-      event: () => ({ type: 'reload', reason: 'Gelöscht' }),
+      event: () => ({ type: 'reload', reason: tx('routes.deleted') }),
     });
   });
 
   app.post('/kind/:kind/:id/archive', (c) => {
     const kind = archivable(c.req.param('kind'));
-    if (!kind) return c.json({ error: 'Nur Aufgaben und Milestones.' }, 400);
+    if (!kind) return c.json({ error: tx('routes.onlyTasksAndMilestones') }, 400);
     return run(c, bus, () => archive(ctx, kind, c.req.param('id')), {
-      event: () => ({ type: 'reload', reason: 'Archiviert' }),
+      event: () => ({ type: 'reload', reason: tx('routes.archived') }),
     });
   });
 
   app.post('/kind/:kind/:id/restore', (c) => {
     const kind = archivable(c.req.param('kind'));
-    if (!kind) return c.json({ error: 'Nur Aufgaben und Milestones.' }, 400);
+    if (!kind) return c.json({ error: tx('routes.onlyTasksAndMilestones') }, 400);
     return run(c, bus, () => restore(ctx, kind, c.req.param('id'), { toEnd: true }), {
-      event: () => ({ type: 'reload', reason: 'Aus dem Archiv geholt' }),
+      event: () => ({ type: 'reload', reason: tx('routes.takenOutOfTheArchive') }),
     });
   });
 
@@ -846,7 +847,7 @@ const archivable = (raw: string): 'task' | 'milestone' | null =>
 const fail = (c: Context, error: { issues: { path: PropertyKey[]; message: string }[] }) => {
   const first = error.issues[0];
   const where = first?.path.length ? `${first.path.join('.')}: ` : '';
-  return c.json({ error: `${where}${first?.message ?? 'Ungültige Anfrage.'}` }, 400);
+  return c.json({ error: `${where}${first?.message ?? tx('routes.invalidRequest')}` }, 400);
 };
 
 /** Der schreibende Tab nennt sich im Header und überspringt seinen eigenen Hall. */
@@ -873,11 +874,11 @@ function runWith(
     if (o.event) publish(c, bus, o.event(result));
     return c.json(result as object, o.status ?? 200);
   } catch (e) {
-    if (e instanceof NotFound) return c.json({ error: 'Nicht gefunden.' }, 404);
+    if (e instanceof NotFound) return c.json({ error: tx('routes.notFound') }, 404);
     if (e instanceof Conflict) {
       // Der Client hat auf einem veralteten Stand gearbeitet und bekommt den aktuellen zurück.
-      return c.json({ error: 'Inzwischen woanders geändert.', current: e.current }, 409);
+      return c.json({ error: tx('routes.changedElsewhereInTheMeantime'), current: e.current }, 409);
     }
-    return c.json({ error: e instanceof Error ? e.message : 'Fehler' }, 400);
+    return c.json({ error: e instanceof Error ? e.message : tx('routes.error') }, 400);
   }
 }

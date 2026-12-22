@@ -5,6 +5,7 @@ import { currentProjectId, useStore } from '../store.js';
 import { useDictation } from './dictation.js';
 import { LangChip } from './LangChip.js';
 import { TOOL_ICON } from './icons.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Strg+N aus jeder Ansicht: ein Feld für den Titel, und der Task liegt im
@@ -53,22 +54,22 @@ export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }
     onClose();
     if (refine && godot) {
       await s.refineInGodot(id);
-      s.say(`„${title}“ liegt im Backlog › Unsortiert und ist an ${godot.name} geschickt`);
+      s.say(tx('quickAdd.isInBacklogUnsortedAnd', title, godot.name));
     } else {
-      s.say(`„${title}“ liegt im Backlog › Unsortiert`);
+      s.say(tx('quickAdd.isInBacklogUnsorted', title));
     }
   };
 
   return (
     <div className="search" onClick={onClose}>
-      <div className="search-card quick" role="dialog" aria-label="Neuer Task" onClick={(e) => e.stopPropagation()}>
+      <div className="search-card quick" role="dialog" aria-label={tx('quickAdd.newTask')} onClick={(e) => e.stopPropagation()}>
         <div className="search-field">
           <input
             ref={input}
             autoFocus
             value={text}
-            placeholder={project ? `Neuer Task in ${project.name}` : 'Kein Projekt vorhanden'}
-            aria-label="Titel des neuen Tasks"
+            placeholder={project ? tx('quickAdd.newTaskIn', project.name) : tx('quickAdd.noProjectYet')}
+            aria-label={tx('quickAdd.titleOfTheNewTask')}
             autoComplete="off"
             disabled={busy || !project}
             onChange={(e) => setText(e.target.value)}
@@ -83,8 +84,8 @@ export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }
             <button
               type="button"
               className={`d-tool ${dictation.active ? 'on' : ''}`}
-              title={dictation.active ? 'Diktieren beenden' : 'Diktieren – klicken oder gedrückt halten'}
-              aria-label={dictation.active ? 'Diktieren beenden' : 'Diktieren'}
+              title={dictation.active ? tx('quickAdd.stopDictating') : tx('quickAdd.dictateClickOrHold')}
+              aria-label={dictation.active ? tx('quickAdd.stopDictating') : tx('quickAdd.dictate')}
               aria-pressed={dictation.active}
               // Der Fokus bleibt im Feld, dorthin kommt der Text.
               onMouseDown={(e) => e.preventDefault()}
@@ -93,26 +94,26 @@ export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }
               {TOOL_ICON.mic}
             </button>
           )}
-          <kbd>Esc</kbd>
+          <kbd>{tx('quickAdd.esc')}</kbd>
         </div>
         {dictation.active && (
           <p className="d-dictation quick-dictation">
             <span className="d-dictation-dot" aria-hidden />
-            {dictation.interim || 'Hört zu …'}
+            {dictation.interim || tx('quickAdd.listening')}
           </p>
         )}
         <div className="quick-foot">
           <span className="muted">
-            <kbd>Enter</kbd> in den Backlog › Unsortiert
+            <kbd>{tx('quickAdd.enter')}</kbd>{' '}{tx('quickAdd.toBacklogUnsorted')}
           </span>
           {godot && (
             <button
               className="btn tiny"
               disabled={busy || !text.trim()}
-              title={`Anlegen und an ${godot.name} schicken`}
+              title={tx('quickAdd.createAndSendTo', godot.name)}
               onClick={() => void create(true)}
             >
-              Anlegen und in Godot verfeinern <kbd>Strg</kbd>+<kbd>Enter</kbd>
+              {tx('quickAdd.createAndRefineInGodot')}{' '}<kbd>{tx('quickAdd.ctrl')}</kbd>+<kbd>{tx('quickAdd.enter')}</kbd>
             </button>
           )}
         </div>
