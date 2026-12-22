@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { LazyRows } from './LazyRows.js';
 import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
 import { checklist } from '@shared/checklist.js';
 import { effectiveTags, inheritedTagLabel } from '@shared/inherit.js';
@@ -126,6 +127,25 @@ function tree(rows: TaskLine[]): Node[] {
   return roots;
 }
 
+/** So many rows are drawn or left out together. */
+const PART = 20;
+
+/** Stacks in parts of about equal length. shortcut: one stack stays whole, split it if tasks with hundreds of subtasks come up. */
+function parts(nodes: Node[]): { nodes: Node[]; ids: string[] }[] {
+  const out: { nodes: Node[]; ids: string[] }[] = [];
+  const collect = (n: Node, ids: string[]): void => {
+    ids.push(n.row.id);
+    for (const k of n.kids) collect(k, ids);
+  };
+  for (const n of nodes) {
+    let last = out.at(-1);
+    if (!last || last.ids.length >= PART) out.push((last = { nodes: [], ids: [] }));
+    last.nodes.push(n);
+    collect(n, last.ids);
+  }
+  return out;
+}
+
 type Ctx = {
   ws: Workspace;
   menu: Menu;
@@ -179,17 +199,20 @@ export function StackList({
   const selected = useStore((s) => s.selected);
   const shownSel = useRef<string | null>(null);
   useLayoutEffect(() => {
-    for (const box of sheet.current?.querySelectorAll<HTMLElement>('.box') ?? []) {
-      const head = box.querySelector<HTMLElement>(':scope > .band, :scope > .ghead');
-      box.style.setProperty('--headh', `${head?.offsetHeight ?? 0}px`);
+    // Read everything first: writing in between makes the browser lay out the page again for every box.
+    const boxes = [...(sheet.current?.querySelectorAll<HTMLElement>('.box') ?? [])].map(
+      (box) => [box, `${box.querySelector<HTMLElement>(':scope > .band, :scope > .ghead')?.offsetHeight ?? 0}px`] as const,
+    );
+    for (const [box, height] of boxes) {
+      if (box.style.getPropertyValue('--headh') !== height) box.style.setProperty('--headh', height);
     }
     if (selected === shownSel.current) return;
     shownSel.current = selected;
     if (selected) sheet.current?.querySelector(`[data-row="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: 'nearest' });
   });
 
-  const parts = blocks(rows);
-  if (!parts.length) {
+  const list = blocks(rows);
+  if (!list.length) {
     return (
       <div className="sheet">
         <div className="box">
@@ -201,7 +224,7 @@ export function StackList({
 
   return (
     <div className="sheet" ref={sheet}>
-      {parts.map((b) => {
+      {list.map((b) => {
         if (b.kind === 'box') return <Box key={b.key} ctx={ctx} block={b} plan={plan} />;
         if (b.kind === 'release') return <RelGroup key={b.key} ctx={ctx} block={b} plan={plan} />;
         const r = b.row;
@@ -442,8 +465,14 @@ function Box({ ctx, block, plan }: { ctx: Ctx; block: BoxBlock; plan: Schedule |
       {head?.type === 'reltasks' && <RelTasksHead ctx={ctx} row={head} open={open} />}
       {open && (
         <div className="rows">
-          {tree(block.tasks).map((n) => (
-            <Stack key={n.row.id} ctx={ctx} node={n} d={0} fam={ctx.ws.kids(n.row.id).length ? (ctx.fam.get(n.row.id) ?? null) : null} />
+          {parts(tree(block.tasks)).map((p, i) => (
+            <LazyRows key={i} ids={p.ids}>
+              {() =>
+                p.nodes.map((n) => (
+                  <Stack key={n.row.id} ctx={ctx} node={n} d={0} fam={ctx.ws.kids(n.row.id).length ? (ctx.fam.get(n.row.id) ?? null) : null} />
+                ))
+              }
+            </LazyRows>
           ))}
           {block.empty && <EmptyFach row={block.empty} />}
         </div>
