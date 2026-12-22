@@ -1,0 +1,37 @@
+<resources>
+    <string name="landing_title">Your plan, on your own server</string>
+    <string name="landing_lead">Tasks, releases and pages for a few people who build something together.</string>
+    <string name="landing_connect">Connect to a server</string>
+    <string name="landing_hero">The Tasker mark</string>
+    <string name="server_title">Where is your Tasker?</string>
+    <string name="server_lead">Enter the address you open in the browser.</string>
+    <string name="server_address">Server address</string>
+    <string name="server_example">tasker.example.com</string>
+    <string name="server_connect">Connect</string>
+    <string name="server_missing">Enter an address, for example tasker.example.com or 192.168.1.20:3000.</string>
+    <string name="server_unreachable">No Tasker answered at this address. Check the spelling and the port, and that this phone is in the same network as the server.</string>
+    <string name="server_change">Use another server</string>
+    <string name="server_down_title">The server does not answer</string>
+    <string name="server_down">%1$s could not be reached. Check your connection, or whether Tasker is running there.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_in_lead">Your projects live on %1$s.</string>
+    <string name="sign_up">Create account</string>
+    <string name="sign_up_lead">Only you see your projects and notes, until you share them.</string>
+    <string name="reset_title">Set a new password</string>
+    <string name="reset_lead">Other devices are signed out.</string>
+    <string name="reset_save">Save password</string>
+    <string name="reset_saved">Password saved. Sign in with it now.</string>
+    <string name="field_name">Your name</string>
+    <string name="field_email">Email</string>
+    <string name="field_password">Password</string>
+    <string name="field_new_password">At least 8 characters</string>
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+    <string name="keep_signed_in">Keep me signed in</string>
+    <string name="email_missing">Enter your email.</string>
+    <string name="password_missing">Enter your password.</string>
+    <string name="to_sign_up">New here? Create account</string>
+    <string name="to_sign_in">Already have an account? Sign in</string>
+    <string name="back_to_sign_in">Back to sign in</string>
+    <string name="forgot">Forgot your password? The administrator of this server can send you a link.</string>
+</resources>

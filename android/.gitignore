@@ -2,6 +2,7 @@
 .kotlin/
 /build
 /*/build
+/feature/*/build
 local.properties
 .idea/
 *.iml

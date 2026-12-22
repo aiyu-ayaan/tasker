@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The look of the app: colours, type, shapes, motion and the components every screen uses.
+// The look of the app: colours, type, shapes, motion, all strings, and the components every screen uses.
 android {
     namespace = "com.aiyu.tasker.ui"
     compileSdk = 37
@@ -25,6 +25,7 @@ kotlin {
 }
 
 dependencies {
+    api(project(":engine"))
     api(platform(libs.compose.bom))
     api(libs.compose.ui)
     api(libs.compose.ui.graphics)
@@ -33,4 +34,7 @@ dependencies {
     api(libs.androidx.graphics.shapes)
     api(libs.androidx.activity.compose)
     api(libs.androidx.core.ktx)
+    api(libs.androidx.lifecycle.runtime.compose)
+    api(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 }

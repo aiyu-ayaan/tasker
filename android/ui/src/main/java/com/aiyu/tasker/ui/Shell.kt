@@ -1,0 +1,79 @@
+package com.aiyu.tasker.ui
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import com.aiyu.tasker.engine.store.Tasker
+import com.aiyu.tasker.ui.parts.MenuItem
+import com.aiyu.tasker.ui.parts.MenuSpec
+
+/** What lies above the current view. The engine knows the view, the open page and the selected task; these it does not. */
+sealed interface Layer {
+    data object Search : Layer
+    data object Settings : Layer
+    /** The dependency board of a project, showing what hangs together with [focusId]. */
+    data class Graph(val projectId: String, val focusId: String?) : Layer
+    data class Viewer(val images: List<Picture>, val index: Int) : Layer
+    /** These are sheets over whatever is there. */
+    data object QuickAdd : Layer
+    data class Share(val id: String) : Layer
+    data class Marks(val projectId: String) : Layer
+    data class NewProject(val parentId: String?) : Layer
+
+    val sheet: Boolean get() = this is QuickAdd || this is Share || this is Marks || this is NewProject
+}
+
+/** A picture to look at in full. [key] ties it to the one that was tapped. */
+data class Picture(val url: String, val title: String, val key: String, val id: String? = null)
+
+/** Asks for one line of text. */
+data class Prompt(val title: String, val value: String = "", val placeholder: String = "", val action: String, val onDone: (String) -> Unit)
+
+/** Asks before something that cannot be undone. */
+data class Confirm(val title: String, val text: String, val action: String, val onDone: () -> Unit)
+
+/** The surface around the engine: actions for the screens, and what they put on top of each other. */
+@Stable
+class Shell(val tasker: Tasker) {
+    val layers = mutableStateListOf<Layer>()
+    var menu by mutableStateOf<MenuSpec?>(null)
+    var prompt by mutableStateOf<Prompt?>(null)
+    var confirm by mutableStateOf<Confirm?>(null)
+
+    fun open(layer: Layer) { if (layers.lastOrNull() != layer) layers.add(layer) }
+    fun close(layer: Layer? = layers.lastOrNull()) { layers.remove(layer) }
+    fun menu(title: String, items: @Composable () -> List<MenuItem>) { menu = MenuSpec(title, items) }
+}
+
+val LocalShell = staticCompositionLocalOf<Shell> { error("no shell") }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+val LocalShared = compositionLocalOf<SharedTransitionScope?> { null }
+val LocalScene = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/** The surface grows from here into the screen that has the same [key], and back. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedSurface(key: Any): Modifier {
+    val shared = LocalShared.current ?: return this
+    val scene = LocalScene.current ?: return this
+    return with(shared) { this@sharedSurface.sharedBounds(rememberSharedContentState(key), scene) }
+}
+
+/** The same thing in both places: the mark, a title, a picture. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedThing(key: Any): Modifier {
+    val shared = LocalShared.current ?: return this
+    val scene = LocalScene.current ?: return this
+    return with(shared) { this@sharedThing.sharedElement(rememberSharedContentState(key), scene) }
+}

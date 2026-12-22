@@ -73,6 +73,10 @@ dependencies {
     implementation(project(":ui"))
     implementation(project(":editor"))
     implementation(project(":ydoc"))
+    implementation(project(":feature:onboarding"))
+    implementation(project(":feature:plan"))
+    implementation(project(":feature:pages"))
+    implementation(project(":feature:library"))
 
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.lifecycle.runtime.compose)
