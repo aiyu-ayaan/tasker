@@ -1,5 +1,41 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="27" android:translateY="28.5" android:scaleX="3" android:scaleY="3">
-        <path android:fillColor="@color/mark" android:pathData="M5,0h8a5,5 0,0 1,5 5h-18a5,5 0,0 1,5 -5zM6,7h12v4h-12zM6,13h8v4h-8z" />
-    </group>
-</vector>
+<!-- The mark builds itself: crossbar, stem, task. The same times are in Splash.kt, which goes on from here,
+     and in windowSplashScreenAnimationDuration. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <group android:translateX="22" android:translateY="22" android:scaleX="0.25" android:scaleY="0.25">
+                <group android:name="bar" android:pivotX="24" android:pivotY="24" android:scaleX="0" android:scaleY="1">
+                    <path android:fillColor="@color/mark" android:pathData="M64,24H192A40,40 0,0 1,232 64V76A8,8 0,0 1,224 84H32A8,8 0,0 1,24 76V64A40,40 0,0 1,64 24Z" />
+                </group>
+                <group android:name="stem" android:pivotX="96" android:pivotY="76" android:scaleX="1" android:scaleY="0">
+                    <path android:fillColor="@color/mark" android:pathData="M96,76H160V224A8,8 0,0 1,152 232H104A8,8 0,0 1,96 224Z" />
+                </group>
+                <group android:name="task" android:pivotX="180" android:pivotY="104" android:scaleX="0" android:scaleY="0">
+                    <path android:fillColor="@color/mark_task" android:pathData="M188,104H224A8,8 0,0 1,232 112V136A44,44 0,0 1,188 180A8,8 0,0 1,180 172V112A8,8 0,0 1,188 104Z" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="bar">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:duration="280" android:interpolator="@interpolator/splash_draw" android:propertyName="scaleX" android:startOffset="0" android:valueFrom="0" android:valueTo="1" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="stem">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:duration="280" android:interpolator="@interpolator/splash_draw" android:propertyName="scaleY" android:startOffset="180" android:valueFrom="0" android:valueTo="1" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="task">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:duration="300" android:interpolator="@interpolator/splash_pop" android:propertyName="scaleX" android:startOffset="380" android:valueFrom="0" android:valueTo="1" />
+                <objectAnimator android:duration="300" android:interpolator="@interpolator/splash_pop" android:propertyName="scaleY" android:startOffset="380" android:valueFrom="0" android:valueTo="1" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>
