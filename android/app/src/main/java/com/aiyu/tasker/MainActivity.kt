@@ -2,13 +2,18 @@ package com.aiyu.tasker
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,9 +32,17 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var tasker: Tasker
     @Inject lateinit var shell: Shell
     private var resetToken by mutableStateOf<String?>(null)
+    private var splashSince by mutableStateOf<Long?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setKeepOnScreenCondition { tasker.state.value.phase is Phase.Starting }
+        // The system builds the mark to its end, over the app that already starts below; `Splash` goes on from there.
+        installSplashScreen().setOnExitAnimationListener { system ->
+            val began = system.iconAnimationStartMillis
+            val past = System.currentTimeMillis() - began
+            // 0: the system showed no moving icon (before Android 12, or opened by another app).
+            if (began > 0) splashSince = SystemClock.uptimeMillis() - past
+            system.view.postDelayed(system::remove, (system.iconAnimationDurationMillis - past).coerceAtLeast(0))
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) open(intent)
@@ -43,6 +56,12 @@ class MainActivity : ComponentActivity() {
                         if (state.phase !is Phase.Starting) shown = state.phase
                         val phase = shown
                         if (phase is Phase.Open) Home(state) else if (phase !is Phase.Starting) Onboarding(tasker, phase, resetToken) { resetToken = null }
+
+                        // Only at the start: signing in later has its own signs of loading.
+                        var started by rememberSaveable { mutableStateOf(false) }
+                        var built by remember { mutableStateOf(false) }
+                        if (built && !state.starting) started = true
+                        AnimatedVisibility(!started, enter = EnterTransition.None, exit = fadeOut()) { Splash(splashSince) { built = true } }
                     }
                 }
             }

@@ -105,6 +105,10 @@ data class TaskerState(
     val projectIds: List<String>
         get() = if (scope == ALL) ws?.projects.orEmpty().map { it.id } else listOf(scope)
 
+    /** Nothing to show yet, and an answer is on its way: the time of the splash screen. */
+    val starting: Boolean
+        get() = phase is Phase.Starting || phase is Phase.Open && boot == null && error == null && !signedOut
+
     fun role(projectId: String?): String = boot?.access?.get(projectId)?.role ?: "view"
     fun mayEdit(projectId: String?): Boolean = role(projectId) != "view"
     fun owns(projectId: String?): Boolean = role(projectId) == "owner"
