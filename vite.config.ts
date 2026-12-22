@@ -27,7 +27,8 @@ export default defineConfig({
         target: 'http://localhost:3000',
         changeOrigin: true,
       },
-      '/live': {
+      // Exactly this path: a plain '/live' would also take the source files `live.ts` and `liveSocket.ts`.
+      '^/live(\\?|$)': {
         target: 'http://localhost:3000',
         ws: true,
       },
