@@ -7,7 +7,7 @@ import { EditorView } from 'prosemirror-view';
 import { guideQuestion } from '@shared/design.js';
 import { mergeText } from '@shared/mergeText.js';
 import type { Catalog } from '@shared/model.js';
-import { useStore } from '../store.js';
+import { mayEdit, pageAlone, useStore } from '../store.js';
 import { useDictation } from '../ui/dictation.js';
 import { DrawingEmbed, useDrawings } from '../ui/Drawings.js';
 import { TOOL_ICON } from '../ui/icons.js';
@@ -103,6 +103,12 @@ export function SectionEditor({
   const ws = useStore((s) => s.ws);
   const stubs = useStore((s) => s.boot?.refStubs);
   const patch = useStore((s) => s.patch);
+  const locked = useStore((s) => !mayEdit(s, page.projectId, page.kind === 'note' ? 'notes' : 'all'));
+  const lockedNow = useRef(locked);
+  lockedNow.current = locked;
+  /** The text of somebody else is on its way into the editor. */
+  const absorbing = useRef(false);
+  const canUpload = useStore((s) => mayEdit(s, page.projectId) && !pageAlone(s));
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   /** The text the server is known to have, its version, and whether a save is under way. */
@@ -196,7 +202,11 @@ export function SectionEditor({
     const ours = serializeMarkdown(v.state.doc);
     const { text, lost } = mergeText(saved.current, ours, theirs);
     saved.current = theirs;
-    if (text !== ours) applyDoc(v, withTrailingLine(parseMarkdown(text)));
+    if (text !== ours) {
+      absorbing.current = true;
+      applyDoc(v, withTrailingLine(parseMarkdown(text)));
+      absorbing.current = false;
+    }
     if (lost) useStore.getState().say(tx('sectionEditor.sameSpotChanged'));
     return lost ? 'lost' : 'merged';
   };
@@ -381,6 +391,11 @@ export function SectionEditor({
     v.focus();
   };
 
+  // `editable` is asked again only when the view updates.
+  useEffect(() => {
+    view.current?.setProps({ editable: () => !locked });
+  }, [locked]);
+
   /* ------------------------------------------------------ Editor anlegen */
 
   useEffect(() => {
@@ -398,7 +413,10 @@ export function SectionEditor({
         embed: (node) => new EmbedView(node, registry),
         ref: (node) => new RefView(node, () => look),
       },
+      editable: () => !lockedNow.current,
       dispatchTransaction(tr: Transaction) {
+        // Checkboxes and buttons in the text do not ask whether it can be edited.
+        if (lockedNow.current && tr.docChanged && !absorbing.current) return;
         const next = v.state.apply(tr);
         v.updateState(next);
         if (tr.docChanged) schedule();
@@ -568,7 +586,7 @@ export function SectionEditor({
 
   return (
     <div className={`sec-edit${focused ? ' focused' : ''}`} ref={hostBox}>
-      {!reading && (
+      {!reading && !locked && (
         <div className="sec-tools" role="toolbar" aria-label={tx('sectionEditor.insert')}>
           {dictation.supported && (
             <button type="button" className={dictation.active ? 'on' : ''} title={tx('sectionEditor.dictate')} {...dictation.press}>
@@ -603,7 +621,7 @@ export function SectionEditor({
               </button>
             </>
           )}
-          <button type="button" title={tx('sectionEditor.image')} onMouseDown={run('image')} disabled={uploader.busy}>
+          <button type="button" title={tx('sectionEditor.image')} onMouseDown={run('image')} disabled={uploader.busy || !canUpload}>
             {TOOL_ICON.image}
           </button>
           <button type="button" title={tx('sectionEditor.linkToTask')} onMouseDown={run('ref')}>

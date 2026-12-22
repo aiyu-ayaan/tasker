@@ -8,7 +8,8 @@ import { useBook } from '../design/data.js';
 import { Editable } from '../design/Editable.js';
 import { SectionEditor } from '../design/SectionEditor.js';
 import { withTransition } from '../motion.js';
-import { scopeProjectIds, useStore } from '../store.js';
+import { mayEdit, pageAlone, projectFor, roleIn, scopeProjectIds, useStore } from '../store.js';
+import { copyLink } from '../ui/Share.js';
 import { DOC_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { noteMenu, noteTitle } from '../ui/NotesNav.js';
@@ -83,6 +84,7 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
   const { addNote, reveal } = useStore.getState();
   const resolve = useRefResolver();
   const oneProject = useStore((s) => s.scope !== 'all');
+  const canAdd = useStore((s) => !pageAlone(s) && mayEdit(s, projectFor(s, 'notes') ?? ''));
   // Only one title at a time may carry the name of the transition.
   const [moving, setMoving] = useState(last);
   const recent = [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_RECENT);
@@ -94,9 +96,11 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
     <div className="notes-log">
       <header className="notes-top">
         <h1 className="doc-title">{tx('notes.title')}</h1>
-        <button className="btn primary" onClick={() => void addNote()}>
-          {tx('notes.newPage')}
-        </button>
+        {canAdd && (
+          <button className="btn primary" onClick={() => void addNote()}>
+            {tx('notes.newPage')}
+          </button>
+        )}
       </header>
       {!recent.length && <p className="notes-intro">{tx('notes.intro')}</p>}
       {notesByDay(recent).map(({ day, ago, notes: entries }) => (
@@ -139,6 +143,10 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
   const root = useRef<HTMLElement>(null);
   const project = ws.project(note.projectId);
   const kids = notes.filter((n) => n.parentId === note.id).sort((a, b) => a.order - b.order);
+  const state = useStore();
+  const canWrite = mayEdit(state, note.projectId, 'notes');
+  const canAdd = mayEdit(state, note.projectId);
+  const owns = roleIn(state, note.projectId) === 'owner';
   const addSubpage = (): void => void addNote({ projectId: note.projectId, parentId: note.id });
 
   // A fresh page starts in its title.
@@ -162,9 +170,11 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
     <article className="doc" ref={root}>
       <div className="notes-main">
       <nav className="notes-path" aria-label={tx('notes.path')}>
-        <button onClick={() => withTransition(() => select(null))}>
-          <span className="dot" style={{ background: project?.color }} /> {project?.name}
-        </button>
+        {!pageAlone(state) && (
+          <button onClick={() => withTransition(() => select(null))}>
+            <span className="dot" style={{ background: project?.color }} /> {project?.name}
+          </button>
+        )}
         {notePath(notes, note.id)
           .slice(0, -1)
           .map((n) => (
@@ -174,6 +184,10 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
           ))}
         <span className="docbar-sp" />
         <small>{tx('notes.edited', when(note.updatedAt))}</small>
+        {!canWrite && <small>{tx('share.viewOnly')}</small>}
+        <button className="notes-share" onClick={() => (owns ? state.setSharing(note.id) : copyLink(note.id))}>
+          {owns ? (state.boot?.shared.includes(note.id) ? tx('share.shared') : tx('share.share')) : tx('share.copyLink')}
+        </button>
         <button
           aria-label={tx('notes.pageMenu', noteTitle(note))}
           title={tx('notes.pageMenu', noteTitle(note))}
@@ -184,14 +198,15 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
         </button>
       </nav>
 
-      <button
+      {!canWrite && note.icon && <span className="notes-icon">{note.icon}</span>}
+      {canWrite && <button
         className={`notes-icon ${note.icon ? '' : 'none'}`}
         {...(note.icon ? { 'aria-label': tx('notes.changeIcon'), title: tx('notes.changeIcon') } : {})}
         aria-haspopup="menu"
         onClick={(e) => menu.openAt(e.currentTarget, iconMenu(), e.detail === 0)}
       >
         {note.icon || tx('notes.addIcon')}
-      </button>
+      </button>}
 
       <div
         onKeyDown={(e) => {
@@ -203,6 +218,7 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
           tag="h1"
           className="doc-title"
           value={note.title}
+          locked={!canWrite}
           placeholder={tx('notes.untitled')}
           onSave={(title) => void patch('note', note.id, { title: title.slice(0, 500) })}
         />
@@ -214,7 +230,7 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
           book={book}
           reading={false}
           onJump={reveal}
-          onNewPage={addSubpage}
+          {...(canAdd ? { onNewPage: addSubpage } : {})}
         />
       )}
 
@@ -228,9 +244,11 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
             <span>{noteTitle(n)}</span>
           </button>
         ))}
-        <button className="muted" onClick={addSubpage}>
-          + {tx('notes.addSubpage')}
-        </button>
+        {canAdd && (
+          <button className="muted" onClick={addSubpage}>
+            + {tx('notes.addSubpage')}
+          </button>
+        )}
       </aside>
       {menu.node}
     </article>

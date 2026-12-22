@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { useStore, viewOnly } from '../store.js';
 
 /** Ein Feld, das man direkt anklickt und beschreibt (Titel, Säulen, Glossar). */
 export function Editable({
@@ -9,6 +10,7 @@ export function Editable({
   className,
   tag = 'div',
   field,
+  locked,
 }: {
   value: string;
   onSave: (v: string) => void;
@@ -17,7 +19,10 @@ export function Editable({
   className?: string;
   tag?: 'div' | 'span' | 'h1';
   field?: string;
+  /** Cannot be written in; without it, as the open project allows. */
+  locked?: boolean;
 }) {
+  const looking = useStore(viewOnly);
   const ref = useRef<HTMLElement>(null);
   // Nur von außen setzen, solange niemand darin schreibt.
   useLayoutEffect(() => {
@@ -29,7 +34,7 @@ export function Editable({
     <Tag
       ref={ref as React.RefObject<HTMLDivElement>}
       className={className}
-      contentEditable
+      contentEditable={!(locked ?? looking)}
       suppressContentEditableWarning
       spellCheck={false}
       data-ph={placeholder}

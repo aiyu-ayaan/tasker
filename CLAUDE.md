@@ -20,7 +20,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 
 | Path | Contents |
 |---|---|
-| `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3) |
+| `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `shares.ts` sharing, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3) |
 | `src/client/` | React + zustand. `store.ts` state and actions, `api.ts` HTTP, `events.ts` SSE, `ui/` views, `design/` design book and editor, `notes/` note pages (same editor) |
 | `src/shared/` | Types, zod schemas, pure logic used by both; `i18n/` strings |
 | `db/` | Drizzle schema and migrations |
@@ -29,8 +29,10 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 ## Rules
 
 - Every project has an owner (`resource_owner`). `guard` in `src/server/access.ts` refuses requests that name
-  somebody else's ids; a new data route must be added to `ROUTES` there or it answers 404. Whatever lists things
-  takes a `Scope`; whatever publishes an event names its `Audience`.
+  things the person has no role for (`view`, `edit`, `owner`; `null` user = guest); a new data route must be added to `ROUTES` there or it answers 404. Whatever lists things
+  takes a `Scope`; whatever publishes an event names its `Audience`, and `heard` decides who gets it.
+- `/s/<id>` shows one shared project or page alone (`FILE` in `src/client/file.ts`). What the client hides for viewers
+  is convenience; the server refuses it.
 - User-facing text goes in `src/shared/i18n/en.json`, read with `tx('file.key', arg0)`. Never hard-code it.
 - Sync: every write publishes a `ChangeEvent` on the `EventBus`; clients receive it over SSE (`/api/events`).
   Writes carry `version`; a stale one is rejected. New writes must publish too.

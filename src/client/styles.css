@@ -421,3 +421,61 @@ dd {
 .muted {
   color: var(--muted);
 }
+
+/* ---------- Sharing ---------- */
+
+.share-add,
+.share-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.share-add {
+  margin: 12px 0 14px;
+}
+
+.share-add .field {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.share-add select,
+.share-link select,
+.tk-list select {
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+.tk-list select {
+  padding: 4px 6px;
+}
+
+.share-link .btn {
+  margin-left: auto;
+}
+
+.share-warn {
+  margin: 8px 0 0;
+  padding-left: 10px;
+  font-size: 13px;
+  border-left: 3px solid var(--bad);
+}
+
+.shared-ico {
+  flex: none;
+  color: var(--muted);
+}
+
+a.btn,
+a.nav-i {
+  text-decoration: none;
+}
+
+a.login-go {
+  text-align: center;
+}

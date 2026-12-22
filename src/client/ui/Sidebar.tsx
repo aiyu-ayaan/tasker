@@ -8,7 +8,7 @@ import { imageUrl, type Account } from '../api.js';
 import { archiveWorkspace, currentProjectId, partsOf, useStore } from '../store.js';
 import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
-import { SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
+import { DOC_ICON, SHARED_ICON, SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
 import { useMenu } from './Menu.js';
 import { ModePick } from './ModePick.js';
 import { NotesNav } from './NotesNav.js';
@@ -82,6 +82,7 @@ export function Sidebar({
   // Labels an Abschnitten des Designbuchs nehmen ein Bild an – je Projekt im Bereich.
   const bookProjects = ws.projects.filter((p) => scope === 'all' || p.id === scope);
 
+  const foreign = ws.projects.filter((p) => state.boot?.access[p.id]?.owner);
   const trashCount = state.trash?.length ?? 0;
 
   return (
@@ -121,7 +122,7 @@ export function Sidebar({
           <span className="n">{ws.projects.reduce((n, p) => n + openOf(p.id), 0)}</span>
         </button>
 
-        {ws.projects.map((p) =>
+        {ws.projects.filter((p) => !state.boot?.access[p.id]?.owner).map((p) =>
           state.editProject === p.id ? (
             <div className="nav-row" key={p.id}>
               <ProjectNameEdit id={p.id} name={p.name} />
@@ -155,6 +156,45 @@ export function Sidebar({
         {/* Wie im Prototyp gleich ein Feld: Enter legt an, leer passiert nichts. */}
         <NewProject />
       </div>
+
+      {(foreign.length > 0 || !!state.boot?.sharedNotes.length) && (
+        <div className="nav" aria-label={tx('share.sharedWithMe')}>
+          <div className="nav-h">{tx('share.sharedWithMe')}</div>
+          {foreign.map((p) => (
+            <div className="nav-row" key={p.id}>
+              <button
+                className={`nav-i ${scope === p.id ? 'on' : ''}`}
+                title={tx('share.sharedBy', state.boot?.access[p.id]?.owner?.name ?? '')}
+                onClick={() => setScope(p.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  menu.openAtPoint(e.clientX, e.clientY, projectMenu(ws, p));
+                }}
+              >
+                <span className="dot" style={{ background: p.color }} />
+                <span>{p.name}</span>
+                <span className="n">{openOf(p.id)}</span>
+              </button>
+              <button
+                className="nav-more"
+                title={tx('sidebar.editProject')}
+                aria-label={tx('sidebar.editProject2', p.name)}
+                aria-haspopup="menu"
+                onClick={(e) => menu.openAt(e.currentTarget, () => projectMenu(ws, p), e.detail === 0)}
+              >
+                ⋯
+              </button>
+            </div>
+          ))}
+          {/* A page alone opens like for everybody else who has its link. */}
+          {state.boot?.sharedNotes.map((n) => (
+            <a className="nav-i" key={n.id} href={`/s/${n.id}`} title={tx('share.sharedBy', n.owner)}>
+              <span className="note-ico">{n.icon || DOC_ICON}</span>
+              <span className={n.title ? '' : 'muted'}>{n.title || tx('notes.untitled')}</span>
+            </a>
+          ))}
+        </div>
+      )}
 
       {/* Nur dieser Bereich scrollt; Kopf, Projekte, Konto und Fußzeile stehen fest. */}
       <div className="side-scroll">
@@ -319,6 +359,7 @@ function ProjectItem({
 }) {
   const target = { type: 'project', project } as const;
   const zone = useZone(target);
+  const shared = useStore((s) => !!s.boot?.shared.includes(project.id));
   return (
     <button
       className={`nav-i ${on ? 'on' : ''} ${zone ? (zone === 'into' ? 'dz-on' : `dz-${zone}`) : ''}`}
@@ -331,6 +372,7 @@ function ProjectItem({
     >
       <span className="dot" style={{ background: project.color }} />
       <span>{project.name}</span>
+      {shared && SHARED_ICON}
       <span className="n">{open}</span>
     </button>
   );

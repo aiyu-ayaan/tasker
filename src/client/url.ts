@@ -3,6 +3,7 @@ import { SHOWN_STATUS, type Status } from '@shared/model.js';
 import type { OutlineFilter } from '@shared/outline.js';
 import { pushEntry, replaceEntry } from './back.js';
 import { keepDetached } from './detached.js';
+import { FILE } from './file.js';
 import { ambiguousView, archiveWorkspace, homeView, useStore, VIEWS, type View } from './store.js';
 
 /**
@@ -30,10 +31,9 @@ const asStatus = (v: string | null): Status | null =>
   (SHOWN_STATUS as readonly string[]).includes(v ?? '') ? (v as Status) : null;
 
 const parse = (): Place | null => {
-  const [scope, second, third] = location.pathname
-    .split('/')
-    .filter(Boolean)
-    .map(decodeURIComponent);
+  const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  // `/s/<file>/<view>/<id>`: one project or page alone. The page itself is what is open at first.
+  const [scope, second, third] = FILE ? ['all', ...(parts.length > 2 ? parts.slice(2) : ['notes', FILE])] : parts;
   if (!scope) return null;
   const q = new URLSearchParams(location.search);
   const filter = {
@@ -72,7 +72,9 @@ const needsView = (s: S): boolean => {
 
 const format = (s: S): string => {
   const { scope, view, selected, filter } = s;
-  const path = [scope, ...(needsView(s) ? [view] : []), ...(selected ? [selected] : [])]
+  // The page a link leads to needs no more than the link.
+  if (FILE && view === 'notes' && selected === FILE) return `/s/${FILE}`;
+  const path = [...(FILE ? ['s', FILE] : [scope]), ...(needsView(s) ? [view] : []), ...(selected ? [selected] : [])]
     .map(encodeURIComponent)
     .join('/');
   const q = new URLSearchParams();

@@ -1,5 +1,6 @@
 import type { Envelope } from '@shared/events.js';
 import { CLIENT_ID } from './api.js';
+import { FILE } from './file.js';
 import { useStore } from './store.js';
 
 /**
@@ -24,7 +25,7 @@ export function connectEvents(): () => void {
 
   const open = (): void => {
     retry = null;
-    const s = new EventSource(`/api/events?client=${encodeURIComponent(CLIENT_ID)}`);
+    const s = new EventSource(`/api/events?client=${encodeURIComponent(CLIENT_ID)}${FILE ? `&file=${FILE}` : ''}`);
     source = s;
 
     s.addEventListener('ready', () => {
