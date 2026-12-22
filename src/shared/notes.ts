@@ -1,4 +1,5 @@
 import type { Note } from './model.js';
+import { refsIn } from './refs.js';
 
 /** The page tree of the notes – pure logic, shared by sidebar and page view. */
 export type TreeNode<T> = { note: T; kids: TreeNode<T>[] };
@@ -65,4 +66,19 @@ export function notesByDay(notes: Note[], now = new Date()): { day: string; ago:
     out.at(-1)?.notes.push(note);
   }
   return out;
+}
+
+const mentions = new WeakMap<Note[], Map<number, Note[]>>();
+
+/** Which pages mention a task or milestone, by its number. Counted once per state of the notes. */
+export function notesByRef(notes: Note[]): Map<number, Note[]> {
+  let map = mentions.get(notes);
+  if (!map) {
+    map = new Map();
+    for (const note of notes) {
+      for (const ref of new Set(refsIn(note.desc))) map.set(ref, [...(map.get(ref) ?? []), note]);
+    }
+    mentions.set(notes, map);
+  }
+  return map;
 }
