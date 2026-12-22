@@ -1,6 +1,6 @@
 // Desktop client: a window onto a self-hosted Tasker server. No data lives here
 // except the server address; sync is the server's job.
-const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, nativeTheme, session, shell } = require('electron');
 const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -40,6 +40,7 @@ const showSetup = (error) => win.loadFile(SETUP_FILE, { query: error ? { error }
 
 async function showServer() {
   try {
+    await win.loadFile(join(__dirname, 'splash.html'));
     await win.loadURL(server);
   } catch (e) {
     if (e.code !== 'ERR_ABORTED') await showSetup('desktop.loadFailed');
@@ -51,8 +52,14 @@ function createWindow() {
     width: 1280,
     height: 860,
     autoHideMenuBar: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1a1e1f' : '#ffffff',
     icon: join(__dirname, '../src/client/public/icon-512.png'),
-    webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true },
+    webPreferences: {
+      preload: join(__dirname, 'preload.cjs'),
+      additionalArguments: [`--opened=${Date.now()}`],
+      contextIsolation: true,
+      sandbox: true,
+    },
   });
   void (server ? showServer() : showSetup());
 }
