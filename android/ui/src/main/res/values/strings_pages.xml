@@ -1,0 +1,28 @@
+<resources>
+    <string name="in_progress">In progress</string>
+    <string name="up_next">Up next</string>
+    <string name="pages">Pages</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="more_in_plan">%1$d more in the plan</string>
+    <string name="nothing_in_progress">Nothing in progress. Take one from below.</string>
+    <string name="no_tasks">No tasks yet</string>
+    <string name="no_tasks_hint">Add one with the plus button.</string>
+    <string name="no_pages">No pages yet</string>
+    <string name="no_pages_hint">Write down ideas, meetings and lists. Type $ to name a task.</string>
+    <string name="tasks_done">%1$d of %2$d tasks done</string>
+    <string name="full_size">Open in full size</string>
+    <string name="edited_at">Edited %1$s</string>
+    <string name="subpages">Subpages</string>
+    <string name="page_full">This page is too long to be saved. Move a part of it to another page.</string>
+    <string name="also_here">Also here: %1$s</string>
+    <string name="guest_n">Guest %1$d</string>
+    <string name="guest_named">%1$s (guest)</string>
+    <string name="page_icon">Icon</string>
+    <string name="add_icon">Add icon</string>
+    <string name="other_icon">Another emoji</string>
+    <string name="remove_icon">Remove icon</string>
+    <string name="image_kind">GIF and SVG pictures cannot be uploaded. Choose a photo, PNG, JPEG or WebP.</string>
+    <string name="image_unreadable">This picture could not be read. Choose another one.</string>
+    <string name="drawing_view_only">%1$s: drawings are changed on the desktop</string>
+</resources>
