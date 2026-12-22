@@ -52,6 +52,7 @@ export class AddonHub {
   private requests = new Map<string, Request>();
   private next = 1;
   private shown = '[]';
+  private shownProjects: string[] = [];
   private readonly graceMs: number;
   private readonly acceptMs: number;
   private readonly finishMs: number;
@@ -120,6 +121,11 @@ export class AddonHub {
     return requestId;
   }
 
+  /** The project of a running request. */
+  projectOf(requestId: string): string | null {
+    return this.requests.get(requestId)?.projectId ?? null;
+  }
+
   /** Was das Addon meldet. `false`: diesen Auftrag gibt es nicht (mehr). */
   status(requestId: string, state: Exclude<RefineState, 'sent'>, message: string | null): boolean {
     const request = this.requests.get(requestId);
@@ -146,7 +152,9 @@ export class AddonHub {
   }
 
   private report(requestId: string, request: Request, message: string | null): void {
-    this.bus.publish({ type: 'godot', requestId, taskId: request.taskId, state: request.state, message });
+    this.bus.publish({ type: 'godot', requestId, taskId: request.taskId, state: request.state, message }, null, {
+      projects: [request.projectId],
+    });
   }
 
   /** Meldet die Liste, wenn sie sich geändert hat. */
@@ -155,6 +163,9 @@ export class AddonHub {
     const now = JSON.stringify(addons.map((a) => [a.projectId, a.name, a.since]));
     if (now === this.shown) return;
     this.shown = now;
-    this.bus.publish({ type: 'addons', addons });
+    const projects = addons.map((a) => a.projectId);
+    // Whoever just lost their add-on has to hear it too.
+    this.bus.publish({ type: 'addons', addons }, null, { projects: [...new Set([...projects, ...this.shownProjects])] });
+    this.shownProjects = projects;
   }
 }

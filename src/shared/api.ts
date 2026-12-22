@@ -372,6 +372,8 @@ export const trashRow = z.object({
   project_id: id.nullable(),
   payload: z.string(),
   deleted_at: z.string().max(40),
+  /** Set by the server; a changed row is refused. */
+  sig: z.string().max(100),
 });
 
 export type TrashRow = z.infer<typeof trashRow>;

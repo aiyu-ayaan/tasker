@@ -27,8 +27,8 @@ beforeEach(() => {
   migrate(ctx.db, { migrationsFolder: 'db/migrations' });
 });
 
-const ms = (id: string) => loadBootstrap(ctx).milestones.find((m) => m.id === id) as Milestone;
-const rel = (id: string) => loadBootstrap(ctx).releases.find((r) => r.id === id) as Release;
+const ms = (id: string) => loadBootstrap(ctx, 'all').milestones.find((m) => m.id === id) as Milestone;
+const rel = (id: string) => loadBootstrap(ctx, 'all').releases.find((r) => r.id === id) as Release;
 const set = (id: string, changes: Record<string, unknown>) => patch(ctx, 'milestone', id, ms(id).version, changes);
 /** Ein Release mit Milestones aus so vielen Aufgaben – beim Tempo 8 sind 8 Aufgaben eine Woche. */
 function setup(...sizes: [string, number, Record<string, unknown>?][]) {

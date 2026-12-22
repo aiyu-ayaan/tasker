@@ -16,9 +16,11 @@ import { CLIENT_HEADER } from '../shared/events.js';
 import type { Data } from '../shared/model.js';
 import { milestoneStats } from '../shared/progress.js';
 import { Workspace } from '../shared/workspace.js';
+import type { User } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { dataRoutes } from './routes.js';
+import { addUser, signedIn } from './testing.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-routes-'));
 const opened: DbCtx[] = [];
@@ -28,6 +30,7 @@ after(() => {
 });
 
 let app: Hono;
+let anna: User;
 let bus: EventBus;
 let seen: Envelope[];
 let n = 0;
@@ -39,7 +42,8 @@ beforeEach(() => {
   bus = new EventBus();
   seen = [];
   bus.subscribe((e) => seen.push(e));
-  app = dataRoutes(ctx, bus);
+  anna = addUser(ctx);
+  app = signedIn(anna, dataRoutes(ctx, bus));
 });
 
 const send = async (method: string, path: string, body?: unknown, client?: string) => {
@@ -59,7 +63,7 @@ const mk = async (kind: string, input: unknown) => (await send('POST', `/kind/${
 describe('Routen', () => {
   it('der Änderungs-Strom endet von selbst und bittet um schnellen Neuversuch', async () => {
     // Railway bricht eine Anfrage nach 15 Minuten hart ab – der Server muss vorher selbst schließen.
-    const short = dataRoutes(opened[opened.length - 1] as DbCtx, bus, { streamMs: 150 });
+    const short = signedIn(anna, dataRoutes(opened[opened.length - 1] as DbCtx, bus, { streamMs: 150 }));
     const started = Date.now();
     const res = await short.request('/events');
     assert.equal(res.headers.get('content-type'), 'text/event-stream');

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { convertCodecksRefs, importCodecks, parseCsv } from './codecks.js';
+import { addUser, own } from './testing.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { archive, create, loadBootstrap, patch } from './repo.js';
 
@@ -19,10 +20,13 @@ after(() => {
 let ctx: DbCtx;
 let n = 0;
 
+let owner: string;
+
 beforeEach(() => {
   ctx = createDbCtx(join(dir, `t${n++}.db`));
   opened.push(ctx);
   migrate(ctx.db, { migrationsFolder: 'db/migrations' });
+  owner = addUser(ctx).id;
 });
 
 const HEAD =
@@ -80,7 +84,7 @@ describe('Codecks-Import', () => {
   });
 
   it('bildet Projekt, Decks, Hero-Cards, Milestone und Doku ab', () => {
-    const summary = importCodecks(ctx, CSV);
+    const summary = importCodecks(ctx, CSV, { owner });
     assert.deepEqual(summary, {
       projects: ['Spiel'],
       sections: ['Kampf', 'Bugs'],
@@ -92,7 +96,7 @@ describe('Codecks-Import', () => {
       unclear: 1,
     });
 
-    const data = loadBootstrap(ctx);
+    const data = loadBootstrap(ctx, 'all');
     const task = (title: string) => data.tasks.find((t) => t.title === title)!;
     // Aus jedem Deck wird ein Abschnitt im Designbuch.
     const sec = (name: string) => data.tasks.find((t) => t.doc && t.title === name && t.maturity === 'idee')!.id;
@@ -134,19 +138,23 @@ describe('Codecks-Import', () => {
   });
 
   it('schreibt bei der Vorschau nichts', () => {
-    const summary = importCodecks(ctx, CSV, { dryRun: true });
+    const summary = importCodecks(ctx, CSV, { owner, dryRun: true });
     assert.equal(summary.tasks, 3);
-    assert.equal(loadBootstrap(ctx).projects.length, 0);
+    assert.equal(loadBootstrap(ctx, 'all').projects.length, 0);
   });
 
   it('bricht ab, wenn das Projekt schon existiert – ohne Reste', () => {
     create(ctx, 'project', { name: 'Spiel' });
-    assert.throws(() => importCodecks(ctx, CSV), /already exists/);
-    assert.equal(loadBootstrap(ctx).tasks.length, 0);
+    own(ctx, addUser(ctx, 'bob'));
+    // A project of the same name that belongs to somebody else is not in the way.
+    importCodecks(ctx, CSV, { owner, dryRun: true });
+    ctx.sqlite.prepare('UPDATE resource_owner SET user_id = ?').run(owner);
+    assert.throws(() => importCodecks(ctx, CSV, { owner }), /already exists/);
+    assert.equal(loadBootstrap(ctx, 'all').tasks.length, 0);
   });
 
   it('lehnt eine Datei ohne die nötigen Spalten ab', () => {
-    assert.throws(() => importCodecks(ctx, '"Title";"Content"\n"a";"b"'), /missing/);
+    assert.throws(() => importCodecks(ctx, '"Title";"Content"\n"a";"b"', { owner }), /missing/);
   });
 });
 
@@ -159,18 +167,18 @@ describe('Codecks-Verweise umwandeln', () => {
   ].join('\r\n');
 
   const setup = () => {
-    importCodecks(ctx, CARDS);
-    const data = loadBootstrap(ctx);
+    importCodecks(ctx, CARDS, { owner });
+    const data = loadBootstrap(ctx, 'all');
     const task = (title: string) => data.tasks.find((t) => t.title === title)!;
     return { task, ref: (title: string) => task(title).ref };
   };
-  const descOf = (title: string) => loadBootstrap(ctx).tasks.find((t) => t.title === title)!.desc;
+  const descOf = (title: string) => loadBootstrap(ctx, 'all').tasks.find((t) => t.title === title)!.desc;
   const archivedDesc = (title: string) =>
     (ctx.sqlite.prepare('SELECT desc FROM task WHERE title = ?').get(title) as { desc: string }).desc;
 
   it('macht aus bekannten Karten Tasker-Nummern, aus unbekannten Codecks-Links', () => {
     const { ref } = setup();
-    const preview = convertCodecksRefs(ctx, [CARDS], { dryRun: true });
+    const preview = convertCodecksRefs(ctx, [CARDS], { scope: 'all', dryRun: true });
     assert.equal(descOf('Absturz'), 'Behebt $3z6 und $3sv, siehe `$3yw`.');
     assert.deepEqual(
       preview.texts.find((t) => t.title === 'Absturz')?.changes.map((c) => [c.code, c.ref, c.link]),
@@ -180,7 +188,7 @@ describe('Codecks-Verweise umwandeln', () => {
       ],
     );
 
-    convertCodecksRefs(ctx, [CARDS]);
+    convertCodecksRefs(ctx, [CARDS], { scope: 'all' });
     assert.equal(
       descOf('Absturz'),
       `Behebt $${ref('Ausgang öffnen')} und [$3sv](https://x.codecks.io/card/3sv), siehe \`$3yw\`.`,
@@ -192,11 +200,11 @@ describe('Codecks-Verweise umwandeln', () => {
     const { ref } = setup();
     // Als wären schon 99 Nummern vergeben.
     ctx.sqlite.prepare('UPDATE ref_seq SET next = 100').run();
-    const preview = convertCodecksRefs(ctx, [CARDS], { dryRun: true });
+    const preview = convertCodecksRefs(ctx, [CARDS], { scope: 'all', dryRun: true });
     const unclear = preview.texts.flatMap((t) => t.changes).filter((c) => !c.ref && !c.link);
     assert.deepEqual(unclear.map((c) => c.code), ['12']);
 
-    convertCodecksRefs(ctx, [CARDS]);
+    convertCodecksRefs(ctx, [CARDS], { scope: 'all' });
     // $345 kennt der Export. $150 nicht, liegt aber über der höchsten Nummer und muss
     // weg, bevor der Zähler dort ankommt. $12 könnte schon ein Tasker-Verweis sein.
     assert.equal(
@@ -204,7 +212,7 @@ describe('Codecks-Verweise umwandeln', () => {
       `Von $${ref('Alte Idee')}, [$150](https://x.codecks.io/card/150) und $12, kostet 5$.`,
     );
 
-    const again = convertCodecksRefs(ctx, [CARDS], { dryRun: true });
+    const again = convertCodecksRefs(ctx, [CARDS], { scope: 'all', dryRun: true });
     assert.deepEqual(again.skipped, ['Spiel']);
     assert.deepEqual(again.texts, []);
   });
@@ -213,7 +221,7 @@ describe('Codecks-Verweise umwandeln', () => {
     const { task } = setup();
     archive(ctx, 'task', task('Ausgang öffnen').id);
     patch(ctx, 'task', task('Absturz').id, task('Absturz').version, { title: 'Absturz beim Laden' });
-    convertCodecksRefs(ctx, [CARDS]);
+    convertCodecksRefs(ctx, [CARDS], { scope: 'all' });
     assert.match(archivedDesc('Ausgang öffnen'), /\[\$3yw\]\(https:\/\/x\.codecks\.io\/card\/3yw\)/);
     assert.ok(descOf('Absturz beim Laden').startsWith(`Behebt $${task('Ausgang öffnen').ref} `));
   });

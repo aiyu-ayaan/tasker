@@ -10,11 +10,13 @@ import { after, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import type { Envelope } from '../shared/events.js';
 import type { Task } from '../shared/model.js';
+import type { User } from './auth.js';
+import { addUser, own } from './testing.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { handleMcp } from './mcp.js';
 import { create } from './repo.js';
-import { createToken, listTokens, revokeToken, tokenValid } from './tokens.js';
+import { createToken, listTokens, revokeToken, tokenUser } from './tokens.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-mcp-'));
 const opened: DbCtx[] = [];
@@ -27,6 +29,7 @@ let ctx: DbCtx;
 let bus: EventBus;
 let seen: Envelope[];
 let projectId: string;
+let anna: User;
 let n = 0;
 
 beforeEach(() => {
@@ -36,7 +39,9 @@ beforeEach(() => {
   bus = new EventBus();
   seen = [];
   bus.subscribe((e) => seen.push(e));
+  anna = addUser(ctx);
   projectId = (create(ctx, 'project', { name: 'Spiel' }) as { id: string }).id;
+  own(ctx, anna);
 });
 
 let rpcId = 0;
@@ -44,6 +49,7 @@ async function call(name: string, args: Record<string, unknown> = {}) {
   const res = await handleMcp(
     ctx,
     bus,
+    anna,
     new Request('http://localhost/mcp', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
@@ -58,20 +64,20 @@ async function call(name: string, args: Record<string, unknown> = {}) {
 
 describe('Tokens', () => {
   it('gilt nur als Bearer und nur bis zum Zurückziehen', () => {
-    const t = createToken(ctx, 'Laptop');
+    const t = createToken(ctx, anna.id, 'Laptop');
     assert.match(t.token, /^tsk_/);
-    assert.equal(tokenValid(ctx, `Bearer ${t.token}`), true);
-    assert.equal(tokenValid(ctx, t.token), false);
-    assert.equal(tokenValid(ctx, `Bearer ${t.token}x`), false);
-    assert.equal(tokenValid(ctx, undefined), false);
+    assert.equal(tokenUser(ctx, `Bearer ${t.token}`)?.id, anna.id);
+    assert.equal(tokenUser(ctx, t.token), null);
+    assert.equal(tokenUser(ctx, `Bearer ${t.token}x`), null);
+    assert.equal(tokenUser(ctx, undefined), null);
 
-    const listed = listTokens(ctx);
+    const listed = listTokens(ctx, anna.id);
     assert.equal(listed.length, 1);
     assert.ok(listed[0]?.lastUsedAt, 'Benutzung wird vermerkt');
     assert.ok(!JSON.stringify(listed).includes(t.token), 'das Token selbst steht nirgends');
 
-    assert.equal(revokeToken(ctx, t.id), true);
-    assert.equal(tokenValid(ctx, `Bearer ${t.token}`), false);
+    assert.equal(revokeToken(ctx, anna.id, t.id), true);
+    assert.equal(tokenUser(ctx, `Bearer ${t.token}`), null);
   });
 });
 

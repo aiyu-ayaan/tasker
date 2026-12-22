@@ -11,9 +11,9 @@ describe('Änderungs-Verteiler', () => {
     const stopA = bus.subscribe((e) => a.push(e));
     bus.subscribe((e) => b.push(e));
 
-    bus.publish({ type: 'reload', reason: 'Test' }, 'tab-1');
+    bus.publish({ type: 'reload', reason: 'Test' }, 'tab-1', { user: 'u' });
     stopA();
-    bus.publish({ type: 'reload', reason: 'Zweitens' }, null);
+    bus.publish({ type: 'reload', reason: 'Zweitens' }, null, { user: 'u' });
 
     assert.equal(a.length, 1, 'nach dem Abmelden kommt nichts mehr an');
     assert.equal(a[0]?.origin, 'tab-1');
@@ -33,7 +33,7 @@ describe('Änderungs-Verteiler', () => {
     });
     bus.subscribe((e) => seen.push(e.id));
 
-    bus.publish({ type: 'reload', reason: 'Test' });
+    bus.publish({ type: 'reload', reason: 'Test' }, null, { user: 'u' });
     assert.deepEqual(seen, [1]);
   });
 });

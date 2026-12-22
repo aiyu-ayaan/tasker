@@ -61,7 +61,7 @@ describe('Verweis-Nummern', () => {
     const a = create(ctx, 'task', { projectId: p.id, title: 'A' }) as Task;
     create(ctx, 'task', { projectId: p.id, parentId: a.id, title: 'Kind' });
     duplicate(ctx, a.id);
-    const refs = loadBootstrap(ctx).tasks.map((t) => t.ref);
+    const refs = loadBootstrap(ctx, 'all').tasks.map((t) => t.ref);
     assert.deepEqual([...refs].sort((x, y) => x - y), [1, 2, 3, 4]);
   });
 
@@ -73,7 +73,7 @@ describe('Verweis-Nummern', () => {
     const b = create(ctx, 'task', { projectId: p.id, title: 'B' }) as Task;
     assert.equal(b.ref, 2);
     restoreTrash(ctx, trashId);
-    const back = loadBootstrap(ctx).tasks.find((t) => t.id === a.id);
+    const back = loadBootstrap(ctx, 'all').tasks.find((t) => t.id === a.id);
     assert.equal(back?.ref, 1);
   });
 

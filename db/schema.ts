@@ -657,14 +657,50 @@ export const trash = sqliteTable(
 );
 
 /**
- * Alles, wovon es genau eine Zeile gibt: Konto (E-Mail, Name, Avatar,
- * Passwort-Hash) und dauerhafte Einstellungen (Theme, Tempo, zuletzt gewähltes
- * Projekt). Ein einziger Nutzer, deshalb keine `user_id` an den Tabellen.
+ * Dauerhafte Einstellungen. Was einem Nutzer gehört (Theme, Schrift, Tempo),
+ * steht unter `user.<id>.…`, der Rest gilt für den ganzen Server.
  */
 export const settings = sqliteTable('setting', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
   updatedAt: text('updated_at').notNull().default(now),
+});
+
+/** The people who can sign in. The first one is the administrator. */
+export const users = sqliteTable('user', {
+  id: text('id').primaryKey(),
+  /** Always lower case, so that the unique index catches other spellings. */
+  email: text('email').notNull().unique(),
+  name: text('name').notNull(),
+  avatar: text('avatar').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  admin: integer('admin', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull().default(now),
+});
+
+/**
+ * Who owns a project, or a gallery folder that belongs to no project. No foreign key to
+ * the project: the row stays when the project is deleted, so that its trash and images
+ * keep their owner.
+ */
+export const resourceOwners = sqliteTable(
+  'resource_owner',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (t) => [index('resource_owner_user_idx').on(t.userId)],
+);
+
+/** One-time links to set a new password. Only the hash of the token is stored. */
+export const passwordResets = sqliteTable('password_reset', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: text('expires_at').notNull(),
 });
 
 /** Angemeldete Sitzungen, damit „Abmelden“ tatsächlich abmeldet. */
@@ -676,6 +712,7 @@ export const sessions = sqliteTable(
     expiresAt: text('expires_at').notNull(),
     lastSeenAt: text('last_seen_at').notNull().default(now),
     userAgent: text('user_agent'),
+    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
   },
   (t) => [index('session_expires_idx').on(t.expiresAt)],
 );
@@ -693,6 +730,7 @@ export const apiTokens = sqliteTable('api_token', {
   hint: text('hint').notNull(),
   createdAt: text('created_at').notNull().default(now),
   lastUsedAt: text('last_used_at'),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
 });
 
 /* ----------------------------------------------------------------- Relationen */

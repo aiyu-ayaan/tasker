@@ -35,7 +35,10 @@ import { convertibleItems, convertibleSections, replaceItems } from '../shared/c
 import { parentStatusAfter } from '../shared/parentStatus.js';
 import { refsIn, type RefStub } from '../shared/refs.js';
 import { effectiveReleases } from '../shared/releaseOf.js';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { inScope, scopeParams, TRASH_PROJECT, type Scope } from './access.js';
 import type { DbCtx } from './db.js';
+import { getSetting, setSetting } from './settings.js';
 import { dropPreviews, loadDrawingMeta, type DrawingMeta } from './drawings.js';
 import {
   archivedBonus,
@@ -78,45 +81,48 @@ export type Bootstrap = Data & {
 /** Nur aktives Material: das Archiv wird bei Bedarf gesondert geladen. */
 const ACTIVE_TASK = 't.hidden_by IS NULL AND t.archived_at IS NULL';
 
-export function loadBootstrap(ctx: DbCtx): Bootstrap {
-  const all = <T>(sql: string, ...p: unknown[]): T[] => ctx.sqlite.prepare(sql).all(...p) as T[];
+export function loadBootstrap(ctx: DbCtx, scope: Scope): Bootstrap {
+  const covered = scopeParams(scope);
+  const all = <T>(sql: string, ...p: unknown[]): T[] => ctx.sqlite.prepare(sql).all(...p, covered) as T[];
+  const mine = inScope('project_id');
+  const ofRelease = `release_id IN (SELECT id FROM "release" WHERE ${mine})`;
 
-  const projects = all<ProjectRow>('SELECT * FROM project ORDER BY sort_order');
-  const marks = all<MarkRow>('SELECT * FROM mark ORDER BY sort_order');
-  const groups = all<GroupRow>('SELECT * FROM "group" ORDER BY sort_order');
+  const projects = all<ProjectRow>(`SELECT * FROM project WHERE ${inScope('id')} ORDER BY sort_order`);
+  const marks = all<MarkRow>(`SELECT * FROM mark WHERE ${mine} ORDER BY sort_order`);
+  const groups = all<GroupRow>(`SELECT * FROM "group" WHERE ${mine} ORDER BY sort_order`);
   const milestones = all<MilestoneRow>(
-    'SELECT * FROM milestone WHERE archived_at IS NULL ORDER BY sort_order',
+    `SELECT * FROM milestone WHERE archived_at IS NULL AND ${mine} ORDER BY sort_order`,
   );
-  const releases = all<ReleaseRow>('SELECT * FROM "release" ORDER BY sort_order');
-  const stages = all<StageRow>('SELECT * FROM release_stage ORDER BY sort_order');
-  const headings = all<HeadingRow>('SELECT * FROM release_heading ORDER BY sort_order');
+  const releases = all<ReleaseRow>(`SELECT * FROM "release" WHERE ${mine} ORDER BY sort_order`);
+  const stages = all<StageRow>(`SELECT * FROM release_stage WHERE ${ofRelease} ORDER BY sort_order`);
+  const headings = all<HeadingRow>(`SELECT * FROM release_heading WHERE ${ofRelease} ORDER BY sort_order`);
   const tasks = all<TaskRow>(
-    `SELECT t.* FROM task t WHERE ${ACTIVE_TASK} ORDER BY t.sort_order, t.id`,
+    `SELECT t.* FROM task t WHERE ${ACTIVE_TASK} AND ${inScope('t.project_id')} ORDER BY t.sort_order, t.id`,
   );
-  const pillars = all<PillarRow>('SELECT * FROM pillar ORDER BY sort_order');
-  const terms = all<TermRow>('SELECT * FROM term ORDER BY lower(term)');
-  const catalogs = all<CatalogRow>('SELECT * FROM catalog ORDER BY name');
-  const notes = all<NoteRow>('SELECT * FROM note ORDER BY sort_order, created_at');
+  const pillars = all<PillarRow>(`SELECT * FROM pillar WHERE ${mine} ORDER BY sort_order`);
+  const terms = all<TermRow>(`SELECT * FROM term WHERE ${mine} ORDER BY lower(term)`);
+  const catalogs = all<CatalogRow>(`SELECT * FROM catalog WHERE ${mine} ORDER BY name`);
+  const notes = all<NoteRow>(`SELECT * FROM note WHERE ${mine} ORDER BY sort_order, created_at`);
   const pillarRows = all<{ task_id: string; pillar_id: string }>(
-    `SELECT sp.task_id, sp.pillar_id FROM section_pillar sp JOIN pillar p ON p.id = sp.pillar_id ORDER BY p.sort_order`,
+    `SELECT sp.task_id, sp.pillar_id FROM section_pillar sp JOIN pillar p ON p.id = sp.pillar_id WHERE ${inScope('p.project_id')} ORDER BY p.sort_order`,
   );
   // Archivierte Aufgaben zählen bei ihrem Abschnitt weiter als erledigt mit.
   const sectionArchived = all<{ id: string; ref: number; title: string; section_id: string; status: string }>(
-    `SELECT id, ref, title, section_id, status FROM task t WHERE section_id IS NOT NULL AND NOT (${ACTIVE_TASK})`,
+    `SELECT id, ref, title, section_id, status FROM task t WHERE section_id IS NOT NULL AND NOT (${ACTIVE_TASK}) AND ${mine}`,
   );
 
   // Labels und Abhängigkeiten nur für das, was wir auch ausliefern.
   const tagRows = all<{ task_id: string; tag: string }>(
     `SELECT tt.task_id, tt.tag FROM task_tag tt JOIN task t ON t.id = tt.task_id
-     WHERE ${ACTIVE_TASK} ORDER BY tt.tag`,
+     WHERE ${ACTIVE_TASK} AND ${inScope('t.project_id')} ORDER BY tt.tag`,
   );
   const taskDeps = all<{ from_id: string; to_id: string }>(
     `SELECT d.from_id, d.to_id FROM dependency d JOIN task t ON t.id = d.from_id
-     WHERE d.kind = 'task' AND ${ACTIVE_TASK}`,
+     WHERE d.kind = 'task' AND ${ACTIVE_TASK} AND ${inScope('t.project_id')}`,
   );
   const msDeps = all<{ from_id: string; to_id: string }>(
     `SELECT d.from_id, d.to_id FROM dependency d JOIN milestone m ON m.id = d.from_id
-     WHERE d.kind = 'milestone' AND m.archived_at IS NULL`,
+     WHERE d.kind = 'milestone' AND m.archived_at IS NULL AND ${inScope('m.project_id')}`,
   );
 
   // Zeigt eine aktive Abhängigkeit ins Archiv, kommt nur der Titel mit.
@@ -125,18 +131,21 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
       `SELECT DISTINCT x.id, x.title FROM dependency d JOIN task x ON x.id = d.to_id
        JOIN task t ON t.id = d.from_id
        WHERE d.kind = 'task' AND ${ACTIVE_TASK}
-         AND (x.hidden_by IS NOT NULL OR x.archived_at IS NOT NULL)`,
+         AND (x.hidden_by IS NOT NULL OR x.archived_at IS NOT NULL)
+         AND ${inScope('x.project_id')} AND ${inScope('t.project_id')}`,
     ),
     ...all<{ id: string; title: string }>(
       `SELECT DISTINCT x.id, x.title FROM dependency d JOIN milestone x ON x.id = d.to_id
        JOIN milestone m ON m.id = d.from_id
-       WHERE d.kind = 'milestone' AND m.archived_at IS NULL AND x.archived_at IS NOT NULL`,
+       WHERE d.kind = 'milestone' AND m.archived_at IS NULL AND x.archived_at IS NOT NULL
+         AND ${inScope('x.project_id')} AND ${inScope('m.project_id')}`,
     ),
     // Ein Task kann auch auf einen Milestone warten.
     ...all<{ id: string; title: string }>(
       `SELECT DISTINCT x.id, x.title FROM dependency d JOIN milestone x ON x.id = d.to_id
        JOIN task t ON t.id = d.from_id
-       WHERE d.kind = 'task' AND ${ACTIVE_TASK} AND x.archived_at IS NOT NULL`,
+       WHERE d.kind = 'task' AND ${ACTIVE_TASK} AND x.archived_at IS NOT NULL
+         AND ${inScope('x.project_id')} AND ${inScope('t.project_id')}`,
     ),
   ].map((r) => ({ ...r, archived: true as const }));
 
@@ -148,9 +157,9 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
   const inList = missing.map(() => '?').join(',');
   const refStubs: RefStub[] = missing.length
     ? all<RefStub>(
-        `SELECT id, ref, title, 'task' AS kind FROM task WHERE ref IN (${inList})
+        `SELECT id, ref, title, 'task' AS kind FROM task WHERE ref IN (${inList}) AND ${mine}
          UNION ALL
-         SELECT id, ref, title, 'milestone' AS kind FROM milestone WHERE ref IN (${inList})`,
+         SELECT id, ref, title, 'milestone' AS kind FROM milestone WHERE ref IN (${inList}) AND ${mine}`,
         ...missing,
         ...missing,
       )
@@ -162,7 +171,7 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
        SELECT project_id FROM task WHERE archived_at IS NOT NULL
        UNION ALL
        SELECT project_id FROM milestone WHERE archived_at IS NOT NULL
-     ) GROUP BY project_id`,
+     ) WHERE ${mine} GROUP BY project_id`,
   )) {
     archiveCounts[r.project_id] = r.c;
   }
@@ -198,11 +207,11 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
       sectionId: r.section_id,
       status: r.status as SetStatus,
     })),
-    archivedTasks: loadArchivedInPlace(ctx),
+    archivedTasks: loadArchivedInPlace(ctx, scope),
     stubs,
     refStubs,
     archiveCounts,
-    drawings: loadDrawingMeta(ctx),
+    drawings: loadDrawingMeta(ctx, scope),
   };
 }
 
@@ -218,7 +227,7 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
  * Ohne Labels; die Abhängigkeiten kommen mit, damit der Skill Tree die
  * Verbindungen auch zu Archiviertem zeichnen kann.
  */
-function loadArchivedInPlace(ctx: DbCtx): Task[] {
+function loadArchivedInPlace(ctx: DbCtx, scope: Scope): Task[] {
   const rows = ctx.sqlite
     .prepare(
       `WITH RECURSIVE sub(id) AS (
@@ -232,9 +241,9 @@ function loadArchivedInPlace(ctx: DbCtx): Task[] {
          UNION ALL
          SELECT t.id FROM task t JOIN sub ON t.parent_id = sub.id
        )
-       SELECT t.* FROM task t JOIN sub ON sub.id = t.id ORDER BY t.sort_order`,
+       SELECT t.* FROM task t JOIN sub ON sub.id = t.id WHERE ${inScope('t.project_id')} ORDER BY t.sort_order`,
     )
-    .all() as TaskRow[];
+    .all(scopeParams(scope)) as TaskRow[];
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const deps = ctx.sqlite
@@ -511,14 +520,16 @@ export type ArchivePage = {
 /** Das Archiv, seitenweise – wird erst beim Öffnen der Archivansicht geholt. */
 export function loadArchive(
   ctx: DbCtx,
+  scope: Scope,
   o: { q?: string | undefined; projectId?: string | undefined; limit: number; offset: number },
 ): ArchivePage {
   const like = `%${(o.q ?? '').toLowerCase()}%`;
   const where = `
     WHERE archived_at IS NOT NULL
       AND (:q = '' OR lower(title) LIKE :like)
-      AND (:pid IS NULL OR project_id = :pid)`;
-  const params = { q: o.q ?? '', like, pid: o.projectId ?? null };
+      AND (:pid IS NULL OR project_id = :pid)
+      AND ${inScope('project_id')}`;
+  const params = { q: o.q ?? '', like, pid: o.projectId ?? null, ...scopeParams(scope) };
 
   const sql = (select: string) => `
     SELECT ${select} FROM (
@@ -2040,11 +2051,11 @@ type TrashRow = {
   payload: string;
 };
 
-export function loadTrash(ctx: DbCtx): TrashEntry[] {
+export function loadTrash(ctx: DbCtx, scope: Scope): TrashEntry[] {
   const rows = ctx.sqlite
     // Gelöschte Zeichnungen liegen nur für „Rückgängig“ hier (siehe removeDrawing).
-    .prepare("SELECT * FROM trash WHERE kind != 'drawing' ORDER BY deleted_at DESC")
-    .all() as TrashRow[];
+    .prepare(`SELECT * FROM trash x WHERE x.kind != 'drawing' AND ${inScope(TRASH_PROJECT)} ORDER BY x.deleted_at DESC`)
+    .all(scopeParams(scope)) as TrashRow[];
 
   return rows.map((r) => {
     // Ein Bild bringt hier nur seine ID mit, deshalb der weitere Typ.
@@ -2348,7 +2359,7 @@ export function purgeTrash(ctx: DbCtx, ids: string[]): Undoable & { images: numb
         `SELECT id, kind, title, project_id, payload, deleted_at FROM trash
           WHERE id IN (SELECT value FROM json_each(?))`,
       )
-      .all(list) as TrashRowData[];
+      .all(list) as Omit<TrashRowData, 'sig'>[];
     ctx.sqlite.prepare('DELETE FROM trash WHERE id IN (SELECT value FROM json_each(?))').run(list);
 
     /**
@@ -2359,7 +2370,7 @@ export function purgeTrash(ctx: DbCtx, ids: string[]): Undoable & { images: numb
      * anlegen, dessen Bild nicht mehr da ist.
      */
     const { images, final } = purgeImagesFor(ctx, rows);
-    const back = rows.filter((r) => !final.has(r));
+    const back = rows.filter((r) => !final.has(r)).map((r) => ({ ...r, sig: signRow(ctx, r) }));
     return { count: rows.length, images, undo: back.length ? [{ op: 'unpurge' as const, rows: back }] : [] };
   })();
 }
@@ -2369,8 +2380,30 @@ function unpurge(ctx: DbCtx, rows: TrashRowData[]): void {
     `INSERT OR IGNORE INTO trash (id, kind, title, project_id, payload, deleted_at)
      VALUES (@id, @kind, @title, @project_id, @payload, @deleted_at)`,
   );
-  for (const r of rows) insert.run(r);
+  for (const { sig, ...r } of rows) {
+    if (!sameText(sig, signRow(ctx, r))) throw new NotFound();
+    insert.run(r);
+  }
 }
+
+/**
+ * The rows of a purge go to the browser and come back on "undo". They are written to the
+ * tables as they are, so the signature makes sure that they are still the same: otherwise
+ * anyone could restore made-up rows into somebody else's project.
+ */
+function signRow(ctx: DbCtx, r: Omit<TrashRowData, 'sig'>): string {
+  let secret = getSetting(ctx, 'server.secret');
+  if (!secret) {
+    secret = randomBytes(32).toString('base64url');
+    setSetting(ctx, 'server.secret', secret);
+  }
+  return createHmac('sha256', secret)
+    .update(JSON.stringify([r.id, r.kind, r.title, r.project_id, r.payload, r.deleted_at]))
+    .digest('base64url');
+}
+
+const sameText = (a: string, b: string): boolean =>
+  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** Läuft beim Start: alles, was die Frist überschritten hat, ist endgültig weg. */
 export function expireTrash(ctx: DbCtx, days = TRASH_DAYS): number {

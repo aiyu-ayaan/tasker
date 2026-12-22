@@ -12,6 +12,7 @@ import type { Hono } from 'hono';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { dataRoutes } from './routes.js';
+import { addUser, signedIn } from './testing.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-zeichnung-'));
 let ctx: DbCtx;
@@ -20,7 +21,7 @@ let app: Hono;
 before(() => {
   ctx = createDbCtx(join(dir, 'z.db'));
   migrate(ctx.db, { migrationsFolder: 'db/migrations' });
-  app = dataRoutes(ctx, new EventBus());
+  app = signedIn(addUser(ctx), dataRoutes(ctx, new EventBus()));
 });
 
 after(() => {

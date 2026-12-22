@@ -1,4 +1,5 @@
 import type { Step, Undoable } from '../shared/api.js';
+import { inScope, scopeParams, type Scope } from './access.js';
 import type { DbCtx } from './db.js';
 import { newId } from './ids.js';
 import { isPacked, pack, unpack } from './packing.js';
@@ -98,14 +99,16 @@ function toScene(raw: string): Scene {
 const toDrawing = (r: Row): Drawing => ({ ...toMeta(r), scene: toScene(unpack(r.shapes)) });
 
 /** Nur die Namen – das reicht dem Startpaket für die Anzeige in der Liste. */
-export const loadDrawingMeta = (ctx: DbCtx): DrawingMeta[] =>
+export const loadDrawingMeta = (ctx: DbCtx, scope: Scope): DrawingMeta[] =>
   (
     ctx.sqlite
       .prepare(
-        `SELECT id, version, task_id, milestone_id, name, sort_order, updated_at,
-                preview_svg IS NOT NULL AS has_preview FROM drawing ORDER BY sort_order`,
+        `SELECT d.id, d.version, d.task_id, d.milestone_id, d.name, d.sort_order, d.updated_at,
+                d.preview_svg IS NOT NULL AS has_preview
+           FROM drawing d LEFT JOIN task t ON t.id = d.task_id LEFT JOIN milestone m ON m.id = d.milestone_id
+          WHERE ${inScope('COALESCE(t.project_id, m.project_id)')} ORDER BY d.sort_order`,
       )
-      .all() as Row[]
+      .all(scopeParams(scope)) as Row[]
   ).map(toMeta);
 
 export const loadDrawings = (ctx: DbCtx, owner: Owner): Drawing[] =>

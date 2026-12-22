@@ -3,6 +3,7 @@ import type { EndChange } from '../shared/model.js';
 import { releaseGroups } from '../shared/release.js';
 import { dateFromWeeks, schedule, timelineMilestones } from '../shared/schedule.js';
 import { Workspace } from '../shared/workspace.js';
+import { ownerOf } from './access.js';
 import type { DbCtx } from './db.js';
 import { loadBootstrap } from './repo.js';
 import { getSettings } from './settings.js';
@@ -64,12 +65,12 @@ export function recordEndChange(ctx: DbCtx, id: string, before: Row, after: Row,
  * Gerechnet wird wie im Zeitplan der Web-App.
  */
 export function beginRelease(ctx: DbCtx, milestoneId: string, today: Date = new Date()): void {
-  const ws = new Workspace(loadBootstrap(ctx));
+  const ws = new Workspace(loadBootstrap(ctx, 'all'));
   const m = ws.milestone(milestoneId);
   const release = m ? ws.releaseOf(m) : null;
   if (!release || release.readyPlanned !== null || release.archivedAt !== null) return;
 
-  const { velocity } = getSettings(ctx);
+  const { velocity } = getSettings(ctx, ownerOf(ctx, release.projectId) ?? '');
   const { list } = schedule(ws, { velocity, today, milestones: timelineMilestones(ws) });
   const group = releaseGroups(ws, list).find((g) => g.release?.id === release.id);
   if (!group) return;

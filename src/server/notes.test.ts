@@ -29,11 +29,11 @@ beforeEach(() => {
 
 const page = (title: string, parentId: string | null = null, o: Record<string, unknown> = {}): Note =>
   create(ctx, 'note', { projectId: p, title, parentId, ...o }) as Note;
-const titles = (): string[] => loadBootstrap(ctx).notes.map((x) => x.title).sort();
+const titles = (): string[] => loadBootstrap(ctx, 'all').notes.map((x) => x.title).sort();
 
 describe('what a project is for', () => {
   const parts = (id: string) => {
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     return shownParts(boot, boot.projects.filter((x) => x.id === id));
   };
   const project = (mode?: string): Project => create(ctx, 'project', { name: 'X', ...(mode ? { mode } : {}) }) as Project;
@@ -84,7 +84,7 @@ describe('notes on the server', () => {
     page('D');
     const { trashId } = remove(ctx, 'note', a.id);
     assert.deepEqual(titles(), ['D']);
-    assert.equal(loadTrash(ctx)[0]?.noteCount, 2);
+    assert.equal(loadTrash(ctx, 'all')[0]?.noteCount, 2);
     restoreTrash(ctx, trashId);
     assert.deepEqual(titles(), ['A', 'B', 'C', 'D']);
   });
@@ -95,7 +95,7 @@ describe('notes on the server', () => {
     const { trashId } = remove(ctx, 'note', b.id);
     remove(ctx, 'note', a.id);
     restoreTrash(ctx, trashId);
-    assert.equal(loadBootstrap(ctx).notes[0]?.parentId, null);
+    assert.equal(loadBootstrap(ctx, 'all').notes[0]?.parentId, null);
   });
 
   it('goes to the trash with its project and returns with it', () => {
@@ -109,11 +109,11 @@ describe('notes on the server', () => {
   it('counts as a use of its images, also in the trash', () => {
     const a = page('A');
     const b = page('B', a.id, { desc: '![x](/api/bilder/bPic)' });
-    assert.equal(usage(ctx).get('bPic')?.live[0]?.id, b.id);
+    assert.equal(usage(ctx, 'all').get('bPic')?.live[0]?.id, b.id);
     const { trashId } = remove(ctx, 'note', a.id);
-    assert.equal(usage(ctx).get('bPic')?.trashed[0]?.id, b.id);
+    assert.equal(usage(ctx, 'all').get('bPic')?.trashed[0]?.id, b.id);
     stripRefs(ctx, 'bPic');
     restoreTrash(ctx, trashId);
-    assert.ok(!loadBootstrap(ctx).notes.find((x) => x.id === b.id)?.desc.includes('bPic'));
+    assert.ok(!loadBootstrap(ctx, 'all').notes.find((x) => x.id === b.id)?.desc.includes('bPic'));
   });
 });
