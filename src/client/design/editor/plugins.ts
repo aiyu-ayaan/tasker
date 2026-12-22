@@ -6,9 +6,9 @@ import { InputRule, inputRules, wrappingInputRule } from 'prosemirror-inputrules
 import { keymap } from 'prosemirror-keymap';
 import type { Node as PMNode, NodeType, ResolvedPos } from 'prosemirror-model';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list';
-import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type Transaction } from 'prosemirror-state';
+import { EditorState, NodeSelection, Plugin, PluginKey, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { addRowAfter, goToNextCell, isInTable, selectedRect, tableEditing } from 'prosemirror-tables';
-import { Decoration, DecorationSet } from 'prosemirror-view';
+import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { ligatureAt } from '@shared/ligatures.js';
 import { termHits } from '@shared/glossary.js';
 import { todayStamp } from '@shared/designStats.js';
@@ -559,3 +559,19 @@ export function designPlugins(env: EditorEnv): Plugin[] {
 }
 
 export { wrapIn };
+
+/**
+ * Replaces the document but touches only the stretch that differs, so that the
+ * caret stays where it is. Not a step for Ctrl+Z: someone else wrote it.
+ */
+export function applyDoc(view: EditorView, doc: PMNode): void {
+  const old = view.state.doc;
+  const from = old.content.findDiffStart(doc.content);
+  const end = old.content.findDiffEnd(doc.content);
+  if (from === null || !end) return;
+  const overlap = Math.max(0, from - Math.min(end.a, end.b));
+  const tr = view.state.tr.replace(from, end.a + overlap, doc.slice(from, end.b + overlap));
+  if (tr.doc.eq(doc)) view.dispatch(tr.setMeta('addToHistory', false));
+  // The stretch could not be fitted in exactly: take the whole document.
+  else view.updateState(EditorState.create({ doc, plugins: view.state.plugins }));
+}

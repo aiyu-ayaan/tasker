@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Workspace } from '@shared/workspace.js';
 import { useBackClose } from '../back.js';
-import { currentProjectId, useStore } from '../store.js';
+import { projectFor, useStore } from '../store.js';
 import { useDictation } from './dictation.js';
 import { LangChip } from './LangChip.js';
 import { TOOL_ICON } from './icons.js';
@@ -14,7 +14,7 @@ import { tx } from '../../shared/i18n/index.js';
  * Strg+Enter den neuen Task gleich zum Verfeinern hin.
  */
 export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }) {
-  const projectId = useStore(currentProjectId);
+  const projectId = useStore((s) => projectFor(s, 'tasks'));
   const project = projectId ? ws.project(projectId) : undefined;
   const godot = useStore((s) => s.addons.find((a) => a.projectId === projectId));
   const [text, setText] = useState('');

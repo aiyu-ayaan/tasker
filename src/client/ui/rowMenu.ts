@@ -3,6 +3,7 @@ import {
   isArchived,
   isDone,
   TASK_STATUS,
+  PROJECT_MODES,
   type Group,
   type Milestone,
   type Prio,
@@ -22,8 +23,10 @@ import {
   type OutlineView,
 } from '@shared/outline.js';
 import { planRelease, releaseLabel, releaseStatus } from '@shared/release.js';
+import { projectContent } from '@shared/projectMode.js';
 import type { Workspace } from '@shared/workspace.js';
 import { collapsedOf, useStore } from '../store.js';
+import { MODE_LABEL } from './ModePick.js';
 import {
   addAndEdit,
   addChild,
@@ -319,6 +322,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
   const store = useStore.getState();
   const i = ws.projects.indexOf(p);
   const last = ws.projects.length <= 1;
+  const has = store.boot ? projectContent(store.boot, p.id) : { tasks: false, notes: false };
 
   return [
     { label: tx('rowMenu.open'), onSelect: () => store.setScope(p.id) },
@@ -331,6 +335,16 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
         label: name,
         check: p.color.toLowerCase() === color.toLowerCase(),
         onSelect: () => void store.patch('project', p.id, { color }),
+      })),
+    },
+    {
+      label: tx('modePick.projectFor'),
+      // A half that has something in it stays – it would show anyway.
+      sub: PROJECT_MODES.map((m) => ({
+        label: MODE_LABEL[m],
+        check: p.mode === m,
+        disabled: (m === 'notes' && has.tasks) || (m === 'tasks' && has.notes),
+        onSelect: () => void store.patch('project', p.id, { mode: m }),
       })),
     },
     { sep: true },

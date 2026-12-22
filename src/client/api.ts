@@ -124,6 +124,7 @@ export type TrashEntry = {
   projectId: string | null;
   deletedAt: string;
   taskCount: number;
+  noteCount: number;
   where: string;
   drawingCount: number;
   milestoneCount: number;
@@ -154,7 +155,7 @@ export type ImageMeta = {
 /** Wo ein Bild steckt, getrennt nach dem Zustand des Umgebenden. */
 export type ImageUse = {
   /** Projekt und Markierung: dort ist es die Vorgabe für Titelbilder. */
-  kind: 'task' | 'milestone' | 'project' | 'mark';
+  kind: 'task' | 'milestone' | 'project' | 'mark' | 'note';
   id: string;
   title: string;
 };

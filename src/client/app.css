@@ -8,8 +8,10 @@
 /* Hülle, Seitenleiste, Kopf und Dialoge sind aus dem Prototyp übernommen. */
 
 .app {
+  /* Grows with the window: on a wide screen a fixed column looks lost and cuts off page titles. */
+  --side-w: clamp(236px, 13vw, 330px);
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
   height: 100%;
 }
 
@@ -28,7 +30,7 @@
 }
 
 .app.with-detail {
-  grid-template-columns: 236px minmax(360px, 1fr) minmax(440px, 38%);
+  grid-template-columns: var(--side-w) minmax(360px, 1fr) minmax(440px, 38%);
 }
 
 .app.side-collapsed {
@@ -266,6 +268,101 @@
   color: var(--ink);
 }
 
+/* The page tree of the notes: indented by depth, the arrow in front of the icon. */
+.note-row .nav-i {
+  padding-left: calc(20px + var(--d) * 14px);
+}
+.note-row .nav-i .dot {
+  margin-left: auto;
+}
+.note-row:hover .nav-i,
+.note-row:focus-within .nav-i {
+  padding-right: 54px;
+}
+.note-ico {
+  flex: none;
+  line-height: 1;
+}
+.note-caret {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.note-caret:hover {
+  color: var(--ink);
+}
+.note-row .note-caret {
+  position: absolute;
+  left: calc(3px + var(--d) * 14px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.nav-more.note-add {
+  right: 28px;
+}
+/* Touch shows both buttons all the time, so the title keeps clear of them. */
+@media (hover: none) {
+  .note-row .nav-i {
+    padding-right: 58px;
+  }
+}
+
+/* The sidebar as an overlay: rows big enough for a finger. */
+@media (max-width: 900px) {
+  .side .nav-i {
+    min-height: 40px;
+  }
+  .note-row .note-caret {
+    height: 40px;
+  }
+}
+
+/* A low window: the whole sidebar scrolls, or nothing would be left for the pages. */
+@media (max-height: 620px) {
+  .side {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .side > .side-scroll {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+@media (min-width: 1900px) {
+  .side .nav-i,
+  .side .new-proj {
+    padding-block: 8px;
+    font-size: 15px;
+  }
+}
+
+.notes-nav .nav-h {
+  padding-left: 3px;
+}
+.notes-home {
+  margin-right: auto;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.notes-home:hover,
+.notes-home.on {
+  color: var(--ink);
+}
+
 @media (hover: none) {
   .nav-more {
     opacity: 1;
@@ -290,6 +387,30 @@
   border-color: var(--accent);
   outline: none;
   background: var(--surface);
+}
+
+.mode-pick {
+  flex-wrap: nowrap;
+}
+
+.mode-pick button {
+  flex: 1;
+  white-space: nowrap;
+}
+
+/* Only while a project is being created. */
+.new-proj-box .mode-pick {
+  display: none;
+  margin-top: 6px;
+}
+
+.new-proj-box:focus-within .mode-pick {
+  display: flex;
+}
+
+.new-proj-box .mode-pick button {
+  padding: 4px 2px;
+  font-size: 12px;
 }
 
 .nav-i.dz-before {
@@ -3324,7 +3445,7 @@ button.prop:hover {
 /* Mittelbreit: der Inspektor schwebt rechts über der Liste. */
 @media (max-width: 1080px) and (min-width: 901px) {
   .app.with-detail {
-    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-columns: var(--side-w) minmax(0, 1fr);
   }
 
   .detail {
@@ -3332,7 +3453,7 @@ button.prop:hover {
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(520px, calc(100vw - 236px));
+    width: min(520px, calc(100vw - var(--side-w)));
     z-index: 20;
     box-shadow: var(--shadow);
   }
@@ -5174,7 +5295,7 @@ body:has(.bulk) .toast {
 
 @media (max-width: 1080px) and (min-width: 901px) {
   .app.with-detail .drop-panel {
-    width: min(520px, calc(100vw - 236px));
+    width: min(520px, calc(100vw - var(--side-w)));
   }
 }
 

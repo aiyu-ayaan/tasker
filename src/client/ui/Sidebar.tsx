@@ -1,15 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { effectiveTags } from '@shared/inherit.js';
-import { isDone, SHOWN_STATUS, type Project, type Task } from '@shared/model.js';
+import { isDone, SHOWN_STATUS, type Project, type ProjectMode, type Task } from '@shared/model.js';
 import { isLooseRoot, marksOf } from '@shared/outline.js';
 import { ownStatus } from '@shared/parentStatus.js';
 import type { Workspace } from '@shared/workspace.js';
 import { imageUrl, type Account } from '../api.js';
-import { archiveWorkspace, currentProjectId, useStore } from '../store.js';
+import { archiveWorkspace, currentProjectId, partsOf, useStore } from '../store.js';
 import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
 import { SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
 import { useMenu } from './Menu.js';
+import { ModePick } from './ModePick.js';
+import { NotesNav } from './NotesNav.js';
 import { projectMenu } from './rowMenu.js';
 import { bookLabels, setCover } from './Cards.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -40,6 +42,7 @@ export function Sidebar({
   const { scope, setScope, filter, setFilter, view, setView, settings, cycleTheme, toggleSide } =
     state;
   const projectId = currentProjectId(state);
+  const parts = partsOf(state);
 
   const inScope = (t: Task): boolean => scope === 'all' || t.projectId === scope;
   // Im Archiv zählt, was dort geladen ist – dafür braucht es die archivierten Aufgaben.
@@ -150,24 +153,15 @@ export function Sidebar({
         )}
 
         {/* Wie im Prototyp gleich ein Feld: Enter legt an, leer passiert nichts. */}
-        <input
-          className="new-proj"
-          placeholder={tx('sidebar.newProject')}
-          aria-label={tx('sidebar.createNewProject')}
-          autoComplete="off"
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return;
-            const input = e.currentTarget;
-            const name = input.value.trim();
-            if (!name) return;
-            input.value = '';
-            void state.addProject(name);
-          }}
-        />
+        <NewProject />
       </div>
 
       {/* Nur dieser Bereich scrollt; Kopf, Projekte, Konto und Fußzeile stehen fest. */}
       <div className="side-scroll">
+      {parts.notes && <NotesNav />}
+      {/* These filter tasks; in the notes they would do nothing. */}
+      {view !== 'notes' && parts.tasks && (
+      <>
       {/* Nach dem eigenen Status filtern (Wunsch des Nutzers) – der geerbte zählt nicht. */}
       <div className="nav" aria-label={tx('sidebar.status')}>
         <div className="nav-h">{tx('sidebar.status')}</div>
@@ -256,6 +250,8 @@ export function Sidebar({
         })}
         {!tags.length && <p className="side-hint">{tx('sidebar.noLabelsYet')}</p>}
       </div>
+      </>
+      )}
       </div>
 
       <button className="side-user" onClick={onProfile} title={tx('sidebar.profileAndSettings')}>
@@ -273,6 +269,32 @@ export function Sidebar({
       </div>
       {menu.node}
     </nav>
+  );
+}
+
+/** The field for a new project; while it is in use, the choice of what the project is for stands above it. */
+function NewProject() {
+  const [mode, setMode] = useState<ProjectMode>('both');
+  return (
+    <div className="new-proj-box">
+      <ModePick value={mode} onChange={setMode} />
+      <input
+        className="new-proj"
+        placeholder={tx('sidebar.newProject')}
+        aria-label={tx('sidebar.createNewProject')}
+        autoComplete="off"
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          const input = e.currentTarget;
+          const name = input.value.trim();
+          if (!name) return;
+          input.value = '';
+          input.blur();
+          setMode('both');
+          void useStore.getState().addProject(name, mode);
+        }}
+      />
+    </div>
   );
 }
 

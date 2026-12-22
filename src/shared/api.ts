@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATALOG_COLUMN_TYPES, MATURITY, MILESTONE_STATUS, TASK_STATUS } from './model.js';
+import { CATALOG_COLUMN_TYPES, MATURITY, MILESTONE_STATUS, PROJECT_MODES, TASK_STATUS } from './model.js';
 import { tx } from './i18n/index.js';
 
 /** Was der Client anlegen und ändern darf – die Grenze zwischen außen und innen. */
@@ -26,6 +26,7 @@ export const KINDS = [
   'pillar',
   'term',
   'catalog',
+  'note',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 export const kindSchema = z.enum(KINDS);
@@ -80,6 +81,9 @@ export const refineStatusBody = z
   })
   .strict();
 
+/** One emoji, or empty. Joined emoji are longer than they look. */
+const noteIcon = z.string().max(16);
+
 const catalogColumns = z
   .array(z.object({ id: z.string().min(1).max(40), name: z.string().max(100), type: z.enum(CATALOG_COLUMN_TYPES) }))
   .max(40);
@@ -93,7 +97,7 @@ const catalogRows = z
   .max(2000);
 
 export const createSchemas = {
-  project: z.object({ name: title, color: z.string().max(32).optional() }),
+  project: z.object({ name: title, color: z.string().max(32).optional(), mode: z.enum(PROJECT_MODES).optional() }),
   mark: z.object({ projectId: id, emoji: z.string().min(1).max(8), name: title }),
   group: z.object({ projectId: id, title }),
   // `name` ist die Versionsbezeichnung („0.4.0“). Die Kanäle bringt das neue
@@ -136,6 +140,14 @@ export const createSchemas = {
     columns: catalogColumns.optional(),
     rows: catalogRows.optional(),
   }),
+  note: z.object({
+    projectId: id,
+    /** The page it sits under; must belong to the same project. */
+    parentId: id.nullable().optional(),
+    icon: noteIcon.optional(),
+    title: title.optional(),
+    desc: desc.optional(),
+  }),
 } satisfies Record<Kind, z.ZodType>;
 
 export const patchSchemas = {
@@ -148,6 +160,7 @@ export const patchSchemas = {
       coverImageId: id.nullable(),
       // Bilder der Labels an Abschnitten des Designbuchs – immer die ganze Zuordnung.
       labelCovers: z.record(tag, id),
+      mode: z.enum(PROJECT_MODES),
     })
     .partial(),
   mark: z
@@ -212,6 +225,7 @@ export const patchSchemas = {
   catalog: z
     .object({ name: title, columns: catalogColumns, rows: catalogRows, view: z.enum(['table', 'cards']) })
     .partial(),
+  note: z.object({ title, desc, icon: noteIcon, parentId: id.nullable(), order: z.number() }).partial(),
 } satisfies Record<Kind, z.ZodType>;
 
 /** Jede Änderung nennt die Version, auf der sie beruht – sonst 409. */

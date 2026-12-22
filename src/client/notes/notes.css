@@ -1,0 +1,216 @@
+/* Notes – the page itself uses the styles of the design book (`.book`). */
+.book.notes {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* What counts is the room next to the sidebar, not the window. */
+.notes .center {
+  border: 0;
+  container-type: inline-size;
+  scrollbar-width: thin;
+}
+.book.notes .doc {
+  max-width: 820px;
+}
+.notes-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin: 0 -6px 18px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.notes-path button,
+.notes-subs button {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.notes-path button:hover,
+.notes-subs button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.notes-path button + button:not([aria-haspopup])::before {
+  content: '/';
+  margin-right: 8px;
+  color: var(--faint);
+}
+.notes-path .dot {
+  display: inline-block;
+  margin-right: 3px;
+}
+.notes-icon {
+  margin: 0 0 6px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 40px;
+  line-height: 1.1;
+  cursor: pointer;
+}
+.notes-icon:hover {
+  background: var(--hover);
+}
+.book.notes .doc-title {
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+/* The toolbar stays in reach on long pages. */
+.book.notes .sec-tools {
+  position: sticky;
+  top: 6px;
+  width: max-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+}
+.notes-h {
+  margin: 28px 0 8px;
+  font: 600 11px/1 var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.notes-board {
+  max-width: 1720px;
+  margin: 0 auto;
+  padding: clamp(18px, 3cqi, 44px) clamp(16px, 3cqi, 56px) 64px;
+}
+.notes-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-bottom: 20px;
+}
+.book.notes .notes-top .doc-title {
+  margin: 0;
+}
+.notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 14px;
+}
+.notes-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+  min-width: 0;
+  min-height: 168px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.notes-card:hover {
+  border-color: var(--accent);
+}
+.notes-card b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 16px/1.4 var(--display);
+}
+/* The text in the face it is written in, faded where it goes on. */
+.notes-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  align-self: start;
+  font: 14px/1.5 var(--read);
+  color: var(--muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.notes-card small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+.notes-card small span:nth-child(2) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notes-card time {
+  flex: none;
+}
+.notes-subs {
+  display: flex;
+  flex-direction: column;
+  margin-top: 28px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.notes-subs button {
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+
+/* A phone: one row per note is enough height, and the page menu needs a finger's width. */
+@container (max-width: 560px) {
+  .notes-card {
+    min-height: 0;
+  }
+  .notes-path button[aria-haspopup] {
+    padding: 8px 12px;
+  }
+  .notes-icon {
+    font-size: 34px;
+  }
+  .book.notes .doc-title {
+    font-size: 27px;
+  }
+  .notes-subs button {
+    padding: 10px 6px;
+  }
+}
+
+/* Room to spare: the subpages stand next to the text and stay in view. */
+@container (min-width: 1180px) {
+  .book.notes .doc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 64px;
+    max-width: 1180px;
+  }
+  .notes-subs {
+    position: sticky;
+    top: 28px;
+    align-self: start;
+    margin-top: 0;
+    padding: 0 0 0 18px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .notes-subs .notes-h {
+    margin: 6px 6px 8px;
+  }
+}
+@container (min-width: 1700px) {
+  .book.notes .doc {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    max-width: 1300px;
+  }
+  .book.notes .body {
+    font-size: 18px;
+  }
+  .book.notes .doc-title {
+    font-size: 40px;
+  }
+}

@@ -5,8 +5,8 @@ import { EditorState, TextSelection, type Command, type Transaction } from 'pros
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { guideQuestion } from '@shared/design.js';
-import type { SectionInfo } from '@shared/designStats.js';
-import type { Catalog, Task } from '@shared/model.js';
+import { mergeText } from '@shared/mergeText.js';
+import type { Catalog } from '@shared/model.js';
 import { useStore } from '../store.js';
 import { useDictation } from '../ui/dictation.js';
 import { DrawingEmbed, useDrawings } from '../ui/Drawings.js';
@@ -18,6 +18,7 @@ import { CatalogBlock, NEW_CATALOG_COLUMNS } from './Catalog.js';
 import { createDesign, type Book } from './data.js';
 import { parseMarkdown, serializeMarkdown } from './editor/markdown.js';
 import {
+  applyDoc,
   designPlugins,
   insertBlock,
   newDecision,
@@ -46,12 +47,27 @@ type Slash = { id: string; label: string; hint: string; keywords: string[] };
 const SLASH: Slash[] = [
   { id: 'todo', label: tx('sectionEditor.todolist'), hint: '[ ]', keywords: ['todo', 'checklist', 'checkbox', 'tasks'] },
   { id: 'question', label: tx('sectionEditor.openQuestion'), hint: '?', keywords: ['unclear', 'open', 'question'] },
-  { id: 'list', label: tx('sectionEditor.list'), hint: '-', keywords: ['list', tx('sectionEditor.bulleted'), 'points', 'list'] },
-  { id: 'table', label: tx('sectionEditor.table'), hint: '', keywords: ['table', 'table', 'spalten', 'zeilen'] },
-  { id: 'decision', label: tx('sectionEditor.decision'), hint: '', keywords: ['decision', 'beschluss', 'decision'] },
+  { id: 'list', label: tx('sectionEditor.list'), hint: '-', keywords: ['list', tx('sectionEditor.bulleted'), 'points'] },
+  { id: 'table', label: tx('sectionEditor.table'), hint: '', keywords: ['table', 'columns', 'rows'] },
+  { id: 'decision', label: tx('sectionEditor.decision'), hint: '', keywords: ['decision', 'resolution'] },
   { id: 'catalog', label: tx('sectionEditor.catalog'), hint: '', keywords: ['catalog', 'table', 'enemies', 'list'] },
-  { id: 'draw', label: tx('sectionEditor.drawing'), hint: '', keywords: ['drawing', 'skizze', 'excalidraw', 'draw'] },
+  { id: 'draw', label: tx('sectionEditor.drawing'), hint: '', keywords: ['drawing', 'sketch', 'excalidraw', 'draw'] },
+  { id: 'page', label: tx('sectionEditor.subpage'), hint: '', keywords: ['page', 'subpage', 'note'] },
 ];
+/** Catalogs and drawings hang on a section; subpages exist only in notes. */
+const HIDDEN = { task: ['page'], note: ['catalog', 'draw'] };
+
+/** What is being written: a section of the design book, or a page of the notes. */
+export type EditorPage = {
+  kind: 'task' | 'note';
+  id: string;
+  projectId: string;
+  title: string;
+  desc: string;
+  version: number;
+  /** The number in the outline; notes have none. */
+  num: string;
+};
 
 type Menu =
   | { kind: 'slash'; from: number; to: number; items: Slash[] }
@@ -67,33 +83,38 @@ const freeName = (catalogs: Catalog[], base = tx('sectionEditor.catalog')): stri
 };
 
 export function SectionEditor({
-  section,
+  page,
   book,
   reading,
   onJump,
   onAddTerm,
+  onNewPage,
 }: {
-  section: SectionInfo;
+  page: EditorPage;
   book: Book;
   reading: boolean;
   /** Zu einem Abschnitt im Designbuch springen. */
   onJump: (id: string) => void;
   /** „Ins Glossar“ aus der Markierung (L4). */
-  onAddTerm: (text: string) => void;
+  onAddTerm?: (text: string) => void;
+  /** Notes only: create a subpage from the `/` menu. */
+  onNewPage?: () => void;
 }) {
-  const task = section.task;
   const ws = useStore((s) => s.ws);
   const stubs = useStore((s) => s.boot?.refStubs);
   const patch = useStore((s) => s.patch);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  /** The text the server is known to have, its version, and whether a save is under way. */
   const saved = useRef('');
+  const seen = useRef(0);
+  const sending = useRef<Promise<void> | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const registry = useMemo(() => new EmbedRegistry(), []);
   const slots = useSyncExternalStore(registry.subscribe, registry.get);
-  const drawings = useDrawings({ kind: 'task', id: task.id }, task.desc);
+  const drawings = useDrawings({ kind: 'task', id: page.id }, page.desc);
   const gddFolder = useStore((s) => s.settings.designImageFolder);
-  const uploader = useUpload(task.projectId, { top: gddFolder });
+  const uploader = useUpload(page.projectId, { top: gddFolder });
   const file = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [active, setActive] = useState(0);
@@ -106,8 +127,8 @@ export function SectionEditor({
   const [inTable, setInTable] = useState(false);
 
   // Was die Erweiterungen nachschlagen, immer zum neuesten Stand.
-  const latest = useRef({ book, ws, stubs, task, section });
-  latest.current = { book, ws, stubs, task, section };
+  const latest = useRef({ book, ws, stubs, page });
+  latest.current = { book, ws, stubs, page };
 
   const resolve = (n: number): RefTarget | null => {
     const l = latest.current;
@@ -127,7 +148,7 @@ export function SectionEditor({
   const env: EditorEnv = {
     terms: () => latest.current.book.terms.filter((t) => t.term.trim()).map((t) => ({ term: t.term, defined: !!t.desc.trim() })),
     sectionRef: (num) => latest.current.book.sections.find((s) => s.num === num)?.task.ref ?? null,
-    guide: () => guideQuestion(latest.current.task.title),
+    guide: () => (latest.current.page.kind === 'note' ? tx('sectionEditor.noteGuide') : guideQuestion(latest.current.page.title)),
     onLink: () => {
       setHref('');
       setBubble((b) => (b ? { ...b, link: true } : b));
@@ -142,9 +163,42 @@ export function SectionEditor({
     const v = view.current;
     if (!v) return;
     const md = serializeMarkdown(v.state.doc);
-    if (md === saved.current) return;
-    saved.current = md;
-    void patch('task', latest.current.task.id, { desc: md });
+    // While a save is under way the next one waits: it needs the new version.
+    if (md === saved.current || sending.current) return;
+    sending.current = patch(page.kind, page.id, { desc: md }).then((ok) => {
+      sending.current = null;
+      if (ok) saved.current = md;
+      const absorbed = absorb();
+      // The store reports every conflict; one that could be merged is none.
+      if (!ok && absorbed === 'merged') useStore.getState().say(null);
+      // Typed on in the meantime, or merged with another device: save again.
+      if (ok || absorbed) schedule();
+    });
+  };
+  const schedule = (): void => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(flush, SAVE_MS);
+  };
+
+  /**
+   * Takes over what another device (or undo, or MCP) wrote, even while someone
+   * types here: unsaved changes of ours stay and are merged with it.
+   */
+  const absorb = (): 'merged' | 'lost' | null => {
+    const v = view.current;
+    const boot = useStore.getState().boot;
+    const now = (page.kind === 'note' ? boot?.notes : boot?.tasks)?.find((x) => x.id === page.id);
+    // An older version is a reload that was overtaken by our own save.
+    if (!v || !now || sending.current || now.version < seen.current) return null;
+    seen.current = now.version;
+    const theirs = serializeMarkdown(withTrailingLine(parseMarkdown(now.desc)));
+    if (theirs === saved.current) return null;
+    const ours = serializeMarkdown(v.state.doc);
+    const { text, lost } = mergeText(saved.current, ours, theirs);
+    saved.current = theirs;
+    if (text !== ours) applyDoc(v, withTrailingLine(parseMarkdown(text)));
+    if (lost) useStore.getState().say(tx('sectionEditor.sameSpotChanged'));
+    return lost ? 'lost' : 'merged';
   };
 
   /* -------------------------------------------------------- Menüs am Cursor */
@@ -164,14 +218,14 @@ export function SectionEditor({
     const l = latest.current;
     if (slash) {
       const q = (slash[1] ?? '').toLowerCase();
-      const items = SLASH.filter((c) => !q || c.label.toLowerCase().includes(q) || c.keywords.some((k) => k.startsWith(q)));
+      const items = SLASH.filter((c) => !HIDDEN[page.kind].includes(c.id)).filter((c) => !q || c.label.toLowerCase().includes(q) || c.keywords.some((k) => k.startsWith(q)));
       next = { kind: 'slash', from: base, to: $from.pos, items };
     } else if (dollar && l.ws) {
       const q = dollar[2] ?? '';
-      next = { kind: 'ref', from: $from.pos - q.length - 1, to: $from.pos, items: searchRefs(l.ws, q, l.task.projectId, l.task.id) };
+      next = { kind: 'ref', from: $from.pos - q.length - 1, to: $from.pos, items: searchRefs(l.ws, q, l.page.projectId, l.page.id) };
     } else if (para && l.ws) {
       const q = para[2] ?? '';
-      next = { kind: 'sec', from: $from.pos - q.length - 1, to: $from.pos, items: searchRefs(l.ws, q, l.task.projectId, l.task.id, true) };
+      next = { kind: 'sec', from: $from.pos - q.length - 1, to: $from.pos, items: searchRefs(l.ws, q, l.page.projectId, l.page.id, true) };
     }
     if (next && dismissed.current === next.from) next = null;
     if (!next || next.from !== dismissed.current) dismissed.current = null;
@@ -212,7 +266,7 @@ export function SectionEditor({
     if (!v) return;
     const name = freeName(latest.current.book.catalogs);
     const created = await createDesign<Catalog>('catalog', {
-      projectId: latest.current.task.projectId,
+      projectId: latest.current.page.projectId,
       name,
       columns: NEW_CATALOG_COLUMNS(),
       rows: [],
@@ -247,6 +301,7 @@ export function SectionEditor({
     if (id === 'catalog') return void addCatalog();
     if (id === 'draw') return addDrawing();
     if (id === 'image') return file.current?.click();
+    if (id === 'page') return onNewPage?.();
     if (!v) return;
     const { state, dispatch } = v;
     if (id === 'list') toggleList(N.bullet_list)(state, dispatch);
@@ -296,7 +351,7 @@ export function SectionEditor({
     const title = cut.charAt(0).toUpperCase() + cut.slice(1);
     const docBefore = v.state.doc;
     setBubble(null);
-    const id = await useStore.getState().addTask({ projectId: task.projectId, title, sectionId: task.id });
+    const id = await useStore.getState().addTask({ projectId: page.projectId, title, ...(page.kind === 'task' ? { sectionId: page.id } : {}) });
     const t = id ? useStore.getState().ws?.task(id) : null;
     const cur = view.current;
     if (!t || !cur) return;
@@ -305,7 +360,13 @@ export function SectionEditor({
     const map = cur.state.doc.eq(docBefore) ? { from, to } : null;
     if (map) cur.dispatch(cur.state.tr.addMark(map.from, map.to, M.linked.create({ ref: t.ref })));
     flush();
-    useStore.getState().say(tx('sectionEditor.createdAttachedToTheSpot', t.ref, latest.current.section.num));
+    useStore
+      .getState()
+      .say(
+        page.kind === 'note'
+          ? tx('sectionEditor.createdFromNote', t.ref)
+          : tx('sectionEditor.createdAttachedToTheSpot', t.ref, latest.current.page.num),
+      );
   };
 
   const applyLink = (): void => {
@@ -324,12 +385,13 @@ export function SectionEditor({
 
   useEffect(() => {
     if (!host.current) return;
-    const doc = withTrailingLine(parseMarkdown(task.desc));
+    const doc = withTrailingLine(parseMarkdown(page.desc));
     saved.current = serializeMarkdown(doc);
+    seen.current = page.version;
     const state = EditorState.create({ doc, plugins: designPlugins(env) });
     const v = new EditorView(host.current, {
       state,
-      attributes: { class: 'pm body-text', spellcheck: 'false', 'aria-label': tx('sectionEditor.textOf', section.num, task.title) },
+      attributes: { class: 'pm body-text', spellcheck: 'false', 'aria-label': page.kind === 'note' ? tx('sectionEditor.noteText') : tx('sectionEditor.textOf', page.num, page.title) },
       nodeViews: {
         question: (node, view, getPos) => new QuestionView(node, view, getPos),
         decision: (node) => new DecisionView(node),
@@ -339,10 +401,7 @@ export function SectionEditor({
       dispatchTransaction(tr: Transaction) {
         const next = v.state.apply(tr);
         v.updateState(next);
-        if (tr.docChanged) {
-          window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(flush, SAVE_MS);
-        }
+        if (tr.docChanged) schedule();
         readMenu(next);
         readBubble(v);
         setInTable(isInTable(next));
@@ -416,13 +475,20 @@ export function SectionEditor({
     });
     view.current = v;
     return () => {
-      flush();
+      window.clearTimeout(timer.current);
+      const md = serializeMarkdown(v.state.doc);
+      const rest = (): void => {
+        if (md !== saved.current) void patch(page.kind, page.id, { desc: md });
+      };
+      // A save under way brings the version that the last one needs.
+      if (sending.current) void sending.current.then(rest);
+      else rest();
       v.destroy();
       view.current = null;
     };
     // Ein Editor je Abschnitt; was sich am Abschnitt ändert, kommt über die Effekte darunter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task.id]);
+  }, [page.id]);
 
   const menuRef = useRef(menu);
   menuRef.current = menu;
@@ -434,16 +500,11 @@ export function SectionEditor({
   onJumpRef.current = onJump;
   const hostBox = useRef<HTMLDivElement>(null);
 
-  // Woanders geändert (anderer Tab, MCP, Rückgängig): neu laden, solange hier niemand schreibt.
+  // Woanders geändert (anderer Tab, MCP, Rückgängig): übernehmen, auch während hier jemand schreibt.
   useEffect(() => {
-    const v = view.current;
-    if (!v || v.hasFocus()) return;
-    const doc = withTrailingLine(parseMarkdown(task.desc));
-    const md = serializeMarkdown(doc);
-    if (md === saved.current) return;
-    saved.current = md;
-    v.updateState(EditorState.create({ doc, plugins: v.state.plugins }));
-  }, [task.desc]);
+    absorb();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.desc, page.version]);
 
   // Glossar oder Verweise geändert: Markierungen und Chips neu zeichnen.
   useEffect(() => {
@@ -457,7 +518,7 @@ export function SectionEditor({
       s.title = l.title;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book.terms, ws, task.title]);
+  }, [book.terms, ws, page.title]);
 
   useLayoutEffect(() => {
     const v = view.current;
@@ -500,7 +561,7 @@ export function SectionEditor({
     }
     const token = `![[katalog:${from}]]`;
     for (const s of latest.current.book.sections) {
-      if (s.id === task.id || !s.task.desc.includes(token)) continue;
+      if (s.id === page.id || !s.task.desc.includes(token)) continue;
       void patch('task', s.id, { desc: s.task.desc.split(token).join(`![[katalog:${to}]]`) });
     }
   };
@@ -532,12 +593,16 @@ export function SectionEditor({
           <button type="button" title={tx('sectionEditor.table')} onMouseDown={run('table')}>
             {TOOL_ICON.table}
           </button>
-          <button type="button" title={tx('sectionEditor.catalog')} onMouseDown={run('catalog')}>
-            {TOOL_ICON.catalog}
-          </button>
-          <button type="button" title={tx('sectionEditor.drawing')} onMouseDown={run('draw')} disabled={drawings.busy}>
-            {TOOL_ICON.draw}
-          </button>
+          {page.kind === 'task' && (
+            <>
+              <button type="button" title={tx('sectionEditor.catalog')} onMouseDown={run('catalog')}>
+                {TOOL_ICON.catalog}
+              </button>
+              <button type="button" title={tx('sectionEditor.drawing')} onMouseDown={run('draw')} disabled={drawings.busy}>
+                {TOOL_ICON.draw}
+              </button>
+            </>
+          )}
           <button type="button" title={tx('sectionEditor.image')} onMouseDown={run('image')} disabled={uploader.busy}>
             {TOOL_ICON.image}
           </button>
@@ -581,20 +646,22 @@ export function SectionEditor({
       />
       {slots.map((s, i) =>
         createPortal(
-          s.kind === 'katalog' ? (
+          page.kind === 'note' ? (
+            <div className="fig">{tx('sectionEditor.onlyInDesignBook', s.name)}</div>
+          ) : s.kind === 'katalog' ? (
             <CatalogBlock
               name={s.name}
               catalog={catalogs.find((c) => c.name.toLowerCase() === s.name.toLowerCase())}
-              projectId={task.projectId}
-              sectionId={task.id}
-              sectionNum={section.num}
+              projectId={page.projectId}
+              sectionId={page.id}
+              sectionNum={page.num}
               onRename={renameCatalog}
               onCreate={() =>
-                void createDesign<Catalog>('catalog', { projectId: task.projectId, name: s.name, columns: NEW_CATALOG_COLUMNS(), rows: [] })
+                void createDesign<Catalog>('catalog', { projectId: page.projectId, name: s.name, columns: NEW_CATALOG_COLUMNS(), rows: [] })
               }
             />
           ) : (
-            <DrawingSlot name={s.name} task={task} list={drawings.list} open={drawings.open} />
+            <DrawingSlot name={s.name} pageId={page.id} list={drawings.list} open={drawings.open} />
           ),
           s.dom,
           `${s.kind}:${s.name}:${i}`,
@@ -699,7 +766,7 @@ export function SectionEditor({
                 <button type="button" onMouseDown={(e) => (e.preventDefault(), void makeTask())}>
                   {tx('sectionEditor.makeItATask')}
                 </button>
-                {short && (
+                {short && onAddTerm && (
                   <button
                     type="button"
                     onMouseDown={(e) => {
@@ -723,17 +790,17 @@ export function SectionEditor({
 /** Eine eingebettete Zeichnung – die Szene holt `useDrawings`. */
 function DrawingSlot({
   name,
-  task,
+  pageId,
   list,
   open,
 }: {
   name: string;
-  task: Task;
+  pageId: string;
   list: ReturnType<typeof useDrawings>['list'];
   open: ReturnType<typeof useDrawings>['open'];
 }) {
   const d = list.find((x) => x.name === name.trim());
-  const known = useStore((s) => s.boot?.drawings?.some((x) => x.taskId === task.id && x.name === name.trim()));
+  const known = useStore((s) => s.boot?.drawings?.some((x) => x.taskId === pageId && x.name === name.trim()));
   if (d) return <DrawingEmbed drawing={d} onOpen={() => open(d)} />;
   return <div className="fig">{known ? tx('sectionEditor.loadingDrawing') : tx('sectionEditor.drawingDoesNotExistAnymore', name)}</div>;
 }

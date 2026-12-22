@@ -15,6 +15,7 @@ import type {
   Task,
   Catalog,
   Maturity,
+  Note,
   Pillar,
   Term,
 } from '../shared/model.js';
@@ -95,6 +96,7 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
   const pillars = all<PillarRow>('SELECT * FROM pillar ORDER BY sort_order');
   const terms = all<TermRow>('SELECT * FROM term ORDER BY lower(term)');
   const catalogs = all<CatalogRow>('SELECT * FROM catalog ORDER BY name');
+  const notes = all<NoteRow>('SELECT * FROM note ORDER BY sort_order, created_at');
   const pillarRows = all<{ task_id: string; pillar_id: string }>(
     `SELECT sp.task_id, sp.pillar_id FROM section_pillar sp JOIN pillar p ON p.id = sp.pillar_id ORDER BY p.sort_order`,
   );
@@ -141,7 +143,7 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
   // Verweise im Text ($142) auf Archiviertes: Titel und Kennung kommen mit.
   const activeRefs = new Set([...tasks.map((t) => t.ref), ...milestones.map((m) => m.ref)]);
   const missing = [
-    ...new Set([...tasks, ...milestones].flatMap((x) => refsIn(x.desc))),
+    ...new Set([...tasks, ...milestones, ...notes].flatMap((x) => refsIn(x.desc))),
   ].filter((r) => !activeRefs.has(r));
   const inList = missing.map(() => '?').join(',');
   const refStubs: RefStub[] = missing.length
@@ -188,6 +190,7 @@ export function loadBootstrap(ctx: DbCtx): Bootstrap {
     pillars: pillars.map(toPillar),
     terms: terms.map(toTerm),
     catalogs: catalogs.map(toCatalog),
+    notes: notes.map(toNote),
     sectionArchived: sectionArchived.map((r) => ({
       id: r.id,
       ref: r.ref,
@@ -637,6 +640,7 @@ const TABLE: Record<Kind, string> = {
   pillar: 'pillar',
   term: 'term',
   catalog: 'catalog',
+  note: 'note',
 };
 
 const PREFIX: Record<Kind, IdPrefix> = {
@@ -651,6 +655,7 @@ const PREFIX: Record<Kind, IdPrefix> = {
   pillar: 'v',
   term: 'w',
   catalog: 'y',
+  note: 'n',
 };
 
 /** Spaltennamen zu den Feldern des Datenmodells. */
@@ -692,7 +697,7 @@ const DEFAULT_MARKS = [
  * anderen (weil er dorthin gewandert ist), nimmt er die gleichnamige seines
  * Projekts – gibt es keine, wird sie dort angelegt, damit nichts verloren geht.
  */
-const HOLDER_KINDS = new Set<string>(['task', 'milestone', 'project', 'mark']);
+const HOLDER_KINDS = new Set<string>(['task', 'milestone', 'project', 'mark', 'note']);
 /** Der Eintrag als Bild-Halter – sofern diese Art Texte oder Titelbilder hat. */
 const holder = (kind: string, id: string): ImageHolder[] =>
   HOLDER_KINDS.has(kind) ? [{ kind: kind as ImageHolder['kind'], id }] : [];
@@ -714,6 +719,15 @@ function adoptMarks(ctx: DbCtx, taskIds: string[]): void {
   }
 }
 
+/** A page may only sit under a page of its own project, never under itself or its own subpages. */
+function checkNoteParent(ctx: DbCtx, id: string | null, projectId: string, parentId: string): void {
+  for (let at: string | null = parentId; at; ) {
+    const row = readRow(ctx, 'note', at);
+    if (!row || row['project_id'] !== projectId || at === id) throw new Error(tx('repo.notePlace'));
+    at = row['parent_id'] as string | null;
+  }
+}
+
 export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): unknown {
   return ctx.sqlite.transaction(() => {
     const id = newId(PREFIX[kind]);
@@ -727,6 +741,7 @@ export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): 
       values['columns'] = JSON.stringify(values['columns'] ?? []);
       values['rows'] = JSON.stringify(values['rows'] ?? []);
     }
+    if (kind === 'note' && values['parentId']) checkNoteParent(ctx, null, String(values['projectId']), String(values['parentId']));
     // Ein Abschnitt des Designbuchs: unter einem Abschnitt ist alles wieder einer, höchstens drei Ebenen.
     if (kind === 'task' && values['parentId']) {
       let depth = sectionDepth(ctx, values['parentId'] as string);
@@ -834,6 +849,9 @@ export function patch(
     if (kind === 'catalog') {
       if (fields['columns'] !== undefined) fields['columns'] = JSON.stringify(fields['columns']);
       if (fields['rows'] !== undefined) fields['rows'] = JSON.stringify(fields['rows']);
+    }
+    if (kind === 'note' && typeof fields['parentId'] === 'string') {
+      checkNoteParent(ctx, id, String(current['project_id']), fields['parentId']);
     }
     if (kind === 'task' && typeof fields['sectionId'] === 'string') {
       if (Number(current['doc'])) throw new Error(tx('repo.aSectionDoesNotImplement'));
@@ -1906,6 +1924,8 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
     const pillars = owned('pillar');
     const terms = owned('term');
     const catalogs = owned('catalog');
+    // A page takes its subpages along.
+    const notes = kind === 'note' ? subnotes(ctx, id) : owned('note');
     // Die Kanäle gehen mit ihrem Release – beim Projekt die aller seiner Releases.
     const releases = owned('"release"');
     const releaseIds = [...releases.map((r) => r['id'] as string), ...(kind === 'release' ? [id] : [])];
@@ -1939,6 +1959,7 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
       pillars,
       terms,
       catalogs,
+      notes,
       sectionPillars: [
         ...(taskIds.length ? rowsFor(ctx, 'section_pillar', 'task_id', taskIds) : []),
         ...(kind === 'pillar' ? rowsFor(ctx, 'section_pillar', 'pillar_id', [id]) : []),
@@ -1995,6 +2016,8 @@ export type TrashEntry = {
   deletedAt: string;
   /** Wie viele Aufgaben mit im Eintrag stecken. */
   taskCount: number;
+  /** Wie viele Unterseiten einer Notiz (oder Notizen eines Projekts) mitgehen. */
+  noteCount: number;
   /** Woher der Eintrag kam – beim Löschen festgehalten, wie im Prototyp. */
   where: string;
   drawingCount: number;
@@ -2037,6 +2060,7 @@ export function loadTrash(ctx: DbCtx): TrashEntry[] {
       deletedAt: r.deleted_at,
       // Ein Bild bringt keine Aufgaben mit – sein Eintrag trägt nur die ID.
       taskCount: p.tasks?.length ?? 0,
+      noteCount: p.notes?.length ?? 0,
       where: p.where ?? '',
       drawingCount: p.drawings?.length ?? 0,
       milestoneCount: p.milestones?.length ?? 0,
@@ -2073,6 +2097,7 @@ type TrashPayload = {
   pillars?: Record<string, unknown>[];
   terms?: Record<string, unknown>[];
   catalogs?: Record<string, unknown>[];
+  notes?: Record<string, unknown>[];
   sectionPillars?: Record<string, unknown>[];
   sectionLog?: Record<string, unknown>[];
   sectionLinks?: { id: string; section_id: string }[];
@@ -2128,6 +2153,7 @@ export function restoreTrash(
         }
       }
     }
+    if (p.kind === 'note' && !exists('note', p.row['parent_id'])) p.row['parent_id'] = null;
     // Dasselbe für das Release eines Milestones – der Milestone kommt dann ohne zurück.
     if (p.kind === 'milestone' && !exists('"release"', p.row['release_id'])) p.row['release_id'] = null;
     if ((p.kind === 'stage' || p.kind === 'heading') && !exists('"release"', p.row['release_id'])) {
@@ -2167,6 +2193,7 @@ export function restoreTrash(
     insertRows(ctx, 'pillar', p.pillars ?? []);
     insertRows(ctx, 'term', p.terms ?? []);
     insertRows(ctx, 'catalog', p.catalogs ?? []);
+    insertRows(ctx, 'note', parentsFirst(p.notes ?? []));
     // Säulen eines Abschnitts nur, solange es Abschnitt und Säule noch gibt.
     insertRows(
       ctx,
@@ -2191,6 +2218,7 @@ export function restoreTrash(
       ...p.tasks.map((t) => ({ kind: 'task' as const, id: t['id'] as string })),
       ...(p.milestones ?? []).map((m) => ({ kind: 'milestone' as const, id: m['id'] as string })),
       ...(p.marks ?? []).map((m) => ({ kind: 'mark' as const, id: m['id'] as string })),
+      ...(p.notes ?? []).map((x) => ({ kind: 'note' as const, id: x['id'] as string })),
       ...holder(p.kind, p.row['id'] as string),
     ]);
 
@@ -2270,6 +2298,7 @@ function whereOf(ctx: DbCtx, kind: Kind, row: Record<string, unknown>): string {
     return row['archived_at'] ? tx('repo.fromTheArchive') : row['release_id'] ? tx('repo.fromThePlan') : tx('repo.fromTheBacklog');
   }
   if (kind === 'group') return tx('repo.group', project);
+  if (kind === 'note') return tx('repo.inNotes');
   if (kind !== 'task') return '';
 
   if (row['parent_id']) {
@@ -2417,6 +2446,8 @@ function read(ctx: DbCtx, kind: Kind, id: string): unknown {
       return toTerm(row as unknown as TermRow);
     case 'catalog':
       return toCatalog(row as unknown as CatalogRow);
+    case 'note':
+      return toNote(row as unknown as NoteRow);
   }
 }
 
@@ -2447,6 +2478,18 @@ const childIds = (ctx: DbCtx, id: string): string[] =>
   (ctx.sqlite.prepare('SELECT id FROM task WHERE parent_id = ?').all(id) as { id: string }[]).map(
     (r) => r.id,
   );
+
+/** Every page below this one, without itself. */
+const subnotes = (ctx: DbCtx, id: string): Record<string, unknown>[] =>
+  ctx.sqlite
+    .prepare(
+      `WITH RECURSIVE sub(id) AS (
+         SELECT id FROM note WHERE parent_id = ?
+         UNION
+         SELECT n.id FROM note n JOIN sub ON n.parent_id = sub.id
+       ) SELECT * FROM note WHERE id IN (SELECT id FROM sub)`,
+    )
+    .all(id) as Record<string, unknown>[];
 
 /** Alle Nachfahren, auch archivierte. */
 function descendantIds(ctx: DbCtx, id: string): string[] {
@@ -2573,7 +2616,7 @@ function nextOrder(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): numb
           : input['groupId']
             ? ['task', 'group_id = ?', input['groupId']]
             : ['task', 'project_id = ?', input['projectId']]
-      : kind === 'mark' || kind === 'pillar'
+      : kind === 'mark' || kind === 'pillar' || kind === 'note'
         ? [kind, 'project_id = ?', input['projectId']]
         : kind === 'group'
           ? ['"group"', 'project_id = ?', input['projectId']]
@@ -2691,7 +2734,7 @@ function groupValues<R, V>(
 
 type ProjectRow = {
   id: string; version: number; name: string; color: string; sort_order: number; cover_image_id: string | null;
-  label_covers: string | null;
+  label_covers: string | null; mode: Project['mode'] | undefined;
 };
 type MarkRow = {
   id: string; version: number; project_id: string; emoji: string; name: string; sort_order: number;
@@ -2726,6 +2769,15 @@ type CatalogRow = {
   id: string; version: number; project_id: string; name: string; columns: string; rows: string; view: string;
 };
 
+type NoteRow = {
+  id: string; version: number; project_id: string; parent_id: string | null; icon: string; title: string;
+  desc: string; sort_order: number; updated_at: string;
+};
+const toNote = (r: NoteRow): Note => ({
+  id: r.id, version: r.version, projectId: r.project_id, parentId: r.parent_id, icon: r.icon, title: r.title,
+  desc: r.desc, order: r.sort_order, updatedAt: r.updated_at,
+});
+
 const toPillar = (r: PillarRow): Pillar => ({
   id: r.id, version: r.version, projectId: r.project_id, name: r.name, desc: r.desc, order: r.sort_order,
 });
@@ -2753,6 +2805,7 @@ const toProject = (r: ProjectRow): Project => ({
   id: r.id, version: r.version, name: r.name, color: r.color, order: r.sort_order,
   coverImageId: r.cover_image_id ?? null,
   labelCovers: parseJson(r.label_covers ?? '{}', {}),
+  mode: r.mode ?? 'both',
 });
 
 const toMark = (r: MarkRow): Mark => ({

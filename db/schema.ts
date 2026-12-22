@@ -19,6 +19,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -58,6 +59,8 @@ export const projects = sqliteTable('project', {
    * `{ Label: Bild-ID }`. Greifen in der Kette nach dem Abschnitt, vor dem Projekt.
    */
   labelCovers: text('label_covers').notNull().default('{}'),
+  /** What the project is for: tasks, notes or both. Decides which tabs it shows. */
+  mode: text('mode', { enum: ['both', 'tasks', 'notes'] }).notNull().default('both'),
   ...tracked,
 });
 
@@ -394,6 +397,27 @@ export const catalogs = sqliteTable(
     ...tracked,
   },
   (t) => [index('catalog_project_idx').on(t.projectId)],
+);
+
+/**
+ * Notes: Markdown pages of a project, nested to any depth. `sort_order` is a
+ * real so that a page can be placed between two others without renumbering.
+ */
+export const notes = sqliteTable(
+  'note',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    parentId: text('parent_id').references((): AnySQLiteColumn => notes.id, { onDelete: 'cascade' }),
+    icon: text('icon').notNull().default(''),
+    title: text('title').notNull().default(''),
+    desc: text('desc').notNull().default(''),
+    order: real('sort_order').notNull().default(0),
+    ...tracked,
+  },
+  (t) => [index('note_project_idx').on(t.projectId), index('note_parent_idx').on(t.parentId)],
 );
 
 /**

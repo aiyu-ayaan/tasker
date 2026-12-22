@@ -1,0 +1,22 @@
+import type { Data, Project, ProjectMode } from './model.js';
+
+type Content = Pick<Data, 'tasks' | 'milestones' | 'releases' | 'notes'> & { archiveCounts: Record<string, number> };
+
+/** What is in a project, whatever it was created for. */
+export function projectContent(d: Content, projectId: string): { tasks: boolean; notes: boolean } {
+  const mine = (x: { projectId: string }): boolean => x.projectId === projectId;
+  return {
+    tasks: d.tasks.some(mine) || d.milestones.some(mine) || d.releases.some(mine) || !!d.archiveCounts[projectId],
+    notes: d.notes.some(mine),
+  };
+}
+
+/**
+ * Which half of the app these projects show: what they were created for, plus
+ * whatever they contain – a task sent in by an add-on must never be invisible.
+ */
+export function shownParts(d: Content, projects: Project[]): { tasks: boolean; notes: boolean } {
+  const has = (part: 'tasks' | 'notes', other: ProjectMode): boolean =>
+    projects.some((p) => p.mode !== other || projectContent(d, p.id)[part]);
+  return { tasks: has('tasks', 'notes'), notes: has('notes', 'tasks') };
+}
