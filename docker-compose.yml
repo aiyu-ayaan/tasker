@@ -1,0 +1,19 @@
+services:
+  tasker:
+    build: .
+    image: tasker
+    restart: unless-stopped
+    ports:
+      - "${TASKER_PORT:-3000}:3000"
+    environment:
+      # Used only on the first start, to create the account.
+      TASKER_EMAIL: ${TASKER_EMAIL:-}
+      TASKER_PASSWORD: ${TASKER_PASSWORD:-}
+      TASKER_PASSWORD_RESET: ${TASKER_PASSWORD_RESET:-0}
+      # Set to 1 only if you reach the server over plain http (no TLS) on a trusted network.
+      TASKER_INSECURE_COOKIE: ${TASKER_INSECURE_COOKIE:-0}
+    volumes:
+      - tasker-data:/data
+
+volumes:
+  tasker-data:
