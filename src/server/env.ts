@@ -6,6 +6,10 @@ import { tx } from '../shared/i18n/index.js';
 export const PORT = Number(process.env.PORT ?? 3000);
 export const HOST = process.env.HOST ?? '0.0.0.0';
 
+/** The live server; without a secret there is none, and notes are saved with a version check as everything else. */
+export const LIVE_SECRET = process.env.LIVE_SECRET ?? '';
+export const LIVE_URL = process.env.LIVE_URL ?? `http://127.0.0.1:${process.env.LIVE_PORT || 3001}`;
+
 export const PRODUCTION = process.env.NODE_ENV === 'production';
 
 // Das Dateisystem von Railway ist bei jedem Deploy leer. Die Datenbank muss deshalb

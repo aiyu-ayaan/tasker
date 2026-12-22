@@ -1644,6 +1644,7 @@
   "index.invalidOrMissingToken": "Invalid or missing token.",
   "index.notSignedIn": "Not signed in.",
   "index.atLeast8Characters": "At least 8 characters.",
+  "index.noLiveServer": "LIVE_SECRET is not set: running without the live server. Notes are saved, but not edited together live.",
   "index.tooFast": "Too many requests from this address. Try again in a minute.",
   "routes.viewOnly": "You can view this, but not change it.",
   "routes.differentOwners": "This would mix projects of different owners.",

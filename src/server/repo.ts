@@ -2124,6 +2124,19 @@ type TrashPayload = {
   sectionLinks?: { id: string; section_id: string }[];
 };
 
+/**
+ * The text of a page as it stands after live editing. The version stays: it protects against
+ * overwriting what one has not seen, and here everything was merged. If it went up with every
+ * few seconds of typing, nobody could rename or move the page in the meantime.
+ */
+export function storeNoteText(ctx: DbCtx, id: string, desc: string): Note {
+  return ctx.sqlite.transaction(() => {
+    ctx.sqlite.prepare('UPDATE note SET desc = ?, updated_at = ? WHERE id = ?').run(desc, nowIso(), id);
+    adoptImages(ctx, [{ kind: 'note', id }]);
+    return read(ctx, 'note', id) as Note;
+  })();
+}
+
 /** Schreibt einen Papierkorb-Eintrag samt allem, was daran hing, zurück. */
 export function restoreTrash(
   ctx: DbCtx,

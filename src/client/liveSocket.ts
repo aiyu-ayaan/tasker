@@ -1,0 +1,326 @@
+import * as Y from 'yjs';
+
+/**
+ * The connection to the live server (`live/`): pages that several people write in, their
+ * cursors, and the messages about changes. Knows nothing of the app, so that tests and the
+ * load test use the very same code. What is said on the wire stands in `live/src/wire.rs`.
+ */
+
+const OPEN = 1;
+const EDIT = 2;
+const CLOSE = 3;
+const SYNC = 1;
+const ACK = 4;
+const GONE = 5;
+const ROLE = 6;
+
+/** Typing is collected this long before it is sent. */
+const SEND_MS = 40;
+const CURSOR_MS = 100;
+const RETRY_MIN_MS = 500;
+const RETRY_MAX_MS = 15_000;
+/** Without a word for this long the connection is dead; the server pings, but browsers do not show that. */
+const OPENING_MS = 10_000;
+
+export type Person = { id: number; name: string; avatar: string; guest: boolean; cursor: string | null };
+
+type Said =
+  | { ready: number }
+  | { full: { doc: string; on: boolean } }
+  | { people: { doc: string; all?: true; set: [number, string, string, boolean][]; at: [number, string | null][]; left: number[] } };
+
+const text = new TextEncoder();
+const frame = (kind: number, id: string, ...parts: Uint8Array[]): Uint8Array<ArrayBuffer> => {
+  const name = text.encode(id);
+  const out = new Uint8Array(2 + name.length + parts.reduce((n, p) => n + p.length, 0));
+  out.set([kind, name.length]);
+  out.set(name, 2);
+  let at = 2 + name.length;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+};
+const number = (n: number): Uint8Array => {
+  const b = new Uint8Array(4);
+  new DataView(b.buffer).setUint32(0, n);
+  return b;
+};
+
+/** One page. `doc` is replaced when the server built the page anew or took back the right to write. */
+export class LiveDoc {
+  doc = new Y.Doc();
+  /** Whether the text has arrived; until then `doc` is empty. */
+  synced = false;
+  role: 'view' | 'edit' = 'view';
+  /** The server no longer lets one open it. */
+  gone = false;
+  /** Too long to be stored as a page. */
+  full = false;
+  people = new Map<number, Person>();
+  users = 0;
+
+  private epoch: Uint8Array = new Uint8Array(8);
+  private out: Uint8Array[] = [];
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private seq = 0;
+  private acked = 0;
+  private cursor: string | null = null;
+  private cursorTimer: ReturnType<typeof setTimeout> | undefined;
+  private listeners = new Set<() => void>();
+
+  constructor(
+    readonly id: string,
+    private socket: LiveSocket,
+  ) {
+    this.watch();
+  }
+
+  /** Whether something written here has not been confirmed yet. */
+  get pending(): boolean {
+    return this.out.length > 0 || this.acked < this.seq;
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  private tell(): void {
+    for (const l of [...this.listeners]) l();
+  }
+
+  private watch(): void {
+    this.doc.on('update', (update: Uint8Array, origin: unknown) => {
+      if (origin === this) return;
+      this.out.push(update);
+      this.timer ??= setTimeout(() => this.flush(), SEND_MS);
+    });
+  }
+
+  private reset(): void {
+    this.doc = new Y.Doc();
+    this.synced = false;
+    this.epoch = new Uint8Array(8);
+    this.out = [];
+    this.acked = this.seq;
+    this.watch();
+  }
+
+  flush(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    // While there is no connection it all stays in `doc`; the next handshake finds what is missing.
+    if (!this.out.length || !this.synced || !this.socket.open) return;
+    const update = this.out.length === 1 ? (this.out[0] as Uint8Array) : Y.mergeUpdates(this.out);
+    this.out = [];
+    this.socket.send(frame(EDIT, this.id, number(++this.seq), update));
+  }
+
+  setCursor(at: string | null): void {
+    if (at === this.cursor) return;
+    this.cursor = at;
+    this.cursorTimer ??= setTimeout(() => {
+      this.cursorTimer = undefined;
+      if (this.synced) this.socket.send(JSON.stringify({ cursor: { doc: this.id, at: this.cursor } }));
+    }, CURSOR_MS);
+  }
+
+  /** The connection stands. */
+  hello(): void {
+    this.gone = false;
+    this.socket.send(frame(OPEN, this.id, this.epoch, Y.encodeStateVector(this.doc)));
+  }
+
+  lost(): void {
+    this.people = new Map();
+    this.tell();
+  }
+
+  close(): void {
+    clearTimeout(this.cursorTimer);
+    this.socket.send(frame(CLOSE, this.id));
+    this.doc.destroy();
+  }
+
+  receive(kind: number, data: Uint8Array): void {
+    if (kind === EDIT) return Y.applyUpdate(this.doc, data, this);
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    if (kind === ACK) {
+      this.acked = Math.max(this.acked, view.getUint32(0));
+      this.socket.settled(this);
+      return;
+    }
+    if (kind === SYNC) {
+      const epoch = data.slice(1, 9);
+      const fresh = epoch.some((b, i) => b !== this.epoch[i]);
+      if (fresh) this.reset();
+      this.epoch = epoch;
+      this.role = data[0] === 2 ? 'edit' : 'view';
+      const from = 13 + view.getUint32(9);
+      // Everything still on its way is covered by the difference below.
+      this.out = [];
+      this.acked = this.seq;
+      Y.applyUpdate(this.doc, data.subarray(from), this);
+      this.synced = true;
+      if (this.role === 'edit' && !fresh) {
+        const missing = Y.encodeStateAsUpdate(this.doc, data.subarray(13, from));
+        // An update without anything in it is two bytes long.
+        if (missing.length > 2) this.socket.send(frame(EDIT, this.id, number(++this.seq), missing));
+      }
+      const { cursor } = this;
+      this.cursor = null;
+      if (cursor) this.setCursor(cursor);
+    } else if (kind === ROLE) {
+      this.role = data[0] === 2 ? 'edit' : 'view';
+      if (this.role === 'view' && this.pending) {
+        // What was not accepted any more must not stay in the text.
+        this.reset();
+        this.hello();
+      }
+    } else if (kind === GONE) {
+      this.gone = true;
+      this.reset();
+    }
+    this.tell();
+    this.socket.settled(this);
+  }
+
+  hear(m: Said): void {
+    if ('full' in m) this.full = m.full.on;
+    else if ('people' in m) {
+      const { all, set, at, left } = m.people;
+      const people = new Map(all ? [] : this.people);
+      for (const [id, name, avatar, guest] of set) people.set(id, { id, name, avatar, guest, cursor: people.get(id)?.cursor ?? null });
+      for (const [id, cursor] of at) {
+        const p = people.get(id);
+        if (p) people.set(id, { ...p, cursor });
+      }
+      for (const id of left) people.delete(id);
+      this.people = people;
+    }
+    this.tell();
+  }
+}
+
+export class LiveSocket {
+  open = false;
+  /** One's own number among the people. */
+  me = 0;
+  private ws: WebSocket | null = null;
+  private docs = new Map<string, LiveDoc>();
+  private delay = RETRY_MIN_MS;
+  private retry: ReturnType<typeof setTimeout> | undefined;
+  private stopped = false;
+  private name = '';
+
+  constructor(
+    private url: string,
+    private on: {
+      /** A message about a change, as in the event stream. */
+      event?: (data: unknown) => void;
+      /** Connected; from the second time on something may have been missed. */
+      ready?: () => void;
+      lost?: () => void;
+    } = {},
+    private connect: (url: string) => WebSocket = (u) => new WebSocket(u),
+  ) {
+    this.start();
+  }
+
+  private start(): void {
+    const ws = this.connect(this.url);
+    this.ws = ws;
+    ws.binaryType = 'arraybuffer';
+    const opening = setTimeout(() => ws.close(), OPENING_MS);
+    ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
+      if (this.ws !== ws) return;
+      if (typeof e.data !== 'string') return this.binary(new Uint8Array(e.data));
+      const m = JSON.parse(e.data) as Said;
+      if ('ready' in m) {
+        clearTimeout(opening);
+        this.me = m.ready;
+        this.delay = RETRY_MIN_MS;
+        if (!this.open) {
+          this.open = true;
+          if (this.name) this.setName(this.name);
+          for (const d of this.docs.values()) d.hello();
+        }
+        this.on.ready?.();
+      } else if ('people' in m) this.docs.get(m.people.doc)?.hear(m);
+      else if ('full' in m) this.docs.get(m.full.doc)?.hear(m);
+      else this.on.event?.(m);
+    };
+    ws.onclose = () => {
+      clearTimeout(opening);
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.open = false;
+      for (const d of this.docs.values()) d.lost();
+      this.on.lost?.();
+      if (this.stopped) return;
+      // Not all at the same moment after the server was away.
+      this.retry = setTimeout(() => this.start(), this.delay * (0.5 + Math.random() / 2));
+      this.delay = Math.min(this.delay * 2, RETRY_MAX_MS);
+    };
+  }
+
+  private binary(data: Uint8Array): void {
+    const end = 2 + (data[1] as number);
+    const id = new TextDecoder().decode(data.subarray(2, end));
+    this.docs.get(id)?.receive(data[0] as number, data.slice(end));
+  }
+
+  /** Tries again at once, for example because the device is back online. */
+  hurry(): void {
+    if (this.ws || this.stopped) return;
+    clearTimeout(this.retry);
+    this.delay = RETRY_MIN_MS;
+    this.start();
+  }
+
+  send(data: string | Uint8Array<ArrayBuffer>): void {
+    if (this.open) this.ws?.send(data);
+  }
+
+  setName(name: string): void {
+    this.name = name;
+    this.send(JSON.stringify({ name }));
+  }
+
+  /** Opens a page; every call needs a `leave`. */
+  join(id: string): LiveDoc {
+    let d = this.docs.get(id);
+    if (!d) {
+      d = new LiveDoc(id, this);
+      this.docs.set(id, d);
+      if (this.open) d.hello();
+    }
+    d.users++;
+    return d;
+  }
+
+  leave(d: LiveDoc): void {
+    d.users--;
+    d.setCursor(null);
+    d.flush();
+    this.settled(d);
+  }
+
+  /** A page nobody looks at stays until everything written in it is confirmed. */
+  settled(d: LiveDoc): void {
+    if (d.users > 0 || d.pending || this.docs.get(d.id) !== d) return;
+    this.docs.delete(d.id);
+    d.close();
+  }
+
+  get pending(): boolean {
+    return [...this.docs.values()].some((d) => d.pending);
+  }
+
+  stop(): void {
+    this.stopped = true;
+    clearTimeout(this.retry);
+    this.ws?.close();
+  }
+}

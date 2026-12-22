@@ -253,6 +253,10 @@ export function sessionUser(ctx: DbCtx, token: string | undefined): User | null 
   return userById(ctx, row.userId);
 }
 
+/** Whether a session is still good, without counting as a visit. */
+export const sessionOpen = (ctx: DbCtx, token: string): boolean =>
+  !!ctx.sqlite.prepare('SELECT 1 FROM session WHERE id = ? AND expires_at > ?').get(tokenHash(token), new Date().toISOString());
+
 export function destroySession(ctx: DbCtx, token: string | undefined): void {
   if (token) ctx.db.delete(sessions).where(eq(sessions.id, tokenHash(token))).run();
 }

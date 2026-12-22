@@ -520,12 +520,6 @@ export const trailingLine = new Plugin({
   },
 });
 
-/** Ein Dokument mit Zeile am Ende, wie es `trailingLine` hält. */
-export function withTrailingLine(doc: PMNode): PMNode {
-  if (doc.lastChild?.type === N.paragraph) return doc;
-  return doc.copy(doc.content.append(schema.node('doc', null, [N.paragraph.create()]).content));
-}
-
 /**
  * Klick in den Raum unter dem letzten Block: Schreibmarke in die Zeile
  * dahinter (W2). ProseMirror selbst setzt sie dort nicht immer hin.

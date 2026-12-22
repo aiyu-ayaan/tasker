@@ -2,13 +2,14 @@ import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { readFileSync } from 'node:fs';
-import { DATABASE_PATH, HOST, PORT, PRODUCTION, warnIfNotPersistent } from './env.js';
+import { DATABASE_PATH, HOST, LIVE_SECRET, LIVE_URL, PORT, PRODUCTION, warnIfNotPersistent } from './env.js';
 import { appDb, getMeta, recordBoot, setMeta } from './db.js';
 import { buildApp } from './app.js';
 import { claimUnowned } from './access.js';
 import { packStoredDrawings } from './drawings.js';
 import { ensureSidequestGroups, repairStamps } from './sidequests.js';
 import { appEvents } from './events.js';
+import { startLive } from './live.js';
 import { runMigrations } from './migrate.js';
 import { flattenSections } from './design.js';
 import { adoptAll, kickSync, sweepStore, syncImages } from './images.js';
@@ -102,7 +103,11 @@ void (async () => {
 // Was ein fehlgeschlagener Durchgang liegen ließ, holt der nächste nach.
 setInterval(() => kickSync(appDb, 0), 5 * 60_000).unref();
 
+const live = LIVE_SECRET ? startLive(appDb, appEvents, { url: new URL(LIVE_URL), secret: LIVE_SECRET }) : null;
+if (!live) console.warn(tx('index.noLiveServer'));
+
 const app = buildApp(appDb, appEvents, {
+  ...(live ? { live: live.live } : {}),
   signup: process.env['TASKER_SIGNUP'] !== '0',
   address: (c) => getConnInfo(c).remote.address,
   status: { database: DATABASE_PATH, imageStore: store.kind, boots: boot.boots, firstBootAt: boot.firstBootAt },
@@ -118,6 +123,7 @@ if (PRODUCTION) {
   app.get('/*', (c) => c.html(indexHtml)); // SPA-Fallback
 }
 
-serve({ fetch: app.fetch, hostname: HOST, port: PORT }, (info) => {
+const server = serve({ fetch: app.fetch, hostname: HOST, port: PORT }, (info) => {
   console.log(tx('index.taskerIsRunningOnHttp', HOST, info.port, DATABASE_PATH));
 });
+if (live) server.on('upgrade', live.upgrade);

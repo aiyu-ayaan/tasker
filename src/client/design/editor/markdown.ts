@@ -448,3 +448,9 @@ export function serializeMarkdown(doc: PMNode): string {
 
 /** Ein Abschnitt aus dem gespeicherten Text, einmal hin und zurück – für Vergleiche und Tests. */
 export const roundTrip = (text: string): string => serializeMarkdown(parseMarkdown(text));
+
+/** Ein Dokument mit Zeile am Ende, wie es `trailingLine` hält. */
+export function withTrailingLine(doc: PMNode): PMNode {
+  if (doc.lastChild?.type === schema.nodes.paragraph) return doc;
+  return doc.copy(doc.content.append(schema.node('doc', null, [schema.nodes.paragraph.create()]).content));
+}

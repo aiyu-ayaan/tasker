@@ -27,6 +27,10 @@ export default defineConfig({
         target: 'http://localhost:3000',
         changeOrigin: true,
       },
+      '/live': {
+        target: 'http://localhost:3000',
+        ws: true,
+      },
       '/mcp': {
         target: 'http://localhost:3000',
         changeOrigin: true,
