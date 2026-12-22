@@ -5,6 +5,7 @@ import { connectLive } from './live.js';
 import { DETACHED } from './detached.js';
 import { notePath } from '@shared/notes.js';
 import { FILE } from './file.js';
+import { hideSplash } from './splash.js';
 import { Login, resetToken } from './Login.js';
 import { ShareDialog } from './ui/Share.js';
 import { doneCandidates } from '@shared/outline.js';
@@ -99,8 +100,13 @@ export function App() {
       .finally(() => setReady(true));
   }, []);
 
+  const door = ready && (!!reset || (!account && (!FILE || signIn)));
+  useEffect(() => {
+    if (door) hideSplash();
+  }, [door]);
+
   if (!ready) return <main className="boot" />;
-  if (reset || (!account && (!FILE || signIn))) {
+  if (door) {
     return (
       <Login
         reset={reset}
@@ -149,6 +155,11 @@ function Shell({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const answered = !!ws || !!error;
+  useEffect(() => {
+    if (answered) hideSplash();
+  }, [answered]);
 
   // A project for notes only has no plan.
   const parts = partsOf(state);
