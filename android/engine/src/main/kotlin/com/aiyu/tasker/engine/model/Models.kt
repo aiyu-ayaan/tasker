@@ -1,0 +1,505 @@
+package com.aiyu.tasker.engine.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
+
+/** The same shapes as `src/shared/model.ts` and `src/client/api.ts`. */
+
+/** What is stored on a task. */
+@Serializable
+enum class SetStatus {
+    @SerialName("open") Open,
+    @SerialName("ready") Ready,
+    @SerialName("progress") Progress,
+    @SerialName("done") Done,
+}
+
+/** What is shown: an open question or a blocked note in the text comes before the stored status. */
+enum class Status { Open, Ready, Progress, Done, Unclear, Blocked }
+
+fun SetStatus.shown(): Status = when (this) {
+    SetStatus.Open -> Status.Open
+    SetStatus.Ready -> Status.Ready
+    SetStatus.Progress -> Status.Progress
+    SetStatus.Done -> Status.Done
+}
+
+@Serializable
+enum class Maturity {
+    @SerialName("idee") Idea,
+    @SerialName("entwurf") Draft,
+    @SerialName("fest") Settled,
+    @SerialName("verworfen") Discarded,
+}
+
+@Serializable
+enum class ProjectMode {
+    @SerialName("both") Both,
+    @SerialName("tasks") Tasks,
+    @SerialName("notes") Notes,
+}
+
+/** What can be changed through `/api/kind/<kind>/<id>`. */
+sealed interface Entity {
+    val id: String
+    val version: Int
+}
+
+/** What dependencies lead to, and what the inspector shows. */
+sealed interface Item : Entity {
+    val ref: Int
+    val projectId: String
+    val title: String
+    val desc: String
+    val status: SetStatus
+    val deps: List<String>
+    val archivedAt: String?
+}
+
+@Serializable
+data class Project(
+    override val id: String,
+    override val version: Int = 1,
+    val name: String = "",
+    val color: String = "#2f7d4f",
+    val order: Double = 0.0,
+    val coverImageId: String? = null,
+    val labelCovers: Map<String, String> = emptyMap(),
+    val mode: ProjectMode = ProjectMode.Both,
+    val parentId: String? = null,
+) : Entity
+
+@Serializable
+data class Mark(
+    override val id: String,
+    override val version: Int = 1,
+    val projectId: String,
+    val emoji: String = "",
+    val name: String = "",
+    val order: Double = 0.0,
+    val coverImageId: String? = null,
+) : Entity
+
+@Serializable
+data class Group(
+    override val id: String,
+    override val version: Int = 1,
+    val projectId: String,
+    val title: String = "",
+    val order: Double = 0.0,
+    /** `sidequest` or null. */
+    val kind: String? = null,
+) : Entity
+
+@Serializable
+data class Release(
+    override val id: String,
+    override val version: Int = 1,
+    val projectId: String,
+    val name: String = "",
+    val title: String = "",
+    val desc: String = "",
+    val order: Double = 0.0,
+    val readyPlanned: String? = null,
+    val archivedAt: String? = null,
+    val archivedMilestones: List<ArchivedMember> = emptyList(),
+    val archivedBonus: Int = 0,
+) : Entity
+
+@Serializable
+data class ArchivedMember(
+    val id: String,
+    val ref: Int = 0,
+    val title: String = "",
+    val done: Int = 0,
+    val total: Int = 0,
+    val deps: List<String> = emptyList(),
+    val dependents: List<String> = emptyList(),
+    val inherited: Boolean = false,
+    val startDate: String? = null,
+    val endDate: String? = null,
+)
+
+/** A channel a release is published through. */
+@Serializable
+data class ReleaseStage(
+    override val id: String,
+    override val version: Int = 1,
+    val releaseId: String,
+    val name: String = "",
+    val order: Double = 0.0,
+    val doneAt: String? = null,
+) : Entity
+
+/** A heading in the changelog. */
+@Serializable
+data class ReleaseHeading(
+    override val id: String,
+    override val version: Int = 1,
+    val releaseId: String,
+    val title: String = "",
+    val order: Double = 0.0,
+) : Entity
+
+@Serializable
+data class EndChange(val at: String, val from: String? = null, val to: String? = null)
+
+@Serializable
+data class Milestone(
+    override val id: String,
+    override val ref: Int = 0,
+    override val version: Int = 1,
+    override val projectId: String,
+    val releaseId: String? = null,
+    override val title: String = "",
+    override val desc: String = "",
+    val planned: Boolean = false,
+    override val status: SetStatus = SetStatus.Open,
+    val order: Double = 0.0,
+    val qorder: Double = 0.0,
+    val startDate: String? = null,
+    val endDate: String? = null,
+    val endAuto: Boolean = false,
+    val doneAt: String? = null,
+    val endChanges: List<EndChange> = emptyList(),
+    override val archivedAt: String? = null,
+    override val deps: List<String> = emptyList(),
+) : Item
+
+@Serializable
+data class Task(
+    override val id: String,
+    override val ref: Int = 0,
+    override val version: Int = 1,
+    override val projectId: String,
+    val parentId: String? = null,
+    val milestoneId: String? = null,
+    val groupId: String? = null,
+    val doc: Boolean = false,
+    override val title: String = "",
+    override val desc: String = "",
+    /** 0 none, 1 high, 2 medium, 3 low. */
+    val prio: Int = 0,
+    override val status: SetStatus = SetStatus.Open,
+    val doneAt: String? = null,
+    val order: Double = 0.0,
+    val markId: String? = null,
+    val coverImageId: String? = null,
+    val playOrder: Double = 0.0,
+    val upNext: Boolean = false,
+    val changelog: String = "",
+    val changelogSkip: Boolean = false,
+    val changelogOrder: Double = 0.0,
+    val releasedIn: String? = null,
+    val releaseId: String? = null,
+    override val archivedAt: String? = null,
+    val tags: List<String> = emptyList(),
+    override val deps: List<String> = emptyList(),
+    val maturity: Maturity? = null,
+    val sectionId: String? = null,
+    val pillars: List<String> = emptyList(),
+) : Item
+
+@Serializable
+data class Pillar(
+    override val id: String,
+    override val version: Int = 1,
+    val projectId: String,
+    val name: String = "",
+    val desc: String = "",
+    val order: Double = 0.0,
+) : Entity
+
+@Serializable
+data class Term(
+    override val id: String,
+    override val version: Int = 1,
+    val projectId: String,
+    val term: String = "",
+    val desc: String = "",
+) : Entity
+
+/** `type`: text, number, image or task. */
+@Serializable
+data class CatalogColumn(val id: String, val name: String = "", val type: String = "text")
+
+@Serializable
+data class CatalogRow(val id: String, val cells: Map<String, JsonPrimitive> = emptyMap())
+
+@Serializable
+data class Catalog(
+    override val id: String,
+    override val version: Int = 1,
+    val projectId: String,
+    val name: String = "",
+    val columns: List<CatalogColumn> = emptyList(),
+    val rows: List<CatalogRow> = emptyList(),
+    /** `table` or `cards`. */
+    val view: String = "table",
+) : Entity
+
+@Serializable
+data class Note(
+    override val id: String,
+    override val version: Int = 1,
+    val projectId: String,
+    val parentId: String? = null,
+    val icon: String = "",
+    val title: String = "",
+    val desc: String = "",
+    val order: Double = 0.0,
+    val updatedAt: String = "",
+) : Entity
+
+@Serializable
+data class Settings(
+    val velocity: Int = 8,
+    /** `system`, `light` or `dark`. */
+    val theme: String = "system",
+    /** `jetbrains`, `plex`, `grotesk`, `literata` or `system`. */
+    val font: String = "jetbrains",
+    val imageMaxKb: Int = 500,
+    val imageMaxEdge: Int = 2560,
+    val designImageFolder: String = "GDD",
+    val coverImageFolder: String = "",
+)
+
+/* ------------------------------------------------------------ What the server answers */
+
+@Serializable
+data class Account(val id: String, val email: String, val name: String = "", val avatar: String = "", val admin: Boolean = false)
+
+@Serializable
+data class ApiToken(
+    val id: String,
+    val name: String = "",
+    val hint: String = "",
+    val createdAt: String = "",
+    val lastUsedAt: String? = null,
+    /** Only in the answer to creating it. */
+    val token: String? = null,
+)
+
+@Serializable
+data class Stub(val id: String, val title: String = "")
+
+@Serializable
+data class RefStub(val id: String, val ref: Int, val title: String = "", val kind: String = "task")
+
+@Serializable
+data class DrawingMeta(
+    val id: String,
+    val version: Int = 1,
+    val taskId: String? = null,
+    val milestoneId: String? = null,
+    val name: String = "",
+    val order: Double = 0.0,
+    val updatedAt: String = "",
+    val preview: Boolean = false,
+)
+
+@Serializable
+data class LogEntry(val at: String, val s: Int = 0, val dn: Int = 0)
+
+@Serializable
+data class AddonPresence(val projectId: String, val addon: String = "godot", val name: String = "", val since: String = "")
+
+@Serializable
+data class Owner(val name: String = "", val avatar: String = "")
+
+/** `role`: view, edit or owner. */
+@Serializable
+data class ProjectAccess(val role: String = "view", val owner: Owner? = null)
+
+@Serializable
+data class SharedNote(val id: String, val title: String = "", val icon: String = "", val role: String = "view", val owner: String = "")
+
+@Serializable
+data class Bootstrap(
+    val projects: List<Project> = emptyList(),
+    val marks: List<Mark> = emptyList(),
+    val groups: List<Group> = emptyList(),
+    val milestones: List<Milestone> = emptyList(),
+    val releases: List<Release> = emptyList(),
+    val stages: List<ReleaseStage> = emptyList(),
+    val headings: List<ReleaseHeading> = emptyList(),
+    val tasks: List<Task> = emptyList(),
+    val pillars: List<Pillar> = emptyList(),
+    val terms: List<Term> = emptyList(),
+    val catalogs: List<Catalog> = emptyList(),
+    val notes: List<Note> = emptyList(),
+    val archivedTasks: List<Task> = emptyList(),
+    val stubs: List<Stub> = emptyList(),
+    val refStubs: List<RefStub> = emptyList(),
+    val archiveCounts: Map<String, Int> = emptyMap(),
+    val drawings: List<DrawingMeta> = emptyList(),
+    val milestoneLog: Map<String, List<LogEntry>> = emptyMap(),
+    val addons: List<AddonPresence> = emptyList(),
+    val live: Boolean = false,
+    val access: Map<String, ProjectAccess> = emptyMap(),
+    val sharedNotes: List<SharedNote> = emptyList(),
+    val shared: List<String> = emptyList(),
+)
+
+@Serializable
+data class ArchiveEntry(
+    val kind: String,
+    val id: String,
+    val projectId: String,
+    val title: String = "",
+    val archivedAt: String = "",
+    val parentTitle: String? = null,
+    val milestoneTitle: String? = null,
+)
+
+@Serializable
+data class ArchivePage(
+    val total: Int = 0,
+    val entries: List<ArchiveEntry> = emptyList(),
+    val tasks: List<Task> = emptyList(),
+    val milestones: List<Milestone> = emptyList(),
+)
+
+@Serializable
+data class TrashEntry(
+    val id: String,
+    val kind: String = "",
+    val title: String = "",
+    val projectId: String? = null,
+    val deletedAt: String = "",
+    val taskCount: Int = 0,
+    val noteCount: Int = 0,
+    val where: String = "",
+    val drawingCount: Int = 0,
+    val milestoneCount: Int = 0,
+    val color: String? = null,
+    val imageId: String? = null,
+)
+
+@Serializable
+data class TrashList(val days: Int = 30, val entries: List<TrashEntry> = emptyList())
+
+/** `kind`: task, milestone, project, mark or note. */
+@Serializable
+data class ImageUse(val kind: String, val id: String, val title: String = "")
+
+@Serializable
+data class ImageUsage(
+    val live: List<ImageUse> = emptyList(),
+    val archived: List<ImageUse> = emptyList(),
+    val trashed: List<ImageUse> = emptyList(),
+)
+
+@Serializable
+data class ImageEntry(
+    val id: String,
+    val projectId: String? = null,
+    val folderId: String? = null,
+    val name: String = "",
+    val mime: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+    val size: Long = 0,
+    val createdAt: String = "",
+    val deletedAt: String? = null,
+    val usage: ImageUsage? = null,
+)
+
+@Serializable
+data class ImageFolder(
+    val id: String,
+    val projectId: String? = null,
+    val parentId: String? = null,
+    val name: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class ImageList(val images: List<ImageEntry> = emptyList(), val folders: List<ImageFolder> = emptyList())
+
+@Serializable
+data class SharePerson(val id: String, val name: String = "", val email: String = "", val avatar: String = "", val role: String = "view")
+
+@Serializable
+data class ShareSource(val id: String, val title: String = "", val kind: String = "project")
+
+/** `level`: restricted, account or everyone. `role`: view or edit. */
+@Serializable
+data class ShareInfo(
+    val level: String = "restricted",
+    val role: String = "view",
+    val people: List<SharePerson> = emptyList(),
+    val inherited: List<ShareSource> = emptyList(),
+)
+
+@Serializable
+data class ChangelogTask(
+    val id: String,
+    val ref: Int = 0,
+    val version: Int = 1,
+    val parentId: String? = null,
+    val milestoneId: String? = null,
+    val title: String = "",
+    val status: SetStatus = SetStatus.Open,
+    val changelog: String = "",
+    val changelogSkip: Boolean = false,
+    val changelogOrder: Double = 0.0,
+    val archived: Boolean = false,
+)
+
+@Serializable
+data class ChangelogMilestone(
+    val id: String,
+    val ref: Int = 0,
+    val title: String = "",
+    val status: SetStatus = SetStatus.Open,
+    val archived: Boolean = false,
+    val inherited: Boolean = false,
+)
+
+@Serializable
+data class ChangelogData(val milestones: List<ChangelogMilestone> = emptyList(), val tasks: List<ChangelogTask> = emptyList())
+
+/** `kind`: desc, maturity or title. */
+@Serializable
+data class SectionLogEntry(val at: String, val kind: String, val before: String = "", val after: String = "")
+
+@Serializable
+data class DesignStand(val count: Int = 0, val last: String? = null, val sections: Map<String, String> = emptyMap())
+
+@Serializable
+data class CodecksSummary(
+    val projects: List<String> = emptyList(),
+    val sections: List<String> = emptyList(),
+    val labels: List<String> = emptyList(),
+    val milestones: List<String> = emptyList(),
+    val tasks: Int = 0,
+    val subtasks: Int = 0,
+    val docs: Int = 0,
+    val unclear: Int = 0,
+)
+
+@Serializable
+data class CodecksRefChange(val code: String, val ref: Int? = null, val target: String? = null, val link: String? = null, val reason: String? = null)
+
+@Serializable
+data class CodecksRefText(val kind: String, val id: String, val title: String = "", val changes: List<CodecksRefChange> = emptyList())
+
+@Serializable
+data class CodecksRefsResult(
+    val texts: List<CodecksRefText> = emptyList(),
+    val skipped: List<String> = emptyList(),
+    val unknownProjects: List<String> = emptyList(),
+)
+
+@Serializable
+data class GraphPoint(val x: Double, val y: Double)
+
+/** Where things lie on the dependency board; `edges` are the bends of the arrows. */
+@Serializable
+data class GraphLayout(val nodes: Map<String, GraphPoint> = emptyMap(), val edges: Map<String, List<GraphPoint>> = emptyMap())
+
+fun Item.isArchived(): Boolean = archivedAt != null
+fun Release.isArchived(): Boolean = archivedAt != null
+fun Item.isDone(): Boolean = status == SetStatus.Done
