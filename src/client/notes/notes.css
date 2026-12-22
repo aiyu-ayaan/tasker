@@ -57,6 +57,9 @@
 .notes-path > .docbar-sp {
   flex: 1 1 0;
 }
+.page-pane .notes-edited {
+  display: none;
+}
 .notes-path .notes-tool {
   display: grid;
   place-items: center;
@@ -154,6 +157,66 @@
   max-width: 56ch;
   margin: 0;
   color: var(--muted);
+}
+.home-actions {
+  display: flex;
+  gap: 8px;
+}
+.home-pages {
+  container-type: inline-size;
+}
+.home-ms {
+  flex: 0 1 auto;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-more {
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+.home-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+/* The rows stand out to the left, so that their circles are in line with the title. */
+.home-work {
+  margin-inline: -6px;
+}
+.notes-log .notes-h {
+  margin: 0 0 10px;
+}
+.home-work .notes-h {
+  margin-inline: 6px;
+}
+.home-work > * + .notes-h {
+  margin-top: 28px;
+}
+/* Work and pages side by side, as wide as there is room. */
+@container (min-width: 900px) {
+  .notes-log.home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 0 48px;
+    align-items: start;
+    max-width: 1280px;
+  }
+  .notes-log.home > .notes-top {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 899.98px) {
+  .notes-log.home > .home-pages {
+    margin-top: 32px;
+  }
 }
 .log-day {
   display: grid;
@@ -314,9 +377,6 @@
 @container (max-width: 700px) {
   .book.notes .doc {
     padding: 8px 24px 30vh;
-  }
-  .notes-path > .notes-edited {
-    display: none;
   }
 }
 

@@ -52,3 +52,25 @@ export function doneRefusal(ws: Workspace, t: Task): string | null {
   const open = ws.kids(t.id).filter((k) => !isDone(k)).length + cl.total - cl.done;
   return open ? tx('play.onlyDoneOnceEverythingBelow', open) : null;
 }
+
+/** For the overview: what is being worked on, and what can be started next, in the order of the plan. */
+export function workNow(ws: Workspace, projectIds: string[], max: number): { now: Task[]; next: Task[] } {
+  const inScope = new Set(projectIds);
+  const plan = ws.plannedMilestones().sort((a, b) => Number(b.status === 'progress') - Number(a.status === 'progress'));
+  const place = new Map(plan.map((m, i) => [m.id, i]));
+  const single = ws.tasks.filter(
+    (t) => inScope.has(t.projectId) && !isDone(t) && ws.isActive(t) && !ws.isDoc(t) && !ws.kids(t.id).length,
+  );
+  const key = new Map(single.map((t) => [t.id, [t.status === 'ready' ? 0 : 1, place.get(ws.milestoneOf(t)?.id ?? '') ?? plan.length, t.prio || 4]]));
+  const compare = (a: Task, b: Task): number => {
+    const [x, y] = [key.get(a.id) as number[], key.get(b.id) as number[]];
+    return (x[0]! - y[0]!) || (x[1]! - y[1]!) || (x[2]! - y[2]!);
+  };
+  const next: Task[] = [];
+  // Whether something is blocked is the costly question, so it is asked only until there are enough.
+  for (const t of single.filter((x) => x.status !== 'progress').sort(compare)) {
+    if (next.length === max) break;
+    if (!isBlocked(ws, t) && implicitStatus(ws, t) !== 'unclear') next.push(t);
+  }
+  return { now: single.filter((t) => t.status === 'progress').sort(compare), next };
+}

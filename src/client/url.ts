@@ -188,7 +188,7 @@ export function syncUrl(): void {
     checked = false;
     const s = useStore.getState();
     // Ohne Ansicht: mit Auswahl zählt, wo sie steht – `check` rückt den Reiter zurecht.
-    const view = place.view ?? 'plan';
+    const view = place.view ?? (place.selected ? 'plan' : 'notes');
     quietly(() =>
       useStore.setState({
         ...place,

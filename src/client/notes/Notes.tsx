@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Note } from '@shared/model.js';
+import type { Note, Task } from '@shared/model.js';
 import { notePath, notesByDay } from '@shared/notes.js';
+import { workNow } from '@shared/play.js';
+import { refsIn } from '@shared/refs.js';
 import type { Workspace } from '@shared/workspace.js';
 import { refsAsText, useRefResolver } from '../ui/refs.js';
 import { useBook } from '../design/data.js';
@@ -10,11 +12,11 @@ import { SectionEditor } from '../design/SectionEditor.js';
 import { useLivePage } from '../live.js';
 import { LiveBar } from './LiveBar.js';
 import { withTransition } from '../motion.js';
-import { mayEdit, pageAlone, projectFor, roleIn, scopeProjectIds, useStore } from '../store.js';
+import { mayEdit, pageAlone, partsOf, projectFor, roleIn, scopeProjectIds, useStore } from '../store.js';
 import { copyLink } from '../ui/Share.js';
-import { DOC_ICON, EXPAND_ICON } from '../ui/icons.js';
+import { CHECK_ICON, DOC_ICON, EXPAND_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
-import { PageTasks } from '../ui/PageLinks.js';
+import { PageTasks, TaskItem } from '../ui/PageLinks.js';
 import { noteMenu, noteTitle } from '../ui/NotesNav.js';
 import '../design/design.css';
 import './notes.css';
@@ -37,7 +39,7 @@ const dayLabel = (day: string, ago: number): string => {
 };
 
 /**
- * The notes: the open page, or an overview of the latest ones. The page tree is in the sidebar.
+ * The open page, or the overview of the project. The page tree is in the sidebar.
  * `beside`: this page, in the pane next to another view.
  */
 export default function Notes({ ws, beside }: { ws: Workspace; beside?: string }) {
@@ -86,11 +88,22 @@ const excerpt = (md: string): string =>
     .replace(/[*_`~|]+/g, '')
     .trim();
 
+const MAX_NEXT = 8;
+const MAX_NOW = 12;
+
+/** The overview: what is being worked on beside what was written last. */
 function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string | null }) {
-  const { addNote, reveal } = useStore.getState();
+  const { addNote, reveal, setView, setDialog } = useStore.getState();
   const resolve = useRefResolver();
-  const oneProject = useStore((s) => s.scope !== 'all');
-  const canAdd = useStore((s) => !pageAlone(s) && mayEdit(s, projectFor(s, 'notes') ?? ''));
+  const menu = useMenu();
+  const state = useStore();
+  const oneProject = state.scope !== 'all';
+  const alone = pageAlone(state);
+  const parts = partsOf(state);
+  const canAdd = !alone && mayEdit(state, projectFor(state, 'notes') ?? '');
+  const canTask = !alone && parts.tasks && mayEdit(state, projectFor(state, 'tasks') ?? '');
+  const ids = scopeProjectIds(state).join(' ');
+  const work = useMemo(() => workNow(ws, ids.split(' '), MAX_NEXT), [ws, ids]);
   // Only one title at a time may carry the name of the transition.
   const [moving, setMoving] = useState(last);
   const recent = [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_RECENT);
@@ -98,45 +111,97 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
     flushSync(() => setMoving(id));
     withTransition(() => reveal(id));
   };
+  const item = (t: Task): React.ReactNode => {
+    const m = ws.milestoneOf(t);
+    return (
+      <TaskItem key={t.id} ws={ws} task={t} menu={menu}>
+        {m && <small className="home-ms">{m.title}</small>}
+        {!oneProject && <span className="dot" style={{ background: ws.project(t.projectId)?.color }} title={ws.project(t.projectId)?.name} />}
+      </TaskItem>
+    );
+  };
+  const showTasks = !alone && parts.tasks;
+  const showPages = parts.notes || notes.length > 0;
   return (
-    <div className="notes-log">
+    <div className={`notes-log ${showTasks && showPages ? 'home' : ''}`}>
       <header className="notes-top">
-        <h1 className="doc-title">{tx('notes.title')}</h1>
-        {canAdd && (
-          <button className="btn primary" onClick={() => void addNote()}>
-            {tx('notes.newPage')}
-          </button>
-        )}
+        <h1 className="doc-title">{alone ? tx('notes.title') : tx('store.overview')}</h1>
+        <span className="home-actions">
+          {canTask && (
+            <button className="btn" onClick={() => setDialog('quick')}>
+              {tx('quickAdd.newTask')}
+            </button>
+          )}
+          {canAdd && showPages && (
+            <button className="btn primary" onClick={() => void addNote()}>
+              {tx('notes.newPage')}
+            </button>
+          )}
+        </span>
       </header>
-      {!recent.length && <p className="notes-intro">{tx('notes.intro')}</p>}
-      {notesByDay(recent).map(({ day, ago, notes: entries }) => (
-        <section key={day} className="log-day">
-          <h2>
-            <time dateTime={day}>{dayLabel(day, ago)}</time>
+      {showTasks && (
+        <div className="home-work pg-tasks">
+          <h2 className="notes-h">
+            {tx('notes.inProgress')}
+            {work.now.length > 0 && <span className="pg-n">{work.now.length}</span>}
           </h2>
-          <div>
-            {entries.map((n) => {
-              const text = refsAsText(excerpt(n.desc), resolve);
-              return (
-                <button key={n.id} className="log-entry" onClick={() => open(n.id)}>
-                  <span className="note-ico">{n.icon || DOC_ICON}</span>
-                  <b className={n.title ? '' : 'muted'} style={n.id === moving ? { viewTransitionName: 'note-title' } : undefined}>
-                    {noteTitle(n)}
-                  </b>
-                  <time dateTime={n.updatedAt}>{time(n.updatedAt)}</time>
-                  {text && <span className="log-text">{text}</span>}
-                  {!oneProject && (
-                    <small>
-                      <span className="dot" style={{ background: ws.project(n.projectId)?.color }} />
-                      {ws.project(n.projectId)?.name}
-                    </small>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+          {work.now.slice(0, MAX_NOW).map(item)}
+          {work.now.length > MAX_NOW && (
+            <button className="home-more" onClick={() => setView('plan')}>
+              {tx('notes.moreInPlan', work.now.length - MAX_NOW)}
+            </button>
+          )}
+          {!work.now.length && <p className="notes-intro">{work.next.length ? tx('notes.nothingInProgress') : tx('notes.noTasks')}</p>}
+          {work.next.length > 0 && <h2 className="notes-h">{tx('notes.upNext')}</h2>}
+          {work.next.map(item)}
+        </div>
+      )}
+      {showPages && (
+        <div className="home-pages">
+          {showTasks && <h2 className="notes-h">{tx('notes.pages')}</h2>}
+          {!recent.length && <p className="notes-intro">{tx('notes.intro')}</p>}
+          {notesByDay(recent).map(({ day, ago, notes: entries }) => (
+            <section key={day} className="log-day">
+              <h2>
+                <time dateTime={day}>{dayLabel(day, ago)}</time>
+              </h2>
+              <div>
+                {entries.map((n) => {
+                  const text = refsAsText(excerpt(n.desc), resolve);
+                  const tasks = [...new Set(refsIn(n.desc))].map((r) => resolve?.(r)).filter((t) => t && !t.section);
+                  const done = tasks.filter((t) => t?.done).length;
+                  return (
+                    <button key={n.id} className="log-entry" onClick={() => open(n.id)}>
+                      <span className="note-ico">{n.icon || DOC_ICON}</span>
+                      <b className={n.title ? '' : 'muted'} style={n.id === moving ? { viewTransitionName: 'note-title' } : undefined}>
+                        {noteTitle(n)}
+                      </b>
+                      <time dateTime={n.updatedAt}>{time(n.updatedAt)}</time>
+                      {text && <span className="log-text">{text}</span>}
+                      {(!oneProject || tasks.length > 0) && (
+                        <small>
+                          {!oneProject && (
+                            <>
+                              <span className="dot" style={{ background: ws.project(n.projectId)?.color }} />
+                              {ws.project(n.projectId)?.name}
+                            </>
+                          )}
+                          {tasks.length > 0 && (
+                            <span className="home-count" title={tx('notes.tasksDone', done, tasks.length)}>
+                              {CHECK_ICON} {done}/{tasks.length}
+                            </span>
+                          )}
+                        </small>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+      {menu.node}
     </div>
   );
 }

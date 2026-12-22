@@ -8,7 +8,7 @@ import { FILE } from './file.js';
 import { Login, resetToken } from './Login.js';
 import { ShareDialog } from './ui/Share.js';
 import { doneCandidates } from '@shared/outline.js';
-import { archiveWorkspace, currentProjectId, pageAlone, partOfView, partsOf, scopeProjectIds, shownNote, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
+import { archiveWorkspace, currentProjectId, onlyTasks, pageAlone, partsOf, scopeProjectIds, shownNote, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
 import { HelpDialog, MarksDialog, ProfileDialog } from './ui/dialogs.js';
@@ -150,14 +150,12 @@ function Shell({
     void load();
   }, [load]);
 
-  // A project for notes only has no plan, one for tasks only no notes: go to the half it has.
+  // A project for notes only has no plan.
   const parts = partsOf(state);
-  const part = partOfView(view);
-  // Without a project there is neither half, and nowhere to go.
-  const missing = !!ws && !!part && !parts[part] && (parts.tasks || parts.notes);
+  const missing = !!ws && onlyTasks(view) && !parts.tasks && parts.notes;
   useEffect(() => {
-    if (missing) setView(part === 'notes' ? 'plan' : 'notes');
-  }, [missing, part, setView]);
+    if (missing) setView('notes');
+  }, [missing, setView]);
 
   /**
    * Somebody who may only look: what is typed or dragged goes nowhere, instead of being
@@ -431,7 +429,7 @@ function Shell({
               {!looking && <ArchiveDone ws={ws} />}
             </span>}
 
-            {!pageAlone(state) && <Tabs view={view} parts={parts} onSelect={setView} />}
+            {!pageAlone(state) && <Tabs view={view} tasks={parts.tasks} onSelect={setView} />}
           </header>
 
           {!pageAlone(state) && <FilterBar ws={ws} />}
@@ -542,11 +540,12 @@ const TAB_DROP_TITLE: Partial<Record<View, string>> = {
  */
 function Tabs({
   view,
-  parts,
+  tasks,
   onSelect,
 }: {
   view: View;
-  parts: { tasks: boolean; notes: boolean };
+  /** Whether the views of tasks are there. */
+  tasks: boolean;
   onSelect: (v: View) => void;
 }) {
   const nav = useRef<HTMLElement>(null);
@@ -563,7 +562,7 @@ function Tabs({
     const watch = new ResizeObserver(measure);
     for (const tab of el?.querySelectorAll('.tab') ?? []) watch.observe(tab);
     return () => watch.disconnect();
-  }, [view, parts.tasks, parts.notes]);
+  }, [view, tasks]);
   useEffect(() => {
     const el = nav.current;
     const on = el?.querySelector<HTMLElement>('.tab.on');
@@ -578,7 +577,7 @@ function Tabs({
   }, [view]);
   return (
     <nav className="tabs" aria-label={tx('app.view')} ref={nav}>
-      {TABS.filter((v) => !FILE || (v !== 'bilder' && v !== 'archive')).filter((v) => parts[partOfView(v) ?? 'tasks'] || !partOfView(v)).map((v) => (
+      {TABS.filter((v) => !FILE || (v !== 'bilder' && v !== 'archive')).filter((v) => tasks || !onlyTasks(v)).map((v) => (
         <Tab key={v} view={v} on={view === v} onClick={() => onSelect(v)} />
       ))}
       {ink && (

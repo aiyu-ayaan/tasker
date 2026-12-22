@@ -62,7 +62,7 @@ export const VIEW_LABEL: Record<View, string> = {
   plan: tx('store.plan'),
   design: tx('store.design'),
   timeline: tx('store.timeline'),
-  notes: tx('store.notes'),
+  notes: tx('store.overview'),
   bilder: tx('store.images'),
   archive: tx('store.archive'),
   trash: tx('store.trash'),
@@ -71,12 +71,13 @@ export const VIEW_LABEL: Record<View, string> = {
 /**
  * Die Reiter im Kopf. Der Papierkorb hängt wie im Prototyp unten in der Seitenleiste.
  * „Bilder“ gibt es im Prototyp nicht – auf Wunsch dazugekommen: die Galerie ist ein Bestand wie das Archiv, kein Teil der Liste.
- * Der „Skill Tree“ steht als erster: die Arbeit der aktiven Milestones zum Freischalten. Er hat
+ * The overview (`notes`) comes first: work and pages of the project, and the page that is open.
+ * Der „Skill Tree“: die Arbeit der aktiven Milestones zum Freischalten. Er hat
  * das Board (vier Spalten) abgelöst (Wunsch des Nutzers).
  * Releases, Plan und Backlog sind seit dem 20.12.2026 ein Reiter, der Plan; das Designbuch
  * („Design“, früher „Doku“) steht hinter dem Zeitplan (Wunsch des Nutzers).
  */
-export const TABS: View[] = ['skilltree', 'plan', 'timeline', 'design', 'notes', 'bilder', 'archive'];
+export const TABS: View[] = ['notes', 'skilltree', 'plan', 'timeline', 'design', 'bilder', 'archive'];
 
 /** Views that leave room for a page beside them. */
 export const PANE_VIEWS: View[] = ['plan', 'timeline', 'skilltree'];
@@ -453,7 +454,7 @@ export const useStore = create<State>((set, get) => ({
     set({ hideDone });
   },
   sideOpen: false,
-  view: 'plan',
+  view: 'notes',
   selected: null,
   note: null,
   marked: null,
@@ -1960,9 +1961,8 @@ export const partsOf = (s: State): { tasks: boolean; notes: boolean } =>
     ? shownParts(s.boot, s.boot.projects.filter((p) => s.scope === 'all' || p.id === s.scope))
     : { tasks: true, notes: true };
 
-/** The half of the app a view belongs to; `null` for images and trash, which serve both. */
-export const partOfView = (v: View): 'tasks' | 'notes' | null =>
-  v === 'notes' ? 'notes' : v === 'bilder' || v === 'trash' ? null : 'tasks';
+/** Views of tasks alone: a project without them does not show these. */
+export const onlyTasks = (v: View): boolean => v !== 'notes' && v !== 'bilder' && v !== 'trash';
 
 /** Setzt die Darstellung am Dokument; `system` überlässt sie dem Betriebssystem. */
 const applyFont = (font: Font): void => void (document.documentElement.dataset['font'] = font);
