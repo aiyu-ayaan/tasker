@@ -1,126 +1,103 @@
 # Tasker
 
-Persönliches Projektmanagement-Werkzeug für Solo-Entwickler, selbst gehostet.
+A self-hosted project management tool for one person: tasks, milestones, releases and notes, kept in sync
+across your devices.
 
-![Der Tisch: der aktive Milestone mit gesperrten, offenen und laufenden Aufgaben und dem Stapel des Erledigten](docs/screenshots/tisch.png)
+![Plan view with a release, a milestone and its tasks](docs/screenshots/plan.png)
 
-Tasker ist bewusst für **eine Person** gebaut: ein Konto, keine Rollen, keine Zuweisungen, keine
-Abstimmung im Team. Wer im Team arbeitet, ist bei [Codecks](https://www.codecks.io) besser
-aufgehoben – Codecks hat Tasker in vielem inspiriert und funktioniert allein wie im Team, Tasker
-dagegen nur für den eigenen Schreibtisch.
+Tasker is built for **one person**: one account, no roles, no assignments. It is a fork of
+[tomate_salat's](https://github.com/tomate-salat) Tasker, translated to English, with Docker self-hosting and
+a desktop client.
 
-## Was Tasker kann
+## Features
 
-- **Projekte, Milestones und Aufgaben** – Aufgaben beliebig tief verschachtelt, mit Status,
-  Priorität, Labels und Markierungen; eingeordnet werden sie über die Abschnitte des Designbuchs.
-- **Ansichten** für die aktiven Milestones (ein Skill Tree zum Freischalten), den Plan – Releases mit ihren
-  Milestones und Aufgaben, darunter alles Vorbereitete – und den Zeitplan.
-- **Designbuch** – ein Game Design Document direkt neben den Aufgaben: Gliederung mit Nummern bis
-  §1.2.3, die beim Umbauen mitwandern, Säulen, Glossar, Reifegrad je Abschnitt, offene Fragen,
-  Entscheidungen, Kataloge (etwa Gegner mit Werten) und der Stand der verknüpften Aufgaben.
-  Geschrieben wird im gesetzten Text, gespeichert als Markdown; Export als PDF oder Markdown.
-- **Abhängigkeiten** zwischen Aufgaben und Milestones, auch über Projektgrenzen, mit Graph.
-- **Beschreibungen in Markdown** mit Verweisen (`$142`), Checklisten, Bildern, Galerie und
-  Zeichnungen (Excalidraw).
-- **Suche** als Palette (`/` oder Strg+K), Papierkorb statt sofortigem Löschen.
-- **Mehrere Tabs und Geräte** bleiben über einen Änderungs-Strom synchron.
-- **MCP-Endpunkt** mit Zugangs-Tokens, damit etwa Claude Code Aufgaben lesen und anlegen kann.
-- **[Godot-Plugin](https://github.com/tomate-salat/godot-tasker)** – Tasker direkt im
-  Godot-Editor: Aufgaben des laufenden Milestones, Planung, Verknüpfungen mit Nodes der Szene und
-  ein eigener MCP-Server, über den Claude Code aus einer Beobachtung im Spiel einen Task anlegt.
-- **Import** aus dem CSV-Export von Codecks.
+- **Projects, milestones and tasks**, nested as deep as you like, with status, priority, labels and marks.
+- **Views:** plan (releases and milestones), skill tree and timeline with forecast.
+- **Design book:** a structured document next to the tasks, with pillars, glossary, open questions,
+  decisions and catalogs. Export as PDF or Markdown.
+- **Dependencies** between tasks and milestones, with a graph.
+- **Markdown notes** with links (`$142`), checklists, images, gallery and Excalidraw drawings.
+- **Search** (`/` or Ctrl+K) and a trash instead of instant deletion.
+- **Live sync:** changes appear on every open device without reloading.
+- **MCP endpoint** with access tokens, so tools such as Claude Code can read and create tasks.
+- **[Godot plugin](https://github.com/tomate-salat/godot-tasker)** by the original author.
+- **Import** from the Codecks CSV export.
 
-## Bilder
+## Run locally
 
-Alle Daten in den Bildern sind ausgedacht.
-
-| | |
-|---|---|
-| ![Plan als Karten](docs/screenshots/plan-karten.png) | ![Plan als Liste mit Inspektor](docs/screenshots/inspektor.png) |
-| **Plan als Karten** – Milestones nacheinander, Fortschritt je Aufgabe | **Liste und Inspektor** – Baum, Beschreibung mit Checkliste, Abhängigkeiten |
-| ![Zeitplan](docs/screenshots/zeitplan.png) | ![Abhängigkeits-Graph](docs/screenshots/abhaengigkeiten.png) |
-| **Zeitplan** – Prognose aus Tempo und offenen Aufgaben, je Projekt und Release | **Abhängigkeiten** – Aufgaben, Milestones und Releases als Graph |
-| ![Releases mit Changelog](docs/screenshots/releases.png) | ![Suche](docs/screenshots/suche.png) |
-| **Releases** – Kanäle zum Abhaken und Changelog aus den erledigten Aufgaben | **Suche** – Palette über der Ansicht, auch in Beschreibungen |
-
-## Im Repository
-
-- `prototype/index.html` – der klickbare Prototyp aus Phase 1. Bleibt als Referenz für Gestaltung
-  und Verhalten liegen.
-- `PHASE-2.md` – der Plan für die echte Anwendung: Entscheidungen, Datenmodell, API, Reihenfolge.
-- `BROWSER-TESTS.md` – wie man die laufende Anwendung im Browser prüft, ohne die eigenen Daten
-  anzufassen: Demo-Server mit Wegwerf-Datenbank und eigenem Konto.
-- `src/`, `db/` – die Anwendung selbst.
-
-## Entwicklung
+Needs Node 22+ and pnpm (`corepack enable`).
 
 ```bash
-npm install
-npm run dev
+pnpm install
+cp .env.example .env      # set TASKER_EMAIL and TASKER_PASSWORD
+pnpm dev                  # open http://localhost:5173
 ```
 
-Vite läuft auf <http://localhost:5173> und reicht `/api` an den Server auf Port 3000 durch.
-Beide Prozesse starten zusammen und laden bei Änderungen neu.
+The two variables create the account on the first start and are ignored afterwards.
 
-Weitere Befehle:
+## Self-host with Docker
 
-| Befehl | Zweck |
+```bash
+cp .env.example .env      # set TASKER_EMAIL and TASKER_PASSWORD
+pnpm docker:up            # or: docker compose up -d --build
+```
+
+Open `http://<host>:3000` (change the port with `TASKER_PORT`). Data lives in the `tasker-data` volume;
+back up that volume.
+
+To reach it from anywhere, put it behind a reverse proxy with TLS (Caddy, nginx, Cloudflare Tunnel).
+Do not buffer `/api/events`, or live sync stalls.
+
+Sign-in cookies require https (localhost is exempt). If you only use plain http on a trusted network, set
+`TASKER_INSECURE_COOKIE=1`. Passwords and sessions then travel unencrypted.
+
+## Desktop app
+
+```bash
+pnpm desktop
+```
+
+On first start, enter your server address (`http://localhost:5173` during development). Change it later in
+the **Server** menu. The app stores no data besides that address.
+
+- `pnpm desktop:dist` builds an installer into `release/` (AppImage, NSIS or DMG, for the OS you run it on).
+- Dictation needs a browser speech service and does not work in Electron.
+- On some Linux systems (Ubuntu 24.04+) Electron aborts with a `chrome-sandbox` error. Fix:
+  `sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox`
+
+## Commands
+
+| Command | Purpose |
 |---|---|
-| `npm run check` | TypeScript prüfen |
-| `npm test` | Tests für Server und Berechnungslogik |
-| `npm run build` | Client nach `dist/client`, Server nach `dist/server` |
-| `npm start` | Produktivstart, wie Railway ihn ausführt |
-| `npm run db:generate` | Migration aus dem Drizzle-Schema erzeugen |
-| `npm run db:migrate` | Migrationen anwenden (passiert auch beim Serverstart) |
+| `pnpm dev` | Server and client with reload |
+| `pnpm check` | Type check |
+| `pnpm test` | Tests |
+| `pnpm build` | Build into `dist/` |
+| `pnpm start` | Run the build (set `NODE_ENV=production`) |
+| `pnpm desktop` / `pnpm desktop:dist` | Run / package the desktop app |
+| `pnpm docker:up` / `docker:down` / `docker:logs` | Docker Compose |
+| `pnpm db:generate` / `db:migrate` | Create / apply migrations |
 
-Für die Anmeldung braucht es lokal eine `.env`-Kopie mit `TASKER_EMAIL` und `TASKER_PASSWORD`
-(siehe `.env.example`) – oder die Variablen beim Start voranstellen. Beide gelten nur, solange es
-noch kein Konto gibt.
+## Account and security
 
-## Anmeldung
+- One account. Password stored as an Argon2id hash, session as an HttpOnly cookie
+  (90 days with "Keep me signed in").
+- Sign-in locks for 15 minutes after 10 failed attempts.
+- Forgotten password: set a new `TASKER_PASSWORD` and `TASKER_PASSWORD_RESET=1`, restart once, then remove the
+  variable. All sessions end.
+- Only `/api/health` is public.
 
-- Ein einziges Konto, angelegt beim ersten Start aus `TASKER_EMAIL` und `TASKER_PASSWORD`.
-  Danach werden beide Variablen ignoriert.
-- Passwort als Argon2id-Hash, Sitzung als HttpOnly-Cookie (`Secure` im Produktivbetrieb),
-  90 Tage bei „angemeldet bleiben“, sonst bis zum Schließen des Browsers.
-- In der Datenbank steht nur der SHA-256-Hash des Sitzungstokens, nie das Token selbst.
-- Nach 10 Fehlversuchen ist die Anmeldung 15 Minuten gesperrt.
-- Passwort vergessen: `TASKER_PASSWORD` neu setzen, `TASKER_PASSWORD_RESET=1` dazu, einmal
-  deployen, Variable danach wieder entfernen. Alle Sitzungen werden dabei beendet.
+## Translating
 
-Öffentlich erreichbar ist nur `/api/health` (für Railways Healthcheck); alles andere verlangt eine
-gültige Sitzung.
+All interface text is in [`src/shared/i18n/en.json`](src/shared/i18n/en.json). To add a language, copy it,
+translate the values (keep `{0}`, `{1}`), and register it in `src/shared/i18n/index.ts`. There is no language
+switch yet; the active locale is set in that file.
 
-## Aufbau
+## Hosting without Docker
 
-Ein einziger Node-Prozess liefert API und gebautes Frontend aus. Im Entwicklungsbetrieb übernimmt
-Vite das Frontend, im Produktivbetrieb der Server selbst.
+Any Node host works: `pnpm build`, then `pnpm start` with `NODE_ENV=production` and `DATABASE_PATH` on a
+persistent disk. Images go next to the database, or to S3-compatible storage via the `AWS_*` variables.
 
-```
-src/server/   Hono: Routen, Datenbank, Anmeldung, Änderungs-Strom (SSE), MCP
-src/client/   React-App (Vite)
-src/shared/   Typen, Zod-Schemas und reine Berechnungslogik für beide Seiten
-db/           Drizzle-Schema und Migrationen
-```
+## License
 
-## Deployment auf Railway
-
-Kein Dockerfile nötig – Railway erkennt das Node-Projekt und nutzt `build` und `start`.
-
-1. Neues Railway-Projekt aus dem Repository anlegen.
-2. **Volume** hinzufügen, Mount-Pfad `/data`. Ohne Volume ist die Datenbank nach jedem Deploy weg,
-   weil das Dateisystem zurückgesetzt wird.
-3. Variablen setzen:
-   - `DATABASE_PATH=/data/tasker.db`
-   - `NODE_ENV=production`
-   - `TASKER_EMAIL`, `TASKER_PASSWORD` – gelten nur beim ersten Start,
-     danach ändert man das Passwort im Profil. Railways `secret(…)`-Vorschlag als Wert ist in Ordnung;
-     er wird einmal ausgewertet und bleibt dann fest.
-
-   `PORT` setzt Railway selbst; der Server hört darauf und auf `0.0.0.0`.
-4. Prüfen: `/api/health` antwortet. Der Zähler `boots` steigt bei jedem Deploy, `firstBootAt` bleibt
-   gleich – genau daran erkennt man, dass das Volume greift.
-
-## Lizenz
-
-[MIT](LICENSE)
+[MIT](LICENSE). Original work © 2026 tomate_salat.
