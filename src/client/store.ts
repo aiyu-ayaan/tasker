@@ -287,7 +287,7 @@ type State = {
   /** `false` if the server did not take it (conflict or error). */
   patch: (kind: Kind, id: string, changes: Record<string, unknown>) => Promise<boolean>;
   /** Creates a note page and opens it. Without a project it goes to the current one. */
-  addNote: (input?: { projectId?: string; parentId?: string | null }) => Promise<void>;
+  addNote: (input?: { projectId?: string; parentId?: string | null; title?: string; desc?: string }) => Promise<void>;
   /** Legt eine Aufgabe an und gibt ihre ID zurück – für „danach gleich umbenennen“. */
   addTask: (input: Record<string, unknown>) => Promise<string | null>;
   addProject: (name: string, mode?: ProjectMode, parentId?: string | null) => Promise<string | null>;
@@ -1018,7 +1018,7 @@ export const useStore = create<State>((set, get) => ({
     const projectId = input.projectId ?? projectFor(get(), 'notes');
     if (!projectId) return;
     try {
-      const note = await api.create<Note>('note', { projectId, parentId: input.parentId ?? null });
+      const note = await api.create<Note>('note', { ...input, projectId, parentId: input.parentId ?? null });
       const boot = get().boot;
       if (boot) set(upsert(boot, 'note', note));
       get().reveal(note.id);

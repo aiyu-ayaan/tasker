@@ -14,6 +14,7 @@ import { mayEdit, pageAlone, projectFor, roleIn, scopeProjectIds, useStore } fro
 import { copyLink } from '../ui/Share.js';
 import { DOC_ICON, EXPAND_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
+import { PageTasks } from '../ui/PageLinks.js';
 import { noteMenu, noteTitle } from '../ui/NotesNav.js';
 import '../design/design.css';
 import './notes.css';
@@ -146,6 +147,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
   const book = useBook(note.projectId);
   const menu = useMenu();
   const root = useRef<HTMLElement>(null);
+  const addRef = useRef<((ref: number) => void) | null>(null);
   const project = ws.project(note.projectId);
   const kids = notes.filter((n) => n.parentId === note.id).sort((a, b) => a.order - b.order);
   const state = useStore();
@@ -253,6 +255,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           book={book}
           reading={false}
           onJump={reveal}
+          addRef={addRef}
           {...(canAdd ? { onNewPage: addSubpage } : {})}
         />
       )}
@@ -260,6 +263,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
       </div>
 
       <aside className="notes-subs">
+        {!pageAlone(state) && <PageTasks ws={ws} note={note} onAdd={canAdd && (!live || live.canWrite) ? (n) => addRef.current?.(n) : null} />}
         {kids.length > 0 && <h2 className="notes-h">{tx('notes.subpages')}</h2>}
         {kids.map((n) => (
           <button key={n.id} onClick={() => reveal(n.id)}>

@@ -676,6 +676,23 @@
   font-variant-numeric: tabular-nums;
 }
 
+.list.stl .pageb {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 3px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: 500 11px/1 var(--body);
+  color: var(--muted);
+  cursor: pointer;
+}
+.list.stl .pageb:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--ink);
+}
+
 .list.stl .clb.full {
   color: var(--ok);
 }
@@ -714,7 +731,7 @@
 }
 
 /* Statuspunkt – wie in Tasker */
-.list.stl .sd {
+:is(.list.stl, .pg-tasks) .sd {
   display: inline-grid;
   place-items: center;
   width: 16px;
@@ -729,37 +746,37 @@
   background: none;
 }
 
-.list.stl .sd:hover {
+:is(.list.stl, .pg-tasks) .sd:hover {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
-.list.stl .sd.st-ready {
+:is(.list.stl, .pg-tasks) .sd.st-ready {
   border-color: color-mix(in srgb, var(--ink) 75%, transparent);
   background: radial-gradient(circle, var(--ink) 0 2.5px, transparent 3px);
 }
 
-.list.stl .sd.st-progress {
+:is(.list.stl, .pg-tasks) .sd.st-progress {
   border-color: var(--accent);
   background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
 }
 
-.list.stl .sd.st-progress.imp {
+:is(.list.stl, .pg-tasks) .sd.st-progress.imp {
   border: 1.5px dashed var(--accent);
   background: radial-gradient(circle, var(--accent) 0 2.5px, transparent 3px);
 }
 
-.list.stl .sd.st-done {
+:is(.list.stl, .pg-tasks) .sd.st-done {
   border-color: color-mix(in srgb, var(--ok) 60%, transparent);
   color: var(--ok);
 }
 
-.list.stl .sd.st-blocked {
+:is(.list.stl, .pg-tasks) .sd.st-blocked {
   border-color: var(--p1);
   background: var(--warn-soft);
   color: var(--p1);
 }
 
-.list.stl .sd.st-unclear {
+:is(.list.stl, .pg-tasks) .sd.st-unclear {
   border-color: var(--unclear);
   background: var(--unclear-soft);
   color: var(--unclear);
@@ -1107,7 +1124,7 @@
 }
 
 /* Abgeleiteter Status (blockiert, unklar, offen): gestrichelt wie heute. */
-.list.stl .sd.imp {
+:is(.list.stl, .pg-tasks) .sd.imp {
   border-style: dashed;
   background: transparent;
 }
