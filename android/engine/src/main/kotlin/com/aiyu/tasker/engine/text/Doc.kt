@@ -49,7 +49,7 @@ data class Line(
 /** A place in the text; `offset` counts in [Line.text]. */
 data class Caret(val path: List<Int>, val offset: Int)
 
-/** The page after a change, and where to go on writing. */
-data class Edited(val doc: DocNode, val caret: Caret?)
+/** The page after a change, and where to go on writing. `marks`: what the next letters get instead of the marks before them. */
+data class Edited(val doc: DocNode, val caret: Caret?, val marks: Set<String>? = null)
 
 enum class BlockKind { Paragraph, Heading1, Heading2, Heading3, Bullet, Numbered, Check, Quote, Code, Question }
