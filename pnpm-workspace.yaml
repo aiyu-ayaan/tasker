@@ -1,0 +1,8 @@
+allowBuilds:
+  better-sqlite3: false # ships prebuilt binaries
+  esbuild: true
+  electron: true
+  electron-winstaller: false
+
+# Flat node_modules without symlinks: pnpm's default layout fails on NTFS drives.
+nodeLinker: hoisted
