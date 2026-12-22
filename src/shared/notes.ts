@@ -1,25 +1,28 @@
 import type { Note } from './model.js';
 
 /** The page tree of the notes – pure logic, shared by sidebar and page view. */
-export type NoteNode = { note: Note; kids: NoteNode[] };
+export type TreeNode<T> = { note: T; kids: TreeNode<T>[] };
+export type NoteNode = TreeNode<Note>;
+/** What sits in a tree: pages, and projects with their sub-projects. */
+type Placed = Pick<Note, 'id' | 'parentId' | 'order'>;
 
-const byOrder = (a: Note, b: Note): number => a.order - b.order || a.id.localeCompare(b.id);
+const byOrder = (a: Placed, b: Placed): number => a.order - b.order || a.id.localeCompare(b.id);
 
 /** Pages whose parent is missing stand at the top, so that none is ever hidden. */
-export function noteTree(notes: Note[]): NoteNode[] {
-  const nodes = new Map(notes.map((note) => [note.id, { note, kids: [] as NoteNode[] }]));
-  const roots: NoteNode[] = [];
+export function noteTree<T extends Placed>(notes: T[]): TreeNode<T>[] {
+  const nodes = new Map(notes.map((note) => [note.id, { note, kids: [] as TreeNode<T>[] }]));
+  const roots: TreeNode<T>[] = [];
   for (const note of [...notes].sort(byOrder)) {
-    const node = nodes.get(note.id) as NoteNode;
+    const node = nodes.get(note.id) as TreeNode<T>;
     (nodes.get(note.parentId ?? '')?.kids ?? roots).push(node);
   }
   return roots;
 }
 
 /** From the top page down to this one; empty if it does not exist. */
-export function notePath(notes: Note[], id: string | null): Note[] {
+export function notePath<T extends Placed>(notes: T[], id: string | null): T[] {
   const byId = new Map(notes.map((n) => [n.id, n]));
-  const out: Note[] = [];
+  const out: T[] = [];
   for (let at = byId.get(id ?? ''); at && !out.includes(at); at = byId.get(at.parentId ?? '')) out.unshift(at);
   return out;
 }

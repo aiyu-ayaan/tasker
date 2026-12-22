@@ -1,0 +1,1 @@
+ALTER TABLE `project` ADD `parent_id` text REFERENCES project(id) ON DELETE set null;

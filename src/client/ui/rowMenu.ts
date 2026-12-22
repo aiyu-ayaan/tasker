@@ -36,8 +36,8 @@ import {
   canMoveRow,
   moveProjectBy,
   moveRowBy,
-  toBacklog,
-} from './actions.js';
+  toBacklog, besideProject, ownProjects, placeProject } from './actions.js';
+import { notePath } from '@shared/notes.js';
 import { MS_STATUS, STATUS_LABEL } from './icons.js';
 import type { MenuItem } from './Menu.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -321,7 +321,10 @@ export const PROJECT_COLORS: [string, string][] = [
 /** „⋯“ und Rechtsklick an einem Projekt in der Seitenleiste – `projMenu` im Prototyp. */
 export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
   const store = useStore.getState();
-  const i = ws.projects.indexOf(p);
+  const beside = besideProject(p);
+  const i = beside.findIndex((x) => x.id === p.id);
+  // Not under itself, nor under what sits below it.
+  const above = ownProjects(store).filter((x) => !notePath(ws.projects, x.id).some((y) => y.id === p.id));
   const last = ws.projects.length <= 1;
   const has = store.boot ? projectContent(store.boot, p.id) : { tasks: false, notes: false };
 
@@ -332,12 +335,16 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
       { label: tx('rowMenu.open'), onSelect: () => store.setScope(p.id) },
       { label: tx('share.copyLink'), onSelect: () => copyLink(p.id) },
       { sep: true },
-      { label: tx('share.leave'), danger: true, disabled: !me, onSelect: () => void store.leave(p.id) },
+      { label: tx('share.leave'), danger: true, disabled: !me || !!ws.project(p.parentId), onSelect: () => void store.leave(p.id) },
     ];
   }
 
   return [
     { label: tx('rowMenu.open'), onSelect: () => store.setScope(p.id) },
+    {
+      label: tx('rowMenu.newSubproject'),
+      onSelect: () => void store.addProject(tx('rowMenu.subprojectName'), p.mode, p.id).then((id) => id && store.setEditProject(id)),
+    },
     { label: tx('share.menu'), onSelect: () => store.setSharing(p.id) },
     { label: tx('rowMenu.rename'), kbd: tx('rowMenu.doubleClick'), onSelect: () => store.setEditProject(p.id) },
     // Im selben Dialog steht das Titelbild des Projekts.
@@ -361,11 +368,19 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
       })),
     },
     { sep: true },
-    { label: tx('rowMenu.moveUp'), disabled: i <= 0, onSelect: () => void moveProjectBy(ws, p, -1) },
+    { label: tx('rowMenu.moveUp'), disabled: i <= 0, onSelect: () => void moveProjectBy(p, -1) },
     {
       label: tx('rowMenu.moveDown'),
-      disabled: i >= ws.projects.length - 1,
-      onSelect: () => void moveProjectBy(ws, p, 1),
+      disabled: i >= beside.length - 1,
+      onSelect: () => void moveProjectBy(p, 1),
+    },
+    {
+      label: tx('rowMenu.moveUnder'),
+      disabled: !above.length && !p.parentId,
+      sub: [
+        { label: tx('rowMenu.topLevel'), check: !p.parentId, onSelect: () => void placeProject(p, null) },
+        ...above.map((x) => ({ label: x.name, check: p.parentId === x.id, onSelect: () => void placeProject(p, x.id) })),
+      ],
     },
     { sep: true },
     {

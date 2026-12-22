@@ -97,7 +97,7 @@ const catalogRows = z
   .max(2000);
 
 export const createSchemas = {
-  project: z.object({ name: title, color: z.string().max(32).optional(), mode: z.enum(PROJECT_MODES).optional() }),
+  project: z.object({ name: title, color: z.string().max(32).optional(), mode: z.enum(PROJECT_MODES).optional(), parentId: id.nullable().optional() }),
   mark: z.object({ projectId: id, emoji: z.string().min(1).max(8), name: title }),
   group: z.object({ projectId: id, title }),
   // `name` ist die Versionsbezeichnung („0.4.0“). Die Kanäle bringt das neue
@@ -161,6 +161,7 @@ export const patchSchemas = {
       // Bilder der Labels an Abschnitten des Designbuchs – immer die ganze Zuordnung.
       labelCovers: z.record(tag, id),
       mode: z.enum(PROJECT_MODES),
+      parentId: id.nullable(),
     })
     .partial(),
   mark: z

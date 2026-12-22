@@ -190,6 +190,7 @@ function buildServer(ctx: DbCtx, bus: EventBus, user: User): McpServer {
           projects: boot.projects.map((p) => ({
             id: p.id,
             name: p.name,
+            parentId: p.parentId,
             milestones: boot.milestones
               .filter((m) => m.projectId === p.id)
               .map((m) => ({ id: m.id, ref: `$${m.ref}`, title: m.title, status: m.status, planned: m.planned })),

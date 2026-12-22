@@ -22,7 +22,7 @@ export class Builder {
 
   project(id: string, name = id): this {
     this.data.projects.push({ id,
-      version: 1, name, color: '#2A6B5A', order: this.data.projects.length, coverImageId: null, labelCovers: {}, mode: 'both' });
+      version: 1, name, color: '#2A6B5A', order: this.data.projects.length, coverImageId: null, labelCovers: {}, mode: 'both', parentId: null });
     return this;
   }
 
@@ -130,6 +130,7 @@ export class Builder {
 
 export const projectOf = (p: Partial<Project>): Project => ({
   id: 'p',
+  parentId: null,
   version: 1,
   name: 'p',
   color: '#000',

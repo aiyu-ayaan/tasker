@@ -3,12 +3,13 @@ import { effectiveTags } from '@shared/inherit.js';
 import { isDone, SHOWN_STATUS, type Project, type ProjectMode, type Task } from '@shared/model.js';
 import { isLooseRoot, marksOf } from '@shared/outline.js';
 import { ownStatus } from '@shared/parentStatus.js';
+import { noteTree, type TreeNode } from '@shared/notes.js';
 import type { Workspace } from '@shared/workspace.js';
 import { imageUrl, type Account } from '../api.js';
 import { archiveWorkspace, currentProjectId, partsOf, useStore } from '../store.js';
 import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
-import { DOC_ICON, SHARED_ICON, SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
+import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON, SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
 import { useMenu } from './Menu.js';
 import { ModePick } from './ModePick.js';
 import { NotesNav } from './NotesNav.js';
@@ -85,6 +86,59 @@ export function Sidebar({
   const foreign = ws.projects.filter((p) => state.boot?.access[p.id]?.owner);
   const trashCount = state.trash?.length ?? 0;
 
+  const projectRow = ({ note: p, kids }: TreeNode<Project>, depth: number): React.ReactNode => {
+    const unfolded = !state.collapsed[p.id];
+    const style = { '--d': depth } as React.CSSProperties;
+    return (
+      <div key={p.id}>
+        <div className="nav-row proj-row" style={style}>
+          {state.editProject === p.id ? (
+            <ProjectNameEdit id={p.id} name={p.name} />
+          ) : (
+            <>
+              <ProjectItem
+                project={p}
+                owner={state.boot?.access[p.id]?.owner?.name ?? null}
+                on={scope === p.id}
+                open={openOf(p.id)}
+                onClick={() => setScope(p.id)}
+                onDoubleClick={() => state.setEditProject(p.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  menu.openAtPoint(e.clientX, e.clientY, projectMenu(ws, p));
+                }}
+              />
+              {kids.length > 0 && (
+                <button
+                  className="note-caret"
+                  aria-expanded={unfolded}
+                  aria-label={unfolded ? tx('sidebar.foldProject', p.name) : tx('sidebar.unfoldProject', p.name)}
+                  onClick={() => state.setCollapsed(p.id, unfolded)}
+                >
+                  {CHEVRON_RIGHT}
+                </button>
+              )}
+              <button
+                className="nav-more"
+                title={tx('sidebar.editProject')}
+                aria-label={tx('sidebar.editProject2', p.name)}
+                aria-haspopup="menu"
+                onClick={(e) => menu.openAt(e.currentTarget, () => projectMenu(ws, p), e.detail === 0)}
+              >
+                ⋯
+              </button>
+            </>
+          )}
+        </div>
+        {kids.length > 0 && (
+          <div className="fold note-kids" inert={!unfolded} style={style}>
+            <div>{kids.map((k) => projectRow(k, depth + 1))}</div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <nav className="side">
       <div className="brand">
@@ -122,36 +176,7 @@ export function Sidebar({
           <span className="n">{ws.projects.reduce((n, p) => n + openOf(p.id), 0)}</span>
         </button>
 
-        {ws.projects.filter((p) => !state.boot?.access[p.id]?.owner).map((p) =>
-          state.editProject === p.id ? (
-            <div className="nav-row" key={p.id}>
-              <ProjectNameEdit id={p.id} name={p.name} />
-            </div>
-          ) : (
-            <div className="nav-row" key={p.id}>
-              <ProjectItem
-                project={p}
-                on={scope === p.id}
-                open={openOf(p.id)}
-                onClick={() => setScope(p.id)}
-                onDoubleClick={() => state.setEditProject(p.id)}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  menu.openAtPoint(e.clientX, e.clientY, projectMenu(ws, p));
-                }}
-              />
-              <button
-                className="nav-more"
-                title={tx('sidebar.editProject')}
-                aria-label={tx('sidebar.editProject2', p.name)}
-                aria-haspopup="menu"
-                onClick={(e) => menu.openAt(e.currentTarget, () => projectMenu(ws, p), e.detail === 0)}
-              >
-                ⋯
-              </button>
-            </div>
-          ),
-        )}
+        {noteTree(ws.projects.filter((p) => !foreign.includes(p))).map((n) => projectRow(n, 0))}
 
         {/* Wie im Prototyp gleich ein Feld: Enter legt an, leer passiert nichts. */}
         <NewProject />
@@ -160,32 +185,7 @@ export function Sidebar({
       {(foreign.length > 0 || !!state.boot?.sharedNotes.length) && (
         <div className="nav" aria-label={tx('share.sharedWithMe')}>
           <div className="nav-h">{tx('share.sharedWithMe')}</div>
-          {foreign.map((p) => (
-            <div className="nav-row" key={p.id}>
-              <button
-                className={`nav-i ${scope === p.id ? 'on' : ''}`}
-                title={tx('share.sharedBy', state.boot?.access[p.id]?.owner?.name ?? '')}
-                onClick={() => setScope(p.id)}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  menu.openAtPoint(e.clientX, e.clientY, projectMenu(ws, p));
-                }}
-              >
-                <span className="dot" style={{ background: p.color }} />
-                <span>{p.name}</span>
-                <span className="n">{openOf(p.id)}</span>
-              </button>
-              <button
-                className="nav-more"
-                title={tx('sidebar.editProject')}
-                aria-label={tx('sidebar.editProject2', p.name)}
-                aria-haspopup="menu"
-                onClick={(e) => menu.openAt(e.currentTarget, () => projectMenu(ws, p), e.detail === 0)}
-              >
-                ⋯
-              </button>
-            </div>
-          ))}
+          {noteTree(foreign).map((n) => projectRow(n, 0))}
           {/* A page alone opens like for everybody else who has its link. */}
           {state.boot?.sharedNotes.map((n) => (
             <a className="nav-i" key={n.id} href={`/s/${n.id}`} title={tx('share.sharedBy', n.owner)}>
@@ -344,6 +344,7 @@ function NewProject() {
  */
 function ProjectItem({
   project,
+  owner,
   on,
   open,
   onClick,
@@ -351,6 +352,8 @@ function ProjectItem({
   onContextMenu,
 }: {
   project: Project;
+  /** Whose it is, if somebody else shared it; then it can only be opened. */
+  owner: string | null;
   on: boolean;
   open: number;
   onClick: () => void;
@@ -364,11 +367,10 @@ function ProjectItem({
     <button
       className={`nav-i ${on ? 'on' : ''} ${zone ? (zone === 'into' ? 'dz-on' : `dz-${zone}`) : ''}`}
       onClick={onClick}
-      onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
-      title={tx('sidebar.openTasksDragToSort')}
-      {...dragSource('project', project.id)}
-      {...dropTarget(target)}
+      {...(owner === null
+        ? { onDoubleClick, title: tx('sidebar.openTasksDragToSort'), ...dragSource('project', project.id), ...dropTarget(target) }
+        : { title: tx('share.sharedBy', owner) })}
     >
       <span className="dot" style={{ background: project.color }} />
       <span>{project.name}</span>

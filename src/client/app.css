@@ -283,6 +283,11 @@
 .note-row .nav-i {
   padding-left: calc(20px + var(--d) * 14px);
 }
+/* A project's dot stays in line with "All projects"; its caret stands in the margin. */
+.proj-row .nav-i,
+.proj-row .new-proj {
+  padding-left: calc(8px + var(--d) * 14px);
+}
 .note-row .nav-i .dot {
   margin-left: auto;
 }
@@ -351,6 +356,12 @@
 .note-row .note-caret {
   position: absolute;
   left: calc(3px + var(--d) * 14px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.proj-row .note-caret {
+  position: absolute;
+  left: calc(-9px + var(--d) * 14px);
   top: 50%;
   transform: translateY(-50%);
 }

@@ -38,6 +38,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
   Writes carry `version`; a stale one is rejected. New writes must publish too.
 - Token clients (MCP, add-ons, a future Android app) reach only the routes in `TOKEN_ROUTES` (`src/server/app.ts`).
 - Notes (kind `note`) always belong to a project and nest through `parentId`. Token clients do not see them.
+- Projects nest through `parentId`. All of a tree has one owner, access is inherited downwards (`projectPath`), and only
+  the owner places a project. A project shows only its own content, not that of its sub-projects.
 - `project.mode` (`both`, `tasks`, `notes`) decides which tabs show; `shownParts` in `src/shared/projectMode.ts`
   also shows a half that has content, so nothing gets hidden.
 - Stored German identifiers (column values, settings keys, URL paths like `/api/bilder`, CSS classes) are data

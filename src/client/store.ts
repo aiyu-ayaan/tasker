@@ -280,7 +280,7 @@ type State = {
   addNote: (input?: { projectId?: string; parentId?: string | null }) => Promise<void>;
   /** Legt eine Aufgabe an und gibt ihre ID zurück – für „danach gleich umbenennen“. */
   addTask: (input: Record<string, unknown>) => Promise<string | null>;
-  addProject: (name: string, mode?: ProjectMode) => Promise<void>;
+  addProject: (name: string, mode?: ProjectMode, parentId?: string | null) => Promise<string | null>;
   /** Projekt, dessen Name gerade in der Seitenleiste bearbeitet wird. */
   editProject: string | null;
   setEditProject: (id: string | null) => void;
@@ -1003,14 +1003,17 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  addProject: async (name, mode = 'both') => {
+  addProject: async (name, mode = 'both', parentId = null) => {
     try {
-      const p = await api.create<{ id: string }>('project', { name, mode });
+      const p = await api.create<{ id: string }>('project', { name, mode, parentId });
       await get().load();
+      if (parentId) get().setCollapsed(parentId, false);
       get().setScope(p.id);
       set({ view: mode === 'notes' ? 'notes' : 'plan', toast: tx('store.projectCreated', name) });
+      return p.id;
     } catch (e) {
       set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
+      return null;
     }
   },
 

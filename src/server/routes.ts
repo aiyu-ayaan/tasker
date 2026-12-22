@@ -36,7 +36,7 @@ import { CLIENT_HEADER, type ChangeEvent } from '../shared/events.js';
 import type { Task } from '../shared/model.js';
 import { loadLogs, logScopes } from './burnup.js';
 import { convertCodecksRefs, importCodecks } from './codecks.js';
-import { claim, guard, heard, isOwner, ownedBy, projectRole, readable, touchedBy, userOf, viewerOf } from './access.js';
+import { claim, guard, heard, isOwner, ownedBy, peopleOn, projectRole, readable, touchedBy, userOf, viewerOf } from './access.js';
 import { accessInfo, addPerson, fileOf, openFile, removePerson, setLink, shareInfo } from './shares.js';
 import type { DbCtx } from './db.js';
 import { drawable, renderDrawing } from './drawingImage.js';
@@ -499,6 +499,17 @@ export function dataRoutes(
 
   const told = (c: Context, people: string[] = []): void =>
     void bus.publish({ type: 'access' }, c.req.header(CLIENT_HEADER) ?? null, { projects: touchedBy(c), people });
+  /**
+   * Moving or removing a project or a page can take access away, also from people who
+   * no longer hear of it afterwards. So they are looked up before and told after.
+   */
+  const replacing = (c: Context, ids: string[], act: () => Response): Response => {
+    if (!ids.length) return act();
+    const people = peopleOn(ctx, ids);
+    const res = act();
+    if (res.ok) told(c, people);
+    return res;
+  };
   /** `guard` lets every id through that belongs to the owner; only projects and pages can be shared. */
   const shareable = (c: Context) => fileOf(ctx, c.req.param('id') as string);
 
@@ -682,9 +693,14 @@ export function dataRoutes(
       s.changes = changes.data as Record<string, unknown>;
     }
 
-    return run(c, bus, () => applySteps(ctx, body.data.steps), {
-      event: () => ({ type: 'reload', reason: tx('routes.severalChanges') }),
-    });
+    const placed = body.data.steps.flatMap((s) =>
+      'kind' in s && (s.kind === 'project' || s.kind === 'note') && (s.op !== 'patch' || 'parentId' in s.changes) ? [s.id] : [],
+    );
+    return replacing(c, placed, () =>
+      run(c, bus, () => applySteps(ctx, body.data.steps), {
+        event: () => ({ type: 'reload', reason: tx('routes.severalChanges') }),
+      }),
+    );
   });
 
   // Vorschau und Import laufen denselben Weg; nur der echte Import meldet sich im Strom.
@@ -867,7 +883,8 @@ export function dataRoutes(
     // Beginnt ein Release, bekommen auch die anderen Milestones ihr Enddatum.
     const endsBefore = kind === 'milestone' && stamped ? endSignature(ctx, stamped, c.req.param('id')) : null;
 
-    return run(
+    const placed = (kind === 'project' || kind === 'note') && 'parentId' in changes.data ? [c.req.param('id')] : [];
+    return replacing(c, placed, () => run(
       c,
       bus,
       () => patch(ctx, kind, c.req.param('id'), body.data.version, changes.data as Record<string, unknown>),
@@ -887,16 +904,18 @@ export function dataRoutes(
               ? { type: 'reload', reason: tx('routes.statusChanged') }
               : { type: 'upsert', kind, object },
       },
-    );
+    ));
   });
 
   app.delete('/kind/:kind/:id', (c) => {
     const kind = parseKind(c.req.param('kind'));
     if (!kind) return c.json({ error: tx('routes.unknownType') }, 404);
     // Mit dem Eintrag gehen Unteraufgaben und Verweise – das ist kein Einzelstück.
-    return run(c, bus, () => remove(ctx, kind, c.req.param('id')), {
-      event: () => ({ type: 'reload', reason: tx('routes.deleted') }),
-    });
+    return replacing(c, kind === 'project' || kind === 'note' ? [c.req.param('id')] : [], () =>
+      run(c, bus, () => remove(ctx, kind, c.req.param('id')), {
+        event: () => ({ type: 'reload', reason: tx('routes.deleted') }),
+      }),
+    );
   });
 
   app.post('/kind/:kind/:id/archive', (c) => {

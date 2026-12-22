@@ -51,6 +51,8 @@ export type Project = {
   labelCovers: Record<string, string>;
   /** What the project was created for – see `shownParts`. */
   mode: ProjectMode;
+  /** The project it sits under. It may be one the reader does not see; then it stands at the top. */
+  parentId: string | null;
 };
 
 export type Mark = {
