@@ -12,3 +12,9 @@ data-demo/
 
 # Eigene Exporte zum Import – bleiben lokal
 import/
+
+# Desktop builds
+release/
+
+# CodeGraph index
+.codegraph/
