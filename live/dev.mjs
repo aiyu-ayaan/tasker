@@ -1,4 +1,5 @@
-// `pnpm dev`: the API, Vite and the live server together.
+// `pnpm dev`: the API, Vite and the live server together. With `--demo` on a database of its own,
+// filled with example data the first time.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -6,6 +7,12 @@ import { connect } from 'node:net';
 import concurrently from 'concurrently';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
+
+if (process.argv.includes('--demo')) {
+  Object.assign(process.env, { DATABASE_PATH: './data/demo.db', LIVE_DATABASE_PATH: './data/demo-live.db' });
+  const seeded = spawnSync('pnpm', ['exec', 'tsx', 'src/server/seedDemo.ts'], { stdio: 'inherit', shell: process.platform === 'win32' });
+  if (seeded.status !== 0) process.exit(1);
+}
 
 const port = Number(process.env.LIVE_PORT || 3001);
 const taken = await new Promise((done) => {

@@ -10,6 +10,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 | Command | Does |
 |---|---|
 | `pnpm dev` | API on :3000, Vite on :5173, live server on :3001 (cargo); reads `.env` (`live/dev.mjs`) |
+| `pnpm demo` | like `dev`, on `data/demo.db` with example data (`src/server/seedDemo.ts`) |
 | `pnpm check` | TypeScript |
 | `pnpm test` | node:test via tsx |
 | `pnpm build` / `pnpm start` | production build and run |

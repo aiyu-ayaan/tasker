@@ -44,6 +44,9 @@ pnpm dev                  # open http://localhost:5173
 The two variables create the administrator's account on the first start and are ignored afterwards. Without them,
 the first person who signs up becomes the administrator.
 
+To look around with example data (five projects, about 5,000 tasks), run `pnpm demo` instead and sign in with
+`demo@example.com` / `demo-password-1234`. It uses its own database, `data/demo.db`; delete that file to start over.
+
 `pnpm dev` also builds and starts the live server (needs Rust/cargo; the first build takes a minute or two), so notes
 can be written together. If `.env` has no `LIVE_SECRET`, one is made up for that run. Without cargo, run the live
 server in Docker with `pnpm dev:live` (set `LIVE_SECRET` in `.env` first; `pnpm dev:live:stop` stops it, and it never
