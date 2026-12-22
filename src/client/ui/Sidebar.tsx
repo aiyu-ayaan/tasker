@@ -6,13 +6,13 @@ import { ownStatus } from '@shared/parentStatus.js';
 import { noteTree, type TreeNode } from '@shared/notes.js';
 import type { Workspace } from '@shared/workspace.js';
 import { imageUrl, type Account } from '../api.js';
-import { archiveWorkspace, currentProjectId, partsOf, useStore } from '../store.js';
+import { archiveWorkspace, currentProjectId, mayEdit, partsOf, useStore } from '../store.js';
 import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON, SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
 import { useMenu } from './Menu.js';
 import { ModePick } from './ModePick.js';
-import { NotesNav } from './NotesNav.js';
+import { PageTree } from './NotesNav.js';
 import { projectMenu } from './rowMenu.js';
 import { bookLabels, setCover } from './Cards.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -84,10 +84,18 @@ export function Sidebar({
   const bookProjects = ws.projects.filter((p) => scope === 'all' || p.id === scope);
 
   const foreign = ws.projects.filter((p) => state.boot?.access[p.id]?.owner);
+  const notes = state.boot?.notes ?? [];
+  const openPage = notes.find((n) => n.id === state.selected);
   const trashCount = state.trash?.length ?? 0;
 
   const projectRow = ({ note: p, kids }: TreeNode<Project>, depth: number): React.ReactNode => {
-    const unfolded = !state.collapsed[p.id];
+    const pages = notes.some((n) => n.projectId === p.id);
+    const current = scope === p.id;
+    const canAdd = (pages || p.mode !== 'tasks') && mayEdit(state, p.id);
+    const addPage = (): void => void state.addNote({ projectId: p.id });
+    // Until somebody folds or unfolds it, a project shows its pages while it is the one at hand.
+    const unfolded = !(state.collapsed[p.id] ?? !(current || kids.length > 0 || openPage?.projectId === p.id));
+    const below = kids.length > 0 || pages || (current && canAdd);
     const style = { '--d': depth } as React.CSSProperties;
     return (
       <div key={p.id}>
@@ -108,7 +116,7 @@ export function Sidebar({
                   menu.openAtPoint(e.clientX, e.clientY, projectMenu(ws, p));
                 }}
               />
-              {kids.length > 0 && (
+              {below && (
                 <button
                   className="note-caret"
                   aria-expanded={unfolded}
@@ -127,12 +135,31 @@ export function Sidebar({
               >
                 ⋯
               </button>
+              {canAdd && (
+                <button
+                  className="nav-more note-add"
+                  title={tx('notes.newPageIn', p.name)}
+                  aria-label={tx('notes.newPageIn', p.name)}
+                  onClick={addPage}
+                >
+                  +
+                </button>
+              )}
             </>
           )}
         </div>
-        {kids.length > 0 && (
+        {below && (
           <div className="fold note-kids" inert={!unfolded} style={style}>
-            <div>{kids.map((k) => projectRow(k, depth + 1))}</div>
+            <div>
+              {/* Sub-projects first: below a long list of pages nobody would find them. */}
+              {kids.map((k) => projectRow(k, depth + 1))}
+              {pages && <PageTree projectId={p.id} depth={depth} />}
+              {!pages && canAdd && (
+                <button className="nav-i muted page-new" style={style} onClick={addPage}>
+                  + {tx('notes.newPage')}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -164,6 +191,8 @@ export function Sidebar({
         </div>
       </div>
 
+      {/* Everything between the head and the account scrolls together. */}
+      <div className="side-scroll">
       <div className="nav" aria-label={tx('sidebar.projects')}>
         <div className="nav-h">{tx('sidebar.projects')}</div>
         <button
@@ -196,9 +225,6 @@ export function Sidebar({
         </div>
       )}
 
-      {/* Nur dieser Bereich scrollt; Kopf, Projekte, Konto und Fußzeile stehen fest. */}
-      <div className="side-scroll">
-      {parts.notes && <NotesNav />}
       {/* These filter tasks; in the notes they would do nothing. */}
       {view !== 'notes' && parts.tasks && (
       <>

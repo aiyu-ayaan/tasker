@@ -17,8 +17,6 @@
   display: block;
   padding: 0;
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
   container-type: inline-size;
   font: 400 13.5px/1.4 var(--body);
   --rowh: 33px;
