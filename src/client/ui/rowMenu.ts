@@ -25,7 +25,8 @@ import {
 import { planRelease, releaseLabel, releaseStatus } from '@shared/release.js';
 import { projectContent } from '@shared/projectMode.js';
 import type { Workspace } from '@shared/workspace.js';
-import { collapsedOf, useStore } from '../store.js';
+import { roleIn, collapsedOf, useStore } from '../store.js';
+import { copyLink } from './Share.js';
 import { MODE_LABEL } from './ModePick.js';
 import {
   addAndEdit,
@@ -324,8 +325,20 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
   const last = ws.projects.length <= 1;
   const has = store.boot ? projectContent(store.boot, p.id) : { tasks: false, notes: false };
 
+  const role = roleIn(store, p.id);
+  const me = store.me;
+  if (role !== 'owner') {
+    return [
+      { label: tx('rowMenu.open'), onSelect: () => store.setScope(p.id) },
+      { label: tx('share.copyLink'), onSelect: () => copyLink(p.id) },
+      { sep: true },
+      { label: tx('share.leave'), danger: true, disabled: !me, onSelect: () => void store.leave(p.id) },
+    ];
+  }
+
   return [
     { label: tx('rowMenu.open'), onSelect: () => store.setScope(p.id) },
+    { label: tx('share.menu'), onSelect: () => store.setSharing(p.id) },
     { label: tx('rowMenu.rename'), kbd: tx('rowMenu.doubleClick'), onSelect: () => store.setEditProject(p.id) },
     // Im selben Dialog steht das Titelbild des Projekts.
     { label: tx('rowMenu.marksCoverImage'), onSelect: () => store.openMarks(p.id) },

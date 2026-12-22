@@ -15,7 +15,7 @@ import { tx } from '../../shared/i18n/index.js';
  * Tastenkürzel-Hilfe. Alle liegen als Überlagerung über der Anwendung, Klick
  * daneben und Escape schließen.
  */
-function Modal({
+export function Modal({
   title,
   sub,
   onClose,

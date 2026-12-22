@@ -5622,3 +5622,47 @@ body:has(.bulk) .toast {
     scroll-behavior: auto !important;
   }
 }
+
+/* One project or page, opened by its link: no sidebar. */
+.app.alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 901px) {
+  .app.alone.with-detail {
+    grid-template-columns: minmax(360px, 1fr) minmax(440px, 38%);
+  }
+}
+
+.mhead .by {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.app.alone .mhead > h1 {
+  flex: 0 1 auto;
+}
+
+.app.alone .mhead > .btn {
+  order: 1;
+  margin-left: auto;
+}
+
+@media (max-width: 600px) {
+  .app.alone .mhead > h1 {
+    flex: 1 1 60%;
+  }
+
+  .app.alone .mhead > .by {
+    order: 2;
+  }
+}
+
+/* Somebody who may only look: what would create or change something is not offered. */
+.app.looking :is(.empty-drop .linkish, .row-add, .acts, .dep-add, .prop.empty, .hier-toggle ~ .linkish, .nav-h-row > .linkish, .sec-tools, .docbar .mini-check) {
+  display: none;
+}
+
+.app.looking .d-head {
+  pointer-events: none;
+}

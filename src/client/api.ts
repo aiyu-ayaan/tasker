@@ -1,4 +1,10 @@
+import { FILE } from './file.js';
 import type {
+  ProjectAccess,
+  SharedNote,
+  ShareInfo,
+  ShareLevel,
+  ShareRole,
   BulkAction,
   BulkItem,
   CodecksRefsResult,
@@ -23,10 +29,10 @@ import type { RefStub } from '@shared/refs.js';
  */
 export const CLIENT_ID = Math.random().toString(36).slice(2, 10);
 
-export type Account = { email: string; name: string; avatar: string; admin: boolean };
+export type Account = { id: string; email: string; name: string; avatar: string; admin: boolean };
 
 /** Somebody with an account here, as the administrator sees them. */
-export type Person = Account & { id: string };
+export type Person = Account;
 
 /** Ein Zugangs-Token für den MCP-Endpunkt – ohne das Token selbst. */
 export type ApiToken = { id: string; name: string; hint: string; createdAt: string; lastUsedAt: string | null };
@@ -67,6 +73,12 @@ export type Bootstrap = Data & {
   milestoneLog: Record<string, LogEntry[]>;
   /** Welche Editor-Addons (Godot) gerade verbunden sind. */
   addons?: AddonPresence[];
+  /** What one may do in each project. */
+  access: Record<string, ProjectAccess>;
+  /** Pages others shared alone, without their project. */
+  sharedNotes: SharedNote[];
+  /** Own projects and pages that others may open. */
+  shared: string[];
 };
 
 export class ApiError extends Error {
@@ -236,7 +248,17 @@ export const api = {
 
   status: () => request<{ database: string; boots: number; firstBootAt: string }>('/api/status'),
 
-  bootstrap: () => request<Bootstrap>('/api/bootstrap'),
+  bootstrap: (file = FILE) => request<Bootstrap>(`/api/bootstrap${file ? `?file=${file}` : ''}`),
+
+  share: (id: string) => request<ShareInfo>(`/api/share/${id}`),
+
+  setShareLink: (id: string, level: ShareLevel, role: ShareRole) =>
+    request<ShareInfo>(`/api/share/${id}`, { method: 'PUT', body: JSON.stringify({ level, role }) }),
+
+  /** Adds somebody, or changes what they may do. */
+  sharePerson: (id: string, email: string, role: ShareRole) => post<ShareInfo>(`/api/share/${id}/people`, { email, role }),
+
+  unsharePerson: (id: string, userId: string) => request<ShareInfo>(`/api/share/${id}/people/${userId}`, { method: 'DELETE' }),
 
   /** Milestones und Aufgaben eines Releases samt Archiviertem – die Grundlage des Changelogs. */
   changelog: (releaseId: string) => request<ChangelogData>(`/api/changelog/${releaseId}`),

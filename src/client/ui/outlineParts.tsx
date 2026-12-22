@@ -1,7 +1,7 @@
 import { isDone, type Task } from '@shared/model.js';
 import type { OutlineRow } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
-import { useStore } from '../store.js';
+import { mayEdit, useStore } from '../store.js';
 import { addIn } from './actions.js';
 import { TitleEdit } from './rows.js';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
@@ -27,6 +27,7 @@ export function SectionAction({ row }: { row: Extract<OutlineRow, { type: 'secti
   // Wie im Prototyp (`addGroup`, `addMilestone`): sofort anlegen und den Namen in
   // der neuen Zeile bearbeiten – bleibt er leer, verschwindet die Zeile wieder.
   const store = useStore.getState;
+  if (!mayEdit(store(), row.projectId)) return null;
   if (row.action === 'add-task') {
     return (
       <button className="linkish" onClick={() => void addIn(row.projectId, row.place ?? {})}>

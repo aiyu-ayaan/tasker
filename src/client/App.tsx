@@ -2,9 +2,11 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 're
 import { api, type Account } from './api.js';
 import { connectEvents } from './events.js';
 import { DETACHED } from './detached.js';
+import { FILE } from './file.js';
 import { Login, resetToken } from './Login.js';
+import { ShareDialog } from './ui/Share.js';
 import { doneCandidates } from '@shared/outline.js';
-import { archiveWorkspace, currentProjectId, partOfView, partsOf, scopeProjectIds, TABS, useStore, VIEW_LABEL, type View } from './store.js';
+import { archiveWorkspace, currentProjectId, pageAlone, partOfView, partsOf, scopeProjectIds, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
 import { HelpDialog, MarksDialog, ProfileDialog } from './ui/dialogs.js';
@@ -72,39 +74,58 @@ export function App() {
   const [account, setAccount] = useState<Account | null>(null);
   const [ready, setReady] = useState(false);
   const [reset, setReset] = useState(resetToken);
+  const [signIn, setSignIn] = useState(false);
+  const me = account?.id ?? null;
+  useLayoutEffect(() => useStore.setState({ me, guest: !me }), [me]);
 
   useEffect(() => {
     api
       .me()
-      .then((r) => setAccount(r.account))
+      .then(async (r) => {
+        // A link to something that is in one's own lists leads there.
+        if (FILE) {
+          const own = await api.bootstrap(null);
+          const note = own.notes.find((n) => n.id === FILE);
+          if (note || own.projects.some((p) => p.id === FILE)) {
+            location.replace(note ? `/${note.projectId}/notes/${note.id}` : `/${FILE}`);
+            return new Promise<never>(() => {});
+          }
+        }
+        setAccount(r.account);
+      })
       .catch(() => setAccount(null))
       .finally(() => setReady(true));
   }, []);
 
   if (!ready) return <main className="boot" />;
-  if (!account || reset) {
+  if (reset || (!account && (!FILE || signIn))) {
     return (
       <Login
         reset={reset}
         onDone={(a) => {
           setReset(null);
-          setAccount(a);
+          // What one may do there depends on who one is.
+          if (FILE) location.reload();
+          else setAccount(a);
         }}
       />
     );
   }
   // A fresh page, so that nothing of this person is left for the next one.
-  return <Shell account={account} onAccount={setAccount} onLogout={() => location.assign('/')} />;
+  return <Shell account={account} onAccount={setAccount} onLogout={() => location.assign('/')} onSignIn={() => setSignIn(true)} />;
 }
 
 function Shell({
   account,
   onAccount,
   onLogout,
+  onSignIn,
 }: {
-  account: Account;
+  /** `null`: not signed in, and something is open by its link. */
+  account: Account | null;
   onAccount: (a: Account) => void;
   onLogout: () => void;
+  onSignIn: () => void;
 }) {
   const state = useStore();
   const { ws, view, setView, selected, loading, error, toast, load, say, live, scope, multi } = state;
@@ -135,6 +156,25 @@ function Shell({
   useEffect(() => {
     if (missing) setView(part === 'notes' ? 'plan' : 'notes');
   }, [missing, part, setView]);
+
+  /**
+   * Somebody who may only look: what is typed or dragged goes nowhere, instead of being
+   * refused by the server afterwards. The server decides, this only spares the way there.
+   */
+  const looking = viewOnly(state);
+  const access = projectId ? state.boot?.access[projectId] : undefined;
+  useEffect(() => {
+    if (!looking) return;
+    const stop = (e: Event): void => {
+      if (!(e.target as HTMLElement).closest?.('.help, .search, .notes-main, [type=search]')) e.preventDefault();
+    };
+    document.addEventListener('beforeinput', stop, true);
+    document.addEventListener('dragstart', stop, true);
+    return () => {
+      document.removeEventListener('beforeinput', stop, true);
+      document.removeEventListener('dragstart', stop, true);
+    };
+  }, [looking]);
 
   // Rückgängig und Escape gelten in jeder Ansicht.
   useGlobalKeys();
@@ -168,7 +208,7 @@ function Shell({
         if (busy) return;
         e.preventDefault();
         const s = useStore.getState();
-        s.setDialog(s.dialog === 'quick' ? 'none' : 'quick');
+        if (!viewOnly(s) && !pageAlone(s)) s.setDialog(s.dialog === 'quick' ? 'none' : 'quick');
         return;
       }
       if (el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable)) return;
@@ -220,6 +260,29 @@ function Shell({
   }
 
   if (loading && !ws) return <main className="boot">{tx('app.loading')}</main>;
+  if (error && FILE) {
+    return (
+      <main className="login">
+        <div className="login-card">
+          <div className="login-brand">
+            <span className="mark" aria-hidden="true" />
+            {tx('login.tasker')}
+          </div>
+          <h1>{tx('share.closed')}</h1>
+          <p className="muted lead-sm">{account ? tx('share.closedAccount', account.email) : tx('share.closedGuest')}</p>
+          {account ? (
+            <a className="btn primary login-go" href="/">
+              {tx('share.toMyProjects')}
+            </a>
+          ) : (
+            <button className="btn primary login-go" onClick={onSignIn}>
+              {tx('login.signIn')}
+            </button>
+          )}
+        </div>
+      </main>
+    );
+  }
   if (error) {
     return (
       <main className="boot">
@@ -242,7 +305,7 @@ function Shell({
           <p className="muted lead-sm">{tx('app.createOneToGetStarted')}</p>
           <FirstProject />
           <p className="login-other">
-            {tx('app.signedInAs', account.email)}{' '}
+            {tx('app.signedInAs', account?.email ?? '')}{' '}
             <button onClick={() => void logout()}>{tx('dialogs.signOut')}</button>
           </p>
         </div>
@@ -305,33 +368,40 @@ function Shell({
           detail.open ? 'with-detail' : '',
           detail.phase ? `detail-${detail.phase}` : '',
           panel ? 'drag-panel' : '',
+          FILE ? 'alone' : '',
+          looking ? 'looking' : '',
           state.sideCollapsed ? 'side-collapsed' : '',
           state.sideOpen ? 'side-open' : '',
         ]
           .filter(Boolean)
           .join(' ')}
       >
-        <Sidebar
+        {account && !FILE && <Sidebar
           ws={ws}
           account={account}
           onProfile={() => setDialog('profile')}
           onManageMarks={() => state.openMarks()}
           onHelp={() => setDialog('help')}
-        />
+        />}
 
         <main className="main">
           <header className="mhead">
             {/* Die CSS blendet ihn aus, solange die Seitenleiste am Desktop offen ist. */}
-            <button
+            {!FILE && <button
               className="menu-btn"
               onClick={state.toggleSide}
               title={tx('app.expandSidebar')}
               aria-label={tx('app.expandSidebar2')}
             >
               {SIDE_ICON}
-            </button>
+            </button>}
 
-            <h1>{title}</h1>
+            {FILE && (
+              <a className="mark" href="/" aria-label={tx('login.tasker')} />
+            )}
+            <h1>{pageAlone(state) ? tx('login.tasker') : title}</h1>
+            {access?.owner && <span className="by">{tx('share.sharedBy', access.owner.name)}</span>}
+            {looking && !pageAlone(state) && <span className="by">{tx('share.viewOnly')}</span>}
 
             {offline && (
               <span className="offline" title={tx('app.changesFromOtherDevicesAre')}>
@@ -341,17 +411,27 @@ function Shell({
 
             {/* Die Aktionen stehen als Icons rechts in der Titelzeile, die Reiter
                 dazwischen – oder, wenn es eng wird, darunter in einer eigenen Zeile. */}
-            <span className="tab-actions">
+            {FILE &&
+              (account ? (
+                <a className="btn" href="/">
+                  {tx('share.toMyProjects')}
+                </a>
+              ) : (
+                <button className="btn" onClick={onSignIn}>
+                  {tx('login.signIn')}
+                </button>
+              ))}
+            {!pageAlone(state) && <span className="tab-actions">
               <SearchButton />
               <LayoutSwitch />
               <HideDoneSwitch />
-              <ArchiveDone ws={ws} />
-            </span>
+              {!looking && <ArchiveDone ws={ws} />}
+            </span>}
 
-            <Tabs view={view} parts={parts} onSelect={setView} />
+            {!pageAlone(state) && <Tabs view={view} parts={parts} onSelect={setView} />}
           </header>
 
-          <FilterBar ws={ws} />
+          {!pageAlone(state) && <FilterBar ws={ws} />}
 
           {view === 'skilltree' && (
             <Suspense fallback={null}>
@@ -401,7 +481,8 @@ function Shell({
             onClose={() => setDialog('none')}
           />
         )}
-        {dialog === 'profile' && (
+        {state.sharing && <ShareDialog key={state.sharing} id={state.sharing} onClose={() => state.setSharing(null)} />}
+        {dialog === 'profile' && account && (
           <ProfileDialog
             account={account}
             onAccount={onAccount}
@@ -487,7 +568,7 @@ function Tabs({
   }, [view]);
   return (
     <nav className="tabs" aria-label={tx('app.view')} ref={nav}>
-      {TABS.filter((v) => parts[partOfView(v) ?? 'tasks'] || !partOfView(v)).map((v) => (
+      {TABS.filter((v) => !FILE || (v !== 'bilder' && v !== 'archive')).filter((v) => parts[partOfView(v) ?? 'tasks'] || !partOfView(v)).map((v) => (
         <Tab key={v} view={v} on={view === v} onClick={() => onSelect(v)} />
       ))}
       {ink && (

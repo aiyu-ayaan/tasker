@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { Note } from '@shared/model.js';
 import { noteTree, placeNote, type NoteDrop, type NoteNode } from '@shared/notes.js';
-import { scopeProjectIds, useStore } from '../store.js';
+import { mayEdit, pageAlone, projectFor, roleIn, scopeProjectIds, useStore } from '../store.js';
+import { copyLink } from './Share.js';
 import { withTransition } from '../motion.js';
-import { CHEVRON_RIGHT, DOC_ICON } from './icons.js';
+import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON } from './icons.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import { tx } from '../../shared/i18n/index.js';
 
@@ -28,8 +29,16 @@ export function noteMenu(note: Note): MenuItem[] {
     .filter((n) => n.projectId === note.projectId && n.parentId === note.parentId)
     .sort((a, b) => a.order - b.order);
   const above = beside[beside.findIndex((n) => n.id === note.id) - 1];
+  const share: MenuItem[] = roleIn(s, note.projectId) === 'owner'
+    ? [{ label: tx('share.menu'), onSelect: () => s.setSharing(note.id) }]
+    : [{ label: tx('share.copyLink'), onSelect: () => copyLink(note.id) }];
+  if (!mayEdit(s, note.projectId)) return share;
+  const sub: MenuItem = { label: tx('notes.addSubpage'), onSelect: () => void s.addNote({ projectId: note.projectId, parentId: note.id }) };
+  // Its place and the trash are a matter of the project, which is not open here.
+  if (pageAlone(s)) return [sub, ...share];
   return [
     { label: tx('notes.addSubpage'), onSelect: () => void s.addNote({ projectId: note.projectId, parentId: note.id }) },
+    ...share,
     { sep: true },
     // Dragging does the same; these two work with keyboard and touch.
     { label: tx('notes.moveIn'), disabled: !above, onSelect: () => above && move(note.id, above.id, 'into') },
@@ -85,7 +94,7 @@ export function NotesNav() {
               e.preventDefault();
               menu.openAtPoint(e.clientX, e.clientY, noteMenu(note));
             }}
-            draggable
+            draggable={mayEdit(state, note.projectId)}
             onDragStart={(e) => {
               e.dataTransfer.setData(MIME, note.id);
               e.dataTransfer.effectAllowed = 'move';
@@ -112,6 +121,7 @@ export function NotesNav() {
           >
             <span className="note-ico">{note.icon || DOC_ICON}</span>
             <span className={note.title ? '' : 'muted'}>{title}</span>
+            {state.boot?.shared.includes(note.id) && SHARED_ICON}
             {scope === 'all' && !depth && (
               <span
                 className="dot"
@@ -139,14 +149,14 @@ export function NotesNav() {
           >
             ⋯
           </button>
-          <button
+          {mayEdit(state, note.projectId) && <button
             className="nav-more note-add"
             title={tx('notes.addSubpageTo', title)}
             aria-label={tx('notes.addSubpageTo', title)}
             onClick={() => void addNote({ projectId: note.projectId, parentId: note.id })}
           >
             +
-          </button>
+          </button>}
         </div>
         {kids.length > 0 && (
           <div className="fold note-kids" inert={!open} style={{ '--d': depth } as React.CSSProperties}>
@@ -179,9 +189,11 @@ export function NotesNav() {
         >
           {tx('notes.title')}
         </button>
-        <button className="linkish" onClick={() => void addNote()}>
-          + {tx('notes.newPage')}
-        </button>
+        {mayEdit(state, projectFor(state, 'notes') ?? '') && (
+          <button className="linkish" onClick={() => void addNote()}>
+            + {tx('notes.newPage')}
+          </button>
+        )}
       </div>
       <div className="fold" inert={folded}>
         <div>

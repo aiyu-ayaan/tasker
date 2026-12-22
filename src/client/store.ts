@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { BulkAction, Kind, Step } from '@shared/api.js';
+import type { BulkAction, Kind, Role, Step } from '@shared/api.js';
+import { FILE } from './file.js';
 import { dayKey } from '@shared/burnup.js';
 import type { AddonPresence, ChangeEvent, RefineState } from '@shared/events.js';
 import { FONTS, isArchived, type Font, type Milestone, type Note, type ProjectMode, type Task } from '@shared/model.js';
@@ -347,6 +348,15 @@ type State = {
 
   /** Welche Editor-Addons (Godot) gerade verbunden sind. */
   addons: AddonPresence[];
+  /** Not signed in; only possible with something opened by its link. */
+  guest: boolean;
+  /** The project or page whose share dialog is open. */
+  sharing: string | null;
+  /** The id of the signed-in person. */
+  me: string | null;
+  /** Takes oneself off the list of a project or page somebody else shared. */
+  leave: (id: string) => Promise<void>;
+  setSharing: (id: string | null) => void;
   /** Je Aufgabe der letzte Auftrag „In Godot verfeinern“ und wie es darum steht. */
   refines: Record<string, { requestId: string; state: RefineState; message: string | null }>;
   refineInGodot: (taskId: string, prompt?: string) => Promise<void>;
@@ -439,6 +449,18 @@ export const useStore = create<State>((set, get) => ({
   collapsed: readLocal<Record<string, boolean>>(COLLAPSED_KEY, {}),
   filterCollapsed: {},
   settings: { velocity: 8, theme: 'system', font: FONTS[0], imageMaxKb: 500, imageMaxEdge: 2560, designImageFolder: 'GDD', coverImageFolder: tx('store.cardImages') },
+  guest: false,
+  sharing: null,
+  me: null,
+  leave: async (id) => {
+    try {
+      await api.unsharePerson(id, get().me ?? '');
+      await get().load();
+    } catch (e) {
+      set({ toast: e instanceof Error ? e.message : tx('store.changeFailed') });
+    }
+  },
+  setSharing: (sharing) => set({ sharing }),
   archive: null,
   archiveQuery: '',
   trash: null,
@@ -447,9 +469,10 @@ export const useStore = create<State>((set, get) => ({
   load: async () => {
     set({ loading: true, error: null });
     try {
-      const [boot, settings] = await Promise.all([api.bootstrap(), api.settings()]);
+      const [boot, settings] = await Promise.all([api.bootstrap(), get().guest ? get().settings : api.settings()]);
       const known = (id: string): boolean => boot.projects.some((p) => p.id === id);
-      const scope = get().scope === 'all' || known(get().scope) ? get().scope : 'all';
+      // Opened by its link there is exactly one project.
+      const scope = FILE ? (boot.projects[0]?.id ?? 'all') : get().scope === 'all' || known(get().scope) ? get().scope : 'all';
       const lastProject =
         scope !== 'all' ? scope : (get().lastProject ?? boot.projects[0]?.id ?? null);
 
@@ -1322,6 +1345,7 @@ export const useStore = create<State>((set, get) => ({
       case 'settings':
         set({ settings: event.settings });
         return;
+      case 'access':
       case 'reload':
       case 'drawings':
         // Änderungen, die viele Zeilen betreffen: einmal sauber neu holen.
@@ -1859,6 +1883,22 @@ export const shownCollapsed = (s: State): Record<string, boolean> =>
 /** Steht es in mehr als einer Ansicht? Dann gehört die Ansicht in die Adresse. */
 export const ambiguousView = (ws: Workspace, id: string): boolean =>
   new Set(VIEWS.map((v) => homeView(ws, id, v))).size > 1;
+
+/** What one may do in a project. A page shared alone counts for its project, which nobody else sees. */
+export const roleIn = (s: State, projectId: string): Role => s.boot?.access[projectId]?.role ?? 'owner';
+
+/** Whether one may change things in this project; without signing in only the text of its notes. */
+export const mayEdit = (s: State, projectId: string, what: 'all' | 'notes' = 'all'): boolean =>
+  roleIn(s, projectId) !== 'view' && (what === 'notes' || !s.guest);
+
+/** Everything on the screen belongs to a project that may only be looked at. */
+export const viewOnly = (s: State): boolean => {
+  const id = s.scope === 'all' ? null : currentProjectId(s);
+  return !!id && !mayEdit(s, id);
+};
+
+/** Only a page is open, not its project: its place cannot be changed. */
+export const pageAlone = (s: State): boolean => !!FILE && !s.boot?.projects.some((p) => p.id === FILE);
 
 export const currentProjectId = (s: State): string | null =>
   s.scope === 'all' ? (s.lastProject ?? s.boot?.projects[0]?.id ?? null) : s.scope;

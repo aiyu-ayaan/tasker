@@ -1,4 +1,5 @@
 import { api, type DrawingMeta, type Scene } from '../api.js';
+import { FILE } from '../file.js';
 
 /**
  * Das Bild einer Zeichnung für Clients ohne Excalidraw (das Godot-Addon). Der
@@ -39,6 +40,8 @@ const tried = new Set<string>();
  * Neuladen – das Addon bekommt so lange keins.
  */
 export async function fillPreviews(metas: DrawingMeta[]): Promise<void> {
+  // Whoever only looks at something by its link cannot store pictures for it.
+  if (FILE) return;
   const missing = metas.filter((m) => !m.preview && !tried.has(m.id));
   if (!missing.length) return;
   for (const m of missing) tried.add(m.id);

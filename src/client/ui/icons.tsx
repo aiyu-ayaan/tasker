@@ -3,6 +3,15 @@ import type { Segment } from '@shared/progress.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /** Die Symbole der Seitenleiste, unverändert aus dem Prototyp. */
+/** Next to projects and pages that others may open. */
+export const SHARED_ICON = (
+  <svg className="shared-ico" width="13" height="13" viewBox="0 0 16 16" role="img" aria-label={tx('share.isShared')}>
+    <title>{tx('share.isShared')}</title>
+    <circle cx="6" cy="5" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M1.5 13.5c.3-2.6 2-4 4.500-4s4.200 1.400 4.500 4M10.500 2.800a2.500 2.500 0 0 1 0 4.400M12.300 9.900c1.300.6 2.100 1.900 2.300 3.600" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
+
 export const SIDE_ICON = (
   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
     <rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
