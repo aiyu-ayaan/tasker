@@ -1,0 +1,23 @@
+# The live server for `pnpm dev`, which runs Tasker itself outside of Docker:
+#
+#   pnpm dev:live        start (reads LIVE_SECRET and LIVE_PORT from .env)
+#   pnpm dev:live:stop   stop
+#
+# It never starts with the system. There is no database server to start: Tasker and the live server
+# each keep a SQLite file, and neither needs Redis or Postgres.
+name: tasker-dev
+
+services:
+  live:
+    build: ./live
+    image: tasker-live
+    restart: "no"
+    ports:
+      - "127.0.0.1:${LIVE_PORT:-3001}:3001"
+    environment:
+      LIVE_SECRET: ${LIVE_SECRET:?Set LIVE_SECRET in .env, for example with openssl rand -hex 32}
+    volumes:
+      - live-data:/data
+
+volumes:
+  live-data:

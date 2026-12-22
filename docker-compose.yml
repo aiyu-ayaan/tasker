@@ -14,8 +14,27 @@ services:
       TASKER_PASSWORD_RESET: ${TASKER_PASSWORD_RESET:-0}
       # Set to 1 only if you reach the server over plain http (no TLS) on a trusted network.
       TASKER_INSECURE_COOKIE: ${TASKER_INSECURE_COOKIE:-0}
+      # The live server below. Both need the same secret.
+      LIVE_URL: http://live:3001
+      LIVE_SECRET: ${LIVE_SECRET:?Set LIVE_SECRET in .env, for example with openssl rand -hex 32}
     volumes:
       - tasker-data:/data
+    depends_on:
+      - live
+
+  # Notes that several people edit together. Browsers reach it through Tasker, never directly.
+  live:
+    build: ./live
+    image: tasker-live
+    restart: unless-stopped
+    ports:
+      # For looking at /health from this machine; Tasker does not need it.
+      - "127.0.0.1:${LIVE_PORT:-3001}:3001"
+    environment:
+      LIVE_SECRET: ${LIVE_SECRET:?Set LIVE_SECRET in .env, for example with openssl rand -hex 32}
+    volumes:
+      - live-data:/data
 
 volumes:
+  live-data:
   tasker-data:
