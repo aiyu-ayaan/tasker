@@ -9,7 +9,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 
 | Command | Does |
 |---|---|
-| `pnpm dev` | API on :3000, Vite on :5173; reads `.env` |
+| `pnpm dev` | API on :3000, Vite on :5173, live server on :3001 (cargo); reads `.env` (`live/dev.mjs`) |
 | `pnpm check` | TypeScript |
 | `pnpm test` | node:test via tsx |
 | `pnpm build` / `pnpm start` | production build and run |
