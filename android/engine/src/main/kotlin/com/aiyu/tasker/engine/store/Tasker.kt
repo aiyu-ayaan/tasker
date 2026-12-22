@@ -126,7 +126,8 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         phase, scope = s.scope, view = View.Notes, planLayout = s.planLayout, hideDone = s.hideDone, collapsed = folds,
     )
 
-    private suspend fun connect() {
+    /** In the scope of the store: the page that asked is gone as soon as the phase changes, and its scope with it. */
+    private suspend fun connect() = scope.launch {
         close()
         s = fresh(Phase.Starting).copy(view = s.view, file = s.file, notice = s.notice)
         try {
@@ -143,13 +144,13 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         } catch (e: ApiException) {
             s = s.copy(phase = Phase.Unreachable(address, if (e.status == 0) "" else e.message.orEmpty()))
         }
-    }
+    }.join()
 
-    private suspend fun enter(account: Account?) {
+    private suspend fun enter(account: Account?) = scope.launch {
         s = s.copy(phase = Phase.Open(address), account = account, signedOut = false)
         load()
         listen()
-    }
+    }.join()
 
     private suspend fun account(path: String, body: JsonObject): Account =
         json.decodeFromJsonElement(Account.serializer(), net.send("POST", path, body).jsonObject.getValue("account"))
