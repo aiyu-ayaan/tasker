@@ -10,7 +10,6 @@
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr) 320px;
   grid-template-rows: minmax(0, 1fr);
-  border-top: 1px solid var(--line);
   position: relative;
 }
 .book.reading {
@@ -172,9 +171,10 @@
   opacity: 0.35;
 }
 .book .toc-row .num {
-  font: 11px var(--mono);
+  font: 11px var(--body);
   color: var(--faint);
   margin-right: 4px;
+  font-variant-numeric: tabular-nums;
 }
 .book .toc-row .t {
   overflow: hidden;
@@ -185,8 +185,9 @@
   color: var(--muted);
 }
 .book .toc-row .cnt {
-  font: 11px var(--mono);
+  font: 11px var(--body);
   color: var(--faint);
+  font-variant-numeric: tabular-nums;
 }
 .book .toc-row[draggable='true'] {
   cursor: grab;
@@ -239,11 +240,12 @@
   border-radius: 99px;
 }
 .book .qbadge {
-  font: 600 10.5px var(--mono);
+  font: 600 10.5px var(--body);
   color: var(--unclear);
   background: var(--unclear-soft);
   border-radius: 99px;
   padding: 0 6px;
+  font-variant-numeric: tabular-nums;
 }
 .book .toc-add {
   display: block;
@@ -356,13 +358,12 @@
   position: relative;
 }
 .book .pillar .k {
-  font: 600 11px var(--mono);
-  letter-spacing: 0.06em;
+  font: 600 12px var(--body);
   color: var(--pc);
-  text-transform: uppercase;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  font-variant-numeric: tabular-nums;
 }
 .book .pillar .n {
   font: 600 15px var(--display);
@@ -491,14 +492,16 @@
 }
 .book .dsec h2 .num,
 .book .dsec h3 .num {
-  font: 500 12px var(--mono);
+  font: 500 12px var(--body);
   color: var(--faint);
   cursor: copy;
+  font-variant-numeric: tabular-nums;
 }
 .book .dsec h4 .num {
-  font: 500 11.5px var(--mono);
+  font: 500 11.5px var(--body);
   color: var(--faint);
   cursor: copy;
+  font-variant-numeric: tabular-nums;
 }
 .book .dsec h2 > [contenteditable],
 .book .dsec h3 > [contenteditable],
@@ -580,7 +583,7 @@
 /* Der Text eines Abschnitts (ProseMirror) */
 /* Die Werkzeugleiste sitzt rechts in der Titelzeile (am Abschnitt ausgerichtet), nicht über der Metazeile. */
 .book .body {
-  font: 16px/1.65 var(--read);
+  font: var(--read-size)/1.65 var(--read);
 }
 .book .pm {
   outline: none;
@@ -624,6 +627,27 @@
 .book .pm li.todo.on::before {
   background: var(--ok);
   border-color: var(--ok);
+}
+/* The tick draws itself; ProseMirror builds the entry anew when it is ticked. */
+.book .pm li.todo.on::after {
+  content: '';
+  position: absolute;
+  left: -20px;
+  top: 0.42em;
+  width: 12px;
+  height: 12px;
+  background: var(--surface);
+  -webkit-mask: var(--tick) center / 10px no-repeat;
+  mask: var(--tick) center / 10px no-repeat;
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.3l2.1 2.1L8 3' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  clip-path: inset(0);
+  pointer-events: none;
+  transition: clip-path 220ms var(--ease) 40ms;
+}
+@starting-style {
+  .book .pm li.todo.on::after {
+    clip-path: inset(0 100% 0 0);
+  }
 }
 .book .pm li.todo.on > p {
   color: var(--faint);
@@ -777,11 +801,12 @@
   border-radius: 2px;
 }
 .book sup.linked-ref {
-  font: 500 10.5px var(--mono);
+  font: 500 10.5px var(--body);
   color: var(--info);
   margin-left: 2px;
   cursor: pointer;
   user-select: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .book .q {
@@ -859,11 +884,9 @@
   font: 14px/1.5 var(--body);
 }
 .book .dec .dh {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--accent);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   user-select: none;
 }
 .book .dec .dt {
@@ -1002,10 +1025,8 @@
 .book .cat th {
   text-align: left;
   font-weight: 600;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--faint);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   padding: 5px 8px;
   border-bottom: 1px solid var(--line);
   position: relative;
@@ -1021,11 +1042,9 @@
 }
 .book .cat .th-in {
   width: auto;
-  text-transform: uppercase;
   font-weight: 600;
-  letter-spacing: 0.04em;
   color: var(--faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 .book .cat th.num .th-in {
   text-align: right;
@@ -1111,7 +1130,8 @@
 .book .cat th.num,
 .book .cat td.num {
   text-align: right;
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-variant-numeric: tabular-nums;
 }
 .book .cat td {
   padding: 4px 8px;
@@ -1263,9 +1283,10 @@
   color: var(--muted);
 }
 .book .ecard .st b {
-  font-family: var(--mono);
+  font-family: var(--body);
   color: var(--ink);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Status-Punkte */
@@ -1294,9 +1315,7 @@
 }
 .book .dctx h5 {
   margin: 18px 0 6px;
-  font: 600 11px var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font: 600 12px var(--body);
   color: var(--faint);
   display: flex;
   justify-content: space-between;
@@ -1308,10 +1327,11 @@
   font: 700 17px/1.2 var(--display);
 }
 .book .ctx-title .num {
-  font: 500 12px var(--mono);
+  font: 500 12px var(--body);
   color: var(--faint);
   display: block;
   margin-bottom: 2px;
+  font-variant-numeric: tabular-nums;
 }
 .book .matseg {
   display: grid;
@@ -1417,9 +1437,10 @@
   white-space: nowrap;
 }
 .book .dtl li .r {
-  font: 11px var(--mono);
+  font: 11px var(--body);
   color: var(--faint);
   margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 .book .dtl li.new {
   animation: dflash 1.2s;
@@ -1474,9 +1495,10 @@
   font-weight: 500;
 }
 .book .hist .when {
-  font: 11px var(--mono);
+  font: 11px var(--body);
   color: var(--faint);
   display: block;
+  font-variant-numeric: tabular-nums;
 }
 .book .hist .del {
   background: color-mix(in srgb, var(--bad) 18%, transparent);
@@ -1564,9 +1586,10 @@
   line-height: 1.5;
 }
 .book .gl-n {
-  font: 11px var(--mono);
+  font: 11px var(--body);
   color: var(--faint);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .book .gloss .linkbtn {
   margin-top: 8px;
@@ -1620,8 +1643,9 @@
   border-color: var(--line-strong);
 }
 .book .ov-card .num {
-  font: 11px var(--mono);
+  font: 11px var(--body);
   color: var(--faint);
+  font-variant-numeric: tabular-nums;
 }
 .book .ov-card .warn {
   color: var(--bad);
@@ -1646,10 +1670,8 @@
   text-align: left;
 }
 .book .ov-gap th {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--faint);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .book .ov-gap a.plain {
   color: inherit;
@@ -1674,9 +1696,10 @@
   display: block;
 }
 .book .log .src {
-  font: 11px var(--mono);
+  font: 11px var(--body);
   color: var(--faint);
   margin-left: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Schwebendes ─────────────────────────────────── */

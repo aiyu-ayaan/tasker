@@ -543,6 +543,27 @@ export const clickBelow = new Plugin({
   },
 });
 
+/** A press on the box in front of a checklist entry ticks it. The box is drawn left of the entry itself. */
+export const tickBox = new Plugin({
+  props: {
+    handleDOMEvents: {
+      mousedown: (view, event) => {
+        const li = event.target instanceof Element ? event.target.closest('li.todo') : null;
+        if (!li || event.button !== 0 || event.clientX >= li.getBoundingClientRect().left) return false;
+        const $at = view.state.doc.resolve(view.posAtDOM(li, 0));
+        for (let d = $at.depth; d > 0; d--) {
+          const item = $at.node(d);
+          if (item.type !== N.list_item) continue;
+          view.dispatch(view.state.tr.setNodeMarkup($at.before(d), null, { ...item.attrs, checked: !item.attrs['checked'] }));
+          event.preventDefault();
+          return true;
+        }
+        return false;
+      },
+    },
+  },
+});
+
 export function designPlugins(env: EditorEnv): Plugin[] {
   return [
     // Zuerst, damit Pfeiltasten und Mehrfachauswahl in Tabellen bei ihr landen.
@@ -554,6 +575,7 @@ export function designPlugins(env: EditorEnv): Plugin[] {
     dropCursor({ color: 'var(--accent)' }),
     trailingLine,
     clickBelow,
+    tickBox,
     decorationsPlugin(env),
   ];
 }
