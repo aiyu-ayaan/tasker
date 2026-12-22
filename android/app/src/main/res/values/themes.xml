@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Tasker" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+    <style name="Theme.Tasker.Start" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/window</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Tasker</item>
+    </style>
+</resources>

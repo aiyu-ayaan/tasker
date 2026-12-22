@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 18 units of the mark, three times as large, optically centred -->
+    <group android:translateX="27" android:translateY="28.5" android:scaleX="3" android:scaleY="3">
+        <path android:fillColor="#ffffff" android:pathData="M5,0h8a5,5 0,0 1,5 5h-18a5,5 0,0 1,5 -5zM6,7h12v4h-12zM6,13h8v4h-8z" />
+    </group>
+</vector>
