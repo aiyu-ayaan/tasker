@@ -15,6 +15,9 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 | `pnpm build` / `pnpm start` | production build and run |
 | `pnpm desktop` | Electron client |
 | `pnpm docker:up` / `docker:down` / `docker:logs` | Compose |
+| `pnpm dev:live` / `dev:live:stop` | live server for `pnpm dev` (Docker; needs `LIVE_SECRET` in `.env`) |
+| `cargo test` in `live/` | Rust tests; `cargo build` there also enables `src/server/live.test.ts` |
+| `pnpm loadtest [people] [seconds] [rough]` | many editors in one note; needs `cargo build --release` |
 
 ## Layout
 
@@ -22,6 +25,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 |---|---|
 | `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `shares.ts` sharing, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3) |
 | `src/client/` | React + zustand. `store.ts` state and actions, `api.ts` HTTP, `events.ts` SSE, `ui/` views, `design/` design book and editor, `notes/` note pages (same editor) |
+| `live/` | Rust live server: connections, open notes, `live.db`. `doc.rs` one task per note, `wire.rs` protocol (other end: `src/client/liveSocket.ts`) |
 | `src/shared/` | Types, zod schemas, pure logic used by both; `i18n/` strings |
 | `db/` | Drizzle schema and migrations |
 | `electron/` | Thin client: asks for a server URL and loads it. No data, no bundled server |
@@ -36,6 +40,9 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - User-facing text goes in `src/shared/i18n/en.json`, read with `tx('file.key', arg0)`. Never hard-code it.
 - Sync: every write publishes a `ChangeEvent` on the `EventBus`; clients receive it over SSE (`/api/events`).
   Writes carry `version`; a stale one is rejected. New writes must publish too.
+- With `LIVE_SECRET` set, note text belongs to the live server: browsers connect to `/live`, `src/server/live.ts` signs them
+  in and passes them on, `noteDoc.ts` merges the Yjs document with `note.desc`. Storing it does not raise `version`. Change
+  events then come over the same socket. Without the secret, SSE and the version check do it all; keep both ways working.
 - Token clients (MCP, add-ons, a future Android app) reach only the routes in `TOKEN_ROUTES` (`src/server/app.ts`).
 - Notes (kind `note`) always belong to a project and nest through `parentId`. Token clients do not see them.
 - Projects nest through `parentId`. All of a tree has one owner, access is inherited downwards (`projectPath`), and only

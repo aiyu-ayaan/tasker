@@ -1,6 +1,6 @@
 # Accounts, sharing and live notes
 
-Status: draft, waiting for approval. Nothing here is built yet.
+Status: built. Sub-projects were added on request along the way. Where the result differs, the text below says so.
 
 ## Intent
 
@@ -49,7 +49,8 @@ distribute.
 - Sign-up is rate-limited per address, like login today.
 - The first account is the administrator. The existing account becomes that, and owns all existing data.
 - The administrator can create a one-time password reset link for another account.
-- Theme, font and access tokens belong to the account. Velocity belongs to the project owner. Image limits stay
+- Theme, font and access tokens belong to the account. Velocity too (first planned: to the project
+  owner), so everybody sees forecasts at their own pace. Image limits stay
   server-wide and only the administrator changes them.
 
 ### Levels
@@ -118,8 +119,10 @@ Guests are people without login on an "Everyone" file.
 
 - One WebSocket per browser tab, at `/live`. It carries note edits, cursors and the change events that use SSE today.
   Token clients such as the Godot add-on keep SSE.
-- On connect it passes the session cookie to the Node API and asks who this is and what they may open. The two
-  talk over internal routes protected by `LIVE_SECRET`. The secret is required; there is no default.
+- Browsers connect to `/live` on Node, which checks the session and passes the connection on with a note of who it is.
+  Node also keeps one control connection to Rust, on which Rust asks who may open a note and hands documents over.
+  Both are protected by `LIVE_SECRET`, which has no default. (First planned as internal HTTP routes.)
+- Without `LIVE_SECRET`, outside Compose, there is no live server and notes keep the version check.
 - Notes merge with the Yjs algorithm. The browser uses `yjs` and `y-prosemirror` in the existing editor.
 - Edits of one note are collected for 50 ms and sent as one message, cursors for 100 ms. Without this, 200 editors
   would cause more than 100,000 messages per second.
