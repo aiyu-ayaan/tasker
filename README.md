@@ -1,13 +1,12 @@
 # Tasker
 
-A self-hosted project management tool for one person: tasks, milestones, releases and notes, kept in sync
-across your devices.
+A self-hosted project management tool: tasks, milestones, releases and notes, kept in sync across your devices.
+Several people can use one server, each with their own projects.
 
 ![Plan view with a release, a milestone and its tasks](docs/screenshots/plan.png)
 
-Tasker is built for **one person**: one account, no roles, no assignments. It is a fork of
-[tomate_salat's](https://github.com/tomate-salat) Tasker, translated to English, with Docker self-hosting and
-a desktop client.
+It is a fork of [tomate_salat's](https://github.com/tomate-salat) Tasker, translated to English, with accounts,
+Docker self-hosting and a desktop client.
 
 ## Features
 
@@ -36,7 +35,8 @@ cp .env.example .env      # set TASKER_EMAIL and TASKER_PASSWORD
 pnpm dev                  # open http://localhost:5173
 ```
 
-The two variables create the account on the first start and are ignored afterwards.
+The two variables create the administrator's account on the first start and are ignored afterwards. Without them,
+the first person who signs up becomes the administrator.
 
 ## Self-host with Docker
 
@@ -84,12 +84,19 @@ the **Server** menu. The app stores no data besides that address.
 
 ## Account and security
 
-- One account. Password stored as an Argon2id hash, session as an HttpOnly cookie
-  (90 days with "Keep me signed in").
-- Sign-in locks for 15 minutes after 10 failed attempts.
-- Forgotten password: set a new `TASKER_PASSWORD` and `TASKER_PASSWORD_RESET=1`, restart once, then remove the
-  variable. All sessions end.
-- Only `/api/health` is public.
+- Anyone who can reach the server can create an account. `TASKER_SIGNUP=0` closes sign-up; existing accounts
+  keep working.
+- Everyone sees only their own projects, including the administrator, who additionally sees the list of people
+  and the image settings.
+- Passwords are stored as Argon2id hashes, sessions as HttpOnly cookies (90 days with "Keep me signed in").
+- An access token has the rights of the person who created it.
+- Sign-in locks for 15 minutes after 10 failed attempts. One address can create 5 accounts per hour.
+- Forgotten password: the administrator creates a link in the profile (it works once, for 24 hours). For the
+  administrator's own password, set a new `TASKER_PASSWORD` and `TASKER_PASSWORD_RESET=1`, restart once, then
+  remove the variable. Both end all sessions of that person.
+- Without signing in, only `/api/health`, sign-in, sign-up and setting a password with a link are reachable.
+- **Updating from the version with one account:** your account becomes the administrator and keeps all its
+  projects. Back up the database first; the older version cannot open it afterwards.
 
 ## Translating
 
