@@ -53,6 +53,9 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
   the owner places a project. A project shows only its own content, not that of its sub-projects.
 - `project.mode` (`both`, `tasks`, `notes`) decides which tabs show; `shownParts` in `src/shared/projectMode.ts`
   also shows a half that has content, so nothing gets hidden.
+- The splash screens (`src/client/public/splash.css` for web and desktop, `ic_splash.xml` and `Splash.kt` for Android) build
+  the mark once, then go on until there is something to show (`hideSplash`, `TaskerState.starting`). No fixed waits. The mark
+  is drawn in several places: `docs/brand/README.md` lists them.
 - Stored German identifiers (column values, settings keys, URL paths like `/api/bilder`, CSS classes) are data
   or contracts. Do not rename them without a migration.
 - Code comments and test names are still German.

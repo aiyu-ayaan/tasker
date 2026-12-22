@@ -31,6 +31,7 @@ State of 23 December 2026, merged into `master` locally, not pushed. Work is pau
 - [x] Images (folders) and trash open
 - [x] Bottom bar: four views and "More", shrinks when scrolling down
 - [x] Top bar comes back when switching views after scrolling
+- [x] Splash screen: the mark builds itself, waits for the server, fades into the app; light and dark
 
 ## Known bugs
 
@@ -41,6 +42,7 @@ State of 23 December 2026, merged into `master` locally, not pushed. Work is pau
 
 ## Built, not tested
 
+- [ ] Splash screen on a device before Android 12 (there `Splash.kt` builds the mark alone)
 - [ ] Creating an account, resetting a password, session ended, offline sign, no connection
 - [ ] Landing page motion and shared element transitions: only still pictures were looked at
 - [ ] Bulk actions: status, priority, move, mark, labels, group, archive, trash
