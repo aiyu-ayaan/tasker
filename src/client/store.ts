@@ -1967,6 +1967,12 @@ const listOf = (boot: Bootstrap, kind: Kind): Entity[] => boot[LIST_KEY[kind]];
 const find = (boot: Bootstrap, kind: Kind, id: string): Entity | undefined =>
   listOf(boot, kind).find((x) => x.id === id);
 
+/** The index knows nothing of notes: typing in one must not draw the whole plan again. */
+const indexed = (boot: Bootstrap, kind: Kind): { boot: Bootstrap; ws: Workspace } => ({
+  boot,
+  ws: (kind === 'note' && useStore.getState().ws) || new Workspace(boot),
+});
+
 /** Ersetzt ein Objekt und baut den Index neu. */
 function replace(boot: Bootstrap, kind: Kind, updated: Entity): { boot: Bootstrap; ws: Workspace } {
   const key = LIST_KEY[kind];
@@ -1974,7 +1980,7 @@ function replace(boot: Bootstrap, kind: Kind, updated: Entity): { boot: Bootstra
     ...boot,
     [key]: (boot[key] as Entity[]).map((x) => (x.id === updated.id ? updated : x)),
   };
-  return { boot: next, ws: new Workspace(next) };
+  return indexed(next, kind);
 }
 
 /**
@@ -2035,7 +2041,7 @@ function upsert(boot: Bootstrap, kind: Kind, object: Entity): { boot: Bootstrap;
   const list = boot[LIST_KEY[kind]] as Entity[];
   if (list.some((x) => x.id === object.id)) return replace(boot, kind, object);
   const next: Bootstrap = { ...boot, [LIST_KEY[kind]]: [...list, object] };
-  return { boot: next, ws: new Workspace(next) };
+  return indexed(next, kind);
 }
 
 function drop(boot: Bootstrap, kind: Kind, id: string): { boot: Bootstrap; ws: Workspace } {
@@ -2043,7 +2049,7 @@ function drop(boot: Bootstrap, kind: Kind, id: string): { boot: Bootstrap; ws: W
     ...boot,
     [LIST_KEY[kind]]: (boot[LIST_KEY[kind]] as Entity[]).filter((x) => x.id !== id),
   };
-  return { boot: next, ws: new Workspace(next) };
+  return indexed(next, kind);
 }
 
 /**

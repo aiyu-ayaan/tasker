@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mergeText } from './mergeText.js';
 import type { Note } from './model.js';
-import { notePath, notesByDay, noteTree, placeNote } from './notes.js';
+import { notePath, notesByDay, notesByRef, noteTree, placeNote } from './notes.js';
 import { parseQuery, searchNotes } from './search.js';
 
 const note = (id: string, parentId: string | null, order: number, o: Partial<Note> = {}): Note => ({
@@ -22,6 +22,15 @@ describe('notes', () => {
     assert.deepEqual(placeNote(notes, 'b', 'a2', 'before'), { parentId: 'a', order: 0.5 });
     assert.deepEqual(placeNote(notes, 'b', 'a2', 'after'), { parentId: 'a', order: 2 });
     assert.deepEqual(placeNote(notes, 'a2', 'b', 'into'), { parentId: 'b', order: 0 });
+  });
+
+  it('knows which pages mention a task, once each', () => {
+    const list = [note('a', null, 0, { desc: 'See $12, $12 and ==this part==($7).' }), note('b', null, 1, { desc: '- [ ] $12\nabc$9' })];
+    const by = notesByRef(list);
+    assert.deepEqual(by.get(12)?.map((n) => n.id), ['a', 'b']);
+    assert.deepEqual(by.get(7)?.map((n) => n.id), ['a']);
+    assert.equal(by.has(9), false);
+    assert.equal(notesByRef(list), by);
   });
 
   it('groups pages by the local day of the last edit, newest first', () => {
