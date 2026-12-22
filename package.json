@@ -93,6 +93,8 @@
     },
     "files": [
       "electron/**",
+      "src/client/public/icon-512.png",
+      "src/client/public/splash.css",
       "src/shared/i18n/en.json",
       "package.json",
       "!node_modules/**"
