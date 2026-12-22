@@ -1,6 +1,6 @@
 # Android: what is done and what is not
 
-State of 23 December 2026, branch `android`, not pushed. Work is paused here.
+State of 23 December 2026, merged into `master` locally, not pushed. Work is paused here.
 
 - **Done** means: built, and seen working on the emulator or covered by a test that passed.
 - **Built, not tested** means: the code is there and compiles, but nobody has tried it on a device yet.
@@ -66,10 +66,11 @@ State of 23 December 2026, branch `android`, not pushed. Work is paused here.
 - [ ] Release build (minified): started once and stopped before it finished. Check the rules for `YNative` (JNI) and serialization, then test the result on a device
 - [ ] Signing and a way to deliver the app
 - [ ] Unit test for `layers()` in `Board.kt`
-- [ ] Full `:engine:test` run after the last changes to the store (`connect` and `enter` now run in the store's own scope)
+- [ ] `:engine:test` with `ServerTest` against a running server, after the last changes to the store (`connect` and `enter` now run in the store's own scope). The run without a server passed
 - [ ] Remove `navigation-compose` and `hilt-lifecycle-viewmodel-compose` if nothing uses them
 - [ ] Mention the Android app in the `README.md` and `CLAUDE.md` of the repository
-- [ ] Push the branch and merge it into `master`
+- [ ] Push `master`
+- [ ] Flaky web test in `src/server/routes.test.ts` (change stream that ends by itself): a `ping` can arrive within the 150 ms
 
 ## Missing compared with the desktop
 
