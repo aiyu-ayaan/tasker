@@ -29,6 +29,9 @@ import {
   type EditorEnv,
 } from './editor/plugins.js';
 import { schema } from './editor/schema.js';
+import { initProseMirrorDoc, ySyncPluginKey } from 'y-prosemirror';
+import { LIVE_FIELD } from '@shared/live.js';
+import type { LivePage } from '../live.js';
 import { DecisionView, EmbedRegistry, EmbedView, QuestionView, RefView, type RefLook } from './editor/views.js';
 import { tx } from '../../shared/i18n/index.js';
 
@@ -88,6 +91,7 @@ export function SectionEditor({
   onJump,
   onAddTerm,
   onNewPage,
+  live = null,
 }: {
   page: EditorPage;
   book: Book;
@@ -98,15 +102,21 @@ export function SectionEditor({
   onAddTerm?: (text: string) => void;
   /** Notes only: create a subpage from the `/` menu. */
   onNewPage?: () => void;
+  /** Notes only: the page as others write in it too. Without `doc` its text is still on the way. */
+  live?: LivePage | null;
 }) {
   const ws = useStore((s) => s.ws);
   const stubs = useStore((s) => s.boot?.refStubs);
   const patch = useStore((s) => s.patch);
-  const locked = useStore((s) => !mayEdit(s, page.projectId, page.kind === 'note' ? 'notes' : 'all'));
+  /** The live server takes care of saving and merging. */
+  const together = useStore((s) => page.kind === 'note' && !!s.boot?.live);
+  const lookingOnly = useStore((s) => !mayEdit(s, page.projectId, page.kind === 'note' ? 'notes' : 'all'));
+  const locked = lookingOnly || (together && !live?.canWrite);
   const lockedNow = useRef(locked);
   lockedNow.current = locked;
   /** The text of somebody else is on its way into the editor. */
   const absorbing = useRef(false);
+  const caret = useRef<number | null>(null);
   const canUpload = useStore((s) => mayEdit(s, page.projectId) && !pageAlone(s));
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -163,6 +173,7 @@ export function SectionEditor({
   /* ------------------------------------------------------------ Speichern */
 
   const flush = (): void => {
+    if (together) return;
     window.clearTimeout(timer.current);
     timer.current = undefined;
     const v = view.current;
@@ -181,6 +192,7 @@ export function SectionEditor({
     });
   };
   const schedule = (): void => {
+    if (together) return;
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(flush, SAVE_MS);
   };
@@ -194,7 +206,7 @@ export function SectionEditor({
     const boot = useStore.getState().boot;
     const now = (page.kind === 'note' ? boot?.notes : boot?.tasks)?.find((x) => x.id === page.id);
     // An older version is a reload that was overtaken by our own save.
-    if (!v || !now || sending.current || now.version < seen.current) return null;
+    if (together || !v || !now || sending.current || now.version < seen.current) return null;
     seen.current = now.version;
     const theirs = serializeMarkdown(withTrailingLine(parseMarkdown(now.desc)));
     if (theirs === saved.current) return null;
@@ -399,10 +411,11 @@ export function SectionEditor({
 
   useEffect(() => {
     if (!host.current) return;
-    const doc = withTrailingLine(parseMarkdown(page.desc));
+    const shared = live?.doc ? initProseMirrorDoc(live.doc.getXmlFragment(LIVE_FIELD), schema) : null;
+    const doc = shared?.doc ?? withTrailingLine(parseMarkdown(page.desc));
     saved.current = serializeMarkdown(doc);
     seen.current = page.version;
-    const state = EditorState.create({ doc, plugins: designPlugins(env) });
+    const state = EditorState.create({ doc, plugins: designPlugins(env, live && shared ? { page: live.page, mapping: shared.mapping } : undefined) });
     const v = new EditorView(host.current, {
       state,
       attributes: { class: 'pm body-text', spellcheck: 'false', 'aria-label': page.kind === 'note' ? tx('sectionEditor.noteText') : tx('sectionEditor.textOf', page.num, page.title) },
@@ -415,12 +428,13 @@ export function SectionEditor({
       editable: () => !lockedNow.current,
       dispatchTransaction(tr: Transaction) {
         // Checkboxes and buttons in the text do not ask whether it can be edited.
-        if (lockedNow.current && tr.docChanged && !absorbing.current) return;
+        const theirs = !!tr.getMeta(ySyncPluginKey);
+        if (lockedNow.current && tr.docChanged && !absorbing.current && !theirs) return;
         const next = v.state.apply(tr);
         v.updateState(next);
         if (tr.docChanged) schedule();
         readMenu(next);
-        readBubble(v);
+        if (!theirs) readBubble(v);
         setInTable(isInTable(next));
       },
       handleKeyDown(_v, e) {
@@ -491,8 +505,21 @@ export function SectionEditor({
       },
     });
     view.current = v;
+    // Somebody clicked into the text before it had arrived: the caret stays where it was.
+    if (caret.current !== null) {
+      const at = Math.min(caret.current, v.state.doc.content.size);
+      v.dispatch(v.state.tr.setSelection(TextSelection.near(v.state.doc.resolve(at))));
+      v.focus();
+      caret.current = null;
+    }
     return () => {
       window.clearTimeout(timer.current);
+      if (together) {
+        if (v.hasFocus()) caret.current = v.state.selection.head;
+        v.destroy();
+        view.current = null;
+        return;
+      }
       const md = serializeMarkdown(v.state.doc);
       const rest = (): void => {
         if (md !== saved.current) void patch(page.kind, page.id, { desc: md });
@@ -505,7 +532,7 @@ export function SectionEditor({
     };
     // Ein Editor je Abschnitt; was sich am Abschnitt ändert, kommt über die Effekte darunter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page.id]);
+  }, [page.id, together, live?.doc]);
 
   const menuRef = useRef(menu);
   menuRef.current = menu;

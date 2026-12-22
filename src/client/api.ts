@@ -73,6 +73,8 @@ export type Bootstrap = Data & {
   milestoneLog: Record<string, LogEntry[]>;
   /** Welche Editor-Addons (Godot) gerade verbunden sind. */
   addons?: AddonPresence[];
+  /** Whether there is a live server: notes are edited together, and changes come from there. */
+  live?: boolean;
   /** What one may do in each project. */
   access: Record<string, ProjectAccess>;
   /** Pages others shared alone, without their project. */

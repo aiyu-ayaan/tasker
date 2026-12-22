@@ -273,3 +273,73 @@
     margin: 6px 6px 8px;
   }
 }
+
+/* ---------- Writing together ---------- */
+
+.live-people {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+}
+.live-people small {
+  margin-left: 5px;
+}
+.live-face {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: -5px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: hsl(var(--h) 45% 82%);
+  color: hsl(var(--h) 60% 22%);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+.live-state {
+  color: var(--ink);
+  font-weight: 600;
+}
+.live-name {
+  width: 12ch;
+  padding: 3px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+
+.live-cursor {
+  position: relative;
+  margin: 0 -1px;
+  border-left: 2px solid hsl(var(--h) 60% 45%);
+  pointer-events: none;
+}
+.live-cursor > span {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  z-index: 2;
+  padding: 1px 5px;
+  border-radius: 4px 4px 4px 0;
+  background: hsl(var(--h) 60% 32%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  user-select: none;
+  /* It covers the line above, so only while the cursor moves. */
+  animation: live-label 2.5s ease-in forwards;
+}
+@keyframes live-label {
+  85% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

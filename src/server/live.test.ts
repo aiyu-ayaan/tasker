@@ -171,12 +171,14 @@ describe('through both servers', { skip: BIN ? false : 'live server not built (c
     const g = socket(null, { file: note.id }).join(note.id);
     await until('guest reads', () => g.synced && a.synced);
     assert.equal(g.role, 'view');
+    // A client that ignores what it was told.
+    g.role = 'edit';
     type(g, 'not allowed ');
     await new Promise((r) => setTimeout(r, 300));
     assert.ok(!textOf(a).includes('not allowed'));
 
     access('everyone', 'edit');
-    await until('guest may write', () => g.role === 'edit');
+    await until('guest may write', () => !g.pending && g.synced && textOf(g) === textOf(a) && g.role === 'edit');
     access('restricted', 'view');
     await until('guest is out', () => g.gone);
     assert.equal(textOf(g), '');

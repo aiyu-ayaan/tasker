@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type Account } from './api.js';
 import { connectEvents } from './events.js';
+import { connectLive } from './live.js';
 import { DETACHED } from './detached.js';
 import { notePath } from '@shared/notes.js';
 import { FILE } from './file.js';
@@ -181,7 +182,8 @@ function Shell({
   useGlobalKeys();
 
   // Änderungen aus anderen Tabs und Geräten kommen über den Strom herein.
-  useEffect(() => connectEvents(), []);
+  const together = state.boot && !!state.boot.live;
+  useEffect(() => (together === null ? undefined : together ? connectLive() : connectEvents()), [together]);
 
   // Kurzmeldungen verschwinden von selbst wieder.
   useEffect(() => {

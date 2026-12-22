@@ -12,6 +12,10 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { ligatureAt } from '@shared/ligatures.js';
 import { termHits } from '@shared/glossary.js';
 import { todayStamp } from '@shared/designStats.js';
+import { LIVE_FIELD } from '@shared/live.js';
+import { redoCommand, undoCommand, ySyncPlugin, ySyncPluginKey, yUndoPlugin } from 'y-prosemirror';
+import type { LiveDoc } from '../../liveSocket.js';
+import { liveCursors } from './cursors.js';
 import { schema } from './schema.js';
 import { tx } from '../../../shared/i18n/index.js';
 
@@ -297,12 +301,16 @@ const backspaceQuestion: Command = (state, dispatch) => {
   return setBlockType(N.paragraph)(state, dispatch);
 };
 
+/** Together with others only one's own steps are undone. */
+const together = (alone: Command, live: Command): Command => (state, dispatch, view) =>
+  (ySyncPluginKey.getState(state) ? live : alone)(state, dispatch, view);
+
 export function designKeymap(env: EditorEnv): Plugin[] {
   return [
     keymap({
-      'Mod-z': undo,
-      'Shift-Mod-z': redo,
-      'Mod-y': redo,
+      'Mod-z': together(undo, undoCommand),
+      'Shift-Mod-z': together(redo, redoCommand),
+      'Mod-y': together(redo, redoCommand),
       'Mod-b': toggleMark(M.strong),
       'Mod-i': toggleMark(M.em),
       'Mod-e': toggleMark(M.code),
@@ -513,7 +521,9 @@ export function decorationsPlugin(env: EditorEnv): Plugin {
 
 /** Am Ende eines Abschnitts steht immer eine Zeile zum Schreiben (W2). */
 export const trailingLine = new Plugin({
-  appendTransaction: (_trs, _old, state) => {
+  appendTransaction: (trs, _old, state) => {
+    // What others write is complete with them; if everybody added a line here, there would be hundreds.
+    if (ySyncPluginKey.getState(state) && !trs.some((t) => t.docChanged && !t.getMeta(ySyncPluginKey))) return null;
     const last = state.doc.lastChild;
     if (last && last.type === N.paragraph) return null;
     return state.tr.insert(state.doc.content.size, N.paragraph.create()).setMeta('addToHistory', false);
@@ -558,13 +568,18 @@ export const tickBox = new Plugin({
   },
 });
 
-export function designPlugins(env: EditorEnv): Plugin[] {
+/** A page that several people write in: its live document, and how that belongs to the editor's. */
+export type Together = { page: LiveDoc; mapping: unknown };
+
+export function designPlugins(env: EditorEnv, live?: Together): Plugin[] {
   return [
+    // First, so that undoing finds it.
+    ...(live ? [ySyncPlugin(live.page.doc.getXmlFragment(LIVE_FIELD), { mapping: live.mapping as never }) as Plugin, yUndoPlugin() as Plugin, liveCursors(live.page)] : []),
     // Zuerst, damit Pfeiltasten und Mehrfachauswahl in Tabellen bei ihr landen.
     tableEditing(),
     designInputRules(env),
     ...designKeymap(env),
-    history(),
+    ...(live ? [] : [history()]),
     gapCursor(),
     dropCursor({ color: 'var(--accent)' }),
     trailingLine,

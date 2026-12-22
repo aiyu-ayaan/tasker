@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { tx } from '../shared/i18n/index.js';
 
 /**
  * The connection to the live server (`live/`): pages that several people write in, their
@@ -23,6 +24,10 @@ const RETRY_MAX_MS = 15_000;
 const OPENING_MS = 10_000;
 
 export type Person = { id: number; name: string; avatar: string; guest: boolean; cursor: string | null };
+
+/** Guests choose their name themselves, so it says that they are one. */
+export const nameOf = (p: Person): string =>
+  !p.guest ? p.name || tx('live.somebody') : p.name ? tx('live.namedGuest', p.name) : tx('live.guest', p.id);
 
 type Said =
   | { ready: number }
@@ -60,6 +65,8 @@ export class LiveDoc {
   full = false;
   people = new Map<number, Person>();
   users = 0;
+  /** Called before something from others gets into `doc`. */
+  beforeRemote: (() => void) | null = null;
 
   private epoch: Uint8Array = new Uint8Array(8);
   private out: Uint8Array[] = [];
@@ -82,6 +89,10 @@ export class LiveDoc {
     return this.out.length > 0 || this.acked < this.seq;
   }
 
+  get others(): Person[] {
+    return [...this.people.values()].filter((p) => p.id !== this.socket.me);
+  }
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -92,7 +103,8 @@ export class LiveDoc {
 
   private watch(): void {
     this.doc.on('update', (update: Uint8Array, origin: unknown) => {
-      if (origin === this) return;
+      // Whoever may only read has nothing to send, even if the editor tidies up.
+      if (origin === this || this.role === 'view') return;
       this.out.push(update);
       this.timer ??= setTimeout(() => this.flush(), SEND_MS);
     });
@@ -104,6 +116,7 @@ export class LiveDoc {
     this.epoch = new Uint8Array(8);
     this.out = [];
     this.acked = this.seq;
+    this.full = false;
     this.watch();
   }
 
@@ -144,6 +157,7 @@ export class LiveDoc {
   }
 
   receive(kind: number, data: Uint8Array): void {
+    if (kind === EDIT || kind === SYNC) this.beforeRemote?.();
     if (kind === EDIT) return Y.applyUpdate(this.doc, data, this);
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     if (kind === ACK) {
@@ -177,7 +191,7 @@ export class LiveDoc {
         // What was not accepted any more must not stay in the text.
         this.reset();
         this.hello();
-      }
+      } else if (this.role === 'edit') this.hello();
     } else if (kind === GONE) {
       this.gone = true;
       this.reset();
