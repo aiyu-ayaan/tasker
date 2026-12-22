@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -162,6 +163,9 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
     val project = ws.project(state.scope)
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val more = stringResource(R.string.more)
+    val threshold = with(LocalDensity.current) { 8.dp.toPx() }
+    val small = remember { ScrolledAway(threshold) }
+    LaunchedEffect(view) { small.away = false }
     Scaffold(
         topBar = {
             Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
@@ -187,8 +191,10 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
             }
         },
         floatingActionButton = {},
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-    ) { padding ->
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection).nestedScroll(small),
+    ) { inner ->
+        // The button may stand above the bar: the end of a list has to clear it.
+        val padding = PaddingValues(top = inner.calculateTopPadding(), bottom = inner.calculateBottomPadding() + 56.dp)
         Box(Modifier.fillMaxSize()) {
             AnimatedContent(view, transitionSpec = {
                 val way = if (views.indexOf(targetState) >= views.indexOf(initialState)) 1 else -1
@@ -205,33 +211,22 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
                     View.Trash -> Trash(state, padding)
                 }
             }
-            val low = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)
-            AnimatedContent(state.multi.isNotEmpty(), low, label = "bar") { bulk -> if (bulk) BulkBar(state) else ViewBar(state, view, views) }
+            val low = Modifier.align(Alignment.BottomCenter)
+            AnimatedContent(state.multi.isNotEmpty(), low, label = "bar") { bulk -> if (bulk) Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), Alignment.Center) { BulkBar(state) } else ViewBar(state, view, views, small) }
         }
     }
 }
 
-/** The tabs of the desktop as a floating toolbar; the one that is open spells out its name. */
+/** The tabs of the desktop as a floating bar, with the button for new things above it. */
 @Composable
-private fun ViewBar(state: TaskerState, view: View, views: List<View>) {
+private fun ViewBar(state: TaskerState, view: View, views: List<View>, small: ScrolledAway) {
     val shell = LocalShell.current
     val t = shell.tasker
     val task = t.projectFor(true)?.takeIf(state::mayEdit)
     val page = t.projectFor(false)?.takeIf(state::mayEdit)
     val title = stringResource(R.string.create)
     val newTask = stringResource(R.string.new_task); val newPage = stringResource(R.string.new_page); val newProject = stringResource(R.string.new_project)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HorizontalFloatingToolbar(true, Modifier.weight(1f, false)) {
-            Row(Modifier.weight(1f, false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                for (v in views) {
-                    val name = stringResource(v.label)
-                    ToggleButton(v == view, { t.setView(v) }, Modifier.animateContentSize(), contentPadding = PaddingValues(horizontal = 12.dp), colors = ToggleButtonDefaults.toggleButtonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)) {
-                        Icon(v.icon, if (v == view) null else name)
-                        if (v == view) Text(name, Modifier.padding(start = 8.dp), maxLines = 1)
-                    }
-                }
-            }
-        }
+    val add: @Composable () -> Unit = {
         if (task != null || page != null) FloatingActionButton({
             // In the plan it is always a task; elsewhere one chooses.
             if (view == View.Plan && task != null || page == null) shell.open(Layer.QuickAdd) else shell.menu(title) {
@@ -242,6 +237,10 @@ private fun ViewBar(state: TaskerState, view: View, views: List<View>) {
                 )
             }
         }) { Icon(Icons.Rounded.Add, title) }
+    }
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp)) {
+        Box(Modifier.align(Alignment.End).padding(end = 4.dp, bottom = 12.dp)) { add() }
+        NavBar(views.map { NavTab(stringResource(it.label), it.icon) }, views.indexOf(view), small.away, { small.away = false; t.setView(views[it]) }, Modifier.fillMaxWidth())
     }
 }
 
