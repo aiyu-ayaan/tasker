@@ -94,7 +94,7 @@ internal class Http(val client: OkHttpClient, val clientId: String) {
             )
         }
         // A proxy or a sign-in page in between answers with something else.
-        parsed ?: throw ApiException("HTTP ${response.code}: not a Tasker server", response.code)
+        parsed as? JsonObject ?: throw ApiException("HTTP ${response.code}: not a Tasker server", response.code)
     }
 
     /** Reads the answer on a thread of OkHttp; `status` 0 if there was none. */
