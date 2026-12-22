@@ -1,29 +1,69 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, type Account } from './api.js';
 import { tx } from '../shared/i18n/index.js';
 
+/** The token from a link for a new password. After `#`, so it never reaches the server's log. */
+export const resetToken = (): string | null => /^#reset=([\w-]+)$/.exec(location.hash)?.[1] ?? null;
+
+type Mode = 'in' | 'up' | 'reset';
+
+const TEXT = {
+  in: { title: tx('login.signIn'), lead: tx('login.yourProjectsLiveOnYour'), go: tx('login.signIn'), failed: tx('login.signInFailed') },
+  up: { title: tx('login.createAccount'), lead: tx('login.createAccountLead'), go: tx('login.createAccount'), failed: tx('login.signUpFailed') },
+  reset: { title: tx('login.setNewPassword'), lead: tx('login.setNewPasswordLead'), go: tx('login.savePassword'), failed: tx('login.resetFailed') },
+} satisfies Record<Mode, Record<string, string>>;
+
 /** Übernimmt Aufbau und Gestaltung des Login-Screens aus dem Prototyp. */
-export function Login({ onDone }: { onDone: (account: Account) => void }) {
+export function Login({ reset, onDone }: { reset: string | null; onDone: (account: Account) => void }) {
+  const [mode, setMode] = useState<Mode>(reset ? 'reset' : 'in');
+  const [signupOpen, setSignupOpen] = useState(false);
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [keep, setKeep] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const text = TEXT[mode];
+
+  useEffect(() => {
+    void api
+      .signupOpen()
+      .then((r) => setSignupOpen(r.open))
+      .catch(() => undefined);
+  }, []);
+
+  function show(next: Mode): void {
+    // The link is used up or not wanted; a reload must not bring it back.
+    if (mode === 'reset') history.replaceState(null, '', location.pathname);
+    setMode(next);
+    setError(null);
+    setSaved(false);
+    setPassword('');
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!email.trim()) return setError(tx('login.pleaseEnterYourEmail'));
+    if (mode !== 'reset' && !email.trim()) return setError(tx('login.pleaseEnterYourEmail'));
     if (!password) return setError(tx('login.pleaseEnterYourPassword'));
 
     setBusy(true);
     setError(null);
     try {
-      const { account } = await api.login(email, password, keep);
-      onDone(account);
+      if (mode === 'reset') {
+        await api.resetPassword(reset ?? '', password);
+        show('in');
+        setSaved(true);
+      } else {
+        const { account } = await (mode === 'up'
+          ? api.signUp({ email, name: name.trim(), password })
+          : api.login(email, password, keep));
+        onDone(account);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : tx('login.signInFailed'));
-      setPassword('');
+      setError(err instanceof Error ? err.message : text.failed);
+      if (mode === 'in') setPassword('');
     } finally {
       setBusy(false);
     }
@@ -31,34 +71,58 @@ export function Login({ onDone }: { onDone: (account: Account) => void }) {
 
   return (
     <div className="login">
-      <form className="login-card" onSubmit={submit}>
+      {/* The key gives each form its own fields, so password managers do not mix them up. */}
+      <form className="login-card" onSubmit={submit} key={mode} noValidate>
         <div className="login-brand">
           <span className="mark" aria-hidden="true" />
           {tx('login.tasker')}
         </div>
-        <h1>{tx('login.signIn')}</h1>
-        <p className="muted lead-sm">{tx('login.yourProjectsLiveOnYour')}</p>
+        <h1>{text.title}</h1>
+        <p className="muted lead-sm">{text.lead}</p>
 
-        <label className="field">
-          <span>{tx('login.email')}</span>
-          <input
-            type="email"
-            autoComplete="username"
-            placeholder={tx('login.youExampleCom')}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoFocus
-          />
-        </label>
+        {saved && (
+          <p className="login-ok" role="status">
+            {tx('login.passwordSaved')}
+          </p>
+        )}
+
+        {mode === 'up' && (
+          <label className="field">
+            <span>{tx('login.name')}</span>
+            <input
+              autoComplete="name"
+              placeholder={tx('login.yourName')}
+              maxLength={80}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoFocus
+            />
+          </label>
+        )}
+
+        {mode !== 'reset' && (
+          <label className="field">
+            <span>{tx('login.email')}</span>
+            <input
+              type="email"
+              autoComplete="username"
+              placeholder={tx('login.youExampleCom')}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoFocus={mode === 'in'}
+            />
+          </label>
+        )}
 
         <label className="field">
           <span>{tx('login.password')}</span>
           <input
             type="password"
-            autoComplete="current-password"
-            placeholder="••••••••"
+            autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+            placeholder={mode === 'in' ? '••••••••' : tx('login.atLeast8Characters')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoFocus={mode === 'reset'}
           />
         </label>
 
@@ -68,14 +132,41 @@ export function Login({ onDone }: { onDone: (account: Account) => void }) {
           </p>
         )}
 
-        <label className="check-row">
-          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-          {tx('login.keepMeSignedIn')}
-        </label>
+        {mode === 'in' && (
+          <label className="check-row">
+            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+            {tx('login.keepMeSignedIn')}
+          </label>
+        )}
 
         <button className="btn primary login-go" type="submit" disabled={busy}>
-          {busy ? tx('login.oneMoment') : tx('login.signIn')}
+          {busy ? tx('login.oneMoment') : text.go}
         </button>
+
+        {mode === 'in' && signupOpen && (
+          <p className="login-other">
+            {tx('login.newHere')}{' '}
+            <button type="button" onClick={() => show('up')}>
+              {tx('login.createAccount')}
+            </button>
+          </p>
+        )}
+        {mode === 'in' && <p className="login-other">{tx('login.forgotAskAdministrator')}</p>}
+        {mode === 'up' && (
+          <p className="login-other">
+            {tx('login.alreadyHaveAnAccount')}{' '}
+            <button type="button" onClick={() => show('in')}>
+              {tx('login.signIn')}
+            </button>
+          </p>
+        )}
+        {mode === 'reset' && (
+          <p className="login-other">
+            <button type="button" onClick={() => show('in')}>
+              {tx('login.backToSignIn')}
+            </button>
+          </p>
+        )}
       </form>
     </div>
   );

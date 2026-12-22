@@ -23,7 +23,10 @@ import type { RefStub } from '@shared/refs.js';
  */
 export const CLIENT_ID = Math.random().toString(36).slice(2, 10);
 
-export type Account = { email: string; name: string; avatar: string };
+export type Account = { email: string; name: string; avatar: string; admin: boolean };
+
+/** Somebody with an account here, as the administrator sees them. */
+export type Person = Account & { id: string };
 
 /** Ein Zugangs-Token für den MCP-Endpunkt – ohne das Token selbst. */
 export type ApiToken = { id: string; name: string; hint: string; createdAt: string; lastUsedAt: string | null };
@@ -201,6 +204,18 @@ export const api = {
 
   login: (email: string, password: string, keepSignedIn: boolean) =>
     post<{ account: Account }>('/api/login', { email, password, keepSignedIn }),
+
+  signupOpen: () => request<{ open: boolean }>('/api/signup'),
+
+  signUp: (input: { email: string; name: string; password: string }) =>
+    post<{ account: Account }>('/api/signup', input),
+
+  /** Sets a new password with the link from the administrator. */
+  resetPassword: (token: string, password: string) => post<{ ok: true }>('/api/reset', { token, password }),
+
+  users: () => request<{ users: Person[] }>('/api/users'),
+
+  createResetToken: (userId: string) => post<{ token: string }>(`/api/users/${userId}/reset`),
 
   logout: () => post<{ ok: true }>('/api/logout'),
 

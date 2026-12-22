@@ -382,6 +382,34 @@ dd {
   font-size: 14px;
 }
 
+.first-project .seg {
+  align-self: flex-start;
+  margin-bottom: 14px;
+}
+
+.login-ok {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.login-other {
+  margin: 20px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.login-other button {
+  padding: 4px 2px;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
 .good {
   color: var(--accent);
 }
