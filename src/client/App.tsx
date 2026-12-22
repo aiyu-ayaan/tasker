@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 're
 import { api, type Account } from './api.js';
 import { connectEvents } from './events.js';
 import { DETACHED } from './detached.js';
-import { Login } from './Login.js';
+import { Login, resetToken } from './Login.js';
 import { doneCandidates } from '@shared/outline.js';
 import { archiveWorkspace, currentProjectId, partOfView, partsOf, scopeProjectIds, TABS, useStore, VIEW_LABEL, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
@@ -71,6 +71,7 @@ import { tx } from '../shared/i18n/index.js';
 export function App() {
   const [account, setAccount] = useState<Account | null>(null);
   const [ready, setReady] = useState(false);
+  const [reset, setReset] = useState(resetToken);
 
   useEffect(() => {
     api
@@ -81,8 +82,19 @@ export function App() {
   }, []);
 
   if (!ready) return <main className="boot" />;
-  if (!account) return <Login onDone={setAccount} />;
-  return <Shell account={account} onAccount={setAccount} onLogout={() => setAccount(null)} />;
+  if (!account || reset) {
+    return (
+      <Login
+        reset={reset}
+        onDone={(a) => {
+          setReset(null);
+          setAccount(a);
+        }}
+      />
+    );
+  }
+  // A fresh page, so that nothing of this person is left for the next one.
+  return <Shell account={account} onAccount={setAccount} onLogout={() => location.assign('/')} />;
 }
 
 function Shell({
@@ -118,7 +130,8 @@ function Shell({
   // A project for notes only has no plan, one for tasks only no notes: go to the half it has.
   const parts = partsOf(state);
   const part = partOfView(view);
-  const missing = !!ws && !!part && !parts[part];
+  // Without a project there is neither half, and nowhere to go.
+  const missing = !!ws && !!part && !parts[part] && (parts.tasks || parts.notes);
   useEffect(() => {
     if (missing) setView(part === 'notes' ? 'plan' : 'notes');
   }, [missing, part, setView]);
@@ -219,10 +232,20 @@ function Shell({
   }
   if (!ws || !projectId) {
     return (
-      <main className="boot">
-        <p>{tx('app.noProjectYet')}</p>
-        <p className="muted">{tx('app.createOneToGetStarted')}</p>
-        <FirstProject />
+      <main className="login">
+        <div className="login-card first-project">
+          <div className="login-brand">
+            <span className="mark" aria-hidden="true" />
+            {tx('login.tasker')}
+          </div>
+          <h1>{tx('app.noProjectYet')}</h1>
+          <p className="muted lead-sm">{tx('app.createOneToGetStarted')}</p>
+          <FirstProject />
+          <p className="login-other">
+            {tx('app.signedInAs', account.email)}{' '}
+            <button onClick={() => void logout()}>{tx('dialogs.signOut')}</button>
+          </p>
+        </div>
       </main>
     );
   }

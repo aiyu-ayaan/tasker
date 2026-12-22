@@ -3,7 +3,7 @@ import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
 import { FONTS, type Font, type Settings } from '@shared/model.js';
 import { marksOf } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
-import { api, type Account, type ApiToken } from '../api.js';
+import { api, type Account, type ApiToken, type Person } from '../api.js';
 import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
 import { CoverSlot } from './Cards.js';
@@ -202,7 +202,7 @@ export function ProfileDialog({
   onLogout: () => void;
   onClose: () => void;
 }) {
-  const { settings, setVelocity, setImageLimits, say, setTheme, setFont } = useStore();
+  const { settings, setVelocity, say, setTheme, setFont } = useStore();
 
   const save = (patch: { name?: string; avatar?: string }): void => {
     void api
@@ -212,11 +212,7 @@ export function ProfileDialog({
   };
 
   return (
-    <Modal
-      title={tx('dialogs.profileSettings')}
-      sub={tx('dialogs.appliesToThisInstanceTasker')}
-      onClose={onClose}
-    >
+    <Modal title={tx('dialogs.profileSettings')} sub={tx('dialogs.appliesToYourAccount')} onClose={onClose}>
       <h3>{tx('dialogs.account')}</h3>
       <div className="pf-row">
         <NameInput
@@ -279,6 +275,36 @@ export function ProfileDialog({
       </label>
       <p className="pf-hint">{tx('dialogs.tasksPerWeekTimelineAnd')}</p>
 
+      {account.admin && <ServerSettings />}
+
+      <h3>{tx('dialogs.password')}</h3>
+      <PasswordForm />
+
+      <h3>{tx('dialogs.accessForAiToolsMcp')}</h3>
+      <McpTokens />
+
+      <h3>{tx('dialogs.importFromCodecks')}</h3>
+      <CodecksImport onDone={onClose} />
+
+      <h3>{tx('dialogs.convertCodecksLinks')}</h3>
+      <CodecksRefs onDone={onClose} />
+
+      <h3>{tx('dialogs.session')}</h3>
+      <button className="btn ghost" onClick={onLogout}>
+        {tx('dialogs.signOut')}
+      </button>
+    </Modal>
+  );
+}
+
+/** What applies to everybody on this server; only the administrator sees and changes it. */
+function ServerSettings() {
+  const { settings, setImageLimits } = useStore();
+  return (
+    <>
+      <h3>{tx('dialogs.people')}</h3>
+      <People />
+
       <h3>{tx('dialogs.images')}</h3>
       <label className="field pf-vel">
         <span>{tx('dialogs.sizePerImage')}</span>
@@ -339,24 +365,58 @@ export function ProfileDialog({
         />
       </label>
       <p className="pf-hint">{tx('dialogs.coverImagesDraggedOrPasted')}</p>
+    </>
+  );
+}
 
-      <h3>{tx('dialogs.password')}</h3>
-      <PasswordForm />
+/** Everybody with an account. There is no mail server, so the administrator passes on the link for a new password. */
+function People() {
+  const say = useStore((s) => s.say);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [link, setLink] = useState<{ id: string; url: string } | null>(null);
 
-      <h3>{tx('dialogs.accessForAiToolsMcp')}</h3>
-      <McpTokens />
+  useEffect(() => {
+    void api
+      .users()
+      .then((r) => setPeople(r.users))
+      .catch((e: unknown) => say(e instanceof Error ? e.message : tx('dialogs.couldNotLoadPeople')));
+  }, [say]);
 
-      <h3>{tx('dialogs.importFromCodecks')}</h3>
-      <CodecksImport onDone={onClose} />
+  async function reset(p: Person): Promise<void> {
+    try {
+      const { token } = await api.createResetToken(p.id);
+      setLink({ id: p.id, url: `${location.origin}/#reset=${token}` });
+    } catch (e) {
+      say(e instanceof Error ? e.message : tx('dialogs.couldNotCreateLink'));
+    }
+  }
 
-      <h3>{tx('dialogs.convertCodecksLinks')}</h3>
-      <CodecksRefs onDone={onClose} />
-
-      <h3>{tx('dialogs.session')}</h3>
-      <button className="btn ghost" onClick={onLogout}>
-        {tx('dialogs.signOut')}
-      </button>
-    </Modal>
+  return (
+    <ul className="tk-list">
+      {people.map((p) => (
+        <li key={p.id}>
+          <span className="tk-name">
+            {p.avatar} {p.name || p.email}
+          </span>
+          <span className="tk-meta">{p.admin ? tx('dialogs.administrator', p.email) : p.email}</span>
+          <button className="btn tiny ghost" onClick={() => void reset(p)}>
+            {tx('dialogs.newPasswordLink')}
+          </button>
+          {link?.id === p.id && (
+            <div className="tk-fresh">
+              <p className="pf-hint">{tx('dialogs.newPasswordLinkHint', p.name || p.email)}</p>
+              <code className="tk-code">{link.url}</code>
+              <button
+                className="btn tiny"
+                onClick={() => void navigator.clipboard.writeText(link.url).then(() => say(tx('dialogs.copied')))}
+              >
+                {tx('dialogs.copyLink')}
+              </button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
