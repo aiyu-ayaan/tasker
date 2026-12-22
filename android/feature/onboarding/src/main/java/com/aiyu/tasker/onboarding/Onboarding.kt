@@ -83,7 +83,7 @@ private fun Landing(onConnect: () -> Unit) = BoxWithConstraints(Modifier.fillMax
             Text(stringResource(R.string.landing_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
             Text(stringResource(R.string.landing_lead), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(12.dp))
-            Button(onConnect, Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) {
+            Button(onConnect, modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.landing_connect), style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -121,7 +121,7 @@ private fun ErrorText(text: String?) {
 
 @Composable
 private fun GoButton(text: String, busy: Boolean, onClick: () -> Unit) = Button(
-    onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = !busy, shapes = ButtonDefaults.shapes(),
+    onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = !busy, shapes = ButtonDefaults.shapes(),
 ) {
     if (busy) LoadingIndicator(Modifier.size(32.dp)) else Text(text, style = MaterialTheme.typography.titleMedium)
 }
