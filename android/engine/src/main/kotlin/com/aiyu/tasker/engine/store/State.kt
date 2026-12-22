@@ -1,0 +1,115 @@
+package com.aiyu.tasker.engine.store
+
+import com.aiyu.tasker.engine.logic.Workspace
+import com.aiyu.tasker.engine.model.*
+
+/** Survives restarts; the app keeps it in private preferences. */
+interface Storage {
+    fun get(key: String): String?
+    fun put(key: String, value: String?)
+}
+
+/** How far one has come: which server, signed in or not. */
+sealed interface Phase {
+    data object Starting : Phase
+    /** No server has been chosen yet. */
+    data object NoServer : Phase
+    data class SignedOut(val server: String, val signUpOpen: Boolean, val email: String = "") : Phase
+    /** Signed in, or looking at something shared by link (`TaskerState.file`). */
+    data class Open(val server: String) : Phase
+    /** The server does not answer. */
+    data class Unreachable(val server: String, val reason: String) : Phase
+}
+
+/** The tabs of a project, as on the desktop. */
+enum class View { Notes, SkillTree, Plan, Timeline, Design, Images, Archive, Trash }
+
+enum class Layout { List, Cards }
+
+/** `null` does not restrict. */
+data class OutlineFilter(val tag: String? = null, val markId: String? = null, val status: Status? = null) {
+    val any: Boolean get() = tag != null || markId != null || status != null
+}
+
+/**
+ * A short message at the bottom. The words are the app's: it has one string per [Text].
+ * Plurals: the count is an `Int` among `args`.
+ */
+data class Notice(
+    val text: Text,
+    val args: List<Any> = emptyList(),
+    /** Offers to undo. */
+    val undo: Boolean = false,
+    /** Leads to this task, milestone, release, project or page. */
+    val link: String? = null,
+    /** Two equal messages in a row are still two. */
+    val at: Long = System.nanoTime(),
+) {
+    enum class Text {
+        /** arg: what the server said. */
+        Failed,
+        NoConnection, NothingToUndo, Undone, UndoStale, Stale, StaleReloaded,
+        ProjectCreated, ProjectRenamed, LastProject, ProjectTrashed, ProjectDestroyed,
+        TaskCreated, SubtasksCreated, Moved, MovedTo, NowUnsorted, NoTaskAbove, AlreadyTop, AlreadyUnsorted, OtherProject,
+        Archived, ArchivedMany, NothingToArchive, Restored, Duplicated, NowMilestone, NowTask, ReleaseCreated,
+        MilestoneOpen, MilestoneProgress, MilestoneDone,
+        Trashed, TrashedMany, TrashedMilestone, TrashedRelease, GroupDeleted, Destroyed, DestroyedMany, TrashRestored,
+        BulkStatus, BulkPrio, BulkMark, BulkMarkRemoved, BulkTagAdded, BulkTagRemoved, Grouped, TasksSelected,
+        DependencySet, DependencyRemoved, OutOfRelease,
+        ImageAdded, ImagesTrashed, ImagesRestored, ImagesDestroyed, FolderCreated, FolderDeleted, ImagesMoved, ImagesCopied,
+        CoverSet, CoverRemoved,
+        SectionsCreated, SectionMoved, TermAdded, TermExists,
+        DrawingDeleted, GodotSent, Left, SettingsFailed,
+    }
+}
+
+data class TaskerState(
+    val phase: Phase = Phase.Starting,
+    val account: Account? = null,
+    /** Opened by its link: the id of the one project or page shown. */
+    val file: String? = null,
+    val boot: Bootstrap? = null,
+    val ws: Workspace? = null,
+    val settings: Settings = Settings(),
+    val loading: Boolean = false,
+    val error: String? = null,
+    /** A project, or `all`. */
+    val scope: String = ALL,
+    /** Where new things go while all projects are shown. */
+    val lastProject: String? = null,
+    val view: View = View.Notes,
+    val filter: OutlineFilter = OutlineFilter(),
+    /** The task, milestone or release the inspector shows. */
+    val selected: String? = null,
+    /** The open page. */
+    val note: String? = null,
+    val planLayout: Layout = Layout.List,
+    val hideDone: Boolean = false,
+    val collapsed: Map<String, Boolean> = emptyMap(),
+    val multi: Set<String> = emptySet(),
+    val canUndo: Boolean = false,
+    val notice: Notice? = null,
+    val archive: ArchivePage? = null,
+    val archiveQuery: String = "",
+    val trash: TrashList? = null,
+    val images: List<ImageEntry>? = null,
+    val folders: List<ImageFolder> = emptyList(),
+    /** Changes of others arrive right now. */
+    val live: Boolean = false,
+    /** The session ended while the app was open. */
+    val signedOut: Boolean = false,
+    /** Tasks being reworked in Godot, with the state (sent, accepted, working, done, failed) and what it says. */
+    val refines: Map<String, Pair<String, String?>> = emptyMap(),
+) {
+    /** The projects in view: the chosen one alone, or all. A project shows only its own content. */
+    val projectIds: List<String>
+        get() = if (scope == ALL) ws?.projects.orEmpty().map { it.id } else listOf(scope)
+
+    fun role(projectId: String?): String = boot?.access?.get(projectId)?.role ?: "view"
+    fun mayEdit(projectId: String?): Boolean = role(projectId) != "view"
+    fun owns(projectId: String?): Boolean = role(projectId) == "owner"
+
+    companion object {
+        const val ALL = "all"
+    }
+}

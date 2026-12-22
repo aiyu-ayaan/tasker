@@ -1,0 +1,33 @@
+package com.aiyu.tasker.engine.net
+
+import com.aiyu.tasker.engine.model.*
+import kotlinx.serialization.json.JsonElement
+
+/** What the server said, or `status` 0 if it could not be reached. */
+class ApiException(message: String, val status: Int, val current: JsonElement? = null) : Exception(message)
+
+/** The routes only one dialog needs. The rest is behind `Tasker`. */
+interface TaskerApi {
+    suspend fun changePassword(current: String, next: String)
+    suspend fun tokens(): List<ApiToken>
+    suspend fun createToken(name: String): ApiToken
+    suspend fun revokeToken(id: String)
+    /** Administrators only. */
+    suspend fun users(): List<Account>
+    /** Answers with the link to send. */
+    suspend fun createResetLink(userId: String): String
+    suspend fun share(id: String): ShareInfo
+    suspend fun setShareLink(id: String, level: String, role: String): ShareInfo
+    suspend fun sharePerson(id: String, email: String, role: String): ShareInfo
+    suspend fun unsharePerson(id: String, userId: String): ShareInfo
+    fun shareLink(id: String): String
+    suspend fun changelog(releaseId: String): ChangelogData
+    suspend fun sectionLog(id: String, since: String?): List<SectionLogEntry>
+    suspend fun designStand(projectId: String, since: String?): DesignStand
+    suspend fun graph(id: String): GraphLayout
+    suspend fun putGraph(id: String, layout: GraphLayout)
+    suspend fun addDrawing(ownerKind: String, ownerId: String, name: String?): DrawingMeta
+    suspend fun deleteDrawing(id: String)
+    suspend fun importCodecks(csv: String, dryRun: Boolean): CodecksSummary
+    suspend fun convertCodecksRefs(csvs: List<String>, dryRun: Boolean): CodecksRefsResult
+}
