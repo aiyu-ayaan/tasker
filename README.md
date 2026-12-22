@@ -44,10 +44,10 @@ pnpm dev                  # open http://localhost:5173
 The two variables create the administrator's account on the first start and are ignored afterwards. Without them,
 the first person who signs up becomes the administrator.
 
-To write in notes together during development, also set `LIVE_SECRET` in `.env` and start the live server with
-`pnpm dev:live` (Docker) or `cargo run --release` in `live/` (current stable Rust, with `LIVE_SECRET` in its environment). In Docker it
-never starts with the system; `pnpm dev:live:stop` stops it. Without `LIVE_SECRET` notes work as everything else: they
-save by themselves, and simultaneous changes are merged on saving.
+`pnpm dev` also builds and starts the live server (needs Rust/cargo; the first build takes a minute or two), so notes
+can be written together. If `.env` has no `LIVE_SECRET`, one is made up for that run. Without cargo, run the live
+server in Docker with `pnpm dev:live` (set `LIVE_SECRET` in `.env` first; `pnpm dev:live:stop` stops it, and it never
+starts with the system). Without any live server notes work as everything else.
 
 ## Self-host with Docker
 
