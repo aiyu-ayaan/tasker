@@ -98,7 +98,7 @@ private fun Row(state: TaskerState, ws: Workspace, r: OutlineRow, plan: Schedule
                 families[task.id]?.let { Box(Modifier.align(Alignment.CenterStart).padding(start = 2.dp + 20.dp * r.depth.coerceAtMost(5)).size(3.dp, 22.dp).clip(MaterialTheme.shapes.extraSmall).background(hexColor(it))) }
                 TaskRow(
                     ws, task, depth = r.depth, picked = task.id in state.multi || task.id == state.selected && hasSidePane(), picking = state.multi.isNotEmpty(), canEdit = state.mayEdit(task.projectId),
-                    fold = if (kids.isEmpty()) null else ({ Fold(isCollapsed(folds, task.id), task.title) { t.setCollapsed(task.id, it) } }),
+                    fold = if (kids.isEmpty()) null else ({ FoldButton(isCollapsed(folds, task.id), task.title) { t.setCollapsed(task.id, it) } }),
                     onMenu = { shell.menu(task.title) { taskMenu(shell, task.id) } },
                 ) { if (state.multi.isNotEmpty()) t.toggleMulti(task.id) else t.select(task.id) }
             }
@@ -138,7 +138,7 @@ private fun SectionAdd(shell: Shell, r: OutlineRow.Section) {
 }
 
 @Composable
-internal fun Fold(closed: Boolean, name: String, set: (Boolean) -> Unit) {
+fun FoldButton(closed: Boolean, name: String, set: (Boolean) -> Unit) {
     val turn by animateFloatAsState(if (closed) -90f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "fold")
     IconButton({ set(!closed) }) { Icon(Icons.Rounded.ExpandMore, stringResource(if (closed) R.string.unfold else R.string.fold, titleOf(name)), Modifier.rotate(turn)) }
 }
@@ -151,7 +151,7 @@ private fun Head(title: String, count: Int, closed: Boolean, modifier: Modifier,
     Small(count.toString())
     Spacer(Modifier.weight(1f))
     if (onMenu != null) IconButton(onMenu) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.actions_for, title)) }
-    Fold(closed, title, fold)
+    FoldButton(closed, title, fold)
 }
 
 @Composable
@@ -168,7 +168,7 @@ private fun ReleaseHead(state: TaskerState, ws: Workspace, r: Release, plan: Sch
                     Text(r.name.ifBlank { stringResource(R.string.no_version) }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     if (r.title.isNotEmpty()) Text(r.title, style = MaterialTheme.typography.bodyMedium)
                 }
-                Fold(closed, r.name) { shell.tasker.setCollapsed(r.id, it) }
+                FoldButton(closed, r.name) { shell.tasker.setCollapsed(r.id, it) }
             }
             Row(Modifier.padding(end = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 LinearWavyProgressIndicator({ if (stats.total == 0) 0f else stats.done.toFloat() / stats.total }, Modifier.weight(1f))
@@ -209,7 +209,7 @@ private fun MilestoneHead(state: TaskerState, ws: Workspace, m: Milestone, line:
                 if (line != null && !line.isDone) Small(stringResource(R.string.until, dateOf(dateFromWeeks(if (line.late) line.forecastEnd else line.end).toString())), color = if (line.late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Fold(closed, m.title) { shell.tasker.setCollapsed(m.id, it) }
+        FoldButton(closed, m.title) { shell.tasker.setCollapsed(m.id, it) }
     }
 }
 

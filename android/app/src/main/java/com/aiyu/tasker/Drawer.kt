@@ -1,0 +1,116 @@
+package com.aiyu.tasker
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.aiyu.tasker.engine.logic.*
+import com.aiyu.tasker.engine.model.*
+import com.aiyu.tasker.engine.store.*
+import com.aiyu.tasker.pages.addPage
+import com.aiyu.tasker.plan.FoldButton
+import com.aiyu.tasker.ui.*
+import com.aiyu.tasker.ui.R
+import com.aiyu.tasker.ui.parts.*
+import com.aiyu.tasker.ui.theme.hexColor
+
+/** The desktop's sidebar: projects with their pages, then the filters for tasks, the account below. */
+@Composable
+fun Drawer(state: TaskerState, onDone: () -> Unit) {
+    val shell = LocalShell.current
+    val t = shell.tasker
+    val ws = state.ws ?: return
+    val boot = state.boot ?: return
+    val open = remember(ws) { ws.tasks.filter { !it.isDone() && ws.kids(it.id).isEmpty() && ws.isActive(it) && !ws.isDoc(it) }.groupingBy { it.projectId }.eachCount() }
+    val (mine, foreign) = remember(ws, boot) { ws.projects.partition { boot.access[it.id]?.owner == null } }
+    val tree = remember(mine) { noteTree(mine) }
+    val shared = remember(foreign) { noteTree(foreign) }
+    fun LazyListScope.project(node: TreeNode<Project>, depth: Int) {
+        val p = node.note
+        val pages = boot.notes.filter { it.projectId == p.id }
+        val current = state.scope == p.id
+        // Until somebody folds it, a project shows its pages while it is the one at hand.
+        val closed = state.collapsed[p.id] ?: !(current || node.kids.isNotEmpty() || pages.any { it.id == state.note })
+        item(p.id) {
+            Entry(current, depth, { t.setScope(p.id); onDone() }, { shell.menu(p.name) { projectMenu(shell, p.id) } }) {
+                Dot(hexColor(p.color), size = 14.dp)
+                Column(Modifier.weight(1f)) { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall); boot.access[p.id]?.owner?.let { Small(stringResource(R.string.shared_by, it.name)) } }
+                open[p.id]?.let { Small(it.toString()) }
+                if (state.mayEdit(p.id) && (pages.isNotEmpty() || p.mode != ProjectMode.Tasks)) IconButton({ addPage(shell, p.id, null); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_page_in, p.name)) }
+                if (pages.isNotEmpty() || node.kids.isNotEmpty()) FoldButton(closed, p.name) { t.setCollapsed(p.id, it) }
+            }
+        }
+        if (closed) return
+        node.kids.forEach { project(it, depth + 1) }
+        noteTree(pages).forEach { page(it, depth + 1, state, shell, onDone) }
+    }
+    LazyColumn(contentPadding = PaddingValues(12.dp)) {
+        item {
+            Row(Modifier.padding(start = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                TaskerMark(Modifier.size(28.dp)); Text(stringResource(R.string.tasker), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                IconButton({ shell.open(Layer.Settings); onDone() }) { if (state.account != null) Avatar(state.account!!.avatar.ifEmpty { state.account!!.name.take(1) }, size = 36.dp) else Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
+            }
+        }
+        if (state.file == null) {
+            item { SectionTitle(stringResource(R.string.projects), Modifier.padding(start = 12.dp)) { if (state.account != null) IconButton({ shell.open(Layer.NewProject(null)); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_project)) } } }
+            item { Entry(state.scope == TaskerState.ALL, 0, { t.setScope(TaskerState.ALL); onDone() }) { Icon(Icons.Rounded.Workspaces, null, Modifier.size(18.dp)); Text(stringResource(R.string.all_projects), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Small(open.values.sum().toString()) } }
+        }
+        tree.forEach { project(it, 0) }
+        if (foreign.isNotEmpty() || boot.sharedNotes.isNotEmpty()) {
+            if (state.file == null) item { SectionTitle(stringResource(R.string.shared_with_me), Modifier.padding(start = 12.dp)) }
+            shared.forEach { project(it, 0) }
+            for (n in boot.sharedNotes) item("sn-${n.id}") { Entry(false, 0, { t.openLink(t.api.shareLink(n.id)); onDone() }) { Text(n.icon.ifEmpty { "📄" }); Column(Modifier.weight(1f)) { Text(n.title.ifBlank { stringResource(R.string.untitled_page) }); Small(stringResource(R.string.shared_by, n.owner)) } } }
+        }
+        if (state.view != View.Notes) filters(state, ws, shell)
+        if (state.file == null) item {
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            Entry(state.view == View.Trash, 0, { t.setView(View.Trash); onDone() }) { Icon(Icons.Rounded.Delete, null); Text(stringResource(R.string.view_trash), Modifier.weight(1f)); state.trash?.entries?.size?.takeIf { it > 0 }?.let { Small(it.toString()) } }
+        }
+    }
+}
+
+private fun LazyListScope.page(node: TreeNode<Note>, depth: Int, state: TaskerState, shell: Shell, onDone: () -> Unit) {
+    val n = node.note
+    val closed = state.collapsed[n.id] ?: true
+    item(n.id) {
+        Entry(state.note == n.id, depth, { shell.tasker.openNote(n.id); onDone() }, { shell.menu(n.title) { noteMenu(shell, n.id) { p, x -> addPage(shell, p?.id ?: x!!.projectId, x?.id); onDone() } } }) {
+            Text(n.icon.ifEmpty { "📄" }); Text(n.title.ifBlank { stringResource(R.string.untitled_page) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (node.kids.isNotEmpty()) FoldButton(closed, n.title) { shell.tasker.setCollapsed(n.id, it) }
+        }
+    }
+    if (!closed) node.kids.forEach { page(it, depth + 1, state, shell, onDone) }
+}
+
+/** Counts are of what the current view shows. */
+private fun LazyListScope.filters(state: TaskerState, ws: Workspace, shell: Shell) {
+    val t = shell.tasker
+    val f = state.filter
+    val here = ws.tasks.filter { it.projectId in state.projectIds && ws.isActive(it) && !ws.isDoc(it) }
+    item { SectionTitle(stringResource(R.string.status), Modifier.padding(start = 12.dp)) }
+    for (s in Status.entries) item("st-$s") { Entry(f.status == s, 0, { t.setFilter(f.copy(status = s.takeIf { f.status != s })) }) { StatusMark(s); Text(stringResource(s.label), Modifier.weight(1f)); Small(here.count { ownStatus(it) == s }.toString()) } }
+    if (state.scope != TaskerState.ALL) {
+        item { SectionTitle(stringResource(R.string.marks), Modifier.padding(start = 12.dp)) { TextButton({ shell.open(Layer.Marks(state.scope)) }) { Text(stringResource(R.string.manage)) } } }
+        for (m in marksOf(ws, state.scope)) item("m-${m.id}") { Entry(f.markId == m.id, 0, { t.setFilter(f.copy(markId = m.id.takeIf { f.markId != m.id })) }) { Text(m.emoji); Text(m.name, Modifier.weight(1f)); Small(here.count { it.markId == m.id }.toString()) } }
+    }
+    val tags = here.flatMap { effectiveTags(ws, it).tags }.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+    if (tags.isNotEmpty()) item { SectionTitle(stringResource(R.string.labels), Modifier.padding(start = 12.dp)) }
+    for ((g, n) in tags) item("g-$g") { Entry(f.tag == g, 0, { t.setFilter(f.copy(tag = g.takeIf { f.tag != g })) }) { Tag(g); Spacer(Modifier.weight(1f)); Small(n.toString()) } }
+}
+
+@Composable
+private fun Entry(on: Boolean, depth: Int, onClick: () -> Unit, onMenu: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+        .combinedClickable(onLongClick = onMenu, onClick = onClick).heightIn(min = 48.dp).padding(start = 16.dp + 16.dp * depth, end = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically, content = content,
+)

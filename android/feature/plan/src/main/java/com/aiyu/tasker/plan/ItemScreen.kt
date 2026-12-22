@@ -84,6 +84,7 @@ private fun TaskBody(state: TaskerState, ws: Workspace, task: Task) {
     Crumbs(ws, task)
     ArchiveBanner(state, "task", task)
     TitleField(task.title, stringResource(R.string.untitled), may, task.id) { set("title" to JsonPrimitive(it)) }
+    if (doc) SectionExtras(state, ws, task, may)
     if (!doc) {
         val refused = if (task.isDone()) null else doneRefusal(ws, task)
         StatusRow(task.status, SetStatus.entries, may, { it != SetStatus.Done || refused == null }) { set("status" to JsonPrimitive(it.name.lowercase())) }
@@ -126,6 +127,7 @@ private fun TaskBody(state: TaskerState, ws: Workspace, task: Task) {
     }
     Description(state, "task", task, may)
     PagesOf(ws, task)
+    if (doc) SectionWork(state, ws, task, may)
     if (!doc) {
         ChangelogLine(task, may)
         Dependencies(state, ws, task, may)
@@ -319,7 +321,7 @@ internal fun TreeRow(state: TaskerState, ws: Workspace, t: Task, depth: Int, at:
     Column {
         // Its row in the list already carries the surface that grows; here it would be there twice.
         CompositionLocalProvider(LocalShared provides null) {
-            TaskRow(ws, t, depth = depth, picked = t.id == at, canEdit = state.mayEdit(t.projectId), fold = if (kids.isEmpty()) null else ({ Fold(closed, t.title) { closed = it } }), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.select(t.id) }
+            TaskRow(ws, t, depth = depth, picked = t.id == at, canEdit = state.mayEdit(t.projectId), fold = if (kids.isEmpty()) null else ({ FoldButton(closed, t.title) { closed = it } }), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.select(t.id) }
         }
         if (!closed) for (k in kids) TreeRow(state, ws, k, depth + 1, at)
     }

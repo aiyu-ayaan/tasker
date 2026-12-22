@@ -1,0 +1,11 @@
+<resources>
+    <string name="new_page_in">New page in %1$s</string>
+    <string name="quick_hint">Title. Further lines become the description.</string>
+    <string name="create_open">Create and open</string>
+    <string name="create_refine">Create and refine in Godot</string>
+    <string name="clear_selection">Clear selection</string>
+    <string name="group_selected">Group under a new task</string>
+    <string name="session_ended">You were signed out</string>
+    <string name="session_ended_text">Your session has ended. Sign in again to go on.</string>
+    <string name="sign_in_again">Sign in again</string>
+</resources>
