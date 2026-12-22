@@ -17,8 +17,11 @@ Docker self-hosting and a desktop client.
 - **Design book:** a structured document next to the tasks, with pillars, glossary, open questions,
   decisions and catalogs. Export as PDF or Markdown.
 - **Dependencies** between tasks and milestones, with a graph.
-- **Notes:** pages with an icon, nested as deep as you like, in the sidebar of every view. Written in Markdown
+- **Notes:** pages with an icon, nested as deep as you like, under their project in the sidebar. Written in Markdown
   with a `/` menu, checklists, images and links to tasks (`$142`).
+- **Notes and tasks on one screen:** a page opens beside the plan, a task beside the page. A page lists the tasks it
+  names, a task the pages that name it, and a task dragged onto a page becomes a link.
+- **Overview** of a project: work in progress and what comes next, beside the latest pages.
 - **Projects for tasks, notes or both:** chosen when creating a project, changeable in its menu.
 - **Task descriptions** in Markdown with checklists, images, gallery and Excalidraw drawings.
 - **Search** (`/` or Ctrl+K) and a trash instead of instant deletion.

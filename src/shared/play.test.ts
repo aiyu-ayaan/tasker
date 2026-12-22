@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { activeMilestones, doneRefusal, notReady, playRefusal } from './play.js';
+import { activeMilestones, doneRefusal, notReady, playRefusal, workNow } from './play.js';
 import { Builder } from './testing.js';
 
 const ids = (list: { id: string }[]): string[] => list.map((x) => x.id);
@@ -61,5 +61,31 @@ describe('Was dran ist', () => {
     assert.ok(doneRefusal(ws, ws.task('offen')!));
     assert.equal(doneRefusal(ws, ws.task('fertig')!), null);
     assert.ok(doneRefusal(ws, ws.task('liste')!));
+  });
+});
+
+describe('What the overview shows', () => {
+  it('lists work in progress, then what can be started, in the order of the plan', () => {
+    const ws = new Builder()
+      .project('p')
+      .project('q')
+      .milestone('later', 'p', { planned: true, qorder: 0 })
+      .milestone('active', 'p', { planned: true, qorder: 1, status: 'progress' })
+      .task('loose', 'p')
+      .task('l1', 'p', { milestoneId: 'later' })
+      .task('a1', 'p', { milestoneId: 'active' })
+      .task('a2', 'p', { milestoneId: 'active', prio: 1 })
+      .task('ready', 'p', { milestoneId: 'later', status: 'ready' })
+      .task('doing', 'p', { milestoneId: 'active', status: 'progress' })
+      .task('waits', 'p', { milestoneId: 'active', status: 'ready', deps: ['doing'] })
+      .task('done', 'p', { status: 'done' })
+      .task('stack', 'p', { status: 'progress' })
+      .task('kid', 'p', { parentId: 'stack' })
+      .task('other', 'q', { status: 'ready' })
+      .build();
+    const { now, next } = workNow(ws, ['p'], 10);
+    assert.deepEqual(ids(now), ['doing']);
+    assert.deepEqual(ids(next), ['ready', 'a2', 'a1', 'l1', 'loose', 'kid']);
+    assert.deepEqual(ids(workNow(ws, ['p'], 2).next), ['ready', 'a2']);
   });
 });
