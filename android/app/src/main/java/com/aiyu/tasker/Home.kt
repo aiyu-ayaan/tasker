@@ -1,0 +1,370 @@
+package com.aiyu.tasker
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.aiyu.tasker.engine.logic.*
+import com.aiyu.tasker.engine.model.ProjectMode
+import com.aiyu.tasker.engine.store.*
+import com.aiyu.tasker.library.*
+import com.aiyu.tasker.pages.*
+import com.aiyu.tasker.plan.*
+import com.aiyu.tasker.ui.*
+import com.aiyu.tasker.ui.R
+import com.aiyu.tasker.ui.parts.*
+import com.aiyu.tasker.ui.theme.hexColor
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** What fills the screen: the view itself, or something opened from it that grows out of its row. */
+private sealed interface Scene {
+    data object Main : Scene
+    data class Item(val id: String) : Scene
+    data class Page(val id: String) : Scene
+    data class Over(val layer: Layer) : Scene
+}
+
+private val View.icon: ImageVector get() = when (this) {
+    View.Notes -> Icons.Rounded.Home
+    View.SkillTree -> Icons.Rounded.AccountTree
+    View.Plan -> Icons.Rounded.Checklist
+    View.Timeline -> Icons.Rounded.CalendarMonth
+    View.Design -> Icons.Rounded.AutoStories
+    View.Images -> Icons.Rounded.Image
+    View.Archive -> Icons.Rounded.Inventory2
+    View.Trash -> Icons.Rounded.Delete
+}
+private val View.label: Int get() = when (this) {
+    View.Notes -> R.string.view_overview
+    View.SkillTree -> R.string.view_skilltree
+    View.Plan -> R.string.view_plan
+    View.Timeline -> R.string.view_timeline
+    View.Design -> R.string.view_design
+    View.Images -> R.string.view_images
+    View.Archive -> R.string.view_archive
+    View.Trash -> R.string.view_trash
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Home(state: TaskerState) {
+    val shell = LocalShell.current
+    val ws = state.ws
+    if (ws == null || state.boot == null) return Waiting(state)
+    if (ws.projects.isEmpty() && state.boot!!.notes.isEmpty() && state.boot!!.sharedNotes.isEmpty()) return Surface { FirstProject(state) }
+    val side = hasSidePane()
+    val alone = state.file != null && state.ws?.project(state.file) == null
+    val over = shell.layers.lastOrNull { !it.sheet }
+    val itemOpen = state.selected
+    // Beside the overview a page is the main thing and a task lies next to it; elsewhere both stand at the side.
+    val main: Scene = when {
+        over != null -> Scene.Over(over)
+        !side && itemOpen != null -> Scene.Item(itemOpen)
+        state.note != null && (!side || state.view == View.Notes) -> Scene.Page(state.note!!)
+        else -> Scene.Main
+    }
+    val beside: Scene? = if (!side || over != null) null else when {
+        itemOpen != null -> Scene.Item(itemOpen)
+        state.note != null && state.view != View.Notes -> Scene.Page(state.note!!)
+        else -> null
+    }
+    val back: () -> Unit = {
+        when {
+            shell.layers.isNotEmpty() -> shell.close()
+            state.selected != null -> shell.tasker.select(null)
+            state.note != null -> shell.tasker.openNote(null)
+            state.multi.isNotEmpty() -> shell.tasker.setMulti(emptySet())
+            else -> shell.tasker.setView(View.Notes)
+        }
+    }
+    BackHandler(shell.layers.isNotEmpty() || state.selected != null || state.note != null && !alone || state.multi.isNotEmpty() || state.view != View.Notes, back)
+    val kept = rememberSaveableStateHolder()
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val fixed = hasFixedDrawer()
+    val content: @Composable () -> Unit = {
+        Row(Modifier.background(MaterialTheme.colorScheme.surface)) {
+            SharedTransitionLayout(Modifier.weight(1f)) {
+                AnimatedContent(main, transitionSpec = { (fadeIn() togetherWith fadeOut()) }, label = "scene") { scene ->
+                    CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalScene provides this@AnimatedContent) {
+                        kept.SaveableStateProvider(scene.toString()) {
+                            when (scene) {
+                                Scene.Main -> Main(state, !fixed) { scope.launch { drawer.open() } }
+                                is Scene.Item -> ItemScreen(state, scene.id, false, back)
+                                is Scene.Page -> PageScreen(state, scene.id, false, back)
+                                is Scene.Over -> Over(state, scene.layer, back)
+                            }
+                        }
+                    }
+                }
+            }
+            AnimatedVisibility(beside != null, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                var last by remember { mutableStateOf(beside) }
+                if (beside != null) last = beside
+                Surface(Modifier.width(if (windowWidth() >= 1100.dp) 440.dp else windowWidth() * .46f).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    AnimatedContent(last, label = "side") { s ->
+                        when (s) {
+                            is Scene.Item -> ItemScreen(state, s.id, true) { shell.tasker.select(null) }
+                            is Scene.Page -> PageScreen(state, s.id, true) { shell.tasker.openNote(null) }
+                            else -> {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+    when {
+        alone -> content()
+        fixed -> PermanentNavigationDrawer({ PermanentDrawerSheet(Modifier.width(300.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) { Drawer(state) {} } }, content = content)
+        else -> ModalNavigationDrawer({ ModalDrawerSheet { Drawer(state) { scope.launch { drawer.close() } } } }, drawerState = drawer, gesturesEnabled = main == Scene.Main && state.view != View.SkillTree || drawer.isOpen, content = content)
+    }
+    if (drawer.isOpen) BackHandler { scope.launch { drawer.close() } }
+    Dialogs(state)
+}
+
+@Composable
+private fun Over(state: TaskerState, layer: Layer, back: () -> Unit) = when (layer) {
+    Layer.Search -> SearchScreen(state, back)
+    Layer.Settings -> SettingsScreen(state, back)
+    is Layer.Graph -> GraphScreen(state, layer.projectId, layer.focusId, back)
+    is Layer.Viewer -> Viewer(state, layer, back)
+    else -> {}
+}
+
+/* --------------------------------------------------------------- The view */
+
+@Composable
+private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
+    val shell = LocalShell.current
+    val t = shell.tasker
+    val ws = state.ws ?: return
+    val boot = state.boot ?: return
+    val parts = remember(boot, state.projectIds) { shownParts(boot, ws.projects.filter { it.id in state.projectIds }) }
+    val views = remember(parts, state.file) { listOfNotNull(View.Notes, View.SkillTree.takeIf { parts.tasks }, View.Plan.takeIf { parts.tasks }, View.Timeline.takeIf { parts.tasks }, View.Design.takeIf { parts.tasks }, View.Images, View.Archive.takeIf { parts.tasks }) }
+    val view = state.view.takeIf { it in views || it == View.Trash } ?: View.Notes
+    val project = ws.project(state.scope)
+    val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val more = stringResource(R.string.more)
+    Scaffold(
+        topBar = {
+            Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+                TopAppBar(
+                    title = {
+                        Row(Modifier.clip(MaterialTheme.shapes.medium).clickable(menu, onClick = openDrawer), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                            if (project != null) Dot(hexColor(project.color), size = 14.dp)
+                            Column {
+                                Text(project?.name ?: stringResource(R.string.all_projects), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Small(stringResource(view.label))
+                            }
+                        }
+                    },
+                    navigationIcon = { if (menu) IconButton(openDrawer) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) } },
+                    actions = {
+                        Offline(state)
+                        if (state.scope != TaskerState.ALL && !state.mayEdit(state.scope)) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
+                        if (state.canUndo) IconButton({ t.undo() }) { Icon(Icons.Rounded.Undo, stringResource(R.string.undo)) }
+                        IconButton({ shell.open(Layer.Search) }, Modifier.sharedSurface("search")) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
+                        IconButton({ shell.menu(more) { viewMenu(shell) } }) { Icon(Icons.Rounded.MoreVert, more) }
+                    },
+                    scrollBehavior = scroll,
+                )
+                FilterChips(state)
+            }
+        },
+        floatingActionButton = {},
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+    ) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            AnimatedContent(view, transitionSpec = {
+                val way = if (views.indexOf(targetState) >= views.indexOf(initialState)) 1 else -1
+                (slideInHorizontally { way * it / 6 } + fadeIn()) togetherWith (slideOutHorizontally { -way * it / 6 } + fadeOut())
+            }, label = "view") { v ->
+                when (v) {
+                    View.Notes -> Overview(state, padding)
+                    View.SkillTree -> SkillTreeView(state, padding)
+                    View.Plan -> Plan(state, padding)
+                    View.Timeline -> TimelineView(state, padding)
+                    View.Design -> DesignBook(state, padding)
+                    View.Images -> Images(state, padding)
+                    View.Archive -> Archive(state, padding)
+                    View.Trash -> Trash(state, padding)
+                }
+            }
+            val low = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)
+            AnimatedContent(state.multi.isNotEmpty(), low, label = "bar") { bulk -> if (bulk) BulkBar(state) else ViewBar(state, view, views) }
+        }
+    }
+}
+
+/** The tabs of the desktop as a floating toolbar; the one that is open spells out its name. */
+@Composable
+private fun ViewBar(state: TaskerState, view: View, views: List<View>) {
+    val shell = LocalShell.current
+    val t = shell.tasker
+    val task = t.projectFor(true)?.takeIf(state::mayEdit)
+    val page = t.projectFor(false)?.takeIf(state::mayEdit)
+    val title = stringResource(R.string.create)
+    val newTask = stringResource(R.string.new_task); val newPage = stringResource(R.string.new_page); val newProject = stringResource(R.string.new_project)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalFloatingToolbar(true, Modifier.weight(1f, false)) {
+            Row(Modifier.weight(1f, false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                for (v in views) {
+                    val name = stringResource(v.label)
+                    ToggleButton(v == view, { t.setView(v) }, Modifier.animateContentSize(), contentPadding = PaddingValues(horizontal = 12.dp), colors = ToggleButtonDefaults.toggleButtonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)) {
+                        Icon(v.icon, if (v == view) null else name)
+                        if (v == view) Text(name, Modifier.padding(start = 8.dp), maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (task != null || page != null) FloatingActionButton({
+            // In the plan it is always a task; elsewhere one chooses.
+            if (view == View.Plan && task != null || page == null) shell.open(Layer.QuickAdd) else shell.menu(title) {
+                listOfNotNull(
+                    MenuItem.Entry(newTask, { Icon(Icons.Rounded.TaskAlt, null) }) { shell.open(Layer.QuickAdd) }.takeIf { task != null },
+                    MenuItem.Entry(newPage, { Icon(Icons.Rounded.Description, null) }) { addPage(shell, page!!, null) },
+                    MenuItem.Entry(newProject, { Icon(Icons.Rounded.CreateNewFolder, null) }) { shell.open(Layer.NewProject(null)) }.takeIf { state.account != null },
+                )
+            }
+        }) { Icon(Icons.Rounded.Add, title) }
+    }
+}
+
+@Composable
+private fun viewMenu(shell: Shell): List<MenuItem> {
+    val state by shell.tasker.state.collectAsState()
+    val t = shell.tasker
+    val ws = state.ws ?: return emptyList()
+    val done = remember(ws, state.projectIds) { doneCandidates(ws, state.projectIds.filter(state::mayEdit)).count }
+    val text = pluralStringResource(R.plurals.archive_finished, done, done)
+    return listOfNotNull(
+        MenuItem.Entry(stringResource(if (state.planLayout == Layout.List) R.string.as_cards else R.string.as_list), { Icon(if (state.planLayout == Layout.List) Icons.Rounded.GridView else Icons.Rounded.ViewList, null) }) { t.setLayout(if (state.planLayout == Layout.List) Layout.Cards else Layout.List) }.takeIf { state.view == View.Plan },
+        MenuItem.Entry(stringResource(if (state.hideDone) R.string.show_finished else R.string.hide_finished), { Icon(if (state.hideDone) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, null) }) { t.setHideDone(!state.hideDone) }.takeIf { state.view == View.Plan },
+        MenuItem.Entry(text, { Icon(Icons.Rounded.Inventory2, null) }) { t.archiveDone() }.takeIf { done > 0 },
+        state.scope.takeIf { it != TaskerState.ALL }?.let { id -> MenuItem.Entry(stringResource(R.string.dependencies), { Icon(Icons.Rounded.AccountTree, null) }) { shell.open(Layer.Graph(id, null)) } },
+        state.ws?.project(state.scope)?.let { p -> MenuItem.Entry(p.name, { Dot(hexColor(p.color), size = 24.dp) }, sub = { projectMenu(shell, p.id) }) },
+        MenuItem.Entry(stringResource(R.string.settings), { Icon(Icons.Rounded.Settings, null) }) { shell.open(Layer.Settings) },
+        MenuItem.Entry(stringResource(R.string.to_my_projects), { Icon(Icons.Rounded.Home, null) }) { t.closeFile() }.takeIf { state.file != null },
+    )
+}
+
+@Composable
+private fun FilterChips(state: TaskerState) {
+    val t = LocalShell.current.tasker
+    val f = state.filter
+    AnimatedVisibility(f.any && state.view != View.Notes) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+            @Composable fun chip(name: String, off: OutlineFilter) = InputChip(true, { t.setFilter(off) }, { Text(name) }, trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.remove_filter, name), Modifier.size(18.dp)) })
+            f.status?.let { chip(stringResource(it.label), f.copy(status = null)) }
+            f.markId?.let { id -> state.ws?.mark(id)?.let { chip("${it.emoji} ${it.name}", f.copy(markId = null)) } }
+            f.tag?.let { chip("#$it", f.copy(tag = null)) }
+        }
+    }
+}
+
+/** Only after three seconds: a short gap is nothing one needs to know about. */
+@Composable
+private fun Offline(state: TaskerState) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(state.live) { if (state.live) shown = false else { delay(3000); shown = true } }
+    AnimatedVisibility(shown) { Icon(Icons.Rounded.CloudOff, stringResource(R.string.offline_hint), Modifier.padding(8.dp), MaterialTheme.colorScheme.error) }
+}
+
+/* ------------------------------------------------- Before there is anything */
+
+@Composable
+private fun Waiting(state: TaskerState) {
+    val t = LocalShell.current.tasker
+    Surface(Modifier.fillMaxSize()) {
+        Box(contentAlignment = Alignment.Center) {
+            when {
+                state.error == null -> ContainedLoadingIndicator()
+                state.file != null -> EmptyState(Icons.Rounded.Lock, stringResource(R.string.closed_title), state.account?.let { stringResource(R.string.closed_account, it.email) } ?: stringResource(R.string.closed_guest)) { Button({ t.closeFile() }) { Text(stringResource(R.string.to_my_projects)) } }
+                else -> EmptyState(Icons.Rounded.CloudOff, stringResource(R.string.load_failed), state.error) { Button({ t.reload() }) { Text(stringResource(R.string.try_again)) }; TextButton({ t.signOut() }) { Text(stringResource(R.string.sign_out)) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FirstProject(state: TaskerState) = Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).widthIn(max = 480.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+    val t = LocalShell.current.tasker
+    TaskerMark(Modifier.size(56.dp))
+    Text(stringResource(R.string.first_project), style = MaterialTheme.typography.displaySmall)
+    Text(stringResource(R.string.first_project_lead), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    NewProjectForm(null, ProjectMode.Both) {}
+    Small(stringResource(R.string.signed_in_as, state.account?.email.orEmpty()))
+    TextButton({ t.signOut() }) { Text(stringResource(R.string.sign_out)) }
+    Dialogs(state)
+}
+
+/* ------------------------------------------------------ What lies above all */
+
+@Composable
+private fun Dialogs(state: TaskerState) {
+    val shell = LocalShell.current
+    for (l in shell.layers.filter { it.sheet }) when (l) {
+        Layer.QuickAdd -> QuickAdd(state) { shell.close(l) }
+        is Layer.Share -> ShareSheet(state, l.id) { shell.close(l) }
+        is Layer.Marks -> MarksSheet(state, l.projectId) { shell.close(l) }
+        is Layer.NewProject -> NewProject(state, l.parentId) { shell.close(l) }
+        else -> {}
+    }
+    shell.menu?.let { spec -> key(spec) { MenuSheet(spec) { if (shell.menu == spec) shell.menu = null } } }
+    shell.prompt?.let { PromptDialog(it) { shell.prompt = null } }
+    shell.confirm?.let { c ->
+        AlertDialog({ shell.confirm = null }, { TextButton({ shell.confirm = null; c.onDone() }) { Text(c.action, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ shell.confirm = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(c.title) }, text = { Text(c.text) })
+    }
+    if (state.signedOut) SignInAgain(state)
+    Notices(state)
+}
+
+@Composable
+private fun PromptDialog(p: Prompt, onClose: () -> Unit) {
+    var text by remember(p) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(p.value, androidx.compose.ui.text.TextRange(0, p.value.length))) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(p) { focus.requestFocus() }
+    val done = { if (text.text.isNotBlank()) { onClose(); p.onDone(text.text.trim()) } }
+    AlertDialog(onClose, { TextButton(done, enabled = text.text.isNotBlank()) { Text(p.action) } }, dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } }, title = { Text(p.title) }, text = {
+        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text(p.placeholder) }, shape = MaterialTheme.shapes.medium, maxLines = 5)
+    })
+}
+
+@Composable
+private fun SignInAgain(state: TaskerState) {
+    val t = LocalShell.current.tasker
+    AlertDialog({}, { Button({ t.signOut() }) { Text(stringResource(R.string.sign_in_again)) } }, title = { Text(stringResource(R.string.session_ended)) }, text = { Text(stringResource(R.string.session_ended_text)) })
+}
+
+@Composable
+private fun Notices(state: TaskerState) {
+    val shell = LocalShell.current
+    val res = LocalResources.current
+    val host = remember { SnackbarHostState() }
+    val undo = stringResource(R.string.undo); val show = stringResource(R.string.show)
+    LaunchedEffect(state.notice?.at) {
+        val n = state.notice ?: return@LaunchedEffect
+        val r = host.showSnackbar(res.notice(n), if (n.undo) undo else if (n.link != null) show else null, true, SnackbarDuration.Short)
+        if (r == SnackbarResult.ActionPerformed) { if (n.undo) shell.tasker.undo() else n.link?.let(shell.tasker::reveal) }
+        shell.tasker.dismissNotice()
+    }
+    LaunchedEffect(shell.failure) { shell.failure?.let { host.showSnackbar(if (it.status == 0) res.getString(R.string.notice_no_connection) else it.message ?: res.getString(R.string.load_failed)); shell.failed(null) } }
+    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = 76.dp), Alignment.BottomCenter) { SnackbarHost(host) }
+}

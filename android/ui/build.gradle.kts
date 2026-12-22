@@ -36,5 +36,5 @@ dependencies {
     api(libs.androidx.core.ktx)
     api(libs.androidx.lifecycle.runtime.compose)
     api(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
+    api(libs.coil.network.okhttp)
 }
