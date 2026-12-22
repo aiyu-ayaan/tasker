@@ -1,0 +1,18 @@
+.gradle
+.kotlin/
+/build
+/*/build
+local.properties
+.idea/
+*.iml
+*.apk
+*.aab
+*.hprof
+
+# Rust core
+/ydoc/rust/target
+
+# Release signing
+keystore.properties
+*.jks
+*.keystore
