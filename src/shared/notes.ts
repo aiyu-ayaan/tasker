@@ -49,3 +49,17 @@ export function placeNote(
     before === undefined ? (after === undefined ? 0 : after - 1) : after === undefined ? before + 1 : (before + after) / 2;
   return { parentId, order };
 }
+
+const localDay = (d: Date): string => d.toLocaleDateString('sv');
+
+/** The pages by the local day they were last edited, newest first. `ago` counts whole days back from now. */
+export function notesByDay(notes: Note[], now = new Date()): { day: string; ago: number; notes: Note[] }[] {
+  const today = Date.parse(localDay(now));
+  const out: { day: string; ago: number; notes: Note[] }[] = [];
+  for (const note of [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+    const day = localDay(new Date(note.updatedAt));
+    if (out.at(-1)?.day !== day) out.push({ day, ago: Math.round((today - Date.parse(day)) / 86_400_000), notes: [] });
+    out.at(-1)?.notes.push(note);
+  }
+  return out;
+}

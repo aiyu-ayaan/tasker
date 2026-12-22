@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Note } from '@shared/model.js';
 import { noteTree, placeNote, type NoteDrop, type NoteNode } from '@shared/notes.js';
 import { scopeProjectIds, useStore } from '../store.js';
-import { CHEVRON_DOWN, CHEVRON_RIGHT } from './icons.js';
+import { withTransition } from '../motion.js';
+import { CHEVRON_RIGHT, DOC_ICON } from './icons.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import { tx } from '../../shared/i18n/index.js';
 
@@ -79,7 +80,7 @@ export function NotesNav() {
             className={`nav-i ${selected === note.id ? 'on' : ''} ${zone}`}
             aria-current={selected === note.id ? 'page' : undefined}
             title={tx('notes.dragToMove', title)}
-            onClick={() => state.reveal(note.id)}
+            onClick={() => withTransition(() => state.reveal(note.id))}
             onContextMenu={(e) => {
               e.preventDefault();
               menu.openAtPoint(e.clientX, e.clientY, noteMenu(note));
@@ -109,7 +110,7 @@ export function NotesNav() {
               setOver(null);
             }}
           >
-            <span className="note-ico">{note.icon || '📄'}</span>
+            <span className="note-ico">{note.icon || DOC_ICON}</span>
             <span className={note.title ? '' : 'muted'}>{title}</span>
             {scope === 'all' && !depth && (
               <span
@@ -126,7 +127,7 @@ export function NotesNav() {
               aria-label={open ? tx('notes.collapse') : tx('notes.expand')}
               onClick={() => setCollapsed(note.id, open)}
             >
-              {open ? CHEVRON_DOWN : CHEVRON_RIGHT}
+              {CHEVRON_RIGHT}
             </button>
           )}
           <button
@@ -147,7 +148,11 @@ export function NotesNav() {
             +
           </button>
         </div>
-        {open && kids.map((k) => row(k, depth + 1))}
+        {kids.length > 0 && (
+          <div className="fold note-kids" inert={!open} style={{ '--d': depth } as React.CSSProperties}>
+            <div>{kids.map((k) => row(k, depth + 1))}</div>
+          </div>
+        )}
       </div>
     );
   };
@@ -161,14 +166,16 @@ export function NotesNav() {
           aria-label={folded ? tx('notes.expand') : tx('notes.collapse')}
           onClick={() => setCollapsed(SECTION, !folded)}
         >
-          {folded ? CHEVRON_RIGHT : CHEVRON_DOWN}
+          {CHEVRON_RIGHT}
         </button>
         <button
           className={`notes-home ${view === 'notes' && !selected ? 'on' : ''}`}
-          onClick={() => {
-            state.select(null);
-            setView('notes');
-          }}
+          onClick={() =>
+            withTransition(() => {
+              state.select(null);
+              setView('notes');
+            })
+          }
         >
           {tx('notes.title')}
         </button>
@@ -176,8 +183,12 @@ export function NotesNav() {
           + {tx('notes.newPage')}
         </button>
       </div>
-      {!folded && tree.map((n) => row(n, 0))}
-      {!folded && !tree.length && <p className="side-hint">{tx('notes.empty')}</p>}
+      <div className="fold" inert={folded}>
+        <div>
+          {tree.map((n) => row(n, 0))}
+          {!tree.length && <p className="side-hint">{tx('notes.empty')}</p>}
+        </div>
+      </div>
       {menu.node}
     </div>
   );
