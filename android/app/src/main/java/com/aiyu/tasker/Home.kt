@@ -169,12 +169,10 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
                     title = {
                         Row(Modifier.clip(MaterialTheme.shapes.medium).clickable(menu, onClick = openDrawer), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                             if (project != null) Dot(hexColor(project.color), size = 14.dp)
-                            Column {
-                                Text(project?.name ?: stringResource(R.string.all_projects), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Small(stringResource(view.label))
-                            }
+                            Text(project?.name ?: stringResource(R.string.all_projects), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
+                    subtitle = { Text(stringResource(view.label)) },
                     navigationIcon = { if (menu) IconButton(openDrawer) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) } },
                     actions = {
                         Offline(state)

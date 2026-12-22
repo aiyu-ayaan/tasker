@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,7 +38,10 @@ class MainActivity : ComponentActivity() {
             TaskerTheme(state.settings.theme, state.settings.font) {
                 CompositionLocalProvider(LocalShell provides shell) {
                     WithClickHaptics {
-                        val phase = state.phase
+                        // While connecting, what was there stays: the request runs in the page that started it.
+                        var shown by remember { mutableStateOf(state.phase) }
+                        if (state.phase !is Phase.Starting) shown = state.phase
+                        val phase = shown
                         if (phase is Phase.Open) Home(state) else if (phase !is Phase.Starting) Onboarding(tasker, phase, resetToken) { resetToken = null }
                     }
                 }
