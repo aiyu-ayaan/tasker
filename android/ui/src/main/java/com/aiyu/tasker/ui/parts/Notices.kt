@@ -13,7 +13,7 @@ fun Resources.notice(n: Notice): String {
         if (plural) {
             val count = n.args.firstNotNullOfOrNull { it as? Int } ?: 1
             getQuantityString(id, count, count)
-        } else getString(id, *n.args.toTypedArray())
+        } else getString(id, *n.args.map { if (it == "") getString(R.string.untitled) else it }.toTypedArray())
     } catch (_: IllegalFormatException) {
         if (plural) getQuantityText(id, 1).toString() else getString(id)
     }

@@ -12,9 +12,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import com.aiyu.tasker.engine.net.ApiException
 import com.aiyu.tasker.engine.store.Tasker
 import com.aiyu.tasker.ui.parts.MenuItem
 import com.aiyu.tasker.ui.parts.MenuSpec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** What lies above the current view. The engine knows the view, the open page and the selected task; these it does not. */
 sealed interface Layer {
@@ -44,6 +48,13 @@ data class Confirm(val title: String, val text: String, val action: String, val 
 /** The surface around the engine: actions for the screens, and what they put on top of each other. */
 @Stable
 class Shell(val tasker: Tasker) {
+    /** For what a menu starts: it goes on when the menu is closed. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** What went wrong while something new was made; shown like a notice of the engine. */
+    var failure by mutableStateOf<ApiException?>(null)
+        private set
+    fun failed(e: ApiException?) { failure = e }
+
     val layers = mutableStateListOf<Layer>()
     var menu by mutableStateOf<MenuSpec?>(null)
     var prompt by mutableStateOf<Prompt?>(null)
