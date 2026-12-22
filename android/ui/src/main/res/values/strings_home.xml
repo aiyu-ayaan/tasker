@@ -1,4 +1,5 @@
 <resources>
+    <string name="nav_more">More</string>
     <string name="new_page_in">New page in %1$s</string>
     <string name="quick_hint">Title. Further lines become the description.</string>
     <string name="create_open">Create and open</string>
