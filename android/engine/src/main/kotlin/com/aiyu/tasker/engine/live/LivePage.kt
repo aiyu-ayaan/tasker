@@ -28,8 +28,11 @@ data class LivePageState(
 interface LivePage {
     val id: String
     val state: StateFlow<LivePageState>
-    /** The whole page after a change; only the difference is sent. */
-    fun edit(doc: DocNode)
+    /**
+     * The whole page after a change; only the difference is sent. `base` is the [LivePageState.remote] that `doc` was
+     * built on. False, and nothing changed, if others wrote in between: it would undo what they did.
+     */
+    fun edit(doc: DocNode, base: Int): Boolean
     fun setCaret(caret: Caret?)
     fun undo()
     fun redo()
