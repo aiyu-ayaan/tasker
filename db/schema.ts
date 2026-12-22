@@ -61,6 +61,8 @@ export const projects = sqliteTable('project', {
   labelCovers: text('label_covers').notNull().default('{}'),
   /** What the project is for: tasks, notes or both. Decides which tabs it shows. */
   mode: text('mode', { enum: ['both', 'tasks', 'notes'] }).notNull().default('both'),
+  /** The project it sits under; sub-projects of a deleted one move to the top. */
+  parentId: text('parent_id').references((): AnySQLiteColumn => projects.id, { onDelete: 'set null' }),
   ...tracked,
 });
 

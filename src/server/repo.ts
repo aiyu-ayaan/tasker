@@ -36,7 +36,7 @@ import { parentStatusAfter } from '../shared/parentStatus.js';
 import { refsIn, type RefStub } from '../shared/refs.js';
 import { effectiveReleases } from '../shared/releaseOf.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { inScope, scopeParams, TRASH_PROJECT, type Scope } from './access.js';
+import { inScope, projectPath, scopeParams, TRASH_PROJECT, type Scope } from './access.js';
 import type { DbCtx } from './db.js';
 import { getSetting, setSetting } from './settings.js';
 import { dropPreviews, loadDrawingMeta, type DrawingMeta } from './drawings.js';
@@ -739,6 +739,12 @@ function checkNoteParent(ctx: DbCtx, id: string | null, projectId: string, paren
   }
 }
 
+/** A project may not sit under itself or its own sub-projects. */
+function checkProjectParent(ctx: DbCtx, id: string | null, parentId: string): void {
+  const path = projectPath(ctx, parentId);
+  if (!path.length || (id && path.includes(id))) throw new Error(tx('repo.projectPlace'));
+}
+
 export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): unknown {
   return ctx.sqlite.transaction(() => {
     const id = newId(PREFIX[kind]);
@@ -753,6 +759,7 @@ export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): 
       values['rows'] = JSON.stringify(values['rows'] ?? []);
     }
     if (kind === 'note' && values['parentId']) checkNoteParent(ctx, null, String(values['projectId']), String(values['parentId']));
+    if (kind === 'project' && values['parentId']) checkProjectParent(ctx, null, String(values['parentId']));
     // Ein Abschnitt des Designbuchs: unter einem Abschnitt ist alles wieder einer, höchstens drei Ebenen.
     if (kind === 'task' && values['parentId']) {
       let depth = sectionDepth(ctx, values['parentId'] as string);
@@ -864,6 +871,7 @@ export function patch(
     if (kind === 'note' && typeof fields['parentId'] === 'string') {
       checkNoteParent(ctx, id, String(current['project_id']), fields['parentId']);
     }
+    if (kind === 'project' && typeof fields['parentId'] === 'string') checkProjectParent(ctx, id, fields['parentId']);
     if (kind === 'task' && typeof fields['sectionId'] === 'string') {
       if (Number(current['doc'])) throw new Error(tx('repo.aSectionDoesNotImplement'));
       checkSectionLink(ctx, String(current['project_id']), fields['sectionId']);
@@ -1913,7 +1921,9 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
           ? detachRoots(ctx, 'group_id', id)
           : kind === 'release'
             ? detachMilestones(ctx, id)
-            : [];
+            : kind === 'project'
+              ? (ctx.sqlite.prepare('SELECT id FROM project WHERE parent_id = ?').pluck().all(id) as string[])
+              : [];
 
     const taskIds =
       kind === 'task'
@@ -2165,6 +2175,7 @@ export function restoreTrash(
       }
     }
     if (p.kind === 'note' && !exists('note', p.row['parent_id'])) p.row['parent_id'] = null;
+    if (p.kind === 'project' && !exists('project', p.row['parent_id'])) p.row['parent_id'] = null;
     // Dasselbe für das Release eines Milestones – der Milestone kommt dann ohne zurück.
     if (p.kind === 'milestone' && !exists('"release"', p.row['release_id'])) p.row['release_id'] = null;
     if ((p.kind === 'stage' || p.kind === 'heading') && !exists('"release"', p.row['release_id'])) {
@@ -2232,6 +2243,17 @@ export function restoreTrash(
       ...(p.notes ?? []).map((x) => ({ kind: 'note' as const, id: x['id'] as string })),
       ...holder(p.kind, p.row['id'] as string),
     ]);
+
+    // Its sub-projects come back under it, unless they were put elsewhere in the meantime.
+    if (p.kind === 'project') {
+      const id = String(p.row['id']);
+      for (const sub of p.moved ?? []) {
+        if (projectPath(ctx, id).includes(sub)) continue;
+        ctx.sqlite
+          .prepare('UPDATE project SET parent_id = ?, updated_at = ?, version = version + 1 WHERE id = ? AND parent_id IS NULL')
+          .run(id, nowIso(), sub);
+      }
+    }
 
     // Was der Milestone oder die Gruppe losgelassen hat, kehrt zurück – sofern es noch lose liegt.
     const column = p.kind === 'milestone' ? 'milestone_id' : p.kind === 'group' ? 'group_id' : null;
@@ -2768,6 +2790,7 @@ function groupValues<R, V>(
 type ProjectRow = {
   id: string; version: number; name: string; color: string; sort_order: number; cover_image_id: string | null;
   label_covers: string | null; mode: Project['mode'] | undefined;
+  parent_id: string | null;
 };
 type MarkRow = {
   id: string; version: number; project_id: string; emoji: string; name: string; sort_order: number;
@@ -2839,6 +2862,7 @@ const toProject = (r: ProjectRow): Project => ({
   coverImageId: r.cover_image_id ?? null,
   labelCovers: parseJson(r.label_covers ?? '{}', {}),
   mode: r.mode ?? 'both',
+  parentId: r.parent_id ?? null,
 });
 
 const toMark = (r: MarkRow): Mark => ({

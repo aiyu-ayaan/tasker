@@ -310,3 +310,61 @@ describe('guests over HTTP', () => {
     assert.equal(last, 429);
   });
 });
+
+describe('sub-projects', () => {
+  const role = async (who: Who, id: string): Promise<number> => status(who, 'GET', `/design/stand/${id}`);
+  const row = (id: string) => ctx.sqlite.prepare('SELECT version, parent_id AS parentId FROM project WHERE id = ?').get(id) as Any;
+  const put = (who: Who, id: string, parentId: string | null) =>
+    status(who, 'PATCH', `/kind/project/${id}`, { version: row(id)['version'], changes: { parentId } });
+
+  it('follow the access of the projects above them, and are listed', async () => {
+    const child = await mk('project', { name: 'Child', parentId: project['id'] });
+    const grandchild = await mk('project', { name: 'Grandchild', parentId: child['id'] });
+    const inside = await mk('note', { projectId: grandchild['id'], title: 'Deep page' });
+    assert.equal(await role('bob', grandchild['id']), 404);
+    await invite(project, 'bob', 'view');
+    assert.equal(await role('bob', grandchild['id']), 200);
+    assert.equal(await rename('bob', inside), 403);
+    const boot = (await send('bob', 'GET', '/bootstrap')).body;
+    assert.deepEqual(new Set(boot['projects'].map((p: Any) => p['name'])).has('Grandchild'), true);
+    assert.deepEqual((await send('anna', 'GET', `/share/${grandchild['id']}`)).body['inherited'].map((x: Any) => x['id']), [project['id']]);
+    // Sharing the lower one says nothing about the upper one.
+    await invite(child, 'carl', 'edit');
+    assert.equal(await role('carl', grandchild['id']), 200);
+    assert.equal(await role('carl', project['id']), 404);
+  });
+
+  it('are placed by the owner only, and never under themselves', async () => {
+    const child = await mk('project', { name: 'Child', parentId: project['id'] });
+    await invite(project, 'bob', 'edit');
+    assert.equal(await put('bob', child['id'], null), 403);
+    assert.equal(await status('bob', 'POST', '/kind/project', { name: 'Mine', parentId: project['id'] }), 403);
+    assert.equal(await status('carl', 'POST', '/kind/project', { name: 'Mine', parentId: project['id'] }), 404);
+    const steps = [{ op: 'patch', kind: 'project', id: child['id'], version: row(child['id'])['version'], changes: { parentId: null } }];
+    assert.equal(await status('bob', 'POST', '/steps', { steps }), 403);
+    assert.equal(await put('anna', project['id'], project['id']), 400);
+    assert.equal(await put('anna', project['id'], child['id']), 400);
+    assert.equal(row(project['id'])['parentId'], null);
+  });
+
+  it('lose the access they had from above when moved out, and people hear of it', async () => {
+    const child = await mk('project', { name: 'Child', parentId: project['id'] });
+    await invite(project, 'bob', 'view');
+    heardEvents.length = 0;
+    assert.equal(await put('anna', child['id'], null), 200);
+    assert.equal(await role('bob', child['id']), 404);
+    const told = heardEvents.filter(([e]) => e.type === 'access');
+    assert.ok(told.some(([e, to]) => heard(ctx, users.bob, null, e, to)));
+    assert.ok(told.some(([e, to]) => heard(ctx, users.bob, child['id'], e, to)));
+  });
+
+  it('move to the top when the project above is trashed, and come back with it', async () => {
+    const child = await mk('project', { name: 'Child', parentId: project['id'] });
+    await invite(project, 'bob', 'view');
+    const { trashId } = (await send('anna', 'DELETE', `/kind/project/${project['id']}`)).body;
+    assert.equal(row(child['id'])['parentId'], null);
+    assert.equal(await role('bob', child['id']), 404);
+    assert.equal(await status('anna', 'POST', `/trash/${trashId}/restore`), 200);
+    assert.equal(row(child['id'])['parentId'], project['id']);
+  });
+});

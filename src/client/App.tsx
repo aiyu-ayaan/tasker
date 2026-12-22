@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 're
 import { api, type Account } from './api.js';
 import { connectEvents } from './events.js';
 import { DETACHED } from './detached.js';
+import { notePath } from '@shared/notes.js';
 import { FILE } from './file.js';
 import { Login, resetToken } from './Login.js';
 import { ShareDialog } from './ui/Share.js';
@@ -313,7 +314,7 @@ function Shell({
     );
   }
 
-  const title = scope === 'all' ? tx('app.allProjects') : (ws.project(scope)?.name ?? tx('app.project2'));
+  const title = scope === 'all' ? tx('app.allProjects') : (notePath(ws.projects, scope).map((p) => p.name).join(' / ') || tx('app.project2'));
 
   const toastBox = toast && (
     <div className="toast" role="status">
@@ -512,7 +513,7 @@ function FirstProject() {
         label={tx('app.project')}
         placeholder={tx('app.projectName')}
         startOpen
-        onCreate={(name) => useStore.getState().addProject(name, mode)}
+        onCreate={async (name) => void (await useStore.getState().addProject(name, mode))}
       />
     </>
   );

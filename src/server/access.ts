@@ -94,10 +94,22 @@ function granted(ctx: DbCtx, who: Viewer, ids: string[]): ShareRole | null {
   return row?.role ?? null;
 }
 
-/** On a project, or on a gallery folder without one. What is in the trash is the owner's alone. */
+/** The project itself and those it sits under, innermost first. */
+export const projectPath = (ctx: DbCtx, id: string): string[] =>
+  ctx.sqlite
+    .prepare(
+      `WITH RECURSIVE up(id, parent_id, depth) AS (
+         SELECT id, parent_id, 0 FROM project WHERE id = ?
+         UNION ALL SELECT p.id, p.parent_id, up.depth + 1 FROM project p JOIN up ON p.id = up.parent_id WHERE up.depth < 200
+       ) SELECT id FROM up ORDER BY depth`,
+    )
+    .pluck()
+    .all(id) as string[];
+
+/** On a project, or on a gallery folder without one. A sub-project follows the projects above it. What is in the trash is the owner's alone. */
 export function projectRole(ctx: DbCtx, who: Viewer, id: string): Role | null {
   if (who && isOwner(ctx, who.id, id)) return 'owner';
-  return ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?').get(id) ? granted(ctx, who, [id]) : null;
+  return granted(ctx, who, projectPath(ctx, id));
 }
 
 /** The page itself and those above it, innermost first. */
@@ -129,14 +141,28 @@ function imageRole(ctx: DbCtx, who: Viewer, imageId: string, projectId: string):
   return notes.some((n) => noteRole(ctx, who, n.id)) ? 'view' : null;
 }
 
-/** Projects the person owns or is listed on. One opened by its link is not in the lists. */
+/** Everybody listed on these projects and pages or on what is above them. */
+export const peopleOn = (ctx: DbCtx, ids: string[]): string[] => {
+  const all = ids.flatMap((id) => {
+    const pages = pathOf(ctx, id);
+    return [...pages.map((n) => n.id), ...projectPath(ctx, pages[0]?.projectId ?? id)];
+  });
+  return ctx.sqlite
+    .prepare('SELECT DISTINCT user_id FROM share_member WHERE id IN (SELECT value FROM json_each(?))')
+    .pluck()
+    .all(JSON.stringify(all)) as string[];
+};
+
+/** Projects the person owns or is listed on, with their sub-projects. One opened by its link is not in the lists. */
 export const readable = (ctx: DbCtx, userId: string): string[] => [
   ...ownedBy(ctx, userId),
   ...(
     ctx.sqlite
       .prepare(
-        `SELECT p.id FROM share_member s JOIN project p ON p.id = s.id
-          WHERE s.user_id = :user AND NOT EXISTS (SELECT 1 FROM resource_owner o WHERE o.id = s.id AND o.user_id = :user)`,
+        `WITH RECURSIVE mine(id) AS (
+           SELECT p.id FROM share_member s JOIN project p ON p.id = s.id WHERE s.user_id = :user
+           UNION SELECT p.id FROM project p JOIN mine ON p.parent_id = mine.id
+         ) SELECT id FROM mine WHERE NOT EXISTS (SELECT 1 FROM resource_owner o WHERE o.id = mine.id AND o.user_id = :user)`,
       )
       .all({ user: userId }) as { id: string }[]
   ).map((r) => r.id),
@@ -157,8 +183,11 @@ export function heard(ctx: DbCtx, who: Viewer, file: string | null, event: Chang
   if (who && to.people?.includes(who.id)) return event;
   const page = file ? pathOf(ctx, file)[0] : undefined;
   const home = file ? (page?.projectId ?? file) : null;
+  // What was open is gone: the reader has to find out.
+  if (file && !page && !projectPath(ctx, file).length) return { type: 'access' };
   if (event.type === 'access') {
-    return home ? (to.projects.includes(home) ? event : null) : to.projects.some((id) => who && projectRole(ctx, who, id)) ? event : null;
+    // Access can come from a project above that is not above it any more; so ask by owner.
+    return home ? (to.projects.some((id) => ownerOf(ctx, id) === ownerOf(ctx, home)) ? event : null) : to.projects.some((id) => who && projectRole(ctx, who, id)) ? event : null;
   }
   // The object of a change can lie in one project and mention another.
   const object = event.type === 'upsert' ? (event.object as { id: string; projectId?: string }) : null;
@@ -322,8 +351,10 @@ const TEXT_FIELDS = new Set(['title', 'desc', 'icon']);
 const isText = (kind: unknown, changes: unknown): boolean =>
   kind === 'note' && !!changes && typeof changes === 'object' && Object.keys(changes).every((k) => TEXT_FIELDS.has(k));
 
+const places = (changes: unknown): boolean => !!changes && typeof changes === 'object' && 'parentId' in changes;
+
 /** What a request does, as far as it matters for access. */
-function intent(route: string, c: Context, body: unknown): { text: boolean; subpage: string | null; removesProject: boolean } {
+function intent(route: string, c: Context, body: unknown): { text: boolean; subpage: string | null; ownersOnly: boolean } {
   const b = (body ?? {}) as { changes?: unknown; steps?: unknown; parentId?: unknown };
   const steps = (Array.isArray(b.steps) ? b.steps : []) as Step[];
   const [, kind] = c.req.path.replace(/^\/api(?=\/)/, '').split('/').filter(Boolean).map(part);
@@ -332,9 +363,13 @@ function intent(route: string, c: Context, body: unknown): { text: boolean; subp
       (route === 'PATCH /kind/:kind/:id' && isText(kind, b.changes)) ||
       (route === 'POST /steps' && steps.length > 0 && steps.every((s) => s?.op === 'patch' && isText(s.kind, s.changes))),
     subpage: route === 'POST /kind/:kind' && kind === 'note' && typeof b.parentId === 'string' ? b.parentId : null,
-    removesProject:
-      (route === 'DELETE /kind/:kind/:id' && kind === 'project') ||
-      steps.some((s) => (s?.op === 'trash' || s?.op === 'purge') && s.kind === 'project'),
+    // Where a project sits decides who may open it, so that is as much the owner's as removing it.
+    ownersOnly:
+      kind === 'project'
+        ? route === 'DELETE /kind/:kind/:id' ||
+          (route === 'PATCH /kind/:kind/:id' && places(b.changes)) ||
+          (route === 'POST /kind/:kind' && !!b.parentId)
+        : steps.some((s) => s?.kind === 'project' && (s.op === 'trash' || s.op === 'purge' || (s.op === 'patch' && places(s.changes)))),
   };
 }
 
@@ -365,7 +400,7 @@ export const guard = (ctx: DbCtx): MiddlewareHandler<{ Variables: AccessVars }> 
   const refs = refsOf(ctx, ids);
   const does = intent(route, c, body);
   const rule = ROUTES[route] as Role | 'self';
-  const need: Role = does.removesProject ? 'owner' : rule === 'self' ? (writes ? 'edit' : 'view') : rule;
+  const need: Role = does.ownersOnly ? 'owner' : rule === 'self' ? (writes ? 'edit' : 'view') : rule;
 
   // A page shared alone gives rights on its text and on new pages below it, nothing else.
   const alone = !writes || does.text || !!does.subpage || route === 'DELETE /share/:id/people/:userId';

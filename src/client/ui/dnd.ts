@@ -19,7 +19,8 @@ import { releaseLabel } from '@shared/release.js';
 import type { Mark, Milestone, Project, Release, Task } from '@shared/model.js';
 import type { Workspace } from '@shared/workspace.js';
 import { folderPath, useStore, whereLabel, type View } from '../store.js';
-import { placeSteps, toBacklog } from './actions.js';
+import { placeSteps, toBacklog, ownProjects, placeProject } from './actions.js';
+import { notePath } from '@shared/notes.js';
 import { appendImages } from './imageDrop.js';
 import { snapshotDrop } from './dropFlip.js';
 import { setCover, type CoverOwner } from './Cards.js';
@@ -428,7 +429,10 @@ function zoneFor(drag: Drag, target: Target, e: React.DragEvent): Zone | null {
       return target.type === 'tab' && target.view === 'archive' ? 'into' : null;
     }
     case 'project':
-      return target.type === 'project' && target.project.id !== drag.id ? half : null;
+      if (target.type !== 'project') return null;
+      // Never under itself or its own sub-projects.
+      if (notePath(useStore.getState().ws?.projects ?? [], target.project.id).some((p) => p.id === drag.id)) return null;
+      return y < 0.25 ? 'before' : y > 0.75 ? 'after' : 'into';
     case 'release': {
       if (target.type !== 'release' || target.release.id === drag.id) return null;
       const r = useStore.getState().ws?.release(drag.id);
@@ -780,9 +784,13 @@ async function dropMilestone(ws: Workspace, id: string, target: Target, zone: Zo
 async function dropProject(ws: Workspace, id: string, target: Target, zone: Zone): Promise<void> {
   const p = ws.project(id);
   if (!p || target.type !== 'project') return;
-  const list = ws.projects.filter((x) => x.id !== id);
-  const at = list.indexOf(target.project) + (zone === 'after' ? 1 : 0);
-  await useStore.getState().runSteps(placeSteps('project', 'order', ws.projects, p, at), null);
+  const store = useStore.getState();
+  if (zone === 'into') return placeProject(p, target.project.id);
+  const own = ownProjects(store);
+  const list = own.filter((x) => x.id !== id);
+  const at = list.findIndex((x) => x.id === target.project.id) + (zone === 'after' ? 1 : 0);
+  const { parentId } = target.project;
+  await store.runSteps(placeSteps('project', 'order', own, p, at, parentId === p.parentId ? {} : { parentId }), null);
 }
 
 /**

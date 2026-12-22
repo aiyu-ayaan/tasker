@@ -10,7 +10,7 @@ import {
   type Placement,
 } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
-import { useStore } from '../store.js';
+import { roleIn, useStore } from '../store.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /**
@@ -134,17 +134,30 @@ export async function moveRowBy(
   );
 }
 
+/** Only these can be sorted: the order of somebody else's projects is theirs. */
+export const ownProjects = (s: ReturnType<typeof useStore.getState>): Project[] => s.ws?.projects.filter((p) => roleIn(s, p.id) === 'owner') ?? [];
+
+/** The own projects next to this one, under the same project. */
+export function besideProject(p: Project): Project[] {
+  const own = ownProjects(useStore.getState());
+  const above = (x: Project): string | null => (own.some((y) => y.id === x.parentId) ? x.parentId : null);
+  return own.filter((x) => above(x) === above(p));
+}
+
 /** Projekt in der Seitenleiste eine Stelle nach oben oder unten – ein Schritt-Paar. */
-export async function moveProjectBy(ws: Workspace, p: Project, delta: 1 | -1): Promise<void> {
-  const other = ws.projects[ws.projects.indexOf(p) + delta];
-  if (!other) return;
-  await useStore.getState().runSteps(
-    [
-      { op: 'patch', kind: 'project', id: p.id, version: p.version, changes: { order: other.order } },
-      { op: 'patch', kind: 'project', id: other.id, version: other.version, changes: { order: p.order } },
-    ],
-    () => tx('actions.moved'),
-  );
+export async function moveProjectBy(p: Project, delta: 1 | -1): Promise<void> {
+  const beside = besideProject(p);
+  const at = beside.findIndex((x) => x.id === p.id) + delta;
+  if (!beside[at]) return;
+  await useStore.getState().runSteps(placeSteps('project', 'order', beside, p, at), () => tx('actions.moved'));
+}
+
+/** Puts a project under another one, or at the top with `null`, behind what is already there. */
+export async function placeProject(p: Project, parentId: string | null): Promise<void> {
+  const store = useStore.getState();
+  if (parentId) store.setCollapsed(parentId, false);
+  const order = Math.max(-1, ...ownProjects(store).map((x) => x.order)) + 1;
+  await store.runSteps([{ op: 'patch', kind: 'project', id: p.id, version: p.version, changes: { parentId, order } }], () => tx('actions.moved'));
 }
 
 /**

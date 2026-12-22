@@ -10,7 +10,9 @@ Docker self-hosting and a desktop client.
 
 ## Features
 
-- **Projects, milestones and tasks**, nested as deep as you like, with status, priority, labels and marks.
+- **Projects** with sub-projects under them. Each has its own tasks and notes; whoever may open a project may open
+  its sub-projects.
+- **Milestones and tasks**, nested as deep as you like, with status, priority, labels and marks.
 - **Views:** plan (releases and milestones), skill tree and timeline with forecast.
 - **Design book:** a structured document next to the tasks, with pillars, glossary, open questions,
   decisions and catalogs. Export as PDF or Markdown.

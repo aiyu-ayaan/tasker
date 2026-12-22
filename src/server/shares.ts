@@ -1,4 +1,4 @@
-import { allows, noteRole, ownerOf, pathOf, projectRole, readable, asRoot, type Viewer } from './access.js';
+import { allows, noteRole, ownerOf, pathOf, projectPath, projectRole, readable, asRoot, type Viewer } from './access.js';
 import { userById } from './auth.js';
 import type { DbCtx } from './db.js';
 import { loadBootstrap, type Bootstrap } from './repo.js';
@@ -26,9 +26,8 @@ export function fileOf(ctx: DbCtx, id: string): { kind: 'project' | 'note'; proj
 
 export function shareInfo(ctx: DbCtx, id: string): ShareInfo {
   const above = pathOf(ctx, id);
-  const project = above[0]
-    ? (ctx.sqlite.prepare('SELECT id, name AS title FROM project WHERE id = ?').get(above[0].projectId) as { id: string; title: string })
-    : null;
+  const projects = above[0] ? projectPath(ctx, above[0].projectId) : projectPath(ctx, id).slice(1);
+  const name = ctx.sqlite.prepare('SELECT name FROM project WHERE id = ?').pluck();
   return {
     ...linkOf(ctx, id),
     people: ctx.sqlite
@@ -39,7 +38,7 @@ export function shareInfo(ctx: DbCtx, id: string): ShareInfo {
       .all(id) as SharePerson[],
     inherited: [
       ...above.slice(1).map((n) => ({ id: n.id, title: n.title, kind: 'note' as const })),
-      ...(project ? [{ ...project, kind: 'project' as const }] : []),
+      ...projects.map((p) => ({ id: p, title: name.get(p) as string, kind: 'project' as const })),
     ].filter((x) => isShared(ctx, x.id)),
   };
 }
@@ -125,7 +124,7 @@ export function openFile(ctx: DbCtx, who: Viewer, id: string): (Bootstrap & Acce
   if (!file || !role || !allows(role, 'view')) return null;
   const boot = loadBootstrap(ctx, [file.projectId]);
   const info = { access: { [file.projectId]: accessTo(ctx, who, file.projectId, role) }, sharedNotes: [], shared: [] };
-  if (file.kind === 'project') return { ...boot, ...info };
+  if (file.kind === 'project') return { ...boot, projects: boot.projects.map((p) => ({ ...p, parentId: null })), ...info };
 
   const below = new Set([id]);
   for (let size = 0; size !== below.size; ) {
@@ -135,7 +134,7 @@ export function openFile(ctx: DbCtx, who: Viewer, id: string): (Bootstrap & Acce
   const empty = Object.fromEntries(Object.entries(boot).map(([k, v]) => [k, Array.isArray(v) ? [] : {}])) as unknown as Bootstrap;
   return {
     ...empty,
-    projects: boot.projects.map((p) => ({ ...p, name: '', coverImageId: null, labelCovers: {}, mode: 'notes' as const })),
+    projects: boot.projects.map((p) => ({ ...p, name: '', coverImageId: null, labelCovers: {}, parentId: null, mode: 'notes' as const })),
     notes: boot.notes.filter((n) => below.has(n.id)).map((n) => asRoot(n, id)),
     ...info,
   };
