@@ -14,6 +14,7 @@ export class Builder {
     pillars: [],
     terms: [],
     catalogs: [],
+    notes: [],
     tasks: [],
   };
   private n = 0;
@@ -21,7 +22,7 @@ export class Builder {
 
   project(id: string, name = id): this {
     this.data.projects.push({ id,
-      version: 1, name, color: '#2A6B5A', order: this.data.projects.length, coverImageId: null, labelCovers: {} });
+      version: 1, name, color: '#2A6B5A', order: this.data.projects.length, coverImageId: null, labelCovers: {}, mode: 'both' });
     return this;
   }
 
@@ -135,6 +136,7 @@ export const projectOf = (p: Partial<Project>): Project => ({
   order: 0,
   coverImageId: null,
   labelCovers: {},
+  mode: 'both',
   ...p,
 });
 

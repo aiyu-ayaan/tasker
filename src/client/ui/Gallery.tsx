@@ -605,7 +605,7 @@ function Usage({ entry, onGo }: { entry: ImageEntry; onGo: (use: ImageUse) => vo
         </button>
       ))}
       {/* Archiviertes und Gelöschtes ist nicht anspringbar – es steht nicht in der Liste. */}
-      {!!u?.archived.length && <span className="gal-tag">{count(u.archived.length, 'archiviert', 'archiviert')}</span>}
+      {!!u?.archived.length && <span className="gal-tag">{count(u.archived.length, tx('gallery.archived'), tx('gallery.archived'))}</span>}
       {!!u?.trashed.length && <span className="gal-tag">{count(u.trashed.length, tx('gallery.inTrash2'), tx('gallery.inTrash2'))}</span>}
     </span>
   );

@@ -232,6 +232,20 @@
       "when": 1797866471772,
       "tag": "0032_blockiert_als_block",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797938545645,
+      "tag": "0033_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1797938944116,
+      "tag": "0034_project_mode",
+      "breakpoints": true
     }
   ]
 }

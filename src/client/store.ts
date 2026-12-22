@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import type { BulkAction, Kind, Step } from '@shared/api.js';
 import { dayKey } from '@shared/burnup.js';
 import type { AddonPresence, ChangeEvent, RefineState } from '@shared/events.js';
-import { isArchived, type Milestone, type Task } from '@shared/model.js';
+import { isArchived, type Milestone, type Note, type ProjectMode, type Task } from '@shared/model.js';
+import { notePath } from '@shared/notes.js';
+import { shownParts } from '@shared/projectMode.js';
 import {
   container,
   doneCandidates,
@@ -35,6 +37,7 @@ export const VIEWS = [
   'plan',
   'design',
   'timeline',
+  'notes',
   'bilder',
   'archive',
   'trash',
@@ -58,6 +61,7 @@ export const VIEW_LABEL: Record<View, string> = {
   plan: tx('store.plan'),
   design: tx('store.design'),
   timeline: tx('store.timeline'),
+  notes: tx('store.notes'),
   bilder: tx('store.images'),
   archive: tx('store.archive'),
   trash: tx('store.trash'),
@@ -71,7 +75,7 @@ export const VIEW_LABEL: Record<View, string> = {
  * Releases, Plan und Backlog sind seit dem 20.12.2026 ein Reiter, der Plan; das Designbuch
  * („Design“, früher „Doku“) steht hinter dem Zeitplan (Wunsch des Nutzers).
  */
-export const TABS: View[] = ['skilltree', 'plan', 'timeline', 'design', 'bilder', 'archive'];
+export const TABS: View[] = ['skilltree', 'plan', 'timeline', 'design', 'notes', 'bilder', 'archive'];
 
 export type Dialog = 'none' | 'marks' | 'profile' | 'help' | 'search' | 'quick';
 
@@ -268,10 +272,13 @@ type State = {
   deleteFolder: (id: string, withContents?: boolean) => Promise<void>;
   sortIntoFolder: (ids: string[], folderId: string | null) => Promise<void>;
 
-  patch: (kind: Kind, id: string, changes: Record<string, unknown>) => Promise<void>;
+  /** `false` if the server did not take it (conflict or error). */
+  patch: (kind: Kind, id: string, changes: Record<string, unknown>) => Promise<boolean>;
+  /** Creates a note page and opens it. Without a project it goes to the current one. */
+  addNote: (input?: { projectId?: string; parentId?: string | null }) => Promise<void>;
   /** Legt eine Aufgabe an und gibt ihre ID zurück – für „danach gleich umbenennen“. */
   addTask: (input: Record<string, unknown>) => Promise<string | null>;
-  addProject: (name: string) => Promise<void>;
+  addProject: (name: string, mode?: ProjectMode) => Promise<void>;
   /** Projekt, dessen Name gerade in der Seitenleiste bearbeitet wird. */
   editProject: string | null;
   setEditProject: (id: string | null) => void;
@@ -449,7 +456,13 @@ export const useStore = create<State>((set, get) => ({
       const ws = new Workspace(boot);
       // Was inzwischen weg ist – archiviert, gelöscht, woanders hin – fällt aus der Auswahl.
       const multi = new Set([...get().multi].filter((id) => ws.task(id)));
-      set({ boot, ws, settings, scope, lastProject, loading: false, multi, addons: boot.addons ?? [] });
+      // The open note can also go with its parent page or on another device.
+      const isSelected = (n: Note): boolean => n.id === get().selected;
+      const noteGone = !!get().boot?.notes.some(isSelected) && !boot.notes.some(isSelected);
+      set({
+        boot, ws, settings, scope, lastProject, loading: false, multi, addons: boot.addons ?? [],
+        ...(noteGone ? { selected: null } : {}),
+      });
       /**
        * Archiv und Papierkorb ziehen mit: offen neu geholt, sonst verworfen und
        * beim nächsten Öffnen geladen. So zeigt keine Ansicht einen alten Stand.
@@ -513,7 +526,15 @@ export const useStore = create<State>((set, get) => ({
 
   // Die Auswahl bleibt beim Reiterwechsel stehen (Wunsch des Nutzers): so kann
   // man Tasks aus einer anderen Ansicht auf die Abhängigkeiten im Inspektor ziehen.
-  setView: (view) => set({ view, editing: null, sideOpen: false, marked: null }),
+  setView: (view) =>
+    set({
+      view,
+      editing: null,
+      sideOpen: false,
+      marked: null,
+      // A note only opens in the notes view, there is no inspector for it.
+      ...(get().boot?.notes.some((n) => n.id === get().selected) ? { selected: null } : {}),
+    }),
 
   setVelocity: async (velocity) => {
     try {
@@ -721,6 +742,16 @@ export const useStore = create<State>((set, get) => ({
   reveal: (id) => {
     const s = get();
     const ws = s.ws;
+    const path = notePath(s.boot?.notes ?? [], id);
+    const note = path.at(-1);
+    if (note) {
+      if (s.scope !== 'all' && s.scope !== note.projectId) get().setScope(note.projectId);
+      const collapsed = { ...s.collapsed };
+      for (const up of path.slice(0, -1)) collapsed[up.id] = false;
+      writeLocal(COLLAPSED_KEY, collapsed);
+      set({ view: 'notes', selected: id, collapsed, multi: new Set(), editing: null, sideOpen: false });
+      return;
+    }
     const m = ws?.milestone(id) ?? null;
     const t = m ? null : (ws?.task(id) ?? null);
     const x = m ?? t;
@@ -851,12 +882,11 @@ export const useStore = create<State>((set, get) => ({
    */
   patch: async (kind, id, changes) => {
     const boot = get().boot;
-    if (!boot) return;
+    if (!boot) return false;
     const current = find(boot, kind, id);
     if (!current) {
       // Nicht im aktiven Bestand: vielleicht im Archiv, das der Inspektor gerade zeigt.
-      await patchArchived(kind, id, changes);
-      return;
+      return patchArchived(kind, id, changes);
     }
 
     // Wer in Arbeit kommt, reiht sich in „Jetzt“ hinten ein – so setzt es gleich auch der Server.
@@ -900,15 +930,30 @@ export const useStore = create<State>((set, get) => ({
           ),
         },
       ]);
+      return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.current) {
         // Woanders geändert: den neuen Stand übernehmen und sagen, was los war.
         set(replace(get().boot ?? boot, kind, e.current as Task | Milestone));
         set({ toast: tx('store.changedElsewhereInTheMeantime3') });
-        return;
+        return false;
       }
       set(replace(get().boot ?? boot, kind, current));
       set({ toast: e instanceof Error ? e.message : tx('store.changeFailed') });
+      return false;
+    }
+  },
+
+  addNote: async (input = {}) => {
+    const projectId = input.projectId ?? projectFor(get(), 'notes');
+    if (!projectId) return;
+    try {
+      const note = await api.create<Note>('note', { projectId, parentId: input.parentId ?? null });
+      const boot = get().boot;
+      if (boot) set(upsert(boot, 'note', note));
+      get().reveal(note.id);
+    } catch (e) {
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
     }
   },
 
@@ -923,12 +968,12 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  addProject: async (name) => {
+  addProject: async (name, mode = 'both') => {
     try {
-      const p = await api.create<{ id: string }>('project', { name });
+      const p = await api.create<{ id: string }>('project', { name, mode });
       await get().load();
       get().setScope(p.id);
-      set({ view: 'plan', toast: tx('store.projectCreated', name) });
+      set({ view: mode === 'notes' ? 'notes' : 'plan', toast: tx('store.projectCreated', name) });
     } catch (e) {
       set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
     }
@@ -1361,7 +1406,7 @@ export const useStore = create<State>((set, get) => ({
         linked(tx('store.projectRestored', title, r.label), tx('store.open'), () => get().setScope(r.id));
       } else {
         const message = tx('store.restored2', title || tx('store.untitled'), r.label).trim();
-        if (r.kind === 'task' || r.kind === 'milestone') linked(message, tx('store.show'), () => get().reveal(r.id));
+        if (r.kind === 'task' || r.kind === 'milestone' || r.kind === 'note') linked(message, tx('store.show'), () => get().reveal(r.id));
         else set({ toast: message, toastUndo: false });
       }
     } catch (e) {
@@ -1806,6 +1851,24 @@ export const ambiguousView = (ws: Workspace, id: string): boolean =>
 export const currentProjectId = (s: State): string | null =>
   s.scope === 'all' ? (s.lastProject ?? s.boot?.projects[0]?.id ?? null) : s.scope;
 
+/** Like `currentProjectId`, but under “All projects” one that is meant for tasks or for notes. */
+export const projectFor = (s: State, part: 'tasks' | 'notes'): string | null => {
+  const current = currentProjectId(s);
+  if (s.scope !== 'all') return current;
+  const fits = (s.boot?.projects ?? []).filter((p) => p.mode === 'both' || p.mode === part);
+  return (fits.find((p) => p.id === current) ?? fits[0])?.id ?? current;
+};
+
+/** Whether the current scope shows the task half and the notes half of the app. */
+export const partsOf = (s: State): { tasks: boolean; notes: boolean } =>
+  s.boot
+    ? shownParts(s.boot, s.boot.projects.filter((p) => s.scope === 'all' || p.id === s.scope))
+    : { tasks: true, notes: true };
+
+/** The half of the app a view belongs to; `null` for images and trash, which serve both. */
+export const partOfView = (v: View): 'tasks' | 'notes' | null =>
+  v === 'notes' ? 'notes' : v === 'bilder' || v === 'trash' ? null : 'tasks';
+
 /** Setzt die Darstellung am Dokument; `system` überlässt sie dem Betriebssystem. */
 export function applyTheme(theme: Settings['theme']): void {
   const root = document.documentElement;
@@ -1836,6 +1899,7 @@ const LIST_KEY = {
   pillar: 'pillars',
   term: 'terms',
   catalog: 'catalogs',
+  note: 'notes',
 } as const satisfies Record<Kind, keyof Bootstrap>;
 
 const listOf = (boot: Bootstrap, kind: Kind): Entity[] => boot[LIST_KEY[kind]];
@@ -1857,8 +1921,8 @@ function replace(boot: Bootstrap, kind: Kind, updated: Entity): { boot: Bootstra
  * Ändern im Archiv – wie im Prototyp bleibt der Inspektor dort bearbeitbar.
  * Geändert wird die geladene Archivseite, mit demselben Vorgriff wie `patch`.
  */
-async function patchArchived(kind: Kind, id: string, changes: Record<string, unknown>): Promise<void> {
-  if (kind !== 'task' && kind !== 'milestone') return;
+async function patchArchived(kind: Kind, id: string, changes: Record<string, unknown>): Promise<boolean> {
+  if (kind !== 'task' && kind !== 'milestone') return false;
   const key = kind === 'task' ? 'tasks' : 'milestones';
   const put = (object: Task | Milestone): void => {
     const page = useStore.getState().archive;
@@ -1873,7 +1937,7 @@ async function patchArchived(kind: Kind, id: string, changes: Record<string, unk
   const current = (useStore.getState().archive?.[key] as (Task | Milestone)[] | undefined)?.find(
     (x) => x.id === id,
   );
-  if (!current) return;
+  if (!current) return false;
 
   put({ ...current, ...changes } as Task | Milestone);
   try {
@@ -1890,6 +1954,7 @@ async function patchArchived(kind: Kind, id: string, changes: Record<string, unk
         ),
       },
     ]);
+    return true;
   } catch (e) {
     put(e instanceof ApiError && e.status === 409 && e.current ? (e.current as Task) : current);
     useStore.setState({
@@ -1901,6 +1966,7 @@ async function patchArchived(kind: Kind, id: string, changes: Record<string, unk
             : tx('store.changeFailed'),
       toastUndo: false,
     });
+    return false;
   }
 }
 

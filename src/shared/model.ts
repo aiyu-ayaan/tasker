@@ -32,6 +32,9 @@ export type Prio = 0 | 1 | 2 | 3;
 export const MATURITY = ['idee', 'entwurf', 'fest', 'verworfen'] as const;
 export type Maturity = (typeof MATURITY)[number];
 
+export const PROJECT_MODES = ['both', 'tasks', 'notes'] as const;
+export type ProjectMode = (typeof PROJECT_MODES)[number];
+
 export type Project = {
   id: string;
   /** Zählt bei jeder Änderung hoch – Grundlage der Konflikterkennung. */
@@ -46,6 +49,8 @@ export type Project = {
    * siehe `effectiveCover`.
    */
   labelCovers: Record<string, string>;
+  /** What the project was created for – see `shownParts`. */
+  mode: ProjectMode;
 };
 
 export type Mark = {
@@ -257,6 +262,19 @@ export type Catalog = {
   view: 'table' | 'cards';
 };
 
+/** A page of notes in Markdown. Pages nest to any depth. */
+export type Note = {
+  id: string;
+  version: number;
+  projectId: string;
+  parentId: string | null;
+  icon: string;
+  title: string;
+  desc: string;
+  order: number;
+  updatedAt: string;
+};
+
 export type Data = {
   projects: Project[];
   marks: Mark[];
@@ -269,6 +287,7 @@ export type Data = {
   pillars: Pillar[];
   terms: Term[];
   catalogs: Catalog[];
+  notes: Note[];
   /**
    * Archivierte Aufgaben, deren Ort noch aktiv ist, samt ihren Unteraufgaben.
    * Sie gehören nicht zu `tasks`: die Arbeitsansichten zeigen sie nicht, nur

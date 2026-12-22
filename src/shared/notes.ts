@@ -1,0 +1,51 @@
+import type { Note } from './model.js';
+
+/** The page tree of the notes – pure logic, shared by sidebar and page view. */
+export type NoteNode = { note: Note; kids: NoteNode[] };
+
+const byOrder = (a: Note, b: Note): number => a.order - b.order || a.id.localeCompare(b.id);
+
+/** Pages whose parent is missing stand at the top, so that none is ever hidden. */
+export function noteTree(notes: Note[]): NoteNode[] {
+  const nodes = new Map(notes.map((note) => [note.id, { note, kids: [] as NoteNode[] }]));
+  const roots: NoteNode[] = [];
+  for (const note of [...notes].sort(byOrder)) {
+    const node = nodes.get(note.id) as NoteNode;
+    (nodes.get(note.parentId ?? '')?.kids ?? roots).push(node);
+  }
+  return roots;
+}
+
+/** From the top page down to this one; empty if it does not exist. */
+export function notePath(notes: Note[], id: string | null): Note[] {
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  const out: Note[] = [];
+  for (let at = byId.get(id ?? ''); at && !out.includes(at); at = byId.get(at.parentId ?? '')) out.unshift(at);
+  return out;
+}
+
+export type NoteDrop = 'before' | 'after' | 'into';
+
+/** Where a page ends up when dropped on another; `null` if it cannot go there. */
+export function placeNote(
+  notes: Note[],
+  id: string,
+  targetId: string,
+  where: NoteDrop,
+): { parentId: string | null; order: number } | null {
+  const target = notes.find((n) => n.id === targetId);
+  const self = notes.find((n) => n.id === id);
+  if (!target || !self || target.projectId !== self.projectId) return null;
+  if (notePath(notes, targetId).some((n) => n.id === id)) return null;
+
+  const parentId = where === 'into' ? target.id : target.parentId;
+  const kids = notes
+    .filter((n) => n.parentId === parentId && n.projectId === self.projectId && n.id !== id)
+    .sort(byOrder);
+  const index = where === 'into' ? kids.length : kids.indexOf(target) + (where === 'after' ? 1 : 0);
+  const before = kids[index - 1]?.order;
+  const after = kids[index]?.order;
+  const order =
+    before === undefined ? (after === undefined ? 0 : after - 1) : after === undefined ? before + 1 : (before + after) / 2;
+  return { parentId, order };
+}

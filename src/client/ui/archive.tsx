@@ -332,9 +332,10 @@ export function TrashView({ ws }: { ws: Workspace }) {
               : e.where;
         const extra = [
           subs
-            ? `${subs} ${e.kind === 'task' ? tx('archive.subtask', subs === 1 ? '' : 'n') : tx('archive.task', subs === 1 ? '' : 's')}`
+            ? `${subs} ${e.kind === 'task' ? tx('archive.subtask', subs === 1 ? '' : 's') : tx('archive.task', subs === 1 ? '' : 's')}`
             : '',
-          e.drawingCount ? tx('archive.drawing', e.drawingCount, e.drawingCount === 1 ? '' : 'en') : '',
+          e.noteCount ? tx('archive.pages', e.noteCount, e.noteCount === 1 ? '' : 's') : '',
+          e.drawingCount ? tx('archive.drawing', e.drawingCount, e.drawingCount === 1 ? '' : 's') : '',
         ]
           .filter(Boolean)
           .join(' · ');

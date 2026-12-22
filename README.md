@@ -16,7 +16,10 @@ a desktop client.
 - **Design book:** a structured document next to the tasks, with pillars, glossary, open questions,
   decisions and catalogs. Export as PDF or Markdown.
 - **Dependencies** between tasks and milestones, with a graph.
-- **Markdown notes** with links (`$142`), checklists, images, gallery and Excalidraw drawings.
+- **Notes:** pages with an icon, nested as deep as you like, in the sidebar of every view. Written in Markdown
+  with a `/` menu, checklists, images and links to tasks (`$142`).
+- **Projects for tasks, notes or both:** chosen when creating a project, changeable in its menu.
+- **Task descriptions** in Markdown with checklists, images, gallery and Excalidraw drawings.
 - **Search** (`/` or Ctrl+K) and a trash instead of instant deletion.
 - **Live sync:** changes appear on every open device without reloading.
 - **MCP endpoint** with access tokens, so tools such as Claude Code can read and create tasks.
@@ -46,7 +49,8 @@ Open `http://<host>:3000` (change the port with `TASKER_PORT`). Data lives in th
 back up that volume.
 
 To reach it from anywhere, put it behind a reverse proxy with TLS (Caddy, nginx, Cloudflare Tunnel).
-Do not buffer `/api/events`, or live sync stalls.
+Do not buffer `/api/events`, or live sync stalls. Use HTTP/2 or newer: over HTTP/1.1 a browser allows only six
+connections per server, and every open tab holds one.
 
 Sign-in cookies require https (localhost is exempt). If you only use plain http on a trusted network, set
 `TASKER_INSECURE_COOKIE=1`. Passwords and sessions then travel unencrypted.

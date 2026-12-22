@@ -1,6 +1,6 @@
 import { LOCALE } from './i18n/index.js';
 import { effectiveTags } from './inherit.js';
-import { isArchived, isDone, type Milestone, type Task } from './model.js';
+import { isArchived, isDone, type Milestone, type Note, type Task } from './model.js';
 import type { Workspace } from './workspace.js';
 
 /**
@@ -143,6 +143,26 @@ export function searchWorkspace(
         a.hit.ref - b.hit.ref,
     )
     .map((s) => s.hit);
+}
+
+export type NoteHit = { note: Note; snippet: string | null };
+
+/** Notes have neither labels nor numbers, so only words find them: title first, then body. */
+export function searchNotes(
+  notes: Note[],
+  q: SearchQuery,
+  o: { projectId: string | null; all: boolean },
+): NoteHit[] {
+  const words = q.words;
+  if (!words.length || q.tags.length) return [];
+  const has = (text: string): boolean => words.every((w) => text.toLowerCase().includes(w));
+  const mine = notes.filter((n) => o.all || !o.projectId || n.projectId === o.projectId);
+  return [
+    ...mine.filter((n) => has(n.title)).map((note) => ({ note, snippet: null })),
+    ...mine
+      .filter((n) => !has(n.title) && has(`${n.title} ${n.desc}`))
+      .map((note) => ({ note, snippet: snippetOf(note.desc, words) })),
+  ];
 }
 
 /**

@@ -128,9 +128,9 @@ export function dataRoutes(
   app.get('/bootstrap', (c) => {
     logScopes(ctx);
     const boot = loadBootstrap(ctx);
-    // Säulen, Glossar und Kataloge des Designbuchs sind per Token nicht freigegeben.
+    // Säulen, Glossar und Kataloge des Designbuchs sowie die Notizen sind per Token nicht freigegeben.
     const viaToken = (c.get as (key: string) => unknown)('viaToken') === true;
-    const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], sectionArchived: [] } : boot;
+    const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], notes: [], sectionArchived: [] } : boot;
     return c.json({ ...shown, milestoneLog: loadLogs(ctx), addons: addons.list() });
   });
 
@@ -236,7 +236,7 @@ export function dataRoutes(
       const unsubscribe = bus.subscribe((envelope) => {
         // Wie beim Startpaket: das Designbuch (außer seinen Abschnitten) geht nicht an Tokens.
         const e = envelope.event;
-        if (viaToken && (e.type === 'upsert' || e.type === 'delete') && DESIGN_ONLY.has(e.kind)) return;
+        if (viaToken && (e.type === 'upsert' || e.type === 'delete') && SESSION_ONLY.has(e.kind)) return;
         void stream.writeSSE({ id: String(envelope.id), data: JSON.stringify(envelope) });
       });
       const leave = asAddon
@@ -824,7 +824,8 @@ export function dataRoutes(
 
 /* ---------------------------------------------------------------- Hilfen */
 
-const DESIGN_ONLY = new Set<string>(['pillar', 'term', 'catalog']);
+/** Kinds that token clients never see: the design book's extras and the notes. */
+const SESSION_ONLY = new Set<string>(['pillar', 'term', 'catalog', 'note']);
 
 const json = (c: Context): Promise<unknown> => c.req.json().catch(() => null);
 

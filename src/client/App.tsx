@@ -4,7 +4,7 @@ import { connectEvents } from './events.js';
 import { DETACHED } from './detached.js';
 import { Login } from './Login.js';
 import { doneCandidates } from '@shared/outline.js';
-import { archiveWorkspace, currentProjectId, scopeProjectIds, TABS, useStore, VIEW_LABEL, type View } from './store.js';
+import { archiveWorkspace, currentProjectId, partOfView, partsOf, scopeProjectIds, TABS, useStore, VIEW_LABEL, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
 import { HelpDialog, MarksDialog, ProfileDialog } from './ui/dialogs.js';
@@ -62,7 +62,10 @@ const DepGraph = lazy(() => import('./ui/DepGraph.js'));
 const SkillTree = lazy(() => import('./ui/SkillTree.js'));
 // Das Designbuch bringt seinen eigenen Editor (ProseMirror) mit – erst laden, wenn es gebraucht wird.
 const DesignBook = lazy(() => import('./design/DesignBook.js'));
+const Notes = lazy(() => import('./notes/Notes.js'));
 import { LayoutSwitch } from './ui/Cards.js';
+import { ModePick } from './ui/ModePick.js';
+import type { ProjectMode } from '@shared/model.js';
 import { tx } from '../shared/i18n/index.js';
 
 export function App() {
@@ -111,6 +114,14 @@ function Shell({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A project for notes only has no plan, one for tasks only no notes: go to the half it has.
+  const parts = partsOf(state);
+  const part = partOfView(view);
+  const missing = !!ws && !!part && !parts[part];
+  useEffect(() => {
+    if (missing) setView(part === 'notes' ? 'plan' : 'notes');
+  }, [missing, part, setView]);
 
   // Rückgängig und Escape gelten in jeder Ansicht.
   useGlobalKeys();
@@ -177,7 +188,9 @@ function Shell({
   // Im Designbuch zeigt das Kontextfeld den Abschnitt – kein Inspektor dafür (C4).
   const selTask = selected ? ws?.task(selected) : null;
   const designSection = view === 'design' && !!selTask && !!ws?.isDoc(selTask);
-  const detail = useDetailMotion(naming || designSection ? null : selected, multi.size > 1);
+  // An open note fills the view itself.
+  const openNote = !!state.boot?.notes.some((n) => n.id === selected);
+  const detail = useDetailMotion(naming || designSection || openNote ? null : selected, multi.size > 1);
   const listDrag = dragged && view === 'plan' ? dragged : null;
   const panel = listDrag && (!detail.open || shift) ? listDrag : null;
 
@@ -209,12 +222,7 @@ function Shell({
       <main className="boot">
         <p>{tx('app.noProjectYet')}</p>
         <p className="muted">{tx('app.createOneToGetStarted')}</p>
-        <NewThing
-          label={tx('app.project')}
-          placeholder={tx('app.projectName')}
-          startOpen
-          onCreate={(name) => useStore.getState().addProject(name)}
-        />
+        <FirstProject />
       </main>
     );
   }
@@ -317,7 +325,7 @@ function Shell({
               <ArchiveDone ws={ws} />
             </span>
 
-            <Tabs view={view} onSelect={setView} />
+            <Tabs view={view} parts={parts} onSelect={setView} />
           </header>
 
           <FilterBar ws={ws} />
@@ -330,6 +338,11 @@ function Shell({
           {view === 'design' && (
             <Suspense fallback={null}>
               <DesignBook ws={ws} />
+            </Suspense>
+          )}
+          {view === 'notes' && (
+            <Suspense fallback={null}>
+              <Notes ws={ws} />
             </Suspense>
           )}
           {view === 'plan' && <Outline ws={ws} view="plan" />}
@@ -385,6 +398,22 @@ function Shell({
   );
 }
 
+/** The very first project: what it is for, then its name. */
+function FirstProject() {
+  const [mode, setMode] = useState<ProjectMode>('both');
+  return (
+    <>
+      <ModePick value={mode} onChange={setMode} />
+      <NewThing
+        label={tx('app.project')}
+        placeholder={tx('app.projectName')}
+        startOpen
+        onCreate={(name) => useStore.getState().addProject(name, mode)}
+      />
+    </>
+  );
+}
+
 /** Was man auf einen Reiter ziehen kann – die Titel aus dem Prototyp. */
 const TAB_DROP_TITLE: Partial<Record<View, string>> = {
   plan: tx('app.dragATaskHereBack'),
@@ -397,7 +426,15 @@ const TAB_DROP_TITLE: Partial<Record<View, string>> = {
  * wird dabei in den sichtbaren Bereich geschoben, auch wenn er von außen (Adresse,
  * Tastatur) gewechselt wird.
  */
-function Tabs({ view, onSelect }: { view: View; onSelect: (v: View) => void }) {
+function Tabs({
+  view,
+  parts,
+  onSelect,
+}: {
+  view: View;
+  parts: { tasks: boolean; notes: boolean };
+  onSelect: (v: View) => void;
+}) {
   const nav = useRef<HTMLElement>(null);
   useWheelScrollX(nav);
   useEffect(() => {
@@ -414,7 +451,7 @@ function Tabs({ view, onSelect }: { view: View; onSelect: (v: View) => void }) {
   }, [view]);
   return (
     <nav className="tabs" aria-label={tx('app.view')} ref={nav}>
-      {TABS.map((v) => (
+      {TABS.filter((v) => parts[partOfView(v) ?? 'tasks'] || !partOfView(v)).map((v) => (
         <Tab key={v} view={v} on={view === v} onClick={() => onSelect(v)} />
       ))}
     </nav>
@@ -471,7 +508,7 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
   if (view === 'archive') return <ArchiveBar />;
   if (view === 'trash') return <TrashBar ws={ws} />;
   // Der Skill Tree bringt seine eigene Leiste mit – die Filter der Seitenleiste gelten dort nicht.
-  if (view === 'skilltree') return null;
+  if (view === 'skilltree' || view === 'notes') return null;
 
   // Wie im Prototyp: über dem Zeitplan steht allein das Tempo, sonst die Filter.
   if (view === 'timeline') {

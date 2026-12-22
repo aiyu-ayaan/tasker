@@ -60,7 +60,7 @@ const parse = (): Place | null => {
  * wo man ist – die Ansicht muss also in der Adresse stehen und darf beim Laden nicht durch
  * den Ort der Auswahl ersetzt werden.
  */
-const PLACES: View[] = ['archive', 'trash', 'bilder', 'skilltree'];
+const PLACES: View[] = ['archive', 'trash', 'bilder', 'skilltree', 'notes'];
 
 /** Braucht die Adresse die Ansicht, oder ergibt sie sich aus der Auswahl? */
 const needsView = (s: S): boolean => {
@@ -138,6 +138,11 @@ export function syncUrl(): void {
 
     const id = s.selected;
     if (!id) return;
+    // A note is open in the notes view and nowhere else.
+    if (s.boot?.notes.some((n) => n.id === id)) {
+      if (s.view !== 'notes') quietly(() => useStore.setState({ view: 'notes' }));
+      return;
+    }
     const known = archived ?? ws;
     // Ein Release steht im Plan; sein Kopf öffnet es im Inspektor.
     if (!archived && ws.release(id)) {

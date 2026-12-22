@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LEVEL_NAME,
   MATURITIES,
@@ -48,6 +48,7 @@ import { useStore } from '../store.js';
 import { refResolver, refsAsText, searchRefs, useRefResolver } from '../ui/refs.js';
 import { exportMarkdown } from './exportBook.js';
 import { addSection, createDesign, saveOutline, useBook, type Book } from './data.js';
+import { Editable } from './Editable.js';
 import { SectionEditor, freshTasks } from './SectionEditor.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { setCover, uploadCover } from '../ui/Cards.js';
@@ -82,64 +83,6 @@ function focusEnd(el: HTMLElement | null | undefined, select = false): void {
   const s = getSelection();
   s?.removeAllRanges();
   s?.addRange(r);
-}
-
-/** Ein Feld, das man direkt anklickt und beschreibt (Titel, Säulen, Glossar). */
-function Editable({
-  value,
-  onSave,
-  placeholder,
-  single = true,
-  className,
-  tag = 'div',
-  field,
-}: {
-  value: string;
-  onSave: (v: string) => void;
-  placeholder?: string;
-  single?: boolean;
-  className?: string;
-  tag?: 'div' | 'span' | 'h1';
-  field?: string;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  // Nur von außen setzen, solange niemand darin schreibt.
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el && document.activeElement !== el && el.textContent !== value) el.textContent = value;
-  }, [value]);
-  const Tag = tag as 'div';
-  return (
-    <Tag
-      ref={ref as React.RefObject<HTMLDivElement>}
-      className={className}
-      contentEditable
-      suppressContentEditableWarning
-      spellCheck={false}
-      data-ph={placeholder}
-      data-field={field}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && single) {
-          e.preventDefault();
-          (e.target as HTMLElement).blur();
-        }
-        if (e.key === 'Escape') {
-          (e.target as HTMLElement).textContent = value;
-          (e.target as HTMLElement).blur();
-        }
-      }}
-      onPaste={(e) => {
-        // Nur Text – sonst landet fremdes HTML im Titel.
-        e.preventDefault();
-        document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s*\n\s*/g, single ? ' ' : '\n'));
-      }}
-      onBlur={(e) => {
-        const v = (e.target as HTMLElement).innerText.replace(/ /g, ' ').trim();
-        if (!v) (e.target as HTMLElement).textContent = '';
-        if (v !== value) onSave(v);
-      }}
-    />
-  );
 }
 
 /** Reifegrad-Punkt mit Umsetzungs-Ring (G4). */
@@ -875,7 +818,13 @@ function Section({
         )}
         {changed && <span>{tx('designBook.changed')}{' '}{shortDate(changed)}</span>}
       </div>
-      <SectionEditor section={s} book={book} reading={reading} onJump={onJump} onAddTerm={onAddTerm} />
+      <SectionEditor
+        page={{ kind: 'task', num: s.num, id: s.id, projectId: s.task.projectId, title: s.task.title, desc: s.task.desc, version: s.task.version }}
+        book={book}
+        reading={reading}
+        onJump={onJump}
+        onAddTerm={onAddTerm}
+      />
     </section>
   );
 }

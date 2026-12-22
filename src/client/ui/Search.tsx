@@ -7,8 +7,10 @@ import {
   isEmptyQuery,
   isLive,
   parseQuery,
+  searchNotes,
   searchWorkspace,
   splitMatches,
+  type NoteHit,
   type SearchHit,
 } from '@shared/search.js';
 import type { Workspace } from '@shared/workspace.js';
@@ -31,6 +33,7 @@ import { LOCALE, tx } from '../../shared/i18n/index.js';
 /** So viele Treffer stehen höchstens da; wer mehr hat, sucht genauer. */
 const MAX_HITS = 50;
 const MAX_ARCHIVE = 8;
+const MAX_NOTES = 20;
 const MAX_RECENT = 6;
 
 /* ------------------------------------------------------- Zuletzt geöffnet */
@@ -89,6 +92,7 @@ export function SearchButton() {
 
 type Row =
   | { type: 'hit'; group: string; hit: SearchHit }
+  | { type: 'note'; group: string; hit: NoteHit }
   | { type: 'archive'; group: string; entry: ArchiveEntry };
 
 export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => void }) {
@@ -123,6 +127,9 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
     [ws, query, empty, projectId, all],
   );
 
+  const notes = state.boot?.notes;
+  const noteHits = useMemo(() => searchNotes(notes ?? [], query, { projectId, all }), [notes, query, projectId, all]);
+
   // Das Archiv kennt nur Titel: Labels und Nummern gibt es dort nicht zu finden.
   const archiveText = withArchive && !query.tags.length && !query.refOnly ? query.words.join(' ') : '';
   const archiveKey = `${all || !projectId ? '' : projectId}|${archiveText}`;
@@ -153,6 +160,7 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
       group: empty ? tx('search.recentlyOpened') : several ? (ws.project(hit.projectId)?.name ?? '') : '',
       hit,
     })),
+    ...noteHits.slice(0, MAX_NOTES).map((hit): Row => ({ type: 'note', group: tx('search.notes'), hit })),
     ...(archived?.entries ?? []).slice(0, MAX_ARCHIVE).map((entry): Row => ({ type: 'archive', group: tx('search.inTheArchive'), entry })),
   ];
   const at = Math.min(sel, rows.length - 1);
@@ -170,6 +178,7 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
       s.reveal(row.hit.id);
       return;
     }
+    if (row.type === 'note') return s.reveal(row.hit.note.id);
     // Das Archiv kommt seitenweise: mit dem Titel als Suche steht der Eintrag sicher da.
     const e = row.entry;
     if (s.scope !== 'all' && s.scope !== e.projectId) s.setScope(e.projectId);
@@ -243,7 +252,7 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
           {rows.map((row, i) => {
             const head = row.group !== group ? row.group : '';
             group = row.group;
-            const id = row.type === 'hit' ? row.hit.id : row.entry.id;
+            const id = row.type === 'hit' ? row.hit.id : row.type === 'note' ? row.hit.note.id : row.entry.id;
             return (
               <div key={`${row.type}-${id}`}>
                 {head && <div className="search-group">{head}</div>}
@@ -257,6 +266,8 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
                 >
                   {row.type === 'hit' ? (
                     <HitRow ws={ws} hit={row.hit} words={query.words} />
+                  ) : row.type === 'note' ? (
+                    <NoteRow ws={ws} hit={row.hit} words={query.words} />
                   ) : (
                     <ArchiveRow ws={ws} entry={row.entry} words={query.words} withProject={all && several} />
                   )}
@@ -351,6 +362,21 @@ function HitRow({ ws, hit, words }: { ws: Workspace; hit: SearchHit; words: stri
       <span className="no">${hit.ref}</span>
       <span className="search-sub">
         {hit.snippet ? <Marked text={hit.snippet} words={words} /> : placeOf(ws, hit, view)}
+      </span>
+    </>
+  );
+}
+
+function NoteRow({ ws, hit, words }: { ws: Workspace; hit: NoteHit; words: string[] }) {
+  const { icon, title, projectId } = hit.note;
+  return (
+    <>
+      <span className="ico">{icon || '📄'}</span>
+      <span className="search-title">
+        <span className="lab">{title ? <Marked text={title} words={words} /> : <em>{tx('search.untitled')}</em>}</span>
+      </span>
+      <span className="search-sub">
+        {hit.snippet ? <Marked text={hit.snippet} words={words} /> : ws.project(projectId)?.name}
       </span>
     </>
   );

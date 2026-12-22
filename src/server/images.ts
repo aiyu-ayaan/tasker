@@ -287,7 +287,7 @@ export function copyImageInto(
 }
 
 /** Wo Bilder verwendet werden können: Texte und Titelbilder. */
-export type ImageHolder = { kind: 'task' | 'milestone' | 'project' | 'mark'; id: string };
+export type ImageHolder = { kind: 'task' | 'milestone' | 'project' | 'mark' | 'note'; id: string };
 
 /**
  * Sorgt dafür, dass diese Einträge nur Bilder ihres eigenen Projekts
@@ -302,8 +302,8 @@ export function adoptImages(ctx: DbCtx, holders: ImageHolder[]): number {
   const at = new Date().toISOString();
   for (const h of holders) {
     const table = h.kind === 'mark' ? 'mark' : h.kind;
-    const hasDesc = h.kind === 'task' || h.kind === 'milestone';
-    const hasCover = h.kind !== 'milestone';
+    const hasDesc = h.kind === 'task' || h.kind === 'milestone' || h.kind === 'note';
+    const hasCover = h.kind !== 'milestone' && h.kind !== 'note';
     const row = ctx.sqlite
       .prepare(
         `SELECT ${h.kind === 'project' ? 'id' : 'project_id'} AS project_id
@@ -346,7 +346,7 @@ export function adoptImages(ctx: DbCtx, holders: ImageHolder[]): number {
 export function adoptAll(ctx: DbCtx): number {
   return ctx.sqlite.transaction(() => {
     const holders: ImageHolder[] = [];
-    for (const kind of ['task', 'milestone'] as const) {
+    for (const kind of ['task', 'milestone', 'note'] as const) {
       for (const r of ctx.sqlite
         .prepare(`SELECT id FROM ${kind} WHERE desc LIKE '%/api/bilder/%'${kind === 'task' ? ' OR cover_image_id IS NOT NULL' : ''}`)
         .all() as { id: string }[]) {
@@ -563,7 +563,7 @@ export type Usage = {
 };
 
 export type UsageEntry = {
-  kind: 'task' | 'milestone' | 'project' | 'mark';
+  kind: 'task' | 'milestone' | 'project' | 'mark' | 'note';
   id: string;
   title: string;
 };
@@ -592,9 +592,9 @@ export function usage(ctx: DbCtx): Map<string, Usage> {
     out.set(imageId, u);
   };
 
-  for (const kind of ['task', 'milestone'] as const) {
+  for (const kind of ['task', 'milestone', 'note'] as const) {
     const rows = ctx.sqlite
-      .prepare(`SELECT id, title, desc, archived_at FROM ${kind} WHERE desc <> ''`)
+      .prepare(`SELECT id, title, desc, ${kind === 'note' ? 'NULL AS' : ''} archived_at FROM ${kind} WHERE desc <> ''`)
       .all() as DescRow[];
     for (const r of rows) {
       const where = r.archived_at ? 'archived' : 'live';
@@ -633,6 +633,7 @@ export function usage(ctx: DbCtx): Map<string, Usage> {
     let p: {
       tasks?: DescRow[];
       milestones?: DescRow[];
+      notes?: DescRow[];
       row?: DescRow;
       kind?: 'task' | 'milestone' | string;
     };
@@ -641,11 +642,12 @@ export function usage(ctx: DbCtx): Map<string, Usage> {
     } catch {
       continue;
     }
-    const rows: { kind: 'task' | 'milestone'; row: DescRow }[] = [
+    const rows: { kind: 'task' | 'milestone' | 'note'; row: DescRow }[] = [
       ...(p.tasks ?? []).map((row) => ({ kind: 'task' as const, row })),
       ...(p.milestones ?? []).map((row) => ({ kind: 'milestone' as const, row })),
-      ...(p.row && (p.kind === 'task' || p.kind === 'milestone')
-        ? [{ kind: p.kind as 'task' | 'milestone', row: p.row }]
+      ...(p.notes ?? []).map((row) => ({ kind: 'note' as const, row })),
+      ...(p.row && (p.kind === 'task' || p.kind === 'milestone' || p.kind === 'note')
+        ? [{ kind: p.kind as 'task' | 'milestone' | 'note', row: p.row }]
         : []),
     ];
     for (const { kind, row } of rows) {
@@ -710,7 +712,7 @@ export const GONE_NOTE = tx('images.imageWasDeleted');
 export function stripRefs(ctx: DbCtx, imageId: string): number {
   const pattern = new RegExp(String.raw`!\[[^\]]*\]\(\s*/api/bilder/${imageId}[^)]*\)`, 'g');
   let n = 0;
-  for (const kind of ['task', 'milestone'] as const) {
+  for (const kind of ['task', 'milestone', 'note'] as const) {
     const rows = ctx.sqlite
       .prepare(`SELECT id, desc FROM ${kind} WHERE desc LIKE ?`)
       .all(`%/api/bilder/${imageId}%`) as { id: string; desc: string }[];
@@ -737,14 +739,14 @@ export function stripRefs(ctx: DbCtx, imageId: string): number {
     .prepare("SELECT id, payload FROM trash WHERE kind != 'image' AND payload LIKE ?")
     .all(`%/api/bilder/${imageId}%`) as { id: string; payload: string }[];
   for (const e of entries) {
-    let p: { row?: { desc?: string }; tasks?: { desc?: string }[]; milestones?: { desc?: string }[] };
+    let p: { row?: { desc?: string }; tasks?: { desc?: string }[]; milestones?: { desc?: string }[]; notes?: { desc?: string }[] };
     try {
       p = JSON.parse(e.payload);
     } catch {
       continue;
     }
     let hit = false;
-    for (const row of [p.row, ...(p.tasks ?? []), ...(p.milestones ?? [])]) {
+    for (const row of [p.row, ...(p.tasks ?? []), ...(p.milestones ?? []), ...(p.notes ?? [])]) {
       if (typeof row?.desc !== 'string') continue;
       const next = row.desc.replace(pattern, GONE_NOTE);
       if (next === row.desc) continue;
