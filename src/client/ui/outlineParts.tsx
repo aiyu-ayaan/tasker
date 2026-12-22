@@ -4,6 +4,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { addIn } from './actions.js';
 import { TitleEdit } from './rows.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /* Teile, die die alte Liste (Doku) und die Stapelliste (Plan) teilen. */
 
@@ -15,7 +16,7 @@ export function GroupTitle({ id, title }: { id: string; title: string }) {
   const editing = useStore((s) => s.editing === id);
   if (editing) return <TitleEdit kind="group" id={id} title={title} />;
   return (
-    <span className="sec-title" title="Doppelklick: umbenennen" onDoubleClick={() => useStore.getState().edit(id)}>
+    <span className="sec-title" title={tx('outlineParts.doubleClickRename')} onDoubleClick={() => useStore.getState().edit(id)}>
       {title}
     </span>
   );
@@ -29,7 +30,7 @@ export function SectionAction({ row }: { row: Extract<OutlineRow, { type: 'secti
   if (row.action === 'add-task') {
     return (
       <button className="linkish" onClick={() => void addIn(row.projectId, row.place ?? {})}>
-        + Task
+        {tx('outlineParts.task')}
       </button>
     );
   }
@@ -44,7 +45,7 @@ export function SectionAction({ row }: { row: Extract<OutlineRow, { type: 'secti
             .then((id) => id && store().select(id))
         }
       >
-        + Release
+        {tx('outlineParts.release')}
       </button>
     );
   }
@@ -58,7 +59,7 @@ export function SectionAction({ row }: { row: Extract<OutlineRow, { type: 'secti
             .then((id) => id && store().edit(id, true))
         }
       >
-        + Gruppe
+        {tx('outlineParts.group')}
       </button>
     );
   }
@@ -72,7 +73,7 @@ export function SectionAction({ row }: { row: Extract<OutlineRow, { type: 'secti
           .then((id) => id && store().edit(id, true))
       }
     >
-      + Milestone
+      {tx('outlineParts.milestone')}
     </button>
   );
 }
@@ -81,7 +82,7 @@ export const openIn = (ws: Workspace, tasks: Task[]): number =>
   tasks.reduce((n, t) => n + (isDone(t) ? 0 : 1) + ws.desc(t).filter((d) => !isDone(d)).length, 0);
 
 export const formatDay = (d: Date): string =>
-  d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  d.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' });
 
 export const formatWeeks = (weeks: number): string => {
   const d = new Date();

@@ -32,6 +32,7 @@ import { useStore } from '../store.js';
 import { GRAPH_ICON } from './icons.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import './releases.css';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /* ------------------------------------------------------------ Changelog laden */
 
@@ -58,7 +59,7 @@ function useChangelog(releaseId: string) {
         setData(d);
       })
       .catch((e: unknown) => {
-        if (alive) say(e instanceof Error ? e.message : 'Changelog konnte nicht geladen werden');
+        if (alive) say(e instanceof Error ? e.message : tx('releases.couldNotLoadChangelog'));
       });
     return () => {
       alive = false;
@@ -126,13 +127,13 @@ export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release
   };
 
   const more = (): MenuItem[] => [
-    { label: 'Graph anzeigen', onSelect: () => openGraph({ projectId: release.projectId, focusId: release.id }) },
+    { label: tx('releases.showGraph'), onSelect: () => openGraph({ projectId: release.projectId, focusId: release.id }) },
     {
-      label: gone ? 'Aus dem Archiv holen' : 'Archivieren',
+      label: gone ? tx('releases.takeOutOfTheArchive') : tx('releases.archive'),
       onSelect: () => void patch('release', release.id, { archivedAt: gone ? null : new Date().toISOString() }),
     },
     { sep: true },
-    { label: 'Release löschen', danger: true, onSelect: () => void remove('release', release.id) },
+    { label: tx('releases.deleteRelease'), danger: true, onSelect: () => void remove('release', release.id) },
   ];
 
   // Was sich noch zuordnen lässt: die aktiven Milestones des Projekts, die nicht schon hier sind.
@@ -140,11 +141,11 @@ export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release
     const list = ws.milestones
       .filter((m) => m.projectId === release.projectId && !isArchived(m) && ws.releaseOf(m)?.id !== release.id)
       .sort((a, b) => Number(b.planned) - Number(a.planned) || a.qorder - b.qorder);
-    if (!list.length) return [{ head: 'Kein weiterer Milestone im Projekt' }];
+    if (!list.length) return [{ head: tx('releases.noOtherMilestoneInThe') }];
     return list.map((m) => {
       const other = ws.releaseOf(m);
       return {
-        label: `◆ ${m.title || 'Ohne Titel'}${other ? ` · bisher in ${other.name || other.title || 'anderem Release'}` : ''}`,
+        label: `◆ ${m.title || tx('releases.untitled')}${other ? tx('releases.soFarIn', other.name || other.title || tx('releases.anotherRelease')) : ''}`,
         onSelect: () => void patch('milestone', m.id, { releaseId: release.id }),
       };
     });
@@ -157,34 +158,34 @@ export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release
         <CommitInput
           className="rl-version"
           value={release.name}
-          placeholder="Version"
-          label="Version"
+          placeholder={tx('releases.version')}
+          label={tx('releases.version')}
           autoFocus={autoFocus}
           onCommit={(name) => void patch('release', release.id, { name })}
         />
         <CommitInput
           className="rl-title"
           value={release.title}
-          placeholder="Titel"
-          label="Titel"
+          placeholder={tx('releases.title')}
+          label={tx('releases.title')}
           onCommit={(title) => void patch('release', release.id, { title })}
         />
         <span className={`rl-status s-${status}`}>
-          {gone ? 'Archiviert · ' : ''}
+          {gone ? tx('releases.archived') : ''}
           {RELEASE_STATUS_LABEL[status]}
         </span>
         <button
           className="icon-btn"
-          title="Graph anzeigen – hier wird das Release aufgebaut"
-          aria-label="Graph anzeigen"
+          title={tx('releases.showGraphThisIsWhere')}
+          aria-label={tx('releases.showGraph')}
           onClick={() => openGraph({ projectId: release.projectId, focusId: release.id })}
         >
           {GRAPH_ICON}
         </button>
         <button
           className="icon-btn"
-          title="Mehr"
-          aria-label="Mehr"
+          title={tx('releases.more')}
+          aria-label={tx('releases.more')}
           aria-haspopup="menu"
           onClick={(e) => menu.openAt(e.currentTarget, more(), e.detail === 0)}
         >
@@ -194,7 +195,7 @@ export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release
 
       <div className="rl-stages">
         <div className="rl-lane">
-          <span className="rl-lbl">Milestones</span>
+          <span className="rl-lbl">{tx('releases.milestones')}</span>
           {members.map((m) => {
             const live = m.live;
             const done = !live || live.status === 'done' || milestoneProgressPct(ws, live) === 100;
@@ -203,10 +204,10 @@ export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release
                 <button
                   className="rl-ms-t"
                   disabled={!live}
-                  title={live ? 'Details öffnen' : 'Liegt im Archiv'}
+                  title={live ? tx('releases.openDetails') : tx('releases.isInTheArchive')}
                   onClick={() => select(m.id)}
                 >
-                  <span className="ico ms">◆</span> {m.title || 'Ohne Titel'}
+                  <span className="ico ms">◆</span> {m.title || tx('releases.untitled')}
                 </button>
                 <span className="rl-ms-sub">
                   {live ? `${milestoneProgressPct(ws, live)} %` : 'archiviert'}
@@ -214,16 +215,16 @@ export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release
                 {m.inherited && (
                   <span
                     className="rl-ms-via"
-                    title="Nicht zugeordnet – zählt mit, weil ein Milestone des Releases ihn benötigt"
+                    title={tx('releases.notAssignedCountsBecauseA')}
                   >
-                    über Abhängigkeit
+                    {tx('releases.viaDependency')}
                   </span>
                 )}
                 {live && !m.inherited && (
                   <button
                     className="rl-x"
-                    title="Aus dem Release nehmen"
-                    aria-label={`${m.title} aus dem Release nehmen`}
+                    title={tx('releases.takeOutOfTheRelease')}
+                    aria-label={tx('releases.takeOutOfTheRelease2', m.title)}
                     onClick={() => void patch('milestone', m.id, { releaseId: null })}
                   >
                     ✕
@@ -235,32 +236,32 @@ export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release
           <button
             className="prop empty"
             aria-haspopup="menu"
-            title="Milestone zuordnen"
+            title={tx('releases.assignMilestone')}
             onClick={(e) => menu.openAt(e.currentTarget, candidates(), e.detail === 0)}
           >
-            + Milestone
+            {tx('releases.milestone')}
           </button>
         </div>
 
         {assigned.length > 0 && (
           <div className="rl-lane">
-            <span className="rl-lbl" title="Ins Release gezogen – zählen wie ein Milestone dafür, ob es bereit ist">
-              Aufgaben
+            <span className="rl-lbl" title={tx('releases.pulledIntoTheReleaseCount')}>
+              {tx('releases.tasks')}
             </span>
             {assigned.map((t) => (
               <span className={`rl-ms ${allDone(ws, t) ? 'done' : ''} ${t.status === 'progress' ? 'now' : ''}`} key={t.id}>
-                <button className="rl-ms-t" title="Details öffnen" onClick={() => select(t.id)}>
-                  <span className="ico">★</span> {t.title || 'Ohne Titel'}
+                <button className="rl-ms-t" title={tx('releases.openDetails')} onClick={() => select(t.id)}>
+                  <span className="ico">★</span> {t.title || tx('releases.untitled')}
                 </button>
                 <button
                   className="rl-x"
-                  title="Aus dem Release nehmen"
-                  aria-label={`${t.title} aus dem Release nehmen`}
+                  title={tx('releases.takeOutOfTheRelease')}
+                  aria-label={tx('releases.takeOutOfTheRelease2', t.title)}
                   onClick={() =>
                     void moveTask(
                       t.id,
                       { parentId: null, milestoneId: null, groupId: t.groupId, releaseId: null },
-                      () => `„${t.title}“ gehört nicht mehr zu ${releaseLabel(release)}`,
+                      () => tx('releases.noLongerBelongsTo', t.title, releaseLabel(release)),
                     )
                   }
                 >
@@ -273,46 +274,46 @@ export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release
 
         {(bonusRoots.length > 0 || release.archivedBonus > 0) && (
           <div className="rl-lane">
-            <span className="rl-lbl" title="Gehen mit dem Release raus, zählen aber nicht dafür, ob es bereit ist">
-              Bonus
+            <span className="rl-lbl" title={tx('releases.shipWithTheReleaseBut')}>
+              {tx('releases.bonus')}
             </span>
             {bonusRoots.map((t) => (
               <span className={`rl-ms bonus ${t.status === 'done' ? 'done' : ''} ${t.status === 'progress' ? 'now' : ''}`} key={t.id}>
-                <button className="rl-ms-t" title="Details öffnen" onClick={() => select(t.id)}>
-                  <span className="ico">★</span> {t.title || 'Ohne Titel'}
+                <button className="rl-ms-t" title={tx('releases.openDetails')} onClick={() => select(t.id)}>
+                  <span className="ico">★</span> {t.title || tx('releases.untitled')}
                 </button>
               </span>
             ))}
             <span className="rl-ms-sub">
-              {bonus.done} erledigt{bonus.open ? ` · ${bonus.open} offen` : ''}
-              {release.archivedBonus ? ` · ${release.archivedBonus} archiviert` : ''}
+              {bonus.done}{' '}{tx('releases.done')}{bonus.open ? tx('releases.suffixOpen', bonus.open) : ''}
+              {release.archivedBonus ? tx('releases.suffixArchived', release.archivedBonus) : ''}
             </span>
           </div>
         )}
 
         <div className="rl-lane">
-          <span className="rl-lbl">Veröffentlichung</span>
+          <span className="rl-lbl">{tx('releases.publishing')}</span>
           {stages.map((s) => (
             <span className={`rl-stage ${s.doneAt ? 'done' : ''}`} key={s.id}>
               <input
                 type="checkbox"
                 checked={!!s.doneAt}
-                aria-label={`${s.name} veröffentlicht`}
-                title={s.doneAt ? `Veröffentlicht am ${new Date(s.doneAt).toLocaleDateString('de-DE')}` : 'Als veröffentlicht abhaken'}
+                aria-label={tx('releases.published', s.name)}
+                title={s.doneAt ? tx('releases.publishedOn', new Date(s.doneAt).toLocaleDateString(LOCALE)) : tx('releases.tickOffAsPublished')}
                 onChange={() => void patch('stage', s.id, { doneAt: s.doneAt ? null : new Date().toISOString() })}
               />
               <CommitInput
                 className="rl-stage-name"
                 value={s.name}
-                placeholder="Kanal"
-                label="Kanal"
+                placeholder={tx('releases.channel')}
+                label={tx('releases.channel')}
                 onCommit={(name) => void patch('stage', s.id, { name })}
               />
               <button
                 className="rl-x"
-                title="Kanal entfernen"
-                aria-label={`Kanal ${s.name} entfernen`}
-                onClick={() => void remove('stage', s.id, 'Kanal entfernt')}
+                title={tx('releases.removeChannel')}
+                aria-label={tx('releases.removeChannel2', s.name)}
+                onClick={() => void remove('stage', s.id, tx('releases.channelRemoved'))}
               >
                 ✕
               </button>
@@ -321,8 +322,8 @@ export function ReleaseDetail({ ws, release }: { ws: Workspace; release: Release
           <input
             className="rl-add"
             value={stage}
-            placeholder="+ Kanal, z. B. itch-Seite"
-            aria-label="Neuer Kanal"
+            placeholder={tx('releases.channelEGItchPage')}
+            aria-label={tx('releases.newChannel')}
             onChange={(e) => setStage(e.target.value)}
             onBlur={addFresh}
             onKeyDown={(e) => {
@@ -361,7 +362,7 @@ function ChangelogBlock({
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; before: boolean } | null>(null);
 
-  if (!log) return <p className="rl-note muted">Changelog wird geladen …</p>;
+  if (!log) return <p className="rl-note muted">{tx('releases.loadingChangelog')}</p>;
 
   const items = log.items;
   const entries = items.filter((x) => x.kind === 'entry');
@@ -402,8 +403,8 @@ function ChangelogBlock({
 
   const copy = (): void => {
     void navigator.clipboard.writeText(changelogMarkdown(release, items)).then(
-      () => say('Changelog als Markdown kopiert'),
-      () => say('Kopieren fehlgeschlagen'),
+      () => say(tx('releases.changelogCopiedAsMarkdown')),
+      () => say(tx('releases.copyFailed')),
     );
   };
 
@@ -411,7 +412,7 @@ function ChangelogBlock({
     <button
       className="rl-ref"
       disabled={!ws.task(t.id)}
-      title={ws.task(t.id) ? `${t.title || 'Ohne Titel'} – Details öffnen` : `${t.title || 'Ohne Titel'} – liegt im Archiv`}
+      title={ws.task(t.id) ? tx('releases.openDetails2', t.title || tx('releases.untitled')) : tx('releases.isInTheArchive2', t.title || tx('releases.untitled'))}
       onClick={() => select(t.id)}
     >
       ${t.ref}
@@ -421,24 +422,24 @@ function ChangelogBlock({
   return (
     <details className="rl-log" open={open}>
       <summary>
-        <span className="rl-log-t">Changelog</span>
+        <span className="rl-log-t">{tx('releases.changelog')}</span>
         <span className="muted">
-          {entries.length - pending} {entries.length - pending === 1 ? 'Eintrag' : 'Einträge'}
-          {pending ? ` · ${pending} noch offen` : ''}
+          {entries.length - pending} {entries.length - pending === 1 ? tx('releases.entry') : tx('releases.entries')}
+          {pending ? tx('releases.stillOpen', pending) : ''}
         </span>
-        {log.undecided.length > 0 && <span className="rl-warn">{log.undecided.length} ohne Entscheidung</span>}
+        {log.undecided.length > 0 && <span className="rl-warn">{log.undecided.length}{' '}{tx('releases.withoutDecision')}</span>}
       </summary>
 
       <CommitArea
         value={release.desc}
-        placeholder="Einleitung – steht im Changelog über den Einträgen"
-        label="Einleitung"
+        placeholder={tx('releases.introductionShownInTheChangelog')}
+        label={tx('releases.introduction')}
         onCommit={(desc) => void patch('release', release.id, { desc })}
       />
 
       {!items.length && (
         <p className="rl-note muted">
-          Noch keine Einträge. Die Zeile fürs Changelog steht am Task – im Inspektor oder gleich hier unten.
+          {tx('releases.noEntriesYetTheChangelog')}
         </p>
       )}
 
@@ -472,8 +473,8 @@ function ChangelogBlock({
               draggable
               role="button"
               tabIndex={0}
-              aria-label="Verschieben – ziehen oder Alt+Pfeiltasten"
-              title="Ziehen zum Sortieren · Alt+↑/↓"
+              aria-label={tx('releases.moveDragOrAltArrow')}
+              title={tx('releases.dragToSortAlt')}
               onDragStart={(e) => {
                 e.dataTransfer.setData('text/plain', item.id);
                 e.dataTransfer.effectAllowed = 'move';
@@ -496,15 +497,15 @@ function ChangelogBlock({
                 <CommitInput
                   className="rl-heading"
                   value={item.heading.title}
-                  placeholder="Überschrift"
-                  label="Überschrift"
+                  placeholder={tx('releases.heading')}
+                  label={tx('releases.heading')}
                   autoFocus={!item.heading.title}
                   onCommit={(title) => act(() => patchHeading(item.id, { title }))}
                 />
                 <button
                   className="rl-x"
-                  title="Überschrift entfernen"
-                  aria-label="Überschrift entfernen"
+                  title={tx('releases.removeHeading')}
+                  aria-label={tx('releases.removeHeading')}
                   onClick={() => act(() => [{ op: 'purge', kind: 'heading', id: item.id }])}
                 >
                   ✕
@@ -515,20 +516,20 @@ function ChangelogBlock({
                 <CommitInput
                   className="rl-entry"
                   value={item.task.changelog}
-                  placeholder="Zeile fürs Changelog"
-                  label={`Changelog-Zeile zu ${item.task.title}`}
+                  placeholder={tx('releases.changelogLine')}
+                  label={tx('releases.changelogLineFor', item.task.title)}
                   onCommit={(changelog) => act((d) => patchTask(d, item.id, { changelog }))}
                 />
                 {!item.done && (
-                  <span className="rl-pill" title="Die Aufgabe ist noch nicht erledigt – die Zeile fehlt im kopierten Changelog">
-                    noch offen
+                  <span className="rl-pill" title={tx('releases.theTaskIsNotDone')}>
+                    {tx('releases.stillOpen2')}
                   </span>
                 )}
                 {taskLink(item.task)}
                 <button
                   className="rl-x"
-                  title="Aus dem Changelog nehmen – als technisch markieren"
-                  aria-label="Aus dem Changelog nehmen"
+                  title={tx('releases.takeOutOfTheChangelog')}
+                  aria-label={tx('releases.takeOutOfTheChangelog2')}
                   onClick={() => act((d) => patchTask(d, item.id, { changelogSkip: true }))}
                 >
                   ✕
@@ -541,16 +542,16 @@ function ChangelogBlock({
 
       <div className="rl-log-actions">
         <button className="btn" onClick={addHeading}>
-          + Überschrift
+          {tx('releases.heading2')}
         </button>
-        <button className="btn" onClick={copy} disabled={!entries.length} title="Nur erledigte Einträge, mit Einleitung">
-          Als Markdown kopieren
+        <button className="btn" onClick={copy} disabled={!entries.length} title={tx('releases.onlyDoneEntriesWithIntroduction')}>
+          {tx('releases.copyAsMarkdown')}
         </button>
       </div>
 
       {log.undecided.length > 0 && (
         <div className="rl-undecided">
-          <p className="rl-sub">Erledigt, noch ohne Entscheidung</p>
+          <p className="rl-sub">{tx('releases.doneNoDecisionYet')}</p>
           {log.undecided.map((t) => (
             <Undecided
               key={t.id}
@@ -565,17 +566,17 @@ function ChangelogBlock({
 
       {skipped.length > 0 && (
         <details className="rl-skipped">
-          <summary className="rl-sub">Ohne Eintrag ({skipped.length})</summary>
+          <summary className="rl-sub">{tx('releases.withoutEntry')}{skipped.length})</summary>
           {skipped.map((t) => (
             <div className="rl-row" key={t.id}>
               {taskLink(t)}
-              <span className="rl-row-t">{t.title || 'Ohne Titel'}</span>
+              <span className="rl-row-t">{t.title || tx('releases.untitled')}</span>
               <button
                 className="linkish"
-                title="Die Entscheidung zurücknehmen"
+                title={tx('releases.takeBackTheDecision')}
                 onClick={() => act((d) => patchTask(d, t.id, { changelogSkip: false }))}
               >
-                doch entscheiden
+                {tx('releases.decideAfterAll')}
               </button>
             </div>
           ))}
@@ -605,21 +606,21 @@ function Undecided({
     <div className="rl-row">
       {link}
       <span className="rl-row-t" title={task.title}>
-        {task.title || 'Ohne Titel'}
+        {task.title || tx('releases.untitled')}
       </span>
       <input
         className="rl-row-in"
         value={text}
-        placeholder="Zeile fürs Changelog"
-        aria-label={`Changelog-Zeile zu ${task.title}`}
+        placeholder={tx('releases.changelogLine')}
+        aria-label={tx('releases.changelogLineFor', task.title)}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') commit();
         }}
       />
-      <button className="prop empty" title="Kein Eintrag – etwa weil zu technisch" onClick={onSkip}>
-        Technisch
+      <button className="prop empty" title={tx('releases.noEntryForExampleBecause')} onClick={onSkip}>
+        {tx('releases.technical')}
       </button>
     </div>
   );

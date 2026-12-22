@@ -7,6 +7,7 @@ import { imageUrl, type ArchiveEntry, type TrashEntry } from '../api.js';
 import { archiveWorkspace, scopeProjectIds, useStore } from '../store.js';
 import { CHEVRON_DOWN, CHEVRON_RIGHT } from './icons.js';
 import { useMenu, type Menu, type MenuItem } from './Menu.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /* ----------------------------------------------------------------- Archiv */
 
@@ -36,11 +37,11 @@ export function ArchiveView() {
       <div className="list">
         <div className="empty-state">
           {archiveQuery.trim() ? (
-            'Nichts im Archiv passt zur Suche.'
+            tx('archive.nothingInTheArchiveMatches')
           ) : (
             <>
-              Das Archiv ist leer. Erledigtes schickst du per Rechtsklick › Archivieren, mit <kbd>A</kbd>{' '}
-              oder indem du es auf den Tab „Archiv“ ziehst.
+              {tx('archive.theArchiveIsEmptySend')}{' '}<kbd>A</kbd>{' '}
+              {tx('archive.orByDraggingItOnto')}
             </>
           )}
         </div>
@@ -70,8 +71,8 @@ export function ArchiveView() {
           {isDone(t) ? '✓' : ''}
         </span>
         <MarkEmoji ws={ws} task={t} />
-        <span className="title">{t.title || <em>Ohne Titel</em>}</span>
-        {t.archivedAt && <span className="from">einzeln archiviert</span>}
+        <span className="title">{t.title || <em>{tx('archive.untitled')}</em>}</span>
+        {t.archivedAt && <span className="from">{tx('archive.archivedIndividually')}</span>}
       </div>,
     );
     if (open) kids.forEach((k) => child(k, d + 1, `${path}/${t.id}`));
@@ -81,7 +82,7 @@ export function ArchiveView() {
   for (const e of archive.entries) {
     const x = e.kind === 'milestone' ? ws.milestone(e.id) : ws.task(e.id);
     if (!x) continue;
-    const mo = new Date(e.archivedAt).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+    const mo = new Date(e.archivedAt).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
     if (mo !== month) {
       month = mo;
       out.push(
@@ -98,9 +99,7 @@ export function ArchiveView() {
       <div
         key={e.id}
         data-row={e.id}
-        className={`row arch-row ${isMs ? 'ms-row' : 'task-row'} ${selected === e.id ? 'sel' : ''} ${
-          isMs || allDone(ws, x as Task) ? 'done' : ''
-        }`}
+        className={`row arch-row ${isMs ? 'ms-row' : 'task-row'} ${selected === e.id ? 'sel' : ''} ${isMs || allDone(ws, x as Task) ? 'done' : ''}`}
         style={{ '--d': 0 } as React.CSSProperties}
         onClick={() => select(e.id)}
       >
@@ -113,15 +112,15 @@ export function ArchiveView() {
           </span>
         )}
         {!isMs && <MarkEmoji ws={ws} task={x as Task} />}
-        <span className="title">{x.title || <em>Ohne Titel</em>}</span>
+        <span className="title">{x.title || <em>{tx('archive.untitled')}</em>}</span>
         <span className="from">{pre(e.projectId) + from(ws, e, x)}</span>
-        <span className="eta" title={`Archiviert am ${fmtDate(e.archivedAt)}`}>
+        <span className="eta" title={tx('archive.archivedOn', fmtDate(e.archivedAt))}>
           {fmtD(e.archivedAt)}
         </span>
         <span className="row-actions">
           <button
-            title="Wiederherstellen"
-            aria-label="Wiederherstellen"
+            title={tx('archive.restore')}
+            aria-label={tx('archive.restore')}
             onClick={(ev) => {
               ev.stopPropagation();
               void restoreItem(ws, e.id);
@@ -130,8 +129,8 @@ export function ArchiveView() {
             ↩
           </button>
           <button
-            title="In den Papierkorb"
-            aria-label="In den Papierkorb"
+            title={tx('archive.moveToTrash')}
+            aria-label={tx('archive.moveToTrash')}
             onClick={(ev) => {
               ev.stopPropagation();
               void purgeItem(ws, e.id);
@@ -164,7 +163,7 @@ export function ArchiveView() {
           // Der Prototyp hält alles im Speicher; hier kommt das Archiv seitenweise.
           <div className="hint-row">
             <button className="linkish" onClick={() => void loadArchive(true)}>
-              {more} weitere laden
+              {more}{' '}{tx('archive.loadMore')}
             </button>
           </div>
         )}
@@ -180,28 +179,28 @@ const msTasks = (ws: Workspace, id: string): Task[] =>
 
 /** Woher ein Eintrag kam – `from` im Prototyp. */
 function from(ws: Workspace, e: ArchiveEntry, x: Task | Milestone): string {
-  if ('planned' in x) return `aus dem ${x.planned ? 'Plan' : 'Backlog'} · ${msTasks(ws, x.id).length} Tasks`;
-  if (x.parentId) return `aus „${e.parentTitle ?? '?'}“`;
-  if (x.milestoneId) return `aus ◆ ${e.milestoneTitle ?? '?'}`;
-  return `aus Backlog › ${placeLabel(ws, x)}`;
+  if ('planned' in x) return tx('archive.fromTasks', x.planned ? tx('archive.plan') : tx('archive.backlog'), msTasks(ws, x.id).length);
+  if (x.parentId) return tx('archive.from', e.parentTitle ?? '?');
+  if (x.milestoneId) return tx('common.fromMilestone', e.milestoneTitle ?? '?');
+  return tx('archive.fromBacklog', placeLabel(ws, x));
 }
 
 function archMenu(ws: Workspace, id: string): MenuItem[] {
   const x = ws.milestone(id) ?? ws.task(id);
   const top = !!x?.archivedAt;
   return [
-    { label: 'Details öffnen', onSelect: () => useStore.getState().select(id) },
-    { label: 'Wiederherstellen', kbd: 'A', disabled: !top, onSelect: () => void restoreItem(ws, id) },
+    { label: tx('archive.openDetails'), onSelect: () => useStore.getState().select(id) },
+    { label: tx('archive.restore'), kbd: 'A', disabled: !top, onSelect: () => void restoreItem(ws, id) },
     { sep: true },
     {
-      label: 'In den Papierkorb',
-      kbd: 'Entf',
+      label: tx('archive.moveToTrash'),
+      kbd: tx('archive.del'),
       danger: true,
       disabled: !top,
       onSelect: () => void purgeItem(ws, id),
     },
     {
-      label: 'Endgültig löschen',
+      label: tx('archive.deletePermanently'),
       danger: true,
       disabled: !top,
       onSelect: () => void useStore.getState().destroy(kindOf(ws, id), id),
@@ -217,7 +216,7 @@ function restoreItem(ws: Workspace, id: string): Promise<void> | void {
   const x = ws.milestone(id) ?? ws.task(id);
   if (!x) return;
   if (!x.archivedAt) {
-    useStore.getState().say('Liegt in einem archivierten Eintrag – stell den wieder her');
+    useStore.getState().say(tx('archive.isInAnArchivedEntry'));
     return;
   }
   return useStore.getState().unarchive(kindOf(ws, id), id);
@@ -227,7 +226,7 @@ function restoreItem(ws: Workspace, id: string): Promise<void> | void {
 function purgeItem(ws: Workspace, id: string): Promise<void> | void {
   const x = ws.milestone(id) ?? ws.task(id);
   if (!x?.archivedAt) return;
-  return useStore.getState().remove(kindOf(ws, id), id, 'In den Papierkorb verschoben');
+  return useStore.getState().remove(kindOf(ws, id), id, tx('archive.movedToTrash'));
 }
 
 /**
@@ -314,7 +313,7 @@ export function TrashView({ ws }: { ws: Workspace }) {
   if (!list.length) {
     return (
       <div className="list">
-        <div className="empty-state">Der Papierkorb ist leer.</div>
+        <div className="empty-state">{tx('archive.theTrashIsEmpty')}</div>
       </div>
     );
   }
@@ -327,21 +326,21 @@ export function TrashView({ ws }: { ws: Workspace }) {
         const subs = e.kind === 'task' ? e.taskCount - 1 : e.taskCount;
         const where =
           e.kind === 'project'
-            ? `Projekt · ${e.milestoneCount} Milestones`
+            ? tx('archive.projectMilestones', e.milestoneCount)
             : e.imageId
-              ? 'Bild · beim Leeren sind die Daten endgültig weg'
+              ? tx('archive.imageTheDataIsGone')
               : e.where;
         const extra = [
           subs
-            ? `${subs} ${e.kind === 'task' ? `Unteraufgabe${subs === 1 ? '' : 'n'}` : `Task${subs === 1 ? '' : 's'}`}`
+            ? `${subs} ${e.kind === 'task' ? tx('archive.subtask', subs === 1 ? '' : 'n') : tx('archive.task', subs === 1 ? '' : 's')}`
             : '',
-          e.drawingCount ? `${e.drawingCount} Zeichnung${e.drawingCount === 1 ? '' : 'en'}` : '',
+          e.drawingCount ? tx('archive.drawing', e.drawingCount, e.drawingCount === 1 ? '' : 'en') : '',
         ]
           .filter(Boolean)
           .join(' · ');
         const pre =
           e.kind !== 'project' && scope === 'all'
-            ? `${ws.project(e.projectId)?.name || 'gelöschtes Projekt'} · `
+            ? `${ws.project(e.projectId)?.name || tx('archive.deletedProject')} · `
             : '';
         return (
           <div key={e.id} className="row trash-row" style={{ '--d': 0 } as React.CSSProperties}>
@@ -355,23 +354,23 @@ export function TrashView({ ws }: { ws: Workspace }) {
                 {e.kind === 'milestone' ? '◆' : '·'}
               </span>
             )}
-            <span className="title">{e.title || <em>Ohne Titel</em>}</span>
+            <span className="title">{e.title || <em>{tx('archive.untitled')}</em>}</span>
             <span className="from">
               {pre}
               {where}
-              {extra ? ` · inkl. ${extra}` : ''}
+              {extra ? tx('archive.suffixIncl', extra) : ''}
             </span>
-            <span className={`eta ${left <= 3 ? 'late' : ''}`} title={`Gelöscht am ${fmtDate(e.deletedAt)}`}>
-              {ago ? `vor ${ago} ${ago === 1 ? 'Tag' : 'Tagen'}` : 'heute'} · noch {left}{' '}
-              {left === 1 ? 'Tag' : 'Tage'}
+            <span className={`eta ${left <= 3 ? 'late' : ''}`} title={tx('archive.deletedOn', fmtDate(e.deletedAt))}>
+              {ago ? tx('archive.ago', ago, ago === 1 ? tx('archive.day') : tx('archive.days')) : tx('archive.today')}{' '}{tx('archive.text')}{' '}{left}{' '}
+              {left === 1 ? tx('archive.dayLeft') : tx('archive.daysLeft')}
             </span>
             <button className="btn tiny" onClick={() => void restoreTrash(e.id)}>
-              Wiederherstellen
+              {tx('archive.restore')}
             </button>
             <button
               className="icon-btn"
-              title="Endgültig löschen"
-              aria-label="Endgültig löschen"
+              title={tx('archive.deletePermanently')}
+              aria-label={tx('archive.deletePermanently')}
               onClick={() => void purgeTrash(e.id)}
             >
               ✕
@@ -391,19 +390,19 @@ export function ArchiveBar() {
   return (
     <div className="toolbar">
       <label className="ctl" htmlFor="f-arch">
-        Suche
+        {tx('archive.search')}
         <input
           type="search"
           id="f-arch"
           value={archiveQuery}
-          placeholder="Titel …"
+          placeholder={tx('archive.title')}
           autoComplete="off"
           onChange={(e) => setArchiveQuery(e.target.value)}
         />
       </label>
       <span className="spacer" />
       <span className="sum">
-        Wiederherstellen mit <kbd>A</kbd> oder Rechtsklick
+        {tx('archive.restoreWith')}{' '}<kbd>A</kbd>{' '}{tx('archive.orRightClick')}
       </span>
     </div>
   );
@@ -418,27 +417,27 @@ export function TrashBar({ ws }: { ws: Workspace }) {
   const bilder = inView.filter((e) => e.imageId).length;
   return (
     <div className="toolbar">
-      <b className="trash-title">Papierkorb</b>
-      <span className="sum">Einträge werden {trashDays} Tage nach dem Löschen endgültig entfernt.</span>
+      <b className="trash-title">{tx('archive.trash')}</b>
+      <span className="sum">{tx('archive.entriesArePermanentlyRemoved')}{' '}{trashDays}{' '}{tx('archive.daysAfterDeletion')}</span>
       <span className="spacer" />
       {n > 0 &&
         (trashConfirm ? (
           <>
             <span className="sum">
-              Alle {n} endgültig löschen?
+              {tx('archive.permanentlyDeleteAll')}{' '}{n}{' '}{tx('archive.text2')}
               {/* Bei Bildern fallen die Daten mit – das lässt sich nicht zurücknehmen. */}
-              {bilder > 0 && ` ${bilder === 1 ? 'Das Bild ist' : `Die ${bilder} Bilder sind`} danach unwiederbringlich weg.`}
+              {bilder > 0 && tx('archive.goneForGoodAfterwards', bilder === 1 ? tx('archive.theImageIs') : tx('archive.theImagesAre', bilder))}
             </span>
             <button className="btn ghost" onClick={() => setTrashConfirm(false)}>
-              Abbrechen
+              {tx('archive.cancel')}
             </button>
             <button className="btn danger-solid" onClick={() => void emptyTrash(inView.map((e) => e.id))}>
-              Ja, endgültig löschen
+              {tx('archive.yesDeletePermanently')}
             </button>
           </>
         ) : (
           <button className="btn ghost" onClick={() => setTrashConfirm(true)}>
-            Papierkorb leeren
+            {tx('archive.emptyTrash')}
           </button>
         ))}
     </div>
@@ -452,7 +451,7 @@ function Caret({ open, has, onToggle }: { open: boolean; has: boolean; onToggle:
   return (
     <button
       className="caret"
-      aria-label={open ? 'Zuklappen' : 'Aufklappen'}
+      aria-label={open ? tx('archive.collapse') : tx('archive.expand')}
       onClick={(e) => {
         e.stopPropagation();
         onToggle();
@@ -474,7 +473,7 @@ function MarkEmoji({ ws, task }: { ws: Workspace; task: Task }) {
 }
 
 const fmtDate = (iso: string): string =>
-  new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  new Date(iso).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 const fmtD = (iso: string): string =>
-  new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  new Date(iso).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' });

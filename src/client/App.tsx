@@ -63,6 +63,7 @@ const SkillTree = lazy(() => import('./ui/SkillTree.js'));
 // Das Designbuch bringt seinen eigenen Editor (ProseMirror) mit – erst laden, wenn es gebraucht wird.
 const DesignBook = lazy(() => import('./design/DesignBook.js'));
 import { LayoutSwitch } from './ui/Cards.js';
+import { tx } from '../shared/i18n/index.js';
 
 export function App() {
   const [account, setAccount] = useState<Account | null>(null);
@@ -182,9 +183,9 @@ function Shell({
 
   // Als eigenes Fenster heißt es wie der Eintrag, den es zeigt – so findet man es in der Taskleiste.
   const shown = selected ? (ws?.task(selected) ?? ws?.milestone(selected)) : null;
-  const shownTitle = shown ? shown.title || 'Ohne Titel' : null;
+  const shownTitle = shown ? shown.title || tx('app.untitled') : null;
   useEffect(() => {
-    if (DETACHED) document.title = shownTitle ? `${shownTitle} · Tasker` : 'Tasker';
+    if (DETACHED) document.title = shownTitle ? tx('app.tasker', shownTitle) : tx('app.tasker2');
   }, [shownTitle]);
 
   async function logout() {
@@ -192,13 +193,13 @@ function Shell({
     onLogout();
   }
 
-  if (loading && !ws) return <main className="boot">Lade …</main>;
+  if (loading && !ws) return <main className="boot">{tx('app.loading')}</main>;
   if (error) {
     return (
       <main className="boot">
         <p className="bad">{error}</p>
         <button className="btn" onClick={() => void load()}>
-          Nochmal versuchen
+          {tx('app.tryAgain')}
         </button>
       </main>
     );
@@ -206,11 +207,11 @@ function Shell({
   if (!ws || !projectId) {
     return (
       <main className="boot">
-        <p>Noch kein Projekt vorhanden.</p>
-        <p className="muted">Leg eines an, dann geht es los.</p>
+        <p>{tx('app.noProjectYet')}</p>
+        <p className="muted">{tx('app.createOneToGetStarted')}</p>
         <NewThing
-          label="+ Projekt"
-          placeholder="Name des Projekts"
+          label={tx('app.project')}
+          placeholder={tx('app.projectName')}
           startOpen
           onCreate={(name) => useStore.getState().addProject(name)}
         />
@@ -218,14 +219,14 @@ function Shell({
     );
   }
 
-  const title = scope === 'all' ? 'Alle Projekte' : (ws.project(scope)?.name ?? 'Projekt');
+  const title = scope === 'all' ? tx('app.allProjects') : (ws.project(scope)?.name ?? tx('app.project2'));
 
   const toastBox = toast && (
     <div className="toast" role="status">
       <span>{toast}</span>
       {state.toastUndo && (
-        <button onClick={() => void state.undo()} title="Rückgängig (Strg+Z)">
-          Rückgängig
+        <button onClick={() => void state.undo()} title={tx('app.undoCtrlZ')}>
+          {tx('app.undo')}
         </button>
       )}
       {state.toastLink?.toast === toast && (
@@ -250,7 +251,7 @@ function Shell({
         {selected ? (
           <Inspector ws={(view === 'archive' && archiveWorkspace(state)) || ws} id={selected} />
         ) : (
-          <main className="boot muted">Nichts ausgewählt.</main>
+          <main className="boot muted">{tx('app.nothingSelected')}</main>
         )}
         <BadgeDrawingEditor />
         {state.graphOpen && (
@@ -293,8 +294,8 @@ function Shell({
             <button
               className="menu-btn"
               onClick={state.toggleSide}
-              title="Seitenleiste ausklappen ( [ )"
-              aria-label="Seitenleiste ausklappen"
+              title={tx('app.expandSidebar')}
+              aria-label={tx('app.expandSidebar2')}
             >
               {SIDE_ICON}
             </button>
@@ -302,8 +303,8 @@ function Shell({
             <h1>{title}</h1>
 
             {offline && (
-              <span className="offline" title="Änderungen von anderen Geräten kommen gerade nicht an.">
-                offline
+              <span className="offline" title={tx('app.changesFromOtherDevicesAre')}>
+                {tx('app.offline')}
               </span>
             )}
 
@@ -386,9 +387,9 @@ function Shell({
 
 /** Was man auf einen Reiter ziehen kann – die Titel aus dem Prototyp. */
 const TAB_DROP_TITLE: Partial<Record<View, string>> = {
-  plan: 'Task hierher ziehen = zurück in Unsortiert',
-  design: 'Task hierher ziehen = als Kapitel ins Designbuch',
-  archive: 'Hierher ziehen = archivieren',
+  plan: tx('app.dragATaskHereBack'),
+  design: tx('app.dragATaskHereAdd'),
+  archive: tx('app.dragHereArchive'),
 };
 
 /**
@@ -412,7 +413,7 @@ function Tabs({ view, onSelect }: { view: View; onSelect: (v: View) => void }) {
     }
   }, [view]);
   return (
-    <nav className="tabs" aria-label="Ansicht" ref={nav}>
+    <nav className="tabs" aria-label={tx('app.view')} ref={nav}>
       {TABS.map((v) => (
         <Tab key={v} view={v} on={view === v} onClick={() => onSelect(v)} />
       ))}
@@ -451,8 +452,8 @@ function ArchiveDone({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
   return (
     <button
       className="head-icon"
-      title={`Erledigte Milestones und Aufgaben dieser Ansicht archivieren (${n})`}
-      aria-label={`Erledigte archivieren (${n})`}
+      title={tx('app.archiveTheFinishedMilestonesAnd', n)}
+      aria-label={tx('app.archiveFinished', n)}
       onClick={() => void archiveDone()}
     >
       {ARCHIVE_ICON}
@@ -476,8 +477,8 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
   if (view === 'timeline') {
     return (
       <div className="toolbar">
-        <label className="ctl" title="Aufgaben pro Woche – Grundlage der Prognose">
-          Tempo
+        <label className="ctl" title={tx('app.tasksPerWeekTheBasis')}>
+          {tx('app.velocity')}
           <input
             type="number"
             min={1}
@@ -489,7 +490,7 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
               if (e.key === 'Enter') e.currentTarget.blur();
             }}
           />
-          Aufgaben / Woche
+          {tx('app.tasksWeek')}
         </label>
       </div>
     );
@@ -499,24 +500,24 @@ function FilterBar({ ws }: { ws: import('@shared/workspace.js').Workspace }) {
 
   return (
     <div className="toolbar">
-      <span className="sum">Gefiltert:</span>
+      <span className="sum">{tx('app.filtered')}</span>
       {filter.tag && (
         <button
           className="tag"
           style={tagStyle(filter.tag)}
           onClick={() => setFilter({ tag: null })}
-          title="Filter entfernen"
+          title={tx('app.removeFilter')}
         >
           #{filter.tag} ×
         </button>
       )}
       {mark && (
-        <button className="tag filter-mark" onClick={() => setFilter({ markId: null })} title="Filter entfernen">
+        <button className="tag filter-mark" onClick={() => setFilter({ markId: null })} title={tx('app.removeFilter')}>
           {mark.emoji} {mark.name} ×
         </button>
       )}
       {filter.status && (
-        <button className="tag filter-mark" onClick={() => setFilter({ status: null })} title="Filter entfernen">
+        <button className="tag filter-mark" onClick={() => setFilter({ status: null })} title={tx('app.removeFilter')}>
           {STATUS_LABEL[filter.status]} ×
         </button>
       )}

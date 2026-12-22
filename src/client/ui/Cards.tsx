@@ -22,6 +22,7 @@ import { rowMenu } from './rowMenu.js';
 import { ChecklistBadge, DrawingBadge, LockBadge, StatusDot, TaskRow, TitleEdit } from './rows.js';
 import { startTilt } from './cardTilt.js';
 import './cards.css';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Kartenansicht – ein Versuch, auf Wunsch des Nutzers neben der Liste.
@@ -201,12 +202,12 @@ function CardDrawer({
       onDrop={tasksOnly(drop.onDrop)}
     >
       <div className="cdrawer-head">
-        <span className="cdrawer-path">{path.map((t) => t.title || 'Ohne Titel').join(' › ')}</span>
+        <span className="cdrawer-path">{path.map((t) => t.title || tx('cards.untitled')).join(' › ')}</span>
         <button
           className="icon-btn"
           onClick={() => toggle(stack.id, false)}
-          title="Schublade zuklappen"
-          aria-label="Schublade zuklappen"
+          title={tx('cards.closeDrawer')}
+          aria-label={tx('cards.closeDrawer')}
         >
           ✕
         </button>
@@ -257,13 +258,13 @@ export const ownerCover = (o: CoverOwner): string | null =>
 export function coverOwnerLabel(o: CoverOwner): string {
   switch (o.kind) {
     case 'task':
-      return `„${o.item.title || 'Ohne Titel'}“`;
+      return tx('cards.text', o.item.title || tx('cards.untitled'));
     case 'project':
-      return `Projekt „${o.item.name}“`;
+      return tx('cards.project', o.item.name);
     case 'mark':
-      return `Markierung ${o.item.emoji} ${o.item.name}`;
+      return tx('cards.mark', o.item.emoji, o.item.name);
     case 'label':
-      return `Label #${o.tag}`;
+      return tx('cards.label', o.tag);
   }
 }
 
@@ -329,7 +330,7 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
     return [
       ...(projects.length > 1 ? [{ head: p.name }] : []),
       ...list.map((s) =>
-        item({ kind: 'task', item: s.task }, `${'\u2002'.repeat(s.level - 1)}§${s.num} ${s.task.title || 'Ohne Titel'}`),
+        item({ kind: 'task', item: s.task }, `${'\u2002'.repeat(s.level - 1)}§${s.num} ${s.task.title || tx('cards.untitled')}`),
       ),
     ];
   });
@@ -346,12 +347,12 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
 
   return [
     ...group(
-      'Als Titelbild für Projekt',
+      tx('cards.asCoverImageForProject'),
       projects.map((p) => item({ kind: 'project', item: p }, p.name)),
     ),
-    ...group('Als Titelbild für Abschnitt', sections),
-    ...group('Als Titelbild für Markierung', marks),
-    ...group('Als Titelbild für Label', labels),
+    ...group(tx('cards.asCoverImageForSection'), sections),
+    ...group(tx('cards.asCoverImageForMark'), marks),
+    ...group(tx('cards.asCoverImageForLabel'), labels),
   ];
 }
 
@@ -361,7 +362,7 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
  */
 export function bookLabels(ws: Workspace, projectId: string): string[] {
   const tags = sectionRows(ws, projectId).flatMap((s) => s.task.tags.slice(0, 1));
-  return [...new Set(tags)].sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }));
+  return [...new Set(tags)].sort((a, b) => a.localeCompare(b, LOCALE, { sensitivity: 'base' }));
 }
 
 /** Setzt oder entfernt das Titelbild (`null`) – am Task oder als Vorgabe. */
@@ -378,7 +379,7 @@ export async function setCover(owner: CoverOwner, imageId: string | null): Promi
   // Die Galerie soll die neue Verwendung sehen.
   refreshGallery();
   store.say(
-    imageId ? `Titelbild für ${coverOwnerLabel(owner)} gesetzt` : `Titelbild von ${coverOwnerLabel(owner)} entfernt`,
+    imageId ? tx('cards.coverImageSetFor', coverOwnerLabel(owner)) : tx('cards.coverImageRemovedFrom', coverOwnerLabel(owner)),
   );
 }
 
@@ -390,7 +391,7 @@ export async function uploadCover(owner: CoverOwner, list: FileList | File[] | n
   const file = imagesIn(list)[0];
   if (!file) return;
   const store = useStore.getState();
-  store.say('Titelbild wird vorbereitet …');
+  store.say(tx('cards.preparingCoverImage'));
   try {
     const { imageMaxKb, imageMaxEdge, coverImageFolder } = store.settings;
     const prepared = await prepareImage(file, {
@@ -403,7 +404,7 @@ export async function uploadCover(owner: CoverOwner, list: FileList | File[] | n
     await setCover(owner, meta.id);
   } catch (e) {
     store.say(
-      e instanceof ImageRejected || e instanceof Error ? e.message : 'Das Bild konnte nicht hochgeladen werden.',
+      e instanceof ImageRejected || e instanceof Error ? e.message : tx('cards.theImageCouldNotBe'),
     );
   }
 }
@@ -480,15 +481,15 @@ export function CoverRow({ ws, task }: { ws: Workspace; task: Task }) {
 
   return (
     <div className="m-row" data-r="cover">
-      <span className="m-lbl">Titelbild</span>
+      <span className="m-lbl">{tx('cards.coverImage')}</span>
       <div
         className={`m-val cover-val ${zone || drop.over ? 'dz-on' : ''}`}
         onDragLeave={drop.events.onDragLeave}
         {...mergeDrop(drop.events, dropTarget(target))}
       >
         {task.coverImageId ? (
-          <button className="prop" title="Titelbild entfernen" onClick={() => void setCover(owner, null)}>
-            Entfernen
+          <button className="prop" title={tx('cards.removeCoverImage')} onClick={() => void setCover(owner, null)}>
+            {tx('cards.remove')}
           </button>
         ) : (
           <div
@@ -496,8 +497,8 @@ export function CoverRow({ ws, task }: { ws: Workspace; task: Task }) {
             role="button"
             tabIndex={0}
             title={
-              (from ? `Geerbt von ${coverFromLabel(from)} – ein eigenes Bild überschreibt es.\n` : '') +
-              'Bild aus der Galerie oder vom Rechner hierher ziehen, mit Strg+V einfügen oder klicken'
+              (from ? tx('cards.inheritedFromAnOwnImage', coverFromLabel(from)) : '') +
+              tx('cards.dragAnImageHereFrom')
             }
             onClick={() => file.current?.click()}
             onKeyDown={(e) => {
@@ -512,7 +513,7 @@ export function CoverRow({ ws, task }: { ws: Workspace; task: Task }) {
               void uploadCover(owner, e.clipboardData.files);
             }}
           >
-            + Bild
+            {tx('cards.image')}
           </div>
         )}
         <input
@@ -551,12 +552,12 @@ export function CoverSlot({ owner }: { owner: Exclude<CoverOwner, { kind: 'task'
         tabIndex={0}
         style={id ? { backgroundImage: `url(${imageUrl(id, 'klein')})` } : undefined}
         title={
-          `Titelbild-Vorgabe für ${coverOwnerLabel(owner)} – gilt für alle Karten darunter ohne eigenes.\n` +
+          tx('cards.defaultCoverImageForApplies', coverOwnerLabel(owner)) +
           (id
-            ? 'Klicken, ein Bild hierher ziehen oder Strg+V ersetzt es.'
-            : 'Klicken, ein Bild hierher ziehen oder Strg+V.')
+            ? tx('cards.clickDragAnImageHere')
+            : tx('cards.clickDragAnImageHere2'))
         }
-        aria-label={`Titelbild für ${coverOwnerLabel(owner)}`}
+        aria-label={tx('cards.coverImageFor', coverOwnerLabel(owner))}
         onClick={pick}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -575,8 +576,8 @@ export function CoverSlot({ owner }: { owner: Exclude<CoverOwner, { kind: 'task'
       {id && (
         <button
           className="icon-btn cover-slot-del"
-          title="Titelbild entfernen"
-          aria-label={`Titelbild von ${coverOwnerLabel(owner)} entfernen`}
+          title={tx('cards.removeCoverImage')}
+          aria-label={tx('cards.removeCoverImageFrom', coverOwnerLabel(owner))}
           onClick={() => void setCover(owner, null)}
         >
           ✕
@@ -765,14 +766,14 @@ export function CardFace({
               <>
                 <span
                   className="tcard-title-mark cell"
-                  title={onCell ? `${mark.name} – klicken zum Ändern` : mark.name}
+                  title={onCell ? tx('cards.clickToChange', mark.name) : mark.name}
                   {...cellProps('mark')}
                 >
                   {mark.emoji}
                 </span>{' '}
               </>
             )}
-            {task.title || <em>Ohne Titel</em>}
+            {task.title || <em>{tx('cards.untitled')}</em>}
           </span>
         )}
       </div>
@@ -799,7 +800,7 @@ export function CardFace({
               ? kids.length > 0 && (
                   <span
                     className="tcard-count"
-                    title={`${kids.length} ${kids.length === 1 ? 'Unterseite' : 'Unterseiten'}`}
+                    title={`${kids.length} ${kids.length === 1 ? tx('cards.subpage') : tx('cards.subpages')}`}
                   >
                     {kids.length}
                   </span>
@@ -809,8 +810,8 @@ export function CardFace({
                     className="tcard-count"
                     title={
                       cl.total
-                        ? `${doneCount(ws, task)} von ${total(ws, task)} Aufgaben und ${cl.done} von ${cl.total} Checklisten-Punkten erledigt`
-                        : `${doneCount(ws, task)} von ${total(ws, task)} Aufgaben erledigt`
+                        ? tx('cards.ofTasksAndOfChecklist', doneCount(ws, task), total(ws, task), cl.done, cl.total)
+                        : tx('cards.ofTasksDone', doneCount(ws, task), total(ws, task))
                     }
                   >
                     {doneCount(ws, task) + cl.done}/{total(ws, task) + cl.total}
@@ -827,7 +828,7 @@ export function CardFace({
 function Crumb({ ws, task }: { ws: Workspace; task: Task }) {
   const up = ws.ancestors(task);
   if (!up.length) return null;
-  const path = up.map((a) => a.title || 'Ohne Titel').join(' › ');
+  const path = up.map((a) => a.title || tx('cards.untitled')).join(' › ');
   return (
     <div className="tcard-crumb" title={path}>
       {path} ›
@@ -874,21 +875,21 @@ export function Hierarchy({
       <div className="h3row">
         {/* Ohne Unteraufgaben gibt es nichts zu klappen – nur die Überschrift. */}
         {empty ? (
-          <h3>Hierarchie</h3>
+          <h3>{tx('cards.hierarchy')}</h3>
         ) : (
           <button
             className="hier-toggle"
             onClick={() => state.setCollapsed(HIER_KEY, open)}
             aria-expanded={open}
-            title={open ? 'Hierarchie zuklappen' : 'Hierarchie aufklappen'}
+            title={open ? tx('cards.collapseHierarchy') : tx('cards.expandHierarchy')}
           >
             {open ? CHEVRON_DOWN : CHEVRON_RIGHT}
-            <h3>{doc ? 'Hierarchie' : `Hierarchie · ${doneCount(ws, root)}/${total(ws, root)}`}</h3>
+            <h3>{doc ? tx('cards.hierarchy') : tx('cards.hierarchy2', doneCount(ws, root), total(ws, root))}</h3>
           </button>
         )}
         {(open || empty) && current && !state.multi.size && (
           <button className="linkish" onClick={() => void addChild(current)}>
-            {doc ? '+ Unterseite' : '+ Unteraufgabe'}
+            {doc ? tx('cards.subpage2') : tx('cards.subtask')}
           </button>
         )}
       </div>
@@ -942,7 +943,7 @@ export function LayoutSwitch() {
   const { view, layouts, setLayout } = state;
   if (!isLayoutView(view)) return null;
   const other: Layout = layouts[view] === 'list' ? 'cards' : 'list';
-  const label = other === 'cards' ? 'Als Karten' : 'Als Liste';
+  const label = other === 'cards' ? tx('cards.asCards') : tx('cards.asList');
   return (
     <button className="head-icon" onClick={() => setLayout(view, other)} title={label} aria-label={label}>
       {other === 'cards' ? CARDS_ICON : LIST_ICON}

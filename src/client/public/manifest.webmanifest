@@ -1,7 +1,7 @@
 {
   "name": "Tasker",
   "short_name": "Tasker",
-  "lang": "de",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -12,6 +12,7 @@ import { SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './
 import { useMenu } from './Menu.js';
 import { projectMenu } from './rowMenu.js';
 import { bookLabels, setCover } from './Cards.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Seitenleiste, Aufbau und Verhalten wie im Prototyp: Projekte mit „Alle
@@ -84,36 +85,36 @@ export function Sidebar({
     <nav className="side">
       <div className="brand">
         <span className="mark" aria-hidden="true" />
-        Tasker
+        {tx('sidebar.tasker')}
         <div className="brand-actions">
           <button
             className="icon-btn"
             onClick={() => void cycleTheme()}
-            title={`Darstellung: ${THEME_LABEL[settings.theme]} – klicken zum Wechseln`}
-            aria-label="Darstellung wechseln"
+            title={tx('sidebar.appearanceClickToSwitch', THEME_LABEL[settings.theme])}
+            aria-label={tx('sidebar.switchAppearance')}
           >
             {THEME_ICON[settings.theme]}
           </button>
           <button
             className="icon-btn side-close"
             onClick={toggleSide}
-            title="Seitenleiste einklappen ( [ )"
-            aria-label="Seitenleiste einklappen"
+            title={tx('sidebar.collapseSidebar')}
+            aria-label={tx('sidebar.collapseSidebar2')}
           >
             {SIDE_ICON}
           </button>
         </div>
       </div>
 
-      <div className="nav" aria-label="Projekte">
-        <div className="nav-h">Projekte</div>
+      <div className="nav" aria-label={tx('sidebar.projects')}>
+        <div className="nav-h">{tx('sidebar.projects')}</div>
         <button
           className={`nav-i ${scope === 'all' ? 'on' : ''}`}
           onClick={() => setScope('all')}
-          title="Offene Aufgaben"
+          title={tx('sidebar.openTasks')}
         >
           <span className="dot all" />
-          <span>Alle Projekte</span>
+          <span>{tx('sidebar.allProjects')}</span>
           <span className="n">{ws.projects.reduce((n, p) => n + openOf(p.id), 0)}</span>
         </button>
 
@@ -137,8 +138,8 @@ export function Sidebar({
               />
               <button
                 className="nav-more"
-                title="Projekt bearbeiten"
-                aria-label={`Projekt ${p.name} bearbeiten`}
+                title={tx('sidebar.editProject')}
+                aria-label={tx('sidebar.editProject2', p.name)}
                 aria-haspopup="menu"
                 onClick={(e) => menu.openAt(e.currentTarget, () => projectMenu(ws, p), e.detail === 0)}
               >
@@ -151,8 +152,8 @@ export function Sidebar({
         {/* Wie im Prototyp gleich ein Feld: Enter legt an, leer passiert nichts. */}
         <input
           className="new-proj"
-          placeholder="+ Neues Projekt"
-          aria-label="Neues Projekt anlegen"
+          placeholder={tx('sidebar.newProject')}
+          aria-label={tx('sidebar.createNewProject')}
           autoComplete="off"
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
@@ -168,8 +169,8 @@ export function Sidebar({
       {/* Nur dieser Bereich scrollt; Kopf, Projekte, Konto und Fußzeile stehen fest. */}
       <div className="side-scroll">
       {/* Nach dem eigenen Status filtern (Wunsch des Nutzers) – der geerbte zählt nicht. */}
-      <div className="nav" aria-label="Status">
-        <div className="nav-h">Status</div>
+      <div className="nav" aria-label={tx('sidebar.status')}>
+        <div className="nav-h">{tx('sidebar.status')}</div>
         {SHOWN_STATUS.map((st) => {
           // „Unklar“ zählt die Aufgaben mit eigenen offenen Fragen.
           const n = countBy((t) => ownStatus(t) === st);
@@ -190,11 +191,11 @@ export function Sidebar({
       </div>
 
       {projectId && scope !== 'all' && (
-        <div className="nav" aria-label="Markierungen">
+        <div className="nav" aria-label={tx('sidebar.marks')}>
           <div className="nav-h nav-h-row">
-            Markierungen
+            {tx('sidebar.marks')}
             <button className="linkish" onClick={onManageMarks}>
-              Verwalten
+              {tx('sidebar.manage')}
             </button>
           </div>
           {marks.map((k) => (
@@ -210,14 +211,14 @@ export function Sidebar({
           ))}
           {!marks.length && (
             <button className="nav-i muted" onClick={onManageMarks}>
-              + Markierung anlegen
+              {tx('sidebar.createMark')}
             </button>
           )}
         </div>
       )}
 
-      <div className="nav" aria-label="Labels">
-        <div className="nav-h">Labels</div>
+      <div className="nav" aria-label={tx('sidebar.labels')}>
+        <div className="nav-h">{tx('sidebar.labels')}</div>
         {tags.map(([g, n]) => {
           const books = bookProjects.filter((p) => bookLabels(ws, p.id).includes(g));
           return books.length ? (
@@ -230,7 +231,7 @@ export function Sidebar({
               onMenu={(x, y) =>
                 menu.openAtPoint(x, y, [
                   {
-                    label: 'Bild entfernen',
+                    label: tx('sidebar.removeImage'),
                     disabled: !books.some((p) => p.labelCovers[g]),
                     onSelect: () => {
                       for (const p of books) if (p.labelCovers[g]) void setCover({ kind: 'label', item: p, tag: g }, null);
@@ -253,21 +254,21 @@ export function Sidebar({
             </button>
           );
         })}
-        {!tags.length && <p className="side-hint">Noch keine Labels.</p>}
+        {!tags.length && <p className="side-hint">{tx('sidebar.noLabelsYet')}</p>}
       </div>
       </div>
 
-      <button className="side-user" onClick={onProfile} title="Profil und Einstellungen">
+      <button className="side-user" onClick={onProfile} title={tx('sidebar.profileAndSettings')}>
         <span className="avatar">{account.avatar || '🙂'}</span>
-        <span className="su-name">{account.name || 'Konto'}</span>
+        <span className="su-name">{account.name || tx('sidebar.account')}</span>
       </button>
 
       <div className="side-foot">
         <button onClick={onHelp}>
-          Tastenkürzel <kbd>?</kbd>
+          {tx('sidebar.keyboardShortcuts')}{' '}<kbd>?</kbd>
         </button>
         <button onClick={() => setView('trash')}>
-          Papierkorb{trashCount ? ` (${trashCount})` : ''}
+          {tx('sidebar.trash')}{trashCount ? ` (${trashCount})` : ''}
         </button>
       </div>
       {menu.node}
@@ -302,7 +303,7 @@ function ProjectItem({
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
-      title="Offene Aufgaben · ziehen zum Sortieren · Task hierher ziehen = in diesen Backlog · Bild hierher ziehen = Kartenbild"
+      title={tx('sidebar.openTasksDragToSort')}
       {...dragSource('project', project.id)}
       {...dropTarget(target)}
     >
@@ -337,7 +338,7 @@ function FilterItem({
     <button
       className={`nav-i ${on ? 'on' : ''} ${zone ? 'dz-on' : ''}`}
       onClick={onClick}
-      title="Filtern · Bild hierher ziehen = Kartenbild"
+      title={tx('sidebar.filterDragAnImageHere')}
       {...dropTarget(target)}
     >
       <span className="hash mk">{icon}</span>
@@ -376,7 +377,7 @@ function BookLabelItem({
         e.preventDefault();
         onMenu(e.clientX, e.clientY);
       }}
-      title="Label aus dem Designbuch · filtern · Bild hierher ziehen = Kartenbild für seine Abschnitte"
+      title={tx('sidebar.labelFromTheDesignBook')}
       {...dropTarget(target)}
     >
       <span className="hash" style={{ color: `hsl(${tagHue(g)} 45% 50%)` }}>
@@ -412,7 +413,7 @@ function ProjectNameEdit({ id, name }: { id: string; name: string }) {
       ref={ref}
       className="new-proj proj-edit"
       defaultValue={name}
-      aria-label="Projektname"
+      aria-label={tx('sidebar.projectName')}
       autoComplete="off"
       onBlur={(e) => finish(e.target.value)}
       onKeyDown={(e) => {

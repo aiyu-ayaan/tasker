@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react';
 import { useStore } from '../store.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Diktieren in den Editor (Wunsch des Nutzers) über die Spracherkennung des
@@ -50,9 +51,9 @@ const LOCALE: Record<DictationLang, string> = { de: 'de-DE', en: 'en-US' };
 
 let lang: DictationLang = (() => {
   try {
-    return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'de';
+    return localStorage.getItem(LANG_KEY) === 'de' ? 'de' : 'en';
   } catch {
-    return 'de';
+    return 'en';
   }
 })();
 const listeners = new Set<() => void>();
@@ -153,9 +154,9 @@ export function useDictation(onText: (text: string) => void): {
       if (e.error !== 'no-speech') wanted.current = false;
       const say = useStore.getState().say;
       if (e.error === 'not-allowed') {
-        say('Das Mikrofon ist für Tasker nicht freigegeben.');
+        say(tx('dictation.theMicrophoneIsNotEnabled'));
       } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
-        say(`Spracherkennung abgebrochen (${e.error}).`);
+        say(tx('dictation.speechRecognitionAborted', e.error));
       }
     };
     r.onend = () => {

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, type Account } from './api.js';
+import { tx } from '../shared/i18n/index.js';
 
 /** Übernimmt Aufbau und Gestaltung des Login-Screens aus dem Prototyp. */
 export function Login({ onDone }: { onDone: (account: Account) => void }) {
@@ -12,8 +13,8 @@ export function Login({ onDone }: { onDone: (account: Account) => void }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!email.trim()) return setError('Bitte E-Mail eingeben.');
-    if (!password) return setError('Bitte Passwort eingeben.');
+    if (!email.trim()) return setError(tx('login.pleaseEnterYourEmail'));
+    if (!password) return setError(tx('login.pleaseEnterYourPassword'));
 
     setBusy(true);
     setError(null);
@@ -21,7 +22,7 @@ export function Login({ onDone }: { onDone: (account: Account) => void }) {
       const { account } = await api.login(email, password, keep);
       onDone(account);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Anmeldung fehlgeschlagen.');
+      setError(err instanceof Error ? err.message : tx('login.signInFailed'));
       setPassword('');
     } finally {
       setBusy(false);
@@ -31,16 +32,16 @@ export function Login({ onDone }: { onDone: (account: Account) => void }) {
   return (
     <div className="login">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-brand">Tasker</div>
-        <h1>Anmelden</h1>
-        <p className="muted lead-sm">Deine Projekte liegen auf deinem eigenen Server.</p>
+        <div className="login-brand">{tx('login.tasker')}</div>
+        <h1>{tx('login.signIn')}</h1>
+        <p className="muted lead-sm">{tx('login.yourProjectsLiveOnYour')}</p>
 
         <label className="field">
-          <span>E-Mail</span>
+          <span>{tx('login.email')}</span>
           <input
             type="email"
             autoComplete="username"
-            placeholder="du@example.com"
+            placeholder={tx('login.youExampleCom')}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoFocus
@@ -48,7 +49,7 @@ export function Login({ onDone }: { onDone: (account: Account) => void }) {
         </label>
 
         <label className="field">
-          <span>Passwort</span>
+          <span>{tx('login.password')}</span>
           <input
             type="password"
             autoComplete="current-password"
@@ -66,11 +67,11 @@ export function Login({ onDone }: { onDone: (account: Account) => void }) {
 
         <label className="check-row">
           <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-          Angemeldet bleiben
+          {tx('login.keepMeSignedIn')}
         </label>
 
         <button className="btn primary login-go" type="submit" disabled={busy}>
-          {busy ? 'Moment …' : 'Anmelden'}
+          {busy ? tx('login.oneMoment') : tx('login.signIn')}
         </button>
       </form>
     </div>

@@ -11,6 +11,7 @@ import { refClick, useRefResolver } from './refs.js';
 import { ChecklistBadge, StatusDot } from './rows.js';
 import { Hierarchy } from './Cards.js';
 import { useMenu } from './Menu.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Der Inspektor bei einer Mehrfachauswahl: eine Karte je Aufgabe mit ihrer
@@ -33,12 +34,12 @@ export function MultiDetail({ ws }: { ws: Workspace }) {
     <aside className="detail">
       <div className="d-top">
         <div className="crumbs">
-          <b className="multi-head">{tasks.length} Aufgaben ausgewählt</b>
+          <b className="multi-head">{tasks.length}{' '}{tx('multiDetail.tasksSelected')}</b>
         </div>
         <button
           className="icon-btn"
-          title="Auswahl aufheben (Esc)"
-          aria-label="Auswahl aufheben"
+          title={tx('multiDetail.clearSelectionEsc')}
+          aria-label={tx('multiDetail.clearSelection')}
           onClick={clearMulti}
         >
           ✕
@@ -49,8 +50,7 @@ export function MultiDetail({ ws }: { ws: Workspace }) {
       {menu.node}
 
       <p className="hint multi-hint">
-        Text markieren und kopieren, dann in einer anderen Beschreibung auf „bearbeiten“ klicken und
-        einfügen.
+        {tx('multiDetail.selectAndCopyTextThen')}
       </p>
 
       {tasks.map((t) => (
@@ -95,8 +95,8 @@ function Card({ ws, task, onOpen }: { ws: Workspace; task: Task; onOpen: () => v
             {ws.mark(task.markId)?.emoji}
           </span>
         )}
-        <button className="mcard-title" title="Nur diese Aufgabe öffnen" onClick={onOpen}>
-          {task.title || <em>Ohne Titel</em>}
+        <button className="mcard-title" title={tx('multiDetail.openOnlyThisTask')} onClick={onOpen}>
+          {task.title || <em>{tx('multiDetail.untitled')}</em>}
         </button>
         <PrioIcon prio={task.prio} />
         <ChecklistBadge desc={task.desc} />
@@ -109,8 +109,8 @@ function Card({ ws, task, onOpen }: { ws: Workspace; task: Task; onOpen: () => v
           ref={ref}
           className="mcard-desc"
           spellCheck
-          placeholder="Markdown …"
-          aria-label={`Beschreibung von ${task.title}`}
+          placeholder={tx('multiDetail.markdown')}
+          aria-label={tx('multiDetail.descriptionOf', task.title)}
           defaultValue={task.desc}
           onInput={picker.onInput}
           onSelect={picker.onSelect}
@@ -131,8 +131,8 @@ function Card({ ws, task, onOpen }: { ws: Workspace; task: Task; onOpen: () => v
           className="mcard-md md"
           role="button"
           tabIndex={0}
-          title="Klicken zum Bearbeiten · Text markieren zum Kopieren"
-          aria-label={`Beschreibung von ${task.title} bearbeiten`}
+          title={tx('multiDetail.clickToEditSelectText')}
+          aria-label={tx('multiDetail.editDescriptionOf', task.title)}
           onClick={(e) => {
             if (refClick(e) || (e.target as HTMLElement).closest('a[href]')) return;
             setEditing(true);
@@ -144,7 +144,7 @@ function Card({ ws, task, onOpen }: { ws: Workspace; task: Task; onOpen: () => v
             ? { dangerouslySetInnerHTML: { __html: markdownHtml(task.desc, resolve) } }
             : {
                 children: (
-                  <p className="hint mcard-empty">Keine Beschreibung – klicken zum Schreiben</p>
+                  <p className="hint mcard-empty">{tx('multiDetail.noDescriptionClickToWrite')}</p>
                 ),
               })}
         />
@@ -155,9 +155,9 @@ function Card({ ws, task, onOpen }: { ws: Workspace; task: Task; onOpen: () => v
 
 /** Wo die Aufgabe liegt – kurz, ohne den Zusatz hinter dem Mittelpunkt. */
 function whereShort(ws: Workspace, t: Task): string {
-  if (t.parentId) return `unter „${ws.task(t.parentId)?.title ?? ''}“`;
+  if (t.parentId) return tx('multiDetail.under', ws.task(t.parentId)?.title ?? '');
   const ms = ws.milestone(t.milestoneId);
   if (ms) return `◆ ${ms.title}`;
-  if (t.doc) return 'Dokumentation';
+  if (t.doc) return tx('multiDetail.documentation');
   return placeLabel(ws, t);
 }

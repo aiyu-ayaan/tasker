@@ -6,6 +6,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { PRIO_LABEL, STATUS_LABEL } from './icons.js';
 import { useMenu, type Menu, type MenuItem } from './Menu.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /** „Unklar“ und „Blockiert“ werden nicht gesetzt – sie hängen an der Beschreibung (`- ?`, `!>`). */
 const STATUSES = TASK_STATUS;
@@ -23,31 +24,31 @@ export function BulkBar({ ws }: { ws: Workspace }) {
   if (!n) return null;
 
   const tasks = [...multi].map((id) => ws.task(id)).filter((t): t is Task => !!t);
-  const word = (k: number): string => (k === 1 ? 'Aufgabe' : 'Aufgaben');
+  const word = (k: number): string => (k === 1 ? tx('bulkBar.task') : tx('bulkBar.tasks'));
   const run = (action: BulkAction, what: string): void =>
     void bulk(action, (count) => `${count} ${word(count)}: ${what}`);
 
   return (
     <>
-      <div className="bulk" role="toolbar" aria-label="Mehrfachauswahl">
+      <div className="bulk" role="toolbar" aria-label={tx('bulkBar.multiSelection')}>
         <span className="bulk-count">
-          <b>{n}</b> {word(n)} ausgewählt
+          <b>{n}</b> {word(n)}{' '}{tx('bulkBar.selected')}
         </span>
         <span className="bulk-sep" />
         <Btn menu={menu} items={() => statusItems(tasks, run)}>
-          Status
+          {tx('bulkBar.status')}
         </Btn>
         <Btn menu={menu} items={() => prioItems(tasks, run)}>
-          Priorität
+          {tx('bulkBar.priority')}
         </Btn>
         <Btn menu={menu} items={() => markItems(ws, tasks, run)}>
-          Markierung
+          {tx('bulkBar.mark')}
         </Btn>
         <Btn menu={menu} items={() => labelItems(ws, tasks, run)}>
-          Labels
+          {tx('bulkBar.labels')}
         </Btn>
         <Btn menu={menu} items={() => moveItems(ws, tasks, run)}>
-          Verschieben
+          {tx('bulkBar.move')}
         </Btn>
         <span className="bulk-sep" />
         <button
@@ -55,21 +56,21 @@ export function BulkBar({ ws }: { ws: Workspace }) {
           title="A"
           onClick={() => void bulk({ type: 'archive' }, (c) => `${c} ${word(c)} archiviert`)}
         >
-          Archivieren
+          {tx('bulkBar.archive')}
         </button>
         <button
           className="bulk-btn danger-text"
-          title="Entf"
+          title={tx('bulkBar.del')}
           onClick={() =>
-            void bulk({ type: 'trash' }, (c) => `${c} ${word(c)} in den Papierkorb verschoben`)
+            void bulk({ type: 'trash' }, (c) => tx('bulkBar.movedToTrash', c, word(c)))
           }
         >
-          Papierkorb
+          {tx('bulkBar.trash')}
         </button>
         <button
           className="icon-btn bulk-close"
-          title="Auswahl aufheben (Esc)"
-          aria-label="Auswahl aufheben"
+          title={tx('bulkBar.clearSelectionEsc')}
+          aria-label={tx('bulkBar.clearSelection')}
           onClick={clearMulti}
         >
           ✕
@@ -88,31 +89,31 @@ export function BulkBar({ ws }: { ws: Workspace }) {
 export function bulkMenu(ws: Workspace): MenuItem[] {
   const store = useStore.getState();
   const tasks = [...store.multi].map((id) => ws.task(id)).filter((t): t is Task => !!t);
-  const word = (k: number): string => (k === 1 ? 'Aufgabe' : 'Aufgaben');
+  const word = (k: number): string => (k === 1 ? tx('bulkBar.task') : tx('bulkBar.tasks'));
   const run: Run = (action, what) =>
     void store.bulk(action, (count) => `${count} ${word(count)}: ${what}`);
 
   return [
-    { head: `${tasks.length} ausgewählt` },
-    { label: 'Status', sub: statusItems(tasks, run) },
-    { label: 'Priorität', sub: prioItems(tasks, run) },
-    { label: 'Markierung', sub: markItems(ws, tasks, run) },
-    { label: 'Labels', sub: labelItems(ws, tasks, run) },
-    { label: 'Verschieben nach', sub: moveItems(ws, tasks, run) },
+    { head: tx('bulkBar.selected2', tasks.length) },
+    { label: tx('bulkBar.status'), sub: statusItems(tasks, run) },
+    { label: tx('bulkBar.priority'), sub: prioItems(tasks, run) },
+    { label: tx('bulkBar.mark'), sub: markItems(ws, tasks, run) },
+    { label: tx('bulkBar.labels'), sub: labelItems(ws, tasks, run) },
+    { label: tx('bulkBar.moveTo'), sub: moveItems(ws, tasks, run) },
     { sep: true },
     {
-      label: 'Archivieren',
+      label: tx('bulkBar.archive'),
       onSelect: () => void store.bulk({ type: 'archive' }, (c) => `${c} ${word(c)} archiviert`),
     },
-    { label: 'Auswahl aufheben', onSelect: store.clearMulti },
+    { label: tx('bulkBar.clearSelection'), onSelect: store.clearMulti },
     { sep: true },
     {
-      label: 'In den Papierkorb',
+      label: tx('bulkBar.moveToTrash'),
       danger: true,
       onSelect: () =>
-        void store.bulk({ type: 'trash' }, (c) => `${c} ${word(c)} in den Papierkorb verschoben`),
+        void store.bulk({ type: 'trash' }, (c) => tx('bulkBar.movedToTrash', c, word(c))),
     },
-    { label: 'Endgültig löschen', danger: true, onSelect: () => void store.destroyMulti() },
+    { label: tx('bulkBar.deletePermanently'), danger: true, onSelect: () => void store.destroyMulti() },
   ];
 }
 
@@ -123,7 +124,7 @@ export function bulkMenu(ws: Workspace): MenuItem[] {
 export function bulkCellMenu(ws: Workspace, kind: 'mark' | 'prio' | 'tags' | 'status'): MenuItem[] {
   const store = useStore.getState();
   const tasks = [...store.multi].map((id) => ws.task(id)).filter((t): t is Task => !!t);
-  const word = (k: number): string => (k === 1 ? 'Aufgabe' : 'Aufgaben');
+  const word = (k: number): string => (k === 1 ? tx('bulkBar.task') : tx('bulkBar.tasks'));
   const run: Run = (action, what) =>
     void store.bulk(action, (count) => `${count} ${word(count)}: ${what}`);
 
@@ -165,35 +166,35 @@ const statusItems = (tasks: Task[], run: Run): MenuItem[] =>
   STATUSES.map((s) => ({
     label: STATUS_LABEL[s],
     check: allSame(tasks, (t) => t.status, s),
-    onSelect: () => run({ type: 'patch', changes: { status: s } }, `Status → ${STATUS_LABEL[s]}`),
+    onSelect: () => run({ type: 'patch', changes: { status: s } }, tx('bulkBar.status2', STATUS_LABEL[s])),
   }));
 
 const prioItems = (tasks: Task[], run: Run): MenuItem[] =>
   PRIOS.map((v) => ({
-    label: v ? `P${v} · ${PRIO_LABEL[v]}` : 'Keine',
+    label: v ? `P${v} · ${PRIO_LABEL[v]}` : tx('bulkBar.none'),
     check: allSame(tasks, (t) => t.prio, v),
     onSelect: () =>
-      run({ type: 'patch', changes: { prio: v } }, `Priorität → ${v ? PRIO_LABEL[v] : 'keine'}`),
+      run({ type: 'patch', changes: { prio: v } }, tx('bulkBar.priority2', v ? PRIO_LABEL[v] : tx('bulkBar.noneLower'))),
   }));
 
 /** Markierungen gehören einem Projekt – gemischte Auswahl kann das nicht. */
 function markItems(ws: Workspace, tasks: Task[], run: Run): MenuItem[] {
   const projectIds = [...new Set(tasks.map((t) => t.projectId))];
   if (projectIds.length !== 1) {
-    return [{ label: 'Nur für Aufgaben aus einem Projekt', disabled: true }];
+    return [{ label: tx('bulkBar.onlyForTasksFromOne'), disabled: true }];
   }
 
   return [
     {
-      label: 'Keine',
+      label: tx('bulkBar.none'),
       check: allSame(tasks, (t) => t.markId, null),
-      onSelect: () => run({ type: 'patch', changes: { markId: null } }, 'Markierung entfernt'),
+      onSelect: () => run({ type: 'patch', changes: { markId: null } }, tx('bulkBar.markRemoved')),
     },
     ...marksOf(ws, projectIds[0] as string).map((k) => ({
       label: `${k.emoji} ${k.name}`,
       check: allSame(tasks, (t) => t.markId, k.id),
       onSelect: () =>
-        run({ type: 'patch', changes: { markId: k.id } }, `Markierung → ${k.emoji} ${k.name}`),
+        run({ type: 'patch', changes: { markId: k.id } }, tx('bulkBar.mark2', k.emoji, k.name)),
     })),
   ];
 }
@@ -204,30 +205,30 @@ function labelItems(ws: Workspace, tasks: Task[], run: Run): MenuItem[] {
 
   return [
     {
-      label: 'Hinzufügen',
+      label: tx('bulkBar.add'),
       sub: [
         {
-          input: 'Neues Label …',
+          input: tx('bulkBar.newLabel'),
           onSubmit: (value) => {
             const tag = value.replace(/^#+/, '').trim();
-            if (tag) void run({ type: 'tag', tag, add: true }, `Label #${tag} hinzugefügt`);
+            if (tag) void run({ type: 'tag', tag, add: true }, tx('bulkBar.labelAdded', tag));
           },
         },
         ...all.map((g) => ({
           label: `#${g}`,
           check: tasks.every((t) => t.tags.includes(g)),
-          onSelect: () => run({ type: 'tag', tag: g, add: true }, `Label #${g} hinzugefügt`),
+          onSelect: () => run({ type: 'tag', tag: g, add: true }, tx('bulkBar.labelAdded', g)),
         })),
       ],
     },
     {
-      label: 'Entfernen',
+      label: tx('bulkBar.remove'),
       sub: present.length
         ? present.map((g) => ({
             label: `#${g}`,
-            onSelect: () => run({ type: 'tag', tag: g, add: false }, `Label #${g} entfernt`),
+            onSelect: () => run({ type: 'tag', tag: g, add: false }, tx('bulkBar.labelRemoved', g)),
           }))
-        : [{ label: 'Keine Labels vorhanden', disabled: true }],
+        : [{ label: tx('bulkBar.noLabelsYet'), disabled: true }],
     },
   ];
 }
@@ -254,14 +255,14 @@ function moveItems(ws: Workspace, tasks: Task[], run: Run): MenuItem[] {
             projectId: p.id,
           },
         },
-        `nach ${p.name} › Unsortiert verschoben`,
+        tx('bulkBar.movedToUnsorted', p.name),
       ),
   }));
 
   if (projectIds.length !== 1) {
     return [
-      { head: 'Aufgaben aus mehreren Projekten' },
-      { label: 'In Projekt (Backlog)', sub: toProject },
+      { head: tx('bulkBar.tasksFromSeveralProjects') },
+      { label: tx('bulkBar.intoProjectBacklog'), sub: toProject },
     ];
   }
 
@@ -269,18 +270,18 @@ function moveItems(ws: Workspace, tasks: Task[], run: Run): MenuItem[] {
   const to = (target: Record<string, unknown>, label: string): MenuItem => ({
     label,
     onSelect: () =>
-      run({ type: 'move', target: { projectId, ...target } }, `verschoben nach ${label}`),
+      run({ type: 'move', target: { projectId, ...target } }, tx('bulkBar.movedTo', label)),
   });
   const loose = { parentId: null, milestoneId: null, groupId: null };
 
   const items: MenuItem[] = [
-    { head: 'Dokumentation' },
-    to({ ...loose, doc: true }, '📄 Dokumentation'),
-    { head: 'Backlog' },
-    ...sidequestTarget(ws, projectId, (g) => to({ ...loose, groupId: g.id, doc: false }, `★ ${g.title || 'Nebenquests'}`)),
-    to({ ...loose, doc: false }, 'Unsortiert'),
+    { head: tx('bulkBar.documentation') },
+    to({ ...loose, doc: true }, tx('bulkBar.documentation2')),
+    { head: tx('bulkBar.backlog') },
+    ...sidequestTarget(ws, projectId, (g) => to({ ...loose, groupId: g.id, doc: false }, `★ ${g.title || tx('bulkBar.sideQuests')}`)),
+    to({ ...loose, doc: false }, tx('bulkBar.unsorted')),
     ...groupsOf(ws, projectId).map((g) =>
-      to({ ...loose, groupId: g.id, doc: false }, g.title || 'Neue Gruppe'),
+      to({ ...loose, groupId: g.id, doc: false }, g.title || tx('bulkBar.newGroup')),
     ),
   ];
 
@@ -288,12 +289,12 @@ function moveItems(ws: Workspace, tasks: Task[], run: Run): MenuItem[] {
     if (!list.length) return;
     items.push({ head });
     for (const m of list)
-      items.push(to({ milestoneId: m.id, doc: false }, `◆ ${m.title || 'Ohne Titel'}`));
+      items.push(to({ milestoneId: m.id, doc: false }, `◆ ${m.title || tx('bulkBar.untitled')}`));
   };
-  milestones(plannedMilestones(ws, projectId), 'Milestones im Plan');
-  milestones(draftMilestones(ws, projectId), 'Vorbereitete Milestones');
+  milestones(plannedMilestones(ws, projectId), tx('bulkBar.milestonesInThePlan'));
+  milestones(draftMilestones(ws, projectId), tx('bulkBar.preparedMilestones'));
 
-  items.push({ sep: true }, { label: 'In anderes Projekt', sub: toProject });
+  items.push({ sep: true }, { label: tx('bulkBar.intoAnotherProject'), sub: toProject });
   return items;
 }
 

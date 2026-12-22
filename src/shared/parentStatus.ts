@@ -2,6 +2,7 @@ import type { SetStatus, Status, Task } from './model.js';
 import { blockNotes, ownBlocked } from './blockNotes.js';
 import { hasOpenQuestion, openQuestions } from './questions.js';
 import type { Workspace } from './workspace.js';
+import { tx } from './i18n/index.js';
 
 /**
  * Wie sich der Status einer Eltern-Aufgabe ändert, wenn eine ihrer Unteraufgaben
@@ -75,9 +76,9 @@ export const ownImplicit = (t: Task, implicit: Status | null): boolean =>
   (implicit === 'unclear' && unclear(t)) || (implicit === 'blocked' && ownBlocked(t));
 
 const WHY: Partial<Record<Status, string>> = {
-  blocked: 'eine Unteraufgabe ist blockiert',
-  unclear: 'eine Unteraufgabe hat eine offene Frage',
-  open: 'eine Unteraufgabe ist noch offen',
+  blocked: tx('parentStatus.aSubtaskIsBlocked'),
+  unclear: tx('parentStatus.aSubtaskHasAnOpen'),
+  open: tx('parentStatus.aSubtaskIsStillOpen'),
 };
 
 /** Warum ein Task sich anders zeigt als sein eigener Status – für den Tooltip. */
@@ -85,11 +86,11 @@ export function implicitWhy(t: Task, implicit: Status | null): string | undefine
   if (!implicit) return undefined;
   if (implicit === 'unclear' && unclear(t)) {
     const n = openQuestions(t.desc).length;
-    return n === 1 ? 'eine Frage ist offen' : `${n} Fragen sind offen`;
+    return n === 1 ? tx('parentStatus.aQuestionIsOpen') : tx('parentStatus.questionsAreOpen', n);
   }
   if (implicit === 'blocked' && ownBlocked(t)) {
     const why = blockNotes(t.desc).map((b) => b.text).filter(Boolean).join(' · ');
-    return why ? `blockiert: ${why}` : 'blockiert';
+    return why ? tx('parentStatus.blockedBecause', why) : tx('parentStatus.blocked');
   }
   return WHY[implicit];
 }

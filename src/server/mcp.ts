@@ -7,6 +7,7 @@ import { logScopes } from './burnup.js';
 import type { DbCtx } from './db.js';
 import type { EventBus } from './events.js';
 import { Conflict, NotFound, create, inBootstrap, loadBootstrap, move, patch, type Bootstrap } from './repo.js';
+import { tx } from '../shared/i18n/index.js';
 
 /**
  * Der MCP-Endpunkt: Tasker für Claude Code und andere MCP-Clients. Die
@@ -32,8 +33,8 @@ export async function handleMcp(ctx: DbCtx, bus: EventBus, req: Request): Promis
 /* ---------------------------------------------------------------- Hilfen */
 
 const STATUS_HELP =
-  'open = offen, ready = bereit (fertig geplant), progress = in Arbeit, done = erledigt. Unklar und Blockiert sind keine Status: eine Aufgabe ist unklar, solange ihre Beschreibung eine offene Frage enthält (Zeile `- ? Frage`; beantwortet mit eingerückter Zeile `→ Antwort` darunter), und blockiert, solange darin ein Blockiert-Block steht (Zeilen, die mit `!> ` beginnen, dahinter der Grund)';
-const PRIO_HELP = '0 = keine, 1 = hoch, 2 = mittel, 3 = niedrig';
+  tx('mcp.openOpenReadyReadyPlanning');
+const PRIO_HELP = tx('mcp.priorities');
 
 /** Eine Aufgabe oder ein Milestone per ID ("t…"/"m…") oder Nummer ("$142" oder "142"). */
 const key = z.string().min(1).max(64);
@@ -60,13 +61,13 @@ function find<T extends { id: string; ref: number }>(list: T[], k: string): T | 
 
 function taskOf(boot: Bootstrap, k: string): Task {
   const t = find(boot.tasks, k);
-  if (!t) throw new Error(`Aufgabe ${k} gibt es nicht (oder sie ist archiviert).`);
+  if (!t) throw new Error(tx('mcp.taskDoesNotExistOr', k));
   return t;
 }
 
 function milestoneOf(boot: Bootstrap, k: string): Milestone {
   const m = find(boot.milestones, k);
-  if (!m) throw new Error(`Milestone ${k} gibt es nicht (oder er ist archiviert).`);
+  if (!m) throw new Error(tx('mcp.milestoneDoesNotExistOr', k));
   return m;
 }
 
@@ -75,17 +76,17 @@ function projectOf(boot: Bootstrap, k: string): string {
   const p =
     boot.projects.find((x) => x.id === k) ??
     boot.projects.find((x) => x.name.trim().toLowerCase() === k.trim().toLowerCase());
-  if (!p) throw new Error(`Projekt ${k} gibt es nicht. Vorhanden: ${boot.projects.map((x) => x.name).join(', ')}.`);
+  if (!p) throw new Error(tx('mcp.projectDoesNotExistAvailable', k, boot.projects.map((x) => x.name).join(', ')));
   return p.id;
 }
 
 /** Wo eine Aufgabe steht, in Worten – so wie die Reiter der App. */
 function placeOf(boot: Bootstrap, t: Task): string {
-  if (t.parentId) return `Unteraufgabe von $${boot.tasks.find((p) => p.id === t.parentId)?.ref ?? '?'}`;
-  if (t.milestoneId) return `Milestone ${boot.milestones.find((m) => m.id === t.milestoneId)?.title ?? '?'}`;
-  if (t.groupId) return `Gruppe ${boot.groups.find((g) => g.id === t.groupId)?.title ?? '?'}`;
-  if (t.doc) return 'Dokumentation';
-  return 'Backlog';
+  if (t.parentId) return tx('mcp.subtaskOf', boot.tasks.find((p) => p.id === t.parentId)?.ref ?? '?');
+  if (t.milestoneId) return tx('mcp.milestone', boot.milestones.find((m) => m.id === t.milestoneId)?.title ?? '?');
+  if (t.groupId) return tx('mcp.group', boot.groups.find((g) => g.id === t.groupId)?.title ?? '?');
+  if (t.doc) return tx('mcp.documentation');
+  return tx('mcp.backlog');
 }
 
 function brief(boot: Bootstrap, t: Task) {
@@ -134,12 +135,12 @@ async function safely(fn: () => unknown) {
   } catch (e) {
     const message =
       e instanceof NotFound
-        ? 'Nicht gefunden.'
+        ? tx('mcp.notFound')
         : e instanceof Conflict
-          ? 'Inzwischen woanders geändert – bitte neu lesen.'
+          ? tx('mcp.changedElsewhereInTheMeantime')
           : e instanceof Error
             ? e.message
-            : 'Fehler';
+            : tx('mcp.error');
     return { ...text(message), isError: true };
   }
 }
@@ -151,10 +152,10 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
     { name: 'tasker', version: '0.1.0' },
     {
       instructions:
-        'Tasker ist die Aufgabenverwaltung des Nutzers. Aufgaben haben eine feste Nummer ($142), ' +
-        'über die sie im Text verwiesen werden. Zuerst `list_projects` für den Überblick, dann ' +
-        '`list_tasks` oder `get_task`. Aufgaben lassen sich anlegen und ändern, nicht löschen. ' +
-        'Neue Aufgaben landen immer im Backlog unter „Unsortiert“.',
+        tx('mcp.taskerIsTheUserS') +
+        tx('mcp.byWhichTheyAreReferenced') +
+        tx('mcp.listTasksOrGetTask') +
+        tx('mcp.newTasksAlwaysLandIn'),
     },
   );
 
@@ -167,10 +168,10 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
   server.registerTool(
     'list_projects',
     {
-      title: 'Projekte',
+      title: tx('mcp.projects'),
       description:
-        'Alle Projekte mit ihren Milestones, Gruppen und Markierungen. Liefert die IDs, die die ' +
-        'anderen Werkzeuge brauchen.',
+        tx('mcp.allProjectsWithTheirMilestones') +
+        tx('mcp.otherToolsNeed'),
       annotations: { readOnlyHint: true },
     },
     () =>
@@ -196,19 +197,19 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
   server.registerTool(
     'list_tasks',
     {
-      title: 'Aufgaben suchen',
+      title: tx('mcp.searchTasks'),
       description:
-        'Aktive (nicht archivierte) Aufgaben, gefiltert. Ohne Filter alle offenen Aufgaben. ' +
-        'Liefert nur eine Kurzfassung – die Beschreibung gibt es mit `get_task`.',
+        tx('mcp.activeNotArchivedTasksFiltered') +
+        tx('mcp.returnsOnlyASummaryThe'),
       inputSchema: {
-        projectId: opt(z.string()).describe('Nur dieses Projekt (ID oder Name).'),
-        milestone: opt(key).describe('Nur dieser Milestone (ID oder $Nummer).'),
-        parent: opt(key).describe('Nur die direkten Unteraufgaben dieser Aufgabe.'),
-        status: opt(z.array(z.enum(TASK_STATUS))).describe(`Nur diese Status. ${STATUS_HELP}`),
-        includeDone: opt(z.boolean()).describe('Auch erledigte zeigen (Vorgabe: nein).'),
-        includeDocs: opt(z.boolean()).describe('Auch Dokumentationsseiten zeigen (Vorgabe: nein).'),
-        query: opt(z.string().max(200)).describe('Suchtext in Titel und Beschreibung.'),
-        limit: opt(z.number().int().min(1).max(500)).describe('Höchstens so viele (Vorgabe: 100).'),
+        projectId: opt(z.string()).describe(tx('mcp.onlyThisProjectIdOr')),
+        milestone: opt(key).describe(tx('mcp.onlyThisMilestoneIdOr')),
+        parent: opt(key).describe(tx('mcp.onlyTheDirectSubtasksOf')),
+        status: opt(z.array(z.enum(TASK_STATUS))).describe(tx('mcp.onlyTheseStatuses', STATUS_HELP)),
+        includeDone: opt(z.boolean()).describe(tx('mcp.alsoShowDoneOnesDefault')),
+        includeDocs: opt(z.boolean()).describe(tx('mcp.alsoShowDocumentationPagesDefault')),
+        query: opt(z.string().max(200)).describe(tx('mcp.searchTextInTitleAnd')),
+        limit: opt(z.number().int().min(1).max(500)).describe(tx('mcp.atMostThisManyDefault')),
       },
       annotations: { readOnlyHint: true },
     },
@@ -236,9 +237,9 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
   server.registerTool(
     'get_task',
     {
-      title: 'Aufgabe lesen',
-      description: 'Eine Aufgabe vollständig: Beschreibung (Markdown), Unteraufgaben, Abhängigkeiten.',
-      inputSchema: { task: key.describe('ID oder $Nummer der Aufgabe.') },
+      title: tx('mcp.readTask'),
+      description: tx('mcp.oneTaskInFullDescription'),
+      inputSchema: { task: key.describe(tx('mcp.idOrNumberOfThe')) },
       annotations: { readOnlyHint: true },
     },
     (a) =>
@@ -251,26 +252,26 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
   server.registerTool(
     'create_task',
     {
-      title: 'Aufgabe anlegen',
+      title: tx('mcp.createTask'),
       description:
-        'Legt eine Aufgabe an. Sie landet immer im Backlog des Projekts unter „Unsortiert“ – ' +
-        'einen anderen Ort (Milestone, Gruppe, Elternaufgabe, Dokumentation) vergibt der ' +
-        'Nutzer selbst. Nicht gebrauchte Felder einfach weglassen.',
+        tx('mcp.createsATaskItAlways') +
+        tx('mcp.anyOtherPlaceMilestoneGroup') +
+        tx('mcp.userSimplyOmitFieldsYou'),
       inputSchema: {
         title: z.string().min(1).max(500),
-        desc: opt(z.string().max(200_000)).describe('Beschreibung in Markdown.'),
-        projectId: opt(z.string()).describe('Projekt (ID oder Name). Pflicht.'),
+        desc: opt(z.string().max(200_000)).describe(tx('mcp.descriptionInMarkdown')),
+        projectId: opt(z.string()).describe(tx('mcp.projectIdOrNameRequired')),
         status: opt(z.enum(TASK_STATUS)).describe(STATUS_HELP),
         prio: opt(z.number().int().min(0).max(3)).describe(PRIO_HELP),
         markId: opt(z.string()),
         tags: opt(z.array(z.string().min(1).max(60))),
-        deps: opt(z.array(key)).describe('Aufgaben, auf die diese wartet (ID oder $Nummer).'),
+        deps: opt(z.array(key)).describe(tx('mcp.tasksThisOneWaitsFor')),
       },
     },
     (a) =>
       safely(() => {
         const boot = loadBootstrap(ctx);
-        if (!a.projectId) throw new Error('projectId fehlt.');
+        if (!a.projectId) throw new Error(tx('mcp.projectidIsMissing'));
 
         // Neues liegt pauschal lose im Backlog („Unsortiert“) – einsortiert wird in der App.
         const input: Record<string, unknown> = {
@@ -297,28 +298,28 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
   server.registerTool(
     'update_task',
     {
-      title: 'Aufgabe ändern',
+      title: tx('mcp.changeTask'),
       description:
-        'Ändert eine Aufgabe. Nur die angegebenen Felder werden angefasst; leere Felder bleiben, ' +
-        `wie sie sind. \`tags\` und \`deps\` ersetzen die bisherige Liste (die Labels ` +
-        `"${AI_CREATED}" und "${AI_UPDATED}" bleiben). Ort ändern: \`parent\`, ` +
-        `\`milestone\` oder \`groupId\` setzen – mit "${NONE}" löst sich die Aufgabe davon und ` +
-        `landet im Backlog. "${NONE}" entfernt auch die Markierung.`,
+        tx('mcp.changesATaskOnlyThe') +
+        tx('mcp.asTheyAreTagsAnd') +
+        tx('mcp.andRemainToChangeThe', AI_CREATED, AI_UPDATED) +
+        tx('mcp.milestoneOrGroupidWithThe', NONE) +
+        tx('mcp.landsInTheBacklogAlso', NONE),
       inputSchema: {
-        task: key.describe('ID oder $Nummer der Aufgabe.'),
+        task: key.describe(tx('mcp.idOrNumberOfThe')),
         title: opt(z.string().min(1).max(500)),
-        desc: opt(z.string().max(200_000)).describe('Beschreibung in Markdown.'),
+        desc: opt(z.string().max(200_000)).describe(tx('mcp.descriptionInMarkdown')),
         status: opt(z.enum(TASK_STATUS)).describe(STATUS_HELP),
         prio: opt(z.number().int().min(0).max(3)).describe(PRIO_HELP),
-        doc: opt(z.boolean()).describe('Dokumentationsseite statt Aufgabe.'),
-        markId: opt(z.string().max(64)).describe(`Markierung, "${NONE}" = keine.`),
+        doc: opt(z.boolean()).describe(tx('mcp.documentationPageInsteadOfA')),
+        markId: opt(z.string().max(64)).describe(tx('mcp.markNone', NONE)),
         tags: opt(z.array(z.string().min(1).max(60))),
-        deps: opt(z.array(key)).describe('Aufgaben, auf die diese wartet (ID oder $Nummer).'),
-        parent: opt(z.string().max(64)).describe(`Neue Elternaufgabe, "${NONE}" = keine.`),
-        milestone: opt(z.string().max(64)).describe(`Neuer Milestone, "${NONE}" = keiner.`),
-        groupId: opt(z.string().max(64)).describe(`Neue Gruppe, "${NONE}" = keine.`),
-        projectId: opt(z.string()).describe('In anderes Projekt, ID oder Name (nur für lose Aufgaben nötig).'),
-        version: opt(z.number().int().positive()).describe('Erwartete Version; ohne gilt die aktuelle.'),
+        deps: opt(z.array(key)).describe(tx('mcp.tasksThisOneWaitsFor')),
+        parent: opt(z.string().max(64)).describe(tx('mcp.newParentTaskNone', NONE)),
+        milestone: opt(z.string().max(64)).describe(tx('mcp.newMilestoneNone', NONE)),
+        groupId: opt(z.string().max(64)).describe(tx('mcp.newGroupNone', NONE)),
+        projectId: opt(z.string()).describe(tx('mcp.intoAnotherProjectIdOr')),
+        version: opt(z.number().int().positive()).describe(tx('mcp.expectedVersionWithoutItThe')),
       },
     },
     (a) =>
@@ -344,7 +345,7 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
             ...target,
             ...(projectId !== undefined ? { projectId: projectOf(boot, projectId) } : {}),
           }) as Task;
-          changed({ type: 'reload', reason: 'Über MCP verschoben' });
+          changed({ type: 'reload', reason: tx('mcp.movedViaMcp') });
           version = moved.version;
           boot = loadBootstrap(ctx);
         }
@@ -367,7 +368,7 @@ function buildServer(ctx: DbCtx, bus: EventBus): McpServer {
             // Der Status einer Unteraufgabe kann den der Eltern-Aufgaben mitziehen.
             inBootstrap(ctx, 'task', t.id) && !('status' in changes && (updated as Task).parentId)
               ? { type: 'upsert', kind: 'task', object: updated }
-              : { type: 'reload', reason: 'Über MCP geändert' },
+              : { type: 'reload', reason: tx('mcp.changedViaMcp') },
           );
           boot = loadBootstrap(ctx);
         }

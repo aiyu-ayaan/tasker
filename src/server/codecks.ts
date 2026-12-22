@@ -3,6 +3,7 @@ import type { Prio } from '../shared/model.js';
 import { prependQuestion } from '../shared/questions.js';
 import type { DbCtx } from './db.js';
 import { create } from './repo.js';
+import { tx } from '../shared/i18n/index.js';
 
 /**
  * Import aus dem CSV-Export von Codecks („Export as CSV“ über die Mehrfachauswahl).
@@ -93,7 +94,7 @@ export function parseCsv(text: string): string[][] {
 
 export function readCodecksCsv(text: string): CodecksCard[] {
   const [head, ...rows] = parseCsv(text);
-  if (!head) throw new Error('Die Datei ist leer.');
+  if (!head) throw new Error(tx('codecks.theFileIsEmpty'));
   const index = Object.fromEntries(
     Object.entries(COLUMNS).map(([key, name]) => [key, head.indexOf(name)]),
   ) as Record<keyof typeof COLUMNS, number>;
@@ -101,7 +102,7 @@ export function readCodecksCsv(text: string): CodecksCard[] {
     .filter(([key, i]) => i < 0 && !OPTIONAL.has(key))
     .map(([key]) => COLUMNS[key as keyof typeof COLUMNS]);
   if (missing.length) {
-    throw new Error(`Das ist kein Codecks-Export mit allen nötigen Spalten – es fehlt: ${missing.join(', ')}.`);
+    throw new Error(tx('codecks.thisIsNotACodecks', missing.join(', ')));
   }
 
   const get = (r: string[], key: keyof typeof COLUMNS): string =>
@@ -145,7 +146,7 @@ class DryRun extends Error {}
  */
 export function importCodecks(ctx: DbCtx, text: string, o: { dryRun?: boolean } = {}): CodecksSummary {
   const cards = readCodecksCsv(text);
-  if (!cards.length) throw new Error('Die Datei enthält keine Karten.');
+  if (!cards.length) throw new Error(tx('codecks.theFileContainsNoCards'));
   let summary!: CodecksSummary;
 
   try {
@@ -164,7 +165,7 @@ function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
   const unknownParent = cards.find((c) => c.parentId && !byId.has(c.parentId));
   if (unknownParent) {
     throw new Error(
-      `„${unknownParent.title}“ hängt an einer Hero-Card, die nicht im Export ist. Bitte die Hero-Card mit exportieren.`,
+      tx('codecks.hangsOnAHeroCard', unknownParent.title),
     );
   }
 
@@ -189,7 +190,7 @@ function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
     let id = projectIds.get(key);
     if (id) return id;
     const exists = ctx.sqlite.prepare('SELECT 1 FROM project WHERE name = ?').get(key);
-    if (exists) throw new Error(`Das Projekt „${key}“ gibt es schon – der Import würde es doppelt anlegen.`);
+    if (exists) throw new Error(tx('codecks.theProjectAlreadyExistsThe', key));
     id = (create(ctx, 'project', { name: key }) as { id: string }).id;
     projectIds.set(key, id);
     summary.projects.push(key);
@@ -247,7 +248,7 @@ function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
     const task = create(ctx, 'task', {
       projectId,
       title: card.title,
-      desc: unclear ? prependQuestion(descOf(card), '(was ist unklar?)') : descOf(card),
+      desc: unclear ? prependQuestion(descOf(card), tx('codecks.whatIsUnclear')) : descOf(card),
       prio: PRIO[card.priority] ?? 0,
       status: 'open',
       doc,
@@ -307,7 +308,7 @@ export function convertCodecksRefs(
   o: { dryRun?: boolean } = {},
 ): CodecksRefsResult {
   const cards = csvs.flatMap((csv) => readCodecksCsv(csv));
-  if (!cards.length) throw new Error('Die Dateien enthalten keine Karten.');
+  if (!cards.length) throw new Error(tx('codecks.theFilesContainNoCards'));
   const all = <T>(sql: string, ...p: unknown[]): T[] => ctx.sqlite.prepare(sql).all(...p) as T[];
 
   const byCode = new Map<string, CodecksCard>();
@@ -316,7 +317,7 @@ export function convertCodecksRefs(
     if (code) byCode.set(code, c);
   }
   if (!byCode.size) {
-    throw new Error('Im Export fehlt die Spalte „Card link“ – ohne sie sind die Kürzel nicht bekannt.');
+    throw new Error(tx('codecks.theExportIsMissingThe'));
   }
   const base = cards.map((c) => /^(https?:\/\/[^/]+)\/card\//.exec(c.link)?.[1]).find(Boolean) ?? null;
   const maxRef =
@@ -344,7 +345,7 @@ export function convertCodecksRefs(
   const resolve = (code: string): CodecksRefChange => {
     const card = byCode.get(code);
     const link = base ? `${base}/card/${code}` : null;
-    if (!card) return { code, ref: null, target: null, link, reason: 'Karte nicht im Export' };
+    if (!card) return { code, ref: null, target: null, link, reason: tx('codecks.cardNotInTheExport') };
     const pids = idsOf(card.project);
     const hits = rows.filter((r) => pids.includes(r.project_id) && r.title.trim() === card.title.trim());
     if (hits.length === 1) {
@@ -356,7 +357,7 @@ export function convertCodecksRefs(
       ref: null,
       target: null,
       link,
-      reason: hits.length ? `${hits.length} Einträge heißen „${card.title}“` : `„${card.title}“ nicht gefunden`,
+      reason: hits.length ? tx('codecks.entriesAreCalled', hits.length, card.title) : tx('codecks.notFound', card.title),
     };
   };
 
@@ -378,7 +379,7 @@ export function convertCodecksRefs(
             ref: null,
             target: null,
             link: null,
-            reason: `unklar – $${code} gibt es auch in Tasker, bleibt stehen`,
+            reason: tx('codecks.ambiguousAlsoExistsInTasker', code),
           });
           return m;
         }

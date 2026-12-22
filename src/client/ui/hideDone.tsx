@@ -4,6 +4,7 @@ import { isDone } from '@shared/model.js';
 import { outline, type OutlineRow } from '@shared/outline.js';
 import { collapsedOf, scopeProjectIds, useStore } from '../store.js';
 import { HIDE_DONE_ICON } from './icons.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Im Plan lassen sich erledigte Aufgaben ausblenden (Wunsch des Nutzers). Das
@@ -216,7 +217,7 @@ export async function toggleHideDone(): Promise<void> {
 export function HideDoneSwitch() {
   const { view, hideDone } = useStore();
   if (view !== 'plan') return null;
-  const label = hideDone ? 'Erledigte einblenden' : 'Erledigte ausblenden';
+  const label = hideDone ? tx('hideDone.showFinished') : tx('hideDone.hideFinished');
   return (
     <button
       className={`head-icon ${hideDone ? 'on' : ''}`}

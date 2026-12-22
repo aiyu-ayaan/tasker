@@ -4,6 +4,7 @@ import { ApiError, api, type Drawing, type Scene } from '../api.js';
 import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
 import { imageOf } from './previews.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Der Zeichen-Editor ist Excalidraw. Das Paket ist groß, deshalb wird es erst
@@ -68,9 +69,9 @@ export function DrawingEditor({ drawing, onClose }: { drawing: Drawing; onClose:
         if (pending.current === changes.scene) pending.current = null;
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) {
-          say('Zeichnung wurde woanders geändert – bitte neu öffnen.');
+          say(tx('drawingEditor.drawingWasChangedElsewherePlease'));
         } else {
-          say(e instanceof Error ? e.message : 'Speichern fehlgeschlagen');
+          say(e instanceof Error ? e.message : tx('drawingEditor.savingFailed'));
         }
       } finally {
         setSaving(false);
@@ -114,32 +115,32 @@ export function DrawingEditor({ drawing, onClose }: { drawing: Drawing; onClose:
   // Direkt an body: im Inspektor wäre der Editor in dessen Ebene gefangen,
   // und Karten oder Leisten der Seite lägen darüber.
   return createPortal(
-    <div className="draw-modal" role="dialog" aria-label="Zeichnung bearbeiten">
+    <div className="draw-modal" role="dialog" aria-label={tx('drawingEditor.editDrawing')}>
       <header className="draw-head">
         <input
           className="draw-name"
           value={name}
-          aria-label="Name der Zeichnung"
+          aria-label={tx('drawingEditor.drawingName')}
           onChange={(e) => setName(e.target.value)}
         />
-        <span className="muted small">{saving ? 'Speichert …' : 'Gespeichert'}</span>
+        <span className="muted small">{saving ? tx('drawingEditor.saving') : tx('drawingEditor.saved')}</span>
         <button className="danger" onClick={() => void remove()}>
-          Löschen
+          {tx('drawingEditor.delete')}
         </button>
         <button className="btn" onClick={() => void close()}>
-          Fertig
+          {tx('drawingEditor.done')}
         </button>
       </header>
 
       <div className="draw-canvas">
-        <Suspense fallback={<p className="muted pad">Editor wird geladen …</p>}>
+        <Suspense fallback={<p className="muted pad">{tx('drawingEditor.loadingEditor')}</p>}>
           <Excalidraw
             initialData={{
               elements: drawing.scene.elements as never,
               files: (drawing.scene.files ?? {}) as never,
               scrollToContent: true,
             }}
-            langCode="de-DE"
+            langCode="en"
             theme={dark() ? 'dark' : 'light'}
             onChange={(elements, _appState, files) => {
               const sig = signature(elements as unknown[]);

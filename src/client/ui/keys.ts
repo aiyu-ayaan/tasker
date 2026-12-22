@@ -7,6 +7,7 @@ import { shownCollapsed, useStore } from '../store.js';
 import { addAndEdit, addChild, addSibling, indent, moveRowBy, outdent, toBacklog } from './actions.js';
 import type { Menu } from './Menu.js';
 import { locationMenu, rowMenu } from './rowMenu.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Tastaturbedienung aus dem Prototyp. Sie arbeitet auf derselben
@@ -68,14 +69,14 @@ export function useKeys(ws: Workspace, rows: OutlineRow[], menu: Menu, cards: Ca
           e.preventDefault();
           void store.bulk(
             { type: 'trash' },
-            (c) => `${c} ${c === 1 ? 'Aufgabe' : 'Aufgaben'} in den Papierkorb verschoben`,
+            (c) => tx('keys.movedToTrash', c, c === 1 ? tx('keys.task') : tx('keys.tasks')),
           );
           return;
         }
         if (e.key === 'a' || e.key === 'A') {
           void store.bulk(
             { type: 'archive' },
-            (c) => `${c} ${c === 1 ? 'Aufgabe' : 'Aufgaben'} archiviert`,
+            (c) => `${c} ${c === 1 ? tx('keys.task') : tx('keys.tasks')} archiviert`,
           );
           return;
         }

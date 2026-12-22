@@ -13,6 +13,7 @@ import { ligatureAt } from '@shared/ligatures.js';
 import { termHits } from '@shared/glossary.js';
 import { todayStamp } from '@shared/designStats.js';
 import { schema } from './schema.js';
+import { tx } from '../../../shared/i18n/index.js';
 
 const N = schema.nodes;
 const M = schema.marks;
@@ -131,7 +132,7 @@ export function insertBlock(node: PMNode, select: 'inside' | 'after' = 'after'):
 /** Eine neue Tabelle: Kopf mit zwei Spalten, eine leere Zeile – wie in Beschreibungen. */
 export const newTable = (): PMNode =>
   N.table.create(null, [
-    N.table_row.create(null, [N.table_header.create(null, schema.text('Spalte 1')), N.table_header.create(null, schema.text('Spalte 2'))]),
+    N.table_row.create(null, [N.table_header.create(null, schema.text(tx('plugins.column1'))), N.table_header.create(null, schema.text(tx('plugins.column2')))]),
     N.table_row.create(null, [N.table_cell.create(), N.table_cell.create()]),
   ]);
 

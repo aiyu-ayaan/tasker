@@ -36,9 +36,9 @@ describe('Editor: Markdown hin und zurück', () => {
   });
 
   it('Entscheidungen mit Datum und Begründung', () => {
-    same('> [!Entscheidung 28.11.2026] Kein Doppelsprung\n> Passt nicht zum Gewicht der Figur.');
-    same('> [!Entscheidung] Ohne Datum');
-    const doc = parseMarkdown('> [!Entscheidung 01.12.2026] Titel\n> Grund');
+    same('> [!Decision 28.11.2026] Kein Doppelsprung\n> Passt nicht zum Gewicht der Figur.');
+    same('> [!Decision] Ohne Datum');
+    const doc = parseMarkdown('> [!Decision 01.12.2026] Titel\n> Grund');
     assert.equal(doc.firstChild?.type.name, 'decision');
     assert.equal(doc.firstChild?.attrs['date'], '01.12.2026');
   });
@@ -132,7 +132,7 @@ describe('Editor: Markdown hin und zurück', () => {
         '  → 6 m/s',
         '- ? Gibt es Rennen?',
         '',
-        '> [!Entscheidung 28.11.2026] Kein Doppelsprung',
+        '> [!Decision 28.11.2026] Kein Doppelsprung',
         '> Passt nicht zum Gewicht.',
         '',
         '![[zeichnung:Sprungkurve]]',
@@ -142,4 +142,8 @@ describe('Editor: Markdown hin und zurück', () => {
       ].join('\n'),
     );
   });
+});
+
+it('decision blocks written by the German version are still read', () => {
+  assert.match(roundTrip('> [!Entscheidung 28.11.2026] Title\n> Why.'), /^> \[!Decision 28\.11\.2026\] Title/);
 });

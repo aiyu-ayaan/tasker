@@ -30,6 +30,7 @@ import {
 } from './editor/plugins.js';
 import { schema } from './editor/schema.js';
 import { DecisionView, EmbedRegistry, EmbedView, QuestionView, RefView, type RefLook } from './editor/views.js';
+import { tx } from '../../shared/i18n/index.js';
 
 const N = schema.nodes;
 const M = schema.marks;
@@ -43,13 +44,13 @@ export const freshTasks = new Map<string, number>();
 /** Die Befehle im `/`-Menü (W9): wie in Beschreibungen, dazu Entscheidung, Katalog, Zeichnung. */
 type Slash = { id: string; label: string; hint: string; keywords: string[] };
 const SLASH: Slash[] = [
-  { id: 'todo', label: 'TodoListe', hint: '[ ]', keywords: ['todo', 'checkliste', 'checkbox', 'aufgaben'] },
-  { id: 'question', label: 'Offene Frage', hint: '?', keywords: ['frage', 'unklar', 'offen', 'question'] },
-  { id: 'list', label: 'Liste', hint: '-', keywords: ['liste', 'aufzählung', 'punkte', 'list'] },
-  { id: 'table', label: 'Tabelle', hint: '', keywords: ['tabelle', 'table', 'spalten', 'zeilen'] },
-  { id: 'decision', label: 'Entscheidung', hint: '', keywords: ['entscheidung', 'beschluss', 'decision'] },
-  { id: 'catalog', label: 'Katalog', hint: '', keywords: ['katalog', 'tabelle', 'gegner', 'liste'] },
-  { id: 'draw', label: 'Zeichnung', hint: '', keywords: ['zeichnung', 'skizze', 'excalidraw', 'draw'] },
+  { id: 'todo', label: tx('sectionEditor.todolist'), hint: '[ ]', keywords: ['todo', 'checklist', 'checkbox', 'tasks'] },
+  { id: 'question', label: tx('sectionEditor.openQuestion'), hint: '?', keywords: ['unclear', 'open', 'question'] },
+  { id: 'list', label: tx('sectionEditor.list'), hint: '-', keywords: ['list', tx('sectionEditor.bulleted'), 'points', 'list'] },
+  { id: 'table', label: tx('sectionEditor.table'), hint: '', keywords: ['table', 'table', 'spalten', 'zeilen'] },
+  { id: 'decision', label: tx('sectionEditor.decision'), hint: '', keywords: ['decision', 'beschluss', 'decision'] },
+  { id: 'catalog', label: tx('sectionEditor.catalog'), hint: '', keywords: ['catalog', 'table', 'enemies', 'list'] },
+  { id: 'draw', label: tx('sectionEditor.drawing'), hint: '', keywords: ['drawing', 'skizze', 'excalidraw', 'draw'] },
 ];
 
 type Menu =
@@ -59,7 +60,7 @@ type Menu =
 type Bubble = { left: number; top: number; text: string; link: boolean };
 
 /** Ein Katalogname, der im Projekt noch frei ist. */
-const freeName = (catalogs: Catalog[], base = 'Katalog'): string => {
+const freeName = (catalogs: Catalog[], base = tx('sectionEditor.catalog')): string => {
   const taken = new Set(catalogs.map((c) => c.name.toLowerCase()));
   if (!taken.has(base.toLowerCase())) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
@@ -114,12 +115,12 @@ export function SectionEditor({
   };
   const look: RefLook = (n) => {
     const t = resolve(n);
-    if (!t) return { label: `$${n}`, className: 'ref missing', title: `$${n} gibt es nicht (mehr) – gelöscht oder nie angelegt` };
+    if (!t) return { label: `$${n}`, className: 'ref missing', title: tx('sectionEditor.doesNotExistAnymoreDeleted', n) };
     const cls = `ref${t.section ? ' sec-ref' : ''}${t.done ? ' done' : ''}${t.archived || t.dropped ? ' gone' : ''}`;
     return {
       label: refLabel(t),
       className: cls,
-      title: `$${n}${t.archived ? ' · archiviert' : ''}${t.dropped ? ' · verworfen' : ''}${t.done ? ' · erledigt' : ''} – Klick öffnet`,
+      title: tx('sectionEditor.clickToOpen', n, t.archived ? tx('common.suffixArchived') : '', t.dropped ? tx('common.suffixDiscarded') : '', t.done ? tx('common.suffixDone') : ''),
     };
   };
 
@@ -226,7 +227,7 @@ export function SectionEditor({
     void drawings.add((token) => {
       const name = /^!\[\[zeichnung:(.+)\]\]$/.exec(token)?.[1] ?? '';
       const cur = view.current;
-      if (cur) insertBlock(N.embed.create({ kind: 'zeichnung', name }))(cur.state, cur.dispatch);
+      if (cur) insertBlock(N.embed.create({ kind: 'drawing', name }))(cur.state, cur.dispatch);
     });
   };
 
@@ -291,7 +292,7 @@ export function SectionEditor({
     const { from, to } = v.state.selection;
     const text = v.state.doc.textBetween(from, to, ' ', ' ').replace(/\s+/g, ' ').trim();
     if (!text) return;
-    const cut = text.length > 60 ? `${text.slice(0, 57).trimEnd()}…` : text;
+    const cut = text.length > 60 ? tx('sectionEditor.text', text.slice(0, 57).trimEnd()) : text;
     const title = cut.charAt(0).toUpperCase() + cut.slice(1);
     const docBefore = v.state.doc;
     setBubble(null);
@@ -304,7 +305,7 @@ export function SectionEditor({
     const map = cur.state.doc.eq(docBefore) ? { from, to } : null;
     if (map) cur.dispatch(cur.state.tr.addMark(map.from, map.to, M.linked.create({ ref: t.ref })));
     flush();
-    useStore.getState().say(`$${t.ref} angelegt – hängt an §${latest.current.section.num}, die Stelle bleibt markiert`);
+    useStore.getState().say(tx('sectionEditor.createdAttachedToTheSpot', t.ref, latest.current.section.num));
   };
 
   const applyLink = (): void => {
@@ -328,7 +329,7 @@ export function SectionEditor({
     const state = EditorState.create({ doc, plugins: designPlugins(env) });
     const v = new EditorView(host.current, {
       state,
-      attributes: { class: 'pm body-text', spellcheck: 'false', 'aria-label': `Text von §${section.num} ${task.title}` },
+      attributes: { class: 'pm body-text', spellcheck: 'false', 'aria-label': tx('sectionEditor.textOf', section.num, task.title) },
       nodeViews: {
         question: (node, view, getPos) => new QuestionView(node, view, getPos),
         decision: (node) => new DecisionView(node),
@@ -507,58 +508,58 @@ export function SectionEditor({
   return (
     <div className={`sec-edit${focused ? ' focused' : ''}`} ref={hostBox}>
       {!reading && (
-        <div className="sec-tools" role="toolbar" aria-label="Einfügen">
+        <div className="sec-tools" role="toolbar" aria-label={tx('sectionEditor.insert')}>
           {dictation.supported && (
-            <button type="button" className={dictation.active ? 'on' : ''} title="Diktieren" {...dictation.press}>
+            <button type="button" className={dictation.active ? 'on' : ''} title={tx('sectionEditor.dictate')} {...dictation.press}>
               {TOOL_ICON.mic}
             </button>
           )}
-          <button type="button" title="Aufzählung" onMouseDown={run('list')}>
+          <button type="button" title={tx('sectionEditor.bulletedList')} onMouseDown={run('list')}>
             {TOOL_ICON.list}
           </button>
-          <button type="button" title="Nummerierte Liste" onMouseDown={run('olist')}>
+          <button type="button" title={tx('sectionEditor.numberedList')} onMouseDown={run('olist')}>
             {TOOL_ICON.olist}
           </button>
-          <button type="button" title="Checkliste" onMouseDown={run('todo')}>
+          <button type="button" title={tx('sectionEditor.checklist')} onMouseDown={run('todo')}>
             {TOOL_ICON.todo}
           </button>
-          <button type="button" title="Frage (Zeile mit ? beginnen)" onMouseDown={run('question')}>
+          <button type="button" title={tx('sectionEditor.questionStartALineWith')} onMouseDown={run('question')}>
             {TOOL_ICON.question}
           </button>
-          <button type="button" title="Entscheidung" onMouseDown={run('decision')}>
+          <button type="button" title={tx('sectionEditor.decision')} onMouseDown={run('decision')}>
             {TOOL_ICON.decision}
           </button>
-          <button type="button" title="Tabelle" onMouseDown={run('table')}>
+          <button type="button" title={tx('sectionEditor.table')} onMouseDown={run('table')}>
             {TOOL_ICON.table}
           </button>
-          <button type="button" title="Katalog" onMouseDown={run('catalog')}>
+          <button type="button" title={tx('sectionEditor.catalog')} onMouseDown={run('catalog')}>
             {TOOL_ICON.catalog}
           </button>
-          <button type="button" title="Zeichnung" onMouseDown={run('draw')} disabled={drawings.busy}>
+          <button type="button" title={tx('sectionEditor.drawing')} onMouseDown={run('draw')} disabled={drawings.busy}>
             {TOOL_ICON.draw}
           </button>
-          <button type="button" title="Bild" onMouseDown={run('image')} disabled={uploader.busy}>
+          <button type="button" title={tx('sectionEditor.image')} onMouseDown={run('image')} disabled={uploader.busy}>
             {TOOL_ICON.image}
           </button>
-          <button type="button" title="Verweis auf Aufgabe ($)" onMouseDown={run('ref')}>
+          <button type="button" title={tx('sectionEditor.linkToTask')} onMouseDown={run('ref')}>
             {TOOL_ICON.ref}
           </button>
-          <button type="button" title="Verweis auf Abschnitt (§)" onMouseDown={run('section')}>
+          <button type="button" title={tx('sectionEditor.linkToSection')} onMouseDown={run('section')}>
             {TOOL_ICON.section}
           </button>
           {inTable && (
             <>
               <span className="sep" />
-              <button type="button" title="Zeile darunter" onMouseDown={table(addRowAfter)}>
+              <button type="button" title={tx('sectionEditor.rowBelow')} onMouseDown={table(addRowAfter)}>
                 {TOOL_ICON.rowAdd}
               </button>
-              <button type="button" title="Spalte rechts" onMouseDown={table(addColumnAfter)}>
+              <button type="button" title={tx('sectionEditor.columnRight')} onMouseDown={table(addColumnAfter)}>
                 {TOOL_ICON.colAdd}
               </button>
-              <button type="button" title="Zeile löschen" onMouseDown={table(deleteRow)}>
+              <button type="button" title={tx('sectionEditor.deleteRow')} onMouseDown={table(deleteRow)}>
                 {TOOL_ICON.rowDel}
               </button>
-              <button type="button" title="Spalte löschen" onMouseDown={table(deleteColumn)}>
+              <button type="button" title={tx('sectionEditor.deleteColumn')} onMouseDown={table(deleteColumn)}>
                 {TOOL_ICON.colDel}
               </button>
             </>
@@ -659,8 +660,8 @@ export function SectionEditor({
                 <input
                   autoFocus
                   value={href}
-                  placeholder="https://…"
-                  aria-label="Link-Adresse"
+                  placeholder={tx('sectionEditor.https')}
+                  aria-label={tx('sectionEditor.linkAddress')}
                   onChange={(e) => setHref(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
@@ -669,25 +670,25 @@ export function SectionEditor({
                     }
                   }}
                 />
-                <button type="submit">OK</button>
+                <button type="submit">{tx('sectionEditor.ok')}</button>
               </form>
             ) : (
               <>
-                <button type="button" title="Fett (Strg+B)" onMouseDown={mark(M.strong)}>
+                <button type="button" title={tx('sectionEditor.boldCtrlB')} onMouseDown={mark(M.strong)}>
                   <b>B</b>
                 </button>
-                <button type="button" title="Kursiv (Strg+I)" onMouseDown={mark(M.em)}>
+                <button type="button" title={tx('sectionEditor.italicCtrlI')} onMouseDown={mark(M.em)}>
                   <i>I</i>
                 </button>
-                <button type="button" title="Durchgestrichen (Strg+Shift+X)" onMouseDown={mark(M.strike)}>
+                <button type="button" title={tx('sectionEditor.strikethroughCtrlShiftX')} onMouseDown={mark(M.strike)}>
                   <s>S</s>
                 </button>
-                <button type="button" title="Code (Strg+E)" onMouseDown={mark(M.code)}>
+                <button type="button" title={tx('sectionEditor.codeCtrlE')} onMouseDown={mark(M.code)}>
                   <code>{'<>'}</code>
                 </button>
                 <button
                   type="button"
-                  title="Link (Strg+K)"
+                  title={tx('sectionEditor.linkCtrlK')}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     env.onLink();
@@ -696,7 +697,7 @@ export function SectionEditor({
                   🔗
                 </button>
                 <button type="button" onMouseDown={(e) => (e.preventDefault(), void makeTask())}>
-                  ＋ Aufgabe daraus
+                  {tx('sectionEditor.makeItATask')}
                 </button>
                 {short && (
                   <button
@@ -707,7 +708,7 @@ export function SectionEditor({
                       onAddTerm(bubble.text);
                     }}
                   >
-                    Ins Glossar
+                    {tx('sectionEditor.addToGlossary')}
                   </button>
                 )}
               </>
@@ -734,6 +735,6 @@ function DrawingSlot({
   const d = list.find((x) => x.name === name.trim());
   const known = useStore((s) => s.boot?.drawings?.some((x) => x.taskId === task.id && x.name === name.trim()));
   if (d) return <DrawingEmbed drawing={d} onOpen={() => open(d)} />;
-  return <div className="fig">{known ? 'Zeichnung wird geladen …' : `Zeichnung „${name}“ gibt es nicht (mehr)`}</div>;
+  return <div className="fig">{known ? tx('sectionEditor.loadingDrawing') : tx('sectionEditor.drawingDoesNotExistAnymore', name)}</div>;
 }
 

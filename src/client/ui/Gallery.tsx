@@ -8,6 +8,7 @@ import { hasFiles, refreshGallery, useUpload } from './imageDrop.js';
 import { humanSize } from './imageFile.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import { coverMenu } from './Cards.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Galerie: ein Bestand wie das Archiv, keine Liste von Aufgaben. Sie zeigt
@@ -24,19 +25,19 @@ type Filter = 'alle' | 'ungenutzt' | 'archiviert' | 'papierkorb' | 'alt';
 type Sort = 'neu' | 'gross';
 
 const FILTER_LABEL: Record<Filter, string> = {
-  alle: 'Alle',
-  ungenutzt: 'Ohne Verwendung',
-  archiviert: 'Nur noch archiviert',
-  papierkorb: 'Nur noch im Papierkorb',
-  alt: 'Älter als',
+  alle: tx('gallery.all'),
+  ungenutzt: tx('gallery.unused'),
+  archiviert: tx('gallery.onlyArchivedLeft'),
+  papierkorb: tx('gallery.onlyInTrashLeft'),
+  alt: tx('gallery.olderThan'),
 };
 
 /** Die Altersstufen des letzten Filters. */
 const AGES: { months: number; label: string }[] = [
-  { months: 3, label: '3 Monate' },
-  { months: 6, label: '6 Monate' },
-  { months: 12, label: '1 Jahr' },
-  { months: 24, label: '2 Jahre' },
+  { months: 3, label: tx('gallery.3Months') },
+  { months: 6, label: tx('gallery.6Months') },
+  { months: 12, label: tx('gallery.1Year') },
+  { months: 24, label: tx('gallery.2Years') },
 ];
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -143,7 +144,7 @@ export function Gallery() {
   const hier = folders
     .filter((f) => (f.parentId ?? null) === folderAt)
     .filter((f) => scope === 'all' || !f.projectId || f.projectId === scope)
-    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    .sort((a, b) => a.name.localeCompare(b.name, LOCALE));
 
   /** Wie viele Bilder in einem Ordner liegen – samt allem darunter. */
   const countInFolder = (id: string): number => {
@@ -192,24 +193,24 @@ export function Gallery() {
   const bulkMenu = (ids: string[]): MenuItem[] => {
     const list = ids.map((id) => images.find((b) => b.id === id)).filter((b) => !!b);
     return [
-      ...(list.length > 1 ? [{ head: count(list.length, 'Bild', 'Bilder') + ' ausgewählt' } as MenuItem] : []),
+      ...(list.length > 1 ? [{ head: count(list.length, tx('gallery.image'), tx('gallery.images')) + tx('gallery.selected') } as MenuItem] : []),
       // Titelbilder: für genau ein Bild – als Vorgabe für Projekt, Abschnitt
       // und Markierung.
       ...(ws
         ? coverMenu(ws, scope === 'all' ? null : scope, list.length === 1 ? (list[0]?.id ?? null) : null)
         : []),
-      { label: 'In Ordner verschieben', sub: folderTargets((to) => void sortIntoFolder(ids, to)) },
+      { label: tx('gallery.moveToFolder'), sub: folderTargets((to) => void sortIntoFolder(ids, to)) },
       { sep: true },
-      { label: 'Alle auswählen', onSelect: () => setImageSel(shown.map((b) => b.id)) },
-      { label: 'Auswahl aufheben', disabled: !imageSel.size, onSelect: clearImageSel },
+      { label: tx('gallery.selectAll'), onSelect: () => setImageSel(shown.map((b) => b.id)) },
+      { label: tx('gallery.clearSelection'), disabled: !imageSel.size, onSelect: clearImageSel },
       { sep: true },
       {
-        label: list.length > 1 ? `${list.length} Bilder in den Papierkorb` : 'In den Papierkorb',
+        label: list.length > 1 ? tx('gallery.imagesToTrash', list.length) : tx('gallery.moveToTrash'),
         danger: true,
         onSelect: () => void trashImages(ids),
       },
       {
-        label: list.length > 1 ? `${list.length} Bilder endgültig löschen` : 'Endgültig löschen',
+        label: list.length > 1 ? tx('gallery.deleteImagesPermanently', list.length) : tx('gallery.deletePermanently'),
         danger: true,
         onSelect: () => void state.destroyImages(ids),
       },
@@ -223,37 +224,37 @@ export function Gallery() {
    */
   const folderTargets = (go: (to: string | null) => void, skip?: string): MenuItem[] => {
     const aus = skip ? subtree(skip) : null;
-    const out: MenuItem[] = [{ label: 'Ganz nach oben', onSelect: () => go(null) }];
+    const out: MenuItem[] = [{ label: tx('gallery.toTheVeryTop'), onSelect: () => go(null) }];
     const walk = (parent: string | null, depth: number): void => {
       for (const f of folders
         .filter((f) => (f.parentId ?? null) === parent)
         .filter((f) => scope === 'all' || !f.projectId || f.projectId === scope)
-        .sort((a, b) => a.name.localeCompare(b.name, 'de'))) {
+        .sort((a, b) => a.name.localeCompare(b.name, LOCALE))) {
         if (aus?.has(f.id)) continue;
         out.push({ label: '   '.repeat(depth) + f.name, onSelect: () => go(f.id) });
         walk(f.id, depth + 1);
       }
     };
     walk(null, 0);
-    return out.length > 1 ? out : [{ label: 'Noch keine Ordner', disabled: true }];
+    return out.length > 1 ? out : [{ label: tx('gallery.noFoldersYet'), disabled: true }];
   };
 
   /** Das Menü einer Ordnerkachel. */
   const folderMenu = (folder: ImageFolder): MenuItem[] => [
-    { label: 'Öffnen', onSelect: () => openFolder(folder.id) },
+    { label: tx('gallery.open'), onSelect: () => openFolder(folder.id) },
     {
-      label: 'Umbenennen',
+      label: tx('gallery.rename'),
       sub: [{ input: folder.name, onSubmit: (name) => void renameFolder(folder.id, name) }],
     },
-    { label: 'Verschieben nach', sub: folderTargets((to) => void moveFolderTo(folder, to), folder.id) },
+    { label: tx('gallery.moveTo'), sub: folderTargets((to) => void moveFolderTo(folder, to), folder.id) },
     { sep: true },
-    { label: 'Neuer Ordner darin', sub: [{ input: 'Name', onSubmit: (name) => void addFolder(name, folder.projectId, folder.id) }] },
+    { label: tx('gallery.newFolderInside'), sub: [{ input: tx('gallery.name'), onSubmit: (name) => void addFolder(name, folder.projectId, folder.id) }] },
     { sep: true },
     // Zwei verschiedene Dinge, deshalb zwei Einträge: die Hülle wegnehmen oder
     // den Inhalt mitnehmen. Verloren geht dabei nichts – die Bilder gehen in
     // den Papierkorb und sind von dort einzeln zurückzuholen.
-    { label: 'Ordner auflösen', danger: true, onSelect: () => void deleteFolder(folder.id) },
-    { label: 'Ordner löschen', danger: true, onSelect: () => void deleteFolder(folder.id, true) },
+    { label: tx('gallery.dissolveFolder'), danger: true, onSelect: () => void deleteFolder(folder.id) },
+    { label: tx('gallery.deleteFolder'), danger: true, onSelect: () => void deleteFolder(folder.id, true) },
   ];
 
   const moveFolderTo = (folder: ImageFolder, to: string | null): Promise<void> =>
@@ -266,17 +267,17 @@ export function Gallery() {
    */
   const emptyMenu = (): MenuItem[] => [
     {
-      label: 'Neuer Ordner',
+      label: tx('gallery.newFolder'),
       sub: [
         {
-          input: 'Name des Ordners',
+          input: tx('gallery.folderName'),
           onSubmit: (name) => void addFolder(name, here ? here.projectId : projectId, folderAt),
         },
       ],
     },
     { sep: true },
-    { label: 'Alle auswählen', disabled: !shown.length, onSelect: () => setImageSel(shown.map((b) => b.id)) },
-    { label: 'Auswahl aufheben', disabled: !imageSel.size, onSelect: clearImageSel },
+    { label: tx('gallery.selectAll'), disabled: !shown.length, onSelect: () => setImageSel(shown.map((b) => b.id)) },
+    { label: tx('gallery.clearSelection'), disabled: !imageSel.size, onSelect: clearImageSel },
   ];
 
   /**
@@ -310,7 +311,7 @@ export function Gallery() {
       {/* Die Spur: wo man steht, und zugleich der Weg zurück. Man kann Bilder
           und Ordner auf eine Stufe ziehen, um sie dorthin zu heben. */}
       <div className="gal-path">
-        <Crumb id={null} label="Alle Bilder" at={folderAt} onGo={openFolder} />
+        <Crumb id={null} label={tx('gallery.allImages')} at={folderAt} onGo={openFolder} />
         {spur.map((f) => (
           <span key={f.id} className="gal-crumb-wrap">
             <span className="sep" aria-hidden="true">
@@ -322,7 +323,7 @@ export function Gallery() {
       </div>
 
       <div className="gal-bar">
-        <div className="seg" role="radiogroup" aria-label="Filter">
+        <div className="seg" role="radiogroup" aria-label={tx('gallery.filter')}>
           {(Object.keys(FILTER_LABEL) as Filter[]).map((f) => (
             <button
               key={f}
@@ -339,7 +340,7 @@ export function Gallery() {
         {filter === 'alt' && (
           <select
             className="gal-age"
-            aria-label="Alter"
+            aria-label={tx('gallery.age')}
             value={months}
             onChange={(e) => setMonths(Number(e.target.value))}
           >
@@ -355,26 +356,26 @@ export function Gallery() {
 
         <select
           className="gal-age"
-          aria-label="Sortierung"
+          aria-label={tx('gallery.sorting')}
           value={sort}
           onChange={(e) => setSort(e.target.value as Sort)}
         >
-          <option value="neu">Neueste zuerst</option>
-          <option value="gross">Größte zuerst</option>
+          <option value="neu">{tx('gallery.newestFirst')}</option>
+          <option value="gross">{tx('gallery.largestFirst')}</option>
         </select>
 
         <span className="sum">
-          {count(shown.length, 'Bild', 'Bilder')} · {humanSize(total)}
+          {count(shown.length, tx('gallery.image'), tx('gallery.images'))} · {humanSize(total)}
         </span>
 
         {/* Die Verwendungen werden beim Laden nachgesehen – nach Änderungen
             anderswo holt man sich damit den frischen Stand. */}
         <button
           className="btn tiny ghost"
-          title="Bestand und Verwendungen neu einlesen"
+          title={tx('gallery.reReadTheCollectionAnd')}
           onClick={() => void loadImages()}
         >
-          Aktualisieren
+          {tx('gallery.refresh')}
         </button>
       </div>
 
@@ -395,14 +396,14 @@ export function Gallery() {
       >
       {ungenutzt.length > 0 && filter === 'ungenutzt' && (
         <div className="gal-sweep">
-          <span>{count(ungenutzt.length, 'Bild wird', 'Bilder werden')} nirgends mehr erwähnt.</span>
+          <span>{count(ungenutzt.length, tx('gallery.imageIs'), tx('gallery.imagesAre'))}{' '}{tx('gallery.notMentionedAnywhereAnymore')}</span>
           <button
             className="btn tiny ghost"
             onClick={() => {
               for (const b of ungenutzt) void trashImage(b.id);
             }}
           >
-            Alle in den Papierkorb
+            {tx('gallery.moveAllToTrash')}
           </button>
         </div>
       )}
@@ -411,17 +412,17 @@ export function Gallery() {
           und keine Ablage. Das sollte dastehen, sonst wirkt der Bestand leer. */}
       {filter !== 'alle' && folders.length > 0 && (
         <div className="gal-hint">
-          Gesucht wird in allen Ordnern{here ? ` unterhalb von „${here.name}“` : ''}.
+          {tx('gallery.searchingInAllFolders')}{here ? tx('gallery.below', here.name) : ''}.
         </div>
       )}
 
       {shown.length === 0 && (filter !== 'alle' || hier.length === 0) ? (
         <div className="empty-state">
           {here
-            ? 'Dieser Ordner ist leer. Zieh Bilder hierher oder lege einen Unterordner an.'
+            ? tx('gallery.thisFolderIsEmptyDrag')
             : images.length
-              ? 'Kein Bild passt zu diesem Filter.'
-              : 'Noch keine Bilder. Füge in einer Beschreibung eines ein – mit Strg+V oder indem du es hineinziehst.'}
+              ? tx('gallery.noImageMatchesThisFilter')
+              : tx('gallery.noImagesYetAddOne')}
         </div>
       ) : (
         <div className="gal-grid">
@@ -464,13 +465,13 @@ export function Gallery() {
                 <Usage entry={b} onGo={goUse} />
                 <button
                   className="linkish gal-del"
-                  title="In den Papierkorb legen"
+                  title={tx('gallery.moveToTrash')}
                   onClick={(e) => {
                     e.stopPropagation();
                     void trashImage(b.id);
                   }}
                 >
-                  Löschen
+                  {tx('gallery.delete')}
                 </button>
               </figcaption>
             </figure>
@@ -480,7 +481,7 @@ export function Gallery() {
 
       {deleted.length > 0 && (
         <div className="gal-deleted">
-          <h3>Im Papierkorb</h3>
+          <h3>{tx('gallery.inTrash')}</h3>
           <div className="gal-grid">
             {deleted.map((b) => (
               <figure key={b.id} className="gal-item gone">
@@ -489,7 +490,7 @@ export function Gallery() {
                   <span className="gal-name">{b.name}</span>
                   <span className="gal-meta">{humanSize(b.size)}</span>
                   <button className="linkish" onClick={() => void restoreImage(b.id)}>
-                    Wiederherstellen
+                    {tx('gallery.restore')}
                   </button>
                 </figcaption>
               </figure>
@@ -568,7 +569,7 @@ function FolderTile({
         <span className="gal-name" title={folder.name}>
           {folder.name}
         </span>
-        <span className="gal-meta">{n === 1 ? '1 Bild' : `${n} Bilder`}</span>
+        <span className="gal-meta">{n === 1 ? tx('gallery.1Image') : tx('gallery.images2', n)}</span>
       </figcaption>
     </figure>
   );
@@ -576,15 +577,15 @@ function FolderTile({
 
 /** Die Vorgaben für Titelbilder, so wie sie in der Verwendung heißen. */
 const USE_KIND: Partial<Record<ImageUse['kind'], string>> = {
-  project: 'Projekt',
-  mark: 'Markierung',
+  project: tx('gallery.project'),
+  mark: tx('gallery.mark'),
 };
 
 /** Wo das Bild steckt – anklickbar, der Klick springt dorthin. */
 function Usage({ entry, onGo }: { entry: ImageEntry; onGo: (use: ImageUse) => void }) {
   const u = entry.usage;
   const alle = uses(entry);
-  if (!alle.length) return <span className="gal-use none">Ohne Verwendung</span>;
+  if (!alle.length) return <span className="gal-use none">{tx('gallery.unused')}</span>;
 
   return (
     <span className="gal-use">
@@ -596,16 +597,16 @@ function Usage({ entry, onGo }: { entry: ImageEntry; onGo: (use: ImageUse) => vo
             ev.stopPropagation();
             onGo(e);
           }}
-          title={USE_KIND[e.kind] ? 'Vorgabe für Titelbilder – dort verwalten' : 'Dorthin springen'}
+          title={USE_KIND[e.kind] ? tx('gallery.defaultForCoverImagesManage') : tx('gallery.jumpThere')}
         >
           {e.kind === 'milestone' ? '◆ ' : ''}
           {USE_KIND[e.kind] ? `${USE_KIND[e.kind]}: ` : ''}
-          {e.title || 'Ohne Titel'}
+          {e.title || tx('gallery.untitled')}
         </button>
       ))}
       {/* Archiviertes und Gelöschtes ist nicht anspringbar – es steht nicht in der Liste. */}
       {!!u?.archived.length && <span className="gal-tag">{count(u.archived.length, 'archiviert', 'archiviert')}</span>}
-      {!!u?.trashed.length && <span className="gal-tag">{count(u.trashed.length, 'im Papierkorb', 'im Papierkorb')}</span>}
+      {!!u?.trashed.length && <span className="gal-tag">{count(u.trashed.length, tx('gallery.inTrash2'), tx('gallery.inTrash2'))}</span>}
     </span>
   );
 }

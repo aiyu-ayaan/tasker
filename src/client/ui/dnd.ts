@@ -23,6 +23,7 @@ import { placeSteps, toBacklog } from './actions.js';
 import { appendImages } from './imageDrop.js';
 import { snapshotDrop } from './dropFlip.js';
 import { setCover, type CoverOwner } from './Cards.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Ziehen und Ablegen, Regeln wie im Prototyp (`dragover`/`applyDrop`):
@@ -523,7 +524,7 @@ async function dropDep(drag: Drag, target: DepTarget): Promise<void> {
   const store = useStore.getState();
   const pairs = depPairs(drag, target);
   if (!pairs.length) {
-    store.say('Daraus wird hier keine Abhängigkeit');
+    store.say(tx('dnd.noDependencyComesFromThat'));
     return;
   }
 
@@ -544,17 +545,17 @@ async function dropDep(drag: Drag, target: DepTarget): Promise<void> {
   }));
 
   const first = pairs[0] as { from: Task | Milestone; to: Task | Milestone };
-  const name = (x: Task | Milestone): string => x.title || 'Ohne Titel';
+  const name = (x: Task | Milestone): string => x.title || tx('dnd.untitled');
   await store.runSteps(steps, () =>
     pairs.length === 1
-      ? `„${name(first.from)}“ wartet jetzt auf „${name(first.to)}“`
-      : `${pairs.length} Abhängigkeiten gesetzt`,
+      ? tx('dnd.nowWaitsFor', name(first.from), name(first.to))
+      : tx('dnd.dependenciesSet', pairs.length),
   );
 }
 
 const loose = { parentId: null, milestoneId: null, groupId: null };
 const END = Number.MAX_SAFE_INTEGER;
-const tasksWord = (n: number): string => `${n} ${n === 1 ? 'Task' : 'Tasks'}`;
+const tasksWord = (n: number): string => `${n} ${n === 1 ? tx('dnd.task') : tx('dnd.tasks')}`;
 
 async function dropTasks(ws: Workspace, drag: Drag, target: Target, zone: Zone): Promise<void> {
   const store = useStore.getState();
@@ -578,7 +579,7 @@ async function dropTasks(ws: Workspace, drag: Drag, target: Target, zone: Zone):
   // Gestempelt geht eine Aufgabe mit dem Release raus, auch wenn sie woanders liegt – sie bleibt dort stehen.
   if (now && moved && drag.ids.length === 1 && target.type !== 'release' && !moved.releaseId && inRelease(now, moved)) {
     const r = now.release(moved.releasedIn);
-    if (r) store.say(`„${moved.title}“ ist schon begonnen und geht mit ${releaseLabel(r)} raus`);
+    if (r) store.say(tx('dnd.hasAlreadyBeenStartedAnd', moved.title, releaseLabel(r)));
   }
 }
 
@@ -620,14 +621,14 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
           return move(
             { ...loose, doc: false, index: END },
             undefined,
-            (n) => `${tasksWord(n)} liegen jetzt in Unsortiert`,
+            (n) => tx('dnd.areNowInUnsorted', tasksWord(n)),
           );
         }
         if (target.view === 'design') {
           return move(
             { ...loose, doc: true, index: END },
-            () => `„${t.title}“ liegt jetzt in der Dokumentation`,
-            (n) => `${tasksWord(n)} liegen jetzt in der Dokumentation`,
+            () => tx('dnd.isNowInTheDocumentation', t.title),
+            (n) => tx('dnd.areNowInTheDocumentation', tasksWord(n)),
           );
         }
         return;
@@ -636,8 +637,8 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
         const p = target.project;
         return move(
           { ...loose, doc: false, projectId: p.id, index: END },
-          () => `In den Backlog von ${p.name} verschoben`,
-          (n) => `${tasksWord(n)} in den Backlog von ${p.name} verschoben`,
+          () => tx('dnd.movedToTheBacklogOf', p.name),
+          (n) => tx('dnd.movedToTheBacklogOf2', tasksWord(n), p.name),
         );
       }
 
@@ -655,8 +656,8 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
             releaseId: r.id,
             index: END,
           },
-          () => `„${t.title}“ gehört jetzt zu ${releaseLabel(r)}`,
-          (n) => `${tasksWord(n)} gehören jetzt zu ${releaseLabel(r)}`,
+          () => tx('dnd.nowBelongsTo', t.title, releaseLabel(r)),
+          (n) => tx('dnd.nowBelongTo', tasksWord(n), releaseLabel(r)),
         );
       }
 
@@ -681,8 +682,8 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
             releaseId: null,
             index: many ? END : countIn(ws, dest.projectId, dest.place, t.id),
           },
-          (_, now) => `Liegt jetzt ${whereNow(now)}`,
-          (n, now) => `${tasksWord(n)} liegen jetzt ${whereNow(now)}`,
+          (_, now) => tx('dnd.nowIn', whereNow(now)),
+          (n, now) => tx('dnd.areNowIn', tasksWord(n), whereNow(now)),
         );
       }
       default:
@@ -702,7 +703,7 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
   const list = siblings(ws, onto).filter((x) => !drag.ids.includes(x.id));
   const at = list.indexOf(onto);
   if (at < 0) {
-    store.say('Ziel nicht gefunden.');
+    store.say(tx('dnd.targetNotFound'));
     return;
   }
   // Neben einer Wurzel unter einem Release gehört sie danach auch dazu – sonst zu keinem.
@@ -731,7 +732,7 @@ async function dropMilestone(ws: Workspace, id: string, target: Target, zone: Zo
     const now = useStore.getState().ws;
     const x = now?.milestone(id);
     const r = x && now?.releaseOf(x);
-    if (r) store.say(`„${m.title}“ zählt weiter zu ${releaseLabel(r)} – ein Milestone des Releases benötigt ihn`);
+    if (r) store.say(tx('dnd.stillCountsTowardAMilestone', m.title, releaseLabel(r)));
   };
 
   // Auf einen Release-Kopf: hinein, hinter seinen letzten Milestone. Auf „Vorbereitete Milestones“: heraus.
@@ -746,7 +747,7 @@ async function dropMilestone(ws: Workspace, id: string, target: Target, zone: Zo
       const last = ws.releaseMilestones(r.id).filter((y) => y.id !== id).at(-1);
       const at = last ? list.indexOf(last) + 1 : list.length;
       await store.runSteps(placeSteps('milestone', 'qorder', [...list, m], m, at, extra), () =>
-        `„${m.title}“ gehört jetzt zu ${releaseLabel(r)}`,
+        tx('dnd.nowBelongsTo', m.title, releaseLabel(r)),
       );
       return;
     }
@@ -802,7 +803,7 @@ async function dropGroup(ws: Workspace, id: string, target: Target, zone: Zone):
   const x = target.type === 'group' ? target.row.group : null;
   if (!g || !x) return;
   if (g.projectId !== x.projectId) {
-    store.say('Gruppen bleiben in ihrem Projekt');
+    store.say(tx('dnd.groupsStayInTheirProject'));
     return;
   }
   const all = groupsOf(ws, g.projectId);

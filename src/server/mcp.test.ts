@@ -116,7 +116,7 @@ describe('Werkzeuge', () => {
     const parent = await call('create_task', { projectId, title: 'Level 1' });
     const kid = await call('create_task', { projectId, title: 'Boden' });
     const sub = await call('update_task', { task: kid.data.id, parent: parent.data.ref });
-    assert.match(sub.data.place, /^Unteraufgabe/);
+    assert.match(sub.data.place, /^Subtask/);
 
     const ms = create(ctx, 'milestone', { projectId, title: 'Alpha' }) as { id: string; ref: number };
     const moved = await call('update_task', { task: kid.data.id, milestone: `$${ms.ref}` });

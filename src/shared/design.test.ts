@@ -92,7 +92,7 @@ describe('Designbuch: Gliederung umbauen (Fälle aus dem Entwurf)', () => {
     assert.equal(num(m.rows, 's4-1'), '3.2.2');
     assert.equal(num(m.rows, 's4-2'), '3.2.3');
     assert.equal(m.flattened, 2);
-    assert.match(movedMessage('4', '3.2.1', 'Arena', m.flattened) ?? '', /2 Abschnitte darunter rücken auf Ebene 3 hoch/);
+    assert.match(movedMessage('4', '3.2.1', 'Arena', m.flattened) ?? '', /2 sections below move up to level 3/);
   });
 
   it('3. Shift+Tab auf Bosse → §3.4 hinter Gegner, Jubel-Leiste wird §3.3.1', () => {
@@ -150,8 +150,8 @@ describe('Designbuch: Gliederung umbauen (Fälle aus dem Entwurf)', () => {
   });
 
   it('meldet, warum Einrücken nicht geht (O11)', () => {
-    assert.match(indentBlocked(START, 's1') ?? '', /Darüber steht kein Abschnitt/);
-    assert.equal(indentBlocked(START, 's3-3-1'), 'Tiefer als drei Ebenen geht es nicht');
+    assert.match(indentBlocked(START, 's1') ?? '', /no section on the same level above/);
+    assert.equal(indentBlocked(START, 's3-3-1'), 'Deeper than three levels is not possible');
     assert.equal(indent(START, 's1'), null);
   });
 

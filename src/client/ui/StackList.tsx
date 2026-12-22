@@ -46,6 +46,7 @@ import type { Menu } from './Menu.js';
 import { formatDay, formatWeeks, GroupTitle, openIn, SectionAction } from './outlineParts.js';
 import { rowMenu } from './rowMenu.js';
 import { DrawingBadge, TitleEdit } from './rows.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Stapelliste für Plan und Backlog (Entwurf `mockups/tabelle`, Verhaltensliste
@@ -192,7 +193,7 @@ export function StackList({
     return (
       <div className="sheet">
         <div className="box">
-          <div className="empty-drop">{view === 'plan' ? 'Noch nichts geplant.' : 'Leer.'}</div>
+          <div className="empty-drop">{view === 'plan' ? tx('stackList.nothingPlannedYet') : tx('stackList.empty')}</div>
         </div>
       </div>
     );
@@ -255,12 +256,12 @@ function Section({
     <div className={`sec ${zone ? 'dz-into' : ''}`} {...(target ? dropTarget(target) : {})}>
       {groupId ? <GroupTitle id={groupId} title={row.title} /> : <span>{row.title}</span>}
       {side && groupId && (
-        <span className="n">{openIn(ws, groupTasks(ws, groupId).filter((t) => !inRelease(ws, t)))} offen</span>
+        <span className="n">{openIn(ws, groupTasks(ws, groupId).filter((t) => !inRelease(ws, t)))}{' '}{tx('stackList.open')}</span>
       )}
       <i />
       {archived > 0 && (
         <button className="linkish" onClick={ctx.archived.toggle}>
-          {ctx.archived.on ? 'Archivierte ausblenden' : `Archivierte (${archived})`}
+          {ctx.archived.on ? tx('stackList.hideArchived') : tx('stackList.archived', archived)}
         </button>
       )}
       <SectionAction row={row} />
@@ -291,7 +292,7 @@ function RelGroup({ ctx, block, plan }: { ctx: Ctx; block: Extract<Block, { kind
           {!block.boxes.length && (
             <div className="box">
               <div className="empty-drop" {...dropTarget(target)}>
-                Leer – Milestones oder Nebenquests hierher ziehen
+                {tx('stackList.emptyDragMilestonesOrSide')}
               </div>
             </div>
           )}
@@ -342,31 +343,31 @@ function RelHead({ ctx, r, open, plan }: { ctx: Ctx; r: Release; open: boolean; 
     >
       <span className="r-star">✦</span>
       <Chev open={open} onToggle={() => ctx.toggle(r.id)} />
-      <span className="r-ver">{r.name || 'Ohne Version'}</span>
+      <span className="r-ver">{r.name || tx('stackList.noVersion')}</span>
       {r.title && <span className="r-title">{r.title}</span>}
       <span className={`r-status s-${status}`}>
-        {isArchived(r) ? 'Archiviert · ' : ''}
+        {isArchived(r) ? tx('stackList.archived2') : ''}
         {RELEASE_STATUS_LABEL[status]}
       </span>
       {stages.length > 0 && (status === 'ready' || published > 0) && (
         <span className="r-stages" title={stages.map((s) => `${s.doneAt ? '✓' : '○'} ${s.name}`).join('\n')}>
-          {published}/{stages.length} Kanäle
+          {published}/{stages.length}{' '}{tx('stackList.channels')}
         </span>
       )}
       {end !== null && status !== 'released' && (
         <span
           className={`eta ${late ? 'late' : ''}`}
-          title={late ? 'Ein Milestone liegt nach seinem Enddatum' : `Prognose bei ${settings.velocity} Aufgaben pro Woche`}
+          title={late ? tx('stackList.aMilestoneIsPastIts') : tx('stackList.forecastAtTasksPerWeek', settings.velocity)}
         >
-          bis {formatWeeks(end)}
+          {tx('stackList.to')}{' '}{formatWeeks(end)}
           {late ? ' ⚠' : ''}
         </span>
       )}
       <span className="spacer" />
       <button
         className="row-add"
-        title="Milestone in diesem Release anlegen"
-        aria-label="Milestone anlegen"
+        title={tx('stackList.createMilestoneInThisRelease')}
+        aria-label={tx('stackList.createMilestone')}
         onClick={(e) => {
           e.stopPropagation();
           void addMilestone('', { projectId: r.projectId, releaseId: r.id }).then((id) => id && edit(id, true));
@@ -374,7 +375,7 @@ function RelHead({ ctx, r, open, plan }: { ctx: Ctx; r: Release; open: boolean; 
       >
         ＋
       </button>
-      <span className="mbar r-bar" title={`${stats.done} von ${stats.total} Aufgaben erledigt`}>
+      <span className="mbar r-bar" title={tx('stackList.ofTasksDone', stats.done, stats.total)}>
         <i style={{ width: `${pct}%` }} />
       </span>
       <span className="r-num">
@@ -404,9 +405,9 @@ function RelTasksHead({ ctx, row, open }: { ctx: Ctx; row: RelTasksLine; open: b
         <span className="tray">★</span>
       </span>
       <Chev open={open} onToggle={toggle} />
-      <span className="g-title">Aufgaben</span>
-      <span className="g-n">{openIn(ws, row.tasks)} offen</span>
-      <span className="hintline">hineingezogene zählen mit, ★ Bonus nicht</span>
+      <span className="g-title">{tx('stackList.tasks')}</span>
+      <span className="g-n">{openIn(ws, row.tasks)}{' '}{tx('stackList.open')}</span>
+      <span className="hintline">{tx('stackList.pulledInOnesCountBonus')}</span>
       <span className="spacer" />
       <SegBar segments={segs} />
     </div>
@@ -455,9 +456,9 @@ function Box({ ctx, block, plan }: { ctx: Ctx; block: BoxBlock; plan: Schedule |
 function EmptyFach({ row }: { row: EmptyLine }) {
   return (
     <div className="empty-drop" {...dropTarget({ type: 'empty', row })}>
-      Leer – hierher ziehen oder{' '}
+      {tx('stackList.emptyDragHereOr')}{' '}
       <button className="linkish" onClick={() => void addIn(row.projectId, row.place)}>
-        Task anlegen
+        {tx('stackList.createTask')}
       </button>
     </div>
   );
@@ -477,7 +478,7 @@ function Chev({ open, none = false, onToggle }: { open: boolean; none?: boolean;
     <button
       className={`chev ${none ? 'none' : open ? '' : 'shut'}`}
       tabIndex={-1}
-      aria-label={open ? 'Zuklappen' : 'Aufklappen'}
+      aria-label={open ? tx('stackList.collapse') : tx('stackList.expand')}
       onClick={(e) => {
         e.stopPropagation();
         onToggle?.();
@@ -562,13 +563,13 @@ function Band({
             <TitleEdit kind="milestone" id={m.id} title={m.title} />
           ) : (
             <span className="b-title" onDoubleClick={() => edit(m.id)}>
-              {m.title || <em>Neuer Milestone</em>}
+              {m.title || <em>{tx('stackList.newMilestone')}</em>}
             </span>
           )}
           {cl.total > 0 && (
             <span
               className={`clb ${cl.done === cl.total ? 'full' : ''}`}
-              title={`Checkliste in der Beschreibung: ${cl.done} von ${cl.total} erledigt`}
+              title={tx('stackList.checklistInTheDescriptionOf', cl.done, cl.total)}
             >
               {CHECK_ICON}
               {cl.done}/{cl.total}
@@ -577,15 +578,15 @@ function Band({
           {asks.length > 0 && !stats.isDone && (
             <span
               className="qb"
-              title={`${asks.length === 1 ? 'Offene Frage' : `${asks.length} offene Fragen`} in der Beschreibung:\n${asks.map((q) => `? ${q.text}`).join('\n')}`}
+              title={tx('stackList.inTheDescription', asks.length === 1 ? tx('stackList.openQuestion') : tx('stackList.openQuestions', asks.length), asks.map((q) => `? ${q.text}`).join('\n'))}
             >
               ?{asks.length > 1 ? asks.length : ''}
             </span>
           )}
           <button
             className="ib"
-            title="Graph anzeigen"
-            aria-label="Graph anzeigen"
+            title={tx('stackList.showGraph')}
+            aria-label={tx('stackList.showGraph')}
             onClick={(e) => {
               e.stopPropagation();
               openGraph({ projectId: m.projectId, focusId: m.id });
@@ -600,21 +601,21 @@ function Band({
               className="relchip"
               title={
                 m.releaseId
-                  ? `Gehört zu Release ${release.name || release.title}`
-                  : `Zählt zu Release ${release.name || release.title} – ein Milestone des Releases benötigt ihn`
+                  ? tx('stackList.belongsToRelease', release.name || release.title)
+                  : tx('stackList.countsTowardReleaseAMilestone', release.name || release.title)
               }
             >
-              ✦ {release.name || release.title || 'Release'}
+              ✦ {release.name || release.title || tx('stackList.release')}
             </span>
           )}
           {waiting.length > 0 && (
-            <span className="lockb" title={`Wartet auf: ${waiting.map((x) => x.title).join(', ')}`}>
+            <span className="lockb" title={tx('stackList.waitingFor', waiting.map((x) => x.title).join(', '))}>
               {LOCK_ICON}
             </span>
           )}
           {stats.isDone ? (
             <>
-              <span className="stpill done">Done</span>
+              <span className="stpill done">{tx('stackList.done')}</span>
               {m.endDate && <span className="eta">{formatDay(new Date(m.endDate))}</span>}
               <button
                 className="btn tiny"
@@ -623,28 +624,28 @@ function Band({
                   void archiveItem('milestone', m.id);
                 }}
               >
-                Archivieren
+                {tx('stackList.archive')}
               </button>
             </>
           ) : (
             <>
-              {!m.planned && <span className="stpill">Vorbereitet</span>}
-              {progress && <span className="stpill progress">In Progress</span>}
+              {!m.planned && <span className="stpill">{tx('stackList.prepared')}</span>}
+              {progress && <span className="stpill progress">{tx('stackList.inProgress')}</span>}
               {progress && m.startDate && (
-                <span className="eta" title={`Gestartet am ${m.startDate}`}>
-                  seit {formatDay(new Date(m.startDate))}
+                <span className="eta" title={tx('stackList.startedOn', m.startDate)}>
+                  {tx('stackList.since')}{' '}{formatDay(new Date(m.startDate))}
                 </span>
               )}
               {stats.tasksDone ? (
                 <button
                   className="btn tiny"
-                  title="Alle Aufgaben sind erledigt"
+                  title={tx('stackList.allTasksAreDone')}
                   onClick={(e) => {
                     e.stopPropagation();
                     void setMilestoneStatus(m.id, 'done');
                   }}
                 >
-                  Als Done markieren
+                  {tx('stackList.markAsDone')}
                 </button>
               ) : (
                 m.planned &&
@@ -654,11 +655,11 @@ function Band({
                     className={`eta ${line.late ? 'late' : ''}`}
                     title={
                       line.late
-                        ? `Prognose ${formatWeeks(line.forecastEnd)} liegt nach dem Enddatum`
-                        : `Prognose bei ${settings.velocity} Aufgaben pro Woche`
+                        ? tx('stackList.forecastIsPastTheEnd', formatWeeks(line.forecastEnd))
+                        : tx('stackList.forecastAtTasksPerWeek', settings.velocity)
                     }
                   >
-                    bis {line.fixedEnd && m.endDate ? formatDay(new Date(m.endDate)) : formatWeeks(line.end)}
+                    {tx('stackList.to')}{' '}{line.fixedEnd && m.endDate ? formatDay(new Date(m.endDate)) : formatWeeks(line.end)}
                     {line.late ? ' ⚠' : ''}
                   </span>
                 )
@@ -668,8 +669,8 @@ function Band({
           <span className="spacer" />
           <button
             className="row-add"
-            title="Task in diesem Milestone anlegen"
-            aria-label="Task anlegen"
+            title={tx('stackList.createTaskInThisMilestone')}
+            aria-label={tx('stackList.createTask2')}
             onClick={(e) => {
               e.stopPropagation();
               void addIn(m.projectId, { milestoneId: m.id });
@@ -679,17 +680,17 @@ function Band({
           </button>
           {/* Legende und Balken stehen in der Zeile des Titels – der Kopf bleibt einzeilig. */}
           <span className="legend">
-            {stats.done > 0 && <Legend color="var(--ok)" text={`${stats.done} erledigt`} />}
-            {prog > 0 && <Legend color="var(--info)" text={`${prog} in Arbeit`} />}
+            {stats.done > 0 && <Legend color="var(--ok)" text={tx('common.countDone', stats.done)} />}
+            {prog > 0 && <Legend color="var(--info)" text={tx('stackList.inProgress2', prog)} />}
             {ready > 0 && (
-              <Legend color="color-mix(in srgb, var(--accent) 60%, transparent)" text={`${ready} bereit`} />
+              <Legend color="color-mix(in srgb, var(--accent) 60%, transparent)" text={tx('stackList.countReady', ready)} />
             )}
-            {lockedN > 0 && <Legend color="var(--p1)" text={`${lockedN} gesperrt`} />}
+            {lockedN > 0 && <Legend color="var(--p1)" text={tx('stackList.countLocked', lockedN)} />}
           </span>
         </div>
       </div>
       <SegBar segments={statusSegments(ws, m)} className="big" />
-      <div className="b-num" title={`${stats.done} von ${stats.total} Aufgaben erledigt`}>
+      <div className="b-num" title={tx('stackList.ofTasksDone', stats.done, stats.total)}>
         <b>{stats.done}</b>/{stats.total}
       </div>
     </div>
@@ -735,27 +736,27 @@ function GroupHead({ ctx, row, open }: { ctx: Ctx; row: GroupLine; open: boolean
           {row.title}
         </span>
       )}
-      <span className="g-n">{openIn(ws, row.tasks)} offen</span>
-      {!group && <span className="hintline">neu angelegt – hier sortieren</span>}
+      <span className="g-n">{openIn(ws, row.tasks)}{' '}{tx('stackList.open')}</span>
+      {!group && <span className="hintline">{tx('stackList.newlyCreatedSortHere')}</span>}
       <span className="spacer" />
       <SegBar segments={segs} />
       <button
         className="row-add"
-        title="Task in dieser Gruppe anlegen"
-        aria-label="Task anlegen"
+        title={tx('stackList.createTaskInThisGroup')}
+        aria-label={tx('stackList.createTask2')}
         onClick={() => void addIn(row.projectId, row.place)}
       >
         ＋
       </button>
       {group && (
         <>
-          <button className="row-add" title="Umbenennen" aria-label="Umbenennen" onClick={() => edit(group.id)}>
+          <button className="row-add" title={tx('stackList.rename')} aria-label={tx('stackList.rename')} onClick={() => edit(group.id)}>
             ✎
           </button>
           <button
             className="row-add"
-            title="Gruppe löschen"
-            aria-label="Gruppe löschen"
+            title={tx('stackList.deleteGroup')}
+            aria-label={tx('stackList.deleteGroup')}
             onClick={() => void remove('group', group.id)}
           >
             ✕
@@ -870,7 +871,7 @@ function StackRow({
           className="mk cell"
           role="button"
           tabIndex={-1}
-          title={`${mark ? mark.name : 'Aufgabe (keine eigene Markierung)'} – klicken zum Ändern`}
+          title={tx('stackList.clickToChange', mark ? mark.name : tx('stackList.taskNoMarkOfIts'))}
           onClick={cell('mark')}
         >
           {mark ? mark.emoji : DEFAULT_MARK.emoji}
@@ -886,8 +887,8 @@ function StackRow({
           className={`sd st-${shownStatus} ${inherited ? 'imp' : ''}`}
           role="button"
           tabIndex={-1}
-          title={`${STATUS_LABEL[task.status]}${why ? ` · ${why}` : ''} · Klick: Status wählen · Leertaste: nächster Status`}
-          aria-label={`Status ${STATUS_LABEL[task.status]}${why ? `, ${why}` : ''} – wählen`}
+          title={tx('stackList.clickChooseStatusSpaceNext', STATUS_LABEL[task.status], why ? ` · ${why}` : '')}
+          aria-label={tx('stackList.statusChoose', STATUS_LABEL[task.status], why ? `, ${why}` : '')}
           // Klick wählt die Zeile aus und öffnet die Statusauswahl darunter (C2);
           // mit Strg oder Umschalt gilt der Klick der Mehrfachauswahl der Zeile.
           onClick={(e) => {
@@ -906,14 +907,14 @@ function StackRow({
           <TitleEdit kind="task" id={task.id} title={task.title} boxed />
         ) : (
           <span className="title" onDoubleClick={() => edit(task.id)}>
-            {task.title || <em>Ohne Titel</em>}
+            {task.title || <em>{tx('stackList.untitled')}</em>}
           </span>
         )}
         <span className="badges">
           {cl.total > 0 && (
             <span
               className={`clb ${cl.done === cl.total ? 'full' : ''}`}
-              title={`Checkliste in der Beschreibung: ${cl.done} von ${cl.total} erledigt`}
+              title={tx('stackList.checklistInTheDescriptionOf', cl.done, cl.total)}
             >
               {CHECK_ICON}
               {cl.done}/{cl.total}
@@ -924,25 +925,25 @@ function StackRow({
           {d === 0 && !task.releaseId && task.releasedIn && inRelease(ws, task) && (
             <span
               className="bonusb"
-              title="Bonus: geht mit dem Release raus, weil sie in Arbeit ging – zählt nicht dafür, ob es bereit ist. Ins Release ziehen, damit sie mitzählt."
+              title={tx('stackList.bonusShipsWithTheRelease')}
             >
-              ★ Bonus
+              {tx('stackList.bonus')}
             </span>
           )}
         </span>
-        {folded && <span className="fold-n">· {total(ws, task)} erledigt</span>}
+        {folded && <span className="fold-n">· {total(ws, task)}{' '}{tx('stackList.done2')}</span>}
         <span className="acts">
           <button
-            title="Unteraufgabe anlegen (⇧ Enter)"
+            title={tx('stackList.createSubtaskEnter')}
             onClick={(e) => {
               e.stopPropagation();
               void addChild(task);
             }}
           >
-            ＋ Unter
+            {tx('stackList.sub')}
           </button>
           <button
-            title="Weitere Aktionen"
+            title={tx('stackList.moreActions')}
             onClick={(e) => {
               e.stopPropagation();
               menu.openAt(e.currentTarget, rowMenu(ws, line));
@@ -956,7 +957,7 @@ function StackRow({
       <TagCell ws={ws} task={task} onClick={cell('tags')} />
       <div className="c stand">
         {counted && (
-          <span className="cnt" title={`${doneCount(ws, task)} von ${total(ws, task)} Aufgaben erledigt`}>
+          <span className="cnt" title={tx('stackList.ofTasksDone', doneCount(ws, task), total(ws, task))}>
             {doneCount(ws, task)}/{total(ws, task)}
           </span>
         )}
@@ -971,9 +972,9 @@ function Lock({ ws, task }: { ws: Workspace; task: Task }) {
   const own = ownBlockers(ws, task);
   const inherited = inheritedBlock(ws, task);
   const reasons = [
-    own.length ? `Blockiert durch: ${own.map((b) => b.title).join(', ')}` : '',
-    ...inherited.deps.map((x) => `Geerbt von „${x.via.title}“: ${x.blocker.title}`),
-    inherited.statusVia ? `„${inherited.statusVia.title}“ ist blockiert` : '',
+    own.length ? tx('stackList.blockedBy', own.map((b) => b.title).join(', ')) : '',
+    ...inherited.deps.map((x) => tx('stackList.inheritedFrom', x.via.title, x.blocker.title)),
+    inherited.statusVia ? tx('stackList.isBlocked', inherited.statusVia.title) : '',
   ].filter(Boolean);
   if (!reasons.length) return null;
   return (
@@ -993,7 +994,7 @@ function TagCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: Ce
       className="c tags cell"
       role="button"
       tabIndex={-1}
-      title={tags.extra.length ? 'Blasse Labels kommen vom Abschnitt oder aus Unteraufgaben – klicken zum Ändern' : 'Labels ändern'}
+      title={tags.extra.length ? tx('stackList.fadedLabelsComeFromThe') : tx('stackList.changeLabels')}
       onClick={onClick}
     >
       {tags.own.map((tag) => (
@@ -1011,7 +1012,7 @@ function TagCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: Ce
           {x.tag}
         </span>
       ))}
-      {!tags.own.length && !tags.extra.length && <span className="add">+ Label</span>}
+      {!tags.own.length && !tags.extra.length && <span className="add">{tx('stackList.label')}</span>}
     </div>
   );
 }
@@ -1054,7 +1055,7 @@ export function StackBar({
       parts.push(
         chip(
           r.id,
-          r.name || r.title || 'Ohne Version',
+          r.name || r.title || tx('stackList.noVersion'),
           <>
             <span className="mbar">
               <i style={{ width: `${s.total ? (s.done / s.total) * 100 : 0}%` }} />
@@ -1070,35 +1071,35 @@ export function StackBar({
     const n = (k: number): React.ReactNode => <span className="n">{k}</span>;
     const here = (tasks: Task[]): Task[] => tasks.filter((t) => !inRelease(ws, t));
     const prep = draftMilestones(ws, projectId).flatMap((m) => ws.msRoots(m));
-    parts.push(chip(CHIP_PREP, 'Vorbereitet', n(openIn(ws, prep)), '◆'));
+    parts.push(chip(CHIP_PREP, tx('stackList.prepared'), n(openIn(ws, prep)), '◆'));
     const side = sidequestsOf(ws, projectId);
-    if (side) parts.push(chip(CHIP_SIDE, 'Nebenquests', n(openIn(ws, here(groupTasks(ws, side.id)))), '★'));
-    parts.push(chip(unsortedId(projectId), 'Unsortiert', n(openIn(ws, here(unsortedTasks(ws, projectId))))));
+    if (side) parts.push(chip(CHIP_SIDE, tx('stackList.sideQuests'), n(openIn(ws, here(groupTasks(ws, side.id)))), '★'));
+    parts.push(chip(unsortedId(projectId), tx('stackList.unsorted'), n(openIn(ws, here(unsortedTasks(ws, projectId))))));
     for (const g of groupsOf(ws, projectId)) {
-      parts.push(chip(g.id, g.title || 'Neue Gruppe', n(openIn(ws, here(groupTasks(ws, g.id))))));
+      parts.push(chip(g.id, g.title || tx('stackList.newGroup'), n(openIn(ws, here(groupTasks(ws, g.id))))));
     }
   }
   return (
     <div className="stl-bar">
       <button className={`fchip ${chips.size ? '' : 'on'}`} onClick={() => onChips(new Set())}>
-        Alle
+        {tx('stackList.all')}
       </button>
       {parts}
       <span className="bar-hint">
         <span>
-          <kbd>Enter</kbd> gleiche Ebene
+          <kbd>{tx('stackList.enter')}</kbd>{' '}{tx('stackList.sameLevel')}
         </span>
         <span>
-          <kbd>Tab</kbd> einrücken
+          <kbd>{tx('stackList.tab')}</kbd>{' '}{tx('stackList.indent')}
         </span>
         <span>
-          <kbd>Leertaste</kbd> nächster Status
+          <kbd>{tx('stackList.space')}</kbd>{' '}{tx('stackList.nextStatus')}
         </span>
         <span>
-          <kbd>Strg</kbd>/<kbd>⇧</kbd> Klick mehrere
+          <kbd>{tx('stackList.ctrl')}</kbd>/<kbd>⇧</kbd>{' '}{tx('stackList.clickSeveral')}
         </span>
         <span>
-          <kbd>?</kbd> alle Kürzel
+          <kbd>?</kbd>{' '}{tx('stackList.allShortcuts')}
         </span>
       </span>
     </div>

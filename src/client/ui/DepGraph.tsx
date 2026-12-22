@@ -64,6 +64,7 @@ import { DEFAULT_MARK, MS_STATUS, STATUS_LABEL } from './icons.js';
 import { Inspector } from './Inspector.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import { milestoneMenu, taskMenu } from './rowMenu.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 type Item = Task | Milestone | Release;
 type ItemNode = Node<{ item: Item; sub: string; done: boolean; focus: boolean }, 'item'>;
@@ -78,7 +79,7 @@ const isMs = (x: Item): x is Milestone => 'planned' in x;
 /** Nur Tasks und Milestones tragen eine Verweis-Nummer. */
 const isRel = (x: Item): x is Release => !('ref' in x);
 const kindOf = (x: Task | Milestone): 'task' | 'milestone' => (isMs(x) ? 'milestone' : 'task');
-const titleOf = (x: Item): string => (isRel(x) ? releaseLabel(x) : x.title || 'Ohne Titel');
+const titleOf = (x: Item): string => (isRel(x) ? releaseLabel(x) : x.title || tx('depGraph.untitled'));
 const doneOf = (ws: Workspace, x: Item): boolean =>
   isRel(x) ? releaseStatus(ws, x) === 'released' : isMs(x) ? milestoneDone(ws, x) : isDone(x);
 /** Das Zeichen eines Releases – wie ◆ beim Milestone. */
@@ -124,15 +125,15 @@ export default function DepGraph() {
  * Milestones, heraus führt nichts. Gibt den Grund zurück, wenn nicht.
  */
 function refusal(ws: Workspace, source: Item, target: Item): string | null {
-  if (source.id === target.id) return 'Ein Eintrag kann nicht auf sich selbst warten.';
-  if (isRel(source)) return 'Auf ein Release kann nichts warten.';
+  if (source.id === target.id) return tx('depGraph.anItemCannotWaitFor');
+  if (isRel(source)) return tx('depGraph.nothingCanWaitForA');
   if (isRel(target)) {
-    if (!isMs(source)) return 'In ein Release gehören nur Milestones.';
-    return source.releaseId === target.id ? 'Der Milestone gehört schon zu diesem Release.' : null;
+    if (!isMs(source)) return tx('depGraph.onlyMilestonesBelongInA');
+    return source.releaseId === target.id ? tx('depGraph.theMilestoneAlreadyBelongsTo') : null;
   }
-  if (isMs(target) && !isMs(source)) return 'Ein Milestone kann nur auf Milestones warten.';
-  if (target.deps.includes(source.id)) return 'Diese Abhängigkeit gibt es schon.';
-  if (dependsOn(ws, source, target.id)) return 'Das ergäbe einen Kreis.';
+  if (isMs(target) && !isMs(source)) return tx('depGraph.aMilestoneCanOnlyWait');
+  if (target.deps.includes(source.id)) return tx('depGraph.thisDependencyAlreadyExists');
+  if (dependsOn(ws, source, target.id)) return tx('depGraph.thatWouldCreateACycle');
   return null;
 }
 
@@ -190,7 +191,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
       .then((g) => alive && setLayout({ nodes: g.nodes, edges: g.edges ?? {} }))
       .catch((e: unknown) => {
         if (!alive) return;
-        say(e instanceof Error ? e.message : 'Board konnte nicht geladen werden');
+        say(e instanceof Error ? e.message : tx('depGraph.couldNotLoadBoard'));
         setLayout({ nodes: {}, edges: {} });
       });
     return () => {
@@ -204,7 +205,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
       window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
         void api.putGraph(focusId, next).catch((e: unknown) => {
-          say(e instanceof Error ? e.message : 'Board konnte nicht gespeichert werden');
+          say(e instanceof Error ? e.message : tx('depGraph.couldNotSaveBoard'));
         });
       }, SAVE_AFTER_MS);
     },
@@ -296,7 +297,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
           return next;
         });
       })
-      .catch((e: unknown) => say(e instanceof Error ? e.message : 'Anordnen fehlgeschlagen'))
+      .catch((e: unknown) => say(e instanceof Error ? e.message : tx('depGraph.arrangingFailed')))
       .finally(() => {
         placing.current = false;
       });
@@ -498,7 +499,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
         if (isMs(x) && release.has(id) && release.get(id) !== x.releaseId) changes['releaseId'] = release.get(id);
         if (Object.keys(changes).length) await patch(kindOf(x), id, changes);
       }
-      if (stays) say('Ein Vorgänger gehört schon zu einem anderen Release und bleibt dort.');
+      if (stays) say(tx('depGraph.aPredecessorAlreadyBelongsTo'));
 
       setAdded((prev) => new Set([...prev, ...keep]));
       takeOff(gone.map((n) => n.id).filter((id) => !unchained.has(id)));
@@ -518,7 +519,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
       });
     }
     if (free.length < ids.length) {
-      say('Hängt über Abhängigkeiten mit dem Ausschnitt zusammen – erst die Pfeile entfernen.');
+      say(tx('depGraph.connectedToThisSectionThrough'));
     }
   }
 
@@ -605,7 +606,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
         });
         window.setTimeout(() => void flow.fitView({ duration: 300 }), 50);
       })
-      .catch((e: unknown) => say(e instanceof Error ? e.message : 'Anordnen fehlgeschlagen'));
+      .catch((e: unknown) => say(e instanceof Error ? e.message : tx('depGraph.arrangingFailed')));
   };
 
   /* ------------------------------------------------------ Kontextmenüs */
@@ -617,20 +618,20 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
     if (isRel(item)) {
       return [
         {
-          label: 'Bearbeiten',
-          kbd: inList ? undefined : 'Doppelklick',
+          label: tx('depGraph.edit'),
+          kbd: inList ? undefined : tx('depGraph.doubleClick'),
           disabled: !onBoard.has(id),
           onSelect: () => setEditing(id),
         },
-        { label: 'Graph anzeigen', disabled: id === focusId, onSelect: () => openGraph({ projectId, focusId: id }) },
+        { label: tx('depGraph.showGraph'), disabled: id === focusId, onSelect: () => openGraph({ projectId, focusId: id }) },
         {
-          label: 'Vom Board nehmen',
+          label: tx('depGraph.removeFromBoard'),
           disabled: scope.has(id) || !onBoard.has(id),
           onSelect: () => takeOff([id]),
         },
         { sep: true },
         {
-          label: 'Release löschen',
+          label: tx('depGraph.deleteRelease'),
           danger: true,
           onSelect: () => {
             // Ohne das Release, von dem aus es offen ist, zeigt das Board nichts mehr.
@@ -641,9 +642,9 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
       ];
     }
     return [
-      { label: 'Details anzeigen', kbd: inList ? undefined : 'Doppelklick', onSelect: () => showDetail(id) },
+      { label: tx('depGraph.showDetails'), kbd: inList ? undefined : tx('depGraph.doubleClick'), onSelect: () => showDetail(id) },
       {
-        label: 'Vom Board nehmen',
+        label: tx('depGraph.removeFromBoard'),
         disabled: scope.has(id) || !onBoard.has(id),
         onSelect: () => takeOff([id]),
       },
@@ -658,21 +659,21 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
     if (!s || !t) return [];
     if (isRel(t)) {
       return [
-        { head: `„${titleOf(s)}“ gehört zu Release „${titleOf(t)}“` },
-        { label: 'Aus dem Release nehmen', danger: true, onSelect: () => removeLink(source, target) },
+        { head: tx('depGraph.belongsToRelease', titleOf(s), titleOf(t)) },
+        { label: tx('depGraph.takeOutOfTheRelease'), danger: true, onSelect: () => removeLink(source, target) },
       ];
     }
     return [
-      { head: `„${titleOf(t)}“ benötigt „${titleOf(s)}“` },
-      { label: 'Abhängigkeit entfernen', danger: true, onSelect: () => removeLink(source, target) },
+      { head: tx('depGraph.requires', titleOf(t), titleOf(s)) },
+      { label: tx('depGraph.removeDependency'), danger: true, onSelect: () => removeLink(source, target) },
     ];
   };
 
   const paneMenu = (at: { x: number; y: number }): MenuItem[] => [
-    { label: 'Neues Release', onSelect: () => void newRelease(at) },
+    { label: tx('depGraph.newRelease'), onSelect: () => void newRelease(at) },
     { sep: true },
-    { label: 'Neu anordnen', disabled: !boardIds.length, onSelect: relayout },
-    { label: 'Alles einpassen', onSelect: () => void flow.fitView({ duration: 300 }) },
+    { label: tx('depGraph.rearrange'), disabled: !boardIds.length, onSelect: relayout },
+    { label: tx('depGraph.fitAll'), onSelect: () => void flow.fitView({ duration: 300 }) },
   ];
 
   /* ---------------------------------------------------------- Tastatur */
@@ -711,25 +712,23 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
     <div className="draw-modal graph-modal" ref={root} tabIndex={-1}>
       <div className="draw-head">
         <strong className="graph-title">
-          Abhängigkeiten{' '}
+          {tx('depGraph.dependencies')}{' '}
           <span className="muted">
             · {focus && isMs(focus) ? '◆ ' : focus && isRel(focus) ? `${REL_GLYPH} ` : ''}
-            {focus ? titleOf(focus) : 'Ohne Titel'}
+            {focus ? titleOf(focus) : tx('depGraph.untitled')}
           </span>
         </strong>
         <span className="graph-help muted">
-          Aus der Liste aufs Board ziehen · vom rechten Punkt zum nächsten Eintrag ziehen = „benötigt“ ·
-          Milestone → Release = gehört dazu · Entf löscht den gewählten Pfeil oder nimmt den gewählten
-          Milestone aus seiner Kette · Doppelklick zeigt Details
+          {tx('depGraph.dragFromTheListOnto')}
         </span>
-        <button className="btn" onClick={() => void newRelease()} title="Ein neues Release aufs Board legen">
-          + Release
+        <button className="btn" onClick={() => void newRelease()} title={tx('depGraph.putANewReleaseOn')}>
+          {tx('depGraph.release')}
         </button>
         <button className="btn" onClick={relayout} disabled={!boardIds.length}>
-          Neu anordnen
+          {tx('depGraph.rearrange')}
         </button>
-        <button className="btn" onClick={close} title="Schließen (Esc)">
-          Schließen
+        <button className="btn" onClick={close} title={tx('depGraph.closeEsc')}>
+          {tx('depGraph.close')}
         </button>
       </div>
       <div className={`graph-body ${detail && selected ? 'with-detail' : ''}`}>
@@ -803,8 +802,7 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
           )}
           {pos && !boardIds.length && (
             <p className="graph-empty muted">
-              Noch leer. {coarse ? 'Milestones' : 'Tasks, Milestones'} und Releases aus der Liste links hierher
-              ziehen.
+              {tx('depGraph.stillEmpty')}{' '}{coarse ? tx('depGraph.milestones') : tx('depGraph.dragTasksMilestones')}{' '}{tx('depGraph.andReleasesHereFromThe')}
             </p>
           )}
         </div>
@@ -822,15 +820,15 @@ function Board({ ws, projectId, focusId }: { ws: Workspace; projectId: string; f
  * gelten andere (Entf nimmt vom Board).
  */
 const LIST_ONLY = new Set([
-  'Details öffnen',
-  'Umbenennen',
-  'Neuer Task darunter',
-  'Neue Unteraufgabe',
-  'Neuer Task darin',
-  'Nach oben',
-  'Nach unten',
-  'Aufklappen',
-  'Zuklappen',
+  tx('depGraph.openDetails'),
+  tx('depGraph.rename'),
+  tx('depGraph.newTaskBelow'),
+  tx('depGraph.newSubtask'),
+  tx('depGraph.newTaskInside'),
+  tx('depGraph.moveUp'),
+  tx('depGraph.moveDown'),
+  tx('depGraph.expand'),
+  tx('depGraph.collapse'),
 ]);
 
 function boardItems(list: MenuItem[]): MenuItem[] {
@@ -884,11 +882,11 @@ function RoutedEdgeView(p: EdgeProps<RoutedEdge>) {
 /** Wo ein Eintrag hängt – als zweite Zeile im Knoten. */
 function subtitle(ws: Workspace, x: Item): string {
   if (isRel(x)) return RELEASE_STATUS_LABEL[releaseStatus(ws, x)];
-  if (isMs(x)) return x.planned ? 'Milestone' : 'Milestone · vorbereitet';
+  if (isMs(x)) return x.planned ? tx('depGraph.milestone') : tx('depGraph.milestonePrepared');
   const parent = ws.task(x.parentId);
-  if (parent) return `unter ${parent.title || 'Ohne Titel'}`;
+  if (parent) return tx('depGraph.under', parent.title || tx('depGraph.untitled'));
   const ms = ws.milestone(x.milestoneId);
-  return ms ? `◆ ${ms.title || 'Ohne Titel'}` : 'Backlog';
+  return ms ? `◆ ${ms.title || tx('depGraph.untitled')}` : tx('depGraph.backlog');
 }
 
 function Glyph({ ws, item }: { ws: Workspace; item: Item }) {
@@ -927,7 +925,7 @@ function ItemNodeView({ data }: NodeProps<ItemNode>) {
             <span className="tcard-markname">{sub}</span>
           </div>
           <div className="tcard-head">
-            <span className="tcard-title">{item.title || <em>Ohne Titel</em>}</span>
+            <span className="tcard-title">{item.title || <em>{tx('depGraph.untitled')}</em>}</span>
           </div>
           <div className="tcard-foot">
             <div className="tcard-meta">
@@ -986,7 +984,7 @@ function ReleaseNodeView({
       <Handle type="target" position={Position.Left} />
       <div className="tcard-markbar">
         <span className="ico rel">{REL_GLYPH}</span>
-        <span className="tcard-markname">Release · {sub}</span>
+        <span className="tcard-markname">{tx('depGraph.release2')}{' '}{sub}</span>
       </div>
       {edit ? (
         // `nodrag`/`nopan`: im Formular gehören Maus und Tasten den Feldern, nicht dem Board.
@@ -1001,30 +999,30 @@ function ReleaseNodeView({
         >
           <ReleaseField
             value={release.name}
-            placeholder="Version"
-            label="Version"
+            placeholder={tx('depGraph.version')}
+            label={tx('depGraph.version')}
             autoFocus
             onCommit={(name) => inTurn(() => patch('release', release.id, { name }))}
           />
           <ReleaseField
             value={release.title}
-            placeholder="Titel"
-            label="Titel"
+            placeholder={tx('depGraph.title')}
+            label={tx('depGraph.title')}
             onCommit={(title) => inTurn(() => patch('release', release.id, { title }))}
           />
           {stages.map((s) => (
             <div className="gn-rel-row" key={s.id}>
               <ReleaseField
                 value={s.name}
-                placeholder="Kanal"
-                label="Kanal"
+                placeholder={tx('depGraph.channel')}
+                label={tx('depGraph.channel')}
                 onCommit={(name) => inTurn(() => patch('stage', s.id, { name }))}
               />
               <button
                 className="gn-rel-x"
-                title="Kanal entfernen"
-                aria-label={`Kanal ${s.name} entfernen`}
-                onClick={() => inTurn(() => remove('stage', s.id, 'Kanal entfernt'))}
+                title={tx('depGraph.removeChannel')}
+                aria-label={tx('depGraph.removeChannel2', s.name)}
+                onClick={() => inTurn(() => remove('stage', s.id, tx('depGraph.channelRemoved')))}
               >
                 ✕
               </button>
@@ -1033,8 +1031,8 @@ function ReleaseNodeView({
           <input
             className="gn-rel-in"
             value={fresh}
-            placeholder="+ Kanal, z. B. itch-Seite"
-            aria-label="Neuer Kanal"
+            placeholder={tx('depGraph.channelEGItchPage')}
+            aria-label={tx('depGraph.newChannel')}
             onChange={(e) => setFresh(e.target.value)}
             onBlur={addFresh}
             onKeyDown={(e) => {
@@ -1042,13 +1040,13 @@ function ReleaseNodeView({
             }}
           />
           <button className="btn gn-rel-done" onClick={() => setEditing(null)}>
-            Fertig
+            {tx('depGraph.done')}
           </button>
         </div>
       ) : (
         <>
           <div className="tcard-head">
-            <span className="tcard-title">{release.name || <em>Ohne Version</em>}</span>
+            <span className="tcard-title">{release.name || <em>{tx('depGraph.noVersion')}</em>}</span>
           </div>
           {release.title && <div className="gn-rel-sub">{release.title}</div>}
           <div className="gn-rel-stages nodrag">
@@ -1059,15 +1057,15 @@ function ReleaseNodeView({
                   checked={!!s.doneAt}
                   onChange={() => void patch('stage', s.id, { doneAt: s.doneAt ? null : new Date().toISOString() })}
                 />
-                <span>{s.name || 'Ohne Namen'}</span>
+                <span>{s.name || tx('depGraph.unnamed')}</span>
               </label>
             ))}
-            {!stages.length && <span className="gn-rel-none">Noch keine Kanäle</span>}
+            {!stages.length && <span className="gn-rel-none">{tx('depGraph.noChannelsYet')}</span>}
           </div>
           <div className="tcard-foot">
             <div className="tcard-meta">
               <span className="gn-ms-status">
-                {milestones} {milestones === 1 ? 'Milestone' : 'Milestones'}
+                {milestones} {milestones === 1 ? tx('depGraph.milestone') : tx('depGraph.milestones')}
               </span>
             </div>
           </div>
@@ -1169,14 +1167,14 @@ function listRows(ws: Workspace, projectId: string, coarse: boolean): { head: st
     .sort((a, b) => a.order - b.order);
 
   return [
-    { head: 'Releases', rows: releases.flatMap((r) => subtree(ws, r)) },
-    { head: 'Milestones im Plan', rows: milestones(plannedMilestones(ws, projectId)) },
-    { head: 'Vorbereitete Milestones', rows: milestones(draftMilestones(ws, projectId)) },
-    { head: 'Backlog', rows: tree(loose) },
+    { head: tx('depGraph.releases'), rows: releases.flatMap((r) => subtree(ws, r)) },
+    { head: tx('depGraph.milestonesInThePlan'), rows: milestones(plannedMilestones(ws, projectId)) },
+    { head: tx('depGraph.preparedMilestones'), rows: milestones(draftMilestones(ws, projectId)) },
+    { head: tx('depGraph.backlog'), rows: tree(loose) },
   ].filter((s) => s.rows.length);
 }
 
-const norm = (s: string): string => s.toLocaleLowerCase('de');
+const norm = (s: string): string => s.toLocaleLowerCase(LOCALE);
 
 function ItemList({
   ws,
@@ -1203,10 +1201,10 @@ function ItemList({
   const sections = useMemo(() => {
     const focus = items.get(focusId);
     const coarse = !!focus && isRel(focus);
-    const pinned = focus ? [{ head: 'Geöffnet', rows: subtree(ws, focus), pinned: true }] : [];
+    const pinned = focus ? [{ head: tx('depGraph.opened'), rows: subtree(ws, focus), pinned: true }] : [];
     return [...pinned, ...listRows(ws, projectId, coarse)];
   }, [ws, projectId, items, focusId]);
-  const what = ws.release(focusId) ? 'Milestone oder Release' : 'Task, Milestone oder Release';
+  const what = ws.release(focusId) ? tx('depGraph.milestoneOrRelease') : tx('depGraph.taskMilestoneOrRelease');
 
   // Beim Suchen bleiben die Treffer mit ihren Eltern stehen, damit der Baum lesbar bleibt.
   const keep = useMemo(() => {
@@ -1229,7 +1227,7 @@ function ItemList({
       <input
         type="search"
         className="graph-q"
-        placeholder={`${what} suchen …`}
+        placeholder={tx('depGraph.search', what)}
         aria-label={`${what} suchen`}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -1260,13 +1258,13 @@ function ItemList({
                     onContextMenu={(e) => onMenu(e, item.id)}
                     title={
                       on
-                        ? 'Liegt auf dem Board – klicken zum Hinspringen, Doppelklick zeigt seinen Graph'
-                        : 'Aufs Board ziehen · Doppelklick zeigt seinen Graph'
+                        ? tx('depGraph.onTheBoardClickTo')
+                        : tx('depGraph.dragOntoTheBoardDouble')
                     }
                   >
                     <Glyph ws={ws} item={item} />
                     <span className="graph-row-t">{titleOf(item)}</span>
-                    {on && <span className="graph-on" aria-label="auf dem Board" />}
+                    {on && <span className="graph-on" aria-label={tx('depGraph.onTheBoard')} />}
                   </div>
                 );
               })}

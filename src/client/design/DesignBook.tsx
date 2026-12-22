@@ -52,6 +52,7 @@ import { SectionEditor, freshTasks } from './SectionEditor.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { setCover, uploadCover } from '../ui/Cards.js';
 import './design.css';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /**
  * Das Designbuch (Reiter „Design“): das Game Design Document eines Projekts.
@@ -145,7 +146,7 @@ function Editable({
 /** Kopiert den festen Verweis eines Abschnitts, nicht seine Nummer (N4). */
 function copySectionRef(s: SectionInfo): void {
   void navigator.clipboard?.writeText(`$${s.task.ref}`).catch(() => undefined);
-  useStore.getState().say(`Verweis auf §${s.num} kopiert ($${s.task.ref}) – im Text wird daraus „§${s.num} ${s.task.title}“`);
+  useStore.getState().say(tx('designBook.linkToCopiedInText', s.num, s.task.ref, s.num, s.task.title));
 }
 
 /**
@@ -191,10 +192,10 @@ function sectionMenu(book: Book, s: SectionInfo, onGo?: (id: string) => void): M
   const store = useStore.getState();
   const below = subtreeIds(book.rows, s.id).length - 1;
   return [
-    ...(onGo ? [{ label: 'Hinspringen', onSelect: () => onGo(s.id) }, { sep: true as const }] : []),
-    { label: 'Verweis kopieren', onSelect: () => copySectionRef(s) },
+    ...(onGo ? [{ label: tx('designBook.jumpThere'), onSelect: () => onGo(s.id) }, { sep: true as const }] : []),
+    { label: tx('designBook.copyLink'), onSelect: () => copySectionRef(s) },
     {
-      label: 'Reifegrad',
+      label: tx('designBook.maturity'),
       sub: MATURITIES.map((m) => ({
         label: MATURITY_LABEL[m],
         check: s.maturity === m,
@@ -202,26 +203,26 @@ function sectionMenu(book: Book, s: SectionInfo, onGo?: (id: string) => void): M
       })),
     },
     ...(s.level < MAX_LEVEL
-      ? [{ label: 'Unterabschnitt anlegen', onSelect: () => void addSection(book.projectId, 'Neuer Abschnitt', s.id) }]
+      ? [{ label: tx('designBook.addSubsection'), onSelect: () => void addSection(book.projectId, tx('designBook.newSection'), s.id) }]
       : []),
     { sep: true },
     {
-      label: s.task.coverImageId ? 'Hintergrundbild ersetzen …' : 'Hintergrundbild wählen …',
+      label: s.task.coverImageId ? tx('designBook.replaceBackgroundImage') : tx('designBook.chooseBackgroundImage'),
       onSelect: () => pickSectionCover(s),
     },
     ...(s.task.coverImageId
-      ? [{ label: 'Hintergrundbild entfernen', onSelect: () => void setCover({ kind: 'task', item: s.task }, null) }]
+      ? [{ label: tx('designBook.removeBackgroundImage'), onSelect: () => void setCover({ kind: 'task', item: s.task }, null) }]
       : []),
     { sep: true },
     {
-      label: below ? `In den Papierkorb (mit ${below} darunter)` : 'In den Papierkorb',
+      label: below ? tx('designBook.moveToTrashWithBelow', below) : tx('designBook.moveToTrash'),
       danger: true,
-      onSelect: () => void store.remove('task', s.id, `§${s.num} ${s.task.title} liegt im Papierkorb`),
+      onSelect: () => void store.remove('task', s.id, tx('designBook.isInTheTrash', s.num, s.task.title)),
     },
     {
-      label: below ? `Endgültig löschen (mit ${below} darunter)` : 'Endgültig löschen',
+      label: below ? tx('designBook.deletePermanentlyWithBelowIt', below) : tx('designBook.deletePermanently'),
       danger: true,
-      onSelect: () => void store.destroy('task', s.id, `§${s.num} ${s.task.title} endgültig gelöscht`),
+      onSelect: () => void store.destroy('task', s.id, tx('designBook.permanentlyDeleted', s.num, s.task.title)),
     },
   ];
 }
@@ -232,7 +233,7 @@ function MatDot({ s }: { s: SectionInfo }) {
   const col = { idee: 'var(--faint)', entwurf: 'var(--cl)', fest: 'var(--ok)', verworfen: 'var(--line-strong)' }[s.maturity];
   const C = 2 * Math.PI * 5.8;
   return (
-    <span className="mat" title={`${MATURITY_LABEL[s.maturity]}${n ? ` · ${d} von ${n} Aufgaben erledigt` : ''}`}>
+    <span className="mat" title={`${MATURITY_LABEL[s.maturity]}${n ? tx('designBook.ofTasksDone', d, n) : ''}`}>
       <svg viewBox="0 0 14 14">
         {n > 0 && (
           <>
@@ -280,8 +281,8 @@ export default function DesignBook({ ws }: { ws: Workspace }) {
     // Ein Designbuch gehört zu einem Spiel (C6).
     return (
       <div className="book-empty">
-        <b>Projekt wählen</b>
-        <span>Das Designbuch gehört zu einem Projekt – links oben eines auswählen.</span>
+        <b>{tx('designBook.chooseAProject')}</b>
+        <span>{tx('designBook.theDesignBookBelongsTo')}</span>
       </div>
     );
   }
@@ -363,7 +364,7 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
   }, [book, go]);
 
   const newSection = async (): Promise<void> => {
-    const id = await addSection(book.projectId, 'Neuer Abschnitt');
+    const id = await addSection(book.projectId, tx('designBook.newSection'));
     if (id) pendingFocus.current = id;
   };
 
@@ -388,7 +389,7 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
       await useStore.getState().load();
     }
     if (first) setCur(first);
-    say(`${tpl.secs.length} Abschnitte angelegt – alle „Idee“, mit Leitfragen statt Text`);
+    say(tx('designBook.sectionsCreatedAllIdeaWith', tpl.secs.length));
   };
 
   const addTerm = async (text: string): Promise<void> => {
@@ -397,7 +398,7 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
     if (have) {
       go(GLOSSARY);
       requestAnimationFrame(() => focusEnd(document.querySelector<HTMLElement>(`[data-field="gdesc-${have.id}"]`)));
-      say(`„${word}“ steht schon im Glossar`);
+      say(tx('designBook.isAlreadyInTheGlossary', word));
       return;
     }
     const created = await createDesign<Term>('term', { projectId: book.projectId, term: word, desc: '' });
@@ -406,19 +407,19 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
     requestAnimationFrame(() =>
       focusEnd(document.querySelector<HTMLElement>(`[data-field="${word ? 'gdesc' : 'gterm'}-${created.id}"]`)),
     );
-    if (word) say(`„${word}“ ist im Glossar – jetzt nur noch erklären`);
+    if (word) say(tx('designBook.isInTheGlossaryNow', word));
   };
 
   const fest = book.sections.filter((s) => s.maturity === 'fest').length;
   const sub = book.sections.length
     ? [
-        `Designbuch · ${book.sections.length} Abschnitte, ${fest} festgelegt`,
-        stand?.last ? `zuletzt geändert ${shortDate(stand.last)}` : '',
-        book.release ? `Stand Release ${book.release.release.name || book.release.release.title} + ${stand?.count ?? 0} Änderungen` : '',
+        tx('designBook.designBookSectionsSettled', book.sections.length, fest),
+        stand?.last ? tx('designBook.lastChanged', shortDate(stand.last)) : '',
+        book.release ? tx('designBook.asOfReleaseChanges', book.release.release.name || book.release.release.title, stand?.count ?? 0) : '',
       ]
         .filter(Boolean)
         .join(' · ')
-    : 'Designbuch · noch leer';
+    : tx('designBook.designBookStillEmpty');
 
   return (
     <div className={`book${reading ? ' reading' : ''}${panel ? ` show-${panel}` : ''}`} spellCheck={false}>
@@ -436,14 +437,14 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
       <div className="center">
         <div className="docbar">
           <button type="button" className="ghost narrow-only" onClick={() => setPanel(panel === 'toc' ? null : 'toc')}>
-            ☰ Gliederung
+            {tx('designBook.outline')}
           </button>
           <nav className="dseg">
             {(
               [
-                ['doc', 'Dokument'],
-                ['overview', 'Übersicht'],
-                ['log', 'Fragen & Entscheidungen'],
+                ['doc', tx('designBook.document')],
+                ['overview', tx('designBook.overview')],
+                ['log', tx('designBook.questionsDecisions')],
               ] as const
             ).map(([k, l]) => (
               <button
@@ -461,13 +462,13 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
           </nav>
           <span className="docbar-sp" />
           <label className="mini-check">
-            <input type="checkbox" checked={reading} onChange={(e) => setReading(e.target.checked)} /> Lesemodus
+            <input type="checkbox" checked={reading} onChange={(e) => setReading(e.target.checked)} />{' '}{tx('designBook.readingMode')}
           </label>
           <button type="button" className="ghost" onClick={() => setExporting(true)}>
-            ⤓ Export
+            {tx('designBook.export')}
           </button>
           <button type="button" className="ghost narrow-only" onClick={() => setPanel(panel === 'ctx' ? null : 'ctx')}>
-            Kontext
+            {tx('designBook.context')}
           </button>
         </div>
         <div className="scroller" ref={scroller} onScroll={onScroll}>
@@ -479,7 +480,7 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
                   tag="h1"
                   className="doc-title"
                   value={project?.name ?? ''}
-                  placeholder="Ohne Namen"
+                  placeholder={tx('designBook.unnamed')}
                   onSave={(v) => v && void useStore.getState().renameProject(book.projectId, v)}
                 />
                 <div className="doc-sub">{sub}</div>
@@ -515,7 +516,7 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
         )}
       </aside>
       <TermTip book={book} />
-      {exporting && <ExportDialog book={book} title={project?.name ?? 'Designbuch'} onClose={() => setExporting(false)} />}
+      {exporting && <ExportDialog book={book} title={project?.name ?? tx('designBook.designBook')} onClose={() => setExporting(false)} />}
     </div>
   );
 }
@@ -579,7 +580,7 @@ function Toc({
   };
 
   return (
-    <nav className="toc" ref={box} aria-label="Gliederung">
+    <nav className="toc" ref={box} aria-label={tx('designBook.outline2')}>
       {menu.node}
       {book.sections.length > 0 && (
         <div className="toc-filter">
@@ -593,7 +594,7 @@ function Toc({
       <div className={`toc-row l1 fixed${cur === PILLARS ? ' cur' : ''}`} onClick={() => onGo(PILLARS)}>
         <span />
         <span className="t">
-          <span className="num">◇</span>Säulen
+          <span className="num">◇</span>{tx('designBook.pillars')}
         </span>
         {book.pillars.length ? <span className="cnt">{book.pillars.length}</span> : <span />}
         <span />
@@ -645,10 +646,10 @@ function Toc({
             <MatDot s={s} />
             <span className="t">
               <span className="num">{s.num}</span>
-              {s.task.title || 'Ohne Titel'}
+              {s.task.title || tx('designBook.untitled')}
             </span>
             {s.openQuestions ? (
-              <span className="qbadge" title={`${s.openQuestions} offene Fragen`}>
+              <span className="qbadge" title={tx('designBook.openQuestions', s.openQuestions)}>
                 ?{s.openQuestions}
               </span>
             ) : (
@@ -658,7 +659,7 @@ function Toc({
               {s.level > 1 && (
                 <button
                   type="button"
-                  title="Eine Ebene höher (Shift+Tab)"
+                  title={tx('designBook.upOneLevelShiftTab')}
                   onClick={(e) => {
                     e.stopPropagation();
                     act(s.id, makeChapter(rows, s.id));
@@ -670,7 +671,7 @@ function Toc({
               {s.level < MAX_LEVEL && prevSib(rows, i) >= 0 && (
                 <button
                   type="button"
-                  title="Unter den Abschnitt darüber (Tab)"
+                  title={tx('designBook.underTheSectionAboveTab')}
                   onClick={(e) => {
                     e.stopPropagation();
                     act(s.id, indent(rows, s.id));
@@ -686,21 +687,21 @@ function Toc({
       {ind && <div className="drop-ind" style={{ top: ind.top, left: ind.left }} data-label={ind.label} />}
       {!book.sections.length && (
         <div className="toc-empty">
-          Noch keine Abschnitte.
+          {tx('designBook.noSectionsYet')}
           <br />
-          Starte mit einer Vorlage oder lege einen an.
+          {tx('designBook.startFromATemplateOr')}
         </div>
       )}
       <button type="button" className="toc-add" onClick={onAdd}>
-        ＋ Abschnitt
+        {tx('designBook.section')}
       </button>
       <div className={`toc-row l1 fixed${cur === GLOSSARY ? ' cur' : ''}`} onClick={() => onGo(GLOSSARY)}>
         <span />
         <span className="t">
-          <span className="num">A</span>Glossar
+          <span className="num">A</span>{tx('designBook.glossary')}
         </span>
         {book.terms.length ? (
-          <span className="cnt" title={undef ? `${undef} ohne Erklärung` : ''}>
+          <span className="cnt" title={undef ? tx('designBook.withoutExplanation', undef) : ''}>
             {book.terms.length}
             {undef ? ` · ${undef}!` : ''}
           </span>
@@ -725,24 +726,23 @@ function Pillars({ book }: { book: Book }) {
     <div className="pillars-wrap" id="pillars" data-sec={PILLARS}>
       {!book.pillars.length && (
         <div className="pill-intro">
-          <b>Säulen</b> sind die drei bis fünf Sätze, an denen sich jede Idee messen muss. Sie stehen immer ganz oben; jeder
-          Abschnitt sagt rechts, welcher Säule er dient.
+          <b>{tx('designBook.pillars')}</b>{' '}{tx('designBook.areTheThreeToFive')}
         </div>
       )}
       <div className="pillars">
         {book.pillars.map((p, i) => (
           <div className="pillar" key={p.id} style={{ '--pc': pillarColor(i) } as React.CSSProperties}>
             <div className="k">
-              Säule {pillarLetter(i)}
+              {tx('designBook.pillar')}{' '}{pillarLetter(i)}
               <button
                 type="button"
                 className="x"
-                title="Säule entfernen"
+                title={tx('designBook.removePillar')}
                 onClick={() => {
                   const used = book.sections.filter((s) => s.task.pillars.includes(p.id)).length;
                   void useStore
                     .getState()
-                    .remove('pillar', p.id, used ? `Säule entfernt – aus ${used} Abschnitten herausgenommen` : 'Säule entfernt');
+                    .remove('pillar', p.id, used ? tx('designBook.pillarRemovedTakenOutOf', used) : tx('designBook.pillarRemoved'));
                 }}
               >
                 ✕
@@ -752,7 +752,7 @@ function Pillars({ book }: { book: Book }) {
               className="n"
               field={`pname-${p.id}`}
               value={p.name}
-              placeholder="Kurz und merkbar"
+              placeholder={tx('designBook.shortAndMemorable')}
               onSave={(v) => void patch('pillar', p.id, { name: v })}
             />
             <Editable
@@ -760,14 +760,14 @@ function Pillars({ book }: { book: Book }) {
               field={`pdesc-${p.id}`}
               value={p.desc}
               single={false}
-              placeholder="Was heißt das für jedes Feature?"
+              placeholder={tx('designBook.whatDoesThisMeanFor')}
               onSave={(v) => void patch('pillar', p.id, { desc: v })}
             />
           </div>
         ))}
         {book.pillars.length < MAX_PILLARS && (
           <button type="button" className="pillar add" onClick={() => void add()}>
-            ＋ Säule
+            {tx('designBook.pillar2')}
           </button>
         )}
       </div>
@@ -778,7 +778,7 @@ function Pillars({ book }: { book: Book }) {
 function Start({ onPick }: { onPick: (k: TemplateKey) => void }) {
   return (
     <div className="start">
-      <div className="start-h">Womit willst du anfangen?</div>
+      <div className="start-h">{tx('designBook.whatDoYouWantTo')}</div>
       <div className="start-grid">
         {(Object.keys(TEMPLATES) as TemplateKey[]).map((k) => {
           const t = TEMPLATES[k];
@@ -799,7 +799,7 @@ function Start({ onPick }: { onPick: (k: TemplateKey) => void }) {
           );
         })}
       </div>
-      <div className="dhint">Die Vorlage legt nur Überschriften mit Leitfragen an – alles bleibt „Idee“, bis du es änderst.</div>
+      <div className="dhint">{tx('designBook.theTemplateOnlyCreatesHeadings')}</div>
     </div>
   );
 }
@@ -835,15 +835,15 @@ function Section({
           menu.openAtPoint(e.clientX, e.clientY, sectionMenu(book, s));
         }}
       >
-        <span className="num" title="Verweis kopieren" onClick={() => copySectionRef(s)}>
+        <span className="num" title={tx('designBook.copyLink')} onClick={() => copySectionRef(s)}>
           §{s.num}
         </span>
         <Editable
           tag="span"
           field={`title-${s.id}`}
           value={s.task.title}
-          placeholder="Ohne Titel"
-          onSave={(v) => void patch('task', s.id, { title: v || 'Ohne Titel' })}
+          placeholder={tx('designBook.untitled')}
+          onSave={(v) => void patch('task', s.id, { title: v || tx('designBook.untitled') })}
         />
       </H>
       {menu.node}
@@ -851,7 +851,7 @@ function Section({
         <button
           type="button"
           className={`matchip ${s.maturity}`}
-          title="Reifegrad weiterschalten"
+          title={tx('designBook.advanceMaturity')}
           onClick={() => void patch('task', s.id, { maturity: nextMaturity(s.maturity) })}
         >
           {MATURITY_LABEL[s.maturity]}
@@ -870,10 +870,10 @@ function Section({
           })}
         {s.tasks.length > 0 && (
           <span>
-            · {s.done}/{s.tasks.length} Aufgaben erledigt
+            · {s.done}/{s.tasks.length}{' '}{tx('designBook.tasksDone')}
           </span>
         )}
-        {changed && <span>· geändert {shortDate(changed)}</span>}
+        {changed && <span>{tx('designBook.changed')}{' '}{shortDate(changed)}</span>}
       </div>
       <SectionEditor section={s} book={book} reading={reading} onJump={onJump} onAddTerm={onAddTerm} />
     </section>
@@ -897,12 +897,12 @@ function SectionLabel({ s, menu }: { s: SectionInfo; menu: ReturnType<typeof use
     const cur = useStore.getState().ws;
     const all = cur ? projectTags(cur, [s.task.projectId]) : [];
     return [
-      ...(all.length > 8 ? [{ filter: 'Label suchen …' }] : []),
-      { label: inherited ? `Keins – erbt #${inherited.tag}` : 'Keins', check: !own, onSelect: () => set(null) },
+      ...(all.length > 8 ? [{ filter: tx('designBook.searchLabel') }] : []),
+      { label: inherited ? tx('designBook.noneInherits', inherited.tag) : tx('designBook.none'), check: !own, onSelect: () => set(null) },
       ...(all.length ? [{ sep: true } as const] : []),
       ...all.map((g) => ({ label: `#${g}`, check: own === g, onSelect: () => set(g) })),
       { sep: true },
-      { input: 'Neues Label …', onSubmit: (v) => set(v.replace(/^#+/, '').trim() || null) },
+      { input: tx('designBook.newLabel'), onSubmit: (v) => set(v.replace(/^#+/, '').trim() || null) },
     ];
   };
   return (
@@ -912,14 +912,14 @@ function SectionLabel({ s, menu }: { s: SectionInfo; menu: ReturnType<typeof use
       style={tag ? ({ '--h': tagHue(tag) } as React.CSSProperties) : undefined}
       title={
         own
-          ? 'Label des Abschnitts – gilt auch für Unterabschnitte und verknüpfte Aufgaben'
+          ? tx('designBook.labelOfTheSectionAlso')
           : inherited
-            ? `Geerbt vom Abschnitt „${inherited.section.title || 'Ohne Titel'}“`
-            : 'Label vergeben – gilt auch für Unterabschnitte und verknüpfte Aufgaben'
+            ? tx('designBook.inheritedFromSection', inherited.section.title || tx('designBook.untitled'))
+            : tx('designBook.assignLabelAlsoAppliesTo')
       }
       onClick={(e) => menu.openAt(e.currentTarget, items, e.detail === 0)}
     >
-      {tag ? `#${tag}` : '+ Label'}
+      {tag ? `#${tag}` : tx('designBook.label')}
     </button>
   );
 }
@@ -927,15 +927,15 @@ function SectionLabel({ s, menu }: { s: SectionInfo; menu: ReturnType<typeof use
 function Glossary({ book, onAdd }: { book: Book; onAdd: () => void }) {
   const patch = useStore((s) => s.patch);
   const texts = useMemo(() => book.sections.map((s) => s.task.desc), [book.sections]);
-  const list = [...book.terms].sort((a, b) => a.term.localeCompare(b.term, 'de', { sensitivity: 'base' }));
+  const list = [...book.terms].sort((a, b) => a.term.localeCompare(b.term, LOCALE, { sensitivity: 'base' }));
   return (
     <section className="dsec" id="glossar" data-sec={GLOSSARY}>
       <h2>
         <span className="num">A</span>
-        <span>Glossar</span>
+        <span>{tx('designBook.glossary')}</span>
       </h2>
       <div className="dmeta">
-        <span>Begriffe werden im Text von selbst erkannt, auch gebeugt – je Abschnitt ist das erste Vorkommen unterstrichen.</span>
+        <span>{tx('designBook.termsAreRecognizedInThe')}</span>
       </div>
       <div className="gloss">
         {list.map((t) => {
@@ -946,7 +946,7 @@ function Glossary({ book, onAdd }: { book: Book; onAdd: () => void }) {
                 className="gl-t"
                 field={`gterm-${t.id}`}
                 value={t.term}
-                placeholder="Begriff"
+                placeholder={tx('designBook.term')}
                 onSave={(v) => {
                   // Leer verlassen löscht die Zeile wieder (L3).
                   if (!v && !t.desc.trim()) void useStore.getState().destroy('term', t.id);
@@ -958,11 +958,11 @@ function Glossary({ book, onAdd }: { book: Book; onAdd: () => void }) {
                 field={`gdesc-${t.id}`}
                 value={t.desc}
                 single={false}
-                placeholder="Was bedeutet das in diesem Spiel?"
+                placeholder={tx('designBook.whatDoesThisMeanIn')}
                 onSave={(v) => void patch('term', t.id, { desc: v })}
               />
-              <div className="gl-n">{n ? `${n}× im Text` : 'kommt nicht vor'}</div>
-              <button type="button" className="x" title="Begriff entfernen" onClick={() => void useStore.getState().remove('term', t.id, 'Begriff entfernt')}>
+              <div className="gl-n">{n ? tx('designBook.inText', n) : tx('designBook.doesNotOccur')}</div>
+              <button type="button" className="x" title={tx('designBook.removeTerm')} onClick={() => void useStore.getState().remove('term', t.id, tx('designBook.termRemoved'))}>
                 ✕
               </button>
             </div>
@@ -970,11 +970,11 @@ function Glossary({ book, onAdd }: { book: Book; onAdd: () => void }) {
         })}
         {!list.length && (
           <div className="dhint" style={{ padding: '4px 0 10px' }}>
-            Noch keine Begriffe. Wort im Text markieren → „Ins Glossar“, oder hier anlegen.
+            {tx('designBook.noTermsYetSelectA')}
           </div>
         )}
         <button type="button" className="linkbtn" onClick={onAdd}>
-          ＋ Begriff
+          {tx('designBook.term2')}
         </button>
       </div>
     </section>
@@ -1003,7 +1003,7 @@ function TermTip({ book }: { book: Book }) {
   return (
     <div className="tip" style={{ left: tip.left, top: tip.top }}>
       <b>{tip.term}</b>
-      {tip.desc ? tip.desc : <i style={{ color: 'var(--faint)' }}>Noch keine Erklärung – im Glossar ergänzen.</i>}
+      {tip.desc ? tip.desc : <i style={{ color: 'var(--faint)' }}>{tx('designBook.noExplanationYetAddIt')}</i>}
     </div>
   );
 }
@@ -1067,9 +1067,9 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
     <>
       <div className="ctx-title">
         <span className="num">§{s.num}</span>
-        {s.task.title || 'Ohne Titel'}
+        {s.task.title || tx('designBook.untitled')}
       </div>
-      <h5>Steht</h5>
+      <h5>{tx('designBook.sits')}</h5>
       <select
         className="place"
         value={parent}
@@ -1078,18 +1078,17 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
           void saveOutline(book, s.id, v ? moveUnder(rows, s.id, v) : makeChapter(rows, s.id));
         }}
       >
-        <option value="">als eigenes Kapitel</option>
+        <option value="">{tx('designBook.asItsOwnChapter')}</option>
         {parents.map((c) => (
           <option key={c.id} value={c.id}>
-            {'   '.repeat(c.level - 1)}unter §{c.num} {c.task.title}
+            {'   '.repeat(c.level - 1)}{tx('designBook.under')}{c.num} {c.task.title}
           </option>
         ))}
       </select>
       <div className="dhint">
-        Oder in der Gliederung ziehen – je weiter rechts losgelassen, desto tiefer (bis Ebene 3). Tasten dort: Tab / Shift+Tab,
-        Alt+↑/↓.
+        {tx('designBook.orDragInTheOutline')}
       </div>
-      <h5>Reifegrad</h5>
+      <h5>{tx('designBook.maturity')}</h5>
       <div className="matseg">
         {MATURITIES.map((m) => (
           <button type="button" key={m} className={`${m}${s.maturity === m ? ' on' : ''}`} onClick={() => void patch('task', s.id, { maturity: m })}>
@@ -1099,14 +1098,14 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
       </div>
       <div className="dhint">
         {s.tasks.length ? (
-          `Umgesetzt: ${s.done} von ${s.tasks.length} Aufgaben erledigt – das setzt man nicht, das ergibt sich.`
+          tx('designBook.implementedOfTasksDoneYou', s.done, s.tasks.length)
         ) : missingTask(s) ? (
-          <span style={{ color: 'var(--bad)' }}>Festgelegt, aber noch keine Aufgabe.</span>
+          <span style={{ color: 'var(--bad)' }}>{tx('designBook.settledButNoTaskYet')}</span>
         ) : (
-          'Noch keine Aufgaben verknüpft.'
+          tx('designBook.noTasksLinkedYet')
         )}
       </div>
-      <h5>Dient den Säulen</h5>
+      <h5>{tx('designBook.servesThePillars')}</h5>
       <div className="pillset">
         {book.pillars.length ? (
           book.pillars.map((p, i) => (
@@ -1122,12 +1121,12 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
                 })
               }
             >
-              {pillarLetter(i)} · {p.name || 'ohne Namen'}
+              {pillarLetter(i)} · {p.name || tx('designBook.unnamed2')}
             </button>
           ))
         ) : (
           <span className="dhint" style={{ margin: 0 }}>
-            Noch keine Säulen –{' '}
+            {tx('designBook.noPillarsYet')}{' '}
             <a
               href="#pillars"
               onClick={(e) => {
@@ -1135,14 +1134,14 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
                 onGo(PILLARS);
               }}
             >
-              oben anlegen
+              {tx('designBook.createThemAtTheTop')}
             </a>
             .
           </span>
         )}
       </div>
       <h5>
-        <span>Umsetzung</span>
+        <span>{tx('designBook.implementation')}</span>
         <span>{s.tasks.length ? `${s.done}/${s.tasks.length}` : ''}</span>
       </h5>
       <Bar s={s} />
@@ -1151,12 +1150,12 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
           s.tasks.map((t) => (
             <li key={t.id} className={fresh(t.id) ? 'new' : ''} onClick={() => useStore.getState().select(t.id)}>
               <span className={`dot ${statusOf(t.id)}`} />
-              <span className="tt">{t.title || 'Ohne Titel'}</span>
+              <span className="tt">{t.title || tx('designBook.untitled')}</span>
               <span className="r">${t.ref}</span>
               <button
                 type="button"
                 className="x"
-                title="Verknüpfung lösen"
+                title={tx('designBook.unlink')}
                 onClick={(e) => {
                   e.stopPropagation();
                   void patch('task', t.id, { sectionId: null });
@@ -1167,32 +1166,32 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
             </li>
           ))
         ) : (
-          <li className="empty">Text im Abschnitt markieren → „Aufgabe daraus“</li>
+          <li className="empty">{tx('designBook.selectTextInTheSection')}</li>
         )}
       </ul>
       <button
         type="button"
         className="linkbtn"
         onClick={async () => {
-          const id = await useStore.getState().addTask({ projectId: book.projectId, title: 'Neue Aufgabe', sectionId: s.id });
+          const id = await useStore.getState().addTask({ projectId: book.projectId, title: tx('designBook.newTask'), sectionId: s.id });
           const t = id ? useStore.getState().ws?.task(id) : null;
           if (!t) return;
           freshTasks.set(t.id, Date.now());
-          useStore.getState().say(`$${t.ref} angelegt – landet im Backlog, hängt an §${s.num}`);
+          useStore.getState().say(tx('designBook.createdGoesToTheBacklog', t.ref, s.num));
         }}
       >
-        ＋ Aufgabe
+        {tx('designBook.task')}
       </button>{' '}
       <button type="button" className="linkbtn" onClick={() => setLinking((x) => !x)}>
-        Vorhandene verknüpfen
+        {tx('designBook.linkExisting')}
       </button>
       {linking && (
         <div className="linkpick">
           <input
             autoFocus
             value={q}
-            placeholder="Titel oder Nummer"
-            aria-label="Aufgabe suchen"
+            placeholder={tx('designBook.titleOrNumber')}
+            aria-label={tx('designBook.searchTask')}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') setLinking(false);
@@ -1222,12 +1221,12 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
                 </li>
               );
             })}
-            {!hits.length && <li className="empty">Nichts gefunden.</li>}
+            {!hits.length && <li className="empty">{tx('designBook.nothingFound')}</li>}
           </ul>
         </div>
       )}
       <h5>
-        <span>Offene Fragen</span>
+        <span>{tx('designBook.openQuestions2')}</span>
         <span>{qs.filter((x) => !x.answered).length || ''}</span>
       </h5>
       <ul className="dtl">
@@ -1240,27 +1239,27 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
           ))
         ) : (
           <li className="empty">
-            Keine. Neue Frage: Zeile mit <code>- ?</code> beginnen.
+            {tx('designBook.noneNewQuestionALine')}{' '}<code>- ?</code>{' '}{tx('designBook.text')}
           </li>
         )}
       </ul>
-      <h5>Verlauf{book.release ? ` seit Release ${book.release.release.name || book.release.release.title}` : ''}</h5>
+      <h5>{tx('designBook.history')}{book.release ? tx('designBook.sinceRelease', book.release.release.name || book.release.release.title) : ''}</h5>
       {!book.release ? (
-        <div className="dhint">Noch kein Release – der Verlauf zählt ab dem ersten.</div>
+        <div className="dhint">{tx('designBook.noReleaseYetHistoryCounts')}</div>
       ) : log === null ? (
-        <div className="dhint">Lade …</div>
+        <div className="dhint">{tx('designBook.loading')}</div>
       ) : log.length ? (
         <div className="hist">
           {log.map((x, i) => (
             <div key={i}>
-              <span className="when">{new Date(x.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+              <span className="when">{new Date(x.at).toLocaleString(LOCALE, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
               {x.kind === 'maturity' ? (
                 <>
-                  Reifegrad: {MATURITY_LABEL[x.before as Maturity] ?? x.before} → <b>{MATURITY_LABEL[x.after as Maturity] ?? x.after}</b>
+                  {tx('designBook.maturity2')}{' '}{MATURITY_LABEL[x.before as Maturity] ?? x.before} → <b>{MATURITY_LABEL[x.after as Maturity] ?? x.after}</b>
                 </>
               ) : (
                 <>
-                  {x.kind === 'title' ? 'Titel: ' : ''}
+                  {x.kind === 'title' ? tx('designBook.title') : ''}
                   {wordDiff(x.before, x.after).map((p, j) => (
                     <span key={j} className={p.kind === 'same' ? '' : p.kind}>
                       {p.text}
@@ -1272,9 +1271,9 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
           ))}
         </div>
       ) : (
-        <div className="dhint">Unverändert seit {book.release.release.name || book.release.release.title}.</div>
+        <div className="dhint">{tx('designBook.unchangedSince')}{' '}{book.release.release.name || book.release.release.title}.</div>
       )}
-      <h5>Erwähnt in</h5>
+      <h5>{tx('designBook.mentionedIn')}</h5>
       <ul className="dtl">
         {back.map((o) => (
           <li key={o.id} onClick={() => onGo(o.id)}>
@@ -1285,10 +1284,10 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
         {backMs.map((m) => (
           <li key={m.id} onClick={() => useStore.getState().select(m.id)}>
             <span className={`dot ${m.status}`} />
-            {m.title} (Milestone)<span className="r">${m.ref}</span>
+            {m.title}{' '}{tx('designBook.milestone')}<span className="r">${m.ref}</span>
           </li>
         ))}
-        {!back.length && !backMs.length && <li className="empty">Nirgends verlinkt.</li>}
+        {!back.length && !backMs.length && <li className="empty">{tx('designBook.notLinkedAnywhere')}</li>}
       </ul>
     </>
   );
@@ -1300,11 +1299,11 @@ function PillarsContext({ book, onGo }: { book: Book; onGo: (id: string) => void
   return (
     <>
       <div className="ctx-title">
-        <span className="num">Oben im Dokument</span>Säulen
+        <span className="num">{tx('designBook.atTheTopOfThe')}</span>{tx('designBook.pillars')}
       </div>
       {showFirstSteps(book.sections.length) && (
         <>
-          <h5>Erste Schritte</h5>
+          <h5>{tx('designBook.firstSteps')}</h5>
           <ul className="steps">
             {firstSteps({ pillarNames: book.pillars.map((p) => p.name), sections: book.sections, terms: book.terms.length }).map((x) => (
               <li key={x.title} className={x.ok ? 'ok' : ''}>
@@ -1318,22 +1317,21 @@ function PillarsContext({ book, onGo }: { book: Book; onGo: (id: string) => void
           </ul>
         </>
       )}
-      <h5>So setzt du sie</h5>
+      <h5>{tx('designBook.howToSetThem')}</h5>
       <div className="dhint" style={{ marginTop: 0 }}>
-        Oben ＋ Säule, Name und Satz direkt hineinschreiben. Höchstens fünf – die Farbe kommt von selbst, die Reihenfolge gibt den
-        Buchstaben. Welcher Säule ein Abschnitt dient, wählst du rechts beim Abschnitt.
+        {tx('designBook.pressPillarAtTheTop')}
       </div>
       {book.pillars.length > 0 && (
         <>
-          <h5>Wer dient welcher Säule</h5>
+          <h5>{tx('designBook.whoServesWhichPillar')}</h5>
           <ul className="dtl">
             {book.pillars.map((p, i) => (
               <li key={p.id} style={{ cursor: 'default' }}>
                 <span className="pchip" style={{ '--pc': pillarColor(i) } as React.CSSProperties}>
                   {pillarLetter(i)}
                 </span>
-                {p.name || 'ohne Namen'}
-                <span className="r">{book.sections.filter((s) => s.task.pillars.includes(p.id)).length} Abschn.</span>
+                {p.name || tx('designBook.unnamed2')}
+                <span className="r">{book.sections.filter((s) => s.task.pillars.includes(p.id)).length}{' '}{tx('designBook.sect')}</span>
               </li>
             ))}
           </ul>
@@ -1341,7 +1339,7 @@ function PillarsContext({ book, onGo }: { book: Book; onGo: (id: string) => void
       )}
       {none.length > 0 && (
         <>
-          <h5>Keiner Säule zugeordnet</h5>
+          <h5>{tx('designBook.notAssignedToAnyPillar')}</h5>
           <ul className="dtl">
             {none.map((o) => (
               <li key={o.id} onClick={() => onGo(o.id)}>
@@ -1350,7 +1348,7 @@ function PillarsContext({ book, onGo }: { book: Book; onGo: (id: string) => void
               </li>
             ))}
           </ul>
-          <div className="dhint">Kein Fehler, aber eine Frage wert: braucht es das?</div>
+          <div className="dhint">{tx('designBook.notAMistakeButWorth')}</div>
         </>
       )}
     </>
@@ -1362,31 +1360,31 @@ function GlossaryContext({ book, onGo }: { book: Book; onGo: (id: string) => voi
   return (
     <>
       <div className="ctx-title">
-        <span className="num">Anhang</span>Glossar
+        <span className="num">{tx('designBook.appendix')}</span>{tx('designBook.glossary')}
       </div>
-      <h5>So pflegst du es</h5>
+      <h5>{tx('designBook.howToMaintainIt')}</h5>
       <ul className="steps plain">
         <li>
           <div>
-            <b>Im Text</b>
-            <span>Wort markieren → „Ins Glossar“. Der Begriff landet hier, du schreibst nur noch die Erklärung.</span>
+            <b>{tx('designBook.inTheText')}</b>
+            <span>{tx('designBook.selectAWordAddTo')}</span>
           </div>
         </li>
         <li>
           <div>
-            <b>Hier</b>
-            <span>＋ Begriff, oder Begriff und Erklärung direkt ändern.</span>
+            <b>{tx('designBook.here')}</b>
+            <span>{tx('designBook.termOrEditTermAnd')}</span>
           </div>
         </li>
         <li>
           <div>
-            <b>Erkannt</b>
-            <span>Wird von selbst, auch gebeugt – keine Klammern im Text nötig. Fährt man darüber, steht die Erklärung da.</span>
+            <b>{tx('designBook.recognized')}</b>
+            <span>{tx('designBook.happensByItselfInflectedForms')}</span>
           </div>
         </li>
       </ul>
       <h5>
-        <span>Ohne Erklärung</span>
+        <span>{tx('designBook.withoutExplanation2')}</span>
         <span>{undef.length || ''}</span>
       </h5>
       <ul className="dtl">
@@ -1400,11 +1398,11 @@ function GlossaryContext({ book, onGo }: { book: Book; onGo: (id: string) => voi
               }}
             >
               <span style={{ color: 'var(--cl)' }}>!</span>
-              {t.term || 'ohne Namen'}
+              {t.term || tx('designBook.unnamed2')}
             </li>
           ))
         ) : (
-          <li className="empty">Alle Begriffe sind erklärt.</li>
+          <li className="empty">{tx('designBook.allTermsAreExplained')}</li>
         )}
       </ul>
     </>
@@ -1417,8 +1415,8 @@ function Overview({ book, onGo }: { book: Book; onGo: (id: string) => void }) {
   const patch = useStore((s) => s.patch);
   return (
     <div className="overview">
-      <div className="ov-h">Wie weit ist das Design?</div>
-      <div className="ov-sub">Abschnitte nach Reifegrad. Der Balken zeigt, wie weit die verknüpften Aufgaben sind.</div>
+      <div className="ov-h">{tx('designBook.howFarAlongIsThe')}</div>
+      <div className="ov-sub">{tx('designBook.sectionsByMaturityTheBar')}</div>
       <div className="ov-grid">
         {MATURITIES.map((m) => {
           const list = book.sections.filter((s) => s.maturity === m);
@@ -1449,16 +1447,16 @@ function Overview({ book, onGo }: { book: Book; onGo: (id: string) => void }) {
       </div>
       <div className="ov-gap">
         <div className="ov-h" style={{ fontSize: 16 }}>
-          Aufgaben ohne Design-Abschnitt
+          {tx('designBook.tasksWithoutADesignSection')}
         </div>
-        <div className="ov-sub">Aus dem Backlog – vielleicht fehlt hier ein Abschnitt, vielleicht braucht es keinen.</div>
+        <div className="ov-sub">{tx('designBook.fromTheBacklogMaybeA')}</div>
         {book.orphans.length ? (
           <table>
             <thead>
               <tr>
                 <th />
-                <th>Aufgabe</th>
-                <th>Nr.</th>
+                <th>{tx('designBook.task2')}</th>
+                <th>{tx('designBook.no')}</th>
                 <th />
               </tr>
             </thead>
@@ -1477,7 +1475,7 @@ function Overview({ book, onGo }: { book: Book; onGo: (id: string) => void }) {
                         useStore.getState().select(t.id);
                       }}
                     >
-                      {t.title || 'Ohne Titel'}
+                      {t.title || tx('designBook.untitled')}
                     </a>
                   </td>
                   <td style={{ fontFamily: 'var(--mono)', color: 'var(--faint)' }}>${t.ref}</td>
@@ -1486,10 +1484,10 @@ function Overview({ book, onGo }: { book: Book; onGo: (id: string) => void }) {
                       <select
                         className="assign"
                         value=""
-                        aria-label="Abschnitt zuordnen"
+                        aria-label={tx('designBook.assignSection')}
                         onChange={(e) => e.target.value && void patch('task', t.id, { sectionId: e.target.value })}
                       >
-                        <option value="">Abschnitt zuordnen …</option>
+                        <option value="">{tx('designBook.assignSection2')}</option>
                         {book.sections.map((s) => (
                           <option key={s.id} value={s.id}>
                             {'  '.repeat(s.level - 1)}§{s.num} {s.task.title}
@@ -1503,7 +1501,7 @@ function Overview({ book, onGo }: { book: Book; onGo: (id: string) => void }) {
             </tbody>
           </table>
         ) : (
-          <div className="dhint">Alle Aufgaben hängen an einem Abschnitt.</div>
+          <div className="dhint">{tx('designBook.everyTaskIsAttachedTo')}</div>
         )}
       </div>
     </div>
@@ -1522,7 +1520,7 @@ function Log({ book, onGo }: { book: Book; onGo: (id: string) => void }) {
     <div className="log">
       <div className="log-cols">
         <div>
-          <h4>Offene Fragen ({qs.length})</h4>
+          <h4>{tx('designBook.openQuestions3')}{qs.length})</h4>
           {qs.map(({ s, q }) => (
             <div className="q" key={`${s.id}:${q.n}`} onClick={() => onGo(s.id)}>
               <span className="qi">?</span>
@@ -1534,7 +1532,7 @@ function Log({ book, onGo }: { book: Book; onGo: (id: string) => void }) {
           ))}
         </div>
         <div>
-          <h4>Entscheidungen ({decs.length})</h4>
+          <h4>{tx('designBook.decisions')}{decs.length})</h4>
           {decs.map(({ s, d }) => (
             <div className="dec" key={`${s.id}:${d.line}`} onClick={() => onGo(s.id)}>
               <div className="dh">
@@ -1562,7 +1560,7 @@ function ExportDialog({ book, title, onClose }: { book: Book; title: string; onC
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${title.replace(/[\\/:*?"<>|]+/g, '_')} – Designbuch.md`;
+    a.download = tx('designBook.designBookMd', title.replace(/[\\/:*?"<>|]+/g, '_'));
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     onClose();
@@ -1580,23 +1578,23 @@ function ExportDialog({ book, title, onClose }: { book: Book; title: string; onC
   };
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="export-box" role="dialog" aria-label="Export">
-        <h3>Designbuch exportieren</h3>
+      <div className="export-box" role="dialog" aria-label={tx('designBook.export2')}>
+        <h3>{tx('designBook.exportDesignBook')}</h3>
         <label className="mini-check">
-          <input type="checkbox" checked={onlyFest} onChange={(e) => setOnlyFest(e.target.checked)} /> nur „Festgelegt“
+          <input type="checkbox" checked={onlyFest} onChange={(e) => setOnlyFest(e.target.checked)} />{' '}{tx('designBook.settledOnly')}
         </label>
         <div className="dhint">
-          PDF über den Druckdialog des Browsers („Als PDF speichern“). Markdown als Datei, mit aufgelösten Verweisen und dem Glossar.
+          {tx('designBook.pdfViaTheBrowserS')}
         </div>
         <div className="export-acts">
           <button type="button" className="btn" onClick={print}>
-            Als PDF drucken
+            {tx('designBook.printAsPdf')}
           </button>
           <button type="button" className="btn" onClick={download}>
-            Markdown herunterladen
+            {tx('designBook.downloadMarkdown')}
           </button>
           <button type="button" className="ghost" onClick={onClose}>
-            Abbrechen
+            {tx('designBook.cancel')}
           </button>
         </div>
       </div>

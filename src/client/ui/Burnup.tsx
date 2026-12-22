@@ -3,10 +3,11 @@ import { backfillLog, burnupData, monotonePath, msPoints, withNow } from '@share
 import type { Milestone } from '@shared/model.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 const BU = { W: 460, H: 190, L: 30, R: 40, T: 18, B: 24 };
 
-const fmtD = (d: Date): string => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+const fmtD = (d: Date): string => d.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' });
 
 /**
  * Burnup im Milestone-Inspektor, wie `burnupHtml` und `attachBurnup` im
@@ -43,8 +44,8 @@ export function Burnup({ ws, milestone: m }: { ws: Workspace; milestone: Milesto
   const late = d.fcI !== null && d.deadI !== null && d.fcI > d.deadI + 0.5;
 
   const labels: { x: number; t: string; cls: string }[] = [];
-  if (!d.done) labels.push({ x: xs(d.todayI), t: 'Heute', cls: '' });
-  if (d.deadI !== null) labels.push({ x: xs(d.deadI), t: `Ende ${fmtD(dateAt(d.deadI))}`, cls: 'bd-dead-lbl' });
+  if (!d.done) labels.push({ x: xs(d.todayI), t: tx('burnup.today'), cls: '' });
+  if (d.deadI !== null) labels.push({ x: xs(d.deadI), t: tx('burnup.end', fmtD(dateAt(d.deadI))), cls: 'bd-dead-lbl' });
   labels.sort((a, b) => a.x - b.x);
   const near = labels.length > 1 && Math.abs((labels[1] as { x: number }).x - (labels[0] as { x: number }).x) < 70;
 
@@ -97,9 +98,9 @@ export function Burnup({ ws, milestone: m }: { ws: Workspace; milestone: Milesto
         }}
       >
         <b>{fmtD(dateAt(hover.i))}</b>
-        {hover.fc ? ' · Prognose' : ''}
+        {hover.fc ? tx('burnup.forecast') : ''}
         <br />
-        Committed {hover.s} · Erledigt {Math.round(hover.dn * 10) / 10}
+        {tx('burnup.committed')}{' '}{hover.s}{' '}{tx('burnup.done')}{' '}{Math.round(hover.dn * 10) / 10}
       </div>
     );
   })();
@@ -107,9 +108,9 @@ export function Burnup({ ws, milestone: m }: { ws: Workspace; milestone: Milesto
   return (
     <section className="d-section">
       <div className="h3row">
-        <h3>Burnup</h3>
+        <h3>{tx('burnup.burnup')}</h3>
         <span className="hint" style={{ margin: 0 }}>
-          {d.dn} von {d.s} Aufgaben erledigt
+          {d.dn}{' '}{tx('burnup.of')}{' '}{d.s}{' '}{tx('burnup.tasksDone')}
         </span>
       </div>
       <div className="burnup">
@@ -117,7 +118,7 @@ export function Burnup({ ws, milestone: m }: { ws: Workspace; milestone: Milesto
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label={`Burnup: ${d.dn} von ${d.s} committeten Aufgaben erledigt`}
+          aria-label={tx('burnup.burnupOfCommittedTasksDone', d.dn, d.s)}
         >
           {[0, Math.round(top / 2), top].map((v) => (
             <g key={v}>
@@ -188,29 +189,29 @@ export function Burnup({ ws, milestone: m }: { ws: Workspace; milestone: Milesto
       <div className="bd-legend">
         <span>
           <i className="sw scope" />
-          Committed
+          {tx('burnup.committed')}
         </span>
         <span>
           <i className="sw actual" />
-          Erledigt
+          {tx('burnup.done2')}
         </span>
         {d.fcI !== null && (
           <span>
             <i className="sw fc" />
-            Prognose {fmtD(dateAt(d.fcI))}
+            {tx('burnup.forecast2')}{' '}{fmtD(dateAt(d.fcI))}
           </span>
         )}
       </div>
       {(d.added > 0 || d.removed > 0) && (
         <p className="hint" style={{ marginTop: 6 }}>
-          Seit Start {d.added ? `+${d.added} ${d.added === 1 ? 'Aufgabe' : 'Aufgaben'} hinzugekommen` : ''}
+          {tx('burnup.sinceStart')}{' '}{d.added ? `+${d.added} ${d.added === 1 ? tx('burnup.task') : tx('burnup.tasks')} hinzugekommen` : ''}
           {d.added && d.removed ? ', ' : ''}
-          {d.removed ? `−${d.removed} ${d.removed === 1 ? 'Aufgabe' : 'Aufgaben'} entfernt` : ''}.
+          {d.removed ? `−${d.removed} ${d.removed === 1 ? tx('burnup.task') : tx('burnup.tasks')} entfernt` : ''}.
         </p>
       )}
       {late && (
         <p className="hint warn-text" style={{ marginTop: 4 }}>
-          Die Prognose liegt {Math.round((d.fcI as number) - (d.deadI as number))} Tage nach dem Enddatum.
+          {tx('burnup.theForecastIs')}{' '}{Math.round((d.fcI as number) - (d.deadI as number))}{' '}{tx('burnup.daysPastTheEndDate')}
         </p>
       )}
     </section>

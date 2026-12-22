@@ -38,13 +38,13 @@ const sidequests = (projectId: string) =>
   loadBootstrap(ctx).groups.find((g) => g.projectId === projectId && g.kind === 'sidequest');
 const publish = (s: ReleaseStage) => patch(ctx, 'stage', s.id, s.version, { doneAt: '2026-10-24T12:00:00.000Z' });
 
-describe('Nebenquests', () => {
+describe('Side quests', () => {
   it('jedes Projekt hat genau eine Nebenquests-Gruppe, die sich nicht löschen lässt', () => {
     const p = mkProject();
     const g = sidequests(p.id);
-    assert.equal(g?.title, 'Nebenquests');
+    assert.equal(g?.title, 'Side quests');
     assert.equal(ensureSidequestGroups(ctx), 0);
-    assert.throws(() => remove(ctx, 'group', g!.id), /nicht löschen/);
+    assert.throws(() => remove(ctx, 'group', g!.id), /cannot be deleted/);
   });
 
   it('stempelt beim Beginnen mit dem aktiven Release und nimmt den Stempel beim Zurücklegen wieder weg', () => {

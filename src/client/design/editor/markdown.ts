@@ -27,7 +27,7 @@ const md = new MarkdownIt('default', { html: false, linkify: false, typographer:
 const lineText = (s: StateBlock, line: number): string => s.src.slice(s.bMarks[line]! + s.tShift[line]!, s.eMarks[line]);
 const QUESTION_LINE = /^[-*+][ \t]+\?(?:[ \t]+|$)(.*)$/;
 const ANSWER_LINE = /^(?:→|->)[ \t]?(.*)$/;
-const DECISION_LINE = /^>[ \t]?\[!Entscheidung(?:[ \t]+([^\]]*))?\][ \t]*(.*)$/;
+const DECISION_LINE = /^>[ \t]?\[!(?:Decision|Entscheidung)(?:[ \t]+([^\]]*))?\][ \t]*(.*)$/;
 const EMBED_LINE = /^!\[\[(zeichnung|katalog):([^\]\n]+)\]\][ \t]*$/;
 
 const isQuestion = (s: StateBlock, line: number): boolean =>
@@ -365,7 +365,7 @@ const serializer = new MarkdownSerializer(
       const date = (node.attrs['date'] as string) || '';
       const title = inlineText(state, node.child(0));
       const why = inlineText(state, node.child(1));
-      state.write(`> [!Entscheidung${date ? ' ' + date : ''}]${title ? ' ' + title : ''}`);
+      state.write(`> [!Decision${date ? ' ' + date : ''}]${title ? ' ' + title : ''}`);
       for (const line of why ? why.split('\n') : []) {
         state.ensureNewLine();
         state.write(line ? `> ${line}` : '>');

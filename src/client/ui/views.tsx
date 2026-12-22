@@ -12,6 +12,7 @@ import { listMenu, rowMenu } from './rowMenu.js';
 import { TaskRow } from './rows.js';
 import { CardGrid, cardRows, cardsOn, chunkCards, useCardsOpen } from './Cards.js';
 import { StackBar, StackList } from './StackList.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /* ----------------------------------------------------- Plan, Backlog, Docs */
 
@@ -127,7 +128,7 @@ export function Outline({ ws, view }: { ws: Workspace; view: OutlineView }) {
     return (
       <>
         <div className="list" onContextMenu={openListMenu}>
-          <Empty>Noch keine Dokumente in diesem Projekt.</Empty>
+          <Empty>{tx('views.noDocumentsInThisProject')}</Empty>
           <KbdHint />
         </div>
         {menu.node}
@@ -171,16 +172,16 @@ function KbdHint() {
   return (
     <div className="kbd-hint">
       <span>
-        <kbd>Enter</kbd> gleiche Ebene
+        <kbd>{tx('views.enter')}</kbd>{' '}{tx('views.sameLevel')}
       </span>
       <span>
-        <kbd>Tab</kbd> einrücken
+        <kbd>{tx('views.tab')}</kbd>{' '}{tx('views.indent')}
       </span>
       <span>
-        <kbd>Leertaste</kbd> nächster Status
+        <kbd>{tx('views.space')}</kbd>{' '}{tx('views.nextStatus')}
       </span>
       <span>
-        <kbd>?</kbd> alle Kürzel
+        <kbd>?</kbd>{' '}{tx('views.allShortcuts')}
       </span>
     </div>
   );

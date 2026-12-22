@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from './store.js';
+import { tx } from '../shared/i18n/index.js';
 
 /**
  * „Zurück“ – Maustaste, Tablet-Geste, Browser-Knopf – schließt zuerst, was
@@ -117,7 +118,7 @@ export function installBack(): void {
       return;
     }
     if (!forward && standalone() && idx === 0 && touch()) {
-      useStore.getState().say('Noch einmal „Zurück“ schließt Tasker.');
+      useStore.getState().say(tx('back.pressBackAgainToClose'));
     }
   });
 

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DbCtx } from './db.js';
 import { imageStore } from './imageStore.js';
+import { tx } from '../shared/i18n/index.js';
 
 /**
  * Bilder: die Angaben stehen in der Datenbank, die Bytes in der Bild-Ablage
@@ -123,7 +124,7 @@ export type NewImage = {
 /** Ein Bild ohne Projekt gibt es nicht. */
 export class NoProject extends Error {
   constructor() {
-    super('Bilder gehören immer zu einem Projekt – wähle zuerst eines.');
+    super(tx('images.imagesAlwaysBelongToA'));
   }
 }
 
@@ -452,7 +453,7 @@ export function moveFolder(ctx: DbCtx, id: string, parentId: string | null): Fol
     if (parentId && !parent) return null;
     // Projekte bleiben getrennt: ein Ordner samt Bildern wechselt sie nicht.
     if (parent && parent.projectId !== self.projectId) {
-      throw new Error('Ordner bleiben in ihrem Projekt – verschiebe stattdessen die Bilder, dann werden sie kopiert.');
+      throw new Error(tx('images.foldersStayInTheirProject'));
     }
 
     ctx.sqlite
@@ -620,7 +621,7 @@ export function usage(ctx: DbCtx): Map<string, Usage> {
   // … und die Bilder der Labels im Designbuch – sie hängen am Projekt.
   for (const p of labelCoverRows(ctx)) {
     for (const [tag, imageId] of Object.entries(p.covers)) {
-      add(imageId, 'live', { kind: 'project', id: p.id, title: `Label #${tag}` });
+      add(imageId, 'live', { kind: 'project', id: p.id, title: tx('images.label', tag) });
     }
   }
 
@@ -696,7 +697,7 @@ export function untrashImage(ctx: DbCtx, id: string): boolean {
 }
 
 /** Was an der Stelle eines endgültig entfernten Bildes im Text stehen bleibt. */
-export const GONE_NOTE = '[BILD WURDE GELÖSCHT]';
+export const GONE_NOTE = tx('images.imageWasDeleted');
 
 /**
  * Ersetzt jeden Verweis auf dieses Bild durch den Hinweis. Wird nur beim
@@ -949,7 +950,7 @@ export function kickSync(ctx: DbCtx, ms = 300): void {
   lane.timer = setTimeout(() => {
     lane.timer = null;
     if (!ctx.sqlite.open) return;
-    syncImages(ctx).catch((e: unknown) => console.error('Bild-Abgleich fehlgeschlagen:', e));
+    syncImages(ctx).catch((e: unknown) => console.error(tx('images.imageSyncFailed'), e));
   }, ms);
   lane.timer.unref();
 }
@@ -994,7 +995,7 @@ async function runSync(ctx: DbCtx, lane: Lane): Promise<SyncResult> {
     } catch (e) {
       out.errors++;
       lane.failed.add(r.id);
-      console.error(`Bild ${r.id} konnte nicht aus ${r.copy_from} kopiert werden:`, e);
+      console.error(tx('images.imageCouldNotBeCopied', r.id, r.copy_from), e);
     }
   }
 
@@ -1027,7 +1028,7 @@ async function runSync(ctx: DbCtx, lane: Lane): Promise<SyncResult> {
       out.deleted++;
     } catch (e) {
       out.errors++;
-      console.error(`Bild ${g.key} konnte nicht aus der Ablage gelöscht werden:`, e);
+      console.error(tx('images.imageCouldNotBeDeleted', g.key), e);
     } finally {
       lane.deleting.delete(g.key);
     }

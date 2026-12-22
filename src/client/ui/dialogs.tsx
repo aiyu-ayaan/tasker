@@ -8,6 +8,7 @@ import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
 import { CoverSlot } from './Cards.js';
 import { THEME_LABEL } from './icons.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Dialoge aus dem Prototyp: Markierungen, Profil und die
@@ -20,7 +21,7 @@ function Modal({
   onClose,
   children,
   wide = false,
-  closeLabel = 'Fertig',
+  closeLabel = tx('dialogs.done'),
 }: {
   title: string;
   sub?: string;
@@ -84,11 +85,11 @@ export function MarksDialog({
 
   async function add(): Promise<void> {
     if (!emoji.trim() || !name.trim()) {
-      say('Emoji und Name angeben');
+      say(tx('dialogs.enterEmojiAndName'));
       return;
     }
     await api.create('mark', { projectId, emoji: emoji.trim(), name: name.trim() }).catch((e: unknown) => {
-      say(e instanceof Error ? e.message : 'Anlegen fehlgeschlagen');
+      say(e instanceof Error ? e.message : tx('dialogs.couldNotCreate'));
     });
     setEmoji('');
     setName('');
@@ -97,24 +98,22 @@ export function MarksDialog({
 
   return (
     <Modal
-      title="Markierungen"
-      sub={`Für das Projekt „${project?.name ?? ''}“. Das Emoji steht vor dem Titel, jeder Task kann eine Markierung haben.`}
+      title={tx('dialogs.marks')}
+      sub={tx('dialogs.forTheProjectTheEmoji', project?.name ?? '')}
       onClose={onClose}
     >
       {project && (
         <div className="mk-row cover-default">
           <CoverSlot owner={{ kind: 'project', item: project }} />
           <span className="hint">
-            Titelbild des Projekts – gilt für jede Karte, die weder selbst noch über Markierung oder
-            Abschnitt eins hat. Die Markierungen unten überschreiben es.
+            {tx('dialogs.coverImageOfTheProject')}
           </span>
         </div>
       )}
       <p className="hint">
-        Das Bild rechts ist die Vorgabe für Titelbilder: es gilt für Karten mit dieser Markierung, sticht
-        Projekt und Abschnitt und wird vom Task überschrieben.
+        {tx('dialogs.theImageOnTheRight')}
       </p>
-      <h3>Vorhanden</h3>
+      <h3>{tx('dialogs.existing')}</h3>
       {marks.length ? (
         <div className="mk-list">
           {marks.map((k) => (
@@ -126,13 +125,13 @@ export function MarksDialog({
               />
               <NameInput value={k.name} onCommit={(next) => void patch('mark', k.id, { name: next })} />
               <span className="mk-count">
-                {ws.tasks.filter((t) => t.markId === k.id).length} Tasks
+                {ws.tasks.filter((t) => t.markId === k.id).length}{' '}{tx('dialogs.tasks')}
               </span>
               <CoverSlot owner={{ kind: 'mark', item: k }} />
               <button
                 className="icon-btn"
-                title="Löschen"
-                aria-label={`Markierung ${k.name} löschen`}
+                title={tx('dialogs.delete')}
+                aria-label={tx('dialogs.deleteMark', k.name)}
                 onClick={() => void remove('mark', k.id)}
               >
                 ✕
@@ -141,23 +140,23 @@ export function MarksDialog({
           ))}
         </div>
       ) : (
-        <p className="hint">Noch keine Markierungen.</p>
+        <p className="hint">{tx('dialogs.noMarksYet')}</p>
       )}
 
-      <h3>Neue Markierung</h3>
+      <h3>{tx('dialogs.newMark')}</h3>
       <div className="mk-row">
         <input
           className="mk-in-emoji"
           placeholder="🙂"
-          aria-label="Emoji für neue Markierung"
+          aria-label={tx('dialogs.emojiForNewMark')}
           maxLength={8}
           value={emoji}
           onChange={(e) => setEmoji(e.target.value)}
         />
         <input
           className="mk-in-name"
-          placeholder="Name, z.B. Feature"
-          aria-label="Name der neuen Markierung"
+          placeholder={tx('dialogs.nameEGFeature')}
+          aria-label={tx('dialogs.nameOfTheNewMark')}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -165,18 +164,18 @@ export function MarksDialog({
           }}
         />
         <button className="btn" onClick={() => void add()}>
-          Hinzufügen
+          {tx('dialogs.add')}
         </button>
       </div>
       <div className="mk-picks">
         {EMOJI_PICKS.map((e) => (
-          <button key={e} aria-label={`${e} übernehmen`} onClick={() => setEmoji(e)}>
+          <button key={e} aria-label={tx('dialogs.apply', e)} onClick={() => setEmoji(e)}>
             {e}
           </button>
         ))}
       </div>
       <p className="hint">
-        Tipp: Unter Windows öffnet <kbd>Win</kbd>+<kbd>.</kbd> die Emoji-Auswahl.
+        {tx('dialogs.tipOnWindows')}{' '}<kbd>{tx('dialogs.win')}</kbd>+<kbd>.</kbd>{' '}{tx('dialogs.opensTheEmojiPicker')}
       </p>
     </Modal>
   );
@@ -201,16 +200,16 @@ export function ProfileDialog({
     void api
       .updateAccount(patch)
       .then((r) => onAccount(r.account))
-      .catch((e: unknown) => say(e instanceof Error ? e.message : 'Speichern fehlgeschlagen'));
+      .catch((e: unknown) => say(e instanceof Error ? e.message : tx('dialogs.savingFailed')));
   };
 
   return (
     <Modal
-      title="Profil & Einstellungen"
-      sub="Gilt für diese Instanz – Tasker läuft als Einzelplatz-Installation."
+      title={tx('dialogs.profileSettings')}
+      sub={tx('dialogs.appliesToThisInstanceTasker')}
       onClose={onClose}
     >
-      <h3>Konto</h3>
+      <h3>{tx('dialogs.account')}</h3>
       <div className="pf-row">
         <NameInput
           className="avatar-in"
@@ -219,22 +218,21 @@ export function ProfileDialog({
         />
         <div className="pf-grid">
           <label className="field">
-            <span>Name</span>
+            <span>{tx('dialogs.name')}</span>
             <NameInput value={account.name} onCommit={(name) => save({ name })} />
           </label>
           <label className="field">
-            <span>E-Mail</span>
-            <input value={account.email} readOnly title="Die E-Mail ist die Anmeldung." />
+            <span>{tx('dialogs.email')}</span>
+            <input value={account.email} readOnly title={tx('dialogs.theEmailIsYourSign')} />
           </label>
         </div>
       </div>
       <p className="pf-hint">
-        Avatar: Emoji oder zwei Buchstaben. Die E-Mail ist die Anmeldung und lässt sich hier nicht
-        ändern.
+        {tx('dialogs.avatarEmojiOrTwoLetters')}
       </p>
 
-      <h3>Darstellung</h3>
-      <div className="seg" role="radiogroup" aria-label="Darstellung">
+      <h3>{tx('dialogs.appearance')}</h3>
+      <div className="seg" role="radiogroup" aria-label={tx('dialogs.appearance')}>
         {(['system', 'light', 'dark'] as Settings['theme'][]).map((t) => (
           <button
             key={t}
@@ -248,9 +246,9 @@ export function ProfileDialog({
         ))}
       </div>
 
-      <h3>Planung</h3>
+      <h3>{tx('dialogs.planning')}</h3>
       <label className="field pf-vel">
-        <span>Tempo für Prognosen</span>
+        <span>{tx('dialogs.velocityForForecasts')}</span>
         <input
           type="number"
           min={1}
@@ -260,11 +258,11 @@ export function ProfileDialog({
           onBlur={(e) => void setVelocity(Number(e.target.value))}
         />
       </label>
-      <p className="pf-hint">Aufgaben pro Woche – daraus entstehen Zeitplan und Burnup-Prognose.</p>
+      <p className="pf-hint">{tx('dialogs.tasksPerWeekTimelineAnd')}</p>
 
-      <h3>Bilder</h3>
+      <h3>{tx('dialogs.images')}</h3>
       <label className="field pf-vel">
-        <span>Größe je Bild</span>
+        <span>{tx('dialogs.sizePerImage')}</span>
         <input
           type="number"
           min={50}
@@ -276,7 +274,7 @@ export function ProfileDialog({
         />
       </label>
       <label className="field pf-vel">
-        <span>Längere Kante</span>
+        <span>{tx('dialogs.longerEdge')}</span>
         <input
           type="number"
           min={400}
@@ -288,11 +286,10 @@ export function ProfileDialog({
         />
       </label>
       <p className="pf-hint">
-        Kilobyte und Pixel. Hochgeladene Bilder werden im Browser verkleinert und nach WebP
-        umgewandelt, bis sie darunter liegen – erst über die Qualität, dann über die Kantenlänge.
+        {tx('dialogs.kilobytesAndPixelsUploadedImages')}
       </p>
       <label className="field pf-folder">
-        <span>Ordner fürs Designbuch</span>
+        <span>{tx('dialogs.folderForTheDesignBook')}</span>
         <input
           type="text"
           maxLength={120}
@@ -306,11 +303,10 @@ export function ProfileDialog({
         />
       </label>
       <p className="pf-hint">
-        Bilder, die im Designbuch hochgeladen werden, landen in diesem Ordner oben im Projekt – fehlt
-        er, wird er angelegt.
+        {tx('dialogs.imagesUploadedInTheDesign')}
       </p>
       <label className="field pf-folder">
-        <span>Ordner für Titelbilder</span>
+        <span>{tx('dialogs.folderForCoverImages')}</span>
         <input
           type="text"
           maxLength={120}
@@ -323,23 +319,23 @@ export function ProfileDialog({
           }}
         />
       </label>
-      <p className="pf-hint">Hier landen Titelbilder, die auf eine Karte gezogen oder eingefügt werden.</p>
+      <p className="pf-hint">{tx('dialogs.coverImagesDraggedOrPasted')}</p>
 
-      <h3>Passwort</h3>
+      <h3>{tx('dialogs.password')}</h3>
       <PasswordForm />
 
-      <h3>Zugang für KI-Werkzeuge (MCP)</h3>
+      <h3>{tx('dialogs.accessForAiToolsMcp')}</h3>
       <McpTokens />
 
-      <h3>Import aus Codecks</h3>
+      <h3>{tx('dialogs.importFromCodecks')}</h3>
       <CodecksImport onDone={onClose} />
 
-      <h3>Codecks-Verweise umwandeln</h3>
+      <h3>{tx('dialogs.convertCodecksLinks')}</h3>
       <CodecksRefs onDone={onClose} />
 
-      <h3>Sitzung</h3>
+      <h3>{tx('dialogs.session')}</h3>
       <button className="btn ghost" onClick={onLogout}>
-        Abmelden
+        {tx('dialogs.signOut')}
       </button>
     </Modal>
   );
@@ -368,7 +364,7 @@ function CodecksImport({ onDone }: { onDone: () => void }) {
       setPreview(await api.importCodecks(csv, true));
       setFile({ name: f.name, csv });
     } catch (e) {
-      say(e instanceof Error ? e.message : 'Datei konnte nicht gelesen werden');
+      say(e instanceof Error ? e.message : tx('dialogs.couldNotReadTheFile'));
     } finally {
       setBusy(false);
     }
@@ -380,10 +376,10 @@ function CodecksImport({ onDone }: { onDone: () => void }) {
     try {
       const s = await api.importCodecks(file.csv, false);
       await load();
-      say(`Importiert: ${s.projects.join(', ')}`);
+      say(tx('dialogs.imported', s.projects.join(', ')));
       onDone();
     } catch (e) {
-      say(e instanceof Error ? e.message : 'Import fehlgeschlagen');
+      say(e instanceof Error ? e.message : tx('dialogs.importFailed'));
       setBusy(false);
     }
   }
@@ -391,7 +387,7 @@ function CodecksImport({ onDone }: { onDone: () => void }) {
   return (
     <>
       <label className="field">
-        <span>CSV-Export aus Codecks</span>
+        <span>{tx('dialogs.csvExportFromCodecks')}</span>
         <input
           type="file"
           accept=".csv,text/csv"
@@ -402,23 +398,22 @@ function CodecksImport({ onDone }: { onDone: () => void }) {
       {preview ? (
         <>
           <p className="pf-hint">
-            Projekt <b>{preview.projects.join(', ')}</b>:{' '}
-            {count(preview.tasks, 'Aufgabe', 'Aufgaben')},{' '}
-            {count(preview.subtasks, 'Unteraufgabe', 'Unteraufgaben')},{' '}
-            {count(preview.docs, 'Doku-Seite', 'Doku-Seiten')}
-            {preview.unclear ? `, davon ${preview.unclear} unklar` : ''}.
-            {preview.milestones.length > 0 && <> Milestones: {preview.milestones.join(', ')}.</>}
-            {preview.sections.length > 0 && <> Abschnitte im Designbuch: {preview.sections.join(', ')}.</>}
-            {preview.labels.length > 0 && <> Labels: {preview.labels.join(', ')}.</>}
+            {tx('dialogs.project')}{' '}<b>{preview.projects.join(', ')}</b>:{' '}
+            {count(preview.tasks, tx('dialogs.task'), tx('dialogs.tasks2'))},{' '}
+            {count(preview.subtasks, tx('dialogs.subtask'), tx('dialogs.subtasks'))},{' '}
+            {count(preview.docs, tx('dialogs.docPage'), tx('dialogs.docPages'))}
+            {preview.unclear ? tx('dialogs.ofThemUnclear', preview.unclear) : ''}.
+            {preview.milestones.length > 0 && <>{' '}{tx('dialogs.milestones')}{' '}{preview.milestones.join(', ')}.</>}
+            {preview.sections.length > 0 && <>{' '}{tx('dialogs.sectionsInTheDesignBook')}{' '}{preview.sections.join(', ')}.</>}
+            {preview.labels.length > 0 && <>{' '}{tx('dialogs.labels')}{' '}{preview.labels.join(', ')}.</>}
           </p>
           <button className="btn" disabled={busy} onClick={() => void run()}>
-            Importieren
+            {tx('dialogs.import')}
           </button>
         </>
       ) : (
         <p className="pf-hint">
-          In Codecks Karten auswählen, „Export as CSV“, dazu Content, Project name und Milestone
-          ankreuzen. Vor dem Import siehst du, was angelegt wird.
+          {tx('dialogs.inCodecksSelectCardsExport')}
         </p>
       )}
     </>
@@ -438,9 +433,9 @@ function PasswordForm() {
       await api.changePassword(current, next);
       setCurrent('');
       setNext('');
-      say('Passwort geändert – andere Geräte sind abgemeldet');
+      say(tx('dialogs.passwordChangedOtherDevicesAre'));
     } catch (err) {
-      say(err instanceof Error ? err.message : 'Passwort konnte nicht geändert werden');
+      say(err instanceof Error ? err.message : tx('dialogs.couldNotChangeThePassword'));
     } finally {
       setBusy(false);
     }
@@ -449,7 +444,7 @@ function PasswordForm() {
   return (
     <form className="pf-grid" onSubmit={(e) => void submit(e)}>
       <label className="field">
-        <span>Aktuelles Passwort</span>
+        <span>{tx('dialogs.currentPassword')}</span>
         <input
           type="password"
           autoComplete="current-password"
@@ -458,7 +453,7 @@ function PasswordForm() {
         />
       </label>
       <label className="field">
-        <span>Neues Passwort</span>
+        <span>{tx('dialogs.newPassword')}</span>
         <input
           type="password"
           autoComplete="new-password"
@@ -467,7 +462,7 @@ function PasswordForm() {
         />
       </label>
       <button className="btn" disabled={busy || !current || next.length < 8}>
-        Passwort ändern
+        {tx('dialogs.changePassword')}
       </button>
     </form>
   );
@@ -505,25 +500,25 @@ function McpTokens() {
       setFresh(t.token);
       setName('');
     } catch (err) {
-      say(err instanceof Error ? err.message : 'Token konnte nicht angelegt werden');
+      say(err instanceof Error ? err.message : tx('dialogs.couldNotCreateToken'));
     } finally {
       setBusy(false);
     }
   }
 
   async function revoke(t: ApiToken): Promise<void> {
-    if (!confirm(`Token „${t.name}“ zurückziehen? Werkzeuge, die es benutzen, verlieren den Zugang.`)) return;
+    if (!confirm(tx('dialogs.revokeTokenToolsUsingIt', t.name))) return;
     try {
       await api.revokeToken(t.id);
       setTokens((list) => (list ?? []).filter((x) => x.id !== t.id));
-      say('Token zurückgezogen');
+      say(tx('dialogs.tokenRevoked'));
     } catch (err) {
-      say(err instanceof Error ? err.message : 'Token konnte nicht zurückgezogen werden');
+      say(err instanceof Error ? err.message : tx('dialogs.couldNotRevokeToken'));
     }
   }
 
   const copy = (value: string): void => {
-    void navigator.clipboard.writeText(value).then(() => say('Kopiert'));
+    void navigator.clipboard.writeText(value).then(() => say(tx('dialogs.copied')));
   };
 
   const day = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString() : 'nie');
@@ -532,34 +527,34 @@ function McpTokens() {
     <>
       <form className="pf-grid" onSubmit={(e) => void create(e)}>
         <label className="field">
-          <span>Name des Tokens</span>
+          <span>{tx('dialogs.tokenName')}</span>
           <input
             value={name}
-            placeholder="z. B. Claude Code Laptop"
+            placeholder={tx('dialogs.eGClaudeCodeLaptop')}
             maxLength={80}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
         <button className="btn" disabled={busy || !name.trim()}>
-          Token erzeugen
+          {tx('dialogs.createToken')}
         </button>
       </form>
 
       {fresh && (
         <div className="tk-fresh">
           <p className="pf-hint">
-            Das Token wird nur jetzt angezeigt. Befehl für Claude Code:
+            {tx('dialogs.theTokenIsShownOnly')}
           </p>
           <code className="tk-code">{command}</code>
           <p className="tk-actions">
             <button className="btn tiny" onClick={() => copy(command)}>
-              Befehl kopieren
+              {tx('dialogs.copyCommand')}
             </button>
             <button className="btn tiny ghost" onClick={() => copy(fresh)}>
-              Nur Token kopieren
+              {tx('dialogs.copyTokenOnly')}
             </button>
             <button className="btn tiny ghost" onClick={() => setFresh(null)}>
-              Ausblenden
+              {tx('dialogs.hide')}
             </button>
           </p>
         </div>
@@ -571,22 +566,19 @@ function McpTokens() {
             <li key={t.id}>
               <span className="tk-name">{t.name}</span>
               <span className="tk-meta">
-                {t.hint}… · angelegt {day(t.createdAt)} · zuletzt benutzt {day(t.lastUsedAt)}
+                {t.hint}{tx('dialogs.created')}{' '}{day(t.createdAt)}{' '}{tx('dialogs.lastUsed')}{' '}{day(t.lastUsedAt)}
               </span>
               <button className="btn tiny ghost" onClick={() => void revoke(t)}>
-                Zurückziehen
+                {tx('dialogs.revoke')}
               </button>
             </li>
           ))}
         </ul>
       )}
       <p className="pf-hint">
-        Mit einem Token dürfen Claude Code und andere MCP-Clients Aufgaben lesen, anlegen und
-        ändern – aber nichts löschen. Adresse: {url}
+        {tx('dialogs.withATokenClaudeCode')}{' '}{url}
         <br />
-        Dasselbe Token gilt auch für die Schnittstelle unter {location.origin}/api (etwa für ein
-        Editor-Addon). Dort lassen sich Projekte, Milestones und Aufgaben lesen, anlegen, ändern,
-        verschieben und auch löschen.
+        {tx('dialogs.theSameTokenAlsoWorks')}{' '}{location.origin}{tx('dialogs.apiEGForAn')}
       </p>
     </>
   );
@@ -613,7 +605,7 @@ function CodecksRefs({ onDone }: { onDone: () => void }) {
       setPreview(await api.convertCodecksRefs(texts, true));
       setCsvs(texts);
     } catch (e) {
-      say(e instanceof Error ? e.message : 'Dateien konnten nicht gelesen werden');
+      say(e instanceof Error ? e.message : tx('dialogs.couldNotReadTheFiles'));
     } finally {
       setBusy(false);
     }
@@ -625,10 +617,10 @@ function CodecksRefs({ onDone }: { onDone: () => void }) {
     try {
       const r = await api.convertCodecksRefs(csvs, false);
       await load();
-      say(`Verweise in ${count(r.texts.length, 'Text', 'Texten')} umgewandelt`);
+      say(tx('dialogs.linksConvertedIn', count(r.texts.length, tx('dialogs.text'), tx('dialogs.texts'))));
       onDone();
     } catch (e) {
-      say(e instanceof Error ? e.message : 'Umwandeln fehlgeschlagen');
+      say(e instanceof Error ? e.message : tx('dialogs.convertingFailed'));
       setBusy(false);
     }
   }
@@ -640,7 +632,7 @@ function CodecksRefs({ onDone }: { onDone: () => void }) {
   return (
     <>
       <label className="field">
-        <span>Alle CSV-Exporte aus Codecks (mehrere auswählbar)</span>
+        <span>{tx('dialogs.allCsvExportsFromCodecks')}</span>
         <input
           type="file"
           accept=".csv,text/csv"
@@ -651,35 +643,32 @@ function CodecksRefs({ onDone }: { onDone: () => void }) {
       </label>
       {!preview && (
         <p className="pf-hint">
-          Macht aus Codecks-Verweisen wie $3yw in importierten Beschreibungen Tasker-Verweise. Die
-          Karte wird über Projekt und Titel gefunden; gibt es sie nicht eindeutig, wird daraus ein
-          Link zur Karte in Codecks. Jedes Projekt wird nur einmal umgewandelt.
+          {tx('dialogs.turnsCodecksLinksLike3yw')}
         </p>
       )}
       {preview && (
         <>
           <p className="pf-hint">
-            {count(changes.length - linked - unclear, 'Verweis wird', 'Verweise werden')} zum
-            Tasker-Verweis, {count(linked, 'Verweis wird', 'Verweise werden')} zum Codecks-Link – in{' '}
-            {count(preview.texts.length, 'Text', 'Texten')}.
-            {unclear > 0 && <> {count(unclear, 'Verweis ist', 'Verweise sind')} unklar und bleiben stehen.</>}
-            {preview.skipped.length > 0 && <> Schon umgewandelt: {preview.skipped.join(', ')}.</>}
+            {count(changes.length - linked - unclear, tx('dialogs.linkBecomes'), tx('dialogs.linksBecome'))}{' '}{tx('dialogs.aTaskerLink')}{' '}{count(linked, tx('dialogs.linkBecomes'), tx('dialogs.linksBecome'))}{' '}{tx('dialogs.aCodecksLinkIn')}{' '}
+            {count(preview.texts.length, tx('dialogs.text'), tx('dialogs.texts'))}.
+            {unclear > 0 && <> {count(unclear, tx('dialogs.linkIs'), tx('dialogs.linksAre'))}{' '}{tx('dialogs.ambiguousAndStayAsThey')}</>}
+            {preview.skipped.length > 0 && <>{' '}{tx('dialogs.alreadyConverted')}{' '}{preview.skipped.join(', ')}.</>}
             {preview.unknownProjects.length > 0 && (
-              <> Nicht in Tasker: {preview.unknownProjects.join(', ')}.</>
+              <>{' '}{tx('dialogs.notInTasker')}{' '}{preview.unknownProjects.join(', ')}.</>
             )}
           </p>
           {preview.texts.length > 0 && (
             <ul className="refs-preview">
               {preview.texts.map((t) => (
                 <li key={t.id}>
-                  <b>{t.title || 'Ohne Titel'}</b>
+                  <b>{t.title || tx('dialogs.untitled')}</b>
                   {t.changes.map((c, i) => (
                     <div key={i} className={c.ref === null ? 'muted' : ''}>
                       ${c.code} →{' '}
                       {c.ref !== null
-                        ? `$${c.ref} „${c.target}“`
+                        ? tx('dialogs.text2', c.ref, c.target)
                         : c.link
-                          ? `Codecks-Link (${c.reason})`
+                          ? tx('dialogs.codecksLink', c.reason)
                           : `bleibt (${c.reason})`}
                     </div>
                   ))}
@@ -688,7 +677,7 @@ function CodecksRefs({ onDone }: { onDone: () => void }) {
             </ul>
           )}
           <button className="btn" disabled={busy || !preview.texts.length} onClick={() => void run()}>
-            Umwandeln
+            {tx('dialogs.convert')}
           </button>
         </>
       )}
@@ -701,206 +690,201 @@ function CodecksRefs({ onDone }: { onDone: () => void }) {
 export function HelpDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
-      title="Tastenkürzel & Schnell-Erfassung"
-      sub="Kürzel wirken, wenn die Liste aktiv ist (Task oder Milestone anklicken)."
+      title={tx('dialogs.keyboardShortcutsQuickCapture')}
+      sub={tx('dialogs.shortcutsWorkWhenTheList')}
       onClose={onClose}
-      closeLabel="Schließen"
+      closeLabel={tx('dialogs.close')}
       wide
     >
-      <h3>Liste</h3>
+      <h3>{tx('dialogs.list')}</h3>
       <dl>
         <dt>
           <kbd>↑</kbd> <kbd>↓</kbd>
         </dt>
-        <dd>Auswählen</dd>
+        <dd>{tx('dialogs.select')}</dd>
         <dt>
           <kbd>←</kbd> <kbd>→</kbd>
         </dt>
-        <dd>Zuklappen / Aufklappen</dd>
+        <dd>{tx('dialogs.collapseExpand')}</dd>
         <dt>
-          <kbd>Enter</kbd>
+          <kbd>{tx('dialogs.enter')}</kbd>
         </dt>
         <dd>
-          Neuer Task auf gleicher Ebene (auf einem Milestone: neuer Task darin). Beim Anlegen
-          oder Umbenennen bestätigt Enter nur und öffnet den Task im Inspektor – noch ein Enter
-          legt den nächsten an.
+          {tx('dialogs.newTaskOnTheSame')}
         </dd>
         <dt>
-          <kbd>Shift</kbd>+<kbd>Enter</kbd>
+          <kbd>{tx('dialogs.shift')}</kbd>+<kbd>{tx('dialogs.enter')}</kbd>
         </dt>
-        <dd>Neue Unteraufgabe</dd>
+        <dd>{tx('dialogs.newSubtask')}</dd>
         <dt>
-          <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd>
+          <kbd>{tx('dialogs.tab')}</kbd> / <kbd>{tx('dialogs.shift')}</kbd>+<kbd>{tx('dialogs.tab')}</kbd>
         </dt>
-        <dd>Einrücken / Ausrücken</dd>
+        <dd>{tx('dialogs.indentOutdent')}</dd>
         <dt>
-          <kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd>
+          <kbd>{tx('dialogs.alt')}</kbd>+<kbd>↑</kbd> <kbd>↓</kbd>
         </dt>
-        <dd>Verschieben (auch Milestones)</dd>
+        <dd>{tx('dialogs.moveMilestonesToo')}</dd>
         <dt>
-          <kbd>Leertaste</kbd> / <kbd>Shift</kbd>+<kbd>Leertaste</kbd>
+          <kbd>{tx('dialogs.space')}</kbd> / <kbd>{tx('dialogs.shift')}</kbd>+<kbd>{tx('dialogs.space')}</kbd>
         </dt>
         {/* Abweichung vom Prototyp, auf Wunsch: Unklar und Blockiert hängen an der Beschreibung. */}
-        <dd>Status weiter / zurück: Offen → In Progress → Erledigt</dd>
+        <dd>{tx('dialogs.statusForwardBackOpenIn')}</dd>
         <dt>
           <kbd>F2</kbd> / <kbd>E</kbd>
         </dt>
-        <dd>Titel bearbeiten</dd>
+        <dd>{tx('dialogs.editTitle')}</dd>
         <dt>
           <kbd>B</kbd>
         </dt>
-        <dd>Task in den Backlog (Unsortiert)</dd>
+        <dd>{tx('dialogs.taskToBacklogUnsorted')}</dd>
         <dt>
           <kbd>M</kbd>
         </dt>
-        <dd>Task verschieben nach …</dd>
+        <dd>{tx('dialogs.moveTaskTo')}</dd>
         <dt>
           <kbd>A</kbd>
         </dt>
-        <dd>Archivieren (im Archiv: wiederherstellen)</dd>
+        <dd>{tx('dialogs.archiveInTheArchiveRestore')}</dd>
         <dt>
-          <kbd>Entf</kbd>
+          <kbd>{tx('dialogs.del')}</kbd>
         </dt>
-        <dd>Löschen</dd>
+        <dd>{tx('dialogs.delete')}</dd>
         <dt>
-          <kbd>Strg</kbd>+Klick
+          <kbd>{tx('dialogs.ctrl')}</kbd>{tx('dialogs.click')}
         </dt>
-        <dd>Task zur Auswahl hinzufügen / entfernen</dd>
+        <dd>{tx('dialogs.addTaskToRemoveFrom')}</dd>
         <dt>
-          <kbd>Shift</kbd>+Klick
+          <kbd>{tx('dialogs.shift')}</kbd>{tx('dialogs.click')}
         </dt>
-        <dd>Bereich auswählen</dd>
+        <dd>{tx('dialogs.selectRange')}</dd>
         <dt>
-          <kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd>
+          <kbd>{tx('dialogs.shift')}</kbd>+<kbd>↑</kbd> <kbd>↓</kbd>
         </dt>
-        <dd>Auswahl erweitern</dd>
+        <dd>{tx('dialogs.extendSelection')}</dd>
         <dt>
-          <kbd>Strg</kbd>+<kbd>A</kbd>
+          <kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>A</kbd>
         </dt>
-        <dd>Alle sichtbaren Tasks auswählen</dd>
+        <dd>{tx('dialogs.selectAllVisibleTasks')}</dd>
         <dt>
-          <kbd>Strg</kbd>+<kbd>G</kbd>
+          <kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>G</kbd>
         </dt>
-        <dd>Auswahl unter einem neuen Task zusammenfassen</dd>
+        <dd>{tx('dialogs.combineSelectionUnderANew')}</dd>
         <dt>
-          Rechtsklick / <kbd>Shift</kbd>+<kbd>F10</kbd>
+          {tx('dialogs.rightClick')}{' '}<kbd>{tx('dialogs.shift')}</kbd>+<kbd>F10</kbd>
         </dt>
-        <dd>Kontextmenü für Task, Milestone oder Gruppe</dd>
+        <dd>{tx('dialogs.contextMenuForTaskMilestone')}</dd>
         <dt>
-          <kbd>Strg</kbd>+<kbd>Z</kbd>
+          <kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>Z</kbd>
         </dt>
-        <dd>Rückgängig</dd>
+        <dd>{tx('dialogs.undo')}</dd>
         <dt>
-          <kbd>Strg</kbd>+<kbd>N</kbd>
+          <kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>N</kbd>
         </dt>
         <dd>
-          Schnell ein Task – aus jeder Ansicht, landet im Backlog unter „Unsortiert“ (mit verbundenem Godot:{' '}
-          <kbd>Strg</kbd>+<kbd>Enter</kbd> schickt ihn gleich zum Verfeinern)
+          {tx('dialogs.quickTaskFromAnyView')}{' '}
+          <kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>{tx('dialogs.enter')}</kbd>{' '}{tx('dialogs.sendsItStraightToRefinement')}
         </dd>
         <dt>
-          <kbd>/</kbd> oder <kbd>Strg</kbd>+<kbd>K</kbd>
+          <kbd>/</kbd>{' '}{tx('dialogs.or')}{' '}<kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>K</kbd>
         </dt>
         <dd>
-          Suchen in allen Reitern: Titel, Beschreibung, <code>$142</code> für eine Nummer,{' '}
-          <code>#bug</code> für ein Label
+          {tx('dialogs.searchAllTabsTitleDescription')}{' '}<code>$142</code>{' '}{tx('dialogs.forANumber')}{' '}
+          <code>{tx('dialogs.bug')}</code>{' '}{tx('dialogs.forALabel')}
         </dd>
         <dt>
           <kbd>[</kbd>
         </dt>
-        <dd>Seitenleiste ein-/ausklappen</dd>
-        <dt>Zeichnung</dt>
+        <dd>{tx('dialogs.collapseExpandSidebar')}</dd>
+        <dt>{tx('dialogs.drawing')}</dt>
         {/* Der Editor ist Excalidraw: dort gehört Esc dem Editor, fertig ist man mit „Fertig“. */}
         <dd>
-          „+ Zeichnung“ im Detail-Panel · im Editor: <kbd>P</kbd> Stift, <kbd>R</kbd> Rechteck,{' '}
-          <kbd>O</kbd> Ellipse, <kbd>A</kbd> Pfeil, <kbd>T</kbd> Text, <kbd>Strg</kbd>+<kbd>Z</kbd>,
-          „Fertig“ schließt
+          {tx('dialogs.drawingInTheDetailPanel')}{' '}<kbd>P</kbd>{' '}{tx('dialogs.pen')}{' '}<kbd>R</kbd>{' '}{tx('dialogs.rectangle')}{' '}
+          <kbd>O</kbd>{' '}{tx('dialogs.ellipse')}{' '}<kbd>A</kbd>{' '}{tx('dialogs.arrow')}{' '}<kbd>T</kbd>{' '}{tx('dialogs.text3')}{' '}<kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>Z</kbd>{tx('dialogs.doneCloses')}
         </dd>
       </dl>
 
-      <h3>Beschreibung</h3>
+      <h3>{tx('dialogs.description')}</h3>
       <dl>
         <dt>
-          <kbd>Enter</kbd>
+          <kbd>{tx('dialogs.enter')}</kbd>
         </dt>
         <dd>
-          In einer Liste (<code>- </code>, <code>1. </code>, <code>- [ ] </code>) den nächsten Punkt
-          beginnen · im leeren Punkt die Liste beenden
+          {tx('dialogs.inAList')}<code>- </code>, <code>1. </code>, <code>- [ ] </code>{tx('dialogs.startTheNextItemIn')}
         </dd>
         <dt>
-          <kbd>Shift</kbd>+<kbd>Enter</kbd>
+          <kbd>{tx('dialogs.shift')}</kbd>+<kbd>{tx('dialogs.enter')}</kbd>
         </dt>
-        <dd>Neue Zeile ohne neuen Punkt</dd>
+        <dd>{tx('dialogs.newLineWithoutANew')}</dd>
         <dt>
-          <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd>
+          <kbd>{tx('dialogs.tab')}</kbd> / <kbd>{tx('dialogs.shift')}</kbd>+<kbd>{tx('dialogs.tab')}</kbd>
         </dt>
-        <dd>Listenpunkt ein-/ausrücken</dd>
+        <dd>{tx('dialogs.indentOutdentListItem')}</dd>
         <dt>
           <kbd>$</kbd>
         </dt>
-        <dd>Verweis auf Task oder Milestone</dd>
+        <dd>{tx('dialogs.linkToTaskOrMilestone')}</dd>
         <dt>
           <kbd>/</kbd>
         </dt>
-        <dd>Befehle: TodoListe, Liste</dd>
+        <dd>{tx('dialogs.commandsTodolistList')}</dd>
       </dl>
 
-      <h3>Schnell-Erfassung</h3>
+      <h3>{tx('dialogs.quickCapture')}</h3>
       <dl>
         <dt>
-          <code>#code</code>
+          <code>{tx('dialogs.code')}</code>
         </dt>
-        <dd>Label</dd>
+        <dd>{tx('dialogs.label')}</dd>
         <dt>
-          <code>!1</code> … <code>!3</code>
+          <code>!1</code>{' '}{tx('dialogs.text4')}{' '}<code>!3</code>
         </dt>
-        <dd>Priorität</dd>
+        <dd>{tx('dialogs.priority')}</dd>
         <dt>
-          <code>%bug</code>
+          <code>{tx('dialogs.bug2')}</code>
         </dt>
         <dd>
-          Markierung (Name oder Anfang davon) – oder den Titel direkt mit dem Emoji beginnen:{' '}
-          <code>🐞 Absturz beim Laden</code>
+          {tx('dialogs.markNameOrItsStart')}{' '}
+          <code>{tx('dialogs.crashOnLoading')}</code>
         </dd>
         <dt>
-          <code>~progress</code>
+          <code>{tx('dialogs.progress')}</code>
         </dt>
         <dd>
-          Status (<code>~o</code> Offen, <code>~p</code> In Progress,{' '}
-          <code>~e</code> Erledigt)
+          {tx('dialogs.status')}<code>~o</code>{' '}{tx('dialogs.open')}{' '}<code>~p</code>{' '}{tx('dialogs.inProgress')}{' '}
+          <code>~e</code>{' '}{tx('dialogs.done2')}
         </dd>
         <dt>
-          <code>&gt;Demo</code>
+          <code>{tx('dialogs.gtDemo')}</code>
         </dt>
         <dd>
-          In Milestone, Backlog-Gruppe oder unter einen Task (Teil des Namens reicht; mit Leerzeichen:{' '}
-          <code>&gt;"Nice to"</code>)
+          {tx('dialogs.intoMilestoneBacklogGroupOr')}{' '}
+          <code>{tx('dialogs.gtNiceTo')}</code>)
         </dd>
         <dt>
-          <code>@nach:Hitbox</code>
+          <code>{tx('dialogs.afterHitbox')}</code>
         </dt>
-        <dd>Abhängig von diesem Task</dd>
+        <dd>{tx('dialogs.dependsOnThisTask')}</dd>
         <dt>
-          <code>+web</code>
+          <code>{tx('dialogs.web')}</code>
         </dt>
-        <dd>In dieses Projekt</dd>
+        <dd>{tx('dialogs.intoThisProject')}</dd>
       </dl>
       <p className="muted" style={{ fontSize: 13 }}>
-        Ohne <code>&gt;</code> landet ein neuer Task im Backlog unter „Unsortiert“.
+        {tx('dialogs.without')}{' '}<code>{tx('dialogs.gt')}</code>{' '}{tx('dialogs.aNewTaskLandsIn')}
       </p>
 
-      <h3>Ziehen &amp; Ablegen</h3>
+      <h3>{tx('dialogs.dragAmpDrop')}</h3>
       <dl>
-        <dt>Task</dt>
+        <dt>{tx('dialogs.task2')}</dt>
         <dd>
-          auf Task: oben/unten = davor/danach, Mitte = hinein · auf Milestone oder Gruppe = hinein · auf
-          Tab „Backlog“ = Unsortiert · auf Projekt = in dessen Backlog
+          {tx('dialogs.ontoTaskTopBottomBefore')}
         </dd>
-        <dt>Milestone</dt>
-        <dd>auf Milestone = Reihenfolge · auf Tab „Archiv“ = archivieren · in den Plan kommt er über sein Release</dd>
-        <dt>Gruppe</dt>
-        <dd>auf Gruppe = Reihenfolge</dd>
-        <dt>Release</dt>
-        <dd>am ✦ ziehen · auf Release = Reihenfolge</dd>
+        <dt>{tx('dialogs.milestone')}</dt>
+        <dd>{tx('dialogs.ontoMilestoneOrderOntoTab')}</dd>
+        <dt>{tx('dialogs.group')}</dt>
+        <dd>{tx('dialogs.ontoGroupOrder')}</dd>
+        <dt>{tx('dialogs.release')}</dt>
+        <dd>{tx('dialogs.dragByTheOntoRelease')}</dd>
       </dl>
     </Modal>
   );

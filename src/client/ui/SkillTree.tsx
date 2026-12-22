@@ -57,6 +57,7 @@ import { LOCK_ICON, MS_STATUS, STATUS_LABEL } from './icons.js';
 import { useMenu } from './Menu.js';
 import { milestoneMenu, taskMenu } from './rowMenu.js';
 import './skilltree.css';
+import { tx } from '../../shared/i18n/index.js';
 
 /** Eine laufende Animation: erledigt (Abzeichen, Ring) oder freigeschaltet (Schloss springt auf). */
 /** `grown`: frei, weil die letzte Unteraufgabe fertig ist – nicht, weil ein Schloss aufging. */
@@ -99,8 +100,8 @@ export default function SkillTree({ ws }: { ws: Workspace }) {
   if (scope === 'all') {
     return (
       <div className="skt-view skt-center">
-        <p className="skt-center-title">Der Skill Tree gehört zu einem Projekt</p>
-        <p className="muted">Wähl links ein Projekt aus – dann wächst hier der Baum seiner aktiven Milestones.</p>
+        <p className="skt-center-title">{tx('skillTree.theSkillTreeBelongsTo')}</p>
+        <p className="muted">{tx('skillTree.pickAProjectOnThe')}</p>
       </div>
     );
   }
@@ -192,7 +193,7 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
       })
       .catch((e: unknown) => {
         running.current = null;
-        say(e instanceof Error ? e.message : 'Anordnen fehlgeschlagen');
+        say(e instanceof Error ? e.message : tx('skillTree.arrangingFailed'));
       });
   }, [nodes, tree, structKey, layout, say]);
 
@@ -270,9 +271,9 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
       <div className={`graph-board skt-board ${shown ? 'shown' : ''}`}>
         {empty ? (
           <div className="skt-center skt-empty">
-            <p className="skt-center-title">Noch kein Baum</p>
+            <p className="skt-center-title">{tx('skillTree.noTreeYet')}</p>
             <p className="muted">
-              Setz einen Milestone auf „In Progress“ – dann wächst hier der Baum seiner Aufgaben.
+              {tx('skillTree.setAMilestoneToIn')}
             </p>
           </div>
         ) : (
@@ -322,11 +323,11 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
 /* ------------------------------------------------------------ Leiste */
 
 const LEGEND: { state: SkillState; label: string }[] = [
-  { state: 'locked', label: 'Gesperrt' },
-  { state: 'waiting', label: 'Unteraufgaben zuerst' },
-  { state: 'open', label: 'Frei' },
-  { state: 'progress', label: 'In Arbeit' },
-  { state: 'done', label: 'Erledigt' },
+  { state: 'locked', label: tx('skillTree.locked') },
+  { state: 'waiting', label: tx('skillTree.subtasksFirst') },
+  { state: 'open', label: tx('skillTree.available') },
+  { state: 'progress', label: tx('skillTree.inProgress') },
+  { state: 'done', label: tx('skillTree.done') },
 ];
 
 /**
@@ -357,7 +358,7 @@ function Bar({
         <span className="skt-total-n">
           {done}/{tasks}
         </span>{' '}
-        erledigt
+        {tx('skillTree.done2')}
         <span className="mbar">
           <i style={{ width: `${tasks ? (done / tasks) * 100 : 0}%` }} />
         </span>
@@ -374,13 +375,13 @@ function Bar({
         className={`fchip ${archived ? 'on' : ''}`}
         title={
           archived
-            ? 'Archivierte ausblenden'
-            : 'Erledigte, schon archivierte Aufgaben im Baum zeigen'
+            ? tx('skillTree.hideArchived')
+            : tx('skillTree.showFinishedAlreadyArchivedTasks')
         }
         aria-pressed={archived}
         onClick={() => setArchived(!archived)}
       >
-        Archivierte
+        {tx('skillTree.archived')}
       </button>
     </div>
   );
@@ -640,9 +641,9 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
       style={fx?.delay ? ({ '--skt-d': `${fx.delay}ms` } as CSSProperties) : undefined}
       title={
         outside
-          ? 'Gehört nicht zu den aktiven Milestones – hier wartet aber etwas darauf'
+          ? tx('skillTree.doesNotBelongToThe')
           : archived
-            ? 'Archiviert – Doppelklick öffnet das Archiv'
+            ? tx('skillTree.archivedDoubleClickOpensThe')
             : undefined
       }
     >
@@ -681,7 +682,7 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
       {fx && <span key={`r${fx.at}`} className={`skt-ring ${fx.kind}`} />}
       {fx && fx.kind !== 'done' && (
         <span key={`t${fx.at}`} className={`skt-toast ${fx.kind}`}>
-          {fx.kind === 'start' ? 'In Arbeit' : 'Freigeschaltet'}
+          {fx.kind === 'start' ? tx('skillTree.inProgress') : tx('skillTree.unlocked')}
         </span>
       )}
       <Handle type="source" position={Position.Right} id="out" isConnectable={false} />
@@ -690,7 +691,7 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
   );
 }
 
-const fromLabel = (m: Milestone | null): string => (m ? `aus ◆ ${m.title || 'Ohne Titel'}` : 'aus dem Backlog');
+const fromLabel = (m: Milestone | null): string => (m ? tx('common.fromMilestone', m.title || tx('skillTree.untitled')) : tx('skillTree.fromTheBacklog'));
 
 function MilestoneFace({ ws, m }: { ws: Workspace; m: Milestone }) {
   const status = ownStatus(m);
@@ -698,10 +699,10 @@ function MilestoneFace({ ws, m }: { ws: Workspace; m: Milestone }) {
     <>
       <div className="tcard-markbar">
         <span className="ico ms">◆</span>
-        <span className="tcard-markname">Milestone</span>
+        <span className="tcard-markname">{tx('skillTree.milestone')}</span>
       </div>
       <div className="tcard-head">
-        <span className="tcard-title">{m.title || <em>Ohne Titel</em>}</span>
+        <span className="tcard-title">{m.title || <em>{tx('skillTree.untitled')}</em>}</span>
       </div>
       <div className="tcard-foot">
         <div className="tcard-meta">

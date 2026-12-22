@@ -1,3 +1,4 @@
+import { tx } from '../../shared/i18n/index.js';
 /**
  * Ein Bild aus der Zwischenablage oder vom Ziehen wird hier fertig gemacht,
  * bevor es zum Server geht: verkleinert, nach WebP umgewandelt und unter eine
@@ -41,14 +42,14 @@ export class ImageRejected extends Error {}
  * SVG ist aktiver Inhalt und hat in der Ablage nichts zu suchen.
  */
 const REJECTED: Record<string, string> = {
-  'image/gif': 'GIFs werden nicht angenommen – die Bewegung ginge dabei verloren.',
-  'image/svg+xml': 'SVG wird nicht angenommen.',
+  'image/gif': tx('imageFile.gifsAreNotAcceptedThe'),
+  'image/svg+xml': tx('imageFile.svgIsNotAccepted'),
 };
 
 export function checkType(file: File): void {
   const reason = REJECTED[file.type];
   if (reason) throw new ImageRejected(reason);
-  if (!file.type.startsWith('image/')) throw new ImageRejected('Das ist kein Bild.');
+  if (!file.type.startsWith('image/')) throw new ImageRejected(tx('imageFile.thatIsNotAnImage'));
 }
 
 /** Alle Bilder aus einer Ablage oder einem Einfügen – Reihenfolge bleibt. */
@@ -70,7 +71,7 @@ export async function prepareImage(file: File, limits: Limits): Promise<Prepared
         thumb: await encode(bitmap, Math.min(1, THUMB_EDGE / Math.max(bitmap.width, bitmap.height)), THUMB_QUALITY),
         width: bitmap.width,
         height: bitmap.height,
-        name: file.name || 'Bild',
+        name: file.name || tx('imageFile.image'),
       };
     }
 
@@ -87,7 +88,7 @@ export async function prepareImage(file: File, limits: Limits): Promise<Prepared
           ),
           width: Math.round(bitmap.width * scale),
           height: Math.round(bitmap.height * scale),
-          name: file.name || 'Bild',
+          name: file.name || tx('imageFile.image'),
         };
       }
       scale *= 0.75;
@@ -133,13 +134,13 @@ async function encode(bitmap: ImageBitmap, scale: number, quality: number): Prom
   canvas.width = width;
   canvas.height = height;
   const g = canvas.getContext('2d');
-  if (!g) throw new ImageRejected('Der Browser kann das Bild nicht verarbeiten.');
+  if (!g) throw new ImageRejected(tx('imageFile.theBrowserCannotProcessThe'));
   g.drawImage(bitmap, 0, 0, width, height);
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/webp', quality),
   );
-  if (!blob) throw new ImageRejected('Der Browser kann kein WebP erzeugen.');
+  if (!blob) throw new ImageRejected(tx('imageFile.theBrowserCannotCreateWebp'));
   return blob;
 }
 

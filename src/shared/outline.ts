@@ -3,6 +3,7 @@ import { ownStatus } from './parentStatus.js';
 import { allDone } from './progress.js';
 import { isArchived, type Group, type Mark, type Milestone, type Project, type Release, type Status, type Task } from './model.js';
 import type { Workspace } from './workspace.js';
+import { tx } from './i18n/index.js';
 
 /**
  * Die sichtbare Zeilenfolge einer Ansicht – einmal berechnet, von der Anzeige
@@ -154,7 +155,7 @@ export function outline(
     rows.push({
       type: 'section',
       id: `sec:releases:${projectId}`,
-      title: 'Releases',
+      title: tx('outline.releases'),
       action: 'add-release',
       projectId,
     });
@@ -163,7 +164,7 @@ export function outline(
       rows.push({
         type: 'hint',
         id: `hint:releases:${projectId}`,
-        text: 'Noch kein Release. Ein Release fasst Milestones zu einer Version zusammen – zieh sie hierher.',
+        text: tx('outline.noReleaseYetARelease'),
       });
     }
     for (const r of list) {
@@ -185,7 +186,7 @@ export function outline(
     rows.push({
       type: 'section',
       id: `sec:drafts:${projectId}`,
-      title: 'Vorbereitete Milestones',
+      title: tx('outline.preparedMilestones'),
       action: 'add-draft-milestone',
       projectId,
     });
@@ -194,7 +195,7 @@ export function outline(
       rows.push({
         type: 'hint',
         id: `hint:drafts:${projectId}`,
-        text: 'Noch keine. Hier bereitest du Milestones vor, bevor sie in den Plan kommen.',
+        text: tx('outline.noneYetHereYouPrepare'),
       });
     }
     for (const m of list) milestoneBlock(m);
@@ -213,7 +214,7 @@ export function outline(
     rows.push({
       type: 'section',
       id: `sec:sidequests:${projectId}`,
-      title: g.title || 'Nebenquests',
+      title: g.title || tx('outline.sideQuests'),
       action: 'add-task',
       projectId,
       place,
@@ -225,14 +226,14 @@ export function outline(
     rows.push({
       type: 'section',
       id: `sec:ideas:${projectId}`,
-      title: 'Ideen & Tasks',
+      title: tx('outline.ideasTasks'),
       action: 'add-group',
       projectId,
     });
     const here = (tasks: Task[]): Task[] => tasks.filter((t) => !inRelease(ws, t));
-    box(unsortedId(projectId), 'Unsortiert', null, projectId, {}, here(unsortedTasks(ws, projectId)));
+    box(unsortedId(projectId), tx('outline.unsorted'), null, projectId, {}, here(unsortedTasks(ws, projectId)));
     for (const g of groupsOf(ws, projectId)) {
-      box(g.id, g.title || 'Neue Gruppe', g, projectId, { groupId: g.id }, here(groupTasks(ws, g.id)));
+      box(g.id, g.title || tx('outline.newGroup'), g, projectId, { groupId: g.id }, here(groupTasks(ws, g.id)));
     }
   }
 
@@ -459,12 +460,12 @@ export const countIn = (ws: Workspace, projectId: string, place: Placement, exce
 /** Wie der Behälter einer Wurzelaufgabe heißt – für Krümelpfad und Menüs. */
 export function placeLabel(ws: Workspace, t: Task): string {
   const root = ws.root(t);
-  if (root.doc) return 'Dokumentation';
+  if (root.doc) return tx('outline.documentation');
   const ms = ws.milestone(root.milestoneId);
-  if (ms) return ms.title || 'Ohne Titel';
+  if (ms) return ms.title || tx('outline.untitled');
   const group = ws.group(root.groupId);
-  if (group) return group.title || 'Neue Gruppe';
-  return 'Unsortiert';
+  if (group) return group.title || tx('outline.newGroup');
+  return tx('outline.unsorted');
 }
 
 /**

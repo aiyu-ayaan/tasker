@@ -36,6 +36,7 @@ import {
 } from './actions.js';
 import { MS_STATUS, STATUS_LABEL } from './icons.js';
 import type { MenuItem } from './Menu.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Kontextmenüs einer einzelnen Zeile – aus dem Prototyp übernommen
@@ -60,22 +61,22 @@ export function taskMenu(ws: Workspace, t: Task): MenuItem[] {
   const done = isDone(t);
 
   return [
-    { label: 'Details öffnen', onSelect: () => store.select(t.id) },
-    { label: 'Graph anzeigen', onSelect: () => store.openGraph({ projectId: t.projectId, focusId: t.id }) },
-    { label: 'Umbenennen', kbd: 'F2', onSelect: () => store.edit(t.id) },
+    { label: tx('rowMenu.openDetails'), onSelect: () => store.select(t.id) },
+    { label: tx('rowMenu.showGraph'), onSelect: () => store.openGraph({ projectId: t.projectId, focusId: t.id }) },
+    { label: tx('rowMenu.rename'), kbd: 'F2', onSelect: () => store.edit(t.id) },
     {
       // Ohne Tastenkürzel: die Leertaste schaltet durch, sie setzt nichts direkt.
-      label: done ? 'Als offen markieren' : 'Als erledigt markieren',
+      label: done ? tx('rowMenu.markAsOpen') : tx('rowMenu.markAsDone'),
       onSelect: () => void store.patch('task', t.id, { status: done ? 'open' : 'done' }),
     },
-    { label: 'Status', sub: statusSub(t) },
-    { label: 'Markierung', sub: markSub(ws, t) },
+    { label: tx('rowMenu.status'), sub: statusSub(t) },
+    { label: tx('rowMenu.mark'), sub: markSub(ws, t) },
     { sep: true },
-    { label: 'Neuer Task darunter', kbd: 'Enter', onSelect: () => void addSibling(ws, t) },
-    { label: 'Neue Unteraufgabe', kbd: '⇧ Enter', onSelect: () => void addChild(t) },
+    { label: tx('rowMenu.newTaskBelow'), kbd: tx('rowMenu.enter'), onSelect: () => void addSibling(ws, t) },
+    { label: tx('rowMenu.newSubtask'), kbd: tx('rowMenu.enter2'), onSelect: () => void addChild(t) },
     { sep: true },
     {
-      label: 'Priorität',
+      label: tx('rowMenu.priority'),
       chips: PRIOS.map((v) => ({
         label: v ? `P${v}` : '–',
         on: t.prio === v,
@@ -83,33 +84,33 @@ export function taskMenu(ws: Workspace, t: Task): MenuItem[] {
       })),
     },
     { sep: true },
-    { label: 'Verschieben nach', sub: moveSub(ws, t) },
-    { label: 'In anderes Projekt', sub: taskProjectSub(ws, t) },
-    { label: 'In den Backlog', kbd: 'B', disabled: isLooseRoot(t), onSelect: () => void toBacklog(t) },
+    { label: tx('rowMenu.moveTo'), sub: moveSub(ws, t) },
+    { label: tx('rowMenu.toAnotherProject'), sub: taskProjectSub(ws, t) },
+    { label: tx('rowMenu.toTheBacklog'), kbd: 'B', disabled: isLooseRoot(t), onSelect: () => void toBacklog(t) },
     { sep: true },
-    { label: 'Duplizieren', onSelect: () => void store.duplicateTask(t.id) },
+    { label: tx('rowMenu.duplicate'), onSelect: () => void store.duplicateTask(t.id) },
     {
       // Nur mit Unteraufgaben – sie werden die Aufgaben des Milestones.
-      label: 'In Milestone umwandeln',
+      label: tx('rowMenu.convertToMilestone'),
       disabled: ws.kids(t.id).length === 0,
       onSelect: () => void store.convertToMilestone(t.id),
     },
     {
       // Jede offene Checkbox der Beschreibung wird eine Unteraufgabe.
-      label: 'Checkboxen zu Unteraufgaben',
+      label: tx('rowMenu.checkboxesToSubtasks'),
       disabled: convertibleItems(t.desc).length === 0,
       onSelect: () => void store.checklistToSubtasks(t.id),
     },
-    { label: 'Archivieren', kbd: 'A', onSelect: () => void store.archiveItem('task', t.id) },
+    { label: tx('rowMenu.archive'), kbd: 'A', onSelect: () => void store.archiveItem('task', t.id) },
     { sep: true },
     {
-      label: 'In den Papierkorb',
-      kbd: 'Entf',
+      label: tx('rowMenu.moveToTrash'),
+      kbd: tx('rowMenu.del'),
       danger: true,
       onSelect: () => void store.remove('task', t.id),
     },
     {
-      label: 'Endgültig löschen',
+      label: tx('rowMenu.deletePermanently'),
       danger: true,
       onSelect: () => void store.destroy('task', t.id),
     },
@@ -120,26 +121,26 @@ export function taskMenu(ws: Workspace, t: Task): MenuItem[] {
 export function docMenu(ws: Workspace, t: Task): MenuItem[] {
   const store = useStore.getState();
   return [
-    { label: 'Details öffnen', onSelect: () => store.select(t.id) },
-    { label: 'Umbenennen', kbd: 'F2', onSelect: () => store.edit(t.id) },
+    { label: tx('rowMenu.openDetails'), onSelect: () => store.select(t.id) },
+    { label: tx('rowMenu.rename'), kbd: 'F2', onSelect: () => store.edit(t.id) },
     { sep: true },
-    { label: 'Neue Seite darunter', kbd: 'Enter', onSelect: () => void addSibling(ws, t) },
-    { label: 'Neue Unterseite', kbd: '⇧ Enter', onSelect: () => void addChild(t) },
+    { label: tx('rowMenu.newPageBelow'), kbd: tx('rowMenu.enter'), onSelect: () => void addSibling(ws, t) },
+    { label: tx('rowMenu.newSubpage'), kbd: tx('rowMenu.enter2'), onSelect: () => void addChild(t) },
     { sep: true },
-    { label: 'Verschieben nach', sub: moveSub(ws, t) },
-    { label: 'In anderes Projekt', sub: taskProjectSub(ws, t, { doc: true }) },
+    { label: tx('rowMenu.moveTo'), sub: moveSub(ws, t) },
+    { label: tx('rowMenu.toAnotherProject'), sub: taskProjectSub(ws, t, { doc: true }) },
     { sep: true },
-    { label: 'Duplizieren', onSelect: () => void store.duplicateTask(t.id) },
-    { label: 'Archivieren', kbd: 'A', onSelect: () => void store.archiveItem('task', t.id) },
+    { label: tx('rowMenu.duplicate'), onSelect: () => void store.duplicateTask(t.id) },
+    { label: tx('rowMenu.archive'), kbd: 'A', onSelect: () => void store.archiveItem('task', t.id) },
     { sep: true },
     {
-      label: 'In den Papierkorb',
-      kbd: 'Entf',
+      label: tx('rowMenu.moveToTrash'),
+      kbd: tx('rowMenu.del'),
       danger: true,
       onSelect: () => void store.remove('task', t.id),
     },
     {
-      label: 'Endgültig löschen',
+      label: tx('rowMenu.deletePermanently'),
       danger: true,
       onSelect: () => void store.destroy('task', t.id),
     },
@@ -152,17 +153,17 @@ export function milestoneMenu(ws: Workspace, m: Milestone): MenuItem[] {
   const donePending = doneInContainer(ws, m.projectId, { milestoneId: m.id });
 
   return [
-    { label: 'Details öffnen', onSelect: () => store.select(m.id) },
-    { label: 'Graph anzeigen', onSelect: () => store.openGraph({ projectId: m.projectId, focusId: m.id }) },
-    { label: 'Umbenennen', kbd: 'F2', onSelect: () => store.edit(m.id) },
+    { label: tx('rowMenu.openDetails'), onSelect: () => store.select(m.id) },
+    { label: tx('rowMenu.showGraph'), onSelect: () => store.openGraph({ projectId: m.projectId, focusId: m.id }) },
+    { label: tx('rowMenu.rename'), kbd: 'F2', onSelect: () => store.edit(m.id) },
     {
-      label: 'Neuer Task darin',
-      kbd: 'Enter',
+      label: tx('rowMenu.newTaskInside'),
+      kbd: tx('rowMenu.enter'),
       onSelect: () => void addIn(m.projectId, { milestoneId: m.id }),
     },
     { sep: true },
     {
-      label: 'Status',
+      label: tx('rowMenu.status'),
       sub: (['open', 'progress', 'done'] as const).map((s) => ({
         label: MS_STATUS[s],
         check: m.status === s,
@@ -170,18 +171,18 @@ export function milestoneMenu(ws: Workspace, m: Milestone): MenuItem[] {
       })),
     },
     {
-      label: 'Nach oben',
+      label: tx('rowMenu.moveUp'),
       disabled: !canMoveRow(ws, m, -1),
       onSelect: () => void moveRowBy(ws, m, -1),
     },
     {
-      label: 'Nach unten',
+      label: tx('rowMenu.moveDown'),
       disabled: !canMoveRow(ws, m, 1),
       onSelect: () => void moveRowBy(ws, m, 1),
     },
-    { label: 'Release', sub: releaseSub(ws, m) },
+    { label: tx('rowMenu.release'), sub: releaseSub(ws, m) },
     {
-      label: 'In anderes Projekt',
+      label: tx('rowMenu.toAnotherProject'),
       sub: ws.projects.map((p) => ({
         label: p.name,
         check: p.id === m.projectId,
@@ -193,35 +194,35 @@ export function milestoneMenu(ws: Workspace, m: Milestone): MenuItem[] {
       })),
     },
     {
-      label: collapsed ? 'Aufklappen' : 'Zuklappen',
+      label: collapsed ? tx('rowMenu.expand') : tx('rowMenu.collapse'),
       kbd: collapsed ? '→' : '←',
       onSelect: () => store.setCollapsed(m.id, !collapsed),
     },
     { sep: true },
     {
-      label: 'Erledigte Tasks archivieren',
+      label: tx('rowMenu.archiveFinishedTasks'),
       disabled: !donePending.length,
       onSelect: () => void archiveTasks(donePending),
     },
     {
       // Die Aufgaben des Milestones werden Unteraufgaben des Tasks.
-      label: 'In Task umwandeln',
+      label: tx('rowMenu.convertToTask'),
       onSelect: () => void store.convertToTask(m.id),
     },
     {
-      label: 'Milestone archivieren',
+      label: tx('rowMenu.archiveMilestone'),
       kbd: 'A',
       onSelect: () => void store.archiveItem('milestone', m.id),
     },
     { sep: true },
     {
-      label: 'In den Papierkorb',
-      kbd: 'Entf',
+      label: tx('rowMenu.moveToTrash'),
+      kbd: tx('rowMenu.del'),
       danger: true,
       onSelect: () => void store.remove('milestone', m.id),
     },
     {
-      label: 'Endgültig löschen',
+      label: tx('rowMenu.deletePermanently'),
       danger: true,
       onSelect: () => void store.destroy('milestone', m.id),
     },
@@ -236,11 +237,11 @@ export function groupMenu(ws: Workspace, row: Extract<OutlineRow, { type: 'group
 
   const common: MenuItem[] = [
     {
-      label: collapsed ? 'Aufklappen' : 'Zuklappen',
+      label: collapsed ? tx('rowMenu.expand') : tx('rowMenu.collapse'),
       onSelect: () => store.setCollapsed(row.id, !collapsed),
     },
     {
-      label: 'Erledigte archivieren',
+      label: tx('rowMenu.archiveFinished'),
       disabled: !donePending.length,
       onSelect: () => void archiveTasks(donePending),
     },
@@ -248,31 +249,31 @@ export function groupMenu(ws: Workspace, row: Extract<OutlineRow, { type: 'group
 
   if (!row.group) {
     return [
-      { label: 'Neuer Task hier', onSelect: () => void addIn(row.projectId, row.place) },
+      { label: tx('rowMenu.newTaskHere'), onSelect: () => void addIn(row.projectId, row.place) },
       ...common,
       { sep: true },
-      { label: 'Neue Gruppe', onSelect: () => void newGroup(row.projectId) },
+      { label: tx('rowMenu.newGroup'), onSelect: () => void newGroup(row.projectId) },
     ];
   }
 
   const g: Group = row.group;
   return [
-    { label: 'Neuer Task in dieser Gruppe', onSelect: () => void addIn(row.projectId, row.place) },
-    { label: 'Umbenennen', onSelect: () => store.edit(g.id) },
+    { label: tx('rowMenu.newTaskInThisGroup'), onSelect: () => void addIn(row.projectId, row.place) },
+    { label: tx('rowMenu.rename'), onSelect: () => store.edit(g.id) },
     {
-      label: 'Nach oben',
+      label: tx('rowMenu.moveUp'),
       disabled: !canMoveRow(ws, g, -1),
       onSelect: () => void moveRowBy(ws, g, -1),
     },
     {
-      label: 'Nach unten',
+      label: tx('rowMenu.moveDown'),
       disabled: !canMoveRow(ws, g, 1),
       onSelect: () => void moveRowBy(ws, g, 1),
     },
     ...common,
     { sep: true },
-    { label: 'Neue Gruppe', onSelect: () => void newGroup(row.projectId) },
-    { label: 'Gruppe löschen', danger: true, onSelect: () => void store.remove('group', g.id) },
+    { label: tx('rowMenu.newGroup'), onSelect: () => void newGroup(row.projectId) },
+    { label: tx('rowMenu.deleteGroup'), danger: true, onSelect: () => void store.remove('group', g.id) },
   ];
 }
 
@@ -283,7 +284,7 @@ export function groupMenu(ws: Workspace, row: Extract<OutlineRow, { type: 'group
 export function listMenu(view: OutlineView, projectId: string): MenuItem[] {
   const store = useStore.getState();
   const milestone = (releaseId: string | null): MenuItem => ({
-    label: 'Neuer Milestone',
+    label: tx('rowMenu.newMilestone'),
     onSelect: () =>
       void store.addMilestone('', { releaseId, projectId }).then((id) => id && store.edit(id, true)),
   });
@@ -291,26 +292,26 @@ export function listMenu(view: OutlineView, projectId: string): MenuItem[] {
   if (view === 'plan') {
     // Im Plan steht nur, was zu einem Release gehört.
     const release = store.ws ? planRelease(store.ws, projectId) : null;
-    return release ? [milestone(release.id)] : [{ head: 'Erst ein Release anlegen' }];
+    return release ? [milestone(release.id)] : [{ head: tx('rowMenu.createAReleaseFirst') }];
   }
   return [
-    { label: 'Neuer Task', onSelect: () => void addIn(projectId, {}) },
+    { label: tx('rowMenu.newTask'), onSelect: () => void addIn(projectId, {}) },
     { sep: true },
     milestone(null),
-    { label: 'Neue Gruppe', onSelect: () => void newGroup(projectId) },
+    { label: tx('rowMenu.newGroup'), onSelect: () => void newGroup(projectId) },
   ];
 }
 
 /** Die Farben des Prototyps (`PROJECT_COLORS`) mit ihren Namen. */
 export const PROJECT_COLORS: [string, string][] = [
-  ['#2A6B5A', 'Tannengrün'],
-  ['#3F63A8', 'Blau'],
-  ['#A8651A', 'Ocker'],
-  ['#7A4FA0', 'Violett'],
-  ['#B04A6A', 'Beere'],
-  ['#3E8A8A', 'Petrol'],
-  ['#6B7A2A', 'Oliv'],
-  ['#8A5A44', 'Braun'],
+  ['#2A6B5A', tx('rowMenu.firGreen')],
+  ['#3F63A8', tx('rowMenu.blue')],
+  ['#A8651A', tx('rowMenu.ochre')],
+  ['#7A4FA0', tx('rowMenu.violet')],
+  ['#B04A6A', tx('rowMenu.berry')],
+  ['#3E8A8A', tx('rowMenu.teal')],
+  ['#6B7A2A', tx('rowMenu.olive')],
+  ['#8A5A44', tx('rowMenu.brown')],
 ];
 
 /** „⋯“ und Rechtsklick an einem Projekt in der Seitenleiste – `projMenu` im Prototyp. */
@@ -320,12 +321,12 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
   const last = ws.projects.length <= 1;
 
   return [
-    { label: 'Öffnen', onSelect: () => store.setScope(p.id) },
-    { label: 'Umbenennen', kbd: 'Doppelklick', onSelect: () => store.setEditProject(p.id) },
+    { label: tx('rowMenu.open'), onSelect: () => store.setScope(p.id) },
+    { label: tx('rowMenu.rename'), kbd: tx('rowMenu.doubleClick'), onSelect: () => store.setEditProject(p.id) },
     // Im selben Dialog steht das Titelbild des Projekts.
-    { label: 'Markierungen & Titelbild …', onSelect: () => store.openMarks(p.id) },
+    { label: tx('rowMenu.marksCoverImage'), onSelect: () => store.openMarks(p.id) },
     {
-      label: 'Farbe',
+      label: tx('rowMenu.colour'),
       sub: PROJECT_COLORS.map(([color, name]) => ({
         label: name,
         check: p.color.toLowerCase() === color.toLowerCase(),
@@ -333,15 +334,15 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
       })),
     },
     { sep: true },
-    { label: 'Nach oben', disabled: i <= 0, onSelect: () => void moveProjectBy(ws, p, -1) },
+    { label: tx('rowMenu.moveUp'), disabled: i <= 0, onSelect: () => void moveProjectBy(ws, p, -1) },
     {
-      label: 'Nach unten',
+      label: tx('rowMenu.moveDown'),
       disabled: i >= ws.projects.length - 1,
       onSelect: () => void moveProjectBy(ws, p, 1),
     },
     { sep: true },
     {
-      label: 'Neuer Task im Plan',
+      label: tx('rowMenu.newTaskInThePlan'),
       onSelect: () => {
         store.setScope(p.id);
         store.setView('plan');
@@ -350,13 +351,13 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
     },
     { sep: true },
     {
-      label: 'Projekt in den Papierkorb',
+      label: tx('rowMenu.moveProjectToTrash'),
       danger: true,
       disabled: last,
       onSelect: () => void store.trashProject(p.id),
     },
     {
-      label: 'Projekt endgültig löschen',
+      label: tx('rowMenu.deleteProjectPermanently'),
       danger: true,
       disabled: last,
       onSelect: () => void store.trashProject(p.id, true),
@@ -381,7 +382,7 @@ export function releaseSub(ws: Workspace, m: Milestone): MenuItem[] {
     .sort((a, b) => a.order - b.order);
   return [
     {
-      label: 'Kein Release',
+      label: tx('rowMenu.noRelease'),
       check: !m.releaseId,
       onSelect: () => void store.patch('milestone', m.id, { releaseId: null }),
     },
@@ -391,7 +392,7 @@ export function releaseSub(ws: Workspace, m: Milestone): MenuItem[] {
       onSelect: () => void store.patch('milestone', m.id, { releaseId: r.id }),
     })),
     { sep: true },
-    { label: 'Neues Release daraus anlegen', onSelect: () => void store.releaseFromMilestone(m.id) },
+    { label: tx('rowMenu.createNewReleaseFromIt'), onSelect: () => void store.releaseFromMilestone(m.id) },
   ];
 }
 
@@ -399,7 +400,7 @@ export function markSub(ws: Workspace, t: Task): MenuItem[] {
   const store = useStore.getState();
   return [
     {
-      label: 'Keine',
+      label: tx('rowMenu.none'),
       check: !t.markId,
       onSelect: () => void store.patch('task', t.id, { markId: null }),
     },
@@ -410,7 +411,7 @@ export function markSub(ws: Workspace, t: Task): MenuItem[] {
     })),
     { sep: true },
     // Die Markierungen gehören zum Projekt der Aufgabe, auch unter „Alle Projekte“.
-    { label: 'Markierungen verwalten …', onSelect: () => store.openMarks(t.projectId) },
+    { label: tx('rowMenu.manageMarks'), onSelect: () => store.openMarks(t.projectId) },
   ];
 }
 
@@ -435,13 +436,13 @@ function moveSub(ws: Workspace, t: Task): MenuItem[] {
   });
 
   const items: MenuItem[] = [
-    { head: 'Dokumentation' },
-    to({ ...loose, doc: true }, '📄 Dokumentation'),
-    { head: 'Backlog' },
-    ...sidequestTarget(ws, projectId, (g) => to({ ...loose, groupId: g.id, doc: false }, `★ ${g.title || 'Nebenquests'}`)),
-    to({ ...loose, doc: false }, 'Unsortiert'),
+    { head: tx('rowMenu.documentation') },
+    to({ ...loose, doc: true }, tx('rowMenu.documentation2')),
+    { head: tx('rowMenu.backlog') },
+    ...sidequestTarget(ws, projectId, (g) => to({ ...loose, groupId: g.id, doc: false }, `★ ${g.title || tx('rowMenu.sideQuests')}`)),
+    to({ ...loose, doc: false }, tx('rowMenu.unsorted')),
     ...groupsOf(ws, projectId).map((g) =>
-      to({ ...loose, groupId: g.id, doc: false }, g.title || 'Neue Gruppe'),
+      to({ ...loose, groupId: g.id, doc: false }, g.title || tx('rowMenu.newGroup')),
     ),
   ];
 
@@ -449,11 +450,11 @@ function moveSub(ws: Workspace, t: Task): MenuItem[] {
     if (!list.length) return;
     items.push({ head });
     for (const m of list) {
-      items.push(to({ ...loose, milestoneId: m.id, doc: false }, `◆ ${m.title || 'Ohne Titel'}`));
+      items.push(to({ ...loose, milestoneId: m.id, doc: false }, `◆ ${m.title || tx('rowMenu.untitled')}`));
     }
   };
-  milestones(plannedMilestones(ws, projectId), 'Milestones im Plan');
-  milestones(draftMilestones(ws, projectId), 'Vorbereitete Milestones');
+  milestones(plannedMilestones(ws, projectId), tx('rowMenu.milestonesInThePlan'));
+  milestones(draftMilestones(ws, projectId), tx('rowMenu.preparedMilestones'));
 
   return items;
 }
@@ -463,8 +464,8 @@ export function locationMenu(ws: Workspace, t: Task): MenuItem[] {
   return [
     ...moveSub(ws, t),
     { sep: true },
-    { label: 'Unter einen Task', sub: underSub(ws, t) },
-    { label: 'In anderes Projekt', sub: taskProjectSub(ws, t) },
+    { label: tx('rowMenu.underATask'), sub: underSub(ws, t) },
+    { label: tx('rowMenu.toAnotherProject'), sub: taskProjectSub(ws, t) },
   ];
 }
 
@@ -478,7 +479,7 @@ function underSub(ws: Workspace, t: Task): MenuItem[] {
   const walk = (x: Task, depth: number): void => {
     if (x.id === t.id) return;
     out.push({
-      label: '   '.repeat(depth) + (x.title || 'Ohne Titel'),
+      label: '   '.repeat(depth) + (x.title || tx('rowMenu.untitled')),
       check: t.parentId === x.id,
       onSelect: () => {
         if (t.parentId === x.id) return;
@@ -491,7 +492,7 @@ function underSub(ws: Workspace, t: Task): MenuItem[] {
   for (const r of ws.tasks) {
     if (r.projectId === t.projectId && !r.parentId && ws.isActive(r)) walk(r, 0);
   }
-  return out.length ? out : [{ label: 'Keine passenden Tasks', disabled: true }];
+  return out.length ? out : [{ label: tx('rowMenu.noMatchingTasks'), disabled: true }];
 }
 
 /** „In anderes Projekt“: die Aufgabe landet dort im Backlog, eine Seite in der Doku. */
@@ -524,7 +525,7 @@ const keyOf = (t: { doc?: unknown; milestoneId?: unknown; groupId?: unknown }): 
 const archiveTasks = (tasks: Task[]): Promise<void> =>
   useStore.getState().runSteps(
     tasks.map((t) => ({ op: 'archive' as const, kind: 'task' as const, id: t.id })),
-    (n) => `${n} ${n === 1 ? 'Aufgabe' : 'Aufgaben'} archiviert`,
+    (n) => `${n} ${n === 1 ? tx('rowMenu.task') : tx('rowMenu.tasks')} archiviert`,
   );
 
 /** „Neue Gruppe“: leer anlegen und gleich den Namen tippen, wie im Prototyp. */

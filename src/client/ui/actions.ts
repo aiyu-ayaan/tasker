@@ -11,6 +11,7 @@ import {
 } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Handlungen, die Tastatur und Kontextmenü gemeinsam brauchen. Sie stehen hier,
@@ -63,7 +64,7 @@ export async function indent(ws: Workspace, t: Task): Promise<void> {
   const list = siblings(ws, t);
   const before = list[list.indexOf(t) - 1];
   if (!before) {
-    store.say('Keine Aufgabe darüber, unter die eingerückt werden könnte.');
+    store.say(tx('actions.noTaskAboveToIndent'));
     return;
   }
   store.setCollapsed(before.id, false);
@@ -75,7 +76,7 @@ export async function outdent(ws: Workspace, t: Task): Promise<void> {
   const store = useStore.getState();
   const parent = ws.task(t.parentId);
   if (!parent) {
-    store.say('Liegt schon auf der obersten Ebene.');
+    store.say(tx('actions.alreadyAtTheTopLevel'));
     return;
   }
   const list = siblings(ws, parent);
@@ -89,7 +90,7 @@ export async function outdent(ws: Workspace, t: Task): Promise<void> {
 export async function toBacklog(t: Task): Promise<void> {
   const store = useStore.getState();
   if (isLooseRoot(t) && !t.releaseId) {
-    store.say('Liegt schon unter „Unsortiert“');
+    store.say(tx('actions.alreadyUnderUnsorted'));
     return;
   }
   await store.moveTask(
@@ -102,7 +103,7 @@ export async function toBacklog(t: Task): Promise<void> {
       releaseId: null,
       index: Number.MAX_SAFE_INTEGER,
     },
-    () => `„${t.title}“ liegt jetzt in Unsortiert`,
+    () => tx('actions.isNowInUnsorted', t.title),
   );
 }
 
@@ -129,7 +130,7 @@ export async function moveRowBy(
       { op: 'patch', kind, id: item.id, version: item.version, changes: { [key]: value(other) } },
       { op: 'patch', kind, id: other.id, version: other.version, changes: { [key]: value(item) } },
     ],
-    () => 'Verschoben',
+    () => tx('actions.moved'),
   );
 }
 
@@ -142,7 +143,7 @@ export async function moveProjectBy(ws: Workspace, p: Project, delta: 1 | -1): P
       { op: 'patch', kind: 'project', id: p.id, version: p.version, changes: { order: other.order } },
       { op: 'patch', kind: 'project', id: other.id, version: other.version, changes: { order: p.order } },
     ],
-    () => 'Verschoben',
+    () => tx('actions.moved'),
   );
 }
 

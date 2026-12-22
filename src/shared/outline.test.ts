@@ -49,9 +49,9 @@ describe('Plan-Aufbau', () => {
     const rows = backlog(build());
     assert.deepEqual(
       rows.filter((r) => r.type === 'section').map((r) => r.title),
-      ['Releases', 'Vorbereitete Milestones', 'Ideen & Tasks'],
+      ['Releases', 'Prepared milestones', 'Ideas & tasks'],
     );
-    assert.deepEqual(titles(rows), ['Unsortiert', 'Nice to have']);
+    assert.deepEqual(titles(rows), ['Unsorted', 'Nice to have']);
   });
 
   it('zeigt eingeplante Milestones unter ihrem Release, vorbereitete darunter', () => {
@@ -73,7 +73,7 @@ describe('Plan-Aufbau', () => {
     const taskAt = (id: string): number => rows.findIndex((r) => r.id === id);
 
     for (const id of ['t-lose', 't-bug', 'r-bug']) {
-      assert.ok(taskAt(id) > at('Unsortiert') && taskAt(id) < at('Nice to have'), id);
+      assert.ok(taskAt(id) > at('Unsorted') && taskAt(id) < at('Nice to have'), id);
     }
     // Eine markierte Aufgabe in einer eigenen Gruppe bleibt dort.
     assert.ok(taskAt('t-grp') > at('Nice to have'));
@@ -87,7 +87,7 @@ describe('Plan-Aufbau', () => {
 
   it('blendet beim Filtern leere Gruppen und Platzhalter aus', () => {
     const rows = outline(build(), { view: 'plan', projectIds: ['p'], collapsed: {}, filter: { markId: 'k1' } });
-    assert.deepEqual(titles(rows), ['Unsortiert', 'Nice to have']);
+    assert.deepEqual(titles(rows), ['Unsorted', 'Nice to have']);
     assert.equal(rows.filter((r) => r.type === 'empty').length, 0);
   });
 

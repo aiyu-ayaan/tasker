@@ -57,6 +57,7 @@ import {
   type ImageHolder,
 } from './images.js';
 import { newId, type IdPrefix } from './ids.js';
+import { tx } from '../shared/i18n/index.js';
 
 /* ============================================================ Lesen */
 
@@ -614,13 +615,13 @@ export function loadArchive(
 
 export class Conflict extends Error {
   constructor(readonly current: unknown) {
-    super('Version ist veraltet');
+    super(tx('repo.versionIsOutdated'));
   }
 }
 
 export class NotFound extends Error {
   constructor() {
-    super('Nicht gefunden');
+    super(tx('repo.notFound'));
   }
 }
 
@@ -682,8 +683,8 @@ const nowIso = (): string => new Date().toISOString();
 
 /** Die Markierungen, mit denen ein neues Projekt anfängt – wie im Prototyp. */
 const DEFAULT_MARKS = [
-  ['🐞', 'Bug'],
-  ['🛠️', 'Refactoring'],
+  ['🐞', tx('repo.bug')],
+  ['🛠️', tx('repo.refactoring')],
 ] as const;
 
 /**
@@ -835,7 +836,7 @@ export function patch(
       if (fields['rows'] !== undefined) fields['rows'] = JSON.stringify(fields['rows']);
     }
     if (kind === 'task' && typeof fields['sectionId'] === 'string') {
-      if (Number(current['doc'])) throw new Error('Ein Abschnitt setzt keinen Abschnitt um');
+      if (Number(current['doc'])) throw new Error(tx('repo.aSectionDoesNotImplement'));
       checkSectionLink(ctx, String(current['project_id']), fields['sectionId']);
     }
     // Ein Milestone, der das Release wechselt, soll nur sich selbst verschieben: was bisher nur über
@@ -1145,7 +1146,7 @@ export function move(ctx: DbCtx, id: string, version: number, target: MoveTarget
     const milestoneId = parentId ? null : (target.milestoneId ?? null);
     const groupId = parentId || milestoneId ? null : (target.groupId ?? null);
     if (parentId && descendantIds(ctx, id).includes(parentId)) {
-      throw new Error('Eine Aufgabe kann nicht unter ihre eigene Unteraufgabe wandern');
+      throw new Error(tx('repo.aTaskCannotMoveUnder'));
     }
 
     // Das Projekt des Ziels gilt für den ganzen Teilbaum.
@@ -1327,7 +1328,7 @@ export function duplicate(ctx: DbCtx, id: string): { id: string } {
     const where = containerOf(row);
     const index = containerIds(ctx, where).indexOf(id) + 1;
 
-    const copyId = copy(row, (row['parent_id'] as string | null) ?? null, `${row['title'] ?? ''} (Kopie)`);
+    const copyId = copy(row, (row['parent_id'] as string | null) ?? null, tx('repo.copy', row['title'] ?? ''));
     reorder(ctx, where, copyId, index);
     return { id: copyId };
   })();
@@ -1353,9 +1354,9 @@ export function convertToMilestone(
     const row = readRow(ctx, 'task', id);
     if (!row) throw new NotFound();
     if (row['version'] !== version) throw new Conflict(read(ctx, 'task', id));
-    if (row['doc']) throw new Error('Eine Doku-Seite lässt sich nicht in einen Milestone umwandeln');
+    if (row['doc']) throw new Error(tx('repo.aDocPageCannotBe'));
     const kids = childIds(ctx, id);
-    if (!kids.length) throw new Error('Nur ein Task mit Unteraufgaben wird zum Milestone');
+    if (!kids.length) throw new Error(tx('repo.onlyATaskWithSubtasks'));
 
     const undo: Step[] = [];
     const deps = depsOf(ctx, 'task', id);
@@ -1444,7 +1445,7 @@ export function convertToTask(
     const row = readRow(ctx, 'milestone', id);
     if (!row) throw new NotFound();
     if (row['version'] !== version) throw new Conflict(read(ctx, 'milestone', id));
-    if (row['archived_at']) throw new Error('Ein archivierter Milestone lässt sich nicht in einen Task umwandeln');
+    if (row['archived_at']) throw new Error(tx('repo.anArchivedMilestoneCannotBe'));
     const kids = (
       ctx.sqlite
         .prepare('SELECT id FROM task WHERE milestone_id = ? AND parent_id IS NULL ORDER BY sort_order')
@@ -1520,7 +1521,7 @@ export function checklistToSubtasks(
     const row = readRow(ctx, 'task', id);
     if (!row) throw new NotFound();
     if (row['version'] !== version) throw new Conflict(read(ctx, 'task', id));
-    if (row['doc']) throw new Error('Eine Doku-Seite hat keine Unteraufgaben');
+    if (row['doc']) throw new Error(tx('repo.aDocPageHasNo'));
     const desc = (row['desc'] as string | null) ?? '';
     const sections = headings ? convertibleSections(desc, headings) : [];
     // Eine Checkbox in einem gewählten Abschnitt geht mit diesem.
@@ -1531,7 +1532,7 @@ export function checklistToSubtasks(
       ),
     ].sort((a, b) => a.from - b.from);
     if (!items.length) {
-      throw new Error(headings ? 'Keine Überschrift zum Umwandeln' : 'Keine offene Checkbox zum Umwandeln');
+      throw new Error(headings ? tx('repo.noHeadingToConvert') : tx('repo.noOpenCheckboxToConvert'));
     }
 
     const made = items.map((item) => {
@@ -1865,7 +1866,7 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
   return ctx.sqlite.transaction(() => {
     const row = readRow(ctx, kind, id);
     if (!row) throw new NotFound();
-    if (kind === 'group' && row['kind'] === 'sidequest') throw new Error('Die Nebenquests lassen sich nicht löschen.');
+    if (kind === 'group' && row['kind'] === 'sidequest') throw new Error(tx('repo.theSideQuestsCannotBe'));
 
     /**
      * Wie im Prototyp nehmen Milestone und Gruppe ihre Aufgaben nicht mit in den
@@ -2106,7 +2107,7 @@ export function restoreTrash(
 
     const pid = p.row['project_id'];
     if (p.kind !== 'project' && pid && !exists('project', pid)) {
-      throw new Error('Das Projekt dazu liegt im Papierkorb – stell zuerst das Projekt wieder her');
+      throw new Error(tx('repo.itsProjectIsInThe'));
     }
 
     /**
@@ -2130,7 +2131,7 @@ export function restoreTrash(
     // Dasselbe für das Release eines Milestones – der Milestone kommt dann ohne zurück.
     if (p.kind === 'milestone' && !exists('"release"', p.row['release_id'])) p.row['release_id'] = null;
     if ((p.kind === 'stage' || p.kind === 'heading') && !exists('"release"', p.row['release_id'])) {
-      throw new Error('Das Release dazu liegt im Papierkorb – stell zuerst das Release wieder her');
+      throw new Error(tx('repo.itsReleaseIsInThe'));
     }
     if (p.kind === 'task' && p.row['section_id'] && !exists('task', p.row['section_id'])) p.row['section_id'] = null;
     // Ins Release gezogen zählt nur als lose Wurzel – und nur, solange es das Release gibt.
@@ -2227,17 +2228,17 @@ export function restoreTrash(
     const id = p.row['id'] as string;
     const label =
       p.kind === 'project'
-        ? 'mit allen Tasks'
+        ? tx('repo.withAllTasks')
         : p.kind === 'task'
           ? readRow(ctx, 'task', id)?.['archived_at'] || readRow(ctx, 'task', id)?.['hidden_by']
-            ? 'im Archiv'
+            ? tx('repo.inTheArchive')
             : whereOf(ctx, 'task', readRow(ctx, 'task', id) ?? p.row)
           : p.kind === 'milestone'
             ? p.row['archived_at']
-              ? 'im Archiv'
+              ? tx('repo.inTheArchive')
               : p.row['release_id']
-                ? 'im Plan'
-                : 'im Backlog'
+                ? tx('repo.inThePlan')
+                : tx('repo.inTheBacklog')
             : '';
     return { restored: p.tasks.length || 1, kind: p.kind, id, label };
   })();
@@ -2266,26 +2267,26 @@ function whereOf(ctx: DbCtx, kind: Kind, row: Record<string, unknown>): string {
   const project = String(get('SELECT name FROM project WHERE id = ?', row['project_id'])?.['name'] ?? '');
 
   if (kind === 'milestone') {
-    return row['archived_at'] ? 'aus dem Archiv' : row['release_id'] ? 'aus dem Plan' : 'aus dem Backlog';
+    return row['archived_at'] ? tx('repo.fromTheArchive') : row['release_id'] ? tx('repo.fromThePlan') : tx('repo.fromTheBacklog');
   }
-  if (kind === 'group') return `Gruppe · ${project}`;
+  if (kind === 'group') return tx('repo.group', project);
   if (kind !== 'task') return '';
 
   if (row['parent_id']) {
-    return `unter „${String(get('SELECT title FROM task WHERE id = ?', row['parent_id'])?.['title'] ?? '?')}“`;
+    return tx('repo.under', String(get('SELECT title FROM task WHERE id = ?', row['parent_id'])?.['title'] ?? '?'));
   }
   const m = get('SELECT title, release_id FROM milestone WHERE id = ?', row['milestone_id']);
-  if (m) return `in ◆ ${String(m['title'])}${m['release_id'] ? '' : ' (Backlog)'}`;
-  if (row['doc']) return `in Dokumentation · ${project}`;
+  if (m) return `in ◆ ${String(m['title'])}${m['release_id'] ? '' : tx('repo.backlog')}`;
+  if (row['doc']) return tx('repo.inDocumentation', project);
 
   const g = get('SELECT title FROM "group" WHERE id = ?', row['group_id']);
   const k = get('SELECT emoji, name FROM mark WHERE id = ?', row['mark_id']);
   const group = g
-    ? String(g['title']) || 'Neue Gruppe'
+    ? String(g['title']) || tx('repo.newGroup')
     : k
       ? `${String(k['emoji'])} ${String(k['name'])}`
-      : 'Unsortiert';
-  return `im Backlog › ${group} · ${project}`;
+      : tx('repo.unsorted');
+  return tx('repo.inBacklog', group, project);
 }
 
 /**
@@ -2545,8 +2546,8 @@ const PROJECT_COLORS = ['#7A4FA0', '#B04A6A', '#3E8A8A', '#6B7A2A', '#4A5BB0'];
 /** Ein Release sammelt nur Milestones seines eigenen Projekts. */
 function checkRelease(ctx: DbCtx, releaseId: string, projectId: string): void {
   const release = readRow(ctx, 'release', releaseId);
-  if (!release) throw new Error('Dieses Release gibt es nicht mehr');
-  if (release['project_id'] !== projectId) throw new Error('Das Release gehört zu einem anderen Projekt');
+  if (!release) throw new Error(tx('repo.thisReleaseNoLongerExists'));
+  if (release['project_id'] !== projectId) throw new Error(tx('repo.theReleaseBelongsToAnother'));
 }
 
 function nextOrder(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): number {

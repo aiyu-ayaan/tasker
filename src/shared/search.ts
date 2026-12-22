@@ -1,3 +1,4 @@
+import { LOCALE } from './i18n/index.js';
 import { effectiveTags } from './inherit.js';
 import { isArchived, isDone, type Milestone, type Task } from './model.js';
 import type { Workspace } from './workspace.js';
@@ -138,7 +139,7 @@ export function searchWorkspace(
         rank(a.hit) - rank(b.hit) ||
         Number(a.hit.done) - Number(b.hit.done) ||
         a.score - b.score ||
-        a.hit.title.localeCompare(b.hit.title, 'de', { sensitivity: 'base' }) ||
+        a.hit.title.localeCompare(b.hit.title, LOCALE, { sensitivity: 'base' }) ||
         a.hit.ref - b.hit.ref,
     )
     .map((s) => s.hit);

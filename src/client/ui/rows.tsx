@@ -29,6 +29,7 @@ import {
   TOOL_ICON,
 } from './icons.js';
 import type { Menu } from './Menu.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Zeilen der Liste, Aufbau wie im Prototyp: links die festen Spalten
@@ -132,7 +133,7 @@ export function TaskRow({
             className="mark-gut cell"
             role="button"
             tabIndex={-1}
-            title={`${mark ? mark.name : 'Aufgabe (keine eigene Markierung)'} – klicken zum Ändern`}
+            title={tx('rows.clickToChange', mark ? mark.name : tx('rows.taskNoMarkOfIts'))}
             onClick={cell('mark')}
           >
             <span className={`mk-emoji ${mark ? '' : 'mk-default'}`}>
@@ -151,7 +152,7 @@ export function TaskRow({
         <TitleEdit kind="task" id={task.id} title={task.title} />
       ) : (
         <span className="title" onDoubleClick={() => useStore.getState().edit(task.id)}>
-          {task.title || <em>{doc ? 'Neue Seite' : 'Ohne Titel'}</em>}
+          {task.title || <em>{doc ? tx('rows.newPage') : tx('rows.untitled')}</em>}
         </span>
       )}
 
@@ -163,19 +164,19 @@ export function TaskRow({
 
       <span className="meta">
         {doc ? (
-          <span className="pts" title={`${kids.length} Unterseiten`}>
+          <span className="pts" title={tx('rows.subpages', kids.length)}>
             {kids.length || ''}
           </span>
         ) : (
           <>
-            <span className="pts sum" title={`${done} von ${tot} Aufgaben erledigt`}>
+            <span className="pts sum" title={tx('rows.ofTasksDone', done, tot)}>
               {counted ? `${done}/${tot}` : ''}
             </span>
             <span
               className={`bar ${showBar ? '' : 'empty'}`}
               {...(showBar
                 ? {
-                    title: `${progressPct(ws, task)} % erledigt${cl.total ? ' (inkl. Checkliste)' : ''}`,
+                    title: `${tx('common.countDone', `${progressPct(ws, task)} %`)}${cl.total ? tx('rows.inclChecklist') : ''}`,
                   }
                 : {})}
             >
@@ -217,7 +218,7 @@ function Caret({
         e.stopPropagation();
         onToggle();
       }}
-      aria-label={open ? 'Zuklappen' : 'Aufklappen'}
+      aria-label={open ? tx('rows.collapse') : tx('rows.expand')}
     >
       {open ? CHEVRON_DOWN : CHEVRON_RIGHT}
     </button>
@@ -237,8 +238,8 @@ export function StatusDot({ task, implicit }: { task: Task; implicit: Status | n
     <span
       className={`check status-dot st-${shown} ${inherited ? `implicit implicit-${implicit}` : ''}`}
       role="img"
-      title={`${label} · Leertaste: nächster Status, mit Shift zurück`}
-      aria-label={`Status ${STATUS_LABEL[task.status]}${why ? `, ${why}` : ''}`}
+      title={tx('rows.spaceNextStatusWithShift', label)}
+      aria-label={tx('rows.status', STATUS_LABEL[task.status], why ? `, ${why}` : '')}
     >
       {statusMark(shown)}
     </span>
@@ -252,7 +253,7 @@ export function ChecklistBadge({ desc }: { desc: string }) {
   return (
     <span
       className={`cl-count ${c.done === c.total ? 'full' : ''}`}
-      title={`Checkliste in der Beschreibung: ${c.done} von ${c.total} erledigt`}
+      title={tx('rows.checklistInTheDescriptionOf', c.done, c.total)}
     >
       {CHECK_ICON}
       {c.done}/{c.total}
@@ -273,10 +274,10 @@ export function DrawingBadge({ ownerId }: { ownerId: string }) {
       className="draw-badge"
       title={
         drawings.length === 1
-          ? `Zeichnung „${first.name}“ öffnen`
-          : `${drawings.length} Zeichnungen: ${names} – öffnet „${first.name}“`
+          ? tx('rows.openDrawing', first.name)
+          : tx('rows.drawingsOpens', drawings.length, names, first.name)
       }
-      aria-label="Zeichnung öffnen"
+      aria-label={tx('rows.openDrawing2')}
       onClick={(e) => {
         e.stopPropagation();
         openDrawing({
@@ -296,9 +297,9 @@ export function LockBadge({ ws, task }: { ws: Workspace; task: Task }) {
   const own = ownBlockers(ws, task);
   const inherited = inheritedBlock(ws, task);
   const reasons = [
-    own.length ? `Blockiert durch: ${own.map((b) => b.title).join(', ')}` : '',
-    ...inherited.deps.map((x) => `Geerbt von „${x.via.title}“: ${x.blocker.title}`),
-    inherited.statusVia ? `„${inherited.statusVia.title}“ ist blockiert` : '',
+    own.length ? tx('rows.blockedBy', own.map((b) => b.title).join(', ')) : '',
+    ...inherited.deps.map((x) => tx('rows.inheritedFrom', x.via.title, x.blocker.title)),
+    inherited.statusVia ? tx('rows.isBlocked', inherited.statusVia.title) : '',
   ].filter(Boolean);
 
   if (!reasons.length) return null;
@@ -321,12 +322,12 @@ function TagCell({ ws, task, onClick }: { ws: Workspace; task: Task; onClick: Ce
       tabIndex={-1}
       title={
         tags.extra.length
-          ? 'Blasse Labels kommen vom Abschnitt oder aus Unteraufgaben – klicken zum Ändern'
-          : 'Labels ändern'
+          ? tx('rows.fadedLabelsComeFromThe')
+          : tx('rows.changeLabels')
       }
       onClick={onClick}
     >
-      {!tags.own.length && !tags.extra.length && <span className="cell-empty">+ Label</span>}
+      {!tags.own.length && !tags.extra.length && <span className="cell-empty">{tx('rows.label')}</span>}
       {tags.own.map((tag) => (
         <span key={tag} className="tag" style={tagStyle(tag)}>
           {tag}
@@ -468,7 +469,7 @@ export function TitleEdit({
   const props = {
     className: boxed ? 'title-edit tedit' : 'title-edit',
     defaultValue: title,
-    'aria-label': 'Name',
+    'aria-label': tx('rows.name'),
     onClick: (e: React.MouseEvent) => e.stopPropagation(),
     onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       dictation.stop();
@@ -527,8 +528,8 @@ export function TitleEdit({
         <button
           type="button"
           className={`d-tool ${dictation.active ? 'on' : ''}`}
-          title={dictation.active ? 'Diktieren beenden' : 'Diktieren – klicken oder gedrückt halten'}
-          aria-label={dictation.active ? 'Diktieren beenden' : 'Diktieren'}
+          title={dictation.active ? tx('rows.stopDictating') : tx('rows.dictateClickOrHold')}
+          aria-label={dictation.active ? tx('rows.stopDictating') : tx('rows.dictate')}
           aria-pressed={dictation.active}
           {...dictation.press}
         >
@@ -539,11 +540,11 @@ export function TitleEdit({
         <button
           type="button"
           className="title-edit-ai"
-          title={`Anlegen und an ${godot.name} schicken`}
+          title={tx('rows.createAndSendTo', godot.name)}
           onClick={() => void refine(ref.current?.value ?? '')}
         >
           {AI_ICON}
-          In Godot verfeinern
+          {tx('rows.refineInGodot')}
         </button>
       )}
     </span>

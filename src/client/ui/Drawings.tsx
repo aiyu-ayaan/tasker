@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, type Drawing, type DrawingOwner, drawingsOf } from '../api.js';
 import { useStore } from '../store.js';
 import { DrawingEditor } from './DrawingEditor.js';
+import { tx } from '../../shared/i18n/index.js';
 
 /**
  * Die Zeichnungen einer Aufgabe oder eines Milestones. Das Startpaket kennt
@@ -49,7 +50,7 @@ export function useDrawings(owner: DrawingOwner, desc: string): DrawingsApi {
         const { drawings } = await api.drawings({ kind, id });
         if (alive) setList(drawings);
       } catch (e) {
-        if (alive) say(e instanceof Error ? e.message : 'Zeichnungen konnten nicht geladen werden');
+        if (alive) say(e instanceof Error ? e.message : tx('drawings.couldNotLoadDrawings'));
       }
     })();
     return () => {
@@ -72,7 +73,7 @@ export function useDrawings(owner: DrawingOwner, desc: string): DrawingsApi {
       await load();
       setOpen(created);
     } catch (e) {
-      say(e instanceof Error ? e.message : 'Anlegen fehlgeschlagen');
+      say(e instanceof Error ? e.message : tx('drawings.couldNotCreate'));
     } finally {
       setBusy(false);
     }
@@ -108,7 +109,7 @@ export function BadgeDrawingEditor() {
         else openDrawing(null);
       } catch (e) {
         if (!alive) return;
-        say(e instanceof Error ? e.message : 'Zeichnung konnte nicht geladen werden');
+        say(e instanceof Error ? e.message : tx('drawings.couldNotLoadDrawing'));
         openDrawing(null);
       }
     })();
@@ -158,7 +159,7 @@ export function DrawingEmbed({ drawing, onOpen }: { drawing: Drawing; onOpen: ()
       className="drawing-embed"
       role="button"
       tabIndex={0}
-      title={`Zeichnung „${drawing.name}“ bearbeiten`}
+      title={tx('drawings.editDrawing', drawing.name)}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -168,7 +169,7 @@ export function DrawingEmbed({ drawing, onOpen }: { drawing: Drawing; onOpen: ()
       }}
     >
       {empty ? (
-        <span className="draw-empty">Leere Zeichnung – klicken zum Zeichnen</span>
+        <span className="draw-empty">{tx('drawings.emptyDrawingClickToDraw')}</span>
       ) : (
         <span ref={host} className="draw-host" />
       )}

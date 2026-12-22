@@ -5,6 +5,7 @@
  */
 import type { Maturity, SetStatus, Task } from './model.js';
 import { openQuestions, questions } from './questions.js';
+import { tx } from './i18n/index.js';
 
 /** Eine Aufgabe, die einen Abschnitt umsetzt – so weit, wie die Anzeige sie braucht. */
 export type SectionTask = { id: string; ref: number; title: string; status: SetStatus };
@@ -23,10 +24,10 @@ export type SectionInfo = {
 
 export type TocFilter = 'all' | 'q' | 'entwurf' | 'gap';
 export const TOC_FILTERS: [TocFilter, string][] = [
-  ['all', 'Alle'],
-  ['q', 'Offene Fragen'],
-  ['entwurf', 'Nicht festgelegt'],
-  ['gap', 'Ohne Aufgabe'],
+  ['all', tx('designStats.all')],
+  ['q', tx('designStats.openQuestions')],
+  ['entwurf', tx('designStats.notSettled')],
+  ['gap', tx('designStats.withoutTask')],
 ];
 
 export function sectionInfo(
@@ -60,8 +61,8 @@ export function matchesFilter(f: TocFilter, s: SectionInfo): boolean {
 
 /** Die rote Warnung auf einer Karte der Übersicht (Ü2), oder leer. */
 export function overviewWarning(s: SectionInfo): string {
-  if (missingTask(s)) return 'Festgelegt, keine Aufgabe';
-  if (s.maturity === 'fest' && s.openQuestions) return `${s.openQuestions} offene Fragen trotz „Festgelegt“`;
+  if (missingTask(s)) return tx('designStats.settledNoTask');
+  if (s.maturity === 'fest' && s.openQuestions) return tx('designStats.openQuestionsDespiteSettled', s.openQuestions);
   return '';
 }
 
@@ -76,10 +77,10 @@ export function firstSteps(o: {
   terms: number;
 }): { ok: boolean; title: string; hint: string }[] {
   return [
-    { ok: o.pillarNames.some((n) => n.trim()), title: 'Säulen festlegen', hint: 'Drei bis fünf Sätze, oben im Dokument.' },
-    { ok: o.sections.length > 0, title: 'Gliederung anlegen', hint: 'Vorlage wählen oder ＋ Abschnitt.' },
-    { ok: o.terms > 0, title: 'Erste Begriffe ins Glossar', hint: 'Wort markieren → „Ins Glossar“.' },
-    { ok: o.sections.some((s) => s.maturity === 'fest'), title: 'Einen Abschnitt festlegen', hint: 'Rechts beim Abschnitt: Reifegrad.' },
+    { ok: o.pillarNames.some((n) => n.trim()), title: tx('designStats.definePillars'), hint: tx('designStats.threeToFiveSentencesAt') },
+    { ok: o.sections.length > 0, title: tx('designStats.createAnOutline'), hint: tx('designStats.chooseATemplateOrSection') },
+    { ok: o.terms > 0, title: tx('designStats.firstTermsInTheGlossary'), hint: tx('designStats.selectAWordAddTo') },
+    { ok: o.sections.some((s) => s.maturity === 'fest'), title: tx('designStats.settleASection'), hint: tx('designStats.onTheRightOfThe') },
   ];
 }
 export const showFirstSteps = (sections: number): boolean => sections < 3;
@@ -93,7 +94,7 @@ export const showFirstSteps = (sections: number): boolean => sections < 3;
  *     > [!Entscheidung 28.11.2026] Händler nur zwischen Wellen
  *     > Sonst bricht der Rhythmus.
  */
-export const DECISION_RE = /^>\s?\[!Entscheidung(?:\s+([^\]]*))?\]\s*(.*)$/;
+export const DECISION_RE = /^>\s?\[!(?:Decision|Entscheidung)(?:\s+([^\]]*))?\]\s*(.*)$/;
 
 export type Decision = { date: string; title: string; why: string; line: number };
 

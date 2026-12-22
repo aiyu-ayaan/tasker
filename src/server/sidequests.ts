@@ -4,6 +4,7 @@ import type { Status } from '../shared/model.js';
 import type { DbCtx } from './db.js';
 import { newId } from './ids.js';
 import { syncParentStatus } from './repo.js';
+import { tx } from '../shared/i18n/index.js';
 
 /**
  * Nebenquests und der Release-Stempel (Wunsch des Nutzers, 24.10.2026).
@@ -23,7 +24,7 @@ import { syncParentStatus } from './repo.js';
  *   ihn, geht auf „Bereit“ und – als lose Wurzel – zurück in die Nebenquests.
  */
 
-export const SIDEQUEST_TITLE = 'Nebenquests';
+export const SIDEQUEST_TITLE = tx('sidequests.sideQuests');
 
 const ACTIVE: Status[] = ['progress', 'done'];
 const BACK: Status[] = ['open', 'ready'];
