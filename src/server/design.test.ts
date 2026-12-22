@@ -28,7 +28,7 @@ beforeEach(() => {
 
 const mkProject = () => create(ctx, 'project', { name: 'Spiel' }) as { id: string };
 const mkTask = (o: Record<string, unknown>) => create(ctx, 'task', o) as Task;
-const ws = () => new Workspace(loadBootstrap(ctx));
+const ws = () => new Workspace(loadBootstrap(ctx, 'all'));
 const outline = (projectId: string) =>
   numbered(sectionRows(ws(), projectId)).map((r) => `${r.num} ${r.task.title}`);
 
@@ -131,7 +131,7 @@ describe('Designbuch im Server', () => {
       rows: [{ id: 'r1', cells: { name: 'Clown' } }],
     }) as Catalog;
     assert.deepEqual(cat.rows, [{ id: 'r1', cells: { name: 'Clown' } }]);
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     assert.equal(boot.terms[0]?.term, 'Jubel');
     assert.equal(boot.catalogs[0]?.name, 'Gegner');
   });

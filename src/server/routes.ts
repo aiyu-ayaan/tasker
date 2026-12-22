@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import {
   archiveQuery,
@@ -34,6 +34,7 @@ import { CLIENT_HEADER, type ChangeEvent } from '../shared/events.js';
 import type { Task } from '../shared/model.js';
 import { loadLogs, logScopes } from './burnup.js';
 import { convertCodecksRefs, importCodecks } from './codecks.js';
+import { canOpen, claim, guard, hears, ownedBy, touchedBy, userOf } from './access.js';
 import type { DbCtx } from './db.js';
 import { drawable, renderDrawing } from './drawingImage.js';
 import { createDrawing, drawingPreview, loadDrawings, patchDrawing, removeDrawing } from './drawings.js';
@@ -85,7 +86,7 @@ import {
   purgeTrash,
   TRASH_DAYS,
 } from './repo.js';
-import { getGraph, getSettings, putGraph, putSettings } from './settings.js';
+import { getGraph, getSettings, putGraph, putSettings, SERVER_SETTINGS } from './settings.js';
 import { endSignature } from './enddates.js';
 import { stampSignature } from './sidequests.js';
 import { tx } from '../shared/i18n/index.js';
@@ -121,31 +122,37 @@ export function dataRoutes(
   const app = new Hono();
   const run = (...args: RunArgs) => runWith(ctx, ...args);
   const addons = new AddonHub(bus, o);
+  const scopeOf = (c: Context): string[] => ownedBy(ctx, userOf(c).id);
+  /** The connected add-ons of the user's own projects. */
+  const addonsFor = (userId: string) => addons.list().filter((a) => canOpen(ctx, userId, a.projectId));
+
+  app.use('*', guard(ctx) as MiddlewareHandler);
 
   /* ------------------------------------------------------------- Lesen */
 
   // Das Burnup-Protokoll kommt mit; ein neuer Tag bekommt dabei seinen Eintrag.
   app.get('/bootstrap', (c) => {
     logScopes(ctx);
-    const boot = loadBootstrap(ctx);
+    const scope = scopeOf(c);
+    const boot = loadBootstrap(ctx, scope);
     // Säulen, Glossar und Kataloge des Designbuchs sowie die Notizen sind per Token nicht freigegeben.
     const viaToken = (c.get as (key: string) => unknown)('viaToken') === true;
     const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], notes: [], sectionArchived: [] } : boot;
-    return c.json({ ...shown, milestoneLog: loadLogs(ctx), addons: addons.list() });
+    return c.json({ ...shown, milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id) });
   });
 
   app.get('/archive', (c) => {
     const q = archiveQuery.safeParse(c.req.query());
     if (!q.success) return c.json({ error: tx('routes.invalidQuery') }, 400);
-    return c.json(loadArchive(ctx, q.data));
+    return c.json(loadArchive(ctx, scopeOf(c), q.data));
   });
 
   // Milestones und Aufgaben eines Releases samt Archiviertem – daraus baut der Client das Changelog.
   app.get('/changelog/:releaseId', (c) => run(c, bus, () => loadChangelog(ctx, c.req.param('releaseId'))));
 
-  app.get('/trash', (c) => c.json({ entries: loadTrash(ctx), days: TRASH_DAYS }));
+  app.get('/trash', (c) => c.json({ entries: loadTrash(ctx, scopeOf(c)), days: TRASH_DAYS }));
 
-  app.get('/settings', (c) => c.json(getSettings(ctx)));
+  app.get('/settings', (c) => c.json(getSettings(ctx, userOf(c).id)));
 
   app.get('/graph/:id', (c) => c.json(getGraph(ctx, c.req.param('id'))));
 
@@ -232,12 +239,15 @@ export function dataRoutes(
       viaToken && c.req.query('addon') === 'godot' && !!ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?').get(project)
         ? { projectId: project, name: (c.req.query('name') ?? '').trim().slice(0, 60) || 'Godot' }
         : null;
+    const user = userOf(c);
     return streamSSE(c, async (stream) => {
-      const unsubscribe = bus.subscribe((envelope) => {
+      const unsubscribe = bus.subscribe((envelope, to) => {
+        if (!hears(ctx, user.id, to)) return;
         // Wie beim Startpaket: das Designbuch (außer seinen Abschnitten) geht nicht an Tokens.
         const e = envelope.event;
         if (viaToken && (e.type === 'upsert' || e.type === 'delete') && SESSION_ONLY.has(e.kind)) return;
-        void stream.writeSSE({ id: String(envelope.id), data: JSON.stringify(envelope) });
+        const seen = e.type === 'addons' ? { ...envelope, event: { ...e, addons: addonsFor(user.id) } } : envelope;
+        void stream.writeSSE({ id: String(envelope.id), data: JSON.stringify(seen) });
       });
       const leave = asAddon
         ? addons.connect({
@@ -293,7 +303,8 @@ export function dataRoutes(
     const body = refineStatusBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
     const { requestId, state, message } = body.data;
-    return addons.status(requestId, state, message ?? null)
+    const project = addons.projectOf(requestId);
+    return project && canOpen(ctx, userOf(c).id, project) && addons.status(requestId, state, message ?? null)
       ? c.json({ ok: true })
       : c.json({ error: tx('routes.thisJobDoesNotExist') }, 404);
   });
@@ -305,10 +316,11 @@ export function dataRoutes(
    * verwendet, wird hier nachgesehen und nicht mitgeschrieben – siehe images.ts.
    */
   app.get('/bilder', (c) => {
-    const uses = usage(ctx);
+    const scope = scopeOf(c);
+    const uses = usage(ctx, scope);
     return c.json({
-      images: listImages(ctx).map((m) => ({ ...m, usage: uses.get(m.id) ?? null })),
-      folders: listFolders(ctx),
+      images: listImages(ctx, scope).map((m) => ({ ...m, usage: uses.get(m.id) ?? null })),
+      folders: listFolders(ctx, scope),
     });
   });
 
@@ -344,7 +356,7 @@ export function dataRoutes(
     }
     if (!ALLOWED.has(bild.type)) return c.json({ error: tx('routes.isNotAccepted', bild.type) }, 400);
 
-    const limit = getSettings(ctx).imageMaxKb * 1024;
+    const limit = getSettings(ctx, userOf(c).id).imageMaxKb * 1024;
     // Etwas Luft: die Grenze zieht der Browser, hier hängt nur das Netz.
     if (bild.size > limit * 1.5) return c.json({ error: tx('routes.theImageIsTooLarge') }, 413);
 
@@ -410,7 +422,16 @@ export function dataRoutes(
   app.post('/bildordner', async (c) => {
     const body = folderCreate.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
-    return run(c, bus, () => addFolder(ctx, { id: newId('o'), ...body.data }), { status: 201 });
+    return run(
+      c,
+      bus,
+      ctx.sqlite.transaction(() => {
+        const folder = addFolder(ctx, { id: newId('o'), ...body.data });
+        if (!folder.projectId) claim(ctx, folder.id, userOf(c).id);
+        return folder;
+      }),
+      { status: 201 },
+    );
   });
 
   app.patch('/bildordner/:id', async (c) => {
@@ -457,7 +478,11 @@ export function dataRoutes(
   app.patch('/settings', async (c) => {
     const body = settingsBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
-    const next = putSettings(ctx, body.data);
+    const user = userOf(c);
+    if (!user.admin && SERVER_SETTINGS.some((k) => body.data[k] !== undefined)) {
+      return c.json({ error: tx('routes.onlyTheAdministrator') }, 403);
+    }
+    const next = putSettings(ctx, user.id, body.data);
     publish(c, bus, { type: 'settings', settings: next });
     return c.json(next);
   });
@@ -601,7 +626,7 @@ export function dataRoutes(
     const body = codecksImportBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
     const { csv, dryRun } = body.data;
-    return run(c, bus, () => importCodecks(ctx, csv, { dryRun }), {
+    return run(c, bus, () => importCodecks(ctx, csv, { owner: userOf(c).id, ...(dryRun ? { dryRun } : {}) }), {
       ...(dryRun ? {} : { event: () => ({ type: 'reload', reason: tx('routes.importedFromCodecks') }) as const }),
     });
   });
@@ -610,7 +635,7 @@ export function dataRoutes(
     const body = codecksRefsBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
     const { csvs, dryRun } = body.data;
-    return run(c, bus, () => convertCodecksRefs(ctx, csvs, { dryRun }), {
+    return run(c, bus, () => convertCodecksRefs(ctx, csvs, { scope: scopeOf(c), ...(dryRun ? { dryRun } : {}) }), {
       ...(dryRun ? {} : { event: () => ({ type: 'reload', reason: tx('routes.codecksLinksConverted') }) as const }),
     });
   });
@@ -734,7 +759,12 @@ export function dataRoutes(
     const input = body.data as Record<string, unknown>;
     const stamped = (kind === 'task' || kind === 'milestone') && typeof input['projectId'] === 'string' ? input['projectId'] : null;
     const stampsBefore = stamped ? stampSignature(ctx, stamped) : null;
-    return run(c, bus, () => create(ctx, kind, input), {
+    const make = ctx.sqlite.transaction(() => {
+      const made = create(ctx, kind, input);
+      if (kind === 'project') claim(ctx, (made as { id: string }).id, userOf(c).id);
+      return made;
+    });
+    return run(c, bus, () => make(), {
       status: 201,
       // Ein neues Release bringt die Kanäle des vorherigen mit – das ist kein Einzelstück.
       event: (object) =>
@@ -853,7 +883,10 @@ const fail = (c: Context, error: { issues: { path: PropertyKey[]; message: strin
 
 /** Der schreibende Tab nennt sich im Header und überspringt seinen eigenen Hall. */
 const publish = (c: Context, bus: EventBus, event: ChangeEvent): void => {
-  bus.publish(event, c.req.header(CLIENT_HEADER) ?? null);
+  const projects = [...touchedBy(c)];
+  if (event.type === 'upsert' && event.kind === 'project') projects.push((event.object as { id: string }).id);
+  // Without a project it is the user's own business: settings, an import.
+  bus.publish(event, c.req.header(CLIENT_HEADER) ?? null, projects.length ? { projects } : { user: userOf(c).id });
 };
 
 type RunArgs = Parameters<typeof runWith> extends [DbCtx, ...infer R] ? R : never;

@@ -2,13 +2,13 @@ import { eq } from 'drizzle-orm';
 import { settings } from '../../db/schema.js';
 import type { GraphLayout } from '../shared/api.js';
 import { FONTS, type Settings } from '../shared/model.js';
-import { appDb, type DbCtx } from './db.js';
+import type { DbCtx } from './db.js';
 
 export type { Settings };
 
 /**
- * Schlüssel-Wert-Tabelle für alles, wovon es genau eine Zeile gibt:
- * Konto und dauerhafte Einstellungen. Ein einziger Nutzer, deshalb ohne user_id.
+ * Schlüssel-Wert-Tabelle. Theme, Schrift und Tempo gehören dem Nutzer und
+ * stehen unter `user.<id>.…`; die Bildgrenzen und Ordnernamen gelten für alle.
  *
  * Die Datenbank wird übergeben, nicht importiert – sonst hängen Tests und
  * Routen an der Datenbank der Anwendung statt an ihrer eigenen.
@@ -51,12 +51,17 @@ const num = (ctx: DbCtx, key: string, fallback: number, min: number, max: number
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
 };
 
-export function getSettings(ctx: DbCtx): Settings {
-  const theme = (getSetting(ctx, 'ui.theme') ?? DEFAULTS.theme) as Settings['theme'];
+/** Settings for the whole server; only the administrator changes them. */
+export const SERVER_SETTINGS = ['imageMaxKb', 'imageMaxEdge', 'designImageFolder', 'coverImageFolder'] as const;
+
+const own = (userId: string, key: string): string => `user.${userId}.${key}`;
+
+export function getSettings(ctx: DbCtx, userId: string): Settings {
+  const theme = (getSetting(ctx, own(userId, 'ui.theme')) ?? DEFAULTS.theme) as Settings['theme'];
   return {
-    velocity: num(ctx, 'ui.velocity', DEFAULTS.velocity, 1, 200),
+    velocity: num(ctx, own(userId, 'ui.velocity'), DEFAULTS.velocity, 1, 200),
     theme: ['system', 'light', 'dark'].includes(theme) ? theme : DEFAULTS.theme,
-    font: FONTS.find((f) => f === getSetting(ctx, 'ui.font')) ?? DEFAULTS.font,
+    font: FONTS.find((f) => f === getSetting(ctx, own(userId, 'ui.font'))) ?? DEFAULTS.font,
     imageMaxKb: num(ctx, 'bild.maxKb', DEFAULTS.imageMaxKb, 50, 5000),
     imageMaxEdge: num(ctx, 'bild.maxKante', DEFAULTS.imageMaxEdge, 400, 8000),
     designImageFolder: folderName(getSetting(ctx, 'bild.ordnerDesign'), DEFAULTS.designImageFolder),
@@ -64,12 +69,12 @@ export function getSettings(ctx: DbCtx): Settings {
   };
 }
 
-export function putSettings(ctx: DbCtx, patch: Partial<Settings>): Settings {
+export function putSettings(ctx: DbCtx, userId: string, patch: Partial<Settings>): Settings {
   if (patch.velocity !== undefined) {
-    setSetting(ctx, 'ui.velocity', String(Math.min(200, Math.max(1, Math.round(patch.velocity)))));
+    setSetting(ctx, own(userId, 'ui.velocity'), String(Math.min(200, Math.max(1, Math.round(patch.velocity)))));
   }
-  if (patch.theme !== undefined) setSetting(ctx, 'ui.theme', patch.theme);
-  if (patch.font !== undefined) setSetting(ctx, 'ui.font', patch.font);
+  if (patch.theme !== undefined) setSetting(ctx, own(userId, 'ui.theme'), patch.theme);
+  if (patch.font !== undefined) setSetting(ctx, own(userId, 'ui.font'), patch.font);
   if (patch.imageMaxKb !== undefined) {
     setSetting(ctx, 'bild.maxKb', String(Math.min(5000, Math.max(50, Math.round(patch.imageMaxKb)))));
   }
@@ -86,7 +91,7 @@ export function putSettings(ctx: DbCtx, patch: Partial<Settings>): Settings {
   if (patch.coverImageFolder !== undefined) {
     setSetting(ctx, 'bild.ordnerTitelbild', folderName(patch.coverImageFolder, DEFAULTS.coverImageFolder));
   }
-  return getSettings(ctx);
+  return getSettings(ctx, userId);
 }
 
 /**
@@ -105,14 +110,3 @@ export function getGraph(ctx: DbCtx, id: string): GraphLayout {
 export function putGraph(ctx: DbCtx, id: string, layout: GraphLayout): void {
   setSetting(ctx, `graph.${id}`, JSON.stringify(layout));
 }
-
-export const ACCOUNT = {
-  email: 'account.email',
-  name: 'account.name',
-  avatar: 'account.avatar',
-  passwordHash: 'account.passwordHash',
-} as const;
-
-/** Das Konto der Anwendung liegt immer in deren eigener Datenbank. */
-export const accountSetting = (key: string): string | null => getSetting(appDb, key);
-export const setAccountSetting = (key: string, value: string): void => setSetting(appDb, key, value);

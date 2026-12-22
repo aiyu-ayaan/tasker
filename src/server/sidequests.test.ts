@@ -32,10 +32,10 @@ const mkTask = (o: Record<string, unknown>) => create(ctx, 'task', o) as Task;
 const mkMilestone = (o: Record<string, unknown>) => create(ctx, 'milestone', o) as Milestone;
 const mkRelease = (projectId: string, name: string) => create(ctx, 'release', { projectId, name }) as Release;
 const mkStage = (releaseId: string) => create(ctx, 'stage', { releaseId, name: 'itch' }) as ReleaseStage;
-const task = (id: string) => loadBootstrap(ctx).tasks.find((t) => t.id === id) as Task;
+const task = (id: string) => loadBootstrap(ctx, 'all').tasks.find((t) => t.id === id) as Task;
 const setStatus = (id: string, status: string) => patch(ctx, 'task', id, task(id).version, { status }) as Task;
 const sidequests = (projectId: string) =>
-  loadBootstrap(ctx).groups.find((g) => g.projectId === projectId && g.kind === 'sidequest');
+  loadBootstrap(ctx, 'all').groups.find((g) => g.projectId === projectId && g.kind === 'sidequest');
 const publish = (s: ReleaseStage) => patch(ctx, 'stage', s.id, s.version, { doneAt: '2026-10-24T12:00:00.000Z' });
 
 describe('Side quests', () => {
@@ -179,7 +179,7 @@ describe('Side quests', () => {
     setStatus(t.id, 'done');
     archive(ctx, 'task', t.id);
     assert.deepEqual(loadChangelog(ctx, r.id).tasks.map((x) => x.id), [t.id]);
-    assert.equal(loadBootstrap(ctx).releases.find((x) => x.id === r.id)?.archivedBonus, 1);
+    assert.equal(loadBootstrap(ctx, 'all').releases.find((x) => x.id === r.id)?.archivedBonus, 1);
   });
 
   it('beim Wechsel des Projekts bleibt der Stempel zurück', () => {
@@ -206,12 +206,12 @@ describe('Side quests', () => {
     const offen = mkTask({ projectId: p.id, groupId: g.id, title: 'Verworfen' });
     archive(ctx, 'task', offen.id);
 
-    const got = loadBootstrap(ctx).archivedTasks ?? [];
+    const got = loadBootstrap(ctx, 'all').archivedTasks ?? [];
     assert.deepEqual(got.map((x) => x.title), ['Bonus']);
     assert.deepEqual(got[0]?.deps, [vorher.id]);
 
     publish(s);
-    assert.deepEqual(loadBootstrap(ctx).archivedTasks, []);
+    assert.deepEqual(loadBootstrap(ctx, 'all').archivedTasks, []);
   });
 });
 

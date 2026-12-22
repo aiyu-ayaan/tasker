@@ -90,7 +90,7 @@ describe('Zeichnungen gepackt', () => {
     const onOther = draw({ kind: 'task', id: other.id });
 
     archive(ctx, 'milestone', ms.id);
-    const meta = new Map(loadDrawingMeta(ctx).map((m) => [m.id, m]));
+    const meta = new Map(loadDrawingMeta(ctx, 'all').map((m) => [m.id, m]));
     assert.equal(meta.get(onMs.id)!.preview, false);
     assert.equal(meta.get(onKid.id)!.preview, false);
     assert.equal(meta.get(onOther.id)!.preview, true);
@@ -99,7 +99,7 @@ describe('Zeichnungen gepackt', () => {
     assert.equal(meta.get(onKid.id)!.version, onKid.version);
 
     restore(ctx, 'milestone', ms.id);
-    assert.equal(loadDrawingMeta(ctx).find((m) => m.id === onKid.id)!.preview, false);
+    assert.equal(loadDrawingMeta(ctx, 'all').find((m) => m.id === onKid.id)!.preview, false);
     // Die Web-App schickt das Bild nach.
     assert.equal(patchDrawing(ctx, onKid.id, onKid.version, { svg }).preview, true);
   });

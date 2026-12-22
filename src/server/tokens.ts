@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { apiTokens } from '../../db/schema.js';
+import { userById, type User } from './auth.js';
 import type { DbCtx } from './db.js';
 
 /**
@@ -19,7 +20,7 @@ const hashOf = (token: string): string => createHash('sha256').update(token).dig
 
 export type TokenInfo = { id: string; name: string; hint: string; createdAt: string; lastUsedAt: string | null };
 
-export function listTokens(ctx: DbCtx): TokenInfo[] {
+export function listTokens(ctx: DbCtx, userId: string): TokenInfo[] {
   return ctx.db
     .select({
       id: apiTokens.id,
@@ -29,12 +30,13 @@ export function listTokens(ctx: DbCtx): TokenInfo[] {
       lastUsedAt: apiTokens.lastUsedAt,
     })
     .from(apiTokens)
+    .where(eq(apiTokens.userId, userId))
     .orderBy(desc(apiTokens.createdAt))
     .all();
 }
 
 /** Legt ein Token an und gibt es genau dieses eine Mal im Klartext zurück. */
-export function createToken(ctx: DbCtx, name: string): TokenInfo & { token: string } {
+export function createToken(ctx: DbCtx, userId: string, name: string): TokenInfo & { token: string } {
   const token = PREFIX + randomBytes(32).toString('base64url');
   const row = {
     id: 'a' + randomBytes(9).toString('base64url'),
@@ -42,26 +44,26 @@ export function createToken(ctx: DbCtx, name: string): TokenInfo & { token: stri
     name: name.trim() || 'Token',
     hint: token.slice(0, PREFIX.length + 4),
     createdAt: new Date().toISOString(),
+    userId,
   };
   ctx.db.insert(apiTokens).values(row).run();
   return { id: row.id, name: row.name, hint: row.hint, createdAt: row.createdAt, lastUsedAt: null, token };
 }
 
-export function revokeToken(ctx: DbCtx, id: string): boolean {
-  return ctx.db.delete(apiTokens).where(eq(apiTokens.id, id)).run().changes > 0;
+export function revokeToken(ctx: DbCtx, userId: string, id: string): boolean {
+  return ctx.db.delete(apiTokens).where(and(eq(apiTokens.id, id), eq(apiTokens.userId, userId))).run().changes > 0;
 }
 
 /**
- * Prüft ein Token aus dem Authorization-Header. Der Vergleich läuft über den
+ * Wem das Token aus dem Authorization-Header gehört. Der Vergleich läuft über den
  * Hash in einem eindeutigen Index – die Laufzeit verrät damit nichts über das
  * Token selbst.
  */
-export function tokenValid(ctx: DbCtx, header: string | undefined): boolean {
+export function tokenUser(ctx: DbCtx, header: string | undefined): User | null {
   const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
-  if (!token?.startsWith(PREFIX)) return false;
-  const hash = hashOf(token);
-  const row = ctx.db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.hash, hash)).get();
-  if (!row) return false;
+  if (!token?.startsWith(PREFIX)) return null;
+  const row = ctx.db.select().from(apiTokens).where(eq(apiTokens.hash, hashOf(token))).get();
+  if (!row?.userId) return null;
   ctx.db.update(apiTokens).set({ lastUsedAt: new Date().toISOString() }).where(eq(apiTokens.id, row.id)).run();
-  return true;
+  return userById(ctx, row.userId);
 }

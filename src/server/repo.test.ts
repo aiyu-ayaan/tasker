@@ -51,7 +51,7 @@ beforeEach(() => {
 const mkProject = () => create(ctx, 'project', { name: 'Spiel' }) as { id: string };
 const mkTask = (o: Record<string, unknown>) => create(ctx, 'task', o) as Task;
 const mkMilestone = (o: Record<string, unknown>) => create(ctx, 'milestone', o) as Milestone;
-const active = () => loadBootstrap(ctx).tasks.map((t) => t.id).sort();
+const active = () => loadBootstrap(ctx, 'all').tasks.map((t) => t.id).sort();
 
 describe('Anlegen', () => {
   it('vergibt IDs mit Präfix und zählt die Reihenfolge hoch', () => {
@@ -160,10 +160,10 @@ describe('Archiv', () => {
     assert.equal(row(enkel.id).hidden_by, parent.id);
     // Nur der angeklickte Eintrag gilt als archiviert – das Archiv listet einen, nicht drei.
     assert.equal(row(kind.id).archived_at, null);
-    assert.equal(loadArchive(ctx, { limit: 50, offset: 0 }).total, 1);
+    assert.equal(loadArchive(ctx, 'all', { limit: 50, offset: 0 }).total, 1);
     // Der Unterbaum kommt zum Aufklappen mit.
     assert.deepEqual(
-      loadArchive(ctx, { limit: 50, offset: 0 }).tasks.map((t) => t.id).sort(),
+      loadArchive(ctx, 'all', { limit: 50, offset: 0 }).tasks.map((t) => t.id).sort(),
       [parent.id, kind.id, enkel.id].sort(),
     );
   });
@@ -195,7 +195,7 @@ describe('Archiv', () => {
     assert.deepEqual(active(), []);
     assert.equal(row(wurzel.id).hidden_by, m.id);
     assert.equal(row(kind.id).hidden_by, m.id);
-    assert.deepEqual(loadBootstrap(ctx).milestones, []);
+    assert.deepEqual(loadBootstrap(ctx, 'all').milestones, []);
   });
 
   it('Wiederherstellen holt nur zurück, was wegen dieses Eintrags verdeckt war', () => {
@@ -223,7 +223,7 @@ describe('Archiv', () => {
     const t = mkTask({ projectId: p.id, title: 'A' });
     mkTask({ projectId: p.id, title: 'B', parentId: t.id });
     archive(ctx, 'task', t.id);
-    assert.deepEqual(loadBootstrap(ctx).archiveCounts, { [p.id]: 1 });
+    assert.deepEqual(loadBootstrap(ctx, 'all').archiveCounts, { [p.id]: 1 });
   });
 });
 
@@ -314,14 +314,14 @@ describe('Reihenfolge beim Verschieben', () => {
     const p = mkProject();
     const m = mkMilestone({ projectId: p.id, title: 'M' });
     for (const title of ['A', 'B', 'C', 'D']) mkTask({ projectId: p.id, title, milestoneId: m.id });
-    const d = loadBootstrap(ctx).tasks.find((t) => t.title === 'D')!;
+    const d = loadBootstrap(ctx, 'all').tasks.find((t) => t.title === 'D')!;
 
     move(ctx, d.id, d.version, { milestoneId: m.id, index: 1 });
 
     assert.deepEqual(order(m.id), ['A', 'D', 'B', 'C']);
     // Lückenlos, damit der nächste Platz eindeutig bleibt.
     assert.deepEqual(
-      loadBootstrap(ctx)
+      loadBootstrap(ctx, 'all')
         .tasks.filter((t) => t.milestoneId === m.id)
         .map((t) => t.order)
         .sort(),
@@ -333,7 +333,7 @@ describe('Reihenfolge beim Verschieben', () => {
     const p = mkProject();
     const m = mkMilestone({ projectId: p.id, title: 'M' });
     for (const title of ['A', 'B', 'C']) mkTask({ projectId: p.id, title, milestoneId: m.id });
-    const a = loadBootstrap(ctx).tasks.find((t) => t.title === 'A')!;
+    const a = loadBootstrap(ctx, 'all').tasks.find((t) => t.title === 'A')!;
 
     // „Hinter C“ heißt Platz 2, wenn A schon aus der Liste genommen ist.
     move(ctx, a.id, a.version, { milestoneId: m.id, index: 2 });
@@ -345,9 +345,9 @@ describe('Reihenfolge beim Verschieben', () => {
     const p = mkProject();
     const m = mkMilestone({ projectId: p.id, title: 'M' });
     for (const title of ['X', 'A', 'B', 'C']) mkTask({ projectId: p.id, title, milestoneId: m.id });
-    const x = loadBootstrap(ctx).tasks.find((t) => t.title === 'X')!;
+    const x = loadBootstrap(ctx, 'all').tasks.find((t) => t.title === 'X')!;
     archive(ctx, 'task', x.id);
-    const c = loadBootstrap(ctx).tasks.find((t) => t.title === 'C')!;
+    const c = loadBootstrap(ctx, 'all').tasks.find((t) => t.title === 'C')!;
 
     // Die Liste zeigt A, B, C – „vor B“ ist dort Platz 1.
     move(ctx, c.id, c.version, { milestoneId: m.id, index: 1 });
@@ -362,7 +362,7 @@ describe('Reihenfolge beim Verschieben', () => {
     mkTask({ projectId: p.id, title: 'A', markId: k.id });
     mkTask({ projectId: p.id, title: 'B', status: 'ready' });
     mkTask({ projectId: p.id, title: 'C' });
-    const byTitle = (title: string) => loadBootstrap(ctx).tasks.find((t) => t.title === title)!;
+    const byTitle = (title: string) => loadBootstrap(ctx, 'all').tasks.find((t) => t.title === title)!;
 
     move(ctx, byTitle('C').id, byTitle('C').version, { projectId: p.id, index: 0 });
 
@@ -409,7 +409,7 @@ describe('Bootstrap', () => {
     patch(ctx, 'task', neu.id, 1, { deps: [alt.id] });
     archive(ctx, 'task', alt.id);
 
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     assert.deepEqual(boot.tasks.map((t) => t.id), [neu.id]);
     assert.deepEqual(boot.stubs, [{ id: alt.id, title: 'Alte Vorarbeit', archived: true }]);
     assert.deepEqual(boot.tasks[0]?.deps, [alt.id]);
@@ -421,7 +421,7 @@ describe('Bootstrap', () => {
     const b = mkTask({ projectId: p.id, title: 'B' });
     patch(ctx, 'task', b.id, 1, { tags: ['code'], deps: [a.id] });
 
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     const got = boot.tasks.find((t) => t.id === b.id)!;
     assert.deepEqual(got.tags, ['code']);
     assert.deepEqual(got.deps, [a.id]);
@@ -465,7 +465,7 @@ describe('Löschen', () => {
 
     assert.deepEqual(active().sort(), [a.id, kind.id].sort());
     assert.equal(one(a.id).milestoneId, null);
-    assert.deepEqual(loadBootstrap(ctx).milestones, []);
+    assert.deepEqual(loadBootstrap(ctx, 'all').milestones, []);
     assert.deepEqual(hiddenMismatches(ctx), []);
   });
 
@@ -490,15 +490,15 @@ describe('Löschen', () => {
 
     const { trashId } = remove(ctx, 'milestone', m.id);
     assert.deepEqual(active(), []);
-    assert.equal(loadArchive(ctx, { limit: 50, offset: 0 }).total, 0);
-    assert.equal(loadTrash(ctx)[0]?.taskCount, 2);
-    assert.equal(loadTrash(ctx)[0]?.where, 'from the archive');
+    assert.equal(loadArchive(ctx, 'all', { limit: 50, offset: 0 }).total, 0);
+    assert.equal(loadTrash(ctx, 'all')[0]?.taskCount, 2);
+    assert.equal(loadTrash(ctx, 'all')[0]?.where, 'from the archive');
 
     restoreTrash(ctx, trashId, { toEnd: true });
     assert.deepEqual(active(), []);
     assert.equal(row(kind.id).parent_id, a.id);
     assert.equal(row(a.id).hidden_by, m.id);
-    assert.deepEqual(loadArchive(ctx, { limit: 50, offset: 0 }).entries.map((e) => e.id), [m.id]);
+    assert.deepEqual(loadArchive(ctx, 'all', { limit: 50, offset: 0 }).entries.map((e) => e.id), [m.id]);
     assert.deepEqual(hiddenMismatches(ctx), []);
   });
 
@@ -508,7 +508,7 @@ describe('Löschen', () => {
     const r2 = create(ctx, 'release', { projectId: p.id }) as { id: string };
     const dep = mkMilestone({ projectId: p.id, title: 'Dep' });
     const m = mkMilestone({ projectId: p.id, title: 'M', releaseId: r1.id, deps: [dep.id] });
-    const ms = () => loadBootstrap(ctx).milestones;
+    const ms = () => loadBootstrap(ctx, 'all').milestones;
     patch(ctx, 'milestone', m.id, ms().find((x) => x.id === m.id)!.version, { releaseId: r2.id });
     assert.equal(ms().find((x) => x.id === m.id)!.releaseId, r2.id);
     assert.equal(ms().find((x) => x.id === dep.id)!.releaseId, r1.id);
@@ -530,7 +530,7 @@ describe('Löschen', () => {
     assert.equal(r.label, 'in the plan');
     assert.equal(one(a.id).milestoneId, m.id);
     assert.equal(one(b.id).parentId, a.id);
-    const ms = loadBootstrap(ctx).milestones.sort((x, y) => x.qorder - y.qorder);
+    const ms = loadBootstrap(ctx, 'all').milestones.sort((x, y) => x.qorder - y.qorder);
     assert.deepEqual(ms.map((x) => x.id), [n.id, m.id]);
   });
 
@@ -544,7 +544,7 @@ describe('Löschen', () => {
     const r = restoreTrash(ctx, trashId, { toEnd: true });
     assert.equal(one(kind.id).parentId, null);
     assert.equal(r.label, 'in backlog › Unsorted · Spiel');
-    assert.equal(loadTrash(ctx).find((e) => e.title === 'Eltern')?.where, 'in backlog › Unsorted · Spiel');
+    assert.equal(loadTrash(ctx, 'all').find((e) => e.title === 'Eltern')?.where, 'in backlog › Unsorted · Spiel');
   });
 
   it('ohne sein Projekt lässt sich ein Eintrag nicht wiederherstellen', () => {
@@ -566,10 +566,10 @@ describe('Löschen', () => {
 
     const { count, undo } = purgeTrash(ctx, [x, y]);
     assert.equal(count, 2);
-    assert.deepEqual(loadTrash(ctx), []);
+    assert.deepEqual(loadTrash(ctx, 'all'), []);
 
     applySteps(ctx, undo);
-    assert.deepEqual(loadTrash(ctx).map((e) => e.title).sort(), ['A', 'B']);
+    assert.deepEqual(loadTrash(ctx, 'all').map((e) => e.title).sort(), ['A', 'B']);
     restoreTrash(ctx, x);
     assert.equal(one(a.id).title, 'A');
   });
@@ -584,10 +584,10 @@ describe('Löschen', () => {
     const a = mkTask({ projectId: p.id, title: 'A' });
     const trashId = remove(ctx, 'task', a.id).trashId;
     const { undo } = purgeTrash(ctx, [trashId]);
-    assert.deepEqual(loadTrash(ctx), []);
+    assert.deepEqual(loadTrash(ctx, 'all'), []);
 
     applySteps(ctx, [...undo, { op: 'untrash', trashId }]);
-    assert.deepEqual(loadTrash(ctx), []);
+    assert.deepEqual(loadTrash(ctx, 'all'), []);
     assert.equal(one(a.id).title, 'A');
   });
 
@@ -613,12 +613,12 @@ describe('Löschen', () => {
     patch(ctx, 'task', x.id, 1, { deps: [a.id] });
 
     const { trashId } = remove(ctx, 'project', p.id);
-    const empty = loadBootstrap(ctx);
+    const empty = loadBootstrap(ctx, 'all');
     assert.deepEqual(empty.projects.map((q) => q.id), [other.id]);
     assert.deepEqual(empty.milestones, []);
 
     restoreTrash(ctx, trashId);
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     assert.deepEqual(boot.projects.map((q) => q.id).sort(), [p.id, other.id].sort());
     assert.deepEqual(boot.groups.filter((q) => !q.kind).map((q) => q.id), [g.id]);
     assert.deepEqual(boot.milestones.map((q) => q.id).sort(), [m.id, m2.id].sort());
@@ -697,7 +697,7 @@ describe('Mehrfachauswahl', () => {
 
     assert.equal(r.count, 2);
     assert.equal(one(k.id).parentId, a.id, 'das Kind bleibt, wo es ist');
-    const inMs = loadBootstrap(ctx)
+    const inMs = loadBootstrap(ctx, 'all')
       .tasks.filter((t) => t.milestoneId === m.id)
       .sort((x, y) => x.order - y.order)
       .map((t) => t.title);
@@ -716,7 +716,7 @@ describe('Mehrfachauswahl', () => {
     // Hinter X, also Platz 1 unter den übrigen (X, Y).
     bulk(ctx, [at(a), at(b)], { type: 'move', target: { milestoneId: m.id, index: 1 } });
 
-    const inMs = loadBootstrap(ctx)
+    const inMs = loadBootstrap(ctx, 'all')
       .tasks.filter((t) => t.milestoneId === m.id)
       .sort((u, v) => u.order - v.order)
       .map((t) => t.title);
@@ -767,12 +767,12 @@ describe('Schritte und Rücknahme', () => {
 
     assert.equal(done.count, 2);
     assert.equal(one(a.id).prio, 2);
-    assert.deepEqual(loadBootstrap(ctx).milestones, []);
+    assert.deepEqual(loadBootstrap(ctx, 'all').milestones, []);
 
     // Rückwärts: erst die Änderung zurück, dann das Archiv.
     applySteps(ctx, done.undo);
     assert.equal(one(a.id).prio, 0);
-    assert.equal(loadBootstrap(ctx).milestones.length, 1);
+    assert.equal(loadBootstrap(ctx, 'all').milestones.length, 1);
     assert.deepEqual(hiddenMismatches(ctx), []);
   });
 
@@ -785,7 +785,7 @@ describe('Schritte und Rücknahme', () => {
     assert.deepEqual(active(), []);
 
     applySteps(ctx, done.undo);
-    assert.equal(loadBootstrap(ctx).tasks.length, 2);
+    assert.equal(loadBootstrap(ctx, 'all').tasks.length, 2);
   });
 
   /** Die Rücknahme muss die Reihenfolge wiederherstellen, nicht nur den Behälter. */
@@ -799,7 +799,7 @@ describe('Schritte und Rücknahme', () => {
     const done = bulk(ctx, [at(a)], { type: 'move', target: { groupId: null, projectId: p.id } });
     applySteps(ctx, done.undo);
 
-    const inMs = loadBootstrap(ctx)
+    const inMs = loadBootstrap(ctx, 'all')
       .tasks.filter((t) => t.milestoneId === m.id)
       .sort((x, y) => x.order - y.order)
       .map((t) => t.title);
@@ -828,7 +828,7 @@ describe('Duplizieren', () => {
     mkTask({ projectId: p.id, title: 'B', milestoneId: m.id });
 
     const copy = duplicate(ctx, a.id);
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     const inMs = boot.tasks
       .filter((t) => t.milestoneId === m.id)
       .sort((x, y) => x.order - y.order)
@@ -848,7 +848,7 @@ describe('Duplizieren', () => {
     const kid = mkTask({ projectId: p.id, title: 'A1', parentId: a.id });
 
     const copy = duplicate(ctx, kid.id);
-    const made = loadBootstrap(ctx).tasks.find((t) => t.id === copy.id) as Task;
+    const made = loadBootstrap(ctx, 'all').tasks.find((t) => t.id === copy.id) as Task;
     assert.equal(made.parentId, a.id);
     assert.equal(made.title, 'A1 (copy)');
   });
@@ -876,7 +876,7 @@ describe('In Milestone umwandeln', () => {
   it('macht aus dem Task einen vorbereiteten Milestone mit seiner Verweis-Nummer', () => {
     const s = scene();
     const out = convertToMilestone(ctx, s.armor.id, s.armor.version);
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     const ms = boot.milestones.find((m) => m.id === out.id) as Milestone;
 
     assert.equal(ms.title, 'Armor');
@@ -893,7 +893,7 @@ describe('In Milestone umwandeln', () => {
   it('gibt Abschnitt, Labels und Blocker an die Unteraufgaben weiter', () => {
     const s = scene();
     convertToMilestone(ctx, s.armor.id, s.armor.version);
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     const a = boot.tasks.find((t) => t.id === s.a.id) as Task;
     const b = boot.tasks.find((t) => t.id === s.b.id) as Task;
 
@@ -906,7 +906,7 @@ describe('In Milestone umwandeln', () => {
   it('wer auf den Task gewartet hat, wartet danach auf den Milestone', () => {
     const s = scene();
     const out = convertToMilestone(ctx, s.armor.id, s.armor.version);
-    const wartet = loadBootstrap(ctx).tasks.find((t) => t.id === s.wartet.id) as Task;
+    const wartet = loadBootstrap(ctx, 'all').tasks.find((t) => t.id === s.wartet.id) as Task;
     assert.deepEqual(wartet.deps, [out.id]);
   });
 
@@ -935,7 +935,7 @@ describe('In Milestone umwandeln', () => {
     patchDrawing(ctx, d.id, d.version, { scene: { elements: [{ type: 'rectangle' }] } });
 
     const out = convertToMilestone(ctx, t.id, one(t.id).version);
-    const mine = loadDrawingMeta(ctx).filter((x) => x.milestoneId === out.id);
+    const mine = loadDrawingMeta(ctx, 'all').filter((x) => x.milestoneId === out.id);
     assert.deepEqual(mine.map((x) => x.name), ['Plan']);
     const { shapes } = ctx.sqlite.prepare('SELECT shapes FROM drawing WHERE id = ?').get(mine[0]?.id) as {
       shapes: string;
@@ -943,7 +943,7 @@ describe('In Milestone umwandeln', () => {
     assert.match(shapes, /rectangle/, 'mit Inhalt, nicht leer');
 
     applySteps(ctx, out.undo);
-    const back = loadDrawingMeta(ctx);
+    const back = loadDrawingMeta(ctx, 'all');
     assert.deepEqual(back.filter((x) => x.taskId === t.id).map((x) => x.name), ['Plan']);
     assert.equal(back.some((x) => x.milestoneId === out.id), false);
   });
@@ -958,13 +958,13 @@ describe('In Milestone umwandeln', () => {
     const out = convertToMilestone(ctx, s.armor.id, s.armor.version);
     applySteps(ctx, out.undo);
 
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     const armor = boot.tasks.find((t) => t.id === s.armor.id) as Task;
     assert.ok(armor, 'der Task ist zurück');
     assert.equal(armor.ref, s.armor.ref);
     assert.deepEqual(armor.deps, [s.vorher.id]);
     assert.equal(boot.milestones.some((m) => m.id === out.id), false, 'der Milestone ist weg');
-    assert.equal(loadTrash(ctx).length, 0, 'und liegt auch nicht im Papierkorb');
+    assert.equal(loadTrash(ctx, 'all').length, 0, 'und liegt auch nicht im Papierkorb');
     assert.deepEqual(
       boot.tasks.filter((t) => t.parentId === s.armor.id).map((t) => t.title),
       ['Actors', 'Repair'],
@@ -997,7 +997,7 @@ describe('In Task umwandeln', () => {
   it('macht aus dem Milestone einen Task mit seinen Aufgaben als Unteraufgaben', () => {
     const s = scene();
     const out = convertToTask(ctx, s.armor.id, s.armor.version);
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     const t = boot.tasks.find((x) => x.id === out.id) as Task;
 
     assert.equal(t.title, 'Armor');
@@ -1019,7 +1019,7 @@ describe('In Task umwandeln', () => {
     const out = convertToTask(ctx, s.armor.id, s.armor.version);
     assert.deepEqual(one(out.id).deps, [s.vorher.id]);
     assert.deepEqual(one(s.wartet.id).deps, [out.id]);
-    const danach = loadBootstrap(ctx).milestones.find((m) => m.id === s.danach.id) as Milestone;
+    const danach = loadBootstrap(ctx, 'all').milestones.find((m) => m.id === s.danach.id) as Milestone;
     assert.deepEqual(danach.deps, [], 'ein Milestone wartet nicht auf einen Task');
   });
 
@@ -1045,7 +1045,7 @@ describe('In Task umwandeln', () => {
     patchDrawing(ctx, d.id, d.version, { scene: { elements: [{ type: 'rectangle' }] } });
 
     const out = convertToTask(ctx, m.id, m.version);
-    const mine = loadDrawingMeta(ctx).filter((x) => x.taskId === out.id);
+    const mine = loadDrawingMeta(ctx, 'all').filter((x) => x.taskId === out.id);
     assert.deepEqual(mine.map((x) => x.name), ['Plan']);
     const { shapes } = ctx.sqlite.prepare('SELECT shapes FROM drawing WHERE id = ?').get(mine[0]?.id) as {
       shapes: string;
@@ -1053,7 +1053,7 @@ describe('In Task umwandeln', () => {
     assert.match(shapes, /rectangle/, 'mit Inhalt, nicht leer');
 
     applySteps(ctx, out.undo);
-    const back = loadDrawingMeta(ctx);
+    const back = loadDrawingMeta(ctx, 'all');
     assert.deepEqual(back.filter((x) => x.milestoneId === m.id).map((x) => x.name), ['Plan']);
     assert.equal(back.some((x) => x.taskId === out.id), false);
   });
@@ -1068,13 +1068,13 @@ describe('In Task umwandeln', () => {
     const out = convertToTask(ctx, s.armor.id, s.armor.version);
     applySteps(ctx, out.undo);
 
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     const armor = boot.milestones.find((m) => m.id === s.armor.id) as Milestone;
     assert.ok(armor, 'der Milestone ist zurück');
     assert.equal(armor.ref, s.armor.ref);
     assert.deepEqual(armor.deps, [s.vorher.id]);
     assert.equal(boot.tasks.some((t) => t.id === out.id), false, 'der Task ist weg');
-    assert.equal(loadTrash(ctx).length, 0, 'und liegt auch nicht im Papierkorb');
+    assert.equal(loadTrash(ctx, 'all').length, 0, 'und liegt auch nicht im Papierkorb');
     assert.deepEqual(
       boot.tasks.filter((t) => t.milestoneId === s.armor.id && !t.parentId).map((t) => t.title),
       ['Actors', 'Repair'],
@@ -1097,7 +1097,7 @@ describe('Milestone in ein anderes Projekt', () => {
 
     patch(ctx, 'milestone', m.id, m.version, { projectId: b.id });
 
-    const boot = loadBootstrap(ctx);
+    const boot = loadBootstrap(ctx, 'all');
     const project = (id: string) => boot.tasks.find((t) => t.id === id)?.projectId;
     assert.equal(boot.milestones.find((x) => x.id === m.id)?.projectId, b.id);
     assert.equal(project(root.id), b.id);
@@ -1111,7 +1111,7 @@ describe('Milestone in ein anderes Projekt', () => {
     mkMilestone({ projectId: b.id, title: 'Dort', status: 'progress' });
     const m = mkMilestone({ projectId: a.id, title: 'Hier', status: 'progress' });
     patch(ctx, 'milestone', m.id, m.version, { projectId: b.id });
-    assert.equal(loadBootstrap(ctx).milestones.find((x) => x.id === m.id)?.projectId, b.id);
+    assert.equal(loadBootstrap(ctx, 'all').milestones.find((x) => x.id === m.id)?.projectId, b.id);
   });
 });
 
@@ -1123,7 +1123,7 @@ describe('Mehrere aktive Milestones je Projekt', () => {
     patch(ctx, 'milestone', m.id, m.version, { status: 'progress' });
     mkMilestone({ projectId: p.id, title: 'Dritter', status: 'progress' });
     assert.deepEqual(
-      loadBootstrap(ctx).milestones.map((x) => x.status),
+      loadBootstrap(ctx, 'all').milestones.map((x) => x.status),
       ['progress', 'progress', 'progress'],
     );
   });
@@ -1146,7 +1146,7 @@ const read = (id: string) =>
 
 /** Auch archivierte Aufgaben, direkt aus der Tabelle ins Modell. */
 const one = (id: string): Task => {
-  const boot = loadBootstrap(ctx);
+  const boot = loadBootstrap(ctx, 'all');
   const found = boot.tasks.find((t) => t.id === id);
   if (found) return found;
   // Für archivierte Aufgaben reicht hier ein Rückgriff auf die Rohzeile.
@@ -1161,7 +1161,7 @@ const one = (id: string): Task => {
 
 describe('Markierungen je Projekt', () => {
   const marksIn = (projectId: string) =>
-    loadBootstrap(ctx)
+    loadBootstrap(ctx, 'all')
       .marks.filter((k) => k.projectId === projectId)
       .map((k) => `${k.emoji} ${k.name}`);
 
@@ -1182,7 +1182,7 @@ describe('Markierungen je Projekt', () => {
     const a = mkProject();
     const b = mkProject();
     const byName = (projectId: string, name: string) =>
-      loadBootstrap(ctx).marks.find((k) => k.projectId === projectId && k.name === name)!.id;
+      loadBootstrap(ctx, 'all').marks.find((k) => k.projectId === projectId && k.name === name)!.id;
     const art = create(ctx, 'mark', { projectId: a.id, emoji: '🎨', name: 'Art' }) as { id: string };
     const bug = mkTask({ projectId: a.id, title: 'Bug', markId: byName(a.id, 'Bug') });
     const kid = mkTask({ projectId: a.id, parentId: bug.id, title: 'Kind', markId: art.id });
@@ -1208,9 +1208,9 @@ describe('Markierungen je Projekt', () => {
 });
 
 describe('Status der Eltern-Aufgabe', () => {
-  const statusOf = (id: string) => loadBootstrap(ctx).tasks.find((t) => t.id === id)?.status;
+  const statusOf = (id: string) => loadBootstrap(ctx, 'all').tasks.find((t) => t.id === id)?.status;
   const set = (id: string, status: string) => {
-    const t = loadBootstrap(ctx).tasks.find((x) => x.id === id) as Task;
+    const t = loadBootstrap(ctx, 'all').tasks.find((x) => x.id === id) as Task;
     patch(ctx, 'task', id, t.version, { status });
   };
 
@@ -1262,7 +1262,7 @@ describe('Status der Eltern-Aufgabe', () => {
 });
 
 describe('Platz in deiner Reihenfolge (playOrder)', () => {
-  const one = (id: string) => loadBootstrap(ctx).tasks.find((t) => t.id === id) as Task;
+  const one = (id: string) => loadBootstrap(ctx, 'all').tasks.find((t) => t.id === id) as Task;
 
   it('wer ins Spiel kommt, reiht sich hinten ein – ein mitgeschickter Platz gilt', () => {
     const p = mkProject();
@@ -1315,8 +1315,8 @@ describe('Releases', () => {
   const mkRelease = (o: Record<string, unknown>) => create(ctx, 'release', o) as Release;
   const mkStage = (o: Record<string, unknown>) => create(ctx, 'stage', o) as ReleaseStage;
   const stagesOf = (id: string) =>
-    loadBootstrap(ctx).stages.filter((s) => s.releaseId === id).map((s) => s.name);
-  const releaseOf = (id: string) => loadBootstrap(ctx).milestones.find((m) => m.id === id)?.releaseId;
+    loadBootstrap(ctx, 'all').stages.filter((s) => s.releaseId === id).map((s) => s.name);
+  const releaseOf = (id: string) => loadBootstrap(ctx, 'all').milestones.find((m) => m.id === id)?.releaseId;
 
   it('ein Release hat Version, Titel und eigene Kanäle', () => {
     const p = mkProject();
@@ -1330,7 +1330,7 @@ describe('Releases', () => {
     const at = '2026-10-10T12:00:00.000Z';
     const done = patch(ctx, 'stage', s.id, s.version, { doneAt: at }) as ReleaseStage;
     assert.equal(done.doneAt, at);
-    assert.deepEqual(loadBootstrap(ctx).releases.map((x) => x.name), ['0.4.0']);
+    assert.deepEqual(loadBootstrap(ctx, 'all').releases.map((x) => x.name), ['0.4.0']);
   });
 
   it('ein neues Release übernimmt die Kanäle des vorherigen im Projekt, nicht abgehakt', () => {
@@ -1344,7 +1344,7 @@ describe('Releases', () => {
 
     const b = mkRelease({ projectId: p.id, name: '0.2' });
     assert.deepEqual(stagesOf(b.id), ['itch-Seite', 'Steam-Demo']);
-    assert.ok(loadBootstrap(ctx).stages.filter((s) => s.releaseId === b.id).every((s) => !s.doneAt));
+    assert.ok(loadBootstrap(ctx, 'all').stages.filter((s) => s.releaseId === b.id).every((s) => !s.doneAt));
   });
 
   it('ein Milestone gehört zu einem Release des eigenen Projekts', () => {
@@ -1401,7 +1401,7 @@ describe('Releases', () => {
     const { trashId } = remove(ctx, 'release', r.id);
     assert.equal(releaseOf(m.id), null);
     assert.deepEqual(stagesOf(r.id), []);
-    assert.equal(loadTrash(ctx).find((e) => e.id === trashId)?.title, '0.1 · Zirkus');
+    assert.equal(loadTrash(ctx, 'all').find((e) => e.id === trashId)?.title, '0.1 · Zirkus');
 
     restoreTrash(ctx, trashId);
     assert.equal(releaseOf(m.id), r.id);
@@ -1444,7 +1444,7 @@ describe('Releases', () => {
     patch(ctx, 'milestone', m.id, m.version, { releaseId: r.id });
 
     const { trashId } = remove(ctx, 'project', p.id);
-    assert.deepEqual(loadBootstrap(ctx).releases, []);
+    assert.deepEqual(loadBootstrap(ctx, 'all').releases, []);
     restoreTrash(ctx, trashId);
     assert.deepEqual(stagesOf(r.id), ['itch-Seite']);
     assert.equal(releaseOf(m.id), r.id);
@@ -1479,7 +1479,7 @@ describe('Changelog', () => {
     // Den Text ändern lässt den Platz, wie er ist.
     const again = patch(ctx, 'task', a.id, first.version, { changelog: 'Drei Clowns' }) as Task;
     assert.equal(again.changelogOrder, 1);
-    assert.deepEqual(loadBootstrap(ctx).headings.map((x) => x.title), ['Neu']);
+    assert.deepEqual(loadBootstrap(ctx, 'all').headings.map((x) => x.title), ['Neu']);
   });
 
   it('sammelt die Aufgaben der Milestones des Releases – auch Unteraufgaben und Archiviertes', () => {
@@ -1509,7 +1509,7 @@ describe('Changelog', () => {
   it('was ein Milestone des Releases benötigt, zählt mit – samt seinen Aufgaben', () => {
     const before = mkMilestone({ projectId: p.id, title: 'Davor' });
     const loose = mkMilestone({ projectId: p.id, title: 'Lose' });
-    patch(ctx, 'milestone', m.id, loadBootstrap(ctx).milestones.find((x) => x.id === m.id)!.version, {
+    patch(ctx, 'milestone', m.id, loadBootstrap(ctx, 'all').milestones.find((x) => x.id === m.id)!.version, {
       deps: [before.id],
     });
     mkTask({ projectId: p.id, milestoneId: before.id, title: 'Aus der Kette' });
@@ -1550,9 +1550,9 @@ describe('Changelog', () => {
   it('die Überschriften gehen mit dem Release in den Papierkorb und kommen mit ihm zurück', () => {
     create(ctx, 'heading', { releaseId: release.id, title: 'Neu' });
     const { trashId } = remove(ctx, 'release', release.id);
-    assert.deepEqual(loadBootstrap(ctx).headings, []);
+    assert.deepEqual(loadBootstrap(ctx, 'all').headings, []);
     restoreTrash(ctx, trashId);
-    assert.deepEqual(loadBootstrap(ctx).headings.map((x) => x.title), ['Neu']);
+    assert.deepEqual(loadBootstrap(ctx, 'all').headings.map((x) => x.title), ['Neu']);
   });
 
   it('ein Release lässt sich archivieren und zurückholen', () => {

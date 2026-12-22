@@ -120,7 +120,7 @@ describe('Bilder ablegen', () => {
     assert.equal(nochmal.id, erst.id);
     // Der erste Name bleibt – es ist dieselbe Zeile, nicht eine zweite.
     assert.equal(nochmal.name, 'Erster Name');
-    assert.equal(listImages(ctx).length, 1);
+    assert.equal(listImages(ctx, 'all').length, 1);
   });
 
   it('dasselbe Bild in zwei Projekten sind zwei Bilder', async () => {
@@ -174,7 +174,7 @@ describe('Verwendungen nachsehen', () => {
     archive(ctx, 'task', alt.id);
     remove(ctx, 'task', weg.id);
 
-    const u = usage(ctx).get(bild.id);
+    const u = usage(ctx, 'all').get(bild.id);
     assert.deepEqual(u?.live.map((e) => e.id), [lebt.id]);
     assert.deepEqual(u?.archived.map((e) => e.id), [alt.id]);
     assert.deepEqual(u?.trashed.map((e) => e.id), [weg.id]);
@@ -183,15 +183,15 @@ describe('Verwendungen nachsehen', () => {
   it('findet auch Milestones', async () => {
     const bild = await put('ms');
     const m = mkMilestone({ title: 'M', desc: `![B](/api/bilder/${bild.id})` });
-    const u = usage(ctx).get(bild.id);
+    const u = usage(ctx, 'all').get(bild.id);
     assert.deepEqual(u?.live, [{ kind: 'milestone', id: m.id, title: 'M' }]);
   });
 
   it('ein Bild ohne Verweis taucht gar nicht auf', async () => {
     const bild = await put('einsam');
-    assert.equal(usage(ctx).get(bild.id), undefined);
+    assert.equal(usage(ctx, 'all').get(bild.id), undefined);
     // Im Bestand steht es trotzdem – die Galerie zeigt es als ungenutzt.
-    assert.equal(listImages(ctx).length, 1);
+    assert.equal(listImages(ctx, 'all').length, 1);
   });
 });
 
@@ -246,14 +246,14 @@ describe('Bilder löschen', () => {
     const bild = await put('ueber den papierkorb');
     trashImage(ctx, bild.id, 'x1');
 
-    const eintrag = loadTrash(ctx).find((e) => e.id === 'x1');
+    const eintrag = loadTrash(ctx, 'all').find((e) => e.id === 'x1');
     assert.equal(eintrag?.kind, 'image');
     assert.equal(eintrag?.imageId, bild.id);
     assert.equal(eintrag?.taskCount, 0, 'ein Bild bringt keine Aufgaben mit');
 
     restoreTrash(ctx, 'x1');
     assert.equal(getImage(ctx, bild.id)?.deletedAt, null);
-    assert.equal(loadTrash(ctx).length, 0);
+    assert.equal(loadTrash(ctx, 'all').length, 0);
   });
 
   it('beim Leeren fallen die Bytes – und zwar ohne Rückgängig', async () => {
@@ -262,7 +262,7 @@ describe('Bilder löschen', () => {
     trashImage(ctx, bild.id, 'x1');
     remove(ctx, 'task', t.id);
 
-    const ids = loadTrash(ctx).map((e) => e.id);
+    const ids = loadTrash(ctx, 'all').map((e) => e.id);
     const res = purgeTrash(ctx, ids);
     assert.equal(res.count, 2);
     assert.equal(res.images, 1);
@@ -296,7 +296,7 @@ describe('Bilder löschen', () => {
     const bild = await put('auch dort');
     const t = mkTask({ title: 'Liegt im Papierkorb', desc: `![B](/api/bilder/${bild.id})` });
     remove(ctx, 'task', t.id);
-    const eintrag = loadTrash(ctx)[0] as { id: string };
+    const eintrag = loadTrash(ctx, 'all')[0] as { id: string };
 
     purgeImage(ctx, bild.id);
 
@@ -310,7 +310,7 @@ describe('Bilder löschen', () => {
     const t = mkTask({ title: 'Karte' });
     const gesetzt = patch(ctx, 'task', t.id, t.version, { coverImageId: bild.id }) as Task;
     assert.equal(gesetzt.coverImageId, bild.id);
-    assert.deepEqual(usage(ctx).get(bild.id)?.live.map((e) => e.id), [t.id]);
+    assert.deepEqual(usage(ctx, 'all').get(bild.id)?.live.map((e) => e.id), [t.id]);
 
     purgeImage(ctx, bild.id);
     const row = ctx.sqlite
@@ -329,7 +329,7 @@ describe('Bilder löschen', () => {
     const gk = patch(ctx, 'mark', k.id, k.version, { coverImageId: bild.id }) as Mark;
     assert.deepEqual([gp.coverImageId, gk.coverImageId], [bild.id, bild.id]);
     assert.deepEqual(
-      usage(ctx).get(bild.id)?.live.map((e) => [e.kind, e.title]),
+      usage(ctx, 'all').get(bild.id)?.live.map((e) => [e.kind, e.title]),
       [
         ['project', 'Spiel'],
         ['mark', '🐞 Bug'],
@@ -432,7 +432,7 @@ describe('Projekte bleiben getrennt', () => {
     assert.equal(getImage(ctx, bild.id)?.projectId, P);
     assert.equal(getImage(ctx, bild.id)?.folderId, null);
     // … und die Kopie im Zielordner.
-    const kopie = listImages(ctx).find((b) => b.projectId === q.id);
+    const kopie = listImages(ctx, 'all').find((b) => b.projectId === q.id);
     assert.equal(kopie?.folderId, ziel.id);
   });
 
@@ -471,7 +471,7 @@ describe('Projekte bleiben getrennt', () => {
     assert.equal(getImage(ctx, b.id), null);
     assert.equal(getFolder(ctx, 'oWeg'), null);
     // Auch der einzelne Eintrag des schon gelöschten Bildes ist weg.
-    assert.equal(loadTrash(ctx).length, 0);
+    assert.equal(loadTrash(ctx, 'all').length, 0);
 
     await syncImages(ctx);
     assert.deepEqual(await store.list(`projekte/${q.id}/`), []);
@@ -592,7 +592,7 @@ describe('Ordner der Galerie', () => {
     // Nicht endgültig: die Bytes sind noch da, der Papierkorb hält sie.
     assert.ok(getImage(ctx, a.id)?.deletedAt);
     assert.ok(getImage(ctx, b.id)?.deletedAt);
-    assert.equal(loadTrash(ctx).filter((e) => e.imageId).length, 2);
+    assert.equal(loadTrash(ctx, 'all').filter((e) => e.imageId).length, 2);
 
     // Und von dort einzeln zurück – ganz nach oben, denn den Ordner gibt es nicht mehr.
     untrashImage(ctx, a.id);
@@ -614,7 +614,7 @@ describe('Ordner der Galerie', () => {
     moveImages(ctx, [bild.id], o.id);
     const t = mkTask({ title: 'Mit Bild', desc: `![x](/api/bilder/${bild.id})` });
     assert.deepEqual(
-      usage(ctx).get(bild.id)?.live.map((e) => e.id),
+      usage(ctx, 'all').get(bild.id)?.live.map((e) => e.id),
       [t.id],
     );
   });

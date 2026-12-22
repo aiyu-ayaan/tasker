@@ -8,11 +8,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import { Hono } from 'hono';
+import type { Hono } from 'hono';
 import type { Envelope } from '../shared/events.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { dataRoutes } from './routes.js';
+import { addUser, signedIn } from './testing.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-addons-'));
 const opened: DbCtx[] = [];
@@ -33,13 +34,7 @@ function build(times: { streamMs?: number; graceMs?: number; acceptMs?: number; 
   const bus = new EventBus();
   seen = [];
   bus.subscribe((e) => seen.push(e));
-  const outer = new Hono<{ Variables: { viaToken: boolean } }>();
-  outer.use('*', async (c, next) => {
-    c.set('viaToken', c.req.header('x-test-token') === '1');
-    await next();
-  });
-  outer.route('/', dataRoutes(ctx, bus, times));
-  app = outer as unknown as Hono;
+  app = signedIn(addUser(ctx), dataRoutes(ctx, bus, times), (header) => header('x-test-token') === '1');
 }
 
 beforeEach(() => build({ streamMs: 1500, graceMs: 100, acceptMs: 200, finishMs: 2000 }));

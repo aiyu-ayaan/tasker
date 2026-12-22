@@ -1,6 +1,7 @@
 import type { CodecksRefChange, CodecksRefsResult, CodecksSummary } from '../shared/api.js';
 import type { Prio } from '../shared/model.js';
 import { prependQuestion } from '../shared/questions.js';
+import { claim, inScope, scopeParams, type Scope } from './access.js';
 import type { DbCtx } from './db.js';
 import { create } from './repo.js';
 import { tx } from '../shared/i18n/index.js';
@@ -144,14 +145,14 @@ class DryRun extends Error {}
  * Legt alles in einer Transaktion an. Mit `dryRun` läuft derselbe Weg und wird
  * am Ende zurückgerollt – die Vorschau zählt also genau, was ankäme.
  */
-export function importCodecks(ctx: DbCtx, text: string, o: { dryRun?: boolean } = {}): CodecksSummary {
+export function importCodecks(ctx: DbCtx, text: string, o: { owner: string; dryRun?: boolean }): CodecksSummary {
   const cards = readCodecksCsv(text);
   if (!cards.length) throw new Error(tx('codecks.theFileContainsNoCards'));
   let summary!: CodecksSummary;
 
   try {
     ctx.sqlite.transaction(() => {
-      summary = write(ctx, cards);
+      summary = write(ctx, cards, o.owner);
       if (o.dryRun) throw new DryRun();
     })();
   } catch (e) {
@@ -160,7 +161,7 @@ export function importCodecks(ctx: DbCtx, text: string, o: { dryRun?: boolean } 
   return summary;
 }
 
-function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
+function write(ctx: DbCtx, cards: CodecksCard[], owner: string): CodecksSummary {
   const byId = new Map(cards.map((c) => [c.id, c]));
   const unknownParent = cards.find((c) => c.parentId && !byId.has(c.parentId));
   if (unknownParent) {
@@ -189,9 +190,12 @@ function write(ctx: DbCtx, cards: CodecksCard[]): CodecksSummary {
     const key = name || 'Codecks';
     let id = projectIds.get(key);
     if (id) return id;
-    const exists = ctx.sqlite.prepare('SELECT 1 FROM project WHERE name = ?').get(key);
+    const exists = ctx.sqlite
+      .prepare('SELECT 1 FROM project p JOIN resource_owner o ON o.id = p.id WHERE p.name = ? AND o.user_id = ?')
+      .get(key, owner);
     if (exists) throw new Error(tx('codecks.theProjectAlreadyExistsThe', key));
     id = (create(ctx, 'project', { name: key }) as { id: string }).id;
+    claim(ctx, id, owner);
     projectIds.set(key, id);
     summary.projects.push(key);
     return id;
@@ -305,7 +309,7 @@ const convertedKey = (projectId: string): string => `codecks.refs.${projectId}`;
 export function convertCodecksRefs(
   ctx: DbCtx,
   csvs: string[],
-  o: { dryRun?: boolean } = {},
+  o: { scope: Scope; dryRun?: boolean },
 ): CodecksRefsResult {
   const cards = csvs.flatMap((csv) => readCodecksCsv(csv));
   if (!cards.length) throw new Error(tx('codecks.theFilesContainNoCards'));
@@ -326,7 +330,7 @@ export function convertCodecksRefs(
 
   // Projekte aus dem Export, die es in Tasker gibt – und die noch nicht umgewandelt sind.
   const names = [...new Set(cards.map((c) => c.project).filter(Boolean))];
-  const projects = all<{ id: string; name: string }>('SELECT id, name FROM project');
+  const projects = all<{ id: string; name: string }>(`SELECT id, name FROM project WHERE ${inScope('id')}`, scopeParams(o.scope));
   const unknownProjects = names.filter((n) => !projects.some((p) => p.name === n));
   const matched = projects.filter((p) => names.includes(p.name));
   const done = (p: { id: string }): boolean =>
@@ -337,8 +341,9 @@ export function convertCodecksRefs(
   // Ziele: gleiches Projekt, gleicher Titel – aktiv oder archiviert.
   type Row = { id: string; ref: number; title: string; desc: string; project_id: string; kind: 'task' | 'milestone' };
   const rows = all<Row>(
-    `SELECT id, ref, title, desc, project_id, 'task' AS kind FROM task
-     UNION ALL SELECT id, ref, title, desc, project_id, 'milestone' AS kind FROM milestone`,
+    `SELECT id, ref, title, desc, project_id, 'task' AS kind FROM task WHERE ${inScope('project_id')}
+     UNION ALL SELECT id, ref, title, desc, project_id, 'milestone' AS kind FROM milestone WHERE ${inScope('project_id')}`,
+    scopeParams(o.scope),
   );
   const idsOf = (name: string): string[] => projects.filter((p) => p.name === name).map((p) => p.id);
 

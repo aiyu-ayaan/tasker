@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { inScope, ownerOf, scopeParams, TRASH_PROJECT, type Scope } from './access.js';
 import type { DbCtx } from './db.js';
 import { imageStore } from './imageStore.js';
 import { tx } from '../shared/i18n/index.js';
@@ -216,11 +217,11 @@ export async function imageBytes(
   return bytes ? { bytes, mime } : null;
 }
 
-export const listImages = (ctx: DbCtx): ImageMeta[] =>
+export const listImages = (ctx: DbCtx, scope: Scope): ImageMeta[] =>
   (
     ctx.sqlite
-      .prepare(`SELECT ${META_COLUMNS} FROM image ORDER BY created_at DESC`)
-      .all() as Row[]
+      .prepare(`SELECT ${META_COLUMNS} FROM image WHERE ${inScope('project_id')} ORDER BY created_at DESC`)
+      .all(scopeParams(scope)) as Row[]
   ).map(toMeta);
 
 export const getImage = (ctx: DbCtx, id: string): ImageMeta | null => {
@@ -255,6 +256,8 @@ export function copyImageInto(
   const src = ctx.sqlite.prepare('SELECT * FROM image WHERE id = ?').get(id) as FullRow | undefined;
   if (!src?.project_id) return null;
   if (src.project_id === projectId) return src.id;
+  // Somebody else's picture stays theirs, even if its address stands in a text.
+  if (ownerOf(ctx, src.project_id) !== ownerOf(ctx, projectId)) return null;
 
   const found = findInProject(ctx, projectId, src.hash);
   if (found) {
@@ -398,9 +401,11 @@ const toFolder = (r: FolderRow): FolderMeta => ({
 
 const FOLDER_COLUMNS = 'id, project_id, parent_id, name, created_at';
 
-export const listFolders = (ctx: DbCtx): FolderMeta[] =>
+export const listFolders = (ctx: DbCtx, scope: Scope): FolderMeta[] =>
   (
-    ctx.sqlite.prepare(`SELECT ${FOLDER_COLUMNS} FROM image_folder ORDER BY name`).all() as FolderRow[]
+    ctx.sqlite
+      .prepare(`SELECT ${FOLDER_COLUMNS} FROM image_folder WHERE ${inScope('COALESCE(project_id, id)')} ORDER BY name`)
+      .all(scopeParams(scope)) as FolderRow[]
   ).map(toFolder);
 
 export const getFolder = (ctx: DbCtx, id: string): FolderMeta | null => {
@@ -580,46 +585,48 @@ type DescRow = { id: string; title: string; desc: string; archived_at: string | 
  * zwei Stellen, dazu die Nutzlasten im Papierkorb – dort stecken die Texte
  * gelöschter Aufgaben als JSON.
  */
-export function usage(ctx: DbCtx): Map<string, Usage> {
+export function usage(ctx: DbCtx, scope: Scope): Map<string, Usage> {
   const out = new Map<string, Usage>();
+  const where = scopeParams(scope);
   const add = (
     imageId: string,
-    where: keyof Usage,
+    state: keyof Usage,
     entry: UsageEntry,
   ): void => {
     const u = out.get(imageId) ?? empty();
-    if (!u[where].some((e) => e.id === entry.id)) u[where].push(entry);
+    if (!u[state].some((e) => e.id === entry.id)) u[state].push(entry);
     out.set(imageId, u);
   };
 
   for (const kind of ['task', 'milestone', 'note'] as const) {
     const rows = ctx.sqlite
-      .prepare(`SELECT id, title, desc, ${kind === 'note' ? 'NULL AS' : ''} archived_at FROM ${kind} WHERE desc <> ''`)
-      .all() as DescRow[];
+      .prepare(`SELECT id, title, desc, ${kind === 'note' ? 'NULL AS' : ''} archived_at FROM ${kind} WHERE desc <> '' AND ${inScope('project_id')}`)
+      .all(where) as DescRow[];
     for (const r of rows) {
-      const where = r.archived_at ? 'archived' : 'live';
-      for (const imageId of imageRefs(r.desc)) add(imageId, where, { kind, id: r.id, title: r.title });
+      const state = r.archived_at ? 'archived' : 'live';
+      for (const imageId of imageRefs(r.desc)) add(imageId, state, { kind, id: r.id, title: r.title });
     }
   }
 
   // Karten: ein Titelbild ist auch eine Verwendung.
   const covers = ctx.sqlite
-    .prepare('SELECT id, title, archived_at, cover_image_id FROM task WHERE cover_image_id IS NOT NULL')
-    .all() as (DescRow & { cover_image_id: string })[];
+    .prepare(`SELECT id, title, archived_at, cover_image_id FROM task WHERE cover_image_id IS NOT NULL AND ${inScope('project_id')}`)
+    .all(where) as (DescRow & { cover_image_id: string })[];
   for (const r of covers) {
     add(r.cover_image_id, r.archived_at ? 'archived' : 'live', { kind: 'task', id: r.id, title: r.title });
   }
   // … und die Vorgaben an Projekt und Markierung.
   const defaults = ctx.sqlite
     .prepare(
-      `SELECT 'project' AS kind, id, name AS title, cover_image_id FROM project WHERE cover_image_id IS NOT NULL
+      `SELECT 'project' AS kind, id, name AS title, cover_image_id FROM project WHERE cover_image_id IS NOT NULL AND ${inScope('id')}
        UNION ALL
-       SELECT 'mark', id, emoji || ' ' || name, cover_image_id FROM mark WHERE cover_image_id IS NOT NULL`,
+       SELECT 'mark', id, emoji || ' ' || name, cover_image_id FROM mark WHERE cover_image_id IS NOT NULL AND ${inScope('project_id')}`,
     )
-    .all() as { kind: 'project' | 'mark'; id: string; title: string; cover_image_id: string }[];
+    .all(where) as { kind: 'project' | 'mark'; id: string; title: string; cover_image_id: string }[];
   for (const r of defaults) add(r.cover_image_id, 'live', { kind: r.kind, id: r.id, title: r.title });
   // … und die Bilder der Labels im Designbuch – sie hängen am Projekt.
   for (const p of labelCoverRows(ctx)) {
+    if (scope !== 'all' && !scope.includes(p.id)) continue;
     for (const [tag, imageId] of Object.entries(p.covers)) {
       add(imageId, 'live', { kind: 'project', id: p.id, title: tx('images.label', tag) });
     }
@@ -627,8 +634,8 @@ export function usage(ctx: DbCtx): Map<string, Usage> {
 
   // Der Papierkorb: die gelöschten Zeilen liegen als JSON im Eintrag.
   const entries = ctx.sqlite
-    .prepare("SELECT payload FROM trash WHERE kind != 'image'")
-    .all() as { payload: string }[];
+    .prepare(`SELECT x.payload FROM trash x WHERE x.kind != 'image' AND ${inScope(TRASH_PROJECT)}`)
+    .all(where) as { payload: string }[];
   for (const e of entries) {
     let p: {
       tasks?: DescRow[];
