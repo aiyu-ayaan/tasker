@@ -27,6 +27,8 @@ import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.*
 import com.aiyu.tasker.ui.theme.taskColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
 private const val COLUMN = 200f
@@ -119,7 +121,10 @@ fun SkillTreeView(state: TaskerState, padding: PaddingValues) {
     var archived by remember { mutableStateOf(false) }
     val tree = remember(ws, state.scope, archived) { skillTree(ws, state.scope, archived) }
     val byId = remember(tree) { tree.items.associateBy { it.id } }
-    val at = remember(tree.items.map { it.id }, tree.links) { layers(tree.items.map { it.id }, tree.links.map { Edge(it.source, it.target) }).mapValues { (_, p) -> Offset(p.x * COLUMN, p.y * ROW) } }
+    // Off the main thread: with hundreds of tasks the switch to this view would stand still.
+    val at by produceState<Map<String, Offset>?>(null, tree.items.map { it.id }, tree.links) {
+        value = withContext(Dispatchers.Default) { layers(tree.items.map { it.id }, tree.links.map { Edge(it.source, it.target) }).mapValues { (_, p) -> Offset(p.x * COLUMN, p.y * ROW) } }
+    }
     val c = MaterialTheme.colorScheme
     val tasks = tree.items.filter { it is Task && it.id !in tree.outside }
     Column(Modifier.padding(top = padding.calculateTopPadding())) {
@@ -128,7 +133,8 @@ fun SkillTreeView(state: TaskerState, padding: PaddingValues) {
             FilterChip(archived, { archived = !archived }, { Text(stringResource(R.string.with_archive)) })
         }
         if (tree.items.isEmpty()) return EmptyState(Icons.Rounded.AccountTree, stringResource(R.string.tree_empty), stringResource(R.string.tree_empty_hint))
-        Board(at, tree.links.map { l ->
+        val placed = at?.takeIf { p -> tree.items.all { it.id in p } } ?: return Box(Modifier.fillMaxSize(), Alignment.Center) { ContainedLoadingIndicator() }
+        Board(placed, tree.links.map { l ->
             val s = linkState(l, tree.state)
             Edge(l.source, l.target) to Wire(when (s) { LinkState.Idle -> c.outlineVariant; LinkState.Lit -> c.primary.copy(alpha = .45f); LinkState.Flow -> c.primary; LinkState.Charged -> MaterialTheme.taskColors.ok }, if (s == LinkState.Flow) 5f else 3f, l.implied)
         }, focus = null) { id ->
