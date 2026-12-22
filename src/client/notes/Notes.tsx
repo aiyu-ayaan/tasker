@@ -7,6 +7,8 @@ import { refsAsText, useRefResolver } from '../ui/refs.js';
 import { useBook } from '../design/data.js';
 import { Editable } from '../design/Editable.js';
 import { SectionEditor } from '../design/SectionEditor.js';
+import { useLivePage } from '../live.js';
+import { LiveBar } from './LiveBar.js';
 import { withTransition } from '../motion.js';
 import { mayEdit, pageAlone, projectFor, roleIn, scopeProjectIds, useStore } from '../store.js';
 import { copyLink } from '../ui/Share.js';
@@ -144,6 +146,7 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
   const project = ws.project(note.projectId);
   const kids = notes.filter((n) => n.parentId === note.id).sort((a, b) => a.order - b.order);
   const state = useStore();
+  const live = useLivePage(state.boot?.live ? note.id : null);
   const canWrite = mayEdit(state, note.projectId, 'notes');
   const canAdd = mayEdit(state, note.projectId);
   const owns = roleIn(state, note.projectId) === 'owner';
@@ -183,6 +186,7 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
             </button>
           ))}
         <span className="docbar-sp" />
+        {live && <LiveBar page={live.page} full={live.full} />}
         <small>{tx('notes.edited', when(note.updatedAt))}</small>
         {!canWrite && <small>{tx('share.viewOnly')}</small>}
         <button className="notes-share" onClick={() => (owns ? state.setSharing(note.id) : copyLink(note.id))}>
@@ -226,6 +230,7 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
 
       {book && (
         <SectionEditor
+          live={live}
           page={{ ...note, kind: 'note', num: '' }}
           book={book}
           reading={false}

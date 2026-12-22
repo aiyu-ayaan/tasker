@@ -3,7 +3,13 @@ import { CLIENT_ID } from './api.js';
 import { FILE } from './file.js';
 import { useStore } from './store.js';
 
+export function hearChange(envelope: Envelope): void {
+  // Der eigene Hall: diese Änderung steht längst im Store.
+  if (envelope.origin !== CLIENT_ID) useStore.getState().applyEvent(envelope.event);
+}
+
 /**
+ * Without a live server: the change stream (`live.ts` is the other way).
  * Der Änderungs-Strom. `EventSource` verbindet sich nach einem Abbruch von
  * selbst neu; nach einer Unterbrechung wird einmal komplett nachgeladen, weil
  * die verpassten Meldungen nicht nachgereicht werden.
@@ -44,9 +50,7 @@ export function connectEvents(): () => void {
       } catch {
         return;
       }
-      // Der eigene Hall: diese Änderung steht längst im Store.
-      if (envelope.origin === CLIENT_ID) return;
-      useStore.getState().applyEvent(envelope.event);
+      hearChange(envelope);
     };
 
     s.onerror = () => {
