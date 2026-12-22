@@ -1,6 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- 18 units of the mark, three times as large, optically centred -->
-    <group android:translateX="27" android:translateY="28.5" android:scaleX="3" android:scaleY="3">
-        <path android:fillColor="#ffffff" android:pathData="M5,0h8a5,5 0,0 1,5 5h-18a5,5 0,0 1,5 -5zM6,7h12v4h-12zM6,13h8v4h-8z" />
+    <!-- The mark of docs/brand, drawn in a square of 256, inside the safe zone -->
+    <group android:translateX="27.12" android:translateY="27.12" android:scaleX="0.21" android:scaleY="0.21">
+        <path android:fillColor="#ffffff" android:pathData="M64,24H192A40,40 0,0 1,232 64V76A8,8 0,0 1,224 84H160V224A8,8 0,0 1,152 232H104A8,8 0,0 1,96 224V84H32A8,8 0,0 1,24 76V64A40,40 0,0 1,64 24Z" />
+        <path android:fillColor="#e6ae58" android:pathData="M188,104H224A8,8 0,0 1,232 112V136A44,44 0,0 1,188 180A8,8 0,0 1,180 172V112A8,8 0,0 1,188 104Z" />
     </group>
 </vector>
