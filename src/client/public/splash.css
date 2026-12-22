@@ -1,0 +1,92 @@
+/*
+ * What is seen until the app has its data: the mark builds itself (crossbar, stem, task), then the task keeps
+ * hopping for as long as loading takes. Nothing here says how long that is; `hideSplash` ends it at any moment.
+ * Used by index.html and electron/splash.html, before any other style is there, so it brings its own colours.
+ */
+#splash {
+  --splash-bg: #ffffff;
+  --splash-t: #1f6350;
+  --splash-task: #c9951c;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background: var(--splash-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) #splash {
+    --splash-bg: #1a1e1f;
+    --splash-t: #74c2a8;
+    --splash-task: #e6ae58;
+  }
+}
+
+:root[data-theme='dark'] #splash {
+  --splash-bg: #1a1e1f;
+  --splash-t: #74c2a8;
+  --splash-task: #e6ae58;
+}
+
+#splash svg {
+  width: 112px;
+  height: 112px;
+  overflow: visible;
+  fill: var(--splash-t);
+}
+
+#splash path {
+  transform-box: fill-box;
+  transform-origin: 0 0;
+}
+
+#splash .bar {
+  animation: splash-bar 280ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+#splash .stem {
+  animation: splash-stem 280ms cubic-bezier(0.2, 0, 0, 1) 180ms backwards;
+}
+
+#splash .task {
+  fill: var(--splash-task);
+  animation:
+    splash-task 300ms cubic-bezier(0.34, 1.56, 0.64, 1) 380ms backwards,
+    splash-hop 1200ms ease-in-out 900ms infinite;
+}
+
+@keyframes splash-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes splash-stem {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes splash-task {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes splash-hop {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translate(28%, 28%) scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #splash path {
+    animation: none;
+  }
+}
