@@ -1,0 +1,107 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">No connection. The change was not saved.</string>
+    <string name="notice_nothing_to_undo">Nothing to undo</string>
+    <string name="notice_undone">Undone</string>
+    <string name="notice_undo_stale">Changed elsewhere in the meantime, so it can no longer be undone.</string>
+    <string name="notice_stale">Changed elsewhere in the meantime. Nothing was changed, please try again.</string>
+    <string name="notice_stale_reloaded">Changed elsewhere in the meantime. The newer state is shown.</string>
+    <string name="notice_project_created">Project “%1$s” created</string>
+    <string name="notice_project_renamed">Project is now called “%1$s”</string>
+    <string name="notice_last_project">The last project cannot be deleted</string>
+    <string name="notice_project_trashed">Project “%1$s” moved to trash</string>
+    <string name="notice_project_destroyed">Project “%1$s” permanently deleted</string>
+    <string name="notice_task_created">“%1$s” created</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">One subtask created</item>
+        <item quantity="other">%d subtasks created</item>
+    </plurals>
+    <string name="notice_moved">Moved</string>
+    <string name="notice_moved_to">Moved to %1$s</string>
+    <string name="notice_now_unsorted">“%1$s” is now in Unsorted</string>
+    <string name="notice_no_task_above">No task above to indent under</string>
+    <string name="notice_already_top">Already at the top level</string>
+    <string name="notice_already_unsorted">Already under Unsorted</string>
+    <string name="notice_other_project">Only tasks from one project can be combined</string>
+    <string name="notice_archived">“%1$s” archived</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d entry archived</item>
+        <item quantity="other">%d entries archived</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">Nothing finished to archive</string>
+    <string name="notice_restored">Restored</string>
+    <string name="notice_duplicated">Duplicated</string>
+    <string name="notice_now_milestone">“%1$s” is now a milestone</string>
+    <string name="notice_now_task">“%1$s” is now a task</string>
+    <string name="notice_release_created">Release created, the version is still missing</string>
+    <string name="notice_milestone_open">“%1$s” is open</string>
+    <string name="notice_milestone_progress">“%1$s” is in progress</string>
+    <string name="notice_milestone_done">“%1$s” is done</string>
+    <string name="notice_trashed">“%1$s” moved to trash</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d task moved to trash</item>
+        <item quantity="other">%d tasks moved to trash</item>
+    </plurals>
+    <string name="notice_trashed_milestone">Milestone in the trash. Its tasks are under Unsorted.</string>
+    <string name="notice_trashed_release">Release in the trash. Its milestones remain.</string>
+    <string name="notice_group_deleted">Group deleted. Its tasks are under Unsorted.</string>
+    <string name="notice_destroyed">“%1$s” permanently deleted</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d entry permanently deleted</item>
+        <item quantity="other">%d entries permanently deleted</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” restored</string>
+    <string name="notice_bulk_status">Status changed</string>
+    <string name="notice_bulk_prio">Priority changed</string>
+    <string name="notice_bulk_mark">Mark changed</string>
+    <string name="notice_bulk_mark_removed">Mark removed</string>
+    <string name="notice_bulk_tag_added">Label #%1$s added</string>
+    <string name="notice_bulk_tag_removed">Label #%1$s removed</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d task combined under a new task</item>
+        <item quantity="other">%d tasks combined under a new task</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d task selected</item>
+        <item quantity="other">%d tasks selected</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” now waits for “%2$s”</string>
+    <string name="notice_dependency_removed">Dependency removed</string>
+    <string name="notice_out_of_release">“%1$s” no longer belongs to the release</string>
+    <string name="notice_image_added">Image added</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">Image moved to trash</item>
+        <item quantity="other">%d images moved to trash</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">Image restored</item>
+        <item quantity="other">%d images restored</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">Image permanently deleted</item>
+        <item quantity="other">%d images permanently deleted</item>
+    </plurals>
+    <string name="notice_folder_created">Folder “%1$s” created</string>
+    <string name="notice_folder_deleted">Folder “%1$s” deleted</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">Image moved</item>
+        <item quantity="other">%d images moved</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">Image copied. The original stays in its project.</item>
+        <item quantity="other">%d images copied. The originals stay in their project.</item>
+    </plurals>
+    <string name="notice_cover_set">Cover image set</string>
+    <string name="notice_cover_removed">Cover image removed</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d section created</item>
+        <item quantity="other">%d sections created</item>
+    </plurals>
+    <string name="notice_section_moved">Section moved. Links in the text follow.</string>
+    <string name="notice_term_added">“%1$s” is in the glossary. Now explain it.</string>
+    <string name="notice_term_exists">“%1$s” is already in the glossary</string>
+    <string name="notice_drawing_deleted">Drawing “%1$s” deleted</string>
+    <string name="notice_godot_sent">Sent to Godot</string>
+    <string name="notice_left">You left “%1$s”</string>
+    <string name="notice_settings_failed">The setting could not be saved</string>
+</resources>
