@@ -46,6 +46,9 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
   events then come over the same socket. Without the secret, SSE and the version check do it all; keep both ways working.
 - Token clients (MCP, add-ons, a future Android app) reach only the routes in `TOKEN_ROUTES` (`src/server/app.ts`).
 - Notes (kind `note`) always belong to a project and nest through `parentId`. Token clients do not see them.
+- The store keeps the open page (`note`) apart from the selected task (`selected`). In the overview (view id `notes`) the page
+  is the main part and a task opens beside it; in `PANE_VIEWS` the page opens in the right pane and a task lies on top.
+- Which page belongs to which task is not stored: it is read from the `$142` in the text (`notesByRef`, `refsIn`).
 - Projects nest through `parentId`. All of a tree has one owner, access is inherited downwards (`projectPath`), and only
   the owner places a project. A project shows only its own content, not that of its sub-projects.
 - `project.mode` (`both`, `tasks`, `notes`) decides which tabs show; `shownParts` in `src/shared/projectMode.ts`
