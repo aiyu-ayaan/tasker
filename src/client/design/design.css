@@ -771,6 +771,35 @@
   cursor: pointer;
   text-decoration: none;
 }
+/* How far the task is, as at its row in the plan. */
+.book .ref[class*='st-']::before {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 5px;
+  border: 1.5px solid var(--faint);
+  border-radius: 50%;
+  vertical-align: -0.03em;
+}
+.book .ref.st-ready::before {
+  border-color: var(--ink);
+  background: radial-gradient(circle, var(--ink) 30%, transparent 40%);
+}
+.book .ref.st-progress::before {
+  border-color: var(--accent);
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+}
+.book .ref.st-done::before {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+.book .ref.st-blocked::before {
+  border-color: var(--p1);
+}
+.book .ref.st-unclear::before {
+  border-color: var(--unclear);
+}
 .book .ref.done {
   text-decoration: line-through;
   opacity: 0.75;

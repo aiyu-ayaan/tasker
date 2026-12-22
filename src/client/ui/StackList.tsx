@@ -19,6 +19,8 @@ import {
   type OutlineRow,
   type OutlineView,
 } from '@shared/outline.js';
+import type { Note } from '@shared/model.js';
+import { notesByRef } from '@shared/notes.js';
 import { implicitStatus, implicitWhy, ownImplicit } from '@shared/parentStatus.js';
 import { openQuestions } from '@shared/questions.js';
 import { allDone, doneCount, milestoneStats, statusSegments, total, type Segment } from '@shared/progress.js';
@@ -47,6 +49,7 @@ import type { Menu } from './Menu.js';
 import { formatDay, formatWeeks, GroupTitle, openIn, SectionAction } from './outlineParts.js';
 import { rowMenu } from './rowMenu.js';
 import { DrawingBadge, TitleEdit } from './rows.js';
+import { PageBadge } from './PageLinks.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /**
@@ -146,11 +149,15 @@ function parts(nodes: Node[]): { nodes: Node[]; ids: string[] }[] {
   return out;
 }
 
+const NO_NOTES: Note[] = [];
+
 type Ctx = {
   ws: Workspace;
   menu: Menu;
   shown: Record<string, boolean>;
   fam: Map<string, string>;
+  /** The pages that name a task or milestone, by its number. */
+  pages: Map<number, Note[]>;
   toggle: (id: string, empty?: boolean) => void;
   /** Archivierte Releases zeigen – der Link an der Überschrift „Releases“. */
   archived: { on: boolean; toggle: () => void };
@@ -177,6 +184,7 @@ export function StackList({
   onArchivedReleases?: () => void;
 }) {
   const { setCollapsed } = useStore.getState();
+  const pages = notesByRef(useStore((s) => s.boot?.notes) ?? NO_NOTES);
   const fam = new Map<string, string>();
   for (const pid of new Set(ws.projects.map((p) => p.id))) {
     for (const [k, v] of familyColors(ws, pid)) fam.set(k, v);
@@ -186,6 +194,7 @@ export function StackList({
     menu,
     shown,
     fam,
+    pages,
     // Geklappt wird gegen das, was dasteht – auch gegen eine Faltung.
     toggle: (id, empty = false) => setCollapsed(id, !isCollapsed(shown, id, empty)),
     archived: { on: archivedReleases, toggle: onArchivedReleases },
@@ -624,6 +633,7 @@ function Band({
             {GRAPH_ICON}
           </button>
           <DrawingBadge ownerId={m.id} />
+          <PageBadge pages={ctx.pages.get(m.ref)} menu={ctx.menu} />
           {/* Unter seinem Release steht er ohnehin – der Hinweis nur, wenn er über eine Abhängigkeit mitzählt. */}
           {release && !m.releaseId && (
             <span
@@ -950,6 +960,7 @@ function StackRow({
             </span>
           )}
           <DrawingBadge ownerId={task.id} />
+          <PageBadge pages={ctx.pages.get(task.ref)} menu={menu} />
           <Lock ws={ws} task={task} />
           {d === 0 && !task.releaseId && task.releasedIn && inRelease(ws, task) && (
             <span

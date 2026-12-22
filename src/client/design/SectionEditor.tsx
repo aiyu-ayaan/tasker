@@ -5,6 +5,7 @@ import { EditorState, TextSelection, type Command, type Transaction } from 'pros
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { guideQuestion } from '@shared/design.js';
+import { implicitStatus } from '@shared/parentStatus.js';
 import { mergeText } from '@shared/mergeText.js';
 import type { Catalog } from '@shared/model.js';
 import { mayEdit, pageAlone, useStore } from '../store.js';
@@ -93,6 +94,7 @@ export function SectionEditor({
   onAddTerm,
   onNewPage,
   live = null,
+  addRef,
 }: {
   page: EditorPage;
   book: Book;
@@ -105,6 +107,8 @@ export function SectionEditor({
   onNewPage?: () => void;
   /** Notes only: the page as others write in it too. Without `doc` its text is still on the way. */
   live?: LivePage | null;
+  /** Filled in here: puts a link to a task at the end of the text. */
+  addRef?: React.RefObject<((ref: number) => void) | null>;
 }) {
   const ws = useStore((s) => s.ws);
   const stubs = useStore((s) => s.boot?.refStubs);
@@ -153,7 +157,9 @@ export function SectionEditor({
   const look: RefLook = (n) => {
     const t = resolve(n);
     if (!t) return { label: `$${n}`, className: 'ref missing', title: tx('sectionEditor.doesNotExistAnymoreDeleted', n) };
-    const cls = `ref${t.section ? ' sec-ref' : ''}${t.done ? ' done' : ''}${t.archived || t.dropped ? ' gone' : ''}`;
+    const task = t.kind === 'task' && !t.section && !t.archived ? latest.current.ws?.task(t.id) : null;
+    const status = task && latest.current.ws ? ` st-${implicitStatus(latest.current.ws, task) ?? task.status}` : '';
+    const cls = `ref${status}${t.section ? ' sec-ref' : ''}${t.done ? ' done' : ''}${t.archived || t.dropped ? ' gone' : ''}`;
     return {
       label: refLabel(t),
       className: cls,
@@ -344,6 +350,19 @@ export function SectionEditor({
     const before = $from.parent.textBetween(0, $from.parentOffset);
     v.dispatch(v.state.tr.insertText((before && !/\s$/.test(before) ? ' ' : '') + text).scrollIntoView());
   });
+
+  if (addRef) {
+    addRef.current = (n) => {
+      const v = view.current;
+      if (!v) return;
+      const { doc, tr } = v.state;
+      // Before the empty line that a text ends with.
+      const last = doc.lastChild;
+      const at = doc.content.size - (last?.isTextblock && !last.content.size ? last.nodeSize : 0);
+      v.dispatch(tr.insert(at, N.paragraph.create(null, N.ref.create({ n }))));
+      flush();
+    };
+  }
 
   /* -------------------------------------------------- Schwebende Leiste */
 

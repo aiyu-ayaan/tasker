@@ -22,6 +22,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf, imageMarkdown } from '../api.js';
 import { collapsedOf, shownNote, useStore } from '../store.js';
 import { noteTitle } from './NotesNav.js';
+import { PagesOf } from './PageLinks.js';
 import { Burnup } from './Burnup.js';
 import { cellMenu } from './cellMenu.js';
 import { CoverRow, Hierarchy, InspectorCover } from './Cards.js';
@@ -175,6 +176,8 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
         setEditing={setEditing}
         placeholder={task ? tx('inspector.untitled') : tx('inspector.newMilestone')}
       />
+
+      <PagesOf ws={ws} item={item} />
 
       {milestone && <Burnup ws={ws} milestone={milestone} />}
       {milestone && <MilestoneChildren ws={ws} milestone={milestone} />}

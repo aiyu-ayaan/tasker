@@ -237,6 +237,57 @@
   overflow-wrap: anywhere;
 }
 
+/* The tasks a page names, and work in progress in the overview. */
+.pg-tasks {
+  margin-bottom: 14px;
+}
+.pg-n {
+  margin-left: 8px;
+  font-weight: 500;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.pg-task {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 6px;
+  border-radius: 6px;
+}
+.pg-task:hover {
+  background: var(--hover);
+}
+.pg-task .sd {
+  flex: none;
+  padding: 0;
+  background-color: transparent;
+}
+.pg-ico {
+  width: 16px;
+  text-align: center;
+  color: var(--accent);
+}
+.pg-task .pg-title {
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pg-task.done .pg-title {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+.notes-subs .new-thing {
+  width: 100%;
+}
+
 @container (max-width: 700px) {
   .notes-log {
     padding: 20px 16px 72px;
@@ -286,9 +337,9 @@
 @container (min-width: 1180px) {
   .book.notes .doc {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 220px;
-    gap: 56px;
-    max-width: 1076px;
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 48px;
+    max-width: 1118px;
   }
   .notes-subs {
     position: sticky;
