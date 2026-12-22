@@ -24,6 +24,8 @@ Docker self-hosting and a desktop client.
 - **Search** (`/` or Ctrl+K) and a trash instead of instant deletion.
 - **Sharing:** a project or a single page with its subpages, with people by email, with everyone who has an account,
   or with everyone who has the link, without signing in. Each time either to view or to edit.
+- **Writing together:** up to 200 people in one page at the same time, with cursors and names. Edits made while the
+  connection is gone are kept and merged afterwards.
 - **Live sync:** changes appear on every open device without reloading.
 - **MCP endpoint** with access tokens, so tools such as Claude Code can read and create tasks.
 - **[Godot plugin](https://github.com/tomate-salat/godot-tasker)** by the original author.
@@ -42,19 +44,32 @@ pnpm dev                  # open http://localhost:5173
 The two variables create the administrator's account on the first start and are ignored afterwards. Without them,
 the first person who signs up becomes the administrator.
 
+To write in notes together during development, also set `LIVE_SECRET` in `.env` and start the live server with
+`pnpm dev:live` (Docker) or `cargo run --release` in `live/` (current stable Rust, with `LIVE_SECRET` in its environment). In Docker it
+never starts with the system; `pnpm dev:live:stop` stops it. Without `LIVE_SECRET` notes work as everything else: they
+save by themselves, and simultaneous changes are merged on saving.
+
 ## Self-host with Docker
 
 ```bash
-cp .env.example .env      # set TASKER_EMAIL and TASKER_PASSWORD
+cp .env.example .env      # set TASKER_EMAIL, TASKER_PASSWORD and LIVE_SECRET (openssl rand -hex 32)
 pnpm docker:up            # or: docker compose up -d --build
 ```
 
-Open `http://<host>:3000` (change the port with `TASKER_PORT`). Data lives in the `tasker-data` volume;
-back up that volume.
+This starts two containers: Tasker, and the live server that lets people write in a note together. Open
+`http://<host>:3000`.
+
+| Variable in `.env` | Default | Port on the host |
+|---|---|---|
+| `TASKER_PORT` | 3000 | The app, the only one people need |
+| `LIVE_PORT` | 3001 | The live server, reachable from this machine only; browsers get there through Tasker |
+
+Data lives in the `tasker-data` volume; back up that volume. `live-data` holds the last seconds of typing and the
+merge history of notes. Neither Postgres nor Redis is needed.
 
 To reach it from anywhere, put it behind a reverse proxy with TLS (Caddy, nginx, Cloudflare Tunnel).
-Do not buffer `/api/events`, or live sync stalls. Use HTTP/2 or newer: over HTTP/1.1 a browser allows only six
-connections per server, and every open tab holds one.
+It has to pass WebSockets on for `/live` (Caddy and Cloudflare do; nginx needs the `Upgrade` and `Connection` headers).
+Without a live server, do not buffer `/api/events`, or live sync stalls.
 
 Sign-in cookies require https (localhost is exempt). If you only use plain http on a trusted network, set
 `TASKER_INSECURE_COOKIE=1`. Passwords and sessions then travel unencrypted.
@@ -79,7 +94,9 @@ the **Server** menu. The app stores no data besides that address.
 |---|---|
 | `pnpm dev` | Server and client with reload |
 | `pnpm check` | Type check |
-| `pnpm test` | Tests |
+| `pnpm test` | Tests; those of the live server need `cargo build` in `live/`, otherwise they are skipped |
+| `pnpm loadtest` | 200 people in one page for a minute; needs `cargo build --release` in `live/` |
+| `pnpm dev:live` / `dev:live:stop` | Live server for `pnpm dev`, in Docker |
 | `pnpm build` | Build into `dist/` |
 | `pnpm start` | Run the build (set `NODE_ENV=production`) |
 | `pnpm desktop` / `pnpm desktop:dist` | Run / package the desktop app |
@@ -116,7 +133,8 @@ switch yet; the active locale is set in that file.
 ## Hosting without Docker
 
 Any Node host works: `pnpm build`, then `pnpm start` with `NODE_ENV=production` and `DATABASE_PATH` on a
-persistent disk. Images go next to the database, or to S3-compatible storage via the `AWS_*` variables.
+persistent disk. For writing together, also run the program from `live/` with the same `LIVE_SECRET`, and tell Tasker
+where it is with `LIVE_URL` (default `http://127.0.0.1:3001`). Images go next to the database, or to S3-compatible storage via the `AWS_*` variables.
 
 ## License
 

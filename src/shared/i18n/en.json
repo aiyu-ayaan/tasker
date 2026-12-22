@@ -47,7 +47,7 @@
   "login.password": "Password",
   "login.keepMeSignedIn": "Keep me signed in",
   "login.createAccount": "Create account",
-  "login.createAccountLead": "Only you see your projects and notes.",
+  "login.createAccountLead": "Only you see your projects and notes, until you share them.",
   "login.name": "Name",
   "login.yourName": "Your name",
   "login.atLeast8Characters": "At least 8 characters",
