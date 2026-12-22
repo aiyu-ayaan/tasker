@@ -1,13 +1,18 @@
 # Tasker for Android
 
 Native client for a Tasker server: Kotlin, Jetpack Compose with Material 3 Expressive, Hilt.
+What is done and what is open: [TODO.md](TODO.md).
 
 ## Modules
 
 | Module | Contents |
 |---|---|
-| `:app` | Screens, navigation, strings, Hilt setup |
-| `:ui` | Theme, shapes, motion and shared components |
+| `:app` | Shell: bars, drawer, quick add, bulk actions, dialogs, Hilt setup |
+| `:feature:onboarding` | Landing page, server, signing in |
+| `:feature:plan` | Plan, tasks, milestones, releases, timeline, graph, skill tree |
+| `:feature:pages` | Overview, pages, design book |
+| `:feature:library` | Images, archive, trash, search, sharing, settings |
+| `:ui` | Theme, shapes, motion, all strings and shared components |
 | `:editor` | Editor for pages and descriptions |
 | `:engine` | Pure Kotlin: models, logic, HTTP, change events, live socket, Markdown |
 | `:ydoc` | Packages the Rust core in `ydoc/rust` (Yjs through `yrs`) |
