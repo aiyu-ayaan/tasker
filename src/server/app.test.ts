@@ -66,8 +66,9 @@ describe('accounts', () => {
     assert.deepEqual((await send('GET', '/api/signup')).body, { open: true });
     const anna = await signUp('anna');
     const bob = await signUp('bob');
-    assert.deepEqual((await send('GET', '/api/me', undefined, anna)).body, {
-      account: { email: 'anna@example.com', name: 'anna', avatar: '🙂', admin: true },
+    const me = (await send('GET', '/api/me', undefined, anna)).body;
+    assert.deepEqual(me, {
+      account: { id: me['account'].id, email: 'anna@example.com', name: 'anna', avatar: '🙂', admin: true },
     });
     assert.equal((await send('GET', '/api/me', undefined, bob)).body['account'].admin, false);
 

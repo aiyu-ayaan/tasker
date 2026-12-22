@@ -16,6 +16,8 @@ export type ChangeEvent =
   | { type: 'upsert'; kind: Kind; object: unknown }
   | { type: 'delete'; kind: Kind; id: string }
   | { type: 'reload'; reason: string }
+  /** Who may open something has changed; what one sees has to be asked for again. */
+  | { type: 'access' }
   | { type: 'settings'; settings: Settings }
   /** Zeichnungen einer Aufgabe haben sich geändert (Name, Anzahl, Inhalt). */
   | { type: 'drawings'; ownerId: string }

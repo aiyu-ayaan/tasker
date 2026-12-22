@@ -21,6 +21,7 @@ import {
   userById,
   type User,
 } from './auth.js';
+import { GUEST_ROUTES } from './access.js';
 import type { DbCtx } from './db.js';
 import { PRODUCTION } from './env.js';
 import type { EventBus } from './events.js';
@@ -30,8 +31,25 @@ import { getSettings } from './settings.js';
 import { createToken, listTokens, revokeToken, tokenUser } from './tokens.js';
 import { tx } from '../shared/i18n/index.js';
 
+/** How often one address may do something within a time. */
+class Budget {
+  private used = new Map<string, { n: number; until: number }>();
+  constructor(
+    private max: number,
+    private ms: number,
+  ) {}
+  take(who: string): boolean {
+    const now = Date.now();
+    const u = this.used.get(who);
+    if (u && u.until > now) return ++u.n <= this.max;
+    if (this.used.size > 10_000) for (const [k, v] of this.used) if (v.until <= now) this.used.delete(k);
+    this.used.set(who, { n: 1, until: now + this.ms });
+    return true;
+  }
+}
+
 /** What the client learns about the signed-in person. */
-const account = (u: User) => ({ email: u.email, name: u.name, avatar: u.avatar, admin: u.admin });
+const account = (u: User) => ({ id: u.id, email: u.email, name: u.name, avatar: u.avatar, admin: u.admin });
 
 /** Everything under `/api` and `/mcp`: sign-in, accounts and, behind them, the data routes. */
 export function buildApp(
@@ -206,14 +224,35 @@ export function buildApp(
     DELETE: /^\/api\/intake\/task\/[^/]+$/,
   };
 
+  /** The data routes that also answer without signing in; `guard` decides what of them somebody may see. */
+  const GUESTS = GUEST_ROUTES.map((key) => {
+    const [method, path] = key.split(' ') as [string, string];
+    return { method, path: new RegExp(`^/api${path.replace(/:\w+/g, '[^/]+')}$`) };
+  });
+  const guestWrites = new Budget(120, 60_000);
+
+  // Nothing here is meant for search engines, least of all a page that is open to everyone.
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('X-Robots-Tag', 'noindex, nofollow');
+  });
+
   app.use('/api/*', async (c, next) => {
     const forToken = TOKEN_ROUTES[c.req.method]?.test(c.req.path) ?? false;
     const session = sessionUser(ctx, getCookie(c, SESSION_COOKIE));
     const user = session ?? (forToken ? tokenUser(ctx, c.req.header('authorization')) : null);
-    if (!user) return c.json({ error: tx('index.notSignedIn') }, 401);
-    c.set('user', user);
-    c.set('viaToken', !session);
-    await next();
+    if (user) {
+      c.set('user', user);
+      c.set('viaToken', !session);
+      return next();
+    }
+    const method = c.req.method === 'HEAD' ? 'GET' : c.req.method;
+    if (!GUESTS.some((g) => g.method === method && g.path.test(c.req.path))) {
+      return c.json({ error: tx('index.notSignedIn') }, 401);
+    }
+    const from = clientOf(c);
+    if (method !== 'GET' && !guestWrites.take(from)) return c.json({ error: tx('index.tooFast') }, 429);
+    return next();
   });
 
   /**

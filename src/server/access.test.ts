@@ -7,7 +7,7 @@ import { after, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import type { Hono } from 'hono';
 import type { Envelope } from '../shared/events.js';
-import { claim, hears, ROUTES } from './access.js';
+import { claim, heard as hearing, ROUTES } from './access.js';
 import type { User } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus, type Audience } from './events.js';
@@ -175,8 +175,12 @@ describe('access', () => {
       'DELETE /kind/:kind/:id': Object.entries(x.made).map(([kind, o]) => [`/kind/${kind}/${o['id']}`]),
       'POST /kind/:kind/:id/archive': [[`/kind/task/${id}/archive`]],
       'POST /kind/:kind/:id/restore': [[`/kind/task/${id}/restore`]],
+      'GET /share/:id': [[`/share/${x.p['id']}`], [`/share/${x.made['note']?.['id']}`]],
+      'PUT /share/:id': [[`/share/${x.p['id']}`, { level: 'everyone', role: 'edit' }]],
+      'POST /share/:id/people': [[`/share/${x.p['id']}/people`, { email: 'bob@example.com', role: 'edit' }]],
+      'DELETE /share/:id/people/:userId': [[`/share/${x.p['id']}/people/${bob.id}`]],
     };
-    const covered = Object.entries(ROUTES).filter(([, rule]) => rule === 'ids').map(([key]) => key);
+    const covered = Object.entries(ROUTES).filter(([, rule]) => rule !== 'self').map(([key]) => key);
     assert.deepEqual(covered.filter((key) => !tries[key]), [], 'every route with ids is tried');
 
     const before = snapshot();
@@ -249,8 +253,8 @@ describe('access', () => {
     await send(asAnna, 'POST', `/trash/${x.trash['id']}/restore`);
     assert.ok(heard.length > 10);
     for (const { envelope, to } of heard) {
-      assert.equal(hears(ctx, anna.id, to), true, JSON.stringify(envelope.event));
-      assert.equal(hears(ctx, bob.id, to), false, JSON.stringify(envelope.event));
+      assert.ok(hearing(ctx, anna, null, envelope.event, to), JSON.stringify(envelope.event));
+      assert.equal(hearing(ctx, bob, null, envelope.event, to), null, JSON.stringify(envelope.event));
     }
 
     // And over the stream itself.

@@ -694,6 +694,30 @@ export const resourceOwners = sqliteTable(
   (t) => [index('resource_owner_user_idx').on(t.userId)],
 );
 
+/**
+ * General access of a project or a note: who may open it with the link. No row means only
+ * the owner and the people in `share_member`. Like the owner, both outlive the trash.
+ */
+export const shareLinks = sqliteTable('share_link', {
+  id: text('id').primaryKey(),
+  /** `account`: anyone signed in here. `everyone`: also without signing in. */
+  level: text('level', { enum: ['account', 'everyone'] }).notNull(),
+  role: text('role', { enum: ['view', 'edit'] }).notNull(),
+});
+
+/** People a project or a note is shared with by name. */
+export const shareMembers = sqliteTable(
+  'share_member',
+  {
+    id: text('id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role', { enum: ['view', 'edit'] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.id, t.userId] }), index('share_member_user_idx').on(t.userId)],
+);
+
 /** One-time links to set a new password. Only the hash of the token is stored. */
 export const passwordResets = sqliteTable('password_reset', {
   id: text('id').primaryKey(),
