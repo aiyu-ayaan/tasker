@@ -10,6 +10,7 @@ const SHOWN = 5;
 /** Who else is at this page, and whether what is written arrives. */
 export function LiveBar({ page, full }: { page: LiveDoc; full: boolean }) {
   const live = useStore((s) => s.live);
+  const signedOut = useStore((s) => s.signedOut);
   const guest = useStore((s) => s.guest);
   const others = useOthers(page);
   return (
@@ -21,7 +22,7 @@ export function LiveBar({ page, full }: { page: LiveDoc; full: boolean }) {
       )}
       {!live && (
         <small className="live-state" role="status">
-          {page.synced ? tx('live.reconnecting') : tx('live.connecting')}
+          {signedOut ? tx('live.signedOut') : page.synced ? tx('live.reconnecting') : tx('live.connecting')}
         </small>
       )}
       {guest && page.role === 'edit' && <GuestName />}

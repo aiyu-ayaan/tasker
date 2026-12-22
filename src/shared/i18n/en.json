@@ -1215,6 +1215,7 @@
   "live.here": "{0} others here",
   "live.connecting": "Connecting …",
   "live.reconnecting": "Reconnecting, your edits are kept",
+  "live.signedOut": "Signed out. Copy what you wrote last, then reload to sign in",
   "live.full": "Too long to be saved as a page. Move some of it to another page",
   "share.menu": "Share …",
   "share.share": "Share",
