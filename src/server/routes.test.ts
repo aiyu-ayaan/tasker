@@ -233,14 +233,16 @@ describe('Routen', () => {
     const vorgabe = {
       velocity: 8,
       theme: 'system',
+      font: 'jetbrains',
       imageMaxKb: 500,
       imageMaxEdge: 2560,
       designImageFolder: 'GDD',
       coverImageFolder: 'Cardimages',
     };
     assert.deepEqual((await send('GET', '/settings')).body, vorgabe);
-    const set = await send('PATCH', '/settings', { velocity: 12, theme: 'dark' });
-    assert.deepEqual(set.body, { ...vorgabe, velocity: 12, theme: 'dark' });
+    const set = await send('PATCH', '/settings', { velocity: 12, theme: 'dark', font: 'plex' });
+    assert.deepEqual(set.body, { ...vorgabe, velocity: 12, theme: 'dark', font: 'plex' });
+    assert.equal((await send('PATCH', '/settings', { font: 'comic' })).status, 400);
     assert.equal((await send('PATCH', '/settings', { velocity: 9999 })).status, 400);
     assert.equal((await send('PATCH', '/settings', { imageMaxKb: 10 })).status, 400);
     const bild = await send('PATCH', '/settings', { imageMaxKb: 250, imageMaxEdge: 1920 });
@@ -248,6 +250,7 @@ describe('Routen', () => {
       ...vorgabe,
       velocity: 12,
       theme: 'dark',
+      font: 'plex',
       imageMaxKb: 250,
       imageMaxEdge: 1920,
     });

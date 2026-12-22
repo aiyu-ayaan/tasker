@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { settings } from '../../db/schema.js';
 import type { GraphLayout } from '../shared/api.js';
-import type { Settings } from '../shared/model.js';
+import { FONTS, type Settings } from '../shared/model.js';
 import { appDb, type DbCtx } from './db.js';
 
 export type { Settings };
@@ -32,6 +32,7 @@ export function setSetting(ctx: DbCtx, key: string, value: string): void {
 const DEFAULTS: Settings = {
   velocity: 8,
   theme: 'system',
+  font: FONTS[0],
   imageMaxKb: 500,
   imageMaxEdge: 2560,
   designImageFolder: 'GDD',
@@ -55,6 +56,7 @@ export function getSettings(ctx: DbCtx): Settings {
   return {
     velocity: num(ctx, 'ui.velocity', DEFAULTS.velocity, 1, 200),
     theme: ['system', 'light', 'dark'].includes(theme) ? theme : DEFAULTS.theme,
+    font: FONTS.find((f) => f === getSetting(ctx, 'ui.font')) ?? DEFAULTS.font,
     imageMaxKb: num(ctx, 'bild.maxKb', DEFAULTS.imageMaxKb, 50, 5000),
     imageMaxEdge: num(ctx, 'bild.maxKante', DEFAULTS.imageMaxEdge, 400, 8000),
     designImageFolder: folderName(getSetting(ctx, 'bild.ordnerDesign'), DEFAULTS.designImageFolder),
@@ -67,6 +69,7 @@ export function putSettings(ctx: DbCtx, patch: Partial<Settings>): Settings {
     setSetting(ctx, 'ui.velocity', String(Math.min(200, Math.max(1, Math.round(patch.velocity)))));
   }
   if (patch.theme !== undefined) setSetting(ctx, 'ui.theme', patch.theme);
+  if (patch.font !== undefined) setSetting(ctx, 'ui.font', patch.font);
   if (patch.imageMaxKb !== undefined) {
     setSetting(ctx, 'bild.maxKb', String(Math.min(5000, Math.max(50, Math.round(patch.imageMaxKb)))));
   }

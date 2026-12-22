@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
-import type { Settings } from '@shared/model.js';
+import { FONTS, type Font, type Settings } from '@shared/model.js';
 import { marksOf } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
 import { api, type Account, type ApiToken } from '../api.js';
@@ -183,6 +183,14 @@ export function MarksDialog({
 
 /* ---------------------------------------------------------------- Profil */
 
+const FONT_LABEL: Record<Font, string> = {
+  jetbrains: tx('dialogs.fontJetbrains'),
+  plex: tx('dialogs.fontPlex'),
+  grotesk: tx('dialogs.fontGrotesk'),
+  literata: tx('dialogs.fontLiterata'),
+  system: tx('dialogs.fontSystem'),
+};
+
 export function ProfileDialog({
   account,
   onAccount,
@@ -194,7 +202,7 @@ export function ProfileDialog({
   onLogout: () => void;
   onClose: () => void;
 }) {
-  const { settings, setVelocity, setImageLimits, say, setTheme } = useStore();
+  const { settings, setVelocity, setImageLimits, say, setTheme, setFont } = useStore();
 
   const save = (patch: { name?: string; avatar?: string }): void => {
     void api
@@ -243,6 +251,17 @@ export function ProfileDialog({
           >
             {THEME_LABEL[t]}
           </button>
+        ))}
+      </div>
+
+      <h3>{tx('dialogs.font')}</h3>
+      <div className="font-pick" role="radiogroup" aria-label={tx('dialogs.font')}>
+        {FONTS.map((f) => (
+          <label key={f} data-font={f}>
+            <input type="radio" name="font" checked={settings.font === f} onChange={() => void setFont(f)} />
+            <b>{FONT_LABEL[f]}</b>
+            <span>{tx('dialogs.fontSample')}</span>
+          </label>
         ))}
       </div>
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATALOG_COLUMN_TYPES, MATURITY, MILESTONE_STATUS, PROJECT_MODES, TASK_STATUS } from './model.js';
+import { CATALOG_COLUMN_TYPES, FONTS, MATURITY, MILESTONE_STATUS, PROJECT_MODES, TASK_STATUS } from './model.js';
 import { tx } from './i18n/index.js';
 
 /** Was der Client anlegen und ändern darf – die Grenze zwischen außen und innen. */
@@ -475,6 +475,7 @@ export const settingsBody = z
   .object({
     velocity: z.number().int().min(1).max(200),
     theme: z.enum(['system', 'light', 'dark']),
+    font: z.enum(FONTS),
     imageMaxKb: z.number().int().min(50).max(5000),
     imageMaxEdge: z.number().int().min(400).max(8000),
     designImageFolder: z.string().trim().min(1).max(120),
