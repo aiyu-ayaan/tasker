@@ -1,0 +1,103 @@
+package com.aiyu.tasker.editor
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aiyu.tasker.engine.text.Frame
+import com.aiyu.tasker.engine.text.Line
+
+/** What stands below each other: a line, or a whole table. */
+internal sealed interface Block {
+    val lines: List<Line>
+    data class One(val line: Line) : Block { override val lines get() = listOf(line) }
+    data class Table(override val lines: List<Line>) : Block
+}
+
+internal fun blocksOf(lines: List<Line>): List<Block> {
+    val out = mutableListOf<Block>()
+    for (l in lines) {
+        val table = (l.frames.lastOrNull() as? Frame.Cell)?.path
+        val last = out.lastOrNull()
+        if (table == null) out += Block.One(l)
+        else if (last is Block.Table && (last.lines[0].frames.last() as Frame.Cell).path == table) out[out.lastIndex] = Block.Table(last.lines + l)
+        else out += Block.Table(listOf(l))
+    }
+    return out
+}
+
+@Composable
+private fun rememberEditor(source: EditorSource): EditorState {
+    val key = if (source is EditorSource.Live) source.page else null
+    val state = remember(key) { EditorState().apply { page = key } }
+    when (source) {
+        is EditorSource.Live -> {
+            val live by source.page.state.collectAsStateWithLifecycle()
+            // Not in an effect: the text must be there with the first frame.
+            remember(live) { state.absorb(live) }
+        }
+        is EditorSource.Markdown -> {
+            state.onMarkdown = source.onChange
+            state.writable = !source.readOnly
+            remember(source.text) { state.load(source.text) }
+        }
+    }
+    return state
+}
+
+/** A page that fills the screen, with its own bar for formatting above the keyboard. */
+@Composable
+fun PageEditor(
+    source: EditorSource,
+    services: EditorServices,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    header: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
+) {
+    val state = rememberEditor(source)
+    val list = rememberLazyListState()
+    val blocks = remember(state.lines) { blocksOf(state.lines) }
+    val before = if (header != null) 1 else 0
+    LaunchedEffect(state.focusCall) {
+        val at = blocks.indexOfFirst { b -> b.lines.any { it.path == state.path } }
+        // Only what is on the screen can take the focus.
+        if (at >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == at + before }) list.scrollToItem(at + before)
+    }
+    Box(modifier.imePadding()) {
+        LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+            if (header != null) item(key = "header") { header() }
+            itemsIndexed(blocks, key = { _, b -> b.lines[0].path.joinToString(".") }) { i, b -> BlockRow(b, blocks.getOrNull(i - 1), state, services) }
+            if (footer != null) item(key = "footer") { footer() }
+            item(key = "room") { Spacer(Modifier.height(if (state.writable) 120.dp else 24.dp)) }
+        }
+        if (state.writable && state.path != null) EditorBar(state, services, Modifier.align(Alignment.BottomCenter).padding(8.dp))
+    }
+}
+
+/** The same editor as part of something that scrolls already. */
+@Composable
+fun MarkdownField(
+    text: String,
+    onChange: (String) -> Unit,
+    services: EditorServices,
+    readOnly: Boolean,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val state = rememberEditor(EditorSource.Markdown(text, onChange, readOnly))
+    val blocks = remember(state.lines) { blocksOf(state.lines) }
+    Column(modifier) {
+        blocks.forEachIndexed { i, b ->
+            // The empty line at the end is only there for writing.
+            if (readOnly && i > 0 && i == blocks.lastIndex && b is Block.One && b.line.text.isEmpty()) return@forEachIndexed
+            key(b.lines[0].path) { BlockRow(b, blocks.getOrNull(i - 1), state, services, placeholder.takeIf { blocks.size == 1 }) }
+        }
+        if (state.writable && state.path != null) EditorBar(state, services, Modifier.padding(top = 8.dp))
+    }
+}
