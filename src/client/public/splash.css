@@ -1,6 +1,6 @@
 /*
  * What is seen until the app has its data: the mark builds itself (crossbar, stem, task), then the task keeps
- * hopping for as long as loading takes. Nothing here says how long that is; `hideSplash` ends it at any moment.
+ * hopping for as long as loading takes. `hideSplash` ends it once the mark is built and there is something to show.
  * Used by index.html and electron/splash.html, before any other style is there, so it brings its own colours.
  */
 #splash {

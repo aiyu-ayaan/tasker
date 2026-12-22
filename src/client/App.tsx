@@ -102,7 +102,7 @@ export function App() {
 
   const door = ready && (!!reset || (!account && (!FILE || signIn)));
   useEffect(() => {
-    if (door) hideSplash();
+    if (door) void hideSplash();
   }, [door]);
 
   if (!ready) return <main className="boot" />;
@@ -158,7 +158,7 @@ function Shell({
 
   const answered = !!ws || !!error;
   useEffect(() => {
-    if (answered) hideSplash();
+    if (answered) void hideSplash();
   }, [answered]);
 
   // A project for notes only has no plan.
