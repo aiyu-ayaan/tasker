@@ -363,6 +363,8 @@ type State = {
   /** Steht die Verbindung zum Änderungs-Strom? */
   live: boolean;
   setLive: (live: boolean) => void;
+  /** The session ended while something was open; what is written now is not saved. */
+  signedOut: boolean;
 
   /** `more`: die nächste Seite anhängen statt neu zu laden. */
   loadArchive: (more?: boolean) => Promise<void>;
@@ -1307,6 +1309,7 @@ export const useStore = create<State>((set, get) => ({
 
   live: false,
   setLive: (live) => set({ live }),
+  signedOut: false,
 
   addons: [],
   refines: {},

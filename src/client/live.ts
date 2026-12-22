@@ -25,10 +25,19 @@ function current(): LiveSocket {
     ready: () => {
       const s = useStore.getState();
       s.setLive(true);
+      useStore.setState({ signedOut: false });
       // Between loading and connecting, or while it was away, something may have happened.
       void s.load();
     },
     lost: () => useStore.getState().setLive(false),
+    // The browser does not say why. Only an ended session needs the person; everything else passes.
+    refused: () => {
+      if (useStore.getState().guest) return;
+      void fetch('/api/settings').then(
+        (r) => useStore.setState({ signedOut: r.status === 401 }),
+        () => {},
+      );
+    },
   });
   if (guestName()) socket.setName(guestName());
   return socket;

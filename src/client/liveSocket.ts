@@ -236,6 +236,8 @@ export class LiveSocket {
       /** Connected; from the second time on something may have been missed. */
       ready?: () => void;
       lost?: () => void;
+      /** Could not connect at all. */
+      refused?: () => void;
     } = {},
     private connect: (url: string) => WebSocket = (u) => new WebSocket(u),
   ) {
@@ -269,6 +271,7 @@ export class LiveSocket {
       clearTimeout(opening);
       if (this.ws !== ws) return;
       this.ws = null;
+      if (!this.open && !this.stopped) this.on.refused?.();
       this.open = false;
       for (const d of this.docs.values()) d.lost();
       this.on.lost?.();
