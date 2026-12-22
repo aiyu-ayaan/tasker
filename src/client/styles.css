@@ -1,6 +1,6 @@
 /*
- * Farben, Schriften und Grundformen sind unverändert aus dem Prototyp
- * übernommen – er ist die Vorlage, nicht die Anregung.
+ * White paper to write on (`--bg`), a cool grey desk around it (`--sunk`) and
+ * one bottle green. The names of the tokens come from the prototype.
  *
  * `--line-soft`, `--line-strong` und `--bad` gibt es dort nicht; sie sind hier
  * aus den vorhandenen Tönen abgeleitet, damit beide Namen nebeneinander leben
@@ -8,19 +8,20 @@
  */
 :root {
   color-scheme: light;
-  --bg: #f2f4f1;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --bg: #ffffff;
   --surface: #ffffff;
-  --sunk: #e8ece6;
-  --hover: #e4e9e2;
-  --ink: #1a211f;
-  --muted: #626c67;
-  --faint: #9aa39e;
-  --line: #dce1da;
-  --line-soft: #e8ece6;
-  --line-strong: #c3cbc4;
-  --accent: #2a6b5a;
+  --sunk: #f0f2f2;
+  --hover: #e9eded;
+  --ink: #17201d;
+  --muted: #55605c;
+  --faint: #76807c;
+  --line: #dfe4e3;
+  --line-soft: #eaeeed;
+  --line-strong: #bcc6c3;
+  --accent: #1f6350;
   --accent-ink: #ffffff;
-  --accent-soft: #d9eae3;
+  --accent-soft: #dcebe5;
   --pts: #8e5c0e;
   --pts-soft: #f4e6cb;
   --p1: #b23a2a;
@@ -35,30 +36,25 @@
   --unclear-soft: #e7e0f4;
   --tag-bg-l: 91%;
   --tag-fg-l: 30%;
-  --shadow: 0 10px 32px rgba(22, 34, 29, 0.14);
-  --display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
-  --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
-  /* Nur der Lesetext im Designbuch. */
-  --read: 'IBM Plex Serif', Georgia, serif;
+  --shadow: 0 1px 2px rgba(18, 28, 25, 0.08), 0 12px 32px rgba(18, 28, 25, 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #111513;
-    --surface: #181d1b;
-    --sunk: #0d100f;
-    --hover: #202623;
-    --ink: #e3e8e4;
-    --muted: #9ba49f;
-    --faint: #687170;
-    --line: #28302d;
-    --line-soft: #202623;
-    --line-strong: #3c4643;
-    --accent: #63b69d;
-    --accent-ink: #0c1411;
-    --accent-soft: #1d3830;
+    --bg: #1a1e1f;
+    --surface: #212627;
+    --sunk: #141718;
+    --hover: #2a3031;
+    --ink: #e6eae8;
+    --muted: #a5afab;
+    --faint: #818b88;
+    --line: #2f3637;
+    --line-soft: #282e2f;
+    --line-strong: #4a5455;
+    --accent: #74c2a8;
+    --accent-ink: #0f211b;
+    --accent-soft: #21413a;
     --pts: #e6ae58;
     --pts-soft: #382c15;
     --p1: #e57a66;
@@ -73,25 +69,25 @@
     --unclear-soft: #2c2540;
     --tag-bg-l: 21%;
     --tag-fg-l: 80%;
-    --shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.5);
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #111513;
-  --surface: #181d1b;
-  --sunk: #0d100f;
-  --hover: #202623;
-  --ink: #e3e8e4;
-  --muted: #9ba49f;
-  --faint: #687170;
-  --line: #28302d;
-  --line-soft: #202623;
-  --line-strong: #3c4643;
-  --accent: #63b69d;
-  --accent-ink: #0c1411;
-  --accent-soft: #1d3830;
+  --bg: #1a1e1f;
+  --surface: #212627;
+  --sunk: #141718;
+  --hover: #2a3031;
+  --ink: #e6eae8;
+  --muted: #a5afab;
+  --faint: #818b88;
+  --line: #2f3637;
+  --line-soft: #282e2f;
+  --line-strong: #4a5455;
+  --accent: #74c2a8;
+  --accent-ink: #0f211b;
+  --accent-soft: #21413a;
   --pts: #e6ae58;
   --pts-soft: #382c15;
   --p1: #e57a66;
@@ -106,7 +102,51 @@
   --unclear-soft: #2c2540;
   --tag-bg-l: 21%;
   --tag-fg-l: 80%;
-  --shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/*
+ * The typeface, chosen in the profile (`FONTS` in model.ts). `--read` is what the
+ * user writes at length (notes, design book), `--mono` is for code. The
+ * attribute also stands on the samples in the profile. A monospaced face runs
+ * wide, so it is set a little smaller and closer.
+ */
+/* Declared for every choice: a variable is resolved where it is declared. */
+:root,
+[data-font] {
+  --display: var(--body);
+  --read: var(--body);
+}
+
+:root,
+[data-font='jetbrains'] {
+  --body: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --ui-size: 13px;
+  --read-size: 15px;
+  --track: -0.025em;
+}
+
+[data-font='plex'] {
+  --body: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  --mono: var(--body);
+}
+
+[data-font='grotesk'],
+[data-font='literata'],
+[data-font='system'] {
+  --body: 'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --ui-size: 14px;
+  --read-size: 17px;
+  --track: normal;
+}
+
+[data-font='literata'] {
+  --read: 'Literata', Georgia, serif;
+}
+
+[data-font='system'] {
+  --body: system-ui, sans-serif;
 }
 
 * {
@@ -124,7 +164,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 14px/1.45 var(--body);
+  font: var(--ui-size)/1.45 var(--body);
+  letter-spacing: var(--track);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -133,6 +174,7 @@ input,
 select,
 textarea {
   font: inherit;
+  letter-spacing: inherit;
   color: inherit;
 }
 
@@ -221,51 +263,71 @@ dd {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 360px;
-  padding: 26px 26px 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 8%);
+  max-width: 320px;
 }
 
 .login-brand {
-  margin-bottom: 18px;
-  font-weight: 700;
-  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 36px;
+  font: 700 19px/1 var(--display);
+}
+
+/* The one moment at the door: the outline in the mark writes itself. */
+.login-brand .mark {
+  animation: mark-write 700ms var(--ease) 80ms backwards;
+}
+
+@keyframes mark-write {
+  0% {
+    background-size: 0 5px, 0 4px, 0 4px;
+  }
+  40% {
+    background-size: 100% 5px, 0 4px, 0 4px;
+  }
+  70% {
+    background-size: 100% 5px, 12px 4px, 0 4px;
+  }
 }
 
 .login-card h1 {
-  margin: 0 0 2px;
-  font-size: 22px;
+  margin: 0 0 4px;
+  font-size: 28px;
+  letter-spacing: -0.02em;
 }
 
 .lead-sm {
-  margin: 0 0 16px;
+  margin: 0 0 26px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-bottom: 12px;
-  font-size: 12px;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 13px;
   color: var(--muted);
 }
 
 .field input {
   padding: 9px 11px;
-  font: 14px inherit;
+  font: 15px var(--body);
   color: var(--ink);
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
+  transition: border-color 120ms, box-shadow 120ms;
 }
 
 .field input:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.check-row input {
+  accent-color: var(--accent);
 }
 
 .check-row {
@@ -291,6 +353,7 @@ dd {
   border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
+  transition: border-color 120ms, background-color 120ms, filter 120ms;
 }
 
 .btn:hover {
@@ -299,7 +362,7 @@ dd {
 
 .btn.primary {
   font-weight: 600;
-  color: #fff;
+  color: var(--accent-ink);
   background: var(--accent);
   border-color: var(--accent);
 }

@@ -296,11 +296,16 @@ export type Data = {
   archivedTasks?: Task[];
 };
 
+/** The typefaces to choose from; the first is the default. What each one sets is in `styles.css`. */
+export const FONTS = ['jetbrains', 'plex', 'grotesk', 'literata', 'system'] as const;
+export type Font = (typeof FONTS)[number];
+
 /** Dauerhafte Einstellungen – im Gegensatz zum reinen Anzeigezustand im Client. */
 export type Settings = {
   /** Aufgaben pro Woche, Grundlage von Zeitplan und Prognose. */
   velocity: number;
   theme: 'system' | 'light' | 'dark';
+  font: Font;
   /**
    * Obergrenze je Bild in Kilobyte. Erreicht wird sie im Browser über die
    * Qualität und, wenn die nicht reicht, über die Kantenlänge – gerechnet wird
