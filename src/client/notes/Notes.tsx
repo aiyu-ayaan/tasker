@@ -1,12 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Note } from '@shared/model.js';
-import { notePath } from '@shared/notes.js';
+import { notePath, notesByDay } from '@shared/notes.js';
 import type { Workspace } from '@shared/workspace.js';
 import { refsAsText, useRefResolver } from '../ui/refs.js';
 import { useBook } from '../design/data.js';
 import { Editable } from '../design/Editable.js';
 import { SectionEditor } from '../design/SectionEditor.js';
+import { withTransition } from '../motion.js';
 import { scopeProjectIds, useStore } from '../store.js';
+import { DOC_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { noteMenu, noteTitle } from '../ui/NotesNav.js';
 import '../design/design.css';
@@ -18,21 +21,47 @@ const MAX_RECENT = 24;
 
 const when = (iso: string): string =>
   new Date(iso).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const time = (iso: string): string => new Date(iso).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+
+/** A day in the margin of the overview: “Today”, “Yesterday”, “Sat, 20 December”. */
+const dayLabel = (day: string, ago: number): string => {
+  if (ago === 0) return tx('notes.today');
+  if (ago === 1) return tx('notes.yesterday');
+  const date = new Date(`${day}T12:00`);
+  const thisYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'long', ...(thisYear ? {} : { year: 'numeric' }) });
+};
 
 /** The notes: the open page, or an overview of the latest ones. The page tree is in the sidebar. */
 export default function Notes({ ws }: { ws: Workspace }) {
   const state = useStore();
   const notes = state.boot?.notes ?? [];
   const note = notes.find((n) => n.id === state.selected);
+  const id = note?.id ?? null;
+  const scroller = useRef<HTMLDivElement>(null);
+  const homeTop = useRef(0);
+  /** The page last opened: back in the overview, its title travels to this entry. */
+  const last = useRef<string | null>(null);
+  // A page opens at its top; the overview comes back where it was left.
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = id ? 0 : homeTop.current;
+    if (id) last.current = id;
+  }, [id]);
   return (
     <div className="book notes">
       <div className="center">
-        <div className="scroller">
+        <div
+          className="scroller"
+          ref={scroller}
+          onScroll={(e) => {
+            if (!id) homeTop.current = e.currentTarget.scrollTop;
+          }}
+        >
           {/* One editor per page: the key keeps the texts apart. */}
           {note ? (
             <Page key={note.id} ws={ws} note={note} notes={notes} />
           ) : (
-            <Home ws={ws} notes={notes.filter((n) => scopeProjectIds(state).includes(n.projectId))} />
+            <Home ws={ws} last={last.current} notes={notes.filter((n) => scopeProjectIds(state).includes(n.projectId))} />
           )}
         </div>
       </div>
@@ -50,40 +79,61 @@ const excerpt = (md: string): string =>
     .replace(/[*_`~|]+/g, '')
     .trim();
 
-function Home({ ws, notes }: { ws: Workspace; notes: Note[] }) {
+function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string | null }) {
   const { addNote, reveal } = useStore.getState();
   const resolve = useRefResolver();
+  const oneProject = useStore((s) => s.scope !== 'all');
+  // Only one title at a time may carry the name of the transition.
+  const [moving, setMoving] = useState(last);
   const recent = [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_RECENT);
+  const open = (id: string): void => {
+    flushSync(() => setMoving(id));
+    withTransition(() => reveal(id));
+  };
   return (
-    <div className="notes-board">
+    <div className="notes-log">
       <header className="notes-top">
-        <h1 className="doc-title">{tx(recent.length ? 'notes.recent' : 'notes.title')}</h1>
-        <button className="btn" onClick={() => void addNote()}>
-          + {tx('notes.newPage')}
+        <h1 className="doc-title">{tx('notes.title')}</h1>
+        <button className="btn primary" onClick={() => void addNote()}>
+          {tx('notes.newPage')}
         </button>
       </header>
-      {!recent.length && <p className="doc-sub">{tx('notes.intro')}</p>}
-      <div className="notes-grid">
-        {recent.map((n) => (
-          <button key={n.id} className="notes-card" onClick={() => reveal(n.id)}>
-            <b>
-              <span className="note-ico">{n.icon || '📄'}</span> {noteTitle(n)}
-            </b>
-            <span className="notes-text">{refsAsText(excerpt(n.desc), resolve)}</span>
-            <small>
-              <span className="dot" style={{ background: ws.project(n.projectId)?.color }} />
-              <span>{ws.project(n.projectId)?.name}</span>
-              <time dateTime={n.updatedAt}>{when(n.updatedAt)}</time>
-            </small>
-          </button>
-        ))}
-      </div>
+      {!recent.length && <p className="notes-intro">{tx('notes.intro')}</p>}
+      {notesByDay(recent).map(({ day, ago, notes: entries }) => (
+        <section key={day} className="log-day">
+          <h2>
+            <time dateTime={day}>{dayLabel(day, ago)}</time>
+          </h2>
+          <div>
+            {entries.map((n) => {
+              const text = refsAsText(excerpt(n.desc), resolve);
+              return (
+                <button key={n.id} className="log-entry" onClick={() => open(n.id)}>
+                  <span className="note-ico">{n.icon || DOC_ICON}</span>
+                  <b className={n.title ? '' : 'muted'} style={n.id === moving ? { viewTransitionName: 'note-title' } : undefined}>
+                    {noteTitle(n)}
+                  </b>
+                  <time dateTime={n.updatedAt}>{time(n.updatedAt)}</time>
+                  {text && <span className="log-text">{text}</span>}
+                  {!oneProject && (
+                    <small>
+                      <span className="dot" style={{ background: ws.project(n.projectId)?.color }} />
+                      {ws.project(n.projectId)?.name}
+                    </small>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
 
 function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] }) {
-  const { patch, reveal, addNote, select } = useStore.getState();
+  const { patch, addNote, select } = useStore.getState();
+  const reveal = (id: string): void => withTransition(() => useStore.getState().reveal(id));
   const book = useBook(note.projectId);
   const menu = useMenu();
   const root = useRef<HTMLElement>(null);
@@ -112,7 +162,7 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
     <article className="doc" ref={root}>
       <div className="notes-main">
       <nav className="notes-path" aria-label={tx('notes.path')}>
-        <button onClick={() => select(null)}>
+        <button onClick={() => withTransition(() => select(null))}>
           <span className="dot" style={{ background: project?.color }} /> {project?.name}
         </button>
         {notePath(notes, note.id)
@@ -135,13 +185,12 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
       </nav>
 
       <button
-        className="notes-icon"
-        aria-label={tx('notes.changeIcon')}
-        title={tx('notes.changeIcon')}
+        className={`notes-icon ${note.icon ? '' : 'none'}`}
+        {...(note.icon ? { 'aria-label': tx('notes.changeIcon'), title: tx('notes.changeIcon') } : {})}
         aria-haspopup="menu"
         onClick={(e) => menu.openAt(e.currentTarget, iconMenu(), e.detail === 0)}
       >
-        {note.icon || '📄'}
+        {note.icon || tx('notes.addIcon')}
       </button>
 
       <div
@@ -175,7 +224,8 @@ function Page({ ws, note, notes }: { ws: Workspace; note: Note; notes: Note[] })
         {kids.length > 0 && <h2 className="notes-h">{tx('notes.subpages')}</h2>}
         {kids.map((n) => (
           <button key={n.id} onClick={() => reveal(n.id)}>
-            <span className="note-ico">{n.icon || '📄'}</span> {noteTitle(n)}
+            <span className="note-ico">{n.icon || DOC_ICON}</span>
+            <span>{noteTitle(n)}</span>
           </button>
         ))}
         <button className="muted" onClick={addSubpage}>

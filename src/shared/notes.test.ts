@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mergeText } from './mergeText.js';
 import type { Note } from './model.js';
-import { notePath, noteTree, placeNote } from './notes.js';
+import { notePath, notesByDay, noteTree, placeNote } from './notes.js';
 import { parseQuery, searchNotes } from './search.js';
 
 const note = (id: string, parentId: string | null, order: number, o: Partial<Note> = {}): Note => ({
@@ -22,6 +22,15 @@ describe('notes', () => {
     assert.deepEqual(placeNote(notes, 'b', 'a2', 'before'), { parentId: 'a', order: 0.5 });
     assert.deepEqual(placeNote(notes, 'b', 'a2', 'after'), { parentId: 'a', order: 2 });
     assert.deepEqual(placeNote(notes, 'a2', 'b', 'into'), { parentId: 'b', order: 0 });
+  });
+
+  it('groups pages by the local day of the last edit, newest first', () => {
+    const at = (d: number, h: number): string => new Date(2026, 2, d, h).toISOString();
+    const list = [note('old', null, 0, { updatedAt: at(1, 9) }), note('am', null, 1, { updatedAt: at(30, 0) }), note('pm', null, 2, { updatedAt: at(30, 23) }), note('y', null, 3, { updatedAt: at(29, 23) })];
+    assert.deepEqual(
+      notesByDay(list, new Date(2026, 2, 30, 12)).map((d) => [d.day, d.ago, d.notes.map((n) => n.id)]),
+      [['2026-03-30', 0, ['pm', 'am']], ['2026-03-29', 1, ['y']], ['2026-03-01', 29, ['old']]],
+    );
   });
 
   it('refuses a page under itself, its subpages or another project', () => {
