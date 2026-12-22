@@ -16,7 +16,7 @@ import { refLabel, refResolver, searchRefs, type RefTarget } from '../ui/refs.js
 import { imageUrl } from '../api.js';
 import { CatalogBlock, NEW_CATALOG_COLUMNS } from './Catalog.js';
 import { createDesign, type Book } from './data.js';
-import { parseMarkdown, serializeMarkdown } from './editor/markdown.js';
+import { parseMarkdown, serializeMarkdown, withTrailingLine } from './editor/markdown.js';
 import {
   applyDoc,
   designPlugins,
@@ -26,7 +26,6 @@ import {
   refreshDecorations,
   toggleList,
   toggleQuestion,
-  withTrailingLine,
   type EditorEnv,
 } from './editor/plugins.js';
 import { schema } from './editor/schema.js';

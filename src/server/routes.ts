@@ -43,6 +43,7 @@ import { drawable, renderDrawing } from './drawingImage.js';
 import { createDrawing, drawingPreview, loadDrawings, patchDrawing, removeDrawing } from './drawings.js';
 import { AddonHub, type HubTimes } from './addons.js';
 import { appEvents, type EventBus } from './events.js';
+import type { Filter, Live } from './live.js';
 import {
   addFolder,
   deleteFolder,
@@ -123,7 +124,7 @@ export function dataRoutes(
   ctx: DbCtx,
   bus: EventBus = appEvents,
   /** Für Tests: wie lange ein Änderungs-Strom hält, und die Fristen für Editor-Addons. */
-  o: { streamMs?: number } & HubTimes = {},
+  o: { streamMs?: number; live?: Live } & HubTimes = {},
 ): Hono {
   const app = new Hono();
   const run = (...args: RunArgs) => runWith(ctx, ...args);
@@ -132,6 +133,18 @@ export function dataRoutes(
   const scopeOf = (c: Context): string[] => readable(ctx, userOf(c).id);
   /** The connected add-ons of the user's own projects. */
   const addonsFor = (userId: string) => addons.list().filter((a) => isOwner(ctx, userId, a.projectId));
+
+  /** What of a change a listener gets, here and on the live server. */
+  const filter: Filter = (viewer, file, envelope, to) => {
+    const e = heard(ctx, viewer, file, envelope.event, to);
+    if (!e) return null;
+    // Godot runs on the owner's computer and is only their business.
+    if ((e.type === 'addons' || e.type === 'godot') && !(viewer && !file)) return null;
+    if (e.type === 'godot' && 'projects' in to && !to.projects.some((id) => isOwner(ctx, viewer!.id, id))) return null;
+    return { ...envelope, event: e.type === 'addons' ? { ...e, addons: addonsFor(viewer!.id) } : e };
+  };
+  if (o.live) o.live.filter = filter;
+  const live = !!o.live;
 
   app.use('*', guard(ctx) as MiddlewareHandler);
 
@@ -146,13 +159,13 @@ export function dataRoutes(
       const boot = openFile(ctx, viewerOf(c), file);
       if (!boot) return c.json({ error: tx('routes.notFound') }, 404);
       const isProject = fileOf(ctx, file)?.kind === 'project';
-      return c.json({ ...boot, milestoneLog: isProject ? loadLogs(ctx, [file]) : {}, addons: [] });
+      return c.json({ ...boot, milestoneLog: isProject ? loadLogs(ctx, [file]) : {}, addons: [], live });
     }
     const scope = scopeOf(c);
     const boot = loadBootstrap(ctx, scope);
     // Säulen, Glossar und Kataloge des Designbuchs sowie die Notizen sind per Token nicht freigegeben.
     const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], notes: [], sectionArchived: [] } : boot;
-    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id) });
+    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id), live });
   });
 
   app.get('/archive', (c) => {
@@ -259,14 +272,10 @@ export function dataRoutes(
     return streamSSE(c, async (stream) => {
       if (!viewer) guestStreams++;
       const unsubscribe = bus.subscribe((envelope, to) => {
-        const e = heard(ctx, viewer, file, envelope.event, to);
-        if (!e) return;
-        // Godot runs on the owner's computer and is only their business.
-        if ((e.type === 'addons' || e.type === 'godot') && !(viewer && !file)) return;
-        if (e.type === 'godot' && 'projects' in to && !to.projects.some((id) => isOwner(ctx, viewer!.id, id))) return;
+        const seen = filter(viewer, file, envelope, to);
+        if (!seen) return;
         // Wie beim Startpaket: das Designbuch (außer seinen Abschnitten) geht nicht an Tokens.
-        if (viaToken && (e.type === 'upsert' || e.type === 'delete') && SESSION_ONLY.has(e.kind)) return;
-        const seen = { ...envelope, event: e.type === 'addons' ? { ...e, addons: addonsFor(viewer!.id) } : e };
+        if (viaToken && (seen.event.type === 'upsert' || seen.event.type === 'delete') && SESSION_ONLY.has(seen.event.kind)) return;
         void stream.writeSSE({ id: String(envelope.id), data: JSON.stringify(seen) });
       });
       const leave = asAddon

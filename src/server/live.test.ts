@@ -1,0 +1,240 @@
+/** Live editing through both servers. Needs the live server: `cargo build` in `live/`. */
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, beforeEach, describe, it } from 'node:test';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import * as Y from 'yjs';
+import { LiveSocket, type LiveDoc } from '../client/liveSocket.js';
+import { LIVE_FIELD } from '../shared/live.js';
+import type { Note } from '../shared/model.js';
+import { claim } from './access.js';
+import { createSession, SESSION_COOKIE } from './auth.js';
+import { createDbCtx, type DbCtx } from './db.js';
+import { startBoth } from './liveTesting.js';
+import { syncNote } from './noteDoc.js';
+import { create, patch, storeNoteText } from './repo.js';
+import { setLink } from './shares.js';
+import { addUser } from './testing.js';
+
+const dir = mkdtempSync(join(tmpdir(), 'tasker-live-'));
+let ctx: DbCtx;
+let n = 0;
+const fresh = (): DbCtx => {
+  const c = createDbCtx(join(dir, `${++n}.db`));
+  migrate(c.db, { migrationsFolder: './db/migrations' });
+  return c;
+};
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+const makeNote = (c: DbCtx, projectId: string, desc: string): Note =>
+  create(c, 'note', { projectId, title: 'Page', desc }) as Note;
+const descOf = (c: DbCtx, id: string): string => c.sqlite.prepare('SELECT desc FROM note WHERE id = ?').pluck().get(id) as string;
+
+describe('a page and its live document', () => {
+  let projectId: string;
+  const stored: string[] = [];
+  const sync = (id: string, state: string | null, text: string | null) =>
+    syncNote(ctx, id, state, text, (x) => stored.push(x.desc)) as { data: string | null; text: string; full?: true };
+  const load = (data: string | null, doc = new Y.Doc()): Y.Doc => {
+    if (data) Y.applyUpdate(doc, Buffer.from(data, 'base64'));
+    return doc;
+  };
+  const stateOf = (doc: Y.Doc): string => Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+  const firstText = (doc: Y.Doc): Y.XmlText => (doc.getXmlFragment(LIVE_FIELD).get(0) as Y.XmlElement).get(0) as Y.XmlText;
+
+  before(() => {
+    ctx = fresh();
+    projectId = (create(ctx, 'project', { name: 'P' }) as { id: string }).id;
+  });
+  after(() => ctx.sqlite.close());
+  beforeEach(() => void (stored.length = 0));
+
+  it('is made from everything a page can hold, and opening it changes nothing', () => {
+    const md = [
+      '# Title', '', 'Some **bold**, *slanted*, ~~gone~~, `code` and a [link](https://example.com). See $142 — ü 🎯', '',
+      '- [ ] open', '- [x] done', '  - deeper', '', '3. three', '4. four', '', '> quoted', '', '| a | b |', '| :-- | --: |', '| 1 | 2 |', '',
+      '```js', 'let x = 1;', '```', '', '- ? Why?', '  → Because', '', '==spot==($7)', '', '---', '', '![alt](/api/bilder/xyz)',
+    ].join('\n');
+    const note = makeNote(ctx, projectId, md);
+    const made = sync(note.id, null, null);
+    const again = sync(note.id, stateOf(load(made.data)), made.text);
+    assert.equal(again.data, null);
+    assert.equal(descOf(ctx, note.id), md);
+    assert.deepEqual(stored, []);
+  });
+
+  it('takes what was written live, and what was written elsewhere, together', () => {
+    const note = makeNote(ctx, projectId, 'First.\n\nSecond.');
+    const made = sync(note.id, null, null);
+    const doc = load(made.data);
+    firstText(doc).insert(0, 'Live: ');
+    storeNoteText(ctx, note.id, 'First.\n\nSecond, elsewhere.');
+    const r = sync(note.id, stateOf(doc), made.text);
+    assert.equal(r.text, 'Live: First.\n\nSecond, elsewhere.');
+    assert.equal(descOf(ctx, note.id), r.text);
+    // The document gets the part it did not have, and then both are the same.
+    load(r.data, doc);
+    assert.equal(sync(note.id, stateOf(doc), r.text).data, null);
+  });
+
+  it('does not store more than a page may hold, and does once it is shorter', () => {
+    const note = makeNote(ctx, projectId, 'Short.');
+    const made = sync(note.id, null, null);
+    const doc = load(made.data);
+    firstText(doc).insert(0, 'x'.repeat(200_001));
+    const r = sync(note.id, stateOf(doc), made.text);
+    assert.equal(r.full, true);
+    assert.equal(descOf(ctx, note.id), 'Short.');
+    firstText(doc).delete(0, 200_000);
+    assert.equal(sync(note.id, stateOf(doc), r.text).text, 'xShort.');
+  });
+
+  it('is gone with the page', () => assert.deepEqual(syncNote(ctx, 'nope', null, null, () => {}), { gone: true }));
+});
+
+const BIN = process.env.LIVE_BIN ?? ['debug', 'release'].map((k) => `./live/target/${k}/tasker-live`).find(existsSync);
+
+describe('through both servers', { skip: BIN ? false : 'live server not built (cargo build in live/)' }, () => {
+  let both: Awaited<ReturnType<typeof startBoth>>;
+  let anna: string;
+  let bob: string;
+  let note: Note;
+  const sockets: LiveSocket[] = [];
+
+  const until = async (what: string, ok: () => boolean, ms = 8000): Promise<void> => {
+    for (const end = Date.now() + ms; !ok(); ) {
+      if (Date.now() > end) assert.fail(`timed out: ${what}`);
+      await new Promise((r) => setTimeout(r, 15));
+    }
+  };
+  const Ws = WebSocket as unknown as new (url: string, init: { headers: Record<string, string> }) => WebSocket;
+  const socket = (user: string | null, o: { file?: string; on?: ConstructorParameters<typeof LiveSocket>[1] } = {}): LiveSocket => {
+    const headers: Record<string, string> = user ? { cookie: `${SESSION_COOKIE}=${createSession(ctx, user, false).token}` } : {};
+    const s = new LiveSocket(`ws://127.0.0.1:${both.port}/live${o.file ? `?file=${o.file}` : ''}`, o.on ?? {}, (u) => new Ws(u, { headers }));
+    sockets.push(s);
+    return s;
+  };
+  const textOf = (d: LiveDoc): string => d.doc.getXmlFragment(LIVE_FIELD).toString();
+  const type = (d: LiveDoc, s: string): void =>
+    ((d.doc.getXmlFragment(LIVE_FIELD).get(0) as Y.XmlElement).get(0) as Y.XmlText).insert(0, s);
+  const access = (level: 'everyone' | 'restricted', role: 'view' | 'edit'): void => {
+    setLink(ctx, note.id, level, role);
+    both.bus.publish({ type: 'access' }, null, { projects: [note.projectId] });
+  };
+
+  before(async () => {
+    ctx = fresh();
+    anna = addUser(ctx, 'anna').id;
+    bob = addUser(ctx, 'bob').id;
+    both = await startBoth(ctx, BIN as string, join(dir, 'live.db'));
+  });
+  beforeEach(() => {
+    const p = create(ctx, 'project', { name: 'P' }) as { id: string };
+    claim(ctx, p.id, anna);
+    note = makeNote(ctx, p.id, 'Hello');
+  });
+  after(async () => {
+    for (const s of sockets) s.stop();
+    await both.stop();
+    ctx.sqlite.close();
+  });
+
+  it('two people see each other write, and the page gets it as Markdown', async () => {
+    const [a, b] = [socket(anna).join(note.id), socket(anna).join(note.id)];
+    await until('both have it', () => a.synced && b.synced);
+    type(a, 'A');
+    type(b, 'B');
+    await until('the same text', () => textOf(a) === textOf(b) && /AB|BA/.test(textOf(a)) && !a.pending && !b.pending);
+    await until('stored', () => /^(AB|BA)Hello$/.test(descOf(ctx, note.id)));
+    await until('each other', () => a.people.size === 2 && [...a.people.values()].every((p) => p.name === 'anna'));
+    const version = ctx.sqlite.prepare('SELECT version FROM note WHERE id = ?').pluck().get(note.id) as number;
+    assert.equal(version, note.version, 'renaming must still work while somebody types');
+    // Written outside, for instance by undoing: arrives in the open page.
+    patch(ctx, 'note', note.id, version, { desc: `${descOf(ctx, note.id)} there` });
+    both.bus.publish({ type: 'reload', reason: '' }, null, { projects: [note.projectId] });
+    await until('from outside', () => textOf(a).includes('Hello there') && textOf(b).includes('Hello there'));
+  });
+
+  it('strangers get nothing, and access works at once', async () => {
+    const s = socket(bob).join(note.id);
+    await until('refused', () => s.gone);
+    assert.equal(textOf(s), '');
+    let ready = false;
+    socket(null, { file: note.id, on: { ready: () => (ready = true) } });
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(ready, false);
+
+    const a = socket(anna).join(note.id);
+    access('everyone', 'view');
+    const g = socket(null, { file: note.id }).join(note.id);
+    await until('guest reads', () => g.synced && a.synced);
+    assert.equal(g.role, 'view');
+    type(g, 'not allowed ');
+    await new Promise((r) => setTimeout(r, 300));
+    assert.ok(!textOf(a).includes('not allowed'));
+
+    access('everyone', 'edit');
+    await until('guest may write', () => g.role === 'edit');
+    access('restricted', 'view');
+    await until('guest is out', () => g.gone);
+    assert.equal(textOf(g), '');
+    type(a, 'secret ');
+    await until('kept', () => !a.pending);
+    assert.equal(textOf(g), '');
+  });
+
+  it('nothing confirmed is lost when the live server is killed, and what was not follows', async () => {
+    const [a, b] = [socket(anna).join(note.id), socket(anna).join(note.id)];
+    await until('both have it', () => a.synced && b.synced);
+    type(a, 'confirmed ');
+    await until('confirmed', () => !a.pending);
+    await both.kill();
+    type(a, 'one ');
+    type(b, 'two ');
+    assert.ok(a.pending);
+    await both.startChild();
+    await until('the same again', () => !a.pending && !b.pending && textOf(a) === textOf(b) && ['confirmed', 'one', 'two'].every((w) => textOf(a).includes(w)));
+    assert.equal(textOf(a).split('Hello').length, 2, 'not doubled');
+    await until('stored', () => ['confirmed', 'one', 'two', 'Hello'].every((w) => descOf(ctx, note.id).includes(w)));
+  });
+
+  it('an edit reaches the page after a crash even if nobody comes back', async () => {
+    const s = socket(anna);
+    const a = s.join(note.id);
+    await until('has it', () => a.synced);
+    type(a, 'last words ');
+    await until('confirmed', () => !a.pending);
+    s.stop();
+    await both.kill();
+    // Whether it was stored before the crash or not: afterwards it is.
+    await both.startChild();
+    await until('stored', () => descOf(ctx, note.id) === 'last words Hello');
+  });
+
+  it('changes come over the same connection, to those who may see them', async () => {
+    const got: Record<string, string[]> = { anna: [], bob: [] };
+    const ready = new Set<string>();
+    const watch = (who: 'anna' | 'bob', id: string) =>
+      socket(id, { on: { ready: () => ready.add(who), event: (e) => got[who]?.push(JSON.stringify(e)) } });
+    watch('anna', anna);
+    watch('bob', bob);
+    await until('connected', () => ready.size === 2);
+    both.bus.publish({ type: 'upsert', kind: 'note', object: note }, 'x', { projects: [note.projectId] });
+    await until('anna hears it', () => got['anna']!.some((e) => e.includes(note.id)));
+    assert.deepEqual(got['bob'], []);
+  });
+
+  it('the live server talks to nobody without the secret', async () => {
+    const headers = { connection: 'upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' };
+    const { request } = await import('node:http');
+    for (const path of ['/live', '/control']) {
+      const status = await new Promise((done, fail) => {
+        const r = request({ port: both.livePort, host: '127.0.0.1', path, headers: { ...headers, 'x-live-secret': 'x'.repeat(25), 'x-live-conn': '1', 'x-live-who': 'bnVsbA' } });
+        r.on('response', (res) => done(res.statusCode)).on('upgrade', () => done(101)).on('error', fail).end();
+      });
+      assert.equal(status, 403, path);
+    }
+  });
+});

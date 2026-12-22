@@ -25,6 +25,7 @@ import { GUEST_ROUTES } from './access.js';
 import type { DbCtx } from './db.js';
 import { PRODUCTION } from './env.js';
 import type { EventBus } from './events.js';
+import type { Live } from './live.js';
 import { handleMcp } from './mcp.js';
 import { dataRoutes } from './routes.js';
 import { getSettings } from './settings.js';
@@ -61,6 +62,7 @@ export function buildApp(
     /** The address of the connection; tests have none. */
     address?: (c: Context) => string | undefined;
     status?: Record<string, unknown>;
+    live?: Live;
   } = {},
 ) {
   const signupOpen = o.signup ?? true;
@@ -333,7 +335,7 @@ export function buildApp(
     return user ? c.json({ token: createResetLink(ctx, user.id) }, 201) : c.json({ error: tx('index.notFound') }, 404);
   });
 
-  app.route('/api', dataRoutes(ctx, bus));
+  app.route('/api', dataRoutes(ctx, bus, o.live ? { live: o.live } : {}));
 
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 
