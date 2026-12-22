@@ -12,6 +12,9 @@ dependencies {
     api(libs.okhttp)
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.json)
+    implementation(libs.commonmark)
+    implementation(libs.commonmark.tables)
+    implementation(libs.commonmark.strikethrough)
 
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
