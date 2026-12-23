@@ -5,6 +5,7 @@ const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const en = require('../src/shared/i18n/en.json');
+const { signInOutside, signInUrl } = require('./signin.cjs');
 const { openWindow, pageInFront } = require('./window.cjs');
 
 const SETUP_FILE = join(__dirname, 'setup.html');
@@ -66,6 +67,21 @@ function createWindow() {
 // Applies to every window, including the detached inspector the web app opens.
 app.on('web-contents-created', (_event, contents) => {
   contents.on('will-navigate', (event, url) => {
+    const signIn = fromServer(url) && signInUrl(url);
+    if (signIn) {
+      event.preventDefault();
+      signInOutside({
+        url: signIn,
+        session: contents.session,
+        open: openExternal,
+        done: en['desktop.backToTasker'],
+        failed: en['oauth.failed'],
+      })
+        .catch(() => en['oauth.failed'])
+        // The query makes it a new page; what follows # alone would not.
+        .then((problem) => contents.isDestroyed() || contents.loadURL(problem ? `${signIn.origin}/?again#oauth-error=${encodeURIComponent(problem)}` : signIn.origin));
+      return;
+    }
     if (fromServer(url) || url.startsWith(SETUP_URL)) return;
     event.preventDefault();
     openExternal(url);
