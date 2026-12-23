@@ -2386,5 +2386,17 @@
   "admin.aiPrice": "${0} in, ${1} out",
   "admin.aiPriceHint": "Dollars per million tokens in the text sent and in the answer",
   "admin.aiNoModel": "No such model in the list. It is used as you typed it.",
-  "admin.aiFreePlan": "This service also has a free plan with limits. Which models are in it depends on your account, so it is not marked here."
+  "admin.aiFreePlan": "This service also has a free plan with limits. Which models are in it depends on your account, so it is not marked here.",
+  "admin.aiUsage": "Usage",
+  "admin.aiUsageHint": "Tokens as the services report them. Click a person to see their models. What people wrote is not kept.",
+  "admin.aiPeriod": "Period",
+  "admin.aiToday": "Today",
+  "admin.aiDays": "Last {0} days",
+  "admin.aiPerson": "Person",
+  "admin.aiAnswers": "Answers",
+  "admin.aiIn": "Tokens sent",
+  "admin.aiOut": "Tokens received",
+  "admin.aiTotal": "Total",
+  "admin.aiEverybody": "Everybody",
+  "admin.aiUnknown": "Answers without numbers, because they were stopped or the service gives none: {0}"
 }

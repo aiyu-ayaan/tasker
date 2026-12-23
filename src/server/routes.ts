@@ -300,7 +300,7 @@ export function dataRoutes(
     c.req.raw.signal.addEventListener('abort', () => gone.abort(), { once: true });
     let pieces: Awaited<ReturnType<typeof askAi>>;
     try {
-      pieces = await askAi(ctx, body.data, gone.signal, { fetch: o.aiFetch });
+      pieces = await askAi(ctx, body.data, gone.signal, { fetch: o.aiFetch, user: userOf(c).id });
     } catch (e) {
       // Whoever left before the first word has used the prompt all the same.
       if (gone.signal.aborted) return c.body(null, 408);

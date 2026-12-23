@@ -1,9 +1,10 @@
 import { Hono, type Context } from 'hono';
 import type { z } from 'zod';
-import { aiGroupBody, aiModelsBody, aiPersonPatch, aiProviderBody, aiProviderPatch, type AiAdmin, type AiGroup, type AiPerson, type AiProvider } from '../shared/ai.js';
+import { AI_USAGE_DAYS, aiGroupBody, aiModelsBody, aiPersonPatch, aiProviderBody, aiProviderPatch, type AiAdmin, type AiGroup, type AiPerson, type AiProvider } from '../shared/ai.js';
 import { tx } from '../shared/i18n/index.js';
 import { AiFailed, AiRefused, aiKeyName, askAi, keyFor } from './ai.js';
 import { aiOn, limitOf, usedToday } from './aiLimits.js';
+import { usageOf } from './aiUsage.js';
 import { modelsOf } from './aiModels.js';
 import type { DbCtx } from './db.js';
 import type { EventBus } from './events.js';
@@ -59,6 +60,11 @@ export function aiAdminRoutes(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fet
   app.patch('/', async (c) => {
     const on = ((await c.req.json().catch(() => null)) as { on?: unknown } | null)?.on;
     return typeof on === 'boolean' ? change(c, () => setSetting(ctx, 'ai.on', on ? '1' : '0')) : invalid(c);
+  });
+
+  app.get('/usage', (c) => {
+    const days = AI_USAGE_DAYS.find((d) => String(d) === c.req.query('days'));
+    return days ? c.json({ people: usageOf(ctx, days) }) : invalid(c);
   });
 
   app.post('/models', async (c) => {

@@ -242,6 +242,34 @@ describe('AI', () => {
       assert.equal((await send('anna', 'DELETE', `/admin/ai/groups/${groups[0]!.id}`)).status, 404, 'which stays');
     });
 
+    it('adds up the tokens of everybody by model', async () => {
+      const withUsage = (prompt_tokens: number, completion_tokens: number) => () =>
+        sse(chunk('Hi'), chunk('', 'stop'), { ...chunk(''), choices: [], usage: { prompt_tokens, completion_tokens, total_tokens: prompt_tokens + completion_tokens } });
+      hosts['one'] = withUsage(100, 20);
+      await ask('anna');
+      await ask('anna');
+      hosts['one'] = status(500);
+      await ask('anna');
+      const { body } = await send('anna', 'GET', '/admin/ai/usage?days=7');
+      assert.deepEqual(
+        body.people.map((p: Any) => [p.name, p.models]),
+        [
+          [
+            'anna',
+            [
+              { provider: 'one', model: 'm', answers: 2, input: 200, output: 40, unknown: 0 },
+              { provider: 'two', model: 'm', answers: 1, input: 0, output: 0, unknown: 1 },
+            ],
+          ],
+          ['bob', []],
+        ],
+      );
+      ctx.sqlite.prepare("UPDATE ai_tokens SET day = '2020-01-01'").run();
+      assert.deepEqual((await send('anna', 'GET', '/admin/ai/usage?days=1')).body.people.flatMap((p: Any) => p.models), []);
+      assert.equal((await send('anna', 'GET', '/admin/ai/usage?days=5')).status, 400);
+      assert.equal((await send('bob', 'GET', '/admin/ai/usage?days=7')).status, 403);
+    });
+
     it('is only for those who may write in the text', async () => {
       assert.equal((await ask('bob')).status, 404);
       assert.equal((await ask(null)).status, 401);

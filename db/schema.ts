@@ -936,3 +936,24 @@ export const aiUsage = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
+
+/** What the answers have used, as the provider reports it. Of the texts nothing is kept. */
+export const aiTokens = sqliteTable(
+  'ai_tokens',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** In UTC. */
+    day: text('day').notNull(),
+    /** By name, so that it stays readable when the provider is gone. */
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    answers: integer('answers').notNull(),
+    input: integer('input').notNull(),
+    output: integer('output').notNull(),
+    /** Answers without a report: stopped halfway, or the provider gives none. */
+    unknown: integer('unknown').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day, t.provider, t.model] })],
+);

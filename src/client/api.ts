@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { AiAdmin, aiGroupBody, aiPersonPatch, aiProviderBody, aiProviderPatch, AiBody, AiLine, AiModel, aiModelsBody, AiState } from '@shared/ai.js';
+import type { AiAdmin, aiGroupBody, aiPersonPatch, aiProviderBody, aiProviderPatch, AiBody, AiLine, AiModel, aiModelsBody, AiState, AiUsage } from '@shared/ai.js';
 import { FILE } from './file.js';
 import type {
   ProjectAccess,
@@ -326,6 +326,7 @@ export const api = {
   changeAiProvider: (id: string, p: z.input<typeof aiProviderPatch>) => request<AiAdmin>(`/api/admin/ai/providers/${id}`, { method: 'PATCH', body: JSON.stringify(p) }),
   orderAiProviders: (ids: string[]) => request<AiAdmin>('/api/admin/ai/providers/order', { method: 'PUT', body: JSON.stringify({ ids }) }),
   removeAiProvider: (id: string) => request<AiAdmin>(`/api/admin/ai/providers/${id}`, { method: 'DELETE' }),
+  aiUsage: (days: number) => request<{ people: AiUsage }>(`/api/admin/ai/usage?days=${days}`),
   aiModels: (b: z.input<typeof aiModelsBody>) => post<{ models: AiModel[] }>('/api/admin/ai/models', b),
   testAiProvider: (id: string) => post<{ ok: boolean; text: string }>(`/api/admin/ai/providers/${id}/test`),
   addAiGroup: (g: z.input<typeof aiGroupBody>) => post<AiAdmin>('/api/admin/ai/groups', g),

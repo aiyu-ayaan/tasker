@@ -341,6 +341,91 @@
   white-space: nowrap;
 }
 
+/* ---- Usage */
+.ai-card > header select {
+  flex: none;
+  padding: 7px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px var(--body);
+}
+
+.ai-table {
+  overflow-x: auto;
+}
+
+.ai-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-table th,
+.ai-table td {
+  padding: 9px 16px;
+  border-top: 1px solid var(--line-soft);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ai-table th:first-child {
+  text-align: left;
+}
+
+.ai-table thead th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.ai-table tbody th {
+  font-weight: 400;
+}
+
+.ai-table tfoot :is(th, td) {
+  border-top-color: var(--line-strong);
+  font-weight: 600;
+}
+
+.ai-table button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-table button:disabled {
+  cursor: default;
+}
+
+.ai-table button small {
+  display: block;
+  font-weight: 400;
+}
+
+.ai-table .part th,
+.ai-table .part td {
+  border-top: 0;
+  padding-top: 2px;
+  color: var(--muted);
+}
+
+.ai-table .part th {
+  padding-left: 34px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ai-table + .ai-none {
+  padding-top: 12px;
+}
+
 /* ---- The models of a service */
 .ai-models-top {
   display: flex;

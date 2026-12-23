@@ -69,3 +69,7 @@ export type AiProvider = Omit<z.infer<typeof provider>, 'key'> & { id: string; h
 export type AiGroup = z.infer<typeof aiGroupBody> & { id: string; isDefault: boolean };
 export type AiPerson = { id: string; name: string; email: string; avatar: string; groupId: string; perDay: number | null; unlimited: boolean; used: number; limit: number | null };
 export type AiAdmin = { on: boolean; providers: AiProvider[]; groups: AiGroup[]; people: AiPerson[] };
+
+export const AI_USAGE_DAYS = [1, 7, 30, 365] as const;
+/** What each person has used, by model. `unknown`: answers for which the provider gave no numbers. */
+export type AiUsage = { id: string; name: string; email: string; avatar: string; models: { provider: string; model: string; answers: number; input: number; output: number; unknown: number }[] }[];

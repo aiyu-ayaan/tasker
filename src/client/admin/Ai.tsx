@@ -6,6 +6,7 @@ import { tx } from '../../shared/i18n/index.js';
 import type { Say } from './Admin.js';
 import { AiGroups, AiPeople } from './AiGroups.js';
 import { PriceTag } from './AiModels.js';
+import { AiUsage } from './AiUsage.js';
 import { AiService } from './AiService.js';
 import { loadServices, serviceOf, type Service } from './aiServices.js';
 
@@ -41,6 +42,7 @@ export function Ai({ say }: { say: Say }) {
       <Providers all={ai.providers} act={act} />
       <AiGroups ai={ai} act={act} />
       <AiPeople ai={ai} act={act} />
+      <AiUsage stamp={ai} />
     </>
   );
 }
