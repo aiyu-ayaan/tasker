@@ -193,10 +193,11 @@ Encrypted projects open on every device somebody signs in on, because the server
 whoever has both, or runs the server, can. If that key is lost, encrypted projects cannot be opened any more, so back
 it up as well, best in another place than the data.
 
-**AI** is off until an administrator sets it up under `/admin`: choose a service (OpenAI, Anthropic, Google, NVIDIA,
-OpenRouter, OpenCode Zen, Ollama and others, or any address that speaks the protocol of OpenAI), enter a model and a
-key, and say how often people may ask per day. With several services, the next one answers when one fails. Only then
+**AI** is off until an administrator sets it up under `/admin`: choose one of about 290 services (OpenAI, Anthropic,
+Google, NVIDIA, OpenRouter, OpenCode Zen, Ollama and others, or any address that speaks the protocol of OpenAI), enter
+a key, pick a model from the list with prices, and say how often people may ask per day. With several services, the next one answers when one fails. Only then
 does "Ask AI" appear in the editor. The text somebody asks about goes to that service; texts of encrypted projects never do.
+The same page shows how many tokens each person has used.
 
 **Reach it from anywhere** through a reverse proxy with TLS (Caddy, nginx, Cloudflare Tunnel). It has to pass
 WebSockets on for `/live`; nginx needs the `Upgrade` and `Connection` headers. Without a live server, do not buffer

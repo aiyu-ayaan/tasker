@@ -76,7 +76,12 @@ Design: [admin-ai-backup-design.md](superpowers/specs/2026-12-23-admin-ai-backup
   instructions for each action stand in `ai.ts`, what can be asked for in `src/shared/ai.ts`.
 - Unlike the design, a 400, 413 or 422 goes on to the next provider too: Google and xAI answer a wrong key with 400.
 - Web: `AskAi.tsx` is the panel, `editor/aiText.ts` brings the answer into the text. Android: `AskAi.kt` and `AiText.kt`.
-- Services to choose by name are in `src/client/admin/aiPresets.ts`; all but three are only an address.
+- The services to choose from are in `src/client/admin/aiServices.json`, made from models.dev by
+  `node scripts/ai-services.mjs`. Run it again for new services and prices. It leaves out subscriptions that may only be
+  used in coding agents, and services with a sign-in other than a key.
+- `aiModels.ts` asks the service itself for its models. A price it does not give comes from the list above; "Free" shows
+  only where the price is zero. The free plans of Google and Groq depend on the account and are only mentioned.
+- `aiUsage.ts` adds up tokens by person, day and model (table `ai_tokens`). Texts are never kept.
 - AI is not offered in encrypted projects.
 
 Backups (#24) have no code yet.
