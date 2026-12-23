@@ -1,9 +1,10 @@
 import { Hono, type Context } from 'hono';
 import type { z } from 'zod';
-import { aiGroupBody, aiPersonPatch, aiProviderBody, aiProviderPatch, type AiAdmin, type AiGroup, type AiPerson, type AiProvider } from '../shared/ai.js';
+import { aiGroupBody, aiModelsBody, aiPersonPatch, aiProviderBody, aiProviderPatch, type AiAdmin, type AiGroup, type AiPerson, type AiProvider } from '../shared/ai.js';
 import { tx } from '../shared/i18n/index.js';
-import { AiFailed, AiRefused, aiKeyName, askAi } from './ai.js';
+import { AiFailed, AiRefused, aiKeyName, askAi, keyFor } from './ai.js';
 import { aiOn, limitOf, usedToday } from './aiLimits.js';
+import { modelsOf } from './aiModels.js';
 import type { DbCtx } from './db.js';
 import type { EventBus } from './events.js';
 import { newId } from './ids.js';
@@ -58,6 +59,17 @@ export function aiAdminRoutes(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fet
   app.patch('/', async (c) => {
     const on = ((await c.req.json().catch(() => null)) as { on?: unknown } | null)?.on;
     return typeof on === 'boolean' ? change(c, () => setSetting(ctx, 'ai.on', on ? '1' : '0')) : invalid(c);
+  });
+
+  app.post('/models', async (c) => {
+    const b = await read(c, aiModelsBody);
+    if (!b) return invalid(c);
+    try {
+      return c.json({ models: await modelsOf(b.kind, b.baseUrl, b.key || (b.id ? keyFor(ctx, b.id, b.kind, b.baseUrl) : ''), o.fetch) });
+    } catch (e) {
+      const status = e instanceof Error && /^\d{3}$/.test(e.message) ? e.message : '';
+      return c.json({ error: status === '401' || status === '403' || status === '400' ? tx('ai.keyRefused', status) : tx('ai.noModels') }, 502);
+    }
   });
 
   app.post('/providers', async (c) => {

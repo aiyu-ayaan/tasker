@@ -57,6 +57,10 @@ const provider = z.object({
 const hasAddress = (p: { kind?: AiKind | undefined; baseUrl?: string | undefined }): boolean => p.kind !== 'openai' || !!p.baseUrl;
 export const aiProviderBody = provider.refine(hasAddress, { path: ['baseUrl'], message: 'missing' });
 export const aiProviderPatch = provider.partial();
+/** Asks a service what models it has. `id`: a provider there is, whose stored key is used if none is given. */
+export const aiModelsBody = provider.pick({ kind: true, baseUrl: true, key: true }).extend({ id: z.string().max(64).optional() }).refine(hasAddress);
+/** `price`: dollars for a million tokens in and out, `null` if nobody says. */
+export type AiModel = { id: string; price: [number, number] | null };
 const perDay = z.number().int().min(0).max(100_000).nullable();
 export const aiGroupBody = z.object({ name: z.string().trim().min(1).max(80), perDay });
 export const aiPersonPatch = z.object({ groupId: z.string().max(64), perDay, unlimited: z.boolean() }).partial();

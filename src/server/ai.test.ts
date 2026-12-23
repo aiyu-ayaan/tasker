@@ -112,6 +112,30 @@ describe('AI', () => {
     assert.equal((await send('anna', 'POST', '/admin/ai/providers', { kind: 'openai', name: 'x', baseUrl: '', model: 'm', on: true })).status, 400);
   });
 
+  it('asks a service for its models, with the stored key only at its own address', async () => {
+    const { providers } = await provider('one');
+    const id = providers[0]!.id;
+    const models = (body: Any) => send('anna', 'POST', '/admin/ai/models', body);
+    const answers = (data: unknown) => () => Response.json(data);
+    hosts = {
+      one: answers({ data: [{ id: 'a', pricing: { prompt: '0.000001', completion: '0.000002' } }, { id: 'b:free', pricing: { prompt: '0', completion: '0' } }, { id: 'auto', pricing: { prompt: '-1', completion: '-1' } }, { id: 'text-embed-1' }, { odd: true }, 7] }),
+      two: answers([{ id: 'x', pricing: { input: 0, output: 0 } }]),
+      'generativelanguage.googleapis.com': answers({ models: [{ name: 'models/gemini-x', supportedGenerationMethods: ['generateContent'] }, { name: 'models/other', supportedGenerationMethods: ['embedContent'] }] }),
+    };
+    asked = [];
+    const there = await models({ kind: 'openai', baseUrl: 'https://one/v1', id });
+    assert.deepEqual(there.body.models, [{ id: 'a', price: [1, 2] }, { id: 'b:free', price: [0, 0] }, { id: 'auto', price: null }]);
+    assert.equal(asked[0]!.auth, 'Bearer key-of-one');
+    assert.deepEqual((await models({ kind: 'openai', baseUrl: 'https://two/v1', id })).body.models, [{ id: 'x', price: null }], 'an unknown unit is no price');
+    assert.equal(asked[1]!.auth, null, 'the key stays with its address');
+    assert.deepEqual((await models({ kind: 'google', baseUrl: '', key: 'k' })).body.models, [{ id: 'gemini-x', price: null }]);
+    hosts['one'] = status(401);
+    const refused = await models({ kind: 'openai', baseUrl: 'https://one/v1', id });
+    assert.equal(refused.status, 502);
+    assert.match(refused.body.error, /key/);
+    assert.equal((await send('bob', 'POST', '/admin/ai/models', { kind: 'openai', baseUrl: 'https://one/v1' })).status, 403);
+  });
+
   describe('switched on', () => {
     beforeEach(async () => {
       await admin('PATCH', '', { on: true });

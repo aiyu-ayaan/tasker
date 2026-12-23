@@ -3,6 +3,7 @@ import type { AiProvider } from '@shared/ai.js';
 import { api } from '../api.js';
 import { tx } from '../../shared/i18n/index.js';
 import { Remove, type Act } from './Ai.js';
+import { ModelField } from './AiModels.js';
 import { hasGap, loadServices, searchServices, serviceOf, type Service } from './aiServices.js';
 import { Modal } from './Modal.js';
 
@@ -92,16 +93,15 @@ function Details({ p, service, act, onOther, onSaved, onRemoved }: { p: AiProvid
         <input autoFocus type="password" autoComplete="new-password" value={key} placeholder={kept ? tx('settings.secretKept') : ''} onChange={(e) => setKey(e.target.value)} />
         {p?.hasKey && !kept ? <small>{tx('admin.aiKeyMoves')}</small> : local && <small>{tx('admin.aiNoKey')}</small>}
       </label>
-      <label className="field">
-        <span>{tx('admin.aiModel')}</span>
-        <input required maxLength={200} list="ai-models" value={model} spellCheck={false} onChange={(e) => setModel(e.target.value)} />
-        <datalist id="ai-models">
-          {service.models.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
-        <small>{tx(service.models.length ? 'admin.aiModelHint' : 'admin.aiModelFree')}</small>
-      </label>
+      <ModelField
+        value={model}
+        set={setModel}
+        known={service.models}
+        from={{ kind: service.kind, baseUrl: baseUrl.trim(), key: key.trim(), ...(p ? { id: p.id } : {}) }}
+        // Without a key only what needs none answers.
+        ready={!hasGap(baseUrl) && (!!key.trim() || kept || local || service.id === 'openrouter' || service.id === 'nvidia')}
+        service={service}
+      />
       <label className="field">
         <span>{tx(service.kind === 'openai' ? 'admin.aiAddress' : 'admin.aiAddressOptional')}</span>
         <input ref={address} type={hasGap(baseUrl) ? 'text' : 'url'} required={service.kind === 'openai'} spellCheck={false} placeholder={service.kind === 'openai' ? 'https://example.com/v1' : ''} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />

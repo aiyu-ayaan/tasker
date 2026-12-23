@@ -84,6 +84,12 @@ async function* answer(ctx: DbCtx, p: Row, prompt: Prompt, signal: AbortSignal, 
   yield { done: true, cut };
 }
 
+/** The stored key, but only for the address it was given for. */
+export function keyFor(ctx: DbCtx, id: string, kind: AiKind, baseUrl: string): string {
+  const p = ctx.sqlite.prepare('SELECT id, kind, base_url, model, key FROM ai_provider WHERE id = ?').get(id) as Row | undefined;
+  return p?.key && p.kind === kind && p.base_url === baseUrl ? (openSecret(ctx, aboutKey(id), p.key) ?? '') : '';
+}
+
 const plain = (e: unknown): unknown => (RetryError.isInstance(e) ? e.lastError : e);
 const says = (e: unknown): string => {
   const status = APICallError.isInstance(e) && e.statusCode ? `${e.statusCode}: ` : '';

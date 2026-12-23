@@ -2363,7 +2363,6 @@
   "admin.aiNotFound": "No service with this name. If it is OpenAI-compatible, enter its address below.",
   "admin.aiOtherService": "Other service",
   "admin.aiSaveTest": "Save and test",
-  "admin.aiModelHint": "Click for a list, or type the ID the service gives it.",
   "admin.aiModelFree": "The ID the service gives it.",
   "admin.aiGap": "Replace the parts in ${…} with those of your account.",
   "admin.aiNoKey": "Most programs on your own machine need no key.",
@@ -2374,5 +2373,18 @@
   "admin.aiDefaultHint": "Everybody who is in no other group is in this one.",
   "admin.aiCreateGroup": "Create group",
   "admin.aiUsedFree": "{0} today",
-  "admin.close": "Close"
+  "admin.close": "Close",
+  "ai.keyRefused": "The service refuses this key ({0}).",
+  "ai.noModels": "The service does not say which models it has.",
+  "admin.aiBusy": "The service is busy or the limit of this key is reached; the settings are not at fault. {0}",
+  "admin.aiModelsLoading": "Asking the service for its models…",
+  "admin.aiModelsLive": "Models of the service right now: {0}",
+  "admin.aiModelsKnown": "Known models. With the key, the service is asked for its current ones.",
+  "admin.aiModelsFail": "{0} These are the known models.",
+  "admin.aiFree": "Free",
+  "admin.aiFreeOnly": "Only free ones ({0})",
+  "admin.aiPrice": "${0} in, ${1} out",
+  "admin.aiPriceHint": "Dollars per million tokens in the text sent and in the answer",
+  "admin.aiNoModel": "No such model in the list. It is used as you typed it.",
+  "admin.aiFreePlan": "This service also has a free plan with limits. Which models are in it depends on your account, so it is not marked here."
 }

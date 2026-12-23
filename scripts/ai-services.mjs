@@ -41,7 +41,7 @@ for (const [id, p] of Object.entries(all)) {
   const anthropic = p.npm === '@ai-sdk/anthropic';
   if (!(id in ADDRESS) && !(p.api && (anthropic || /openai-compatible$|ai-sdk\/openai$|openrouter/.test(p.npm)))) continue;
   const kind = KIND[id] ?? (anthropic ? 'anthropic' : 'openai');
-  const models = Object.values(p.models).filter(isText).sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? '')).map((m) => m.id);
+  const models = Object.values(p.models).filter(isText).sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? '')).map((m) => (m.cost?.input >= 0 && m.cost?.output >= 0 ? [m.id, m.cost.input, m.cost.output] : [m.id]));
   out.push({ id, name: NAME[id] ?? p.name, kind, baseUrl: (id in ADDRESS ? ADDRESS[id] : p.api)?.replace(/\/+$/, '') ?? '', models });
 }
 const rank = (s) => (KNOWN.indexOf(s.id) + KNOWN.length + 1) % (KNOWN.length + 1);

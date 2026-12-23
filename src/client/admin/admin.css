@@ -117,7 +117,7 @@
   font-size: 12px;
 }
 
-.ai-what small {
+.ai-what > small:last-child {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -339,6 +339,75 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---- The models of a service */
+.ai-models-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+  font-size: 12px;
+}
+
+.ai-models-top input {
+  accent-color: var(--accent);
+  vertical-align: -2px;
+}
+
+.ai-models ul {
+  height: 176px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.ai-models li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.ai-models li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ai-models li:hover,
+.ai-models li.at {
+  background: var(--hover);
+}
+
+.ai-models li[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.ai-models li.none {
+  color: var(--muted);
+  cursor: default;
+}
+
+.ai-price {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ai-free {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .ai-choice {

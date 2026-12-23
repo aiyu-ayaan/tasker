@@ -5,7 +5,9 @@ import { message, Row } from '../ui/setParts.js';
 import { tx } from '../../shared/i18n/index.js';
 import type { Say } from './Admin.js';
 import { AiGroups, AiPeople } from './AiGroups.js';
+import { PriceTag } from './AiModels.js';
 import { AiService } from './AiService.js';
+import { loadServices, serviceOf, type Service } from './aiServices.js';
 
 /** Carries out a change and answers with everything as it is then, or `null` if it failed. */
 export type Act = (what: () => Promise<AiAdmin>, said?: string) => Promise<AiAdmin | null>;
@@ -55,6 +57,9 @@ function Providers({ all, act }: { all: AiProvider[]; act: Act }) {
   const [open, setOpen] = useState<AiProvider | 'new' | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const [services, setServices] = useState<Service[]>([]);
+  useEffect(() => void loadServices().then(setServices), []);
+  const modelOf = (p: AiProvider) => serviceOf(services, p)?.models.find((m) => m.id === p.model);
   const [tests, setTests] = useState<Record<string, { ok: boolean | null; text: string }>>({});
 
   const move = (id: string, to: number): void => {
@@ -72,7 +77,7 @@ function Providers({ all, act }: { all: AiProvider[]; act: Act }) {
     const say = (ok: boolean | null, text: string): void => setTests((t) => ({ ...t, [id]: { ok, text } }));
     say(null, tx('admin.aiTesting'));
     const r = await api.testAiProvider(id).catch((e: unknown) => ({ ok: false, text: message(e, '') }));
-    say(r.ok, tx(r.ok ? 'admin.aiWorks' : 'admin.aiDoesNot', r.text));
+    say(r.ok, tx(r.ok ? 'admin.aiWorks' : /^(429|503|529):/.test(r.text) ? 'admin.aiBusy' : 'admin.aiDoesNot', r.text));
     void act(api.ai, '');
   };
 
@@ -119,7 +124,7 @@ function Providers({ all, act }: { all: AiProvider[]; act: Act }) {
               </span>
               <span className="ai-place">{i + 1}</span>
               <div className="ai-what">
-                <b>{p.name}</b>
+                <b>{p.name}</b> <PriceTag m={modelOf(p) ?? { id: p.model, price: null }} />
                 <small>
                   {p.model} ({whereIs(p)})
                 </small>
