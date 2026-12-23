@@ -1,7 +1,7 @@
 import { hash, verify } from '@node-rs/argon2';
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, lt, ne } from 'drizzle-orm';
-import { passwordResets, sessions, users } from '../../db/schema.js';
+import { and, eq, lt, ne, sql } from 'drizzle-orm';
+import { apiTokens, oauthIdentities, passwordResets, resourceOwners, sessions, settings, users } from '../../db/schema.js';
 import type { DbCtx } from './db.js';
 import { newId } from './ids.js';
 import { tx } from '../shared/i18n/index.js';
@@ -29,7 +29,24 @@ export const userById = (ctx: DbCtx, id: string): User | null => {
   return row ? toUser(row) : null;
 };
 
-export const listUsers = (ctx: DbCtx): User[] => ctx.db.select().from(users).orderBy(users.createdAt).all().map(toUser);
+/** Everybody, for the administrator. */
+export function listUsers(ctx: DbCtx) {
+  const seen = ctx.sqlite.prepare('SELECT max(last_seen_at) FROM session WHERE user_id = ?').pluck();
+  const projects = ctx.sqlite
+    .prepare('SELECT count(*) FROM resource_owner o JOIN project p ON p.id = o.id WHERE o.user_id = ?')
+    .pluck();
+  return ctx.db.select().from(users).orderBy(users.createdAt).all().map((r) => ({
+    ...toUser(r),
+    createdAt: r.createdAt,
+    lastSeenAt: seen.get(r.id) as string | null,
+    projects: projects.get(r.id) as number,
+    providers: providersOf(ctx, r.id),
+  }));
+}
+
+/** Where else somebody can sign in from. */
+export const providersOf = (ctx: DbCtx, userId: string): string[] =>
+  ctx.db.select({ p: oauthIdentities.provider }).from(oauthIdentities).where(eq(oauthIdentities.userId, userId)).all().map((r) => r.p);
 
 export const administrator = (ctx: DbCtx): User | null => {
   const row = ctx.db.select().from(users).where(eq(users.admin, true)).get();
@@ -42,9 +59,12 @@ export class EmailTaken extends Error {
   }
 }
 
-/** Creates an account. The first one on a server is the administrator. */
-export async function createUser(ctx: DbCtx, input: { email: string; name: string; password: string }): Promise<User> {
-  const passwordHash = await hash(input.password);
+/** Stands where the hash would be if somebody has no password; no password matches it. */
+const NO_PASSWORD = '!';
+
+/** Creates an account, without a password for somebody who signs in elsewhere. The first one on a server is the administrator. */
+export async function createUser(ctx: DbCtx, input: { email: string; name: string; password: string | null }): Promise<User> {
+  const passwordHash = input.password === null ? NO_PASSWORD : await hash(input.password);
   const email = normal(input.email);
   // Nothing is awaited from here on, so two sign-ups cannot both be the first.
   return ctx.sqlite.transaction(() => {
@@ -73,37 +93,25 @@ export function updateUser(ctx: DbCtx, id: string, patch: { name?: string; avata
   return userById(ctx, id);
 }
 
-/**
- * Legt beim ersten Start das Konto aus TASKER_EMAIL und TASKER_PASSWORD an.
- *
- * Existiert schon eins, werden beide Variablen ignoriert – sonst würde ein im
- * Profil geändertes Passwort beim nächsten Deploy überschrieben. Zum
- * Zurücksetzen des vergessenen Administrator-Passworts dient TASKER_PASSWORD_RESET.
- */
-export async function bootstrapAccount(ctx: DbCtx, env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  const email = env['TASKER_EMAIL']?.trim();
-  const password = env['TASKER_PASSWORD'];
-  const admin = administrator(ctx);
+/** Gives or takes the administration. `false`: it would leave the server without an administrator. */
+export function setAdmin(ctx: DbCtx, id: string, admin: boolean): boolean {
+  const other = ctx.db.select({ id: users.id }).from(users).where(and(eq(users.admin, true), ne(users.id, id))).get();
+  if (!admin && !other) return false;
+  ctx.db.update(users).set({ admin }).where(eq(users.id, id)).run();
+  return true;
+}
 
-  if (!admin) {
-    if (!email || !password) {
-      console.warn(tx('auth.warningThereIsNoAccount') + tx('auth.firstSignUpIsAdmin'));
-      return;
-    }
-    await createUser(ctx, { email, name: env['TASKER_NAME'] ?? '', password });
-    console.log(tx('auth.accountCreatedFor', email));
-    return;
-  }
-
-  if (env['TASKER_PASSWORD_RESET'] === '1') {
-    if (!password) {
-      console.warn(tx('auth.taskerPasswordReset1Is'));
-      return;
-    }
-    ctx.db.update(users).set({ passwordHash: await hash(password) }).where(eq(users.id, admin.id)).run();
-    ctx.db.delete(sessions).where(eq(sessions.userId, admin.id)).run();
-    console.warn(tx('auth.passwordWasResetAndAll') + tx('auth.nowRemoveTaskerPasswordReset'));
-  }
+/** Removes an account. Its projects are not deleted: they go to `heir`. */
+export function removeUser(ctx: DbCtx, id: string, heir: string): void {
+  ctx.sqlite.transaction(() => {
+    ctx.db.update(resourceOwners).set({ userId: heir }).where(eq(resourceOwners.userId, id)).run();
+    // These two got their column later, without a cascade.
+    ctx.db.delete(sessions).where(eq(sessions.userId, id)).run();
+    ctx.db.delete(apiTokens).where(eq(apiTokens.userId, id)).run();
+    const prefix = `user.${id}.`;
+    ctx.db.delete(settings).where(eq(sql`substr(${settings.key}, 1, ${prefix.length})`, prefix)).run();
+    ctx.db.delete(users).where(eq(users.id, id)).run();
+  })();
 }
 
 /**
@@ -118,7 +126,7 @@ export async function changePassword(
   keepSession?: string,
 ): Promise<boolean> {
   const row = ctx.db.select().from(users).where(eq(users.id, userId)).get();
-  if (!row || !(await verify(row.passwordHash, current))) return false;
+  if (!row || !(await verify(row.passwordHash, current).catch(() => false))) return false;
   ctx.db.update(users).set({ passwordHash: await hash(next) }).where(eq(users.id, userId)).run();
   ctx.db.delete(sessions)
     .where(and(eq(sessions.userId, userId), keepSession ? ne(sessions.id, tokenHash(keepSession)) : undefined))

@@ -1,0 +1,184 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import { oauthIdentities, users } from '../../db/schema.js';
+import { createUser, userById, type User } from './auth.js';
+import type { DbCtx } from './db.js';
+import { getSetting, setSetting } from './settings.js';
+import { tx } from '../shared/i18n/index.js';
+
+/**
+ * Signing in with an account elsewhere (authorization code with PKCE). The administrator sets
+ * the providers up in the settings. What counts is the provider's own id of the person. An email
+ * never joins two accounts by itself: nobody here has proven that theirs is really theirs.
+ */
+
+export const PROVIDERS = ['google', 'github', 'microsoft'] as const;
+export type Provider = (typeof PROVIDERS)[number];
+export const isProvider = (p: string): p is Provider => (PROVIDERS as readonly string[]).includes(p);
+
+const ENDPOINTS: Record<Provider, { authorize: string; token: string; scope: string }> = {
+  google: {
+    authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
+    token: 'https://oauth2.googleapis.com/token',
+    scope: 'openid email profile',
+  },
+  github: {
+    authorize: 'https://github.com/login/oauth/authorize',
+    token: 'https://github.com/login/oauth/access_token',
+    scope: 'read:user user:email',
+  },
+  microsoft: {
+    authorize: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    scope: 'openid email profile',
+  },
+};
+
+/* ------------------------------------------------------------------ Set-up */
+
+const key = (p: Provider, what: 'id' | 'secret'): string => `oauth.${p}.${what}`;
+const config = (ctx: DbCtx, p: Provider): { id: string; secret: string } | null => {
+  const [id, secret] = [getSetting(ctx, key(p, 'id')), getSetting(ctx, key(p, 'secret'))];
+  return id && secret ? { id, secret } : null;
+};
+
+export const enabledProviders = (ctx: DbCtx): Provider[] => PROVIDERS.filter((p) => config(ctx, p));
+
+/** For the administrator. The secret stays here; only whether there is one is told. */
+export const listProviders = (ctx: DbCtx) =>
+  PROVIDERS.map((p) => ({ provider: p, clientId: getSetting(ctx, key(p, 'id')) ?? '', hasSecret: !!getSetting(ctx, key(p, 'secret')) }));
+
+/** An empty id turns the provider off; without a new secret the one there stays. */
+export function setProvider(ctx: DbCtx, p: Provider, clientId: string, secret: string | undefined, origin: string): void {
+  setSetting(ctx, key(p, 'id'), clientId);
+  if (!clientId) setSetting(ctx, key(p, 'secret'), '');
+  else if (secret) setSetting(ctx, key(p, 'secret'), secret);
+  // Behind a proxy the server does not know its own address; the browser of the administrator does.
+  setSetting(ctx, 'server.origin', origin);
+}
+
+const redirectUri = (ctx: DbCtx, p: Provider): string => `${getSetting(ctx, 'server.origin') ?? ''}/api/oauth/${p}/callback`;
+
+/* -------------------------------------------------------------------- Flow */
+
+/** Its message is for the person signing in. */
+export class OAuthError extends Error {}
+
+export type Identity = { provider: Provider; subject: string; email: string; name: string };
+const random = (): string => randomBytes(32).toString('base64url');
+export const challengeOf = (verifier: string): string => createHash('sha256').update(verifier).digest('base64url');
+
+/** Where the browser goes, and what has to be remembered until it is back. */
+export function begin(ctx: DbCtx, p: Provider): { url: string; state: string; verifier: string } {
+  const c = config(ctx, p);
+  if (!c) throw new OAuthError(tx('oauth.notSetUp'));
+  const [state, verifier] = [random(), random()];
+  const url = new URL(ENDPOINTS[p].authorize);
+  url.search = new URLSearchParams({
+    client_id: c.id,
+    redirect_uri: redirectUri(ctx, p),
+    response_type: 'code',
+    scope: ENDPOINTS[p].scope,
+    state,
+    code_challenge: challengeOf(verifier),
+    code_challenge_method: 'S256',
+    prompt: 'select_account',
+  }).toString();
+  return { url: url.href, state, verifier };
+}
+
+/** Who came back. Asked over TLS directly from the provider, so no signature has to be checked. */
+export async function identify(ctx: DbCtx, p: Provider, code: string, verifier: string, get: typeof fetch = fetch): Promise<Identity> {
+  const c = config(ctx, p);
+  if (!c) throw new OAuthError(tx('oauth.notSetUp'));
+  const ask = async (url: string, init: RequestInit): Promise<any> => {
+    const res = await get(url, { ...init, signal: AbortSignal.timeout(15_000) });
+    const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    if (!res.ok || !body || body.error) {
+      console.error(`oauth ${p}: ${new URL(url).host} answered ${res.status}`, body?.error ?? '');
+      throw new OAuthError(tx('oauth.failed'));
+    }
+    return body;
+  };
+  const token = await ask(ENDPOINTS[p].token, {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: c.id,
+      client_secret: c.secret,
+      code,
+      redirect_uri: redirectUri(ctx, p),
+      code_verifier: verifier,
+    }).toString(),
+  });
+  const headers = { accept: 'application/json', authorization: `Bearer ${token.access_token}`, 'user-agent': 'Tasker' };
+
+  let who: { subject: unknown; email: unknown; name: unknown };
+  if (p === 'github') {
+    const [me, emails] = await Promise.all([
+      ask('https://api.github.com/user', { headers }),
+      ask('https://api.github.com/user/emails', { headers }),
+    ]);
+    const primary = (emails as { email: string; primary: boolean; verified: boolean }[]).find((e) => e.primary && e.verified);
+    who = { subject: me.id, email: primary?.email, name: me.name || me.login };
+  } else if (p === 'google') {
+    const me = await ask('https://openidconnect.googleapis.com/v1/userinfo', { headers });
+    who = { subject: me.sub, email: me.email_verified === true ? me.email : null, name: me.name };
+  } else {
+    const me = await ask('https://graph.microsoft.com/oidc/userinfo', { headers });
+    who = { subject: me.sub, email: me.email, name: me.name };
+  }
+  if (!who.subject) throw new OAuthError(tx('oauth.failed'));
+  if (typeof who.email !== 'string' || !who.email.includes('@')) throw new OAuthError(tx('oauth.noEmail'));
+  return { provider: p, subject: String(who.subject), email: who.email, name: typeof who.name === 'string' ? who.name.slice(0, 80) : '' };
+}
+
+/**
+ * The person behind an identity. With `me`, somebody signed in, it is connected to them;
+ * otherwise it signs in, or creates an account where that is allowed.
+ */
+export async function personOf(ctx: DbCtx, who: Identity, me: User | null, mayCreate: boolean): Promise<User> {
+  const row = ctx.db
+    .select()
+    .from(oauthIdentities)
+    .where(and(eq(oauthIdentities.provider, who.provider), eq(oauthIdentities.subject, who.subject)))
+    .get();
+  if (row) {
+    if (me && row.userId !== me.id) throw new OAuthError(tx('oauth.usedByOther'));
+    return userById(ctx, row.userId) as User;
+  }
+  if (!me) {
+    const email = who.email.trim().toLowerCase();
+    if (ctx.db.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) throw new OAuthError(tx('oauth.emailHasAccount'));
+    if (!mayCreate) throw new OAuthError(tx('index.signupClosed'));
+  }
+  const user = me ?? (await createUser(ctx, { email: who.email, name: who.name, password: null }));
+  ctx.db.insert(oauthIdentities).values({ provider: who.provider, subject: who.subject, email: who.email, userId: user.id }).run();
+  return user;
+}
+
+/* -------------------------------------------------------------------- Apps */
+
+/**
+ * The desktop and Android apps sign in through the system's browser (RFC 8252): the browser hands
+ * a code to the app on the same device, and only who began with the matching secret can use it.
+ */
+const GRANT_MS = 2 * 60_000;
+const grants = new Map<string, { who: Identity; challenge: string; until: number }>();
+
+export const isAppRedirect = (to: string): boolean => /^http:\/\/127\.0\.0\.1:\d{2,5}\/$/.test(to) || to === 'web+tasker:oauth';
+
+export function grant(who: Identity, challenge: string): string {
+  const now = Date.now();
+  for (const [k, g] of grants) if (g.until < now) grants.delete(k);
+  const code = random();
+  grants.set(code, { who, challenge, until: now + GRANT_MS });
+  return code;
+}
+
+export function redeem(code: string, verifier: string): Identity | null {
+  const g = grants.get(code);
+  grants.delete(code);
+  return g && g.until >= Date.now() && challengeOf(verifier) === g.challenge ? g.who : null;
+}

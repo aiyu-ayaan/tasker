@@ -8,9 +8,10 @@ import { hash } from '@node-rs/argon2';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { claimUnowned, ownedBy } from './access.js';
 import { buildApp } from './app.js';
-import { administrator, bootstrapAccount, checkPassword } from './auth.js';
+import { administrator, checkPassword } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
+import { challengeOf } from './oauth.js';
 import { getSettings } from './settings.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-app-'));
@@ -63,7 +64,7 @@ const signUp = async (name: string): Promise<Auth> => {
 
 describe('accounts', () => {
   it('signs up, in and out; only the first person is the administrator', async () => {
-    assert.deepEqual((await send('GET', '/api/signup')).body, { open: true });
+    assert.deepEqual((await send('GET', '/api/signup')).body, { open: true, setup: true, providers: [] });
     const anna = await signUp('anna');
     const bob = await signUp('bob');
     const me = (await send('GET', '/api/me', undefined, anna)).body;
@@ -89,10 +90,13 @@ describe('accounts', () => {
 
   it('can be closed, and limits how often one address signs up', async () => {
     const closed = buildApp(ctx, new EventBus(), { signup: false });
-    assert.deepEqual((await send('GET', '/api/signup', undefined, {}, closed)).body, { open: false });
+    // The first person sets the server up, closed or not.
+    assert.deepEqual((await send('GET', '/api/signup', undefined, {}, closed)).body, { open: true, setup: true, providers: [] });
+    assert.equal((await send('POST', '/api/signup', { email: 'p0@example.com', password: 'p0-password' }, {}, closed)).status, 201);
+    assert.deepEqual((await send('GET', '/api/signup', undefined, {}, closed)).body, { open: false, setup: false, providers: [] });
     assert.equal((await send('POST', '/api/signup', { email: 'x@example.com', password: 'long-enough' }, {}, closed)).status, 403);
 
-    for (let i = 0; i < 5; i++) await signUp(`p${i}`);
+    for (let i = 1; i < 5; i++) await signUp(`p${i}`);
     assert.equal((await send('POST', '/api/signup', { email: 'p6@example.com', password: 'long-enough' })).status, 429);
     address += '9';
     await signUp('from-elsewhere');
@@ -170,6 +174,118 @@ describe('accounts', () => {
   });
 });
 
+describe('administration', () => {
+  const idOf = async (admin: Auth, email: string): Promise<string> =>
+    ((await send('GET', '/api/users', undefined, admin)).body['users'] as Any[]).find((u) => u['email'] === email)?.['id'];
+
+  it('opens and closes sign-up, and lets people in while it is closed', async () => {
+    const anna = await signUp('anna');
+    const bob = await signUp('bob');
+    assert.equal((await send('PATCH', '/api/server', { signup: false }, bob)).status, 403);
+    assert.equal((await send('PATCH', '/api/server', { signup: false }, anna)).body['signup'], false);
+    assert.equal((await send('POST', '/api/signup', { email: 'x@example.com', password: 'long-enough' })).status, 403);
+    const made = await send('POST', '/api/users', { email: 'carl@example.com' }, anna);
+    assert.equal(made.status, 201);
+    assert.equal((await send('POST', '/api/login', { email: 'carl@example.com', password: '!' })).status, 401);
+    assert.equal((await send('POST', '/api/reset', { token: made.body['token'], password: 'carl-password' })).status, 200);
+    assert.equal((await send('POST', '/api/login', { email: 'carl@example.com', password: 'carl-password' })).status, 200);
+  });
+
+  it('removes a person and keeps their projects', async () => {
+    const anna = await signUp('anna');
+    const bob = await signUp('bob');
+    const project = (await send('POST', '/api/kind/project', { name: 'Bobs' }, bob)).body['id'];
+    const { token } = (await send('POST', '/api/tokens', { name: 'Laptop' }, bob)).body;
+    const [annaId, bobId] = [await idOf(anna, 'anna@example.com'), await idOf(anna, 'bob@example.com')];
+    assert.equal((await send('DELETE', `/api/users/${annaId}`, undefined, bob)).status, 403);
+    assert.equal((await send('DELETE', `/api/users/${annaId}`, undefined, anna)).status, 409);
+    assert.equal((await send('PATCH', `/api/users/${annaId}`, { admin: false }, anna)).status, 409, 'the last administrator');
+    assert.equal((await send('DELETE', `/api/users/${bobId}`, undefined, anna)).status, 200);
+    assert.equal((await send('GET', '/api/me', undefined, bob)).status, 401);
+    assert.equal((await send('GET', '/api/bootstrap', undefined, { token })).status, 401);
+    const boot = (await send('GET', '/api/bootstrap', undefined, anna)).body;
+    assert.deepEqual((boot['projects'] as Any[]).map((p) => p['id']), [project]);
+  });
+});
+
+describe('signing in with an account elsewhere', () => {
+  let who: Any;
+  const provider = (async (input: unknown) =>
+    new Response(JSON.stringify(String(input).endsWith('/token') ? { access_token: 'at' } : who))) as typeof fetch;
+  const setUp = async (): Promise<Auth> => {
+    app = buildApp(ctx, new EventBus(), { fetch: provider });
+    const anna = await signUp('anna');
+    const set = { name: 'google', clientId: 'cid', clientSecret: 'very-secret', origin: 'https://tasker.example.com/x' };
+    const res = await send('PATCH', '/api/server', { provider: set }, anna);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.doesNotMatch(JSON.stringify(res.body), /very-secret/);
+    return anna;
+  };
+  /** To the provider and back: where the browser is sent then, and its session. */
+  const through = async (query = '', cookie = ''): Promise<{ to: string; session: string }> => {
+    const start = await app.request(`/api/oauth/google${query}`);
+    const url = new URL(start.headers.get('location') ?? '');
+    assert.equal(url.searchParams.get('redirect_uri'), 'https://tasker.example.com/api/oauth/google/callback');
+    const kept = start.headers.get('set-cookie')?.split(';')[0];
+    const back = await app.request(`/api/oauth/google/callback?code=c&state=${url.searchParams.get('state')}`, {
+      headers: { cookie: [kept, cookie].filter(Boolean).join('; ') },
+    });
+    const session = back.headers.getSetCookie().find((c) => c.startsWith('tasker_session=')) ?? '';
+    return { to: decodeURIComponent(back.headers.get('location') ?? ''), session: session.split(';')[0] ?? '' };
+  };
+  const me = async (cookie: string) => (await send('GET', '/api/me', undefined, { cookie })).body['account'] as Any;
+
+  it('creates an account the first time and signs in to the same one after', async () => {
+    await setUp();
+    who = { sub: '1', email: 'gina@example.com', email_verified: true, name: 'Gina' };
+    const a = await through();
+    assert.equal(a.to, '/');
+    who = { ...who, email: 'changed@example.com' };
+    const b = await through();
+    assert.equal((await me(a.session))['email'], 'gina@example.com');
+    assert.equal((await me(a.session))['admin'], false);
+    assert.equal((await me(b.session))['id'], (await me(a.session))['id']);
+  });
+
+  it('does not take over an account with the same email, but can be connected to it', async () => {
+    const anna = await setUp();
+    who = { sub: '2', email: 'anna@example.com', email_verified: true, name: 'Anna' };
+    const refused = await through();
+    assert.match(refused.to, /^\/#oauth-error=There is already an account/);
+    assert.equal(refused.session, '');
+    assert.equal((await through('?link=1', anna.cookie)).to, '/');
+    assert.equal((await me((await through()).session))['email'], 'anna@example.com');
+    assert.deepEqual((await send('GET', '/api/connections', undefined, anna)).body['connected'], ['google']);
+  });
+
+  it('needs a confirmed email, open sign-up and the browser it began in', async () => {
+    const anna = await setUp();
+    who = { sub: '3', email: 'x@example.com', email_verified: false };
+    assert.match((await through()).to, /no confirmed email/);
+    who['email_verified'] = true;
+    await send('PATCH', '/api/server', { signup: false }, anna);
+    assert.equal((await through()).session, '');
+    const forged = await app.request('/api/oauth/google/callback?code=c&state=s');
+    assert.match(forged.headers.get('location') ?? '', /oauth-error/);
+    assert.match((await app.request('/api/oauth/github')).headers.get('location') ?? '', /oauth-error/);
+  });
+
+  it('hands a code to an app on the device, good once and only with its secret', async () => {
+    await setUp();
+    who = { sub: '4', email: 'app@example.com', email_verified: true };
+    const challenge = challengeOf('app-secret');
+    assert.equal((await app.request(`/api/oauth/google?app=https://evil.example/&challenge=${challenge}`)).status, 404);
+    const code = async () => new URL((await through(`?app=http://127.0.0.1:4711/&challenge=${challenge}`)).to).searchParams.get('code');
+    const exchange = (c: unknown, verifier: string) => send('POST', '/api/oauth/exchange', { code: c, verifier });
+    assert.equal((await exchange(await code(), 'wrong')).status, 400);
+    const good = await code();
+    const res = await exchange(good, 'app-secret');
+    assert.equal(res.body['account']['email'], 'app@example.com');
+    assert.match(res.cookie, /tasker_session=/);
+    assert.equal((await exchange(good, 'app-secret')).status, 400);
+  });
+});
+
 describe('the one account from before', () => {
   /** The migrations up to the one that brings the accounts. */
   const before = (): string => {
@@ -203,7 +319,6 @@ describe('the one account from before', () => {
     `);
 
     migrate(c.db, { migrationsFolder: 'db/migrations' });
-    await bootstrapAccount(c, { TASKER_EMAIL: 'other@example.com', TASKER_PASSWORD: 'ignored-now' });
     const me = administrator(c);
     assert.ok(me);
     assert.equal(claimUnowned(c, me.id), 3);
@@ -217,13 +332,5 @@ describe('the one account from before', () => {
     assert.deepEqual([settings.theme, settings.velocity, settings.imageMaxKb], ['dark', 21, 700]);
     assert.deepEqual(c.sqlite.prepare("SELECT key FROM setting WHERE key LIKE 'account.%' OR key LIKE 'ui.%'").all(), []);
     assert.equal(c.sqlite.prepare('SELECT count(*) FROM note').pluck().get(), 1);
-  });
-
-  it('is created from the environment on an empty server', async () => {
-    await bootstrapAccount(ctx, { TASKER_EMAIL: 'me@example.com', TASKER_PASSWORD: 'first-password' });
-    assert.equal(administrator(ctx)?.email, 'me@example.com');
-    await bootstrapAccount(ctx, { TASKER_PASSWORD_RESET: '1', TASKER_PASSWORD: 'second-password' });
-    assert.ok(await checkPassword(ctx, 'me@example.com', 'second-password', 'test'));
-    assert.equal(await checkPassword(ctx, 'me@example.com', 'first-password', 'test'), null);
   });
 });

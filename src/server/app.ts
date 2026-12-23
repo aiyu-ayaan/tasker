@@ -12,23 +12,41 @@ import {
   createSession,
   createUser,
   destroySession,
+  administrator,
   listUsers,
   loginLocked,
+  providersOf,
+  removeUser,
   resetPassword,
   sessionUser,
+  setAdmin,
   signupLocked,
   updateUser,
   userById,
   type User,
 } from './auth.js';
-import { GUEST_ROUTES } from './access.js';
+import { GUEST_ROUTES, claimUnowned } from './access.js';
 import type { DbCtx } from './db.js';
 import { PRODUCTION } from './env.js';
 import type { EventBus } from './events.js';
 import type { Live } from './live.js';
 import { handleMcp } from './mcp.js';
+import {
+  OAuthError,
+  PROVIDERS,
+  begin,
+  enabledProviders,
+  grant,
+  identify,
+  isAppRedirect,
+  isProvider,
+  listProviders,
+  personOf,
+  redeem,
+  setProvider,
+} from './oauth.js';
 import { dataRoutes } from './routes.js';
-import { getSettings } from './settings.js';
+import { getSetting, getSettings, setSetting } from './settings.js';
 import { createToken, listTokens, revokeToken, tokenUser } from './tokens.js';
 import { tx } from '../shared/i18n/index.js';
 
@@ -57,15 +75,21 @@ export function buildApp(
   ctx: DbCtx,
   bus: EventBus,
   o: {
-    /** Whether anyone may create an account. */
+    /** Whether anyone may create an account, as long as the administrator has not decided it in the settings. */
     signup?: boolean;
+    /** For tests: how the sign-in providers are asked. */
+    fetch?: typeof fetch;
     /** The address of the connection; tests have none. */
     address?: (c: Context) => string | undefined;
     status?: Record<string, unknown>;
     live?: Live;
   } = {},
 ) {
-  const signupOpen = o.signup ?? true;
+  /** The first person always may: somebody has to set the server up. */
+  const signupOpen = (): boolean => {
+    const chosen = getSetting(ctx, 'server.signup');
+    return !administrator(ctx) || (chosen === null ? (o.signup ?? true) : chosen === '1');
+  };
   const app = new Hono<{ Variables: { viaToken: boolean; user: User } }>();
 
   /**
@@ -150,7 +174,7 @@ export function buildApp(
   const password = z.string().min(8, tx('index.atLeast8Characters')).max(200);
   const first = (e: z.ZodError): string => e.issues[0]?.message ?? tx('index.invalidRequest');
 
-  app.get('/api/signup', (c) => c.json({ open: signupOpen }));
+  app.get('/api/signup', (c) => c.json({ open: signupOpen(), setup: !administrator(ctx), providers: enabledProviders(ctx) }));
 
   const signupBody = z.object({
     email: z.string().trim().max(200).pipe(z.email(tx('index.notAnEmail'))),
@@ -159,13 +183,14 @@ export function buildApp(
   });
 
   app.post('/api/signup', small, async (c) => {
-    if (!signupOpen) return c.json({ error: tx('index.signupClosed') }, 403);
+    if (!signupOpen()) return c.json({ error: tx('index.signupClosed') }, 403);
     const parsed = signupBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: first(parsed.error) }, 400);
     const locked = signupLocked(clientOf(c));
     if (locked) return c.json({ error: tx('index.tooManyAttemptsPleaseTry', Math.ceil(locked / 60)) }, 429);
     try {
       const user = await createUser(ctx, parsed.data);
+      if (user.admin) claimUnowned(ctx, user.id);
       signIn(c, user, true);
       return c.json({ account: account(user) }, 201);
     } catch (e) {
@@ -182,6 +207,86 @@ export function buildApp(
     return (await resetPassword(ctx, parsed.data.token, parsed.data.password))
       ? c.json({ ok: true })
       : c.json({ error: tx('index.resetLinkInvalid') }, 400);
+  });
+
+  /* ------------------------------------------- Signing in with an account elsewhere */
+
+  const OAUTH_COOKIE = 'tasker_oauth';
+  const oauthCookie = z.object({
+    provider: z.string(),
+    state: z.string(),
+    verifier: z.string(),
+    link: z.boolean(),
+    app: z.object({ to: z.string(), challenge: z.string() }).nullable(),
+  });
+  const oauthCookieOptions = {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: PRODUCTION && process.env.TASKER_INSECURE_COOKIE !== '1',
+    path: '/api/oauth',
+  } as const;
+  const oauthFailed = (c: Context, message: string) => c.redirect(`/#oauth-error=${encodeURIComponent(message)}`);
+
+  /** `link`: connect it to whoever is signed in. `app` and `challenge`: an app waits for the answer. */
+  app.get('/api/oauth/:provider', (c) => {
+    const p = c.req.param('provider');
+    const { link, app: to, challenge = '' } = c.req.query();
+    if (!isProvider(p) || (to !== undefined && !(isAppRedirect(to) && /^[\w-]{43}$/.test(challenge)))) {
+      return c.json({ error: tx('index.notFound') }, 404);
+    }
+    try {
+      const { url, state, verifier } = begin(ctx, p);
+      const kept: z.infer<typeof oauthCookie> = { provider: p, state, verifier, link: link === '1', app: to ? { to, challenge } : null };
+      setCookie(c, OAUTH_COOKIE, Buffer.from(JSON.stringify(kept)).toString('base64url'), { ...oauthCookieOptions, maxAge: 600 });
+      return c.redirect(url);
+    } catch (e) {
+      if (e instanceof OAuthError) return oauthFailed(c, e.message);
+      throw e;
+    }
+  });
+
+  app.get('/api/oauth/:provider/callback', async (c) => {
+    let kept: z.infer<typeof oauthCookie> | null = null;
+    try {
+      kept = oauthCookie.parse(JSON.parse(Buffer.from(getCookie(c, OAUTH_COOKIE) ?? '', 'base64url').toString()));
+    } catch {
+      /* Another browser, or too late. */
+    }
+    deleteCookie(c, OAUTH_COOKIE, oauthCookieOptions);
+    try {
+      const p = c.req.param('provider');
+      const { code, state } = c.req.query();
+      if (!isProvider(p) || !kept || kept.provider !== p || state !== kept.state || !code) throw new OAuthError(tx('oauth.failed'));
+      const who = await identify(ctx, p, code, kept.verifier, o.fetch);
+      if (kept.app) return c.redirect(`${kept.app.to}?code=${grant(who, kept.app.challenge)}`);
+      const me = kept.link ? sessionUser(ctx, getCookie(c, SESSION_COOKIE)) : null;
+      if (kept.link && !me) throw new OAuthError(tx('index.notSignedIn'));
+      const user = await personOf(ctx, who, me, signupOpen());
+      if (!me) signIn(c, user, true);
+      return c.redirect('/');
+    } catch (e) {
+      const known = e instanceof OAuthError || e instanceof EmailTaken;
+      if (!known) console.error('oauth:', e);
+      return oauthFailed(c, known ? e.message : tx('oauth.failed'));
+    }
+  });
+
+  /** An app brings the code from the browser and its own secret, and gets a session or, signed in, the connection. */
+  const exchangeBody = z.object({ code: z.string().max(100), verifier: z.string().max(200), link: z.boolean().default(false) });
+  app.post('/api/oauth/exchange', small, async (c) => {
+    const body = exchangeBody.safeParse(await c.req.json().catch(() => null));
+    const who = body.success ? redeem(body.data.code, body.data.verifier) : null;
+    if (!body.success || !who) return c.json({ error: tx('oauth.failed') }, 400);
+    const me = body.data.link ? sessionUser(ctx, getCookie(c, SESSION_COOKIE)) : null;
+    if (body.data.link && !me) return c.json({ error: tx('index.notSignedIn') }, 401);
+    try {
+      const user = await personOf(ctx, who, me, signupOpen());
+      if (!me) signIn(c, user, true);
+      return c.json({ account: account(user) });
+    } catch (e) {
+      if (e instanceof OAuthError || e instanceof EmailTaken) return c.json({ error: e.message }, 400);
+      throw e;
+    }
   });
 
   /* ------------------------------------------------------------------- MCP */
@@ -268,6 +373,8 @@ export function buildApp(
 
   app.get('/api/me', (c) => c.json({ account: account(c.get('user')) }));
 
+  app.get('/api/connections', (c) => c.json({ connected: providersOf(ctx, c.get('user').id), available: enabledProviders(ctx) }));
+
   app.post('/api/logout', (c) => {
     destroySession(ctx, getCookie(c, SESSION_COOKIE));
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
@@ -328,6 +435,62 @@ export function buildApp(
   app.get('/api/status', adminOnly, (c) => c.json(o.status ?? {}));
 
   app.get('/api/users', adminOnly, (c) => c.json({ users: listUsers(ctx) }));
+
+  /** Lets somebody in while sign-up is closed: an account and a link to set its password. */
+  const newUserBody = signupBody.omit({ password: true });
+  app.post('/api/users', adminOnly, async (c) => {
+    const parsed = newUserBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: first(parsed.error) }, 400);
+    try {
+      const user = await createUser(ctx, { ...parsed.data, password: null });
+      return c.json({ id: user.id, token: createResetLink(ctx, user.id) }, 201);
+    } catch (e) {
+      if (e instanceof EmailTaken) return c.json({ error: e.message }, 409);
+      throw e;
+    }
+  });
+
+  app.patch('/api/users/:id', adminOnly, async (c) => {
+    const parsed = z.object({ admin: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
+    const id = c.req.param('id');
+    if (!userById(ctx, id)) return c.json({ error: tx('index.notFound') }, 404);
+    return setAdmin(ctx, id, parsed.data.admin) ? c.json({ ok: true }) : c.json({ error: tx('users.lastAdministrator') }, 409);
+  });
+
+  /** The projects of a removed person go to the administrator who removes them. */
+  app.delete('/api/users/:id', adminOnly, (c) => {
+    const [id, me] = [c.req.param('id'), c.get('user').id];
+    if (id === me) return c.json({ error: tx('users.notYourself') }, 409);
+    if (!userById(ctx, id)) return c.json({ error: tx('index.notFound') }, 404);
+    removeUser(ctx, id, me);
+    bus.publish({ type: 'access' }, null, { projects: [], people: [id, me] });
+    return c.json({ ok: true });
+  });
+
+  const serverInfo = () => ({ signup: signupOpen(), providers: listProviders(ctx) });
+  app.get('/api/server', adminOnly, (c) => c.json(serverInfo()));
+
+  const serverBody = z.object({
+    signup: z.boolean().optional(),
+    provider: z
+      .object({
+        name: z.enum(PROVIDERS),
+        clientId: z.string().trim().max(300),
+        clientSecret: z.string().trim().max(500).optional(),
+        /** The address people use in the browser; the provider sends them back there. */
+        origin: z.url({ protocol: /^https?$/ }).transform((u) => new URL(u).origin),
+      })
+      .optional(),
+  });
+  app.patch('/api/server', adminOnly, async (c) => {
+    const parsed = serverBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: first(parsed.error) }, 400);
+    const { signup, provider } = parsed.data;
+    if (signup !== undefined) setSetting(ctx, 'server.signup', signup ? '1' : '0');
+    if (provider) setProvider(ctx, provider.name, provider.clientId, provider.clientSecret, provider.origin);
+    return c.json(serverInfo());
+  });
 
   /** There is no mail server, so the administrator passes the link on. */
   app.post('/api/users/:id/reset', adminOnly, (c) => {

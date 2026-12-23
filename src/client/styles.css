@@ -393,6 +393,19 @@ dd {
   color: var(--ink);
 }
 
+.login-with {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.login-with > span {
+  text-align: center;
+  color: var(--muted);
+}
+.login-with .btn {
+  justify-content: center;
+  text-decoration: none;
+}
 .login-other {
   margin: 20px 0 0;
   font-size: 13px;

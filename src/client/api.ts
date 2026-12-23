@@ -31,8 +31,11 @@ export const CLIENT_ID = Math.random().toString(36).slice(2, 10);
 
 export type Account = { id: string; email: string; name: string; avatar: string; admin: boolean };
 
+/** An account elsewhere to sign in with; the names stand in `login.with.*`. */
+export type Provider = 'google' | 'github' | 'microsoft';
+
 /** Somebody with an account here, as the administrator sees them. */
-export type Person = Account;
+export type Person = Account & { createdAt: string; lastSeenAt: string | null; projects: number; providers: Provider[] };
 
 /** Ein Zugangs-Token für den MCP-Endpunkt – ohne das Token selbst. */
 export type ApiToken = { id: string; name: string; hint: string; createdAt: string; lastUsedAt: string | null };
@@ -224,7 +227,7 @@ export const api = {
   login: (email: string, password: string, keepSignedIn: boolean) =>
     post<{ account: Account }>('/api/login', { email, password, keepSignedIn }),
 
-  signupOpen: () => request<{ open: boolean }>('/api/signup'),
+  signupOpen: () => request<{ open: boolean; setup: boolean; providers: Provider[] }>('/api/signup'),
 
   signUp: (input: { email: string; name: string; password: string }) =>
     post<{ account: Account }>('/api/signup', input),

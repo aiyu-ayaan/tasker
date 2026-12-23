@@ -14,7 +14,7 @@ import { runMigrations } from './migrate.js';
 import { flattenSections } from './design.js';
 import { adoptAll, kickSync, sweepStore, syncImages } from './images.js';
 import { imageStore } from './imageStore.js';
-import { administrator, bootstrapAccount, purgeExpiredSessions } from './auth.js';
+import { administrator, createResetLink, listUsers, purgeExpiredSessions } from './auth.js';
 import { tx } from '../shared/i18n/index.js';
 
 warnIfNotPersistent();
@@ -38,6 +38,13 @@ warnIfNotPersistent();
   }
 }
 runMigrations();
+if (process.argv[2] === 'reset-password') {
+  // For an administrator who is locked out: whoever can run this on the server owns it anyway.
+  const email = process.argv[3]?.trim().toLowerCase();
+  const user = email ? listUsers(appDb).find((u) => u.email === email) : administrator(appDb);
+  console.log(user ? tx('auth.resetLink', user.email, createResetLink(appDb, user.id)) : tx('auth.noSuchAccount'));
+  process.exit(user ? 0 : 1);
+}
 // Nach dem Entfernen der Bildspalten einmal aufräumen – erst dann wird die Datei kleiner.
 if (!getMeta('bildspaltenVacuum')) {
   appDb.sqlite.exec('VACUUM');
@@ -46,12 +53,12 @@ if (!getMeta('bildspaltenVacuum')) {
   setMeta('bildspaltenVacuum', new Date().toISOString());
   console.log(tx('index.databaseShrunkAfterMovingThe'));
 }
-await bootstrapAccount(appDb);
 purgeExpiredSessions(appDb);
 {
   // What was there before there were several accounts belongs to the administrator.
   const admin = administrator(appDb);
   if (admin) claimUnowned(appDb, admin.id);
+  else console.warn(tx('auth.noAccountYet'));
 }
 {
   // Zeichnungen gepackt ablegen – einmalig für den Bestand, danach ohne Wirkung.

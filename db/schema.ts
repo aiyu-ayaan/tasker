@@ -747,6 +747,21 @@ export const passwordResets = sqliteTable('password_reset', {
   expiresAt: text('expires_at').notNull(),
 });
 
+/** Accounts elsewhere that somebody signs in with. The provider's own id counts, never the email. */
+export const oauthIdentities = sqliteTable(
+  'oauth_identity',
+  {
+    provider: text('provider').notNull(),
+    subject: text('subject').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** As it was when they were connected, only to show it. */
+    email: text('email').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.subject] }), index('oauth_identity_user_idx').on(t.userId)],
+);
+
 /** Angemeldete Sitzungen, damit „Abmelden“ tatsächlich abmeldet. */
 export const sessions = sqliteTable(
   'session',

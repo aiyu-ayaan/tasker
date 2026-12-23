@@ -1,15 +1,26 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, type Account } from './api.js';
+import { api, type Account, type Provider } from './api.js';
 import { tx } from '../shared/i18n/index.js';
 
 /** The token from a link for a new password. After `#`, so it never reaches the server's log. */
 export const resetToken = (): string | null => /^#reset=([\w-]+)$/.exec(location.hash)?.[1] ?? null;
 
-type Mode = 'in' | 'up' | 'reset';
+/** What went wrong at the other end, if one comes back from there. */
+function oauthError(): string | null {
+  const found = /^#oauth-error=(.+)$/.exec(location.hash)?.[1];
+  try {
+    return found ? decodeURIComponent(found) : null;
+  } catch {
+    return null;
+  }
+}
+
+type Mode = 'in' | 'up' | 'setup' | 'reset';
 
 const TEXT = {
   in: { title: tx('login.signIn'), lead: tx('login.yourProjectsLiveOnYour'), go: tx('login.signIn'), failed: tx('login.signInFailed') },
   up: { title: tx('login.createAccount'), lead: tx('login.createAccountLead'), go: tx('login.createAccount'), failed: tx('login.signUpFailed') },
+  setup: { title: tx('login.setUp'), lead: tx('login.setUpLead'), go: tx('login.createAccount'), failed: tx('login.signUpFailed') },
   reset: { title: tx('login.setNewPassword'), lead: tx('login.setNewPasswordLead'), go: tx('login.savePassword'), failed: tx('login.resetFailed') },
 } satisfies Record<Mode, Record<string, string>>;
 
@@ -17,19 +28,25 @@ const TEXT = {
 export function Login({ reset, onDone }: { reset: string | null; onDone: (account: Account) => void }) {
   const [mode, setMode] = useState<Mode>(reset ? 'reset' : 'in');
   const [signupOpen, setSignupOpen] = useState(false);
+  const [providers, setProviders] = useState<Provider[]>([]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [keep, setKeep] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(oauthError);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const text = TEXT[mode];
 
   useEffect(() => {
+    if (oauthError()) history.replaceState(null, '', location.pathname);
     void api
       .signupOpen()
-      .then((r) => setSignupOpen(r.open))
+      .then((r) => {
+        setSignupOpen(r.open);
+        setProviders(r.providers);
+        if (r.setup) setMode('setup');
+      })
       .catch(() => undefined);
   }, []);
 
@@ -56,7 +73,7 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
         show('in');
         setSaved(true);
       } else {
-        const { account } = await (mode === 'up'
+        const { account } = await (mode === 'up' || mode === 'setup'
           ? api.signUp({ email, name: name.trim(), password })
           : api.login(email, password, keep));
         onDone(account);
@@ -86,7 +103,7 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
           </p>
         )}
 
-        {mode === 'up' && (
+        {(mode === 'up' || mode === 'setup') && (
           <label className="field">
             <span>{tx('login.name')}</span>
             <input
@@ -142,6 +159,17 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
         <button className="btn primary login-go" type="submit" disabled={busy}>
           {busy ? tx('login.oneMoment') : text.go}
         </button>
+
+        {(mode === 'in' || mode === 'up') && providers.length > 0 && (
+          <div className="login-with">
+            <span>{tx('login.or')}</span>
+            {providers.map((p) => (
+              <a key={p} className="btn" href={`/api/oauth/${p}`}>
+                {tx(`login.with.${p}`)}
+              </a>
+            ))}
+          </div>
+        )}
 
         {mode === 'in' && signupOpen && (
           <p className="login-other">
