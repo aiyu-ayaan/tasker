@@ -67,7 +67,7 @@ export class QuestionView implements NodeView {
     const answered = this.node.attrs['answer'] !== null;
     this.dom.classList.toggle('answered', answered);
     this.icon.textContent = answered ? '✓' : '?';
-    this.btn.textContent = answered ? tx('views.reopen') : 'beantworten';
+    this.btn.textContent = answered ? tx('views.reopen') : tx('views.answerIt');
     this.answer.hidden = !answered;
     if (document.activeElement !== this.input) this.input.value = (this.node.attrs['answer'] as string | null) ?? '';
   }
