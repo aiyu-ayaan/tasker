@@ -1,6 +1,6 @@
 # Android: what is done and what is not
 
-State of 23 December 2026, merged into `master` locally, not pushed. Work is paused here.
+State of 23 December 2026. The work is tracked in https://github.com/aiyu-ayaan/tasker/issues/1.
 
 - **Done** means: built, and seen working on the emulator or covered by a test that passed.
 - **Built, not tested** means: the code is there and compiles, but nobody has tried it on a device yet.
@@ -30,14 +30,13 @@ State of 23 December 2026, merged into `master` locally, not pushed. Work is pau
 - [x] Settings page opens, switching to dark works
 - [x] Images (folders) and trash open
 - [x] Bottom bar: four views and "More", shrinks when scrolling down
+- [x] Add button: scrolled down it gets small, drops to the bar and is pulled in beside it, and goes back the same way
+- [x] Selecting several tasks in the overview, changing their priority together, undoing it from the top bar
 - [x] Top bar comes back when switching views after scrolling
 - [x] Splash screen: the mark builds itself, waits for the server, fades into the app; light and dark
 
 ## Known bugs
 
-- [ ] **Overview, selecting several tasks:** while selecting, a tap opens the task instead of adding it to the selection, and selected rows are not highlighted. The plan handles both (`TaskRow` in `Plan.kt`); the overview needs the same.
-- [ ] **Bulk bar:** the text "1 selected" sits too high, not centred with the icons.
-- [ ] **Settings:** the avatar field has an emoji as its label instead of a word.
 - [ ] **Bottom bar and lists:** check that the + button never hides the end of a row that matters.
 
 ## Built, not tested
@@ -45,8 +44,8 @@ State of 23 December 2026, merged into `master` locally, not pushed. Work is pau
 - [ ] Splash screen on a device before Android 12 (there `Splash.kt` builds the mark alone)
 - [ ] Creating an account, resetting a password, session ended, offline sign, no connection
 - [ ] Landing page motion and shared element transitions: only still pictures were looked at
-- [ ] Bulk actions: status, priority, move, mark, labels, group, archive, trash
-- [ ] Undo, from the top bar and from the notice
+- [ ] Bulk actions: status, move, mark, labels, group, archive, trash
+- [ ] Undo from the notice
 - [ ] Actions in the menus of tasks, milestones, groups, projects and pages
 - [ ] Plan as cards, "Hide finished", "Archive finished"
 - [ ] Releases: status, channels, changelog
@@ -65,14 +64,8 @@ State of 23 December 2026, merged into `master` locally, not pushed. Work is pau
 
 ## Not done
 
-- [ ] Release build (minified): started once and stopped before it finished. Check the rules for `YNative` (JNI) and serialization, then test the result on a device
+- [x] Release build (minified, 7.9 MB): signs in, loads everything, opens a page and saves typing on the emulator. Not yet tried on a real phone
 - [ ] Signing and a way to deliver the app
-- [ ] Unit test for `layers()` in `Board.kt`
-- [ ] `:engine:test` with `ServerTest` against a running server, after the last changes to the store (`connect` and `enter` now run in the store's own scope). The run without a server passed
-- [ ] Remove `navigation-compose` and `hilt-lifecycle-viewmodel-compose` if nothing uses them
-- [ ] Mention the Android app in the `README.md` and `CLAUDE.md` of the repository
-- [ ] Push `master`
-- [ ] Flaky web test in `src/server/routes.test.ts` (change stream that ends by itself): a `ping` can arrive within the 150 ms
 
 ## Missing compared with the desktop
 
@@ -86,8 +79,12 @@ State of 23 December 2026, merged into `master` locally, not pushed. Work is pau
 
 ## Emulator "is not responding"
 
-Most likely cause: the computer ran out of memory. Swap was full (4 GB of 4 GB) while three build processes held about 7 GB
-and a second emulator another 4 GB. The second emulator is gone, builds now use one process that ends after ten idle
-minutes (`gradle.properties`), and free memory rose from 7.7 to 17.8 GB.
+Not explained yet. Measured on 23 December 2026 with 15 GB of memory free:
 
-- [ ] Watch whether the message comes back. If it does with enough free memory, try other graphics settings for the emulator
+- In normal use the thread of the emulator window never got stuck, and Android itself recorded no app that hung.
+- Closing a new emulator took 8 s, because it saves its state (about 4 GB for `android17`). Started with `-no-snapshot`
+  it took 1 s, but starting then takes 16 s instead of 4. GNOME calls a window unresponsive after 5 s.
+- Earlier the computer had run out of memory (swap full, two emulators, three build processes). Builds now use one
+  process that ends after ten idle minutes (`gradle.properties`).
+
+- [ ] Use `emulator -avd android17 -gpu host -no-snapshot` for a while and see whether the message comes back
