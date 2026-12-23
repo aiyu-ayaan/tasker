@@ -32,6 +32,11 @@ describe('sealed text', () => {
     assert.notEqual(a, await sealName(other, 'p1', 'bug'));
   });
 
+  it('writes the same label as the Android client (SealedTest.kt)', async () => {
+    const fixed = await importKey(Uint8Array.from({ length: 32 }, (_, i) => i * 7));
+    assert.equal(await sealName(fixed, 'prj_1', 'Grüße 🎯'), 'tsk1.prj_1.69arrbRZ8E_BQ-3vLmAinHo9gRHByfQXOrcDEA3_oD_2tvFkbRIOnA{}');
+  });
+
   it('leaves an empty text empty and a readable one alone', async () => {
     assert.equal(await sealText(key, 'p1', ''), '');
     assert.equal(await open('plain'), 'plain');
