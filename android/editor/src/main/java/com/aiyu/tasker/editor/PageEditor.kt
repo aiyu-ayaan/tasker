@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.tasker.engine.text.Frame
 import com.aiyu.tasker.engine.text.Line
+import com.aiyu.tasker.engine.text.shownLines
+import kotlinx.coroutines.launch
 
 /** What stands below each other: a line, or a whole table. */
 internal sealed interface Block {
@@ -30,6 +32,11 @@ internal fun blocksOf(lines: List<Line>): List<Block> {
     }
     return out
 }
+
+/** Who cannot write cannot open a toggle either, so there everything shows. */
+@Composable
+private fun rememberBlocks(state: EditorState): List<Block> =
+    remember(state.lines, state.writable) { blocksOf(if (state.writable) shownLines(state.lines) else state.lines) }
 
 @Composable
 private fun rememberEditor(source: EditorSource): EditorState {
@@ -62,8 +69,10 @@ fun PageEditor(
 ) {
     val state = rememberEditor(source)
     val list = rememberLazyListState()
-    val blocks = remember(state.lines) { blocksOf(state.lines) }
+    val blocks = rememberBlocks(state)
     val before = if (header != null) 1 else 0
+    val scope = rememberCoroutineScope()
+    state.scrollTo = { to -> blocks.indexOfFirst { b -> b.lines[0].path == to }.takeIf { it >= 0 }?.let { scope.launch { list.animateScrollToItem(it + before) } } }
     LaunchedEffect(state.focusCall) {
         val at = blocks.indexOfFirst { b -> b.lines.any { it.path == state.path } }
         // Only what is on the screen can take the focus.
@@ -72,7 +81,7 @@ fun PageEditor(
     Box(modifier.imePadding()) {
         LazyColumn(state = list, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
             if (header != null) item(key = "header") { header() }
-            itemsIndexed(blocks, key = { _, b -> b.lines[0].path.joinToString(".") }) { i, b -> BlockRow(b, blocks.getOrNull(i - 1), state, services) }
+            itemsIndexed(blocks, key = { _, b -> b.lines[0].path.joinToString(".") }) { i, b -> BlockRow(b, blocks.getOrNull(i - 1), blocks.getOrNull(i + 1), state, services) }
             if (footer != null) item(key = "footer") { footer() }
             item(key = "room") { Spacer(Modifier.height(if (state.writable) 120.dp else 24.dp)) }
         }
@@ -91,12 +100,12 @@ fun MarkdownField(
     modifier: Modifier = Modifier,
 ) {
     val state = rememberEditor(EditorSource.Markdown(text, onChange, readOnly))
-    val blocks = remember(state.lines) { blocksOf(state.lines) }
+    val blocks = rememberBlocks(state)
     Column(modifier) {
         blocks.forEachIndexed { i, b ->
             // The empty line at the end is only there for writing.
             if (readOnly && i > 0 && i == blocks.lastIndex && b is Block.One && b.line.text.isEmpty()) return@forEachIndexed
-            key(b.lines[0].path) { BlockRow(b, blocks.getOrNull(i - 1), state, services, placeholder.takeIf { blocks.size == 1 }) }
+            key(b.lines[0].path) { BlockRow(b, blocks.getOrNull(i - 1), blocks.getOrNull(i + 1), state, services, placeholder.takeIf { blocks.size == 1 }) }
         }
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.padding(top = 8.dp))
     }

@@ -14,12 +14,20 @@ sealed interface EditorSource {
 
 data class RefInfo(val ref: Int, val title: String, val done: Boolean, val id: String)
 
+/** A page one can link to; `icon` may be empty, `where` names another project it is in. */
+data class PageInfo(val id: String, val title: String, val icon: String, val where: String)
+
 /** What the editor needs to know about the rest of the app. */
 interface EditorServices {
     val canCreateTask: Boolean
     fun refTitle(ref: Int): RefInfo?
     fun openRef(ref: Int)
     fun searchRefs(query: String): List<RefInfo>
+    fun page(id: String): PageInfo?
+    fun searchPages(query: String): List<PageInfo>
+    val canCreatePage: Boolean
+    /** Creates a page below this one. */
+    fun createPage(title: String, onPage: (id: String) -> Unit)
     fun createTask(title: String, onRef: (Int) -> Unit)
     fun pickImage(onPicked: (src: String, alt: String) -> Unit)
     fun drawings(): List<String>

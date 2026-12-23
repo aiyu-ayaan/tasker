@@ -49,6 +49,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - Notes (kind `note`) always belong to a project and nest through `parentId`. Token clients do not see them.
 - The store keeps the open page (`note`) apart from the selected task (`selected`). In the overview (view id `notes`) the page
   is the main part and a task opens beside it; in `PANE_VIEWS` the page opens in the right pane and a task lies on top.
+- Toggles, callouts, `[TOC]` and links to pages (`[Title](/s/<id>)`) are plain Markdown that both clients show in a special way:
+  `src/shared/pageBlocks.ts` and `PageBlocks.kt` hold the same rules. No own node types: an older client would delete them from a live page.
 - Which page belongs to which task is not stored: it is read from the `$142` in the text (`notesByRef`, `refsIn`).
 - Projects nest through `parentId`. All of a tree has one owner, access is inherited downwards (`projectPath`), and only
   the owner places a project. A project shows only its own content, not that of its sub-projects.

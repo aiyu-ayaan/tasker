@@ -19,20 +19,24 @@ import coil3.compose.AsyncImage
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.store.Place
+import com.aiyu.tasker.engine.text.pageIdOf
 import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.*
 import com.aiyu.tasker.ui.theme.taskColors
 import kotlinx.serialization.json.contentOrNull
 
-/** The editor's view of the app. [ownerId]: whose drawings the text shows, a task or milestone. */
+/** The editor's view of the app. [ownerId]: whose drawings the text shows, a task or milestone. [pageId]: the page the text is of. */
 @Composable
-fun rememberEditorServices(projectId: String, ownerId: String? = null): EditorServices {
+fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: String? = null): EditorServices {
     val shell = LocalShell.current
     val context = LocalContext.current
     var picked by remember { mutableStateOf<((String, String) -> Unit)?>(null) }
     val pick = rememberImagePicker(projectId) { picked?.invoke("/api/bilder/${it.id}", it.name.substringBeforeLast('.')) }
-    return remember(projectId, ownerId, shell) {
+    // Anew with other titles, so that the references and links in the text show them.
+    val boot = shell.tasker.state.collectAsState().value.boot
+    val untitled = stringResource(R.string.untitled)
+    return remember(projectId, ownerId, pageId, shell, boot?.notes, boot?.tasks, boot?.milestones) {
         object : EditorServices {
             private val state get() = shell.tasker.state.value
             override val canCreateTask get() = state.mayEdit(projectId)
@@ -45,6 +49,13 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null): EditorSe
                 if (query.isBlank()) return ws.tasks.filter { it.projectId == projectId && ws.isActive(it) }.sortedByDescending { it.ref }.take(20).map(::info)
                 return searchWorkspace(ws, parseQuery(query), projectId, true).take(20).map { info(it.item) }
             }
+            private fun info(n: Note) = PageInfo(n.id, n.title.ifBlank { untitled }, n.icon, if (n.projectId == projectId) "" else state.boot?.projects?.find { it.id == n.projectId }?.name.orEmpty())
+            override fun page(id: String) = state.boot?.notes?.find { it.id == id }?.let(::info)
+            override fun searchPages(query: String) = searchPages(state.boot?.notes.orEmpty(), query, projectId, pageId).map(::info)
+            override val canCreatePage get() = pageId != null && state.file == null && state.mayEdit(projectId)
+            override fun createPage(title: String, onPage: (String) -> Unit) {
+                shell.scope.attempt(shell) { onPage(shell.tasker.addNote(projectId, pageId, title, open = false)) }
+            }
             override fun createTask(title: String, onRef: (Int) -> Unit) {
                 shell.scope.attempt(shell) {
                     val id = shell.tasker.addTask(title, Place(projectId = projectId))
@@ -55,7 +66,8 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null): EditorSe
             override fun drawings() = state.boot?.drawings.orEmpty().filter { ownerId != null && (it.taskId == ownerId || it.milestoneId == ownerId) }.map { it.name }
             override fun catalogs() = state.boot?.catalogs.orEmpty().filter { it.projectId == projectId }.map { it.name }
             override fun openUrl(url: String) {
-                if (shell.tasker.openLink(url)) return
+                pageIdOf(url)?.let { id -> if (state.boot?.notes?.any { it.id == id } == true) return shell.tasker.reveal(id) }
+                if (shell.tasker.openLink(if (url.startsWith("/s/")) shell.tasker.absolute(url) else url)) return
                 val uri = shell.tasker.absolute(url).toUri()
                 if (uri.scheme !in setOf("http", "https", "mailto", "tel")) return
                 try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: android.content.ActivityNotFoundException) { }

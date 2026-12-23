@@ -73,7 +73,8 @@ State of 23 December 2026. The work is tracked in https://github.com/aiyu-ayaan/
 - [ ] Editing drawings, see "Future scope" in `README.md`
 - [ ] Editor: selecting across several lines
 - [ ] Editor: glossary terms are not highlighted
-- [ ] Editor: the `/` menu cannot create a subpage, a catalog or a drawing
+- [x] Editor: the `/` menu offers the same as the desktop, with toggles, callouts and links to pages
+- [ ] Editor: the `/` menu cannot create a catalog or a drawing
 - [ ] Design book: export as PDF, background image of a section
 - [ ] Dependency graph: lines do not bend around cards
 

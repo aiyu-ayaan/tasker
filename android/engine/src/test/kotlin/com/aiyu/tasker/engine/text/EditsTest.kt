@@ -176,4 +176,24 @@ class EditsTest {
         }
         return if (ok) n.content.firstNotNullOfOrNull(::invalid) else "${n.type} with $kids"
     }
+
+    @Test fun `toggles, callouts and links to pages`() {
+        check("a¦", "- ▾ a¦") { d, c -> Edits.setToggle(d, c.path) }
+        check("- [ ] a¦", "- ▾ a¦") { d, c -> Edits.setToggle(d, c.path) }
+        check("# a¦", "> 💡 a¦") { d, c -> Edits.setCallout(d, c.path) }
+        check("> a¦", "> 💡 a¦") { d, c -> Edits.setCallout(d, c.path) }
+        // An open toggle goes on inside; a closed one keeps what is folded away.
+        check("- ▾ More¦In", "- ▾ More\n\n  ¦In") { d, c -> Edits.enter(d, c) }
+        check("- ▾ More\n\n  In\n\n  ¦\n- b", "- ▾ More\n\n  In\n\n¦\n\n- b") { d, c -> Edits.enter(d, c) }
+        check("- ▸ More¦Next\n\n  In", "- ▸ More\n\n  In\n\n- ¦Next") { d, c -> Edits.enter(d, c) }
+        check("- ▾ More\n\n  In¦", "- ▸ More¦\n\n  In") { d, c -> Edits.flipToggle(d, listOf(0, 0), c) }
+        check("- a¦\n- b", "- a¦\n- a\n- b") { d, c -> Edits.duplicateBlock(d, c) }
+        check("See ¦.", "See [Page](/s/n1) ¦.") { d, c -> Edits.insertLink(d, c, pageHref("n1"), "Page") }
+
+        val lines = linesOf(doc("- ▸ More\n\n  In\n- ▾ Open\n\n  Shown\n\nEnd"))
+        assertEquals(listOf("▸ More", "▾ Open", "Shown", "End"), shownLines(lines).map { it.text })
+        assertTrue(isCallout("💡 a") && isCallout("⚠️ a") && !isCallout("a 💡") && !isCallout("") && !isCallout("1"))
+        assertEquals("n1", pageIdOf("/s/n1"))
+        assertNull(pageIdOf("/s/n1/../x"))
+    }
 }

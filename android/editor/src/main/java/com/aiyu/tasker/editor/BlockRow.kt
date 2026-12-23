@@ -9,8 +9,12 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowRight
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,7 +51,7 @@ import com.aiyu.tasker.engine.text.*
 private val INDENT = 26.dp
 
 @Composable
-internal fun BlockRow(block: Block, above: Block?, state: EditorState, services: EditorServices, placeholder: String? = null) {
+internal fun BlockRow(block: Block, above: Block?, below: Block?, state: EditorState, services: EditorServices, placeholder: String? = null) {
     when (block) {
         is Block.Table -> TableBlock(block, state, services)
         is Block.One -> {
@@ -56,15 +60,28 @@ internal fun BlockRow(block: Block, above: Block?, state: EditorState, services:
             // Entries of a list and lines of a quote stand closer together than paragraphs.
             val close = (above as? Block.One)?.line?.frames.orEmpty().any { it is Frame.Bullet || it is Frame.Quote } && line.frames.isNotEmpty()
             val gap = if (above == null || decision?.why == true) 0.dp else if (close || line.type == "question" && (above as? Block.One)?.line?.type == "question") 4.dp else 12.dp
-            Row(Modifier.fillMaxWidth().padding(top = gap).height(IntrinsicSize.Min)) {
+            val callout = calloutOf(block)
+            val goesOn = callout != null && calloutOf(above) == callout
+            val box = if (callout == null) Modifier else {
+                val round = MaterialTheme.shapes.medium
+                val none = CornerSize(0.dp)
+                val last = calloutOf(below) != callout
+                val shape = round.copy(
+                    topStart = if (goesOn) none else round.topStart, topEnd = if (goesOn) none else round.topEnd,
+                    bottomStart = if (last) round.bottomStart else none, bottomEnd = if (last) round.bottomEnd else none,
+                )
+                Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape).padding(start = 12.dp, end = 12.dp, top = if (goesOn) 4.dp else 10.dp, bottom = if (last) 10.dp else 0.dp)
+            }
+            Row(Modifier.fillMaxWidth().padding(top = if (goesOn) 0.dp else gap).then(box).height(IntrinsicSize.Min)) {
                 for (f in line.frames) when (f) {
-                    Frame.Quote -> Box(Modifier.padding(end = 12.dp).width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall))
+                    is Frame.Quote -> if (!f.callout) Box(Modifier.padding(end = 12.dp).width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall))
                     is Frame.Bullet -> BulletMark(f, line, state)
                     else -> Unit
                 }
                 Box(Modifier.weight(1f)) {
                     when {
                         line.type == "horizontal_rule" -> HorizontalDivider(Modifier.padding(vertical = 12.dp).tapToWrite(state, line))
+                        line.type == "paragraph" && line.frames.isEmpty() && line.text == TOC -> Contents(line, state)
                         line.type == "embed" -> Embed(line, state, services)
                         line.type == "question" -> Question(line, state, services)
                         decision != null -> DecisionPart(decision, line, state, services)
@@ -76,13 +93,37 @@ internal fun BlockRow(block: Block, above: Block?, state: EditorState, services:
     }
 }
 
+/** Which callout a block stands in: its place in the page. */
+private fun calloutOf(block: Block?): Int? = (block as? Block.One)?.line?.takeIf { (it.frames.firstOrNull() as? Frame.Quote)?.callout == true }?.path?.first()
+
+/** The headings of the page. A tap on one goes there, a tap on the title lets one move or delete the block. */
+@Composable
+private fun Contents(line: Line, state: EditorState) {
+    val chosen = state.path == line.path
+    Column(Modifier.fillMaxWidth().then(if (chosen) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small) else Modifier)) {
+        Text(stringResource(R.string.editor_toc), Modifier.fillMaxWidth().tapToWrite(state, line).padding(vertical = 6.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        val headings = state.lines.filter { it.type == "heading" }
+        if (headings.isEmpty()) Text(stringResource(R.string.editor_toc_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        for (h in headings) Text(
+            h.text, Modifier.fillMaxWidth().clickable { state.scrollTo(h.path) }.padding(vertical = 10.dp).padding(start = 16.dp * (Span(0, 0, "", h.attrs).text("level").toIntOrNull()?.minus(1) ?: 0)),
+            MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
 @Composable
 private fun BulletMark(f: Frame.Bullet, line: Line, state: EditorState) {
     val colors = MaterialTheme.colorScheme
     val checked = f.checked
     Box(Modifier.width(if (checked != null) 36.dp else INDENT), contentAlignment = Alignment.TopStart) {
         if (!f.first) return@Box
+        val open = line.toggle
         when {
+            open != null -> Icon(
+                if (open) Icons.Rounded.ArrowDropDown else Icons.AutoMirrored.Rounded.ArrowRight, stringResource(if (open) R.string.editor_toggle_close else R.string.editor_toggle_open),
+                Modifier.offset(x = (-2).dp).size(INDENT).clip(MaterialTheme.shapes.small).clickable(enabled = state.writable) { state.act { d, c -> Edits.flipToggle(d, f.path, c) } },
+                tint = colors.primary,
+            )
             checked != null -> CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
                 Checkbox(checked, { state.act { d, _ -> Edits.toggleCheck(d, line.path) } }, Modifier.offset(x = (-6).dp, y = (-4).dp), enabled = state.writable)
             }

@@ -67,6 +67,14 @@ object Edits {
     fun insertImage(doc: DocNode, at: Caret, src: String, alt: String): Edited =
         doc.insertAtom(at, DocNode("image", attrs("src" to src, "alt" to alt, "title" to null)))
 
+    /** A link with its own text, and room behind it. */
+    fun insertLink(doc: DocNode, at: Caret, href: String, text: String): Edited {
+        if (doc.at(at.path).type == "code_block") return replace(doc, at.path, at.offset, at.offset, href)
+        val offset = doc.at(at.path).content.snap(at.offset, true)
+        val link = DocNode("text", text = text, marks = listOf(DocMark("link", JsonObject(attrs("href" to href, "title" to null)))))
+        return doc.splice(at.path, offset, offset, listOf(link, DocNode("text", text = " ")))
+    }
+
     private fun DocNode.insertAtom(at: Caret, node: DocNode): Edited {
         if (at(at.path).type == "code_block") return replace(this, at.path, at.offset, at.offset, node.lineText)
         val offset = at(at.path).content.snap(at.offset, true)
@@ -123,8 +131,27 @@ object Edits {
             "question" -> return if (line.content.isEmpty()) Edited(doc.map(path) { PARAGRAPH }, Caret(path, 0))
                 else Edited(doc.swap(path) { listOf(it.copy(content = before), DocNode("question", attrs("answer" to null), after)) }, Caret(path.moved(1), 0))
         }
+        if (line.content.isEmpty() && parent.type == "list_item" && path.last() > 0 && path.last() == parent.content.lastIndex) {
+            // Only the empty line leaves the entry; what stands above it stays.
+            val item = path.dropLast(1)
+            val list = item.dropLast(1)
+            val next = item.last() + 1
+            val out = doc.map(item) { it.copy(content = it.content.dropLast(1)) }.swap(list) { l ->
+                val order = l.attrs.int("order")
+                val rest = l.copy(attrs = if (order == null) l.attrs else l.attrs + attrs("order" to order + next), content = l.content.drop(next))
+                listOfNotNull(l.copy(content = l.content.take(next)), PARAGRAPH, rest.takeIf { it.content.isNotEmpty() })
+            }
+            return Edited(out, Caret(list.moved(1), 0))
+        }
         if (line.content.isEmpty() && parent.type in setOf("list_item", "blockquote") && path.last() == parent.content.lastIndex) return lift(doc, path)
         if (parent.type == "list_item") {
+            val open = toggleOpen(parent.content[0].content.joinToString("") { it.lineText })
+            val item = path.dropLast(1)
+            // An open toggle goes on inside; a closed one keeps what is folded away, and the next entry begins below it.
+            if (open == true && line.type == "paragraph" && line.content.isNotEmpty() && (path.last() > 0 || offset > 1))
+                return Edited(doc.swap(path) { listOf(it.copy(content = before), it.copy(content = after)) }, Caret(path.moved(1), 0))
+            if (open == false && path.last() == 0 && offset > 1)
+                return Edited(doc.map(path) { it.copy(content = before) }.swap(item) { listOf(it, DocNode("list_item", attrs("checked" to null), listOf(PARAGRAPH.copy(content = after)))) }, Caret(item.moved(1) + 0, 0))
             val checked = parent.attrs.bool("checked")
             val split = doc.swap(path.dropLast(1)) { item ->
                 val i = path.last()
@@ -275,6 +302,32 @@ object Edits {
         return Edited(out, Caret(there, out.at(there).length))
     }
 
+    /** A quote with an emoji in front. */
+    fun setCallout(doc: DocNode, path: List<Int>): Edited = become(doc, path, BlockKind.Quote).let { e -> inFront(e, e.caret!!.path, "$CALLOUT ") }
+
+    fun setToggle(doc: DocNode, path: List<Int>): Edited {
+        val e = become(doc, path, BlockKind.Bullet)
+        val item = e.doc.around(e.caret!!.path, "list_item") ?: return e
+        return if (toggleOpen(e.doc.at(item + 0).content.joinToString("") { it.lineText }) != null) e else inFront(e, item + 0, "$OPEN ")
+    }
+
+    private fun become(doc: DocNode, path: Path, kind: BlockKind): Edited =
+        linesOf(doc).first { it.path == path }.let { if (kindOf(it) == kind) Edited(doc, Caret(path, it.text.length)) else setKind(doc, path, kind) }
+
+    private fun inFront(e: Edited, path: Path, text: String): Edited {
+        if (e.doc.at(path).type != "paragraph") return e
+        val c = e.caret!!
+        return Edited(replace(e.doc, path, 0, 0, text, emptySet()).doc, if (c.path == path) c.copy(offset = c.offset + text.length) else c)
+    }
+
+    /** Opens or closes the toggle `item`. A caret in what disappears goes to its title. */
+    fun flipToggle(doc: DocNode, item: List<Int>, at: Caret): Edited {
+        val title = item + 0
+        val open = toggleOpen(doc.at(title).content.joinToString("") { it.lineText }) ?: return Edited(doc, null)
+        val out = replace(doc, title, 0, 1, if (open) CLOSED else OPEN).doc
+        return Edited(out, Caret(title, out.at(title).length).takeIf { open && at.path != title && at.path.take(item.size) == item })
+    }
+
     private val LIST_KINDS = setOf(BlockKind.Bullet, BlockKind.Numbered, BlockKind.Check)
 
     private fun toList(doc: DocNode, path: Path, kind: BlockKind): Edited {
@@ -375,6 +428,8 @@ object Edits {
 
     fun insertRule(doc: DocNode, path: List<Int>): Edited = doc.insertBlock(path, DocNode("horizontal_rule"))
 
+    fun insertToc(doc: DocNode, path: List<Int>): Edited = doc.insertBlock(path, PARAGRAPH.copy(content = listOf(DocNode("text", text = TOC))))
+
     fun insertTable(doc: DocNode, path: List<Int>, column1: String, column2: String): Edited = doc.insertBlock(
         path,
         DocNode("table", content = listOf(
@@ -435,6 +490,8 @@ object Edits {
         val lines = linesOf(out)
         return Edited(out, lines[minOf(index, lines.lastIndex)].let { Caret(it.path, 0) })
     }
+
+    fun duplicateBlock(doc: DocNode, at: Caret): Edited = Edited(doc.swap(doc.blockOf(at.path)) { listOf(it, it) }, at)
 
     /** Swaps that block with its neighbour. */
     fun moveBlock(doc: DocNode, path: List<Int>, by: Int): Edited {
