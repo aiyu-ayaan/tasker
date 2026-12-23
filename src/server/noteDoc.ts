@@ -59,7 +59,9 @@ export function syncNote(
 
   const ours = markdownOf(doc);
   const theirs = serializeMarkdown(parse(desc));
-  const merged = desc === text ? ours : mergeText(serializeMarkdown(parse(text)), ours, theirs).text;
+  // Parsing drops empty paragraphs. Compared with that, an untouched document would look changed and win.
+  const base = ours === text ? ours : serializeMarkdown(parse(text));
+  const merged = desc === text ? ours : mergeText(base, ours, theirs).text;
   if (merged !== ours) set(merged);
   // Opening a page must not rewrite Markdown that only looks different.
   if (merged === theirs) return answer(desc);
