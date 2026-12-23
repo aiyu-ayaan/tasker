@@ -298,6 +298,24 @@ internal class EditorState {
         }
     }
 
+    /** What the AI is being asked about. Kept here, because the sheet for it takes the focus and with it the bar. */
+    var asking by mutableStateOf<AiSpot?>(null)
+    fun ask() {
+        catchUp()
+        val at = path ?: return
+        asking = selection.let { aiSpot(doc, at, it.start, it.end) }
+    }
+    /** `false`: nothing was changed, because what was asked about is not there any more. */
+    fun takeAnswer(spot: AiSpot, answer: String, replace: Boolean): Boolean {
+        var taken = false
+        act { d, c ->
+            val e = if (replace) replaceWithAnswer(d, spot, answer) else insertAnswer(d, spot, answer)
+            taken = e != null
+            e ?: Edited(d, c)
+        }
+        return taken
+    }
+
     /** The place a task was made of refers to it from now on. */
     fun linkTask(at: List<Int>, from: Int, to: Int, ref: Int) = act { doc, _ ->
         if (linesOf(doc).any { it.path == at && it.text.length >= to }) Edits.link(doc, at, from, to, ref) else Edited(doc, null)

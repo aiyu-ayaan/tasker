@@ -135,6 +135,7 @@ fun PageEditor(
             item(key = "room") { Spacer(Modifier.height(if (state.writable) 120.dp else 24.dp)) }
         }
         Transfer(services, Modifier.align(Alignment.TopCenter))
+        state.asking?.let { AskAi(state, it, services) }
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.align(Alignment.BottomCenter).padding(8.dp))
     }
 }
@@ -202,6 +203,7 @@ private fun TextField(source: EditorSource, services: EditorServices, placeholde
             key(b.lines[0].path) { BlockRow(b, blocks.getOrNull(i - 1), blocks.getOrNull(i + 1), state, services, placeholder.takeIf { blocks.size == 1 }) }
         }
         Transfer(services, Modifier.padding(top = 8.dp))
+        state.asking?.let { AskAi(state, it, services) }
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.padding(top = 8.dp))
     }
 }

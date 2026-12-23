@@ -162,7 +162,8 @@ private fun commands(state: EditorState, line: Line, typed: String, services: Ed
     val into = R.string.editor_turn_into
     val block = R.string.editor_this_block
     val kinds = KINDS.map { k -> Insert(stringResource(k.label), k.icon, k.words, k.hint, group = into) { if (line.let(Edits::kindOf) != k.kind) act { d, c -> Edits.setKind(d, c.path, k.kind) } } }
-    return kinds + listOf(
+    val ai = Insert(stringResource(R.string.ai_ask), Icons.Rounded.AutoAwesome, "ai write continue summarize outline", group = R.string.ai_group) { ask() }.takeIf { services.canAskAi }
+    return listOfNotNull(ai) + kinds + listOf(
         Insert(stringResource(R.string.editor_toggle), Icons.AutoMirrored.Rounded.ArrowRight, "fold collapse details", OPEN, group = into) { act { d, c -> Edits.setToggle(d, c.path) } },
         Insert(stringResource(R.string.editor_callout), Icons.Rounded.Lightbulb, "info tip warning box", CALLOUT, group = into) { act { d, c -> Edits.setCallout(d, c.path) } },
         Insert(stringResource(R.string.editor_page_link), Icons.AutoMirrored.Rounded.Article, "page link mention", "[[", true) { put("[[") },
@@ -245,6 +246,7 @@ private fun Tools(state: EditorState, line: Line, services: EditorServices) {
     val plain = cell || line.frames.lastOrNull() is Frame.Decision
     var linking by remember { mutableStateOf(false) }
 
+    if (services.canAskAi) Tool(R.string.ai_ask, Icons.Rounded.AutoAwesome) { state.ask() }
     if (!plain) Menu(R.string.editor_kind, Icons.Rounded.FormatSize) { close ->
         val now = Edits.kindOf(line)
         for (k in KINDS) DropdownMenuItem(

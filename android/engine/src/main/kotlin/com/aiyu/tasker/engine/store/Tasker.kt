@@ -1277,6 +1277,19 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
 
     fun imageUrl(id: String, small: Boolean = false): String = absolute("/api/bilder/${part(id)}${if (small) "?v=klein" else ""}")
+    /** Texts of an encrypted project are not given to a provider. */
+    fun canAskAi(projectId: String): Boolean = s.boot?.ai != null && !sealer.isSealed(projectId)
+    /** Asks the AI about a text in this page or item. `onText` gets each piece, not on the thread of the surface. Answers whether it was cut. */
+    suspend fun askAi(id: String, action: String, text: String, more: String, onText: (String) -> Unit): Boolean {
+        fun left(n: Int?) { s = s.copy(boot = s.boot?.let { b -> b.copy(ai = b.ai?.copy(left = n)) }) }
+        return try {
+            net.askAi(id, action, text, more, onText).also { left(it.left) }.cut
+        } catch (e: ApiException) {
+            if (e.status == 429) left(0)
+            throw e
+        }
+    }
+
     /** The drawing as a picture; the server answers 204 if there is none yet. */
     fun drawingUrl(ownerId: String, name: String, dark: Boolean): String {
         val kind = if (s.ws?.milestone(ownerId) != null) "milestoneId" else "taskId"

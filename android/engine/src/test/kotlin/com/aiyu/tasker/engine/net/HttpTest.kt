@@ -48,6 +48,29 @@ class HttpTest {
     }
 
     @Test
+    fun aiAnswersPieceByPiece() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val http = http(MemoryStorage(), server)
+            suspend fun ask(got: ArrayList<String>) = runCatching { http.askAi("n1", "fix", "Teh", "") { got.add(it) } }
+            server.enqueue(MockResponse(200, headersOf("x-ai-left", "4"), "{\"text\":\"The \"}\n{\"text\":\"end\"}\n{\"done\":true,\"cut\":true}\n"))
+            val got = ArrayList<String>()
+            val end = ask(got).getOrThrow()
+            assertEquals(listOf("The ", "end"), got)
+            assertTrue(end.cut)
+            assertEquals(4, end.left)
+            assertEquals("""{"id":"n1","action":"fix","text":"Teh","more":""}""", server.takeRequest().body?.utf8())
+
+            server.enqueue(MockResponse(200, body = "{\"text\":\"Half\"}\n"))
+            assertEquals("broken off", 0, (ask(got).exceptionOrNull() as ApiException).status)
+            server.enqueue(MockResponse(200, body = "{\"text\":\"Half\"}\n{\"error\":\"It broke\"}\n"))
+            assertEquals("It broke", ask(got).exceptionOrNull()!!.message)
+            server.enqueue(MockResponse(429, body = """{"error":"Nothing left"}"""))
+            assertEquals(429, (ask(got).exceptionOrNull() as ApiException).status)
+        }
+    }
+
+    @Test
     fun eventStream() {
         val heard = ArrayList<Pair<String?, String>>()
         read(Buffer().writeUtf8("event: ready\ndata: \n\nid: 4\ndata: {\"a\":1}\n\n:x\n\ndata: half")) { n, d -> heard.add(n to d) }

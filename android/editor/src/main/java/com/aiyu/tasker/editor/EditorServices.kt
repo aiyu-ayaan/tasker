@@ -46,6 +46,12 @@ interface EditorServices {
     fun person(id: String): Member?
     fun searchPeople(query: String): List<Member>
     fun openUrl(url: String)
+    /** An administrator has set up the AI, and this text may be given to it. */
+    val canAskAi: Boolean
+    /** Prompts today; `null` is unlimited. */
+    val aiLeft: Int?
+    /** `onText` gets the answer piece by piece. `true`: it became too long and stops in the middle. */
+    suspend fun askAi(action: String, text: String, more: String, onText: (String) -> Unit): Boolean
     /** The text of another page is shown, so a synced block in it is only a link. */
     val nested: Boolean
     /** Can the text of this page stand here? Not in itself, and not if one cannot see it. */

@@ -51,7 +51,7 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
     // Anew with other titles, so that the references and links in the text show them.
     val boot = shell.tasker.state.collectAsState().value.boot
     val untitled = stringResource(R.string.untitled)
-    return remember(projectId, ownerId, pageId, nested, shell, people, boot?.notes, boot?.tasks, boot?.milestones) {
+    return remember(projectId, ownerId, pageId, nested, shell, people, boot?.notes, boot?.tasks, boot?.milestones, boot?.ai) {
         object : EditorServices {
             private val state get() = shell.tasker.state.value
             override val canCreateTask get() = state.mayEdit(projectId)
@@ -97,6 +97,10 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
             override fun person(id: String) = people.find { it.id == id }
             override fun searchPeople(query: String) = people.filter { it.name.contains(query.trim(), ignoreCase = true) }
             override val nested get() = nested
+            private val textId = pageId ?: ownerId
+            override val canAskAi get() = textId != null && shell.tasker.canAskAi(projectId)
+            override val aiLeft get() = boot?.ai?.left
+            override suspend fun askAi(action: String, text: String, more: String, onText: (String) -> Unit) = shell.tasker.askAi(textId!!, action, text, more, onText)
             override fun canShow(id: String) = id != pageId && state.boot?.notes?.any { it.id == id } == true
             override fun openUrl(url: String) {
                 if (isOwnAddress(url)) return

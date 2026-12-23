@@ -325,6 +325,10 @@ data class ProjectAccess(val role: String = "view", val owner: Owner? = null)
 @Serializable
 data class SharedNote(val id: String, val title: String = "", val icon: String = "", val role: String = "view", val owner: String = "")
 
+/** `left`: prompts today, `null` is unlimited. */
+@Serializable
+data class AiState(val left: Int? = null)
+
 @Serializable
 data class Bootstrap(
     val projects: List<Project> = emptyList(),
@@ -350,6 +354,8 @@ data class Bootstrap(
     val access: Map<String, ProjectAccess> = emptyMap(),
     val sharedNotes: List<SharedNote> = emptyList(),
     val shared: List<String> = emptyList(),
+    /** `null` as long as no administrator has set it up. */
+    val ai: AiState? = null,
 )
 
 @Serializable

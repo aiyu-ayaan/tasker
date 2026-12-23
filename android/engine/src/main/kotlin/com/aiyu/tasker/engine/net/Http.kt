@@ -116,8 +116,8 @@ internal class Http(val client: OkHttpClient, val clientId: String, val sealer: 
     }
 
     /** Reads the answer on a thread of OkHttp; `status` 0 if there was none. */
-    suspend fun <T> answer(request: Request, read: (Response) -> T): T = suspendCancellableCoroutine { waiting ->
-        val call = client.newCall(request)
+    suspend fun <T> answer(request: Request, on: OkHttpClient = client, read: (Response) -> T): T = suspendCancellableCoroutine { waiting ->
+        val call = on.newCall(request)
         waiting.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(unreachable(e))
