@@ -45,6 +45,23 @@
   text-decoration: none;
 }
 
+.admin .ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.admin .ai-group {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.admin .ai-group input[type='number'] {
+  flex: 0 1 120px;
+}
+
 @media (max-width: 720px) {
   .admin .set-nav {
     padding-right: 10px;

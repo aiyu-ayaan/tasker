@@ -1,3 +1,5 @@
+import type { z } from 'zod';
+import type { AiAdmin, aiGroupBody, aiPersonPatch, aiProviderBody, aiProviderPatch, AiState } from '@shared/ai.js';
 import { FILE } from './file.js';
 import type {
   ProjectAccess,
@@ -86,6 +88,8 @@ export type Bootstrap = Data & {
   /** Pictures and files that do not have the key of their project yet. */
   strays?: StrayFile[];
   /** Whether there is a live server: notes are edited together, and changes come from there. */
+  /** `null` as long as no administrator has set it up. */
+  ai?: AiState;
   live?: boolean;
   /** What one may do in each project. */
   access: Record<string, ProjectAccess>;
@@ -287,6 +291,19 @@ export const api = {
   server: () => request<ServerInfo>('/api/server'),
   updateServer: (patch: { signup?: boolean; provider?: { name: Provider; clientId: string; clientSecret?: string; origin: string } }) =>
     request<ServerInfo>('/api/server', { method: 'PATCH', body: JSON.stringify(patch) }),
+  /* The AI, for administrators. */
+  ai: () => request<AiAdmin>('/api/admin/ai'),
+  setAi: (on: boolean) => request<AiAdmin>('/api/admin/ai', { method: 'PATCH', body: JSON.stringify({ on }) }),
+  addAiProvider: (p: z.input<typeof aiProviderBody>) => post<AiAdmin>('/api/admin/ai/providers', p),
+  changeAiProvider: (id: string, p: z.input<typeof aiProviderPatch>) => request<AiAdmin>(`/api/admin/ai/providers/${id}`, { method: 'PATCH', body: JSON.stringify(p) }),
+  orderAiProviders: (ids: string[]) => request<AiAdmin>('/api/admin/ai/providers/order', { method: 'PUT', body: JSON.stringify({ ids }) }),
+  removeAiProvider: (id: string) => request<AiAdmin>(`/api/admin/ai/providers/${id}`, { method: 'DELETE' }),
+  testAiProvider: (id: string) => post<{ ok: boolean; text: string }>(`/api/admin/ai/providers/${id}/test`),
+  addAiGroup: (g: z.input<typeof aiGroupBody>) => post<AiAdmin>('/api/admin/ai/groups', g),
+  changeAiGroup: (id: string, g: z.input<typeof aiGroupBody>) => request<AiAdmin>(`/api/admin/ai/groups/${id}`, { method: 'PATCH', body: JSON.stringify(g) }),
+  removeAiGroup: (id: string) => request<AiAdmin>(`/api/admin/ai/groups/${id}`, { method: 'DELETE' }),
+  changeAiPerson: (id: string, p: z.input<typeof aiPersonPatch>) => request<AiAdmin>(`/api/admin/ai/people/${id}`, { method: 'PATCH', body: JSON.stringify(p) }),
+
   createResetToken: (userId: string) => post<{ token: string }>(`/api/users/${userId}/reset`),
 
   logout: () => post<{ ok: true }>('/api/logout'),
