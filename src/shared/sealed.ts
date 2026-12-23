@@ -32,12 +32,25 @@ export const fromBase64Url = (s: string): Bytes =>
   Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 
 export const newKey = (): Bytes => crypto.getRandomValues(new Uint8Array(KEY));
-export const importKey = (raw: Bytes): Promise<CryptoKey> => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+/** A key ready for use. `mac` is only for labels, see `sealName`. */
+export type Key = { aes: CryptoKey; mac: CryptoKey };
+
+export async function importKey(raw: Bytes): Promise<Key> {
+  const from = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
+  const derive = (info: string, algorithm: AesKeyGenParams | HmacKeyGenParams, use: KeyUsage[]): Promise<CryptoKey> =>
+    crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: utf8.encode(info) }, from, algorithm, false, use);
+  return {
+    aes: await derive('tasker.aes', { name: 'AES-GCM', length: 256 }, ['encrypt', 'decrypt']),
+    mac: await derive('tasker.mac', { name: 'HMAC', hash: 'SHA-256', length: 256 }, ['sign']),
+  };
+}
+
+const random = (): Bytes => crypto.getRandomValues(new Uint8Array(IV));
 
 /** `about` is not stored. Opening needs the same, so nothing can be passed off as something else. */
-export async function sealBytes(key: CryptoKey, about: string, data: Bytes): Promise<Bytes> {
-  const iv = crypto.getRandomValues(new Uint8Array(IV));
-  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8.encode(about) }, key, data);
+export async function sealBytes(key: Key, about: string, data: Bytes, iv: Bytes = random()): Promise<Bytes> {
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8.encode(about) }, key.aes, data);
   const out = new Uint8Array(IV + sealed.byteLength);
   out.set(iv);
   out.set(new Uint8Array(sealed), IV);
@@ -45,9 +58,9 @@ export async function sealBytes(key: CryptoKey, about: string, data: Bytes): Pro
 }
 
 /** Throws if the key is another one or the data was changed. */
-export async function openBytes(key: CryptoKey, about: string, data: Bytes): Promise<Bytes> {
+export async function openBytes(key: Key, about: string, data: Bytes): Promise<Bytes> {
   const o = { name: 'AES-GCM', iv: data.subarray(0, IV), additionalData: utf8.encode(about) };
-  return new Uint8Array(await crypto.subtle.decrypt(o, key, data.subarray(IV)));
+  return new Uint8Array(await crypto.subtle.decrypt(o, key.aes, data.subarray(IV)));
 }
 
 /* -------------------------------------------------------------------- Text */
@@ -68,10 +81,20 @@ const referencesOf = (s: string): string =>
   ].join('|');
 
 /** Nothing stays nothing: an empty text has no content to hide, and the server may see that it is empty. */
-export async function sealText(key: CryptoKey, project: string, s: string): Promise<string> {
+export async function sealText(key: Key, project: string, s: string): Promise<string> {
   if (!s) return s;
   const data = await sealBytes(key, `text.${project}`, utf8.encode(s));
   return `tsk1.${project}.${toBase64Url(data)}{${referencesOf(s)}}`;
+}
+
+/**
+ * For labels: the same one is always the same sealed string, because the server compares them.
+ * So it can tell which tasks share a label, but not what it says.
+ */
+export async function sealName(key: Key, project: string, s: string): Promise<string> {
+  if (!s) return s;
+  const iv = new Uint8Array(await crypto.subtle.sign('HMAC', key.mac, utf8.encode(`${project}\n${s}`))).slice(0, IV);
+  return `tsk1.${project}.${toBase64Url(await sealBytes(key, `text.${project}`, utf8.encode(s), iv))}{}`;
 }
 
 /** The server gave a picture another address (a copy), or removed it for good. */
@@ -92,7 +115,7 @@ function followImages(s: string, references: string, removed: string): string {
  */
 export async function openText(
   s: string,
-  keyOf: (project: string) => CryptoKey | undefined,
+  keyOf: (project: string) => Key | undefined,
   o: { locked: string; removed: string },
 ): Promise<string> {
   if (!s.includes('tsk1.')) return s;
@@ -142,8 +165,8 @@ export async function readKey(shown: string): Promise<Bytes | null> {
 }
 
 /** A project key as the server may keep it: only the account key opens it. */
-export const wrapKey = async (account: CryptoKey, project: string, raw: Bytes): Promise<string> =>
+export const wrapKey = async (account: Key, project: string, raw: Bytes): Promise<string> =>
   toBase64Url(await sealBytes(account, `key.${project}`, raw));
 /** Throws if it was wrapped with another account key. */
-export const unwrapKey = (account: CryptoKey, project: string, wrapped: string): Promise<Bytes> =>
+export const unwrapKey = (account: Key, project: string, wrapped: string): Promise<Bytes> =>
   openBytes(account, `key.${project}`, fromBase64Url(wrapped));

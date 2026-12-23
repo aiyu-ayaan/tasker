@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import { refsIn } from './refs.js';
-import { importKey, newKey, openBytes, openText, readKey, sealBytes, sealedFor, sealText, showKey, unwrapKey, wrapKey } from './sealed.js';
+import { importKey, type Key, newKey, openBytes, openText, readKey, sealBytes, sealedFor, sealName, sealText, showKey, unwrapKey, wrapKey } from './sealed.js';
 
 const say = { locked: '[locked]', removed: '[removed]' };
 
 describe('sealed text', () => {
-  let key: CryptoKey;
-  let other: CryptoKey;
+  let key: Key;
+  let other: Key;
   before(async () => {
     [key, other] = [await importKey(newKey()), await importKey(newKey())];
   });
@@ -21,6 +21,15 @@ describe('sealed text', () => {
     }
     assert.ok(!(await sealText(key, 'p1', 'secret words')).includes('secret'));
     assert.notEqual(await sealText(key, 'p1', 'same'), await sealText(key, 'p1', 'same'));
+  });
+
+  it('is the same for the same label, and only within one project', async () => {
+    const a = await sealName(key, 'p1', 'bug');
+    assert.equal(a, await sealName(key, 'p1', 'bug'));
+    assert.equal(await open(a), 'bug');
+    assert.notEqual(a, await sealName(key, 'p1', 'bugs'));
+    assert.notEqual(a.split('.')[2], (await sealName(key, 'p2', 'bug')).split('.')[2]);
+    assert.notEqual(a, await sealName(other, 'p1', 'bug'));
   });
 
   it('leaves an empty text empty and a readable one alone', async () => {

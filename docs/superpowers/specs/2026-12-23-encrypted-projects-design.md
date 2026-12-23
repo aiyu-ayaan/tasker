@@ -24,6 +24,7 @@ a client does it instead.
 - The braces hold, readable, the numbers (`$142`) and the addresses of pictures and files in the text. With them the
   gallery, the titles of archived references, pages shared alone, and copying or deleting pictures work unchanged.
   They tell the server which items are linked, as dependencies already do, but not what is written.
+- A label is always sealed to the same string, because the server compares labels. It can tell which tasks share one.
 - Also readable: status, dates, order, nesting, colours, sizes, who wrote when.
 
 ## Writing together
