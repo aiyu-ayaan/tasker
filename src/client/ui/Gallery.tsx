@@ -142,7 +142,7 @@ export function Gallery() {
   /** Die Ordner dieser Ebene. Ein Ordner ohne Projekt steht überall. */
   const hier = folders
     .filter((f) => (f.parentId ?? null) === folderAt)
-    .filter((f) => scope === 'all' || !f.projectId || f.projectId === scope)
+    .filter((f) => scope === 'all' || !f.projectId || projectIds.includes(f.projectId))
     .sort((a, b) => a.name.localeCompare(b.name, LOCALE));
 
   /** Wie viele Bilder in einem Ordner liegen – samt allem darunter. */
@@ -227,7 +227,7 @@ export function Gallery() {
     const walk = (parent: string | null, depth: number): void => {
       for (const f of folders
         .filter((f) => (f.parentId ?? null) === parent)
-        .filter((f) => scope === 'all' || !f.projectId || f.projectId === scope)
+        .filter((f) => scope === 'all' || !f.projectId || projectIds.includes(f.projectId))
         .sort((a, b) => a.name.localeCompare(b.name, LOCALE))) {
         if (aus?.has(f.id)) continue;
         out.push({ label: '   '.repeat(depth) + f.name, onSelect: () => go(f.id) });
@@ -549,9 +549,7 @@ function FolderTile({
   return (
     <figure
       className={`gal-item gal-folder ${zone ? 'dz-into' : ''}`}
-      // Geöffnet wird mit Doppelklick – ein einzelner Klick soll nicht gleich
-      // die Ebene wechseln, wenn man eigentlich nur zielt.
-      onDoubleClick={onOpen}
+      onClick={onOpen}
       onContextMenu={onMenu}
       {...dragSource('folder', folder.id)}
       {...dropTarget(target)}
