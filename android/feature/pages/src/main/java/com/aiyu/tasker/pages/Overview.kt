@@ -59,7 +59,7 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
     val notes = remember(boot.notes, ids) { boot.notes.filter { it.projectId in ids }.sortedByDescending { it.updatedAt }.take(RECENT) }
     val days = remember(notes) { notesByDay(notes) }
     val pages = parts.notes || notes.isNotEmpty()
-    val many = state.scope == TaskerState.ALL
+    val many = ids.size > 1
 
     val tasks: LazyListScope.() -> Unit = {
         item(key = "now") { SectionTitle(stringResource(R.string.in_progress), Modifier.padding(horizontal = 12.dp), work.now.size.takeIf { it > 0 }?.toString()) }

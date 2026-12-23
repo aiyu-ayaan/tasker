@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.aiyu.tasker.ui.theme.hexColor
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.store.*
 import com.aiyu.tasker.ui.*
@@ -72,7 +73,12 @@ fun Images(state: TaskerState, padding: PaddingValues) {
         items(folders, { it.id }, { GridItemSpan(maxLineSpan.coerceAtMost(2)) }) { f ->
             Surface(Modifier.animateItem().clip(MaterialTheme.shapes.large).combinedClickable(onLongClick = { if (may) shell.menu(f.name) { folderMenu(shell, f) } }) { folder = f.id }, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Folder, null); Text(f.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Rounded.Folder, null)
+                    Column(Modifier.weight(1f)) {
+                        Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // With several projects in view, a folder says whose it is.
+                        if (ids.size > 1) state.ws?.project(f.projectId)?.let { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Dot(hexColor(it.color), size = 8.dp); Small(it.name, color = MaterialTheme.colorScheme.onSecondaryContainer) } }
+                    }
                     Small(state.images.orEmpty().count { it.folderId == f.id && it.deletedAt == null }.toString(), color = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }

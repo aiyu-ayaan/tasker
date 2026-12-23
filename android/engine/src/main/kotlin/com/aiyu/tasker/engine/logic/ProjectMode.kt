@@ -14,6 +14,17 @@ fun projectContent(d: Bootstrap, projectId: String): ProjectParts = ProjectParts
     notes = d.notes.any { it.projectId == projectId },
 )
 
+/** A project and all under it, the project itself first (`withSubProjects` of the web). */
+fun withSubProjects(projects: List<Project>, id: String): List<String> {
+    val ids = mutableListOf(id)
+    var i = 0
+    while (i < ids.size) {
+        val at = ids[i++]
+        for (p in projects) if (p.parentId == at && p.id !in ids) ids += p.id
+    }
+    return ids
+}
+
 /** Which halves these projects show: what they were created for, plus whatever they contain. */
 fun shownParts(d: Bootstrap, projects: List<Project>): ProjectParts = ProjectParts(
     tasks = projects.any { it.mode != ProjectMode.Notes || projectContent(d, it.id).tasks },

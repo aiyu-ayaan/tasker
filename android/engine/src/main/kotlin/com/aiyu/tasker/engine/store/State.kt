@@ -1,5 +1,6 @@
 package com.aiyu.tasker.engine.store
 
+import com.aiyu.tasker.engine.logic.withSubProjects
 import com.aiyu.tasker.engine.logic.Workspace
 import com.aiyu.tasker.engine.model.*
 
@@ -103,9 +104,11 @@ data class TaskerState(
     /** Tasks being reworked in Godot, with the state (sent, accepted, working, done, failed) and what it says. */
     val refines: Map<String, Pair<String, String?>> = emptyMap(),
 ) {
-    /** The projects in view: the chosen one alone, or all. A project shows only its own content. */
+    /** The projects in view: all, or the chosen one with its sub-projects. */
     val projectIds: List<String>
-        get() = if (scope == ALL) ws?.projects.orEmpty().map { it.id } else listOf(scope)
+        get() = if (scope == ALL) ws?.projects.orEmpty().map { it.id } else withSubProjects(ws?.projects.orEmpty(), scope)
+
+    fun inView(projectId: String?): Boolean = scope == ALL || projectId in projectIds
 
     /** Nothing to show yet, and an answer is on its way: the time of the splash screen. */
     val starting: Boolean

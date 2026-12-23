@@ -85,6 +85,12 @@ class ParityTest {
 }
 
 class LogicTest {
+    @Test fun aProjectComesWithAllUnderItItselfFirst() {
+        val projects = listOf(Project("child", parentId = "a"), Project("b"), Project("grandchild", parentId = "child"), Project("a"))
+        assertEquals(listOf("a", "child", "grandchild"), withSubProjects(projects, "a"))
+        assertEquals(listOf("b"), withSubProjects(projects, "b"))
+    }
+
     @Test fun questionsAndBlocks() {
         assertEquals(listOf("Wie?", "Nummer", "eingerückt", ""), questions("- ? Wie?\n- Was?\n* ?Nein\n1. ? Nummer\n  - ? eingerückt\n- ?").map { it.text })
         assertFalse(hasOpenQuestion("```\n- ? nein\n```\n- ? Wie?\n  -> So."))

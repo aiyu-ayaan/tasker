@@ -379,7 +379,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     fun setScope(projectId: String) {
         if (s.file == null) storage.put("scope", projectId)
-        val stays = s.view != View.Notes && (projectId == TaskerState.ALL || s.boot?.notes?.find { it.id == s.note }?.projectId == projectId)
+        val stays = s.view != View.Notes && s.copy(scope = projectId).inView(s.boot?.notes?.find { it.id == s.note }?.projectId)
         s = s.copy(
             scope = projectId, lastProject = projectId.takeIf { it != TaskerState.ALL } ?: s.lastProject,
             note = s.note.takeIf { stays }, selected = null, multi = emptySet(), archive = null,
@@ -430,7 +430,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     fun reveal(id: String) {
         val boot = s.boot ?: return
         val ws = s.ws ?: return
-        fun into(projectId: String) { if (s.scope != TaskerState.ALL && s.scope != projectId) setScope(projectId) }
+        fun into(projectId: String) { if (!s.inView(projectId)) setScope(projectId) }
 
         val path = notePath(boot.notes, id)
         path.lastOrNull()?.let { note ->

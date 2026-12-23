@@ -77,13 +77,13 @@ fun releaseTreeTasks(ws: Workspace, r: Release, archived: Boolean = false): List
         if (archived) ws.archivedReleaseRoots(r.id).filter { finished(ws, it) }.flatMap { subtree(ws, it, true) } else emptyList()
 
 /** `archived`: what was archived as done stays in the tree. */
-fun skillTree(ws: Workspace, projectId: String, archived: Boolean = false): SkillTree {
+fun skillTree(ws: Workspace, projectIds: List<String>, archived: Boolean = false): SkillTree {
     val items = LinkedHashMap<String, Item>()
-    for (m in activeMilestones(ws, projectId)) {
+    for (m in projectIds.flatMap { activeMilestones(ws, it) }) {
         items[m.id] = m
         for (r in if (archived) ws.msAllRoots(m) else ws.msRoots(m)) subtree(ws, r, archived).forEach { items[it.id] = it }
     }
-    for (r in treeReleases(ws, projectId)) releaseTreeTasks(ws, r, archived).forEach { items[it.id] = it }
+    for (r in projectIds.flatMap { treeReleases(ws, it) }) releaseTreeTasks(ws, r, archived).forEach { items[it.id] = it }
 
     // What something here waits for is shown too, else one would not see why it is locked.
     val outside = LinkedHashSet<String>()

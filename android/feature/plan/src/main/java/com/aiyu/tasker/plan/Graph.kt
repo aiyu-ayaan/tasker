@@ -26,6 +26,7 @@ import com.aiyu.tasker.engine.store.*
 import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.*
+import com.aiyu.tasker.ui.theme.hexColor
 import com.aiyu.tasker.ui.theme.taskColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -95,13 +96,15 @@ fun GraphScreen(state: TaskerState, projectId: String, focusId: String?, onBack:
 }
 
 @Composable
-private fun Node(ws: Workspace, x: Item, picked: Boolean, color: Color, faded: Boolean = false, onMenu: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun Node(ws: Workspace, x: Item, picked: Boolean, color: Color, faded: Boolean = false, sub: Project? = null, onMenu: (() -> Unit)? = null, onClick: () -> Unit) {
     val border by animateColorAsState(if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, label = "picked")
     val shape = if (x is Milestone) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.medium
     Surface(Modifier.fillMaxSize().clip(shape).combinedClickable(onLongClick = onMenu, onClick = onClick), shape, color, border = BorderStroke(if (picked) 3.dp else 1.dp, border)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                StatusMark(if (x is Task) shownStatus(ws, x) else ownStatus(x), size = 16.dp, faded = faded); Small(if (x is Milestone) stringResource(R.string.milestone) else "$${x.ref}", Modifier.weight(1f))
+                StatusMark(if (x is Task) shownStatus(ws, x) else ownStatus(x), size = 16.dp, faded = faded)
+                sub?.let { Dot(hexColor(it.color), size = 8.dp) }
+                Small(listOfNotNull(if (x is Milestone) stringResource(R.string.milestone) else "$${x.ref}", sub?.name).joinToString(", "), Modifier.weight(1f))
                 if (x is Task && x.prio != 0) PrioMark(x.prio, size = 14.dp)
             }
             Text(titleOf(x.title), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -119,7 +122,8 @@ fun SkillTreeView(state: TaskerState, padding: PaddingValues) {
         for (p in ws.projects) ListItem({ Text(p.name) }, Modifier.clip(MaterialTheme.shapes.medium).combinedClickable { shell.tasker.setScope(p.id) }, leadingContent = { Dot(com.aiyu.tasker.ui.theme.hexColor(p.color)) })
     }
     var archived by remember { mutableStateOf(false) }
-    val tree = remember(ws, state.scope, archived) { skillTree(ws, state.scope, archived) }
+    val ids = state.projectIds
+    val tree = remember(ws, ids, archived) { skillTree(ws, ids, archived) }
     val byId = remember(tree) { tree.items.associateBy { it.id } }
     // Off the main thread: with hundreds of tasks the switch to this view would stand still.
     val at by produceState<Map<String, Offset>?>(null, tree.items.map { it.id }, tree.links) {
@@ -141,7 +145,9 @@ fun SkillTreeView(state: TaskerState, padding: PaddingValues) {
             val x = byId[id] ?: return@Board
             val s = tree.state[id] ?: SkillState.Open
             val color by animateColorAsState(when (s) { SkillState.Done -> MaterialTheme.taskColors.ok.copy(alpha = .28f).compositeOver(c.surface); SkillState.Progress -> c.primaryContainer; SkillState.Open -> c.surfaceContainerHigh; else -> c.surfaceContainerLowest }, MaterialTheme.motionScheme.slowEffectsSpec(), label = "skill")
-            Node(ws, x, id == state.selected, color, s == SkillState.Locked || s == SkillState.Waiting, { shell.menu(x.title) { if (x is Task) taskMenu(shell, id) else milestoneMenu(shell, id) } }) { if (id in tree.archived) shell.tasker.reveal(id) else shell.tasker.select(id) }
+            Node(ws, x, id == state.selected, color, s == SkillState.Locked || s == SkillState.Waiting,
+                // What a sub-project brings is marked with its project.
+                x.projectId.takeIf { it != state.scope }?.let(ws::project), { shell.menu(x.title) { if (x is Task) taskMenu(shell, id) else milestoneMenu(shell, id) } }) { if (id in tree.archived) shell.tasker.reveal(id) else shell.tasker.select(id) }
         }
     }
 }

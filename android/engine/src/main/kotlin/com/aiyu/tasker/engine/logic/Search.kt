@@ -50,10 +50,10 @@ fun hitOf(ws: Workspace, x: Item): SearchHit = SearchHit(x, x is Task && ws.isDo
  * inside of each what is done comes last, and before that number, start of title, title, description.
  * Without `all` the search stays in `projectId`.
  */
-fun searchWorkspace(ws: Workspace, q: SearchQuery, projectId: String?, all: Boolean): List<SearchHit> {
+fun searchWorkspace(ws: Workspace, q: SearchQuery, projectId: String?, all: Boolean, within: List<String> = listOfNotNull(projectId)): List<SearchHit> {
     if (q.isEmpty) return emptyList()
     fun score(x: Item): Int? {
-        if (!all && projectId != null && x.projectId != projectId) return null
+        if (!all && projectId != null && x.projectId !in within) return null
         if (q.tags.isNotEmpty()) {
             val tags = if (x is Task) effectiveTags(ws, x).tags.map { it.lowercase() } else return null
             if (!q.tags.all { want -> tags.any { it.startsWith(want) } }) return null
@@ -83,10 +83,10 @@ fun searchWorkspace(ws: Workspace, q: SearchQuery, projectId: String?, all: Bool
 }
 
 /** Pages have neither labels nor numbers, so only words find them: the title first, then the text. */
-fun searchNotes(notes: List<Note>, q: SearchQuery, projectId: String?, all: Boolean): List<NoteHit> {
+fun searchNotes(notes: List<Note>, q: SearchQuery, projectId: String?, all: Boolean, within: List<String> = listOfNotNull(projectId)): List<NoteHit> {
     if (q.words.isEmpty() || q.tags.isNotEmpty()) return emptyList()
     fun has(text: String) = q.words.all { text.contains(it, ignoreCase = true) }
-    val (inTitle, rest) = notes.filter { all || projectId == null || it.projectId == projectId }.partition { has(it.title) }
+    val (inTitle, rest) = notes.filter { all || projectId == null || it.projectId in within }.partition { has(it.title) }
     return inTitle.map { NoteHit(it, null) } + rest.filter { has("${it.title} ${it.desc}") }.map { NoteHit(it, snippetOf(it.desc, q.words)) }
 }
 
