@@ -276,6 +276,7 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'DELETE /drawings/:id': 'edit',
   'GET /zeichnungsbild': 'view',
   'GET /events': 'self',
+  'POST /ai': 'edit',
   // Runs on the owner's computer.
   'POST /godot/refine': 'owner',
   'POST /godot/status': 'self',
@@ -370,6 +371,7 @@ function intent(route: string, c: Context, body: unknown): { text: boolean; subp
   const [, kind] = c.req.path.replace(/^\/api(?=\/)/, '').split('/').filter(Boolean).map(part);
   return {
     text:
+      route === 'POST /ai' ||
       (route === 'PATCH /kind/:kind/:id' && isText(kind, b.changes)) ||
       (route === 'POST /steps' && steps.length > 0 && steps.every((s) => s?.op === 'patch' && isText(s.kind, s.changes))),
     subpage: route === 'POST /kind/:kind' && kind === 'note' && typeof b.parentId === 'string' ? b.parentId : null,

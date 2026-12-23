@@ -1,5 +1,8 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
-import { streamSSE } from 'hono/streaming';
+import { stream, streamSSE } from 'hono/streaming';
+import { aiBody, type AiLine } from '../shared/ai.js';
+import { AiFailed, AiRefused, askAi } from './ai.js';
+import { aiOn, aiState, takePrompt } from './aiLimits.js';
 import {
   archiveQuery,
   bulkBody,
@@ -141,7 +144,7 @@ export function dataRoutes(
   ctx: DbCtx,
   bus: EventBus = appEvents,
   /** Für Tests: wie lange ein Änderungs-Strom hält, und die Fristen für Editor-Addons. */
-  o: { streamMs?: number; live?: Live } & HubTimes = {},
+  o: { streamMs?: number; live?: Live; /** For tests: how the providers are asked. */ aiFetch?: typeof fetch | undefined } & HubTimes = {},
 ): Hono {
   const app = new Hono();
   const run = (...args: RunArgs) => runWith(ctx, ...args);
@@ -256,16 +259,17 @@ export function dataRoutes(
     const viaToken = (c.get as (key: string) => unknown)('viaToken') === true;
     const file = c.req.query('file');
     if (file && !viaToken) {
-      const boot = openFile(ctx, viewerOf(c), file);
+      const user = viewerOf(c);
+      const boot = openFile(ctx, user, file);
       if (!boot) return c.json({ error: tx('routes.notFound') }, 404);
       const isProject = fileOf(ctx, file)?.kind === 'project';
-      return c.json({ ...boot, milestoneLog: isProject ? loadLogs(ctx, [file]) : {}, addons: [], live, keys: keysOf(ctx, boot.projects.map((p) => p.id)) });
+      return c.json({ ...boot, milestoneLog: isProject ? loadLogs(ctx, [file]) : {}, addons: [], live, keys: keysOf(ctx, boot.projects.map((p) => p.id)), ai: user ? aiState(ctx, user.id) : null });
     }
     const scope = scopeOf(c);
     const boot = loadBootstrap(ctx, scope);
     // Säulen, Glossar und Kataloge des Designbuchs sowie die Notizen sind per Token nicht freigegeben.
     const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], notes: [], sectionArchived: [] } : boot;
-    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id), live, strays: viaToken ? [] : strayFiles(ctx, scope), keys: viaToken ? {} : keysOf(ctx, scope) });
+    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id), live, strays: viaToken ? [] : strayFiles(ctx, scope), keys: viaToken ? {} : keysOf(ctx, scope), ai: viaToken ? null : aiState(ctx, userOf(c).id) });
   });
 
   app.get('/archive', (c) => {
@@ -280,6 +284,46 @@ export function dataRoutes(
   app.get('/trash', (c) => c.json({ entries: loadTrash(ctx, ownedBy(ctx, userOf(c).id)), days: TRASH_DAYS }));
 
   app.get('/settings', (c) => c.json(getSettings(ctx, userOf(c).id)));
+
+  /* ------------------------------------------------------------------- AI */
+
+  app.post('/ai', async (c) => {
+    if (!aiOn(ctx)) return c.json({ error: tx('routes.notFound') }, 404);
+    const body = aiBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    const [project] = touchedBy(c);
+    if (!project) return c.json({ error: tx('routes.notFound') }, 404);
+    if (isSealed(ctx, project)) return c.json({ error: tx('ai.notEncrypted') }, 409);
+    const taken = takePrompt(ctx, userOf(c).id);
+    if (!taken) return c.json({ error: tx('ai.nothingLeft') }, 429);
+    const gone = new AbortController();
+    c.req.raw.signal.addEventListener('abort', () => gone.abort(), { once: true });
+    let pieces: Awaited<ReturnType<typeof askAi>>;
+    try {
+      pieces = await askAi(ctx, body.data, gone.signal, { fetch: o.aiFetch });
+    } catch (e) {
+      // Whoever left before the first word has used the prompt all the same.
+      if (gone.signal.aborted) return c.body(null, 408);
+      taken.giveBack();
+      if (e instanceof AiRefused) return c.json({ error: tx('ai.refused') }, 422);
+      if (e instanceof AiFailed) return c.json({ error: tx('ai.failed') }, 502);
+      throw e;
+    }
+    c.header('content-type', 'application/x-ndjson; charset=utf-8');
+    c.header('cache-control', 'no-store');
+    // nginx would hold the words back until there are many.
+    c.header('x-accel-buffering', 'no');
+    c.header('x-ai-left', taken.left === null ? '' : String(taken.left));
+    return stream(c, async (out) => {
+      out.onAbort(() => gone.abort());
+      const line = (l: AiLine) => out.write(`${JSON.stringify(l)}\n`);
+      try {
+        for await (const p of pieces) await line(p);
+      } catch {
+        if (!gone.signal.aborted) await line({ error: tx('ai.brokeOff') });
+      }
+    });
+  });
 
   app.get('/graph/:id', (c) => c.json(getGraph(ctx, c.req.param('id'))));
 

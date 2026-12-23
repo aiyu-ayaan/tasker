@@ -2268,5 +2268,13 @@
   "modePick.both": "Both",
   "modePick.tasks": "Tasks",
   "modePick.notes": "Notes",
-  "modePick.projectFor": "Project for"
+  "modePick.projectFor": "Project for",
+  "ai.keyDoesNotOpen": "The stored key does not open. SERVER_KEY or server.key is another one than before; enter the key again.",
+  "ai.tooSlow": "No answer within a minute.",
+  "ai.empty": "The answer was empty.",
+  "ai.notEncrypted": "AI does not work in encrypted projects: their texts are not given to a provider.",
+  "ai.nothingLeft": "No prompts left today. More are there tomorrow (midnight UTC).",
+  "ai.refused": "The AI refused this request. Perhaps the text is too long.",
+  "ai.failed": "The AI does not answer right now. This prompt was not counted.",
+  "ai.brokeOff": "The answer broke off. Please try again."
 }

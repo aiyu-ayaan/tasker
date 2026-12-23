@@ -48,6 +48,7 @@ import {
   setProvider,
 } from './oauth.js';
 import { dataRoutes } from './routes.js';
+import { aiAdminRoutes } from './aiAdmin.js';
 import { getSetting, getSettings, setSetting } from './settings.js';
 import { createToken, listTokens, revokeToken, tokenUser } from './tokens.js';
 import { tx } from '../shared/i18n/index.js';
@@ -79,7 +80,7 @@ export function buildApp(
   o: {
     /** Whether anyone may create an account, as long as the administrator has not decided it in the settings. */
     signup?: boolean;
-    /** For tests: how the sign-in providers are asked. */
+    /** For tests: how the sign-in providers and those of the AI are asked. */
     fetch?: typeof fetch;
     /** The address of the connection; tests have none. */
     address?: (c: Context) => string | undefined;
@@ -293,7 +294,7 @@ export function buildApp(
 
   /* ------------------------------------------------------------------- MCP */
 
-  const data = dataRoutes(ctx, bus, o.live ? { live: o.live } : {});
+  const data = dataRoutes(ctx, bus, { ...(o.live ? { live: o.live } : {}), aiFetch: o.fetch });
 
   /**
    * Für Claude Code und andere MCP-Clients. Statt der Sitzung gilt hier ein
@@ -529,6 +530,9 @@ export function buildApp(
     if (user.id !== me.id && !mayManage(me, user)) return c.json({ error: tx('users.onlyTheOwner') }, 403);
     return c.json({ token: createResetLink(ctx, user.id) }, 201);
   });
+
+  app.use('/api/admin/*', adminOnly);
+  app.route('/api/admin/ai', aiAdminRoutes(ctx, bus, { fetch: o.fetch }));
 
   app.route('/api', data);
 

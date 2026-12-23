@@ -884,3 +884,55 @@ export type ApiToken = typeof apiTokens.$inferSelect;
 
 export type TaskStatus = (typeof TASK_STATUS)[number];
 export type MilestoneStatus = (typeof MILESTONE_STATUS)[number];
+
+/** Where answers of the AI come from, asked in the order of `sort`. */
+export const aiProviders = sqliteTable('ai_provider', {
+  id: text('id').primaryKey(),
+  /** See `AI_KINDS` in `src/shared/ai.ts`. */
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  baseUrl: text('base_url').notNull().default(''),
+  model: text('model').notNull(),
+  /** Sealed with the key of the server (`secrets.ts`). */
+  key: text('key'),
+  on: integer('on', { mode: 'boolean' }).notNull().default(true),
+  sort: integer('sort').notNull(),
+  /** The last one, until an answer arrives. */
+  error: text('error'),
+  errorAt: text('error_at'),
+});
+
+/** How many prompts a day; `null` is unlimited. Whoever is in no other group is in the default one. */
+export const aiGroups = sqliteTable(
+  'ai_group',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    perDay: integer('per_day'),
+    isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [uniqueIndex('ai_group_default_idx').on(t.isDefault).where(sql`${t.isDefault} = 1`)],
+);
+
+/** What is different for one person: their group, a number of their own, or no limit. */
+export const aiPeople = sqliteTable('ai_person', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  groupId: text('group_id').references(() => aiGroups.id, { onDelete: 'set null' }),
+  perDay: integer('per_day'),
+  unlimited: integer('unlimited', { mode: 'boolean' }).notNull().default(false),
+});
+
+export const aiUsage = sqliteTable(
+  'ai_usage',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** In UTC. */
+    day: text('day').notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
