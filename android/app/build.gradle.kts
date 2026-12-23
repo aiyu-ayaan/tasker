@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -13,6 +14,9 @@ val keystoreProps = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
+// Version and build number are the root package.json's, which a release raises.
+val rootManifest = JsonSlurper().parse(rootProject.file("../package.json")) as Map<*, *>
+
 android {
     namespace = "com.aiyu.tasker"
     compileSdk = 37
@@ -21,8 +25,8 @@ android {
         applicationId = "com.aiyu.tasker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = rootManifest["buildNumber"] as Int
+        versionName = rootManifest["version"] as String
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 

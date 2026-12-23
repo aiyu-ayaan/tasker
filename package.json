@@ -1,6 +1,7 @@
 {
   "name": "tasker",
   "version": "0.1.0",
+  "buildNumber": 1,
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -103,10 +104,12 @@
     "icon": "src/client/public/icon-512.png",
     "linux": {
       "target": "AppImage",
+      "artifactName": "${productName}-${version}.${ext}",
       "category": "Office"
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "artifactName": "${productName}-${version}-Setup.${ext}"
     },
     "mac": {
       "target": "dmg"
