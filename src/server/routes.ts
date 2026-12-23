@@ -298,9 +298,11 @@ export function dataRoutes(
           await stream.writeSSE({ event: 'renew', data: '', retry: 250 });
           break;
         }
-        await stream.sleep(Math.min(PING_MS, left));
+        const nap = Math.min(PING_MS, left);
+        await stream.sleep(nap);
         if (stream.closed || stream.aborted) break;
-        if (until - Date.now() > 0) await stream.writeSSE({ event: 'ping', data: '' });
+        // Timer dürfen eine Millisekunde zu früh kommen: kurz vor dem Ende kein Ping mehr.
+        if (nap === PING_MS) await stream.writeSSE({ event: 'ping', data: '' });
       }
       unsubscribe();
       leave();
