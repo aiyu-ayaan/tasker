@@ -42,6 +42,9 @@ class ScrolledAway(private val threshold: Float) : NestedScrollConnection {
     }
 }
 
+/** How wide the bar is while small, where there is room. */
+fun smallBarWidth(tabs: Int) = 44.dp * tabs + 8.dp
+
 /**
  * Floating pill with one slot per view. Small ([compact]) while the content is scrolled down. Every tab always fits:
  * on narrow screens the slots shrink, and only where there is room does the open tab spell out its name.
