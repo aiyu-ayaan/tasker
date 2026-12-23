@@ -1505,7 +1505,7 @@ function ExportDialog({ book, title, onClose }: { book: Book; title: string; onC
   const stubs = useStore((s) => s.boot?.refStubs);
   const download = (): void => {
     if (!ws) return;
-    const md = exportMarkdown(book, title, refResolver(ws, stubs), onlyFest);
+    const md = exportMarkdown(book, title, refResolver(ws, stubs), onlyFest, (id) => useStore.getState().boot?.notes.find((n) => n.id === id)?.title);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

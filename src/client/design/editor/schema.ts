@@ -1,5 +1,6 @@
 import { Schema, type DOMOutputSpec } from 'prosemirror-model';
 import { tableNodes } from 'prosemirror-tables';
+import { isOwnHref, ownClass } from '@shared/pageBlocks.js';
 
 /**
  * Der Text eines Abschnitts als Dokument für ProseMirror. Gespeichert bleibt
@@ -176,8 +177,15 @@ export const schema = new Schema({
     link: {
       attrs: { href: {}, title: { default: null } },
       inclusive: false,
-      parseDOM: [{ tag: 'a[href]', getAttrs: (d) => ({ href: (d as HTMLElement).getAttribute('href'), title: (d as HTMLElement).getAttribute('title') }) }],
-      toDOM: (m): DOMOutputSpec => ['a', { href: m.attrs['href'], title: m.attrs['title'], rel: 'noopener noreferrer', target: '_blank' }, 0],
+      parseDOM: [
+        { tag: 'a[href]', getAttrs: (d) => ({ href: (d as HTMLElement).getAttribute('href'), title: (d as HTMLElement).getAttribute('title') }) },
+        { tag: 'span[data-href]', getAttrs: (d) => ({ href: (d as HTMLElement).dataset['href'] }) },
+      ],
+      // Colours, buttons and persons are no addresses: the browser must not get to see a link.
+      toDOM: (m): DOMOutputSpec =>
+        isOwnHref(String(m.attrs['href']))
+          ? ['span', { 'data-href': m.attrs['href'], class: ownClass(String(m.attrs['href'])) }, 0]
+          : ['a', { href: m.attrs['href'], title: m.attrs['title'], rel: 'noopener noreferrer', target: '_blank' }, 0],
     },
     em: {
       parseDOM: [{ tag: 'i' }, { tag: 'em' }, { style: 'font-style=italic' }],

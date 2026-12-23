@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { api, imageMarkdown, type ImageMeta } from '../api.js';
+import { ApiError, api, imageMarkdown, type FileMeta, type ImageMeta } from '../api.js';
 import { useStore } from '../store.js';
 import { ImageRejected, imagesIn, prepareImage } from './imageFile.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -38,6 +38,30 @@ export async function topFolder(projectId: string | null, name: string): Promise
   const folder = await api.addFolder({ projectId, parentId: null, name });
   await useStore.getState().loadImages();
   return folder.id;
+}
+
+/** As much as the server takes; larger ones are not sent at all. */
+const MAX_FILE_MB = 60;
+
+/** Uploads files as they are. What cannot be uploaded is said and left out. */
+export async function uploadFiles(list: FileList | File[] | null | undefined, projectId: string): Promise<FileMeta[]> {
+  const { say } = useStore.getState();
+  const done: FileMeta[] = [];
+  let failed: string | null = null;
+  for (const file of [...(list ?? [])]) {
+    if (file.size > MAX_FILE_MB * 1024 * 1024) {
+      failed = tx('files.tooLarge', MAX_FILE_MB);
+      continue;
+    }
+    say(tx('sectionEditor.uploading', file.name));
+    try {
+      done.push(await api.addFile(projectId, file));
+    } catch (e) {
+      failed = e instanceof ApiError && !e.message.startsWith('HTTP') ? e.message : tx('sectionEditor.uploadFailed', file.name);
+    }
+  }
+  if (failed ?? done.length) say(failed ?? tx('sectionEditor.uploaded', done.at(-1)!.name));
+  return done;
 }
 
 export function useUpload(projectId: string | null, folder: UploadFolder = null): Uploader {

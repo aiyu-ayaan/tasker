@@ -695,6 +695,139 @@
   content: attr(data-page);
   font-size: var(--read-size);
 }
+.book .pm .page-person,
+.book .pm .page-person .page-link {
+  cursor: default;
+}
+.book .pm[contenteditable='true'] .page-btn {
+  cursor: pointer;
+}
+.book .pm[contenteditable='true'] .page-btn:hover {
+  background: var(--hover);
+}
+/* Of itself no button: who only reads cannot press it, also not in the text of another page. */
+.book .pm[contenteditable='false'] .page-btn {
+  cursor: default;
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+/* Columns: side by side from 700 px on. Below, the basis is wider than any line, so each gets its own. */
+.book .pm ul.page-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding-left: 0;
+  list-style: none;
+}
+.book .pm ul.page-cols > li {
+  flex: 1 1 calc((700px - 100%) * 999);
+  min-width: 0;
+  max-width: 100%;
+}
+.book .pm ul.page-cols > li > ul {
+  list-style-type: disc;
+}
+.book .pm ul.page-cols > li > p:first-child {
+  font-weight: 600;
+}
+.book .pm .sign-off {
+  display: inline-block;
+  width: 0;
+  color: transparent;
+  caret-color: var(--ink);
+  /* A space that collapses would get what is typed in front of it. */
+  white-space: pre;
+}
+
+/* Equations: drawn, and the source with the caret in it. */
+.book .pm .math-src.away,
+.book .pm code:has(> .math-src.away) {
+  display: none;
+}
+.book .pm pre.math-src {
+  margin-bottom: 4px;
+}
+.book .pm .math-out {
+  cursor: text;
+  user-select: none;
+}
+.book .pm div.math-out {
+  margin: 0 0 12px;
+  padding: 6px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+  white-space: normal;
+  color: var(--ink);
+}
+.book .pm .math-src:not(.away) + span.math-out {
+  margin-left: 6px;
+  opacity: 0.6;
+}
+.book .pm .math-out.bad,
+.book .pm .math-out .katex-error {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  color: var(--bad);
+  text-decoration: underline wavy;
+  white-space: pre-wrap;
+}
+.book .pm .math-out .katex-display {
+  margin: 0;
+}
+
+/* The text of another page, below its title. */
+.book .pm .synced-view {
+  margin: -4px 0 14px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--accent);
+  white-space: normal;
+}
+.book .pm .synced-view .pm {
+  min-height: 0;
+  padding: 0;
+}
+/* Nobody can open a toggle in there, so everything shows. */
+.book .pm[contenteditable='true'] .synced-view li.toggle.closed > :not(:first-child) {
+  display: revert;
+}
+
+/* Files standing alone. */
+.book .pm p.file-line.file a {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  font: 500 13.5px var(--body);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.book .pm p.file-line.file a::before {
+  content: '⤓';
+  margin-right: 8px;
+  color: var(--muted);
+}
+.book .pm p.file-line.file a:hover {
+  background: var(--hover);
+}
+.book .pm p.file-line:not(.file) {
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.book .pm .media-out {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  margin: 0 0 14px;
+}
+.book .pm video.media-out {
+  border-radius: 8px;
+  background: #000;
+}
 .book .pm p.toc-line {
   margin: 0;
   font-size: 0;
@@ -1825,6 +1958,47 @@
   display: flex;
   padding: 3px;
   gap: 3px;
+}
+.selpop-btn {
+  flex-wrap: wrap;
+  max-width: min(420px, calc(100vw - 16px));
+}
+.selpop-btn select {
+  border: 0;
+  border-radius: 5px;
+  font: 12.5px var(--body);
+  background: var(--bg);
+  color: var(--ink);
+}
+.selpop-tones {
+  display: grid;
+  grid-template-columns: repeat(10, auto);
+  padding: 4px;
+  gap: 2px;
+}
+/* The bar is inverted, the colours are those of the page. */
+.selpop-tones button,
+.selpop-tones button + button {
+  padding: 2px;
+  border: 0;
+}
+.selpop-tones span {
+  display: block;
+  width: 24px;
+  border-radius: 5px;
+  background-color: var(--bg);
+  color: var(--ink);
+  line-height: 24px;
+}
+.selpop-tones span.tone:not([class*='-bg']) {
+  color: var(--tone);
+}
+.selpop-tones span.tone[class*='-bg'] {
+  color: var(--ink);
+  background-color: color-mix(in srgb, var(--tone) 35%, var(--bg));
+}
+.selpop-a {
+  border-bottom: 2px solid currentColor;
 }
 .selpop-link input {
   width: 240px;

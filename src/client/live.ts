@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { Doc } from 'yjs';
+import { XmlElement, type Doc, type XmlFragment } from 'yjs';
 import type { Envelope } from '@shared/events.js';
+import { LIVE_FIELD } from '@shared/live.js';
+import type { Note } from '@shared/model.js';
 import { FILE } from './file.js';
 import { hearChange } from './events.js';
 import { LiveSocket, type LiveDoc, type Person } from './liveSocket.js';
@@ -85,6 +87,42 @@ export function useLivePage(id: string | null): LivePage | null {
   // Not the cursors: they change all the time and concern only those who draw them.
   useSyncExternalStore(page?.subscribe ?? nothing, () => page && `${page.synced} ${page.role} ${page.full} ${page.doc.guid}`);
   return page && { page, doc: page.synced ? page.doc : null, canWrite: page.synced && page.role === 'edit', full: page.full };
+}
+
+/** Every catalog of that name in a live text gets the new one, and nothing else in it is touched. */
+export function renameEmbeds(within: XmlFragment, from: string, to: string): void {
+  for (const x of within.toArray()) {
+    if (!(x instanceof XmlElement)) continue;
+    if (x.nodeName === 'embed' && x.getAttribute('kind') === 'katalog' && x.getAttribute('name') === from) x.setAttribute('name', to);
+    renameEmbeds(x, from, to);
+  }
+}
+
+/**
+ * A catalog has a new name: the notes that show it follow. With a live server this happens in the
+ * live document. To replace the whole text, as below, could undo what somebody is writing just now.
+ */
+export function renameInNotes(notes: Note[], from: string, to: string): void {
+  const { boot, patch } = useStore.getState();
+  for (const n of notes) {
+    if (!boot?.live) {
+      void patch('note', n.id, { desc: n.desc.split(`![[katalog:${from}]]`).join(`![[katalog:${to}]]`) });
+      continue;
+    }
+    const s = current();
+    const page = s.join(n.id);
+    const go = (): boolean => {
+      if (!page.synced && !page.gone) return false;
+      if (page.synced && page.role === 'edit') page.doc.transact(() => renameEmbeds(page.doc.getXmlFragment(LIVE_FIELD), from, to));
+      s.leave(page);
+      return true;
+    };
+    if (go()) continue;
+    const off = page.subscribe(() => {
+      if (page.synced || page.gone) off();
+      go();
+    });
+  }
 }
 
 /** The others at a page. */
