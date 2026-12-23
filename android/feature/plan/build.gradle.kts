@@ -27,4 +27,5 @@ kotlin {
 dependencies {
     implementation(project(":ui"))
     implementation(project(":editor"))
+    testImplementation(libs.junit)
 }
