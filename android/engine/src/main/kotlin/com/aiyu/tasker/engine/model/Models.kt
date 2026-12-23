@@ -270,6 +270,14 @@ data class Settings(
 @Serializable
 data class Account(val id: String, val email: String, val name: String = "", val avatar: String = "", val admin: Boolean = false)
 
+/** Somebody who can open a project. */
+@Serializable
+data class Member(val id: String, val name: String = "", val avatar: String = "")
+
+/** `url` is the address for the text, `/api/files/…`. */
+@Serializable
+data class FileEntry(val id: String, val name: String = "", val mime: String = "", val size: Long = 0, val url: String)
+
 @Serializable
 data class ApiToken(
     val id: String,

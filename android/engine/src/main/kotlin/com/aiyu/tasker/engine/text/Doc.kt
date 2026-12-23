@@ -24,8 +24,8 @@ data class Span(val from: Int, val to: Int, val type: String, val attrs: Map<Str
 /** What a line stands in, from the outside in. */
 sealed interface Frame {
     data class Quote(val callout: Boolean = false) : Frame
-    /** `number` for ordered lists; `checked` for checklists; `first`: the line that carries the bullet. */
-    data class Bullet(val number: Int?, val checked: Boolean?, val first: Boolean, val path: List<Int>) : Frame
+    /** `number` for ordered lists; `checked` for checklists; `first`: the line that carries the bullet; `column`: the entry is one of several columns. */
+    data class Bullet(val number: Int?, val checked: Boolean?, val first: Boolean, val path: List<Int>, val column: Int? = null) : Frame
     /** `path` is that of the table. */
     data class Cell(val row: Int, val column: Int, val columns: Int, val header: Boolean, val align: String?, val path: List<Int>) : Frame
     /** `why` is the reason below the title of a decision. */

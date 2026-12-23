@@ -55,6 +55,13 @@ object Edits {
         marks.filter { it.type != "link" } + listOfNotNull(href?.let { DocMark("link", JsonObject(attrs("href" to it, "title" to null))) })
     }
 
+    /** `colour` null takes it away. Text that is a real link stays one. */
+    fun setColour(doc: DocNode, path: List<Int>, from: Int, to: Int, colour: Colour?): Edited = if (doc.at(path).type == "code_block") Edited(doc, null) else doc.marked(path, from, to) { marks ->
+        val link = marks.find { it.type == "link" }
+        if (link != null && colourOf(link.attrs.string("href").orEmpty()) == null) marks
+        else marks - listOfNotNull(link).toSet() + listOfNotNull(colour?.let { DocMark("link", JsonObject(attrs("href" to colourHref(it), "title" to null))) })
+    }
+
     /** The place a task was made of. */
     fun link(doc: DocNode, path: List<Int>, from: Int, to: Int, ref: Int): Edited =
         doc.marked(path, from, to) { it + DocMark("linked", JsonObject(attrs("ref" to ref))) }
@@ -73,6 +80,12 @@ object Edits {
         val offset = doc.at(at.path).content.snap(at.offset, true)
         val link = DocNode("text", text = text, marks = listOf(DocMark("link", JsonObject(attrs("href" to href, "title" to null)))))
         return doc.splice(at.path, offset, offset, listOf(link, DocNode("text", text = " ")))
+    }
+
+    /** An equation in the line. */
+    fun insertMath(doc: DocNode, at: Caret, tex: String): Edited {
+        val offset = doc.at(at.path).content.snap(at.offset, true)
+        return doc.splice(at.path, offset, offset, listOf(DocNode("text", text = "$"), DocNode("text", text = tex, marks = listOf(DocMark("code"))), DocNode("text", text = "$ ")))
     }
 
     private fun DocNode.insertAtom(at: Caret, node: DocNode): Edited {
@@ -135,11 +148,15 @@ object Edits {
             // Only the empty line leaves the entry; what stands above it stays.
             val item = path.dropLast(1)
             val list = item.dropLast(1)
-            val next = item.last() + 1
+            // Out of a column means below all of them.
+            val columns = isColumns(doc.at(list))
+            val next = if (columns) doc.at(list).content.size else item.last() + 1
+            // The empty line that is there already will do.
+            val room = columns && doc.at(list.dropLast(1)).content.getOrNull(list.last() + 1) == PARAGRAPH
             val out = doc.map(item) { it.copy(content = it.content.dropLast(1)) }.swap(list) { l ->
                 val order = l.attrs.int("order")
                 val rest = l.copy(attrs = if (order == null) l.attrs else l.attrs + attrs("order" to order + next), content = l.content.drop(next))
-                listOfNotNull(l.copy(content = l.content.take(next)), PARAGRAPH, rest.takeIf { it.content.isNotEmpty() })
+                listOfNotNull(l.copy(content = l.content.take(next)), PARAGRAPH.takeIf { !room }, rest.takeIf { it.content.isNotEmpty() })
             }
             return Edited(out, Caret(list.moved(1), 0))
         }
@@ -147,8 +164,8 @@ object Edits {
         if (parent.type == "list_item") {
             val open = toggleOpen(parent.content[0].content.joinToString("") { it.lineText })
             val item = path.dropLast(1)
-            // An open toggle goes on inside; a closed one keeps what is folded away, and the next entry begins below it.
-            if (open == true && line.type == "paragraph" && line.content.isNotEmpty() && (path.last() > 0 || offset > 1))
+            // An open toggle and a column go on inside; a closed toggle keeps what is folded away, and the next entry begins below it.
+            if ((open == true || isColumns(doc.at(item.dropLast(1)))) && line.type == "paragraph" && line.content.isNotEmpty() && (path.last() > 0 || offset > 1))
                 return Edited(doc.swap(path) { listOf(it.copy(content = before), it.copy(content = after)) }, Caret(path.moved(1), 0))
             if (open == false && path.last() == 0 && offset > 1)
                 return Edited(doc.map(path) { it.copy(content = before) }.swap(item) { listOf(it, DocNode("list_item", attrs("checked" to null), listOf(PARAGRAPH.copy(content = after)))) }, Caret(item.moved(1) + 0, 0))
@@ -183,12 +200,13 @@ object Edits {
                 return if (empty) Edited(doc.map(table) { PARAGRAPH }, Caret(table, 0)) else stay
             }
         }
+        if (path.last() == 0 && parent.type == "list_item" && isColumns(doc.at(path.dropLast(2)))) return dropColumn(doc, path.dropLast(1))
         if (path.last() == 0) return if (parent.type in setOf("list_item", "blockquote")) lift(doc, path) else stay
         val above = doc.at(path.moved(-1))
         val lines = linesOf(doc)
         val previous = lines[lines.indexOfFirst { it.path == path } - 1]
         val target = Caret(previous.path, previous.text.length)
-        if (above.type in setOf("horizontal_rule", "embed", "table", "decision")) {
+        if (above.type in setOf("horizontal_rule", "embed", "table", "decision") || previous.solid && previous.path == path.moved(-1)) {
             // An empty line goes, unless it is the last one; else the caret goes up. What has no text goes itself.
             if (line.content.isEmpty() && path.last() < parent.content.lastIndex) return Edited(doc.without(path), target.takeIf { above.type in setOf("table", "decision") } ?: Caret(path, 0))
             return if (above.type in setOf("table", "decision")) Edited(doc, target) else Edited(doc.without(path.moved(-1)), Caret(path.moved(-1), 0))
@@ -215,8 +233,9 @@ object Edits {
 
     /* -------------------------------------------------------- Lists */
 
-    fun canIndent(doc: DocNode, path: List<Int>): Boolean = doc.around(path, "list_item").let { it != null && it.last() > 0 }
-    fun canOutdent(doc: DocNode, path: List<Int>): Boolean = doc.around(path, "list_item") != null
+    fun canIndent(doc: DocNode, path: List<Int>): Boolean = canOutdent(doc, path) && doc.around(path, "list_item")!!.last() > 0
+    /** Columns stay side by side. */
+    fun canOutdent(doc: DocNode, path: List<Int>): Boolean = doc.around(path, "list_item").let { it != null && !isColumns(doc.at(it.dropLast(1))) }
 
     fun indent(doc: DocNode, at: Caret): Edited {
         val item = doc.around(at.path, "list_item")?.takeIf { it.last() > 0 } ?: return Edited(doc, at)
@@ -269,7 +288,8 @@ object Edits {
         "code_block" -> BlockKind.Code
         "question" -> BlockKind.Question
         else -> when (val f = line.frames.lastOrNull { it is Frame.Bullet || it is Frame.Quote }) {
-            is Frame.Bullet -> if (f.checked != null) BlockKind.Check else if (f.number != null) BlockKind.Numbered else BlockKind.Bullet
+            // What stands below the first line of an entry is a line of its own.
+            is Frame.Bullet -> if (!f.first) BlockKind.Paragraph else if (f.checked != null) BlockKind.Check else if (f.number != null) BlockKind.Numbered else BlockKind.Bullet
             is Frame.Quote -> BlockKind.Quote
             else -> BlockKind.Paragraph
         }
@@ -279,11 +299,20 @@ object Edits {
     fun setKind(doc: DocNode, path: List<Int>, kind: BlockKind): Edited {
         val line = linesOf(doc).first { it.path == path }
         if (line.frames.any { it is Frame.Cell || it is Frame.Decision }) return Edited(doc, Caret(path, line.text.length))
+        if (line.sign > 0 && line.toggle == null) {
+            // A column begins with its sign, so what it is to become stands below that.
+            if (kind == BlockKind.Paragraph) return Edited(doc, Caret(path, line.text.length))
+            val rest = replace(doc, path, 0, line.sign, "").doc.at(path)
+            return setKind(doc.swap(path) { listOf(PARAGRAPH.copy(content = listOf(DocNode("text", text = "$COLUMN "))), rest) }, path.moved(1), kind)
+        }
+        if (line.sign > 0) return setKind(replace(doc, path, 0, line.sign, "").doc, path, kind)
         val now = kindOf(line)
         val want = if (now == kind) BlockKind.Paragraph else kind
-        if (want in LIST_KINDS) return toList(doc, path, want)
+        // Below the first line of an entry it changes where it stands.
+        val inside = path.last() > 0 && doc.at(path.dropLast(1)).type == "list_item"
+        if (want in LIST_KINDS) return toList(doc, path, want, inside)
         var e = Edited(doc, Caret(path, 0))
-        while (e.doc.around(e.caret!!.path, "list_item") != null) e = outdent(e.doc, e.caret!!)
+        while (!inside && e.doc.around(e.caret!!.path, "list_item") != null) e = outdent(e.doc, e.caret!!)
         if (want == BlockKind.Paragraph && now == BlockKind.Quote) e = lift(e.doc, e.caret!!.path)
         val at = e.caret!!.path
         val out = e.doc.map(at) { n ->
@@ -312,7 +341,7 @@ object Edits {
     }
 
     private fun become(doc: DocNode, path: Path, kind: BlockKind): Edited =
-        linesOf(doc).first { it.path == path }.let { if (kindOf(it) == kind) Edited(doc, Caret(path, it.text.length)) else setKind(doc, path, kind) }
+        linesOf(doc).first { it.path == path }.let { if (kindOf(it) == kind && (it.sign == 0 || it.toggle != null)) Edited(doc, Caret(path, it.text.length)) else setKind(doc, path, kind) }
 
     private fun inFront(e: Edited, path: Path, text: String): Edited {
         if (e.doc.at(path).type != "paragraph") return e
@@ -330,17 +359,17 @@ object Edits {
 
     private val LIST_KINDS = setOf(BlockKind.Bullet, BlockKind.Numbered, BlockKind.Check)
 
-    private fun toList(doc: DocNode, path: Path, kind: BlockKind): Edited {
+    private fun toList(doc: DocNode, path: Path, kind: BlockKind, inside: Boolean): Edited {
         val type = if (kind == BlockKind.Numbered) "ordered_list" else "bullet_list"
         fun item(n: DocNode) = n.copy(attrs = n.attrs + attrs("checked" to if (kind == BlockKind.Check) n.attrs.bool("checked") ?: false else null))
         val end = doc.at(path).length
-        doc.around(path, "list_item")?.let { it ->
+        if (!inside) doc.around(path, "list_item")?.let { it ->
             val out = doc.map(it.dropLast(1)) { l -> l.copy(type = type, attrs = (l.attrs - "order") + if (type == "ordered_list") attrs("order" to 1) else emptyMap(), content = l.content.map(::item)) }
             return Edited(out, Caret(path, end))
         }
         val list = DocNode(type, attrs("tight" to true) + if (type == "ordered_list") attrs("order" to 1) else emptyMap(), listOf(item(DocNode("list_item", content = listOf(asParagraph(doc.at(path)))))))
         val above = path.last().takeIf { it > 0 }?.let { doc.at(path.moved(-1)) }
-        if (above?.type != type) return Edited(doc.map(path) { list }, Caret(path + 0 + 0, end))
+        if (above?.type != type || isColumns(above)) return Edited(doc.map(path) { list }, Caret(path + 0 + 0, end))
         // Goes on with the list above.
         val out = doc.map(path.moved(-1)) { it.copy(content = it.content + list.content) }.swap(path) { emptyList() }
         return Edited(out, Caret(path.moved(-1) + above.content.size + 0, end))
@@ -383,12 +412,12 @@ object Edits {
                 val m = re.find(before) ?: continue
                 val kind = kindOf(m) ?: continue
                 val inItem = line.frames.lastOrNull() as? Frame.Bullet
-                if (kind == BlockKind.Check && inItem != null) {
+                if (kind == BlockKind.Check && inItem?.first == true) {
                     val cut = replace(doc, at.path, 0, at.offset, "")
                     return Edited(cut.doc.map(inItem.path) { it.copy(attrs = it.attrs + attrs("checked" to m.value.contains('x', true))) }, cut.caret)
                 }
                 // In a list `- ` begins one further in, which Tab does here.
-                if (inItem != null && kind != BlockKind.Question || kind == this.kindOf(line)) return null
+                if (inItem?.first == true && kind != BlockKind.Question || kind == this.kindOf(line)) return null
                 val e = setKind(replace(doc, at.path, 0, at.offset, "").doc, at.path, kind)
                 val order = m.value.trim().removeSuffix(".").toIntOrNull()
                 val list = e.caret!!.path.dropLast(2)
@@ -429,6 +458,56 @@ object Edits {
     fun insertRule(doc: DocNode, path: List<Int>): Edited = doc.insertBlock(path, DocNode("horizontal_rule"))
 
     fun insertToc(doc: DocNode, path: List<Int>): Edited = doc.insertBlock(path, PARAGRAPH.copy(content = listOf(DocNode("text", text = TOC))))
+
+    fun insertMathBlock(doc: DocNode, path: List<Int>): Edited = doc.insertBlock(path, DocNode("code_block", attrs("params" to MATH))).let { it.copy(caret = Caret(it.caret!!.path.moved(-1), 0)) }
+
+    fun insertColumns(doc: DocNode, path: List<Int>, count: Int): Edited {
+        val column = DocNode("list_item", attrs("checked" to null), listOf(PARAGRAPH.copy(content = listOf(DocNode("text", text = "$COLUMN ")))))
+        return doc.insertBlock(path, DocNode("bullet_list", attrs("tight" to true), List(count) { column }), listOf(0, 0)).let { it.copy(caret = it.caret!!.copy(offset = 2)) }
+    }
+
+    /** Backspace at the start of a column: an empty one goes, else there are no columns any more. */
+    fun dropColumn(doc: DocNode, item: List<Int>): Edited {
+        val list = item.dropLast(1)
+        val columns = doc.at(list).content.map { c ->
+            c.content.toMutableList().apply { this[0] = this[0].let { it.copy(content = it.content.slice(2, Int.MAX_VALUE)) } }
+        }
+        val own = columns[item.last()]
+        if (columns.size > 1 && own.size == 1 && own[0].content.isEmpty()) {
+            val out = doc.without(item)
+            val near = linesOf(out).last { it.path.take(item.size) == list + maxOf(0, item.last() - 1) }
+            return Edited(out, Caret(near.path, near.text.length))
+        }
+        return Edited(doc.swap(list) { columns.flatten() }, Caret(list.moved(columns.take(item.last()).sumOf { it.size }), 0))
+    }
+
+    /** A line with nothing but a link: a file, or with [SYNCED] in front the text of a page. */
+    fun insertLinkBlock(doc: DocNode, path: List<Int>, href: String, text: String): Edited =
+        doc.insertBlock(path, PARAGRAPH.copy(content = listOf(DocNode("text", text = text, marks = listOf(DocMark("link", JsonObject(attrs("href" to href, "title" to null))))))))
+
+    /** What a button puts below the line it is in. `at` is the caret, which stays where it is. */
+    fun addTodo(doc: DocNode, line: List<Int>, text: String, at: Caret): Edited {
+        val below = doc.belowOf(line)
+        val item = DocNode("list_item", attrs("checked" to false), listOf(PARAGRAPH.copy(content = joined(listOf(DocNode("text", text = text))))))
+        val next = doc.at(below.dropLast(1)).content.getOrNull(below.last())
+        // To-dos that stand there already go on as one list.
+        if (next?.type == "bullet_list" && next.content[0].attrs.bool("checked") != null)
+            return Edited(doc.map(below) { it.copy(content = listOf(item) + it.content) }, at.copy(path = at.path.shifted(below + 0)))
+        return doc.addBelow(line, DocNode("bullet_list", attrs("tight" to true), listOf(item)), at)
+    }
+    fun addRefBelow(doc: DocNode, line: List<Int>, ref: Int, at: Caret): Edited = doc.addBelow(line, PARAGRAPH.copy(content = listOf(DocNode("ref", attrs("n" to ref)))), at)
+
+    private fun DocNode.addBelow(line: Path, node: DocNode, at: Caret): Edited {
+        val below = belowOf(line)
+        return Edited(swap(below.moved(-1)) { listOf(it, node) }, at.copy(path = at.path.shifted(below)))
+    }
+    /** Where a block below this line goes: a table and a decision hold none. */
+    private fun DocNode.belowOf(line: Path): Path = (around(line, "table", "decision") ?: line).moved(1)
+    /** The same place after something came in at `new`. */
+    private fun Path.shifted(new: Path): Path {
+        val i = new.lastIndex
+        return if (size > i && take(i) == new.dropLast(1) && this[i] >= new[i]) take(i) + (this[i] + 1) + drop(i + 1) else this
+    }
 
     fun insertTable(doc: DocNode, path: List<Int>, column1: String, column2: String): Edited = doc.insertBlock(
         path,

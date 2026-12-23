@@ -6,20 +6,26 @@ import com.aiyu.tasker.engine.live.LiveListener
 import com.aiyu.tasker.engine.live.LiveSocket
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.net.*
+import com.aiyu.tasker.engine.text.FileLink
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.*
+import okhttp3.Cookie
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -302,6 +308,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             "addons" -> s = s.copy(boot = boot.copy(addons = e["addons"]!!.jsonArray.map { json.decodeFromJsonElement(AddonPresence.serializer(), it) }))
             "godot" -> s = s.copy(refines = s.refines + (text("taskId") to (text("state") to text("message").ifEmpty { null })))
             "access", "reload", "drawings" -> {
+                peopleAsked.clear()
                 reloading?.cancel()
                 reloading = scope.launch {
                     delay(RELOAD_MS)
@@ -1132,11 +1139,60 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         say(Notice.Text.ImagesMoved, ids.size, undo = true)
     }
 
+    /* ---- People and files */
+
+    private val peopleAsked = HashMap<String, Long>()
+
+    /** Fetches who can open a project, at most once a minute. Guests get no names. */
+    fun loadPeople(projectId: String) {
+        val at = System.nanoTime()
+        if (s.account == null || peopleAsked[projectId]?.let { at - it < 60_000_000_000 } == true) return
+        peopleAsked[projectId] = at
+        scope.launch {
+            try {
+                val people = net.send("GET", "/api/people/${part(projectId)}").jsonObject.getValue("people")
+                s = s.copy(people = s.people + (projectId to json.decodeFromJsonElement(ListSerializer(Member.serializer()), people)))
+            } catch (_: ApiException) {
+                // The names stay as they are stored in the text.
+            }
+        }
+    }
+
+    suspend fun addFile(projectId: String, name: String, body: RequestBody): FileEntry {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("projectId", projectId).addFormDataPart("file", name, body)
+        return json.decodeFromJsonElement(FileEntry.serializer(), net.call(net.request("/api/files").post(form.build()).build()))
+    }
+
+    /** Copies an uploaded file to the phone; only once, since an uploaded file never changes. */
+    suspend fun download(file: FileLink, to: File) {
+        if (to.exists()) return
+        to.parentFile?.mkdirs()
+        val part = File(to.path + ".part")
+        net.answer(net.request("/api/files/${file.id}.${file.ext}").build()) { r ->
+            if (!r.isSuccessful) throw ApiException("HTTP ${r.code}", r.code)
+            part.outputStream().use { r.body.byteStream().copyTo(it) }
+        }
+        part.renameTo(to)
+    }
+
+    fun isOurs(url: String): Boolean = url.toHttpUrlOrNull()?.let { u -> net.server?.let { it.scheme == u.scheme && it.host == u.host && it.port == u.port } } == true
+    /** The session, for a player or a page that fetches by itself. Only for an address of this server. */
+    fun sessionFor(url: String): List<Cookie> = if (isOurs(url)) cookies.loadForRequest(url.toHttpUrl()) else emptyList()
+
+    /** Creates a drawing for a task or milestone and answers with its name. */
+    suspend fun addDrawing(ownerId: String): String {
+        val name = api.addDrawing(if (s.ws?.milestone(ownerId) != null) "milestone" else "task", ownerId, null).name
+        load()
+        return name
+    }
+
     fun imageUrl(id: String, small: Boolean = false): String = absolute("/api/bilder/${part(id)}${if (small) "?v=klein" else ""}")
     /** The drawing as a picture; the server answers 204 if there is none yet. */
     fun drawingUrl(ownerId: String, name: String, dark: Boolean): String {
         val kind = if (s.ws?.milestone(ownerId) != null) "milestoneId" else "taskId"
-        return absolute("/api/zeichnungsbild?$kind=${part(ownerId)}&name=${part(name)}&kante=1600${if (dark) "&thema=dunkel" else ""}")
+        // With the version, a changed drawing is another picture for whoever keeps pictures by their address.
+        val version = s.boot?.drawings?.find { (it.taskId ?: it.milestoneId) == ownerId && it.name == name }?.version ?: 0
+        return absolute("/api/zeichnungsbild?$kind=${part(ownerId)}&name=${part(name)}&kante=1600${if (dark) "&thema=dunkel" else ""}&v=$version")
     }
     /** Makes an address from a text (`/api/bilder/…`) complete. */
     fun absolute(url: String): String = net.server?.resolve(url)?.toString() ?: url
