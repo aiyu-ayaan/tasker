@@ -1955,6 +1955,8 @@
   "sealing.needsKey": "This project is encrypted. It can only be changed with its key.",
   "sealing.notEncrypted": "This project is not encrypted (any more). Reload and try again.",
   "sealing.cannotMove": "This cannot be moved into or out of an encrypted project.",
+  "sealing.changedMeanwhile": "Somebody changed this just now. Please try again.",
+  "sealing.stillWritten": "Not everything written here has been stored yet. Please try again in a moment.",
   "sealing.locked": "Encrypted",
   "sealing.enterKeyFirst": "Enter your recovery key on this device first.",
   "sealing.keysChanged": "Your keys were changed on another device.",

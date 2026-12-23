@@ -19,8 +19,10 @@ import type { LogEntry } from '@shared/burnup.js';
 import type { AddonPresence } from '@shared/events.js';
 import type { ChangelogData } from '@shared/changelog.js';
 import { CLIENT_HEADER } from '@shared/events.js';
-import type { Data, Milestone, Task } from '@shared/model.js';
+import type { Data, Mark, Milestone, Task } from '@shared/model.js';
 import type { RefStub } from '@shared/refs.js';
+import type { StoredText } from '@shared/sealedFields.js';
+import { bringTexts, crossings } from './crossing.js';
 import { sealer } from './sealer.js';
 
 /**
@@ -105,9 +107,15 @@ async function request<T>(path: string, init?: RequestInit, before?: (body: unkn
   // Bei FormData setzt der Browser den Inhaltstyp selbst – samt Grenze zwischen
   // den Teilen. Schreibt man ihn hier hin, fehlt sie und der Server versteht nichts.
   const form = init?.body instanceof FormData;
+  let sent = init?.body;
+  if (typeof sent === 'string' && sealer.any) {
+    const fields = JSON.parse(sent) as Record<string, unknown>;
+    const moves = crossings(path, fields);
+    if (moves.size) sent = JSON.stringify({ ...fields, moving: await bringTexts(moves) });
+  }
   const res = await fetch(path, {
     ...init,
-    ...(typeof init?.body === 'string' ? { body: await sealer.seal(path, init.body) } : {}),
+    ...(typeof sent === 'string' ? { body: await sealer.seal(path, sent) } : {}),
     headers: {
       ...(form ? {} : { 'content-type': 'application/json' }),
       [CLIENT_HEADER]: CLIENT_ID,
@@ -340,6 +348,9 @@ export const api = {
 
   restore: <T>(kind: 'task' | 'milestone', id: string) =>
     post<T & { moved?: true }>(`/api/kind/${kind}/${id}/restore`),
+
+  /** All stored texts of tasks and milestones, to bring them along into the projects `to`. */
+  texts: (ids: string[], to: string[]) => post<{ hold: string | null; texts: StoredText[]; marks: Mark[] }>('/api/texts', { ids, to }),
 
   move: <T>(id: string, version: number, target: Record<string, unknown>) =>
     post<T>('/api/move', { id, version, ...target }),

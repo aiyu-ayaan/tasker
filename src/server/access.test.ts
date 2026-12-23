@@ -159,6 +159,7 @@ describe('access', () => {
       'POST /trash/:id/restore': [[`/trash/${x.trash['id']}/restore`]],
       'DELETE /trash/:id': [[`/trash/${x.trash['id']}`]],
       'POST /trash/purge': [['/trash/purge', { ids: [x.trash['id']] }]],
+      'POST /texts': [['/texts', { ids: [id], to: [] }]],
       'POST /move': [['/move', { id, ...v, parentId: null }]],
       'POST /duplicate': [['/duplicate', { id }]],
       'POST /design/gliederung': [['/design/gliederung', { projectId: x.p['id'], rows: [] }]],

@@ -241,7 +241,7 @@ const roleOn = (ctx: DbCtx, who: Viewer, ref: Ref): Role | null =>
           : projectRole(ctx, who, ref.project);
 
 /** Large and free of ids: the scene and picture of a drawing, and imported files. */
-const NO_IDS = new Set(['scene', 'svg', 'csv', 'csvs']);
+const NO_IDS = new Set(['scene', 'svg', 'csv', 'csvs', 'texts']);
 const ID = /^[\w-]{2,64}$/;
 
 /** Every string in the request that could be an id. Ids are random, so ordinary words do not hit one. */
@@ -296,6 +296,7 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'POST /trash/:id/restore': 'edit',
   'DELETE /trash/:id': 'owner',
   'POST /trash/purge': 'owner',
+  'POST /texts': 'edit',
   'POST /move': 'edit',
   'POST /duplicate': 'edit',
   'POST /design/gliederung': 'edit',

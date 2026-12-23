@@ -15,7 +15,7 @@ export const isSealed = (ctx: DbCtx, projectId: string | null): boolean =>
  * Readable text does not get into an encrypted project, and sealed text not into any other:
  * after encryption was turned off, nobody might have the key any more.
  */
-export function checkSealed(ctx: DbCtx, projectId: string | null, kind: Kind | 'drawing', fields: Record<string, unknown>): void {
+export function checkSealed(ctx: DbCtx, projectId: string | null, kind: Kind | 'drawing' | 'log', fields: Record<string, unknown>): void {
   const sealed = isSealed(ctx, projectId);
   for (const { value } of textSlots(kind, fields)) {
     if (value === '') continue;
@@ -24,9 +24,24 @@ export function checkSealed(ctx: DbCtx, projectId: string | null, kind: Kind | '
   }
 }
 
-/** Moving changes the key a text is sealed with; the server cannot do that. */
-export function checkStays(ctx: DbCtx, from: string, to: string): void {
-  if (from !== to && (isSealed(ctx, from) || isSealed(ctx, to))) throw new Error(tx('sealing.cannotMove'));
+/** While a request runs that brings the texts for another project: what has moved. */
+let crossed: string[] | null = null;
+
+/** Moving changes the key a text is sealed with. The server cannot do that, so the request has to bring the texts. */
+export function checkStays(ctx: DbCtx, id: string, from: string, to: string): void {
+  if (from === to || !(isSealed(ctx, from) || isSealed(ctx, to))) return;
+  if (!crossed) throw new Error(tx('sealing.cannotMove'));
+  crossed.push(id);
+}
+
+/** Lets `fn` move items to projects with another key. The caller checks their texts. */
+export function crossing<T>(fn: () => T): { result: T; crossed: string[] } {
+  crossed = [];
+  try {
+    return { result: fn(), crossed };
+  } finally {
+    crossed = null;
+  }
 }
 
 /* -------------------------------------------------------------------- Keys */

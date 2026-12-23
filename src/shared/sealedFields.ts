@@ -2,7 +2,7 @@ import type { Kind } from './api.js';
 
 /** Which fields of the data hold text that an encrypted project seals. Clients seal by it, the server checks by it. */
 
-const FIELDS: Record<Kind | 'drawing', readonly string[]> = {
+const FIELDS: Record<Kind | 'drawing' | 'log', readonly string[]> = {
   project: ['name'],
   mark: ['emoji', 'name'],
   group: ['title'],
@@ -16,6 +16,8 @@ const FIELDS: Record<Kind | 'drawing', readonly string[]> = {
   catalog: ['name'],
   note: ['title', 'desc', 'icon'],
   drawing: ['name', 'svg'],
+  /** An entry in the history of a section. */
+  log: ['before', 'after'],
 };
 
 /** One place that holds text. `label`: the server compares it, so it is sealed with `sealName`. */
@@ -24,7 +26,7 @@ export type TextSlot = { value: string | number; label: boolean; set: (value: st
 type Fields = Record<string, unknown>;
 
 /** Every text in `fields`, as a request or an answer has them. `set` changes `fields` itself. */
-export function textSlots(kind: Kind | 'drawing', fields: Fields): TextSlot[] {
+export function textSlots(kind: Kind | 'drawing' | 'log', fields: Fields): TextSlot[] {
   const out: TextSlot[] = [];
   const at = (o: Fields, k: string, label = false): void => {
     const value = o[k];
@@ -71,3 +73,10 @@ export function textSlots(kind: Kind | 'drawing', fields: Fields): TextSlot[] {
 const NUMBER = '\u0000#';
 export const asText = (v: string | number): string => (typeof v === 'number' ? NUMBER + v : v);
 export const asValue = (s: string): string | number => (s.startsWith(NUMBER) ? Number(s.slice(NUMBER.length)) : s);
+
+/**
+ * All texts of one stored item, in a fixed order. `was` says whether it is still the same item when they come back,
+ * `up` what it hangs below, `mark` which mark it carries.
+ */
+export type StoredText = { up: string | null; mark: string | null; kind: Kind | 'drawing' | 'log'; id: string; was: string; texts: { value: string | number; label: boolean }[] };
+export type SwappedText = Pick<StoredText, 'kind' | 'id' | 'was'> & { texts: (string | number)[] };

@@ -8,7 +8,8 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { LiveSocket, type LiveDoc } from '../client/liveSocket.js';
 import { sealingOf } from '../client/sealedLive.js';
 import { LIVE_FIELD } from '../shared/live.js';
-import type { Note } from '../shared/model.js';
+import type { Note, Task } from '../shared/model.js';
+import type { StoredText } from '../shared/sealedFields.js';
 import { importKey, newKey, openWhole, sealedFor, sealText, type Key } from '../shared/sealed.js';
 import type * as Y from 'yjs';
 import { claim } from './access.js';
@@ -176,6 +177,88 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
     assert.ok(!wrong.synced && textOf(wrong) === '' && textOf(old) === '');
     type(a, 'A');
     await stored('as before', (t) => t === 'AHello', 20_000);
+  });
+
+  describe('while a task moves to another project', () => {
+    let task: Task;
+    let open: string;
+    const homeOf = (): string => ctx.sqlite.prepare('SELECT project_id FROM task WHERE id = ?').pluck().get(task.id) as string;
+    const desc = (): string => ctx.sqlite.prepare('SELECT desc FROM task WHERE id = ?').pluck().get(task.id) as string;
+    const call = async (path: string, body: unknown) => {
+      const headers = { cookie: `${SESSION_COOKIE}=${createSession(ctx, anna, false).token}`, 'content-type': 'application/json' };
+      const res = await fetch(`http://127.0.0.1:${both.port}/api${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+      return { status: res.status, body: (await res.json()) as { hold: string; texts: StoredText[] } };
+    };
+    /** Hears of the move only when told, as the app does. */
+    const writer = () => {
+      let at = homeOf();
+      const s = socket(anna, { on: { sealing: () => (at === open ? null : sealingOf(key, at, task.id)) } });
+      return { s, d: s.join(task.id), hear: (): void => { at = homeOf(); s.resealed(); } };
+    };
+    const move = async (to: string, texts: StoredText[], hold: string) => {
+      const swap = async (v: string | number): Promise<string> => {
+        const plain = v === '' ? '' : sealedFor(String(v)) ? await openWhole(key, page.projectId, String(v), '') : String(v);
+        return plain && to !== open ? sealText(key, to, plain) : plain;
+      };
+      const moving = { hold, marks: {}, texts: await Promise.all(texts.map(async (t) => ({ ...t, texts: await Promise.all(t.texts.map((x) => swap(x.value))) }))) };
+      const version = ctx.sqlite.prepare('SELECT version FROM task WHERE id = ?').pluck().get(task.id);
+      return (await call('/move', { id: task.id, version, projectId: to, moving })).status;
+    };
+
+    beforeEach(async () => {
+      open = (create(ctx, 'project', { name: 'Open' }) as { id: string }).id;
+      claim(ctx, open, anna);
+    });
+
+    for (const direction of ['into', 'out of'] as const) {
+      it(`${direction} an encrypted one, nothing written is lost and writing goes on`, async () => {
+        const [from, to] = direction === 'into' ? [open, page.projectId] : [page.projectId, open];
+        task = create(ctx, 'task', { projectId: from, title: '', desc: from === open ? 'Hello' : await sealText(key, from, 'Hello') }) as Task;
+        const [a, b] = [writer(), writer()];
+        await until('both have it', () => a.d.synced && b.d.synced);
+        type(a.d, 'A');
+        const asked = call('/texts', { ids: [task.id], to: [to] });
+        await until('the pause', () => a.d.role === 'view' && b.d.role === 'view');
+        const { status, body } = await asked;
+        assert.equal(status, 200);
+        assert.equal(await move(to, body.texts, body.hold), 200);
+        a.hear();
+        b.hear();
+        await until('writing goes on', () => [a, b].every(({ d }) => d.synced && d.role === 'edit' && textOf(d).includes('AHello')));
+        type(b.d, 'B');
+        await until('the others see it', () => textOf(a.d).includes('BAHello') && !b.d.pending);
+        await until('stored', () => desc() !== '' && !b.d.pending && (to === open ? desc() === 'BAHello' : sealedFor(desc()) === to));
+        assert.equal(textOf(a.d).split('Hello').length, 2, 'not doubled');
+        for (const f of to === open ? [] : readdirSync(dir).filter((x) => x.startsWith('live.db'))) assert.ok(!readFileSync(path.join(dir, f)).includes('BAHello'), f);
+      });
+    }
+
+    it('writing goes on if the move fails, and texts from before are refused', async () => {
+      task = create(ctx, 'task', { projectId: page.projectId, title: '', desc: await sealText(key, page.projectId, 'Hello') }) as Task;
+      const { d } = writer();
+      await until('has it', () => d.synced);
+      const { body } = await call('/texts', { ids: [task.id], to: [open] });
+      assert.equal(await move(open, body.texts.map((t) => ({ ...t, was: 'x' })), body.hold), 400);
+      await until('writing goes on', () => d.role === 'edit' && d.synced);
+      type(d, 'A');
+      await until('confirmed', () => !d.pending);
+      assert.equal(await move(open, body.texts, body.hold), 409);
+      assert.equal(homeOf(), page.projectId);
+    });
+
+    it('waits for what somebody wrote before leaving', async () => {
+      task = create(ctx, 'task', { projectId: page.projectId, title: '', desc: await sealText(key, page.projectId, 'Hello') }) as Task;
+      const { s, d } = writer();
+      await until('has it', () => d.synced);
+      type(d, 'last ');
+      await until('confirmed', () => !d.pending);
+      s.stop();
+      writer().s.leave(sockets.at(-1)!.find(task.id)!);
+      const { status, body } = await call('/texts', { ids: [task.id], to: [open] });
+      assert.equal(status, 200);
+      assert.equal(await move(open, body.texts, body.hold), 200);
+      assert.equal(desc(), 'last Hello');
+    });
   });
 
   it('turning encryption on and off builds the page anew, and nobody has to reload', async () => {

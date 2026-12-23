@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { Hono } from 'hono';
-import type { Milestone, Project, Task } from '../shared/model.js';
+import type { Mark, Milestone, Project, Task } from '../shared/model.js';
 import { newKey } from '../shared/sealed.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
@@ -183,6 +183,89 @@ describe('the client in an encrypted project', () => {
     const boot = await api.bootstrap();
     assert.equal(boot.tasks.find((t) => t.id === task.id)?.desc, task.desc);
     assert.equal(boot.drawings.find((x) => x.id === d.id)?.name, 'xSketch');
+  });
+
+  /** A task with everything that holds text: a subtask in the archive, a drawing, a mark, labels and a history. */
+  const full = async (projectId: string): Promise<{ task: Task; kid: Task }> => {
+    const mark = await api.create<Mark>('mark', { projectId, emoji: '🦊', name: 'xFox' });
+    const task = await api.create<Task>('task', { projectId, title: 'xRoot', desc: 'xBody\n\n![[zeichnung:xSketch]]', tags: ['xb', 'xa'], markId: mark.id });
+    const kid = await api.create<Task>('task', { projectId, parentId: task.id, title: 'xKid', desc: 'xDeep' });
+    const d = await api.addDrawing({ kind: 'task', id: task.id }, 'xSketch');
+    await api.saveDrawing(d.id, d.version, { scene: { elements: [{ id: 'e', text: 'xShape' }] }, svg: '<svg>xShape</svg>' });
+    ctx.sqlite.prepare('INSERT INTO section_log (task_id, at, kind, before, after) SELECT id, updated_at, \'desc\', "desc", "desc" FROM task WHERE id = ?').run(kid.id);
+    await api.archive('task', kid.id);
+    await api.bootstrap();
+    return { task, kid };
+  };
+  const complete = async ({ task, kid }: { task: Task; kid: Task }, projectId: string): Promise<void> => {
+    const boot = await api.bootstrap();
+    const t = boot.tasks.find((x) => x.id === task.id) as Task;
+    assert.deepEqual([t.projectId, t.title, t.desc, t.tags], [projectId, 'xRoot', task.desc, ['xa', 'xb']]);
+    const mark = boot.marks.find((m) => m.id === t.markId);
+    assert.deepEqual([mark?.projectId, mark?.name, mark?.emoji], [projectId, 'xFox', '🦊']);
+    const [drawing] = (await api.drawings({ kind: 'task', id: task.id })).drawings;
+    assert.deepEqual([drawing?.name, (drawing?.scene.elements[0] as { text: string }).text], ['xSketch', 'xShape']);
+    const page = await api.archivePage({ projectId });
+    const k = page.tasks.find((x) => x.id === kid.id);
+    assert.deepEqual([k?.projectId, k?.title, k?.desc], [projectId, 'xKid', 'xDeep']);
+    const { entries } = await api.sectionLog(kid.id, null);
+    assert.deepEqual([entries[0]?.before, entries[0]?.after], ['xDeep', 'xDeep']);
+  };
+
+  it('moves a task with all its texts into an encrypted project, back, and on to another one', async () => {
+    const all = await full(other.id);
+    const { version } = await taskNow(all.task.id);
+    wire = '';
+    await api.move(all.task.id, version, { projectId: project.id, index: 0 });
+    await complete(all, project.id);
+    const stored = JSON.stringify(ctx.sqlite.prepare('SELECT * FROM task WHERE project_id = ?').all(project.id));
+    assert.ok(!/xRoot|xBody|xKid|xDeep/.test(stored));
+    const marksBefore = (await api.bootstrap()).marks.length;
+
+    const second = await api.create<Project>('project', { name: 'Q' });
+    await keyring.keepProjectKey(anna, second.id, newKey());
+    ctx.sqlite.prepare("UPDATE project SET sealed = 1, name = '' WHERE id = ?").run(second.id);
+    ctx.sqlite.prepare('DELETE FROM mark WHERE project_id = ?').run(second.id);
+    await api.bootstrap();
+    const { undo } = await api.bulk([{ id: all.task.id, version: (await taskNow(all.task.id)).version }], { type: 'move', target: { projectId: second.id } });
+    await complete(all, second.id);
+    await api.steps(undo);
+    await complete(all, project.id);
+    await api.move(all.task.id, (await taskNow(all.task.id)).version, { projectId: other.id });
+    await complete(all, other.id);
+    assert.equal((await api.bootstrap()).marks.length, marksBefore + 1, 'a mark of the same name is found, not made again');
+    assert.ok(!JSON.stringify(ctx.sqlite.prepare('SELECT t.*, d.name FROM task t LEFT JOIN drawing d ON d.task_id = t.id WHERE t.project_id = ?').all(other.id)).includes('tsk1.'));
+  });
+
+  it('moves a milestone with its tasks', async () => {
+    const ms = await api.create<Milestone>('milestone', { projectId: project.id, title: 'xMile', desc: 'xGoal' });
+    const task = await api.create<Task>('task', { projectId: project.id, milestoneId: ms.id, title: 'xInside' });
+    await api.patch('milestone', ms.id, ms.version, { projectId: other.id });
+    const boot = await api.bootstrap();
+    const m = boot.milestones.find((x) => x.id === ms.id);
+    assert.deepEqual([m?.projectId, m?.title, m?.desc], [other.id, 'xMile', 'xGoal']);
+    assert.deepEqual(boot.tasks.filter((t) => t.id === task.id).map((t) => [t.projectId, t.title]), [[other.id, 'xInside']]);
+  });
+
+  it('moves nothing if a text is missing, was changed, or is sealed with a wrong key', async () => {
+    const all = await full(project.id);
+    const { version } = await taskNow(all.task.id);
+    const { texts } = await api.texts([all.task.id], [other.id]);
+    const plain = texts.map(({ kind, id, was, texts: t }) => ({ kind, id, was, texts: t.map((_, i) => `readable ${i}`) }));
+    const move = async (moving: unknown, to = other.id): Promise<number> => {
+      const body = JSON.stringify({ id: all.task.id, version, projectId: to, ...(moving ? { moving } : {}) });
+      return (await fetch('/api/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body })).status;
+    };
+    const bystander = await api.create<Task>('task', { projectId: other.id, title: 'left alone' });
+    const before = dump();
+    assert.equal(await move(null), 400);
+    assert.equal(await move({ hold: null, marks: {}, texts: plain.slice(1) }), 400);
+    assert.equal(await move({ hold: null, marks: {}, texts: plain.map((t, i) => (i ? t : { ...t, was: 'x' })) }), 400);
+    assert.equal(await move({ hold: null, marks: {}, texts: texts.map((t) => ({ ...t, texts: t.texts.map((x) => x.value) })) }), 400);
+    // Texts of something that does not move.
+    const [more] = (await api.texts([bystander.id], [])).texts;
+    assert.equal(await move({ hold: null, marks: {}, texts: [...plain, { ...more, texts: more!.texts.map(() => 'changed') }] }), 400);
+    assert.equal(dump(), before);
   });
 
   it('searches in the archive, page by page', async () => {

@@ -867,7 +867,7 @@ export function patch(
     if (!current) throw new NotFound();
     if (current['version'] !== version) throw new Conflict(read(ctx, kind, id));
     checkSealed(ctx, projectOf(ctx, kind, id), kind, changes);
-    if (typeof changes['projectId'] === 'string') checkStays(ctx, String(current['project_id']), changes['projectId']);
+    if (typeof changes['projectId'] === 'string') checkStays(ctx, id, String(current['project_id']), changes['projectId']);
 
     const { tags, deps, pillars, ...fields } = changes;
     if (kind === 'project' && fields['labelCovers'] !== undefined) {
@@ -1199,7 +1199,7 @@ export function move(ctx: DbCtx, id: string, version: number, target: MoveTarget
     const projectId =
       targetProject(ctx, { parentId, milestoneId, groupId, projectId: target.projectId }) ??
       current['project_id'];
-    checkStays(ctx, String(current['project_id']), String(projectId));
+    checkStays(ctx, id, String(current['project_id']), String(projectId));
     // Das Dokumentations-Kennzeichen wird nur angefasst, wenn es ausdrücklich mitgeschickt wurde.
     const doc = target.doc === undefined ? (Number(current['doc']) ? 1 : 0) : target.doc ? 1 : 0;
     // Ins Release gezogen: nur lose Wurzeln (keine Unteraufgabe, kein Milestone, keine Doku).

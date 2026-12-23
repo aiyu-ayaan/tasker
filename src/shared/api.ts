@@ -331,6 +331,17 @@ const wrapped = z.string().regex(/^[\w-]{40,200}$/);
 export const accountKeyBody = z.object({ was: wrapped.nullable(), proof: wrapped, keys: z.record(id, wrapped) });
 export const projectKeyBody = z.object({ proof: wrapped, wrapped });
 
+/** Tasks and milestones whose stored texts a client wants, to give them back for another project. */
+export const textsBody = z.object({ ids: z.array(id).min(1).max(2000), to: z.array(id).max(100) });
+const swapped = z.object({
+  kind: z.enum(['task', 'milestone', 'drawing', 'log']),
+  id: z.string().max(64),
+  was: z.string().max(64),
+  texts: z.array(z.union([z.string(), z.number()])),
+});
+/** Comes with a request that moves something between projects with different keys. */
+export const movingBody = z.object({ hold: id.nullable(), texts: z.array(swapped), marks: z.record(id, id) });
+
 /** Verschieben innerhalb des Baums: neuer Platz plus neue Reihenfolge. */
 export const moveBody = moveTarget.extend({
   id,

@@ -23,6 +23,7 @@ import {
   refineStatusBody,
   kindSchema,
   moveBody,
+  movingBody,
   outlineBody,
   projectKeyBody,
   purgeBody,
@@ -30,6 +31,7 @@ import {
   shareLinkBody,
   sharePersonBody,
   stepsBody,
+  textsBody,
   patchBody,
   patchSchemas,
   type Kind,
@@ -46,7 +48,7 @@ import { createDrawing, drawingPreview, loadDrawings, patchDrawing, removeDrawin
 import { AddonHub, type HubTimes } from './addons.js';
 import { appEvents, type EventBus } from './events.js';
 import { fileIdIn, MAX_FILE_MB, putFile, serveFile } from './files.js';
-import type { Filter, Live } from './live.js';
+import type { Filter, Hold, Live } from './live.js';
 import {
   addFolder,
   deleteFolder,
@@ -96,6 +98,7 @@ import {
 } from './repo.js';
 import { getGraph, getSettings, putGraph, putSettings, SERVER_SETTINGS } from './settings.js';
 import { keysOf, setAccountKey, setProjectKey } from './sealing.js';
+import { liveIds, marksFor, MOVING, storedTexts, withTexts, type Moving } from './texts.js';
 import { endSignature } from './enddates.js';
 import { stampSignature } from './sidequests.js';
 import { tx } from '../shared/i18n/index.js';
@@ -116,6 +119,9 @@ const INTAKE_TAG = 'ai-created';
 
 /** Längere Kante eines Zeichnungsbilds, wenn der Client keine nennt. */
 const DRAWING_EDGE = 1600;
+
+/** So long writing may pause while a client seals texts anew. */
+const HOLD_MS = 60_000;
 
 /** Streams of people without an account, all together; each one holds a connection open. */
 const MAX_GUEST_STREAMS = 1000;
@@ -152,6 +158,54 @@ export function dataRoutes(
   const live = !!o.live;
 
   app.use('*', guard(ctx) as MiddlewareHandler);
+
+  /* Moving between projects with different keys: the client gets the texts, and brings them along sealed for the other project. */
+
+  const holds = new Map<string, Hold>();
+  const letGo = (key: string | null, forget: boolean): void => {
+    if (!key) return;
+    holds.get(key)?.release(forget);
+    holds.delete(key);
+  };
+
+  app.post('/texts', async (c) => {
+    const body = textsBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    const { ids, to } = body.data;
+    let key: string | null = null;
+    if (o.live) {
+      const hold = await o.live.hold(liveIds(storedTexts(ctx, ids)), HOLD_MS);
+      if (!hold.ok()) {
+        hold.release(false);
+        return c.json({ error: tx('sealing.stillWritten') }, 409);
+      }
+      key = newId('h');
+      holds.set(key, hold);
+      setTimeout(letGo, HOLD_MS, key, false).unref();
+    }
+    const texts = storedTexts(ctx, ids);
+    return c.json({ hold: key, texts, marks: marksFor(ctx, texts, to) });
+  });
+
+  app.use('*', async (c, next) => {
+    const raw = c.req.method === 'POST' || c.req.method === 'PATCH' ? (c.req.header('content-type')?.includes('json') ? await json(c) : null) : null;
+    if (!raw || typeof raw !== 'object' || !('moving' in raw)) return next();
+    const body = movingBody.safeParse(raw.moving);
+    if (!body.success) return fail(c, body.error);
+    const { hold, ...moving } = body.data;
+    if (o.live && !(hold && holds.get(hold)?.ok())) {
+      letGo(hold, false);
+      return c.json({ error: tx('sealing.changedMeanwhile') }, 409);
+    }
+    (c.set as (key: string, value: Moving) => void)(MOVING, moving);
+    let done = false;
+    try {
+      await next();
+      done = c.res.ok;
+    } finally {
+      letGo(hold, done);
+    }
+  });
 
   /* ------------------------------------------------------------- Lesen */
 
@@ -1056,7 +1110,8 @@ function runWith(
   o: { status?: 200 | 201; event?: (result: unknown) => ChangeEvent } = {},
 ) {
   try {
-    const result = fn();
+    const moving = (c.get as (key: string) => Moving | undefined)(MOVING);
+    const result = moving ? withTexts(ctx, moving, fn) : fn();
     // Wie `logScopes` nach jedem `mut` im Prototyp: der Burnup kennt jede Änderung.
     logScopes(ctx);
     // Jede Änderung kann Bilder kopiert oder endgültig gelöscht haben – die Ablage zieht nach.

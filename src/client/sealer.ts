@@ -39,6 +39,17 @@ export class Sealer {
     return this.sealed.size > 0;
   }
 
+  isSealed(project: string): boolean {
+    return this.sealed.has(project);
+  }
+
+  /** The project something is in, encrypted or not. */
+  homeOf(id: unknown): string | null {
+    let up = typeof id === 'string' ? this.above.get(id) : undefined;
+    for (let i = 0, next = up; next && i < 5; i++, next = this.above.get(next)) up = next;
+    return up ?? null;
+  }
+
   /** The encrypted project something is in, or `null`. */
   projectOf(id: unknown): string | null {
     // Nothing lies deeper than that; it ends also if the data goes in a circle.
@@ -58,6 +69,7 @@ export class Sealer {
 
   learn(x: unknown): void {
     const before = [...this.sealed].join();
+    let moved = false;
     const walk = (o: unknown): void => {
       if (Array.isArray(o)) return o.forEach(walk);
       if (!isFields(o)) return;
@@ -65,12 +77,15 @@ export class Sealer {
       if (typeof id === 'string') {
         if (typeof o['sealed'] === 'boolean') this.sealed[o['sealed'] ? 'add' : 'delete'](id);
         const above = o['projectId'] ?? o['taskId'] ?? o['milestoneId'] ?? o['releaseId'];
-        if (typeof above === 'string') this.above.set(id, above);
+        if (typeof above === 'string') {
+          moved ||= (this.above.get(id) ?? above) !== above;
+          this.above.set(id, above);
+        }
       }
       for (const [k, v] of Object.entries(o)) if (k !== 'undo') walk(v);
     };
     walk(x);
-    if ([...this.sealed].join() !== before) this.onChange?.();
+    if (moved || [...this.sealed].join() !== before) this.onChange?.();
   }
 
   /**
@@ -106,7 +121,8 @@ export class Sealer {
         return;
       }
       for (const k of Object.keys(o)) {
-        if (k === 'undo') continue;
+        // `texts` are opened one by one by whoever asked for them.
+        if (k === 'undo' || k === 'texts') continue;
         at(o, k);
         if (k.includes('tsk1.')) {
           jobs.push(
@@ -127,7 +143,7 @@ export class Sealer {
 
   /* ------------------------------------------------------------- What goes */
 
-  private need(project: string): Key {
+  need(project: string): Key {
     const key = this.keys.get(project);
     if (!key) throw new Error(tx('sealing.needsKey'));
     return key;
