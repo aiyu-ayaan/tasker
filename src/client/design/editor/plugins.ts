@@ -544,10 +544,13 @@ export function decorationsPlugin(env: EditorEnv): Plugin {
 export const trailingLine = new Plugin({
   appendTransaction: (trs, _old, state) => {
     // What others write is complete with them; if everybody added a line here, there would be hundreds.
-    if (ySyncPluginKey.getState(state) && !trs.some((t) => t.docChanged && !t.getMeta(ySyncPluginKey))) return null;
+    const live = !!ySyncPluginKey.getState(state);
+    if (live && !trs.some((t) => t.docChanged && !t.getMeta(ySyncPluginKey))) return null;
     const last = state.doc.lastChild;
     if (last && last.type === N.paragraph) return null;
-    return state.tr.insert(state.doc.content.size, N.paragraph.create()).setMeta('addToHistory', false);
+    // Live, the mark of the last transaction counts for all of them: the edit itself could not be undone.
+    const undoable = live && trs.every((t) => t.getMeta('addToHistory') !== false);
+    return state.tr.insert(state.doc.content.size, N.paragraph.create()).setMeta('addToHistory', undoable);
   },
 });
 
