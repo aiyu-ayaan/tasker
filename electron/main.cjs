@@ -1,6 +1,6 @@
 // Desktop client: a window onto a self-hosted Tasker server. No data lives here
 // except the server address; sync is the server's job.
-const { app, BrowserWindow, Menu, ipcMain, nativeTheme, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, nativeTheme, net, session, shell } = require('electron');
 const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -89,16 +89,24 @@ ipcMain.handle('strings', (event) =>
   fromSetup(event) ? Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('desktop.'))) : {},
 );
 ipcMain.handle('current', (event) => (fromSetup(event) ? server : null));
+/** What keeps `origin` from being used, as a text to show; `null` if a Tasker server answers there. */
+async function check(origin) {
+  try {
+    // Chromium's network, not Node's: the same proxy, certificates and DNS as the page that is loaded next.
+    const res = await net.fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
+    const body = await res.json().catch(() => null);
+    return body?.ok === true ? null : en['desktop.notTasker'].replace('{0}', String(res.status));
+  } catch (e) {
+    return en['desktop.unreachable'].replace('{0}', e.name === 'TimeoutError' ? en['desktop.timedOut'] : e.message);
+  }
+}
+
 ipcMain.handle('connect', async (event, address) => {
   if (!fromSetup(event)) return null;
   const origin = parseOrigin(address);
-  if (!origin) return 'desktop.invalidAddress';
-  try {
-    const res = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(8000) });
-    if ((await res.json()).ok !== true) return 'desktop.unreachable';
-  } catch {
-    return 'desktop.unreachable';
-  }
+  if (!origin) return en['desktop.invalidAddress'];
+  const problem = (await check(origin)) && (await check(origin));
+  if (problem) return problem;
   server = origin;
   writeFileSync(configPath(), JSON.stringify({ server }));
   void showServer();

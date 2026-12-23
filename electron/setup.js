@@ -3,9 +3,10 @@ void (async () => {
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = strings[el.dataset.t];
 
   const $ = (id) => document.getElementById(id);
-  const show = (key) => ($('error').textContent = key ? strings[key] : '');
+  const show = (message) => ($('error').textContent = message ?? '');
   $('address').value = (await window.desktop.current()) ?? '';
-  show(new URLSearchParams(location.search).get('error'));
+  const failed = new URLSearchParams(location.search).get('error');
+  show(failed && strings[failed]);
 
   $('form').addEventListener('submit', async (event) => {
     event.preventDefault();
