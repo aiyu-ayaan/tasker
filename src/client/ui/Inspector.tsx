@@ -25,6 +25,7 @@ import { useLivePage, useOthers } from '../live.js';
 import { collapsedOf, shownNote, useStore } from '../store.js';
 import { noteTitle } from './NotesNav.js';
 import { PagesOf } from './PageLinks.js';
+import { PeopleInPane } from './People.js';
 import { Burnup } from './Burnup.js';
 import { cellMenu } from './cellMenu.js';
 import { CoverRow, Hierarchy, InspectorCover } from './Cards.js';
@@ -114,6 +115,7 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
       <aside className="detail">
         <div className="d-top">
           <span className="kind rel-kind">{tx('inspector.release')}</span>
+          <PeopleInPane />
           <button className="icon-btn" onClick={() => select(null)} aria-label={tx('inspector.closeDetails')}>
             ✕
           </button>
@@ -133,6 +135,7 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
       <BackToPage />
       <div className="d-top">
         <Crumbs ws={ws} task={task} milestone={milestone} />
+        <PeopleInPane />
         {!DETACHED && (
           <button
             className="icon-btn"

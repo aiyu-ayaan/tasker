@@ -28,7 +28,7 @@ import { useGlobalKeys } from './ui/keys.js';
 import { Outline } from './ui/views.js';
 import { HideDoneSwitch } from './ui/hideDone.js';
 import { SearchButton, SearchPalette } from './ui/Search.js';
-import { PeopleHere } from './ui/People.js';
+import { PeopleHere, PresentContext } from './ui/People.js';
 import { usePresence } from './presence.js';
 import { QuickAdd } from './ui/QuickAdd.js';
 import { useWheelScrollX } from './ui/wheelX.js';
@@ -376,7 +376,7 @@ function Shell({
   }
 
   return (
-    <>
+    <PresentContext.Provider value={present}>
       <div
         className={[
           'app',
@@ -425,7 +425,7 @@ function Shell({
             )}
 
             {/* Who else is here. For a page shared alone `LiveBar` fills this. */}
-            <span id="live-slot">{!pageAlone(state) && <PeopleHere present={present} />}</span>
+            <span id="live-slot">{!pageAlone(state) && <PeopleHere />}</span>
 
             {/* Die Aktionen stehen als Icons rechts in der Titelzeile, die Reiter
                 dazwischen – oder, wenn es eng wird, darunter in einer eigenen Zeile. */}
@@ -523,7 +523,7 @@ function Shell({
       </div>
       {/* Mobil: ein Tipp neben die offene Seitenleiste schließt sie. */}
       <div className="scrim" onClick={state.toggleSide} />
-    </>
+    </PresentContext.Provider>
   );
 }
 

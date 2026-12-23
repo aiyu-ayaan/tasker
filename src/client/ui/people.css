@@ -102,3 +102,13 @@
 .live-list li > button:hover {
   border-color: var(--accent);
 }
+.pane-people {
+  display: none;
+}
+/* The widths at which `.detail` in app.css lies over the bar. */
+@media (max-width: 1080px) {
+  .pane-people {
+    display: block;
+    margin-left: auto;
+  }
+}

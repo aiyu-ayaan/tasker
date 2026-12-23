@@ -11,6 +11,7 @@ import { Editable } from '../design/Editable.js';
 import { SectionEditor } from '../design/SectionEditor.js';
 import { useLivePage } from '../live.js';
 import { LiveBar } from './LiveBar.js';
+import { PeopleInPane } from '../ui/People.js';
 import { withTransition } from '../motion.js';
 import { mayEdit, pageAlone, partsOf, projectFor, roleIn, scopeProjectIds, useStore } from '../store.js';
 import { copyLink } from '../ui/Share.js';
@@ -260,6 +261,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           ))}
         <span className="docbar-sp" />
         {live && <LiveBar page={live.page} full={live.full} />}
+        {beside && <PeopleInPane />}
         <small className="notes-edited">{tx('notes.edited', when(note.updatedAt))}</small>
         {!canWrite && <small>{tx('share.viewOnly')}</small>}
         <button className="notes-share" onClick={() => (owns ? state.setSharing(note.id) : copyLink(note.id))}>
