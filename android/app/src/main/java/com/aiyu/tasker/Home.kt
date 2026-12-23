@@ -12,6 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,7 +79,9 @@ fun Home(state: TaskerState) {
     if (ws.projects.isEmpty() && state.boot!!.notes.isEmpty() && state.boot!!.sharedNotes.isEmpty()) return Surface { FirstProject(state) }
     val side = hasSidePane()
     val alone = state.file != null && state.ws?.project(state.file) == null
-    val over = shell.layers.lastOrNull { !it.sheet }
+    // A picture in full lies over the screen it was opened from, which stays as it is underneath.
+    val viewer = shell.layers.lastOrNull { !it.sheet } as? Layer.Viewer
+    val over = shell.layers.lastOrNull { !it.sheet && it !is Layer.Viewer }
     val itemOpen = state.selected
     // Beside the overview a page is the main thing and a task lies next to it; elsewhere both stand at the side.
     val main: Scene = when {
@@ -102,44 +106,58 @@ fun Home(state: TaskerState) {
     }
     BackHandler(shell.layers.isNotEmpty() || state.selected != null || state.note != null && !alone || state.multi.isNotEmpty() || state.view != View.Notes, back)
     val kept = rememberSaveableStateHolder()
+    val focus = LocalFocusManager.current
+    LaunchedEffect(viewer != null) { if (viewer != null) focus.clearFocus() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val fixed = hasFixedDrawer()
     val content: @Composable () -> Unit = {
-        Row(Modifier.background(MaterialTheme.colorScheme.surface)) {
-            SharedTransitionLayout(Modifier.weight(1f)) {
-                AnimatedContent(main, transitionSpec = { (fadeIn() togetherWith fadeOut()) }, label = "scene") { scene ->
-                    CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalScene provides this@AnimatedContent) {
-                        kept.SaveableStateProvider(scene.toString()) {
-                            when (scene) {
-                                Scene.Main -> Main(state, !fixed) { scope.launch { drawer.open() } }
-                                is Scene.Item -> ItemScreen(state, scene.id, false, back)
-                                is Scene.Page -> PageScreen(state, scene.id, false, back)
-                                is Scene.Over -> Over(state, scene.layer, back)
+        SharedTransitionLayout {
+            val shared = this
+            CompositionLocalProvider(LocalViewed provides viewer?.let { it.images[it.index].key }) {
+                Row(Modifier.background(MaterialTheme.colorScheme.surface).then(if (viewer != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+                    AnimatedContent(main, Modifier.weight(1f), transitionSpec = { (fadeIn() togetherWith fadeOut()) }, label = "scene") { scene ->
+                        CompositionLocalProvider(LocalShared provides shared, LocalScene provides this@AnimatedContent) {
+                            kept.SaveableStateProvider(scene.toString()) {
+                                when (scene) {
+                                    Scene.Main -> Main(state, !fixed) { scope.launch { drawer.open() } }
+                                    is Scene.Item -> ItemScreen(state, scene.id, false, back)
+                                    is Scene.Page -> PageScreen(state, scene.id, false, back)
+                                    is Scene.Over -> Over(state, scene.layer, back)
+                                }
+                            }
+                        }
+                    }
+                    AnimatedVisibility(beside != null, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                        var last by remember { mutableStateOf(beside) }
+                        if (beside != null) last = beside
+                        Surface(Modifier.width(if (windowWidth() >= 1100.dp) 440.dp else windowWidth() * .46f).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            AnimatedContent(last, label = "side") { s ->
+                                when (s) {
+                                    is Scene.Item -> ItemScreen(state, s.id, true) { shell.tasker.select(null) }
+                                    is Scene.Page -> PageScreen(state, s.id, true) { shell.tasker.openNote(null) }
+                                    else -> {}
+                                }
                             }
                         }
                     }
                 }
             }
-            AnimatedVisibility(beside != null, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
-                var last by remember { mutableStateOf(beside) }
-                if (beside != null) last = beside
-                Surface(Modifier.width(if (windowWidth() >= 1100.dp) 440.dp else windowWidth() * .46f).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    AnimatedContent(last, label = "side") { s ->
-                        when (s) {
-                            is Scene.Item -> ItemScreen(state, s.id, true) { shell.tasker.select(null) }
-                            is Scene.Page -> PageScreen(state, s.id, true) { shell.tasker.openNote(null) }
-                            else -> {}
-                        }
-                    }
+            AnimatedVisibility(viewer != null, enter = fadeIn(), exit = fadeOut()) {
+                val last = remember { mutableStateOf(viewer) }
+                if (viewer != null) last.value = viewer
+                CompositionLocalProvider(LocalShared provides shared, LocalScene provides this@AnimatedVisibility) {
+                    last.value?.let { Viewer(state, it, back) }
                 }
+                // Registered after those of the screen underneath, so back closes the picture first.
+                BackHandler(viewer != null, back)
             }
         }
     }
     when {
         alone -> content()
         fixed -> PermanentNavigationDrawer({ PermanentDrawerSheet(Modifier.width(300.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) { Drawer(state) {} } }, content = content)
-        else -> ModalNavigationDrawer({ ModalDrawerSheet { Drawer(state) { scope.launch { drawer.close() } } } }, drawerState = drawer, gesturesEnabled = main == Scene.Main && state.view != View.SkillTree || drawer.isOpen, content = content)
+        else -> ModalNavigationDrawer({ ModalDrawerSheet { Drawer(state) { scope.launch { drawer.close() } } } }, drawerState = drawer, gesturesEnabled = main == Scene.Main && viewer == null && state.view != View.SkillTree || drawer.isOpen, content = content)
     }
     if (drawer.isOpen) BackHandler { scope.launch { drawer.close() } }
     Dialogs(state)
@@ -150,7 +168,6 @@ private fun Over(state: TaskerState, layer: Layer, back: () -> Unit) = when (lay
     Layer.Search -> SearchScreen(state, back)
     Layer.Settings -> SettingsScreen(state, back)
     is Layer.Graph -> GraphScreen(state, layer.projectId, layer.focusId, back)
-    is Layer.Viewer -> Viewer(state, layer, back)
     is Layer.DrawingEditor -> DrawingEditor(layer.ownerId, back)
     else -> {}
 }

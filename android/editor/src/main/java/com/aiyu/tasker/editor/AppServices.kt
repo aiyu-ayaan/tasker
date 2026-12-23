@@ -110,7 +110,7 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
 
             @Composable override fun Picture(src: String, alt: String, modifier: Modifier) {
                 val url = shell.tasker.absolute(src)
-                AsyncImage(url, alt.ifEmpty { null }, modifier.sharedThing("pic-$url").clickable { shell.open(Layer.Viewer(listOf(Picture(url, alt, "pic-$url")), 0)) }, contentScale = ContentScale.FillWidth)
+                AsyncImage(url, alt.ifEmpty { null }, modifier.sharedPicture("pic-$url").clickable { shell.open(Layer.Viewer(listOf(Picture(url, alt, "pic-$url")), 0)) }, contentScale = ContentScale.FillWidth)
             }
 
             @Composable override fun Drawing(name: String, modifier: Modifier) {
@@ -120,7 +120,7 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
                 // Its address carries the version, so a drawing changed elsewhere is loaded again.
                 val url = remember(drawings, name, dark) { shell.tasker.drawingUrl(ownerId, name, dark) }
                 Column(modifier, Arrangement.spacedBy(4.dp)) {
-                    AsyncImage(url, name, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).sharedThing("pic-$url").clickable { shell.open(Layer.Viewer(listOf(Picture(url, name, "pic-$url")), 0)) }, contentScale = ContentScale.FillWidth)
+                    AsyncImage(url, name, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).sharedPicture("pic-$url").clickable { shell.open(Layer.Viewer(listOf(Picture(url, name, "pic-$url")), 0)) }, contentScale = ContentScale.FillWidth)
                     if (canCreateDrawing) TextButton({ shell.open(Layer.DrawingEditor(ownerId)) }) { Icon(Icons.Rounded.Draw, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.drawing_edit, name)) }
                     else Small(name)
                 }
