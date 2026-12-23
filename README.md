@@ -19,6 +19,10 @@ notes. One server of your own, with web, desktop and native Android apps that st
 
 **Alpha.** It works, but expect rough edges. Back up your data.
 
+<p align="center">
+  <img src="docs/tasker-launch.gif" alt="Tasker launch film: from a stream chat to the finished app" width="288" />
+</p>
+
 ![The plan of a project: a release, its milestone and tasks](docs/screenshots/web-plan.png)
 
 ## Built on tomate_salat's Tasker
