@@ -90,12 +90,16 @@ impl Store {
         tx.commit()
     }
 
-    pub fn forget(&self, id: &str) -> Result<()> {
+    pub fn forget(&self, ids: &[&str]) -> Result<()> {
         let mut db = self.db();
         let tx = db.transaction()?;
-        tx.execute("DELETE FROM doc WHERE id = ?", [id])?;
-        tx.execute("DELETE FROM edit WHERE doc = ?", [id])?;
-        tx.commit()
+        for id in ids {
+            tx.prepare_cached("DELETE FROM doc WHERE id = ?")?.execute([id])?;
+            tx.prepare_cached("DELETE FROM edit WHERE doc = ?")?.execute([id])?;
+        }
+        tx.commit()?;
+        // The log of the database still has what was written before. It is emptied too.
+        db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
     }
 
     /// Documents with edits that Tasker does not have yet.
@@ -125,7 +129,7 @@ mod tests {
         let from = s.append_all("n1", &[b"d", b"e"]).unwrap();
         let kept = s.load("n1").unwrap().unwrap().edits;
         assert_eq!(kept[1..], [(from, b"d".to_vec()), (from + 1, b"e".to_vec())]);
-        s.forget("n1").unwrap();
+        s.forget(&["n1"]).unwrap();
         assert!(s.load("n1").unwrap().is_none());
         assert_eq!(s.unsaved().unwrap(), ["n2"]);
     }

@@ -151,14 +151,19 @@ impl App {
 
     /// Writing goes on. `forget`: the texts are sealed with another key now, or no longer, so the documents start over.
     fn release(&self, docs: &[String], forget: bool) {
-        self.held.lock().unwrap().retain(|d, _| !docs.contains(d));
+        let free: HashSet<&String> = docs.iter().collect();
+        self.held.lock().unwrap().retain(|d, _| !free.contains(d));
+        // Until the end, so that no room opens with a document that is about to go.
+        let rooms = self.rooms.lock().unwrap();
+        let mut closed = Vec::new();
         for doc in docs {
-            let rooms = self.rooms.lock().unwrap();
-            if let Some(tx) = rooms.get(doc) {
-                let _ = tx.send(Msg::Release { forget });
-            } else if forget && let Err(e) = self.store.forget(doc) {
-                eprintln!("live.db: {doc}: {e}");
+            match rooms.get(doc) {
+                Some(tx) => drop(tx.send(Msg::Release { forget })),
+                None => closed.push(doc.as_str()),
             }
+        }
+        if forget && let Err(e) = self.store.forget(&closed) {
+            eprintln!("live.db: {e}");
         }
     }
 

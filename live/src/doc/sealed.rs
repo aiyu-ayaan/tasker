@@ -98,7 +98,7 @@ impl Room {
 
     /// Encryption was turned on or off: the document is built anew, and nobody keeps the old one.
     pub(super) fn start_over(&mut self, sealed: Option<Sealed>) -> Result<(), Broken> {
-        tokio::task::block_in_place(|| self.app.store.forget(&self.id))?;
+        tokio::task::block_in_place(|| self.app.store.forget(&[&self.id]))?;
         let gone = Message::Binary(wire::frame(wire::GONE, &self.id, &[]));
         for m in self.members.values() {
             m.conn.send(gone.clone());

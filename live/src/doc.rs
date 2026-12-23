@@ -464,7 +464,7 @@ impl Room {
             return Ok(true);
         };
         if answer["gone"] == true {
-            tokio::task::block_in_place(|| self.app.store.forget(&self.id))?;
+            tokio::task::block_in_place(|| self.app.store.forget(&[&self.id]))?;
             let gone = Message::Binary(wire::frame(wire::GONE, &self.id, &[]));
             for conn in self.members.values().map(|m| &m.conn).chain(self.joining.iter().map(|j| &j.conn)) {
                 conn.send(gone.clone());
