@@ -284,6 +284,7 @@
   "plugins.column2": "Column 2",
   "views.answerOptional": "Answer (optional)",
   "views.answer": "Answer",
+  "views.answerIt": "answer",
   "views.reopen": "reopen",
   "views.decision": "Decision · {0}",
   "views.decision2": "Decision",
