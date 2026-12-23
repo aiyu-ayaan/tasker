@@ -101,17 +101,21 @@ internal class EditorState {
     private fun show(new: DocNode, at: Caret?) {
         doc = new
         lines = linesOf(new)
-        val target = lines.find { it.path == at?.path }
-        if (path == null) return
+        val was = path ?: return
+        val same = lines.find { it.path == at?.path }
+        // The line is gone, after undoing for example. Without a place to write the bar would go too, and with it the way to redo.
+        val target = same ?: lines.filter { it.type != "horizontal_rule" && it.type != "embed" }.let { l -> l.lastOrNull { !isAfter(it.path, was) } ?: l.firstOrNull() }
         if (target == null) { path = null; return }
-        val moved = target.path != path
-        val end = at!!.offset.coerceAtMost(target.text.length) + 1
+        val moved = target.path != was
+        val end = (if (same != null) at!!.offset.coerceAtMost(target.text.length) else target.text.length) + 1
         // Somebody else changed another line: the keyboard must not notice.
         val typing = System.currentTimeMillis() - typedAt < PAUSE_MS
         if (moved || input.text != START + target.text && !typing) input = TextFieldValue(START + target.text, TextRange(end))
         path = target.path
         if (moved) focusCall++
     }
+
+    private fun isAfter(a: List<Int>, b: List<Int>): Boolean = (a zip b).firstOrNull { (x, y) -> x != y }?.let { (x, y) -> x > y } ?: (a.size > b.size)
 
     /* -------------------------------------------------- Changing */
 

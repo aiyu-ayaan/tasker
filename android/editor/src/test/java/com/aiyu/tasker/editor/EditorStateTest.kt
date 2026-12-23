@@ -76,6 +76,16 @@ class EditorStateTest {
         assertEquals(START + page.text, e.input.text)
     }
 
+    @Test fun whenTheLineIsGoneOneWritesOnInTheOneBefore() {
+        val page = FakePage("one\n\n- a\n- b")
+        val e = EditorState().apply { this.page = page; absorb(page.state.value); focus(listOf(1, 1, 0), 1) }
+        page.state.value = page.state.value.let { it.copy(doc = parseMarkdown("one"), caret = null, remote = it.remote + 1) }
+        e.absorb(page.state.value)
+        assertEquals(listOf(0), e.path)
+        assertEquals(START + "one", e.input.text)
+        assertEquals(4, e.input.selection.end)
+    }
+
     @Test fun afterAPauseTheTextOfOthersShowsAtOnce() {
         val page = FakePage("abc")
         val e = open(page, 3)
