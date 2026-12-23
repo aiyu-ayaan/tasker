@@ -32,6 +32,7 @@ import {
   type Settings,
   type TrashList,
 } from './api.js';
+import { inTurn, waiting } from './inTurn.js';
 import { MS_STATUS } from './ui/icons.js';
 import { fillPreviews } from './ui/previews.js';
 import { LOCALE, tx } from '../shared/i18n/index.js';
@@ -1012,8 +1013,11 @@ export const useStore = create<State>((set, get) => ({
     set(replace(boot, kind, { ...current, ...changes, ...ahead } as Entity));
 
     try {
-      const updated = await api.patch<Task | Milestone>(kind, id, current.version, changes);
-      set(replace(get().boot ?? boot, kind, updated));
+      const updated = await inTurn(id, current.version, (v) => api.patch<Task | Milestone>(kind, id, v, changes));
+      const after = get().boot ?? boot;
+      // With more to come, what is shown is ahead of this answer; only the version is taken over.
+      const shown = waiting(id) ? find(after, kind, id) : undefined;
+      set(replace(after, kind, shown ? ({ ...shown, version: updated.version } as Entity) : updated));
       // Der Status einer Unteraufgabe kann den der Eltern-Aufgaben mitziehen (Server).
       if (kind === 'task' && 'status' in changes && (updated as Task).parentId) await get().load();
       // Release-Stempel anderer Aufgaben können mitgehen: Veröffentlichen, Nachstempeln (Server, Nebenquests).
@@ -1275,7 +1279,7 @@ export const useStore = create<State>((set, get) => ({
     const current = boot?.tasks.find((t) => t.id === id);
     if (!current) return;
     try {
-      const moved = await api.move<Task>(id, current.version, target);
+      const moved = await inTurn(id, current.version, (v) => api.move<Task>(id, v, target));
       await get().load();
       // Zurück an die alte Stelle – der alte Ordnungswert füllt die Lücke wieder.
       const back: Step[] = [
@@ -2089,7 +2093,7 @@ async function patchArchived(kind: Kind, id: string, changes: Record<string, unk
 
   put({ ...current, ...changes } as Task | Milestone);
   try {
-    const updated = await api.patch<Task | Milestone>(kind, id, current.version, changes);
+    const updated = await inTurn(id, current.version, (v) => api.patch<Task | Milestone>(kind, id, v, changes));
     put(updated);
     pushUndo([
       {
