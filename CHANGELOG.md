@@ -1,3 +1,103 @@
+## v0.0.1-alpha.2 (2026-12-23)
+
+- docs: add launch animation and update README with new GIF
+- docs: updates and About (#26)
+- android: check for, download and install updates (#26)
+- android: grouped settings and an About screen (#26)
+- android: pick the release the app should move to (#26)
+- web: on a phone the settings are a list, then one section (#26)
+- web: updates in the settings and a new version offered at start (#26)
+- desktop: check for, download and install updates (#26)
+- web: About with the developer, licence and credit (#26)
+- updates: pick the release a copy should move to (#26)
+- docs: design and plan for updates and About in every client
+- docs: what is left of Ask AI on Android (#25)
+- docs: limits of the AI, for later (#23)
+- docs: how the AI is told to write (#23)
+- AI: a system prompt made for notes, with the length worked out from the text, and a cleaner for what still sounds like a machine (#23)
+- android: a part of a heading goes to the AI without its sign (#23)
+- android: a Backspace the keyboard field reports twice no longer empties the line above
+- AI: answers read like the person's own text, without labels, stock phrases, invented facts or invisible characters (#23)
+- android: the cursor stays in the page when its line is gone, so undo can be redone at once
+- web: Enter picks an AI service, and one that needs a key asks for it (#23)
+- docs: services, models and usage of the AI (#23)
+- web: a list or heading put at the end of a live page can be undone
+- web: an open release no longer blanks the app
+- AI: the tokens of everybody by person and model, in the panel (#23)
+- AI: models are asked from the service itself, each with its price or Free (#23)
+- web: AI in the panel anew: 290 services to choose from, one list with the fallback order, groups with their people (#23)
+- android: Ask AI for a selection or the page, with a daily limit (#23)
+- docs: AI and administration (#16, #23)
+- web: the owner makes anybody an administrator by their address (#16)
+- web: AI services to choose by name, and the fallback order as a list to drag (#23)
+- server: a provider that refuses with 400 does not end the fallback, some answer a wrong key like that (#23)
+- web: Ask AI for selected text and in the / menu, the answer is shown before it is taken over (#23)
+- web: administrators set up AI in the panel, providers, groups and limits (#23)
+- server: AI with several providers, fallback, groups and daily limits (#23)
+- docs: the server holds the keys of encrypted projects (#19)
+- android: takes the keys from the server, no recovery key any more (#19)
+- encryption: the server keeps the keys, so every sign-in opens everything; sub-projects go along (#19)
+- server: seals secrets in the database with a key of its own (#19)
+- android: no administration, that is for the web alone (#16)
+- web: the administration is a page of its own at /admin (#16)
+- web: the unlock box only shows in the locked project itself (#19)
+- server: one owner, who alone decides about administrators and can hand the server over (#16)
+- docs: handover says what is pushed, tested and reviewed (#19)
+- web: the language of a code block cannot be chosen by keyboard in a read-only text (#20)
+- android: a long line of dashes in a page no longer freezes the overview
+- test: a sealed label is the same on web and Android (#19)
+- docs: handover says that everything is on master (#19)
+- android: encrypted projects can be read and written, alone and together (#19)
+- docs: handover, and how Android handles encrypted projects (#19)
+- encryption: a readable copy to download, and a clear message without https (#19)
+- mcp: a local bridge lets agents work in encrypted projects (#19)
+- encryption: pictures and files are sealed too, and a service worker opens them (#19)
+- android: no small square above a picture in a page (#22)
+- android: excerpts in the overview leave out table rules and code fences (#22)
+- android: code blocks have a copy button, colours and a language, guessed or chosen (#20)
+- web: code blocks have a copy button, colours and a language, guessed or chosen (#20)
+- docs: how pictures and files are encrypted (#19)
+- encryption: screens to turn it on and off, the recovery key, and links that carry the key (#19)
+- encryption: turn it on and off for a project, with archive, trash and history (#19)
+- live: what a document said also leaves the log of the database when it is forgotten (#19)
+- store: writes to one object run one after another, so one's own edits no longer conflict (#22)
+- encryption: tasks and milestones move into, out of and between encrypted projects (#19)
+- live server: writing can pause while everything written is handed in (#19)
+- android: Tab leads through the cells of a table, as on the web (#22)
+- gallery: changes to pictures and folders reach everybody else (#22)
+- android: a picture in a page is shown whole, not cut to its own height (#22)
+- android: a picture opens above the screen it came from, which keeps its place (#22)
+- encryption: checklists, copies, drawings and the archive search work in encrypted projects (#19)
+- notes: a page without a name of its own goes by its first heading, with a setting to turn that off (#21)
+- android: pictures in folders and images sections, and a way back out of a folder in the bar (#22)
+- sidebar: one step per level, carets in a column of their own, one marked row (#21)
+- android: a project shows what its sub-projects hold, each marked with its project (#21)
+- sub-projects: a project shows what its sub-projects hold, each marked with its project (#21)
+- docs: AI stays invisible until an administrator sets it up (#23)
+- docs: AI works on selected text: rewrite, summarize, correct and more (#23)
+- gallery: one click opens a folder, and folders of the projects shown are all there (#22)
+- gallery: a picture just uploaded shows at once, and who uses it stays current (#22)
+- docs: design for the owner, the admin panel, AI and backups
+- encryption: the client opens what comes and seals what goes, with keys kept on the device
+- encryption: writing together in encrypted projects
+- encryption: rooms of encrypted projects in the live server, which passes on what it cannot read
+- live: bringing a page and its document together works in the client too
+- encryption: the server keeps wrapped keys and refuses readable text in encrypted projects
+- encryption: which fields hold text, and room for their sealed form
+- encryption: labels always seal to the same string, so that they can be compared
+- encryption: format of sealed text, and keys that can be written down
+- docs: design for encrypted projects, with writing together and every other feature kept
+- mcp: everything a person can do, a guide for agents, and uploads with a token
+- settings: a window with sections instead of one long dialog
+- desktop: sign in with Google, GitHub and Microsoft through the system's browser
+- docs: no account in the environment any more
+- accounts: the first one is created in the browser, administration of people, OAuth on the server
+- desktop: check the server through Chromium's network, twice, and say what went wrong
+- live: a connection may hold 512 open texts, and one more no longer ends it
+- docs: new README with screenshots and credit to tomate_salat; installer for the Linux desktop app
+- feat: add installation script for Tasker desktop app on Linux (x86_64)
+- release: list alphas on the repo page until a stable release exists (#5)
+
 ## v0.0.1-alpha.1 (2026-12-23)
 
 - release: install the NDK in CI; a revert no longer releases (#5)
