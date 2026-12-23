@@ -8,6 +8,7 @@ import type { Say } from './Admin.js';
 export function People({ me, say, onHandedOver }: { me: Account; say: Say; onHandedOver: () => void }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [email, setEmail] = useState('');
+  const [newAdmin, setNewAdmin] = useState('');
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   /** Who is about to get the server. */
   const [heir, setHeir] = useState<string | null>(null);
@@ -26,6 +27,34 @@ export function People({ me, say, onHandedOver }: { me: Account; say: Say; onHan
 
   return (
     <>
+      {me.owner && (
+        <>
+          <h3>{tx('admin.addAdmin')}</h3>
+          <form
+            className="set-line"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const wanted = newAdmin.trim().toLowerCase();
+              const there = people.find((p) => p.email.toLowerCase() === wanted);
+              act(async () => {
+                const made = there ? null : await api.createUser(wanted);
+                if (made) linkOf(made.id, made.token);
+                await api.setAdmin(there?.id ?? made!.id, true);
+                setNewAdmin('');
+                say(tx('admin.isAdmin', there?.name ?? wanted));
+              });
+            }}
+          >
+            <input type="email" required list="not-admins" aria-label={tx('dialogs.email')} placeholder={tx('login.youExampleCom')} value={newAdmin} onChange={(e) => setNewAdmin(e.target.value)} />
+            <datalist id="not-admins">
+              {people.map((p) => !p.admin && <option key={p.id} value={p.email} label={p.name} />)}
+            </datalist>
+            <button className="btn primary">{tx('settings.makeAdmin')}</button>
+          </form>
+          <p className="pf-hint">{tx('admin.addAdminHint')}</p>
+        </>
+      )}
+
       <h3>{tx('settings.addPerson')}</h3>
       <form
         className="set-line"
