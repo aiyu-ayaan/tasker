@@ -24,5 +24,8 @@
     <string name="remove_icon">Remove icon</string>
     <string name="image_kind">GIF and SVG pictures cannot be uploaded. Choose a photo, PNG, JPEG or WebP.</string>
     <string name="image_unreadable">This picture could not be read. Choose another one.</string>
-    <string name="drawing_view_only">%1$s: drawings are changed on the desktop</string>
+    <string name="drawing_edit">Edit “%1$s”</string>
+    <string name="drawing_editor_hint">Tap the drawing to change it. Back closes it and saves.</string>
+    <string name="catalog">Catalog</string>
+    <string name="choose_page">Which page?</string>
 </resources>

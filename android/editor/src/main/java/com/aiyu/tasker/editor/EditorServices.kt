@@ -3,6 +3,8 @@ package com.aiyu.tasker.editor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.aiyu.tasker.engine.live.LivePage
+import com.aiyu.tasker.engine.model.Member
+import com.aiyu.tasker.engine.text.FileLink
 
 /** What is being written. */
 sealed interface EditorSource {
@@ -30,11 +32,29 @@ interface EditorServices {
     fun createPage(title: String, onPage: (id: String) -> Unit)
     fun createTask(title: String, onRef: (Int) -> Unit)
     fun pickImage(onPicked: (src: String, alt: String) -> Unit)
+    /** One of the pages, chosen from a list. */
+    fun pickPage(onPage: (PageInfo) -> Unit)
+    /** Any file, which is uploaded; `href` is its address for the text. */
+    fun pickFile(onFile: (href: String, name: String) -> Unit)
+    /** How far an upload or download is: 0 to 1, below 0 if nobody knows, `null` if there is none. */
+    val transfer: Float?
     fun drawings(): List<String>
+    val canCreateDrawing: Boolean
+    fun createDrawing(onName: (String) -> Unit)
     fun catalogs(): List<String>
+    fun createCatalog(onName: (String) -> Unit)
+    fun person(id: String): Member?
+    fun searchPeople(query: String): List<Member>
     fun openUrl(url: String)
+    /** The text of another page is shown, so a synced block in it is only a link. */
+    val nested: Boolean
+    /** Can the text of this page stand here? Not in itself, and not if one cannot see it. */
+    fun canShow(id: String): Boolean
 
     @Composable fun Picture(src: String, alt: String, modifier: Modifier)
     @Composable fun Drawing(name: String, modifier: Modifier)
-    @Composable fun CatalogView(name: String)
+    @Composable fun CatalogView(name: String, editable: Boolean)
+    @Composable fun PageText(id: String)
+    /** A player or a card for an uploaded file. */
+    @Composable fun FileView(file: FileLink, name: String)
 }

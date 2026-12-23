@@ -11,10 +11,9 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
-import com.aiyu.tasker.engine.text.Line
-import com.aiyu.tasker.engine.text.Span
-import com.aiyu.tasker.engine.text.pageIdOf
-import com.aiyu.tasker.engine.text.toggle
+import androidx.compose.ui.graphics.luminance
+import com.aiyu.tasker.engine.text.*
+import com.aiyu.tasker.ui.theme.noteColour
 import kotlinx.serialization.json.jsonPrimitive
 
 internal fun Span.text(key: String): String = attrs[key]?.jsonPrimitive?.content.orEmpty()
@@ -27,11 +26,16 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
         when (s.type) {
             "ref" -> services.refTitle(s.text("n").toInt())?.let { Extra(s.to + 1, s.to + 1, " ${it.title}") }
             "linked" -> Extra(s.to + 1, s.to + 1, " $${s.text("ref")}")
-            "link" -> pageIdOf(s.text("href"))?.let(services::page)?.let { Extra(s.from + 1, s.to + 1, "${it.icon.ifEmpty { "📄" }} ${it.title}") }
+            "link" -> s.text("href").let { h ->
+                pageIdOf(h)?.let(services::page)?.let { "${it.icon.ifEmpty { "📄" }} ${it.title}" }
+                    ?: personIdOf(h)?.let { id -> services.person(id)?.let { "@${it.name}" } ?: line.text.substring(s.from, s.to) }
+                    // Room on both sides, as on a button.
+                    ?: buttonOf(h)?.let { "\u00A0${line.text.substring(s.from, s.to)}\u00A0" }
+            }?.let { Extra(s.from + 1, s.to + 1, it) }
             else -> null
         }
-        // The arrow of a toggle stands where the bullet would.
-    } + listOfNotNull(line.toggle?.let { Extra(1, 3, "") })).sortedBy { it.from }
+        // The arrow of a toggle stands where the bullet would; a column shows no sign at all.
+    } + listOfNotNull(Extra(1, 1 + line.sign, "").takeIf { line.sign > 0 })).sortedBy { it.from }
 
     /** Between the field and what is shown. */
     val mapping = object : OffsetMapping {
@@ -50,9 +54,11 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
             var at = 0
             for (e in extra) { append(text.text.substring(at, e.from)); append(e.shown); at = e.to }
             append(text.text.substring(at).replace('\uFFFC', '▣'))
-            for (s in line.spans) {
-                val from = mapping.originalToTransformed(s.from + 1)
-                addStyle(styleOf(s), from.coerceAtMost(length), mapping.originalToTransformed(s.to + 1).coerceAtMost(length))
+            fun style(s: SpanStyle, from: Int, to: Int) = addStyle(s, mapping.originalToTransformed(from + 1).coerceAtMost(length), mapping.originalToTransformed(to + 1).coerceAtMost(length))
+            for (s in line.spans) style(styleOf(s), s.from, s.to)
+            for (m in line.math) {
+                style(SpanStyle(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, background = colors.tertiaryContainer, color = colors.onTertiaryContainer), m.from, m.to)
+                for (sign in listOf(m.from - 1, m.to)) style(SpanStyle(color = colors.outline), sign, sign + 1)
             }
         }
         return TransformedText(shown, mapping)
@@ -63,7 +69,16 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
         "em" -> SpanStyle(fontStyle = FontStyle.Italic)
         "strike" -> SpanStyle(textDecoration = TextDecoration.LineThrough)
         "code" -> SpanStyle(fontFamily = FontFamily.Monospace, background = colors.surfaceContainerHighest)
-        "link" -> SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)
+        "link" -> s.text("href").let { h ->
+            val colour = colourOf(h)
+            when {
+                colour != null -> noteColour(colour.name, colour.back, colors.surface.luminance() < .5f).let { if (colour.back) SpanStyle(background = it) else SpanStyle(color = it) }
+                buttonOf(h) != null -> SpanStyle(background = colors.primary, color = colors.onPrimary, fontWeight = FontWeight.Medium)
+                personIdOf(h) != null -> SpanStyle(background = colors.secondaryContainer, color = colors.onSecondaryContainer)
+                isOwnAddress(h) -> SpanStyle()
+                else -> SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)
+            }
+        }
         "linked" -> SpanStyle(background = colors.tertiaryContainer, color = colors.onTertiaryContainer)
         "ref" -> SpanStyle(
             color = colors.onPrimaryContainer, background = colors.primaryContainer,
@@ -75,6 +90,6 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
     /** The span at a place in what is shown, if a tap on it leads somewhere. */
     fun spanAt(shown: Int): Span? {
         val at = mapping.transformedToOriginal(shown) - 1
-        return line.spans.firstOrNull { (it.type == "ref" || it.type == "link" || it.type == "linked") && at >= it.from && (at < it.to || at == it.to && shown < mapping.originalToTransformed(it.to + 1)) }
+        return (line.spans.filter { it.type == "ref" || it.type == "linked" || it.type == "link" && it.text("href").let { h -> !isOwnAddress(h) || buttonOf(h) != null } } + line.math).firstOrNull { at >= it.from && (at < it.to || at == it.to && shown < mapping.originalToTransformed(it.to + 1)) }
     }
 }

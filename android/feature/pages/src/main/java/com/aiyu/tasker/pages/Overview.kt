@@ -39,7 +39,7 @@ private const val RECENT = 24
 private val Marks = Regex("""!\[[^]]*]\([^)]*\)|!\[\[[^]]*]]|\[!\w+]""")
 private val Links = Regex("""\[([^]]*)]\([^)]*\)""")
 private val Leads = Regex("""(?m)^\s*(?:[-*+>]\s+|\d+\.\s+|#+\s+)?(?:\[[ xX]]\s+)?""")
-private val Signs = Regex("""[*_`~|]+""")
+private val Signs = Regex("""[*_`~|]+|[▾▸▥⟳] ?|(?<=`)\$|\$(?=`)""")
 
 /** The beginning of a page without its Markdown, numbers of tasks turned into their titles. */
 internal fun excerpt(md: String, ws: Workspace): String {

@@ -25,6 +25,7 @@ import com.aiyu.tasker.editor.*
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.store.*
+import com.aiyu.tasker.engine.text.withCurrentTitles
 import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.*
@@ -179,57 +180,12 @@ private fun Glossary(book: Book, may: Boolean) {
 private fun Catalogs(book: Book, may: Boolean) {
     val shell = LocalShell.current
     val t = shell.tasker
-    val new = stringResource(R.string.new_catalog); val create = stringResource(R.string.create); val firstColumn = stringResource(R.string.mark_name)
+    val new = stringResource(R.string.new_catalog); val create = stringResource(R.string.create)
+    val columns = newCatalogColumns()
     SectionTitle(stringResource(R.string.catalogs), Modifier.padding(horizontal = 12.dp).padding(top = 16.dp)) {
-        if (may) TextButton({ shell.prompt = Prompt(new, action = create) { name -> shell.scope.attempt(shell) { t.create("catalog", fields("projectId" to js(book.projectId), "name" to js(name), "columns" to columns(listOf(CatalogColumn(newId(), firstColumn))))) } } }) { Icon(Icons.Rounded.Add, null); Text(stringResource(R.string.add)) }
+        if (may) TextButton({ shell.prompt = Prompt(new, action = create) { name -> shell.scope.attempt(shell) { t.createCatalog(book.projectId, name, columns) } } }) { Icon(Icons.Rounded.Add, null); Text(stringResource(R.string.add)) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { for (c in book.catalogs) key(c.id) { CatalogBox(c, may) } }
-}
-
-private fun newId() = java.util.UUID.randomUUID().toString().take(8)
-private fun columns(all: List<CatalogColumn>) = JsonArray(all.map { buildJsonObject { put("id", it.id); put("name", it.name); put("type", it.type) } })
-private fun rows(all: List<CatalogRow>) = JsonArray(all.map { r -> buildJsonObject { put("id", r.id); put("cells", JsonObject(r.cells)) } })
-
-@Composable
-private fun CatalogBox(c: Catalog, may: Boolean) {
-    val shell = LocalShell.current
-    val t = shell.tasker
-    val save = stringResource(R.string.save); val rename = stringResource(R.string.rename); val more = stringResource(R.string.actions_for, c.name)
-    val rowTitle = stringResource(R.string.row); val addColumn = stringResource(R.string.add_column)
-    var target by remember { mutableStateOf<Pair<CatalogRow, CatalogColumn>?>(null) }
-    fun cell(row: CatalogRow, col: CatalogColumn, v: JsonPrimitive) = t.patch("catalog", c.id, mapOf("rows" to rows(c.rows.map { if (it.id == row.id) it.copy(cells = it.cells + (col.id to v)) else it })))
-    val pick = rememberImagePicker(c.projectId) { img -> target?.let { (r, col) -> cell(r, col, JsonPrimitive(img.id)) } }
-    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(titleOf(c.name), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        if (may) {
-            TextButton({ t.patch("catalog", c.id, mapOf("rows" to rows(c.rows + CatalogRow(newId())))) }) { Text(stringResource(R.string.add_row)) }
-            IconButton({ shell.menu(c.name) {
-                val state by t.state.collectAsState()
-                val now = state.boot?.catalogs?.find { it.id == c.id } ?: c
-                listOf(
-                    MenuItem.Entry(rename) { shell.prompt = Prompt(rename, now.name, action = save) { t.patch("catalog", c.id, mapOf("name" to JsonPrimitive(it))) } },
-                    MenuItem.Entry(addColumn, sub = { listOf("text" to R.string.col_text, "number" to R.string.col_number, "image" to R.string.col_image, "task" to R.string.col_task).map { (type, name) ->
-                        MenuItem.Entry(stringResource(name)) { shell.prompt = Prompt(addColumn, action = save) { t.patch("catalog", c.id, mapOf("columns" to columns(now.columns + CatalogColumn(newId(), it, type)))) } }
-                    } }),
-                    MenuItem.Head(stringResource(R.string.columns)),
-                ) + now.columns.map { col -> MenuItem.Entry(col.name, sub = { listOf(
-                    MenuItem.Entry(rename) { shell.prompt = Prompt(rename, col.name, action = save) { n -> t.patch("catalog", c.id, mapOf("columns" to columns(now.columns.map { if (it.id == col.id) it.copy(name = n) else it }))) } },
-                    MenuItem.Entry(stringResource(R.string.delete_column), danger = true, enabled = now.columns.size > 1) { t.patch("catalog", c.id, mapOf("columns" to columns(now.columns - col))) },
-                ) }) } + listOf(MenuItem.Line, MenuItem.Entry(stringResource(R.string.to_trash), danger = true) { t.trash("catalog", c.id) })
-            } }) { Icon(Icons.Rounded.MoreVert, more) }
-        }
-    }
-    CatalogTable(
-        c, onCell = if (!may) null else ({ row, col ->
-            val old = row.cells[col.id]?.contentOrNull.orEmpty()
-            when (col.type) {
-                "image" -> { target = row to col; pick() }
-                "task" -> shell.menu(col.name) { val ws = t.state.value.ws; listOf(MenuItem.Filter(stringResource(R.string.search)), MenuItem.Entry(stringResource(R.string.none)) { cell(row, col, JsonPrimitive("")) }) + ws?.tasks.orEmpty().filter { it.projectId == c.projectId && !ws!!.isDoc(it) && ws.isActive(it) }.map { x -> MenuItem.Entry("$${x.ref} ${titleOf(x.title)}", check = x.id == old) { cell(row, col, JsonPrimitive(x.id)) } } }
-                else -> shell.prompt = Prompt(col.name, old, action = save) { v -> cell(row, col, if (col.type == "number") v.replace(',', '.').toDoubleOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(v) else JsonPrimitive(v)) }
-            }
-        }),
-        onRow = if (!may) null else ({ row -> shell.menu(rowTitle) { listOf(MenuItem.Entry(stringResource(R.string.delete_row), danger = true) { t.patch("catalog", c.id, mapOf("rows" to rows(c.rows.filter { it.id != row.id }))) }) } }),
-    )
 }
 
 /** The whole book as one text, to read and to pass on. */
@@ -241,7 +197,7 @@ private fun LazyListScope.readPart(book: Book, state: TaskerState) {
         Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             FilterChip(settled, { settled = !settled }, { Text(stringResource(R.string.only_settled)) })
             TextButton({
-                val text = "# $name\n\n" + book.sections.filter { !settled || it.maturity == Maturity.Settled }.joinToString("\n\n") { "#".repeat(it.level + 1) + " ${it.num} ${it.task.title}\n\n${it.task.desc}".trimEnd() }
+                val text = "# $name\n\n" + book.sections.filter { !settled || it.maturity == Maturity.Settled }.joinToString("\n\n") { "#".repeat(it.level + 1) + " ${it.num} ${it.task.title}\n\n${withCurrentTitles(it.task.desc) { id -> state.boot?.notes?.find { n -> n.id == id }?.title }}".trimEnd() }
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/markdown").putExtra(Intent.EXTRA_SUBJECT, name).putExtra(Intent.EXTRA_TEXT, text), null))
             }) { Icon(Icons.Rounded.Share, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.export_markdown)) }
         }

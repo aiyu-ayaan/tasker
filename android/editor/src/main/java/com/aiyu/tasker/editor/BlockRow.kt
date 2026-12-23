@@ -52,49 +52,62 @@ private val INDENT = 26.dp
 
 @Composable
 internal fun BlockRow(block: Block, above: Block?, below: Block?, state: EditorState, services: EditorServices, placeholder: String? = null) {
-    when (block) {
-        is Block.Table -> TableBlock(block, state, services)
-        is Block.One -> {
-            val line = block.line
-            val decision = line.frames.lastOrNull() as? Frame.Decision
-            // Entries of a list and lines of a quote stand closer together than paragraphs.
-            val close = (above as? Block.One)?.line?.frames.orEmpty().any { it is Frame.Bullet || it is Frame.Quote } && line.frames.isNotEmpty()
-            val gap = if (above == null || decision?.why == true) 0.dp else if (close || line.type == "question" && (above as? Block.One)?.line?.type == "question") 4.dp else 12.dp
-            val callout = calloutOf(block)
-            val goesOn = callout != null && calloutOf(above) == callout
-            val box = if (callout == null) Modifier else {
-                val round = MaterialTheme.shapes.medium
-                val none = CornerSize(0.dp)
-                val last = calloutOf(below) != callout
-                val shape = round.copy(
-                    topStart = if (goesOn) none else round.topStart, topEnd = if (goesOn) none else round.topEnd,
-                    bottomStart = if (last) round.bottomStart else none, bottomEnd = if (last) round.bottomEnd else none,
-                )
-                Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape).padding(start = 12.dp, end = 12.dp, top = if (goesOn) 4.dp else 10.dp, bottom = if (last) 10.dp else 0.dp)
+    val line = block.lines[0]
+    val before = (above as? Block.One)?.line
+    val decision = line.frames.lastOrNull() as? Frame.Decision
+    // Entries of a list and lines of a quote stand closer together than paragraphs.
+    val close = before?.frames.orEmpty().any { it is Frame.Bullet || it is Frame.Quote } && line.frames.isNotEmpty()
+    val gap = if (above == null || decision?.why == true) 0.dp else if (close || line.type == "question" && before?.type == "question") 4.dp else 12.dp
+    val boxed = boxOf(block)
+    val goesOn = boxed != null && boxOf(above) == boxed
+    val box = if (boxed == null) Modifier else {
+        val round = MaterialTheme.shapes.medium
+        val none = CornerSize(0.dp)
+        val last = boxOf(below) != boxed
+        val shape = round.copy(
+            topStart = if (goesOn) none else round.topStart, topEnd = if (goesOn) none else round.topEnd,
+            bottomStart = if (last) round.bottomStart else none, bottomEnd = if (last) round.bottomEnd else none,
+        )
+        Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape).padding(start = 12.dp, end = 12.dp, top = if (goesOn) 4.dp else 10.dp, bottom = if (last) 10.dp else 0.dp)
+    }
+    val around = Modifier.fillMaxWidth().padding(top = if (goesOn) 0.dp else if (line.column) maxOf(gap, 8.dp) else gap).then(box)
+    if (block is Block.Table) return Box(around) { TableBlock(block, state, services) }
+    // Some of these measure themselves by the room they get, which a row of equal heights cannot ask about.
+    val whole: (@Composable () -> Unit)? = line.synced?.takeIf { !services.nested }?.let { id -> { SyncedBlock(line, id, state, services) } }
+        ?: line.file?.let { f -> { FileBlock(line, f, state, services) } }
+        ?: if (line.isMath) ({ MathBlock(line, state, services) }) else if (line.type == "embed") ({ Embed(line, state, services) }) else null
+    if (whole != null) return Box(around.padding(start = INDENT * line.frames.count { it is Frame.Bullet && it.column == null })) { whole() }
+    // A column that begins with something else than text has an empty first line.
+    if (line.column && line.text.length <= line.sign && state.path != line.path && boxed != null && boxOf(below) == boxed) return Spacer(around)
+    Row(around.height(IntrinsicSize.Min)) {
+        line.frames.forEachIndexed { i, f ->
+            when (f) {
+                is Frame.Quote -> if (!f.callout || i > 0) Box(Modifier.padding(end = 12.dp).width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall))
+                is Frame.Bullet -> if (f.column == null) BulletMark(f, line, state)
+                else -> Unit
             }
-            Row(Modifier.fillMaxWidth().padding(top = if (goesOn) 0.dp else gap).then(box).height(IntrinsicSize.Min)) {
-                for (f in line.frames) when (f) {
-                    is Frame.Quote -> if (!f.callout) Box(Modifier.padding(end = 12.dp).width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall))
-                    is Frame.Bullet -> BulletMark(f, line, state)
-                    else -> Unit
-                }
-                Box(Modifier.weight(1f)) {
-                    when {
-                        line.type == "horizontal_rule" -> HorizontalDivider(Modifier.padding(vertical = 12.dp).tapToWrite(state, line))
-                        line.type == "paragraph" && line.frames.isEmpty() && line.text == TOC -> Contents(line, state)
-                        line.type == "embed" -> Embed(line, state, services)
-                        line.type == "question" -> Question(line, state, services)
-                        decision != null -> DecisionPart(decision, line, state, services)
-                        else -> LineField(line, state, services, placeholder = placeholder)
-                    }
-                }
+        }
+        Box(Modifier.weight(1f)) {
+            when {
+                line.type == "horizontal_rule" -> HorizontalDivider(Modifier.padding(vertical = 12.dp).tapToWrite(state, line))
+                line.type == "paragraph" && line.frames.isEmpty() && line.text == TOC -> Contents(line, state)
+                line.type == "question" -> Question(line, state, services)
+                decision != null -> DecisionPart(decision, line, state, services)
+                line.buttons.isNotEmpty() && state.path != line.path -> Buttons(line, state, services)
+                else -> LineField(line, state, services, placeholder = if (line.column) stringResource(R.string.editor_column_n, (line.frames.last() as Frame.Bullet).column!! + 1) else placeholder)
             }
         }
     }
 }
 
-/** Which callout a block stands in: its place in the page. */
-private fun calloutOf(block: Block?): Int? = (block as? Block.One)?.line?.takeIf { (it.frames.firstOrNull() as? Frame.Quote)?.callout == true }?.path?.first()
+/** Is this the first line of a column? */
+private val Line.column: Boolean get() = sign > 0 && toggle == null
+
+/** The callout or column a block stands in, which has a background of its own. */
+private fun boxOf(block: Block?): List<Int>? = block?.lines?.first()?.let { l ->
+    if ((l.frames.firstOrNull() as? Frame.Quote)?.callout == true) l.path.take(1)
+    else l.frames.firstNotNullOfOrNull { f -> (f as? Frame.Bullet)?.takeIf { it.column != null }?.path }
+}
 
 /** The headings of the page. A tap on one goes there, a tap on the title lets one move or delete the block. */
 @Composable
@@ -134,7 +147,7 @@ private fun BulletMark(f: Frame.Bullet, line: Line, state: EditorState) {
 }
 
 /** A block without text: a tap puts the caret there, so that the toolbar can move or delete it. */
-private fun Modifier.tapToWrite(state: EditorState, line: Line) = if (state.writable) clickable { state.focus(line.path, 0) } else this
+internal fun Modifier.tapToWrite(state: EditorState, line: Line) = if (state.writable) clickable { state.focus(line.path, 0) } else this
 
 @Composable
 private fun Embed(line: Line, state: EditorState, services: EditorServices) {
@@ -145,7 +158,7 @@ private fun Embed(line: Line, state: EditorState, services: EditorServices) {
             .border(if (chosen) 2.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
             .clip(MaterialTheme.shapes.medium),
     ) {
-        if (Span(0, 0, "embed", line.attrs).text("kind") == "katalog") services.CatalogView(name)
+        if (Span(0, 0, "embed", line.attrs).text("kind") == "katalog") services.CatalogView(name, state.writable)
         else services.Drawing(name, Modifier.fillMaxWidth())
     }
 }
@@ -239,6 +252,9 @@ internal fun LineField(
     var reading by remember(line.text) { mutableStateOf(TextFieldValue(START + line.text)) }
     val focus = remember { FocusRequester() }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // The equation to show below the line: where the caret is, or the one a reader tapped.
+    var tapped by remember(line) { mutableStateOf<Span?>(null) }
+    val equation = if (here) line.math.find { state.selection.end in it.from - 1..it.to + 1 } else tapped
     val others = state.people.filter { it.caret?.path == line.path }
     val done = (line.frames.lastOrNull() as? Frame.Bullet)?.let { it.checked == true && it.first } == true
     val style = styleOf(line).copy(color = if (done) colors.onSurfaceVariant else color, textAlign = align, textDecoration = if (done) TextDecoration.LineThrough else null)
@@ -254,7 +270,15 @@ internal fun LineField(
                     else if (!it.isFocused && state.focusedOnce == line.path) state.blur(line.path)
                     if (it.isFocused) state.focusedOnce = line.path
                 }
-                .tapOnSpans(look, services) { layout }
+                .tapOnSpans(look, { layout }) { span ->
+                    when (span.type) {
+                        "ref" -> services.openRef(span.text("n").toInt())
+                        "linked" -> services.openRef(span.text("ref").toInt())
+                        "code" -> if (state.writable) return@tapOnSpans false else tapped = span.takeIf { it != tapped }
+                        else -> if (buttonOf(span.text("href")) != null) press(span, line, state, services) else services.openUrl(span.text("href"))
+                    }
+                    true
+                }
                 .drawOthers(others, look) { layout },
             readOnly = !state.writable,
             textStyle = style,
@@ -262,14 +286,15 @@ internal fun LineField(
             visualTransformation = look,
             keyboardOptions = KeyboardOptions(capitalization = if (code) KeyboardCapitalization.None else KeyboardCapitalization.Sentences),
             onTextLayout = { layout = it },
-            decorationBox = { inner -> Box { if (placeholder != null && line.text.isEmpty()) Text(placeholder, style = style.copy(color = colors.onSurfaceVariant)); inner() } },
+            decorationBox = { inner -> Box { if (placeholder != null && line.text.length <= line.sign) Text(placeholder, style = style.copy(color = colors.onSurfaceVariant)); inner() } },
         )
+        if (equation != null) Equation(line.text.substring(equation.from, equation.to), Modifier.padding(vertical = 6.dp))
         for (s in line.spans) if (s.type == "image") services.Picture(s.text("src"), s.text("alt"), Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium))
     }
 }
 
-/** A tap on a reference or a link opens it; anywhere else it sets the caret. */
-private fun Modifier.tapOnSpans(look: LineLook, services: EditorServices, layout: () -> TextLayoutResult?) = pointerInput(look) {
+/** A tap on a reference, a link or a button is for `run`; where that says no, and anywhere else, it sets the caret. */
+private fun Modifier.tapOnSpans(look: LineLook, layout: () -> TextLayoutResult?, run: (Span) -> Boolean) = pointerInput(look) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val l = layout() ?: return@awaitEachGesture
@@ -277,12 +302,7 @@ private fun Modifier.tapOnSpans(look: LineLook, services: EditorServices, layout
         val span = look.spanAt(l.getOffsetForPosition(down.position)) ?: return@awaitEachGesture
         val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
         if (up.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
-        up.consume()
-        when (span.type) {
-            "ref" -> services.openRef(span.text("n").toInt())
-            "linked" -> services.openRef(span.text("ref").toInt())
-            else -> services.openUrl(span.text("href"))
-        }
+        if (run(span)) up.consume()
     }
 }
 

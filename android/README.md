@@ -26,13 +26,9 @@ Needs JDK 17, the Android SDK with an NDK, Rust with the Android targets, and `c
 
 If the repository sits on NTFS, set `tasker.buildRoot=/some/ext4/folder` in `local.properties`.
 
-## Future scope
+## Editing drawings
 
-### Editing drawings
-
-Drawings are view-only on Android. The app shows each one as a picture and says that it cannot be edited there.
-On the web and on the desktop, drawings use Excalidraw, an editor made for browsers that has no native Android version,
-and rebuilding it is not practical.
-
-A possible way: open the web editor inside the app in a WebView, signed in with the app's session. Nobody has tried yet
-how well that works on a phone (touch and stylus, the keyboard, small screens, saving when the app goes to the background).
+Drawings use Excalidraw, an editor made for browsers that has no native Android version. The app shows each one as a
+picture; "Edit" opens the task on the web app of the server in a WebView, signed in with the session of the app
+(`DrawingEditor.kt`). Nothing from another origin loads in it, it has no access to files, and the page cannot call the
+app. The server must therefore serve the web app at the address the app uses: with `pnpm dev` that is port 5173, not 3000.

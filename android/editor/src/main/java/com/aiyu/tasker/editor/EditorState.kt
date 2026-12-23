@@ -176,6 +176,7 @@ internal class EditorState {
             // What is shown as one piece goes as one.
             val whole = if (insert.isEmpty() && b == a + 1) linesOf(doc).find { it.path == c.path }?.let { oneAt(it, a) } else null
             when {
+                whole != null && whole.first == 0 && linesOf(doc).first { it.path == c.path }.let { it.sign > 0 && it.toggle == null } -> Edits.dropColumn(doc, c.path.dropLast(1))
                 whole != null -> Edits.replace(doc, c.path, whole.first, whole.last, "")
                 insert == "\n" -> Edits.enter(if (a < b) Edits.replace(doc, c.path, a, b, "").doc else doc, Caret(c.path, a))
                 '\n' in insert -> Edits.paste(doc, c.path, a, b, insert)
@@ -189,10 +190,10 @@ internal class EditorState {
         } else if (line?.text == text) input = shown
     }
 
-    /** From and to of the link to a page, or the arrow of a toggle, that the letter at `at` is part of. */
+    /** From and to of the page link, button or person, or the sign of a toggle or column, that the letter at `at` is part of. */
     private fun oneAt(line: Line, at: Int): IntRange? =
-        line.spans.find { it.type == "link" && at in it.from until it.to && pageIdOf(it.text("href")) != null }?.let { it.from..it.to }
-            ?: (0..2).takeIf { line.toggle != null && at < 2 }
+        line.spans.find { it.type == "link" && at in it.from until it.to && it.text("href").let { h -> pageIdOf(h) != null || buttonOf(h) != null || personIdOf(h) != null } }?.let { it.from..it.to }
+            ?: (0..line.sign).takeIf { at < line.sign }
 
     fun focus(at: List<Int>, offset: Int, ask: Boolean = false) {
         if (path != at) {
@@ -234,6 +235,29 @@ internal class EditorState {
         val span = line?.spans?.find { it.type == "link" && s.start >= it.from && s.end <= it.to }
         val (from, to) = if (s.collapsed) (span ?: return).let { it.from to it.to } else s.start to s.end
         keepingSelection { doc, c -> Edits.setLink(doc, c.path, from, to, href) }
+    }
+
+    /** `null` is the ordinary colour. Without a selection it is that of the line. */
+    fun colour(colour: Colour?) {
+        val s = selection
+        if (s.collapsed) act { doc, c -> linesOf(doc).first { it.path == c.path }.text.let { Edits.setColour(doc, c.path, signLength(it).coerceAtMost(it.length), it.length, colour).copy(caret = c) } }
+        else keepingSelection { doc, c -> Edits.setColour(doc, c.path, c.offset - s.length, c.offset, colour) }
+    }
+
+    /** For what takes a while or takes the focus: goes on where the caret was when it began, if that place is still there. */
+    fun later(): ((DocNode, Caret) -> Edited) -> Unit {
+        val at = caret
+        return { op -> act { d, c -> op(d, at?.takeIf { a -> linesOf(d).any { it.path == a.path && it.text.length >= a.offset } } ?: c) } }
+    }
+
+    /** Puts something below the line with this link, wherever that is by now. The caret stays. */
+    fun below(line: Line, href: String, op: (DocNode, List<Int>, Caret) -> Edited) {
+        val writing = path != null
+        act { d, c ->
+            val with = linesOf(d).filter { l -> l.spans.any { it.type == "link" && it.text("href") == href } }
+            val there = with.find { it.path == line.path } ?: with.firstOrNull()
+            if (there == null) Edited(d, null) else op(d, there.path, c).let { if (writing) it else it.copy(caret = null) }
+        }
     }
 
     /** The place a task was made of refers to it from now on. */
