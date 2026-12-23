@@ -9,9 +9,9 @@ const val IDLE_MS = 4000L
 
 /**
  * Somebody else at the page. `caret` is where they write, already in terms of the page as it is now. `wroteAt`: when
- * they last wrote (`System.currentTimeMillis`), 0 if they have not since one is here.
+ * they last wrote (`System.currentTimeMillis`), 0 if they have not since one is here. `at`: the cursor as it came.
  */
-data class Person(val id: Int, val name: String, val avatar: String, val guest: Boolean, val caret: Caret?, val wroteAt: Long = 0)
+data class Person(val id: Int, val name: String, val avatar: String, val guest: Boolean, val caret: Caret?, val wroteAt: Long = 0, val at: String? = null)
 
 data class LivePageState(
     /** null until the text has arrived. */
@@ -40,6 +40,8 @@ interface LivePage {
      */
     fun edit(doc: DocNode, base: Int): Boolean
     fun setCaret(caret: Caret?)
+    /** Instead of a caret, in the room of a project: see `Where`. */
+    fun setPlace(at: String)
     fun undo()
     fun redo()
     fun leave()

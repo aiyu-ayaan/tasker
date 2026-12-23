@@ -81,6 +81,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         if (closed || !now.canWrite || now.remote != base) return false
         YNative.set(page, json.encodeToString(DocNode.serializer(), doc))
         written()
+        socket.wroteAt.value = System.currentTimeMillis()
         state.value = now.copy(doc = doc, pending = true, people = located(doc))
         return true
     }
@@ -113,6 +114,8 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         val line = caret?.let { c -> linesOf(doc).firstOrNull { it.path == c.path } }
         point(if (caret == null || line == null) null else YNative.cursor(page, caret.path.toIntArray(), Edits.toDocOffset(line, caret.offset)))
     }
+
+    override fun setPlace(at: String) { if (!closed) point(at) }
 
     private fun point(at: String?) {
         if (at == cursor) return
@@ -163,7 +166,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     }
 
     private fun located(doc: DocNode?, lines: List<Line> = if (people.values.any { it.cursor != null } && doc != null) linesOf(doc) else emptyList()): List<Person> =
-        people.filterKeys { it != socket.me }.map { (id, p) -> Person(id, p.name, p.avatar, p.guest, p.cursor?.let { place(it, lines) }, p.wroteAt) }
+        people.filterKeys { it != socket.me }.map { (id, p) -> Person(id, p.name, p.avatar, p.guest, p.cursor?.let { place(it, lines) }, p.wroteAt, p.cursor) }
 
     private fun reset() {
         YNative.free(page)
@@ -279,6 +282,8 @@ internal class LiveSocket(
     val scope: CoroutineScope,
     private val on: LiveListener,
     private var name: String = "",
+    /** When one last wrote here oneself. */
+    val wroteAt: MutableStateFlow<Long> = MutableStateFlow(0),
 ) {
     var open = false
         private set

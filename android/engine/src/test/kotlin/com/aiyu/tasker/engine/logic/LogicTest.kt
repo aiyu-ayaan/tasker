@@ -152,6 +152,24 @@ class LogicTest {
         assertNull(d.moveUnder(start, "s3", "s33"))
     }
 
+    @Test fun placesMoveWithTheText() {
+        assertEquals(listOf(0, 1, 5, 6), listOf(0, 1, 2, 3).map { shiftOver("abc", "aXXXbc", it) })
+        assertEquals(listOf(1, 1, 1, 2), listOf(1, 2, 3, 4).map { shiftOver("abbc", "ac", it) })
+        assertEquals("one's own letters stay together", 3, shiftOver("abX", "abXW", 3))
+        assertEquals(2, shiftOver("ab", "ab", 2))
+    }
+
+    /** The cases of `src/client/where.test.ts`. */
+    @Test fun whoIsWhere() {
+        val w = Where(com.aiyu.tasker.engine.store.View.Timeline, "ab-C_1", true)
+        assertEquals("""{"v":"timeline","i":"ab-C_1","w":1}""", encodeWhere(w))
+        assertEquals(w, decodeWhere(encodeWhere(w)))
+        for (bad in listOf(null, "", "{", "[]", """{"v":"nope"}""", """{"v":{}}""")) assertNull(bad, decodeWhere(bad))
+        assertNull(decodeWhere("""{"v":"plan","i":"a b"}""")!!.item)
+        fun at(id: Int, item: String?) = com.aiyu.tasker.engine.live.Person(id, "p$id", "", false, null, at = encodeWhere(Where(com.aiyu.tasker.engine.store.View.Plan, item)))
+        assertEquals(listOf(1 to "t1", 2 to null), presentIn(listOf(listOf(at(1, null), at(2, null)), listOf(at(1, "t1")), listOf(at(1, null)))).map { it.person.id to it.where?.item })
+    }
+
     /** The cases of `src/shared/notes.test.ts`. */
     @Test fun merging() {
         val base = "one\n\ntwo\n\nthree"
@@ -160,6 +178,11 @@ class LogicTest {
         assertEquals("new", mergeText(base, base, "new").text)
         assertEquals("mine", mergeText(base, "mine", base).text)
         assertEquals(Merged("a dog b", true), mergeText("a cat b", "a dog b", "a cow b"))
+        assertEquals(Merged("ONE\nTWO\nTHREE", false), mergeText("one\ntwo\nthree", "ONE\ntwo\nTHREE", "one\nTWO\nthree"))
+        val long = "a\n\nb\n\nc\n\nd"
+        assertEquals(Merged("A\n\nb\n\nnew\n\nc\n\nD", false), mergeText(long, "A\n\nb\n\nc\n\nD", "a\n\nb\n\nnew\n\nc\n\nd"))
+        assertEquals(Merged("A\n\nb\n\nD", false), mergeText(long, "A\n\nb\n\nc\n\nD", "a\n\nb\n\nd"))
+        assertEquals(Merged("1a\n2\nX\n4\n5b", true), mergeText("1\n2\n3\n4\n5", "1a\n2\nX\n4\n5", "1\n2\nY\n4\n5b"))
     }
 
     @Test fun otherText() {

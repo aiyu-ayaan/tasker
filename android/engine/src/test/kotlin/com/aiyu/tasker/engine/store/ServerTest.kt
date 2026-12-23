@@ -1,6 +1,7 @@
 package com.aiyu.tasker.engine.store
 
 import com.aiyu.tasker.engine.live.LivePage
+import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.net.ApiException
 import com.aiyu.tasker.engine.net.MemoryStorage
@@ -163,6 +164,35 @@ class ServerTest {
     }
 
     /** Two write in one line at the same moment, and one undoes only what is theirs. */
+    @Test
+    fun descriptionsAndWhoIsWhere() = test {
+        val (a, b) = signedIn() to signedIn()
+        assumeTrue(a.state.value.boot!!.live)
+        val project = a.state.value.boot!!.projects.first { it.mode != ProjectMode.Notes }.id
+        val id = a.addTask("Described together", Place(projectId = project))
+        b.until("the task is there") { it.ws!!.item(id) != null }
+        val pa = a.joinPage(id)!!
+        val pb = b.joinPage(id)!!
+        withTimeout(8_000) { pa.state.first { it.canWrite && it.doc != null }; pb.state.first { it.canWrite && it.doc != null } }
+        pa.state.value.let { s -> assertTrue(pa.edit(Edits.replace(s.doc!!, listOf(0), 0, 0, "From A").doc, s.remote)) }
+        withTimeout(8_000) { pb.state.first { it.doc!!.let(::linesOf).first().text == "From A" } }
+        assertTrue("for telling the others", a.wroteAt.value > 0)
+
+        val ra = a.joinPage(project)!!
+        val rb = b.joinPage(project)!!
+        val at = Where(View.Timeline, id, true)
+        rb.setPlace(encodeWhere(at))
+        suspend fun seen(w: Where?) = withTimeoutOrNull(8_000) { ra.state.first { s -> presentIn(listOf(s.people)).any { it.where == w } } }
+        assertNotNull("a sees where b is", seen(at))
+        assertFalse("nobody writes in the room of a project", ra.state.value.canWrite)
+        rb.leave()
+        assertNotNull("and that b left", withTimeoutOrNull(8_000) { ra.state.first { s -> presentIn(listOf(s.people)).none { it.where == at } } })
+        withTimeout(5_000) { pa.state.first { !it.pending } }
+        pa.leave(); pb.leave(); ra.leave()
+        b.until("the text is stored") { it.ws!!.item(id)!!.desc == "From A" }
+        a.destroy("task", id)
+    }
+
     @Test
     fun writingTogether() = test {
         val (a, b) = signedIn() to signedIn()
