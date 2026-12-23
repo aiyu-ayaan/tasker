@@ -1910,6 +1910,7 @@
   "routes.theImageIsTooLarge": "The image is too large.",
   "routes.dimensionsAreMissing": "Dimensions are missing.",
   "routes.image": "Image",
+  "routes.imagesChanged": "Images changed",
   "routes.imageAdded": "Image added",
   "routes.imageCouldNotBeSaved": "Image could not be saved:",
   "routes.theImageCouldNotBe": "The image could not be saved.",

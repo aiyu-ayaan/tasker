@@ -202,6 +202,15 @@ describe('Routen', () => {
     assert.equal((await send('PATCH', '/kind/task/weg', { version: 1, changes: {} })).status, 404);
   });
 
+  it('meldet jede Änderung an Bildern und Ordnern', async () => {
+    const p = await mk('project', { name: 'P' });
+    seen = [];
+    const folder = (await send('POST', '/bildordner', { projectId: p.id, name: 'Neu' })).body as { id: string };
+    await send('PATCH', `/bildordner/${folder.id}`, { name: 'Anders' });
+    await send('DELETE', `/bildordner/${folder.id}`);
+    assert.deepEqual(seen.map((e) => e.event.type), ['reload', 'reload', 'reload']);
+  });
+
   it('Papierkorb: auflisten, wiederherstellen, endgültig löschen', async () => {
     const p = await mk('project', { name: 'P' });
     const t = await mk('task', { projectId: p.id, title: 'Weg damit' });
