@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { nameOf, type Person } from '../liveSocket.js';
 import { goTo } from '../presence.js';
 import type { Present } from '../where.js';
@@ -72,8 +72,11 @@ function Face({ person, writing }: Row) {
   );
 }
 
+export const PresentContext = createContext<Present[]>([]);
+
 /** Everybody in the open projects, whatever view they are in. */
-export function PeopleHere({ present }: { present: Present[] }) {
+export function PeopleHere() {
+  const present = useContext(PresentContext);
   const ws = useStore((s) => s.ws);
   const notes = useStore((s) => s.boot?.notes);
   const rows = present.map((p): Row => {
@@ -97,3 +100,10 @@ export function PeopleHere({ present }: { present: Present[] }) {
     </>
   );
 }
+
+/** For the head of the pane: in a narrow window it lies over the bar at the top, faces and all. */
+export const PeopleInPane = () => (
+  <span className="pane-people">
+    <PeopleHere />
+  </span>
+);
