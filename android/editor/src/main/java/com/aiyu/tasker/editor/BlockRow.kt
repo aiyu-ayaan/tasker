@@ -8,6 +8,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicTextField
@@ -45,6 +47,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.aiyu.tasker.engine.logic.shiftOver
+import com.aiyu.tasker.ui.LocalShell
 import com.aiyu.tasker.engine.live.Person
 import com.aiyu.tasker.engine.text.*
 
@@ -242,10 +246,11 @@ internal fun styleOf(line: Line): TextStyle {
 /** One line to write in. */
 @Composable
 internal fun LineField(
-    line: Line, state: EditorState, services: EditorServices,
+    whole: Line, state: EditorState, services: EditorServices,
     color: Color = MaterialTheme.colorScheme.onSurface, align: TextAlign = TextAlign.Start, placeholder: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val line = state.asShown(whole)
     val look = remember(line, colors, services) { LineLook(line, colors, services) }
     val here = state.path == line.path
     // While reading, one can still select and copy.
@@ -255,7 +260,12 @@ internal fun LineField(
     // The equation to show below the line: where the caret is, or the one a reader tapped.
     var tapped by remember(line) { mutableStateOf<Span?>(null) }
     val equation = if (here) line.math.find { state.selection.end in it.from - 1..it.to + 1 } else tapped
-    val others = state.people.filter { it.caret?.path == line.path }
+    val others = state.people.mapNotNull { p ->
+        p.caret?.takeIf { it.path == line.path }?.let { p.copy(caret = it.copy(offset = shiftOver(whole.text, line.text, it.offset))) }
+    }
+    val shell = LocalShell.current
+    val inView = remember { BringIntoViewRequester() }
+    if (others.any { it.id == shell.jump }) LaunchedEffect(shell.jump) { inView.bringIntoView(); shell.jump = null }
     val done = (line.frames.lastOrNull() as? Frame.Bullet)?.let { it.checked == true && it.first } == true
     val style = styleOf(line).copy(color = if (done) colors.onSurfaceVariant else color, textAlign = align, textDecoration = if (done) TextDecoration.LineThrough else null)
     LaunchedEffect(state.focusCall, here) { if (here && state.focusCall > 0) runCatching { focus.requestFocus() } }
@@ -264,7 +274,7 @@ internal fun LineField(
         BasicTextField(
             value = if (here) state.input else reading,
             onValueChange = { if (state.writable) state.typed(line.path, it) else reading = it },
-            modifier = Modifier.fillMaxWidth().focusRequester(focus)
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(inView).focusRequester(focus)
                 .onFocusChanged {
                     if (it.isFocused && state.writable && state.path != line.path) state.focus(line.path, (reading.selection.end - 1).coerceAtLeast(0))
                     else if (!it.isFocused && state.focusedOnce == line.path) state.blur(line.path)

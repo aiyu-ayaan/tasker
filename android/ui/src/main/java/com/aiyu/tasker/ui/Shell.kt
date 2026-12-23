@@ -61,6 +61,8 @@ class Shell(val tasker: Tasker) {
     var menu by mutableStateOf<MenuSpec?>(null)
     var prompt by mutableStateOf<Prompt?>(null)
     var confirm by mutableStateOf<Confirm?>(null)
+    /** The person whose place in the open text is to come into view, by `Person.id`. */
+    var jump by mutableStateOf<Int?>(null)
 
     fun open(layer: Layer) { if (layers.lastOrNull() != layer) layers.add(layer) }
     fun close(layer: Layer? = layers.lastOrNull()) { layers.remove(layer) }

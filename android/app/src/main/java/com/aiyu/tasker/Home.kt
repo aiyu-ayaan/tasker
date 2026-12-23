@@ -185,6 +185,7 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
                     navigationIcon = { if (menu) IconButton(openDrawer) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) } },
                     actions = {
                         Offline(state)
+                        PeopleHere(state)
                         if (state.scope != TaskerState.ALL && !state.mayEdit(state.scope)) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
                         if (state.canUndo) IconButton({ t.undo() }) { Icon(Icons.Rounded.Undo, stringResource(R.string.undo)) }
                         IconButton({ shell.open(Layer.Search) }, Modifier.sharedSurface("search")) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }

@@ -5,6 +5,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,9 +15,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aiyu.tasker.engine.live.LivePage
 import com.aiyu.tasker.engine.text.Frame
 import com.aiyu.tasker.engine.text.Line
 import com.aiyu.tasker.engine.text.shownLines
+import com.aiyu.tasker.ui.LocalShell
+import com.aiyu.tasker.ui.R as UiR
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -61,6 +66,7 @@ private fun rememberEditor(source: EditorSource): EditorState {
             remember(source.text) { state.load(source.text) }
         }
     }
+    LaunchedEffect(state.behind, state.typedAt) { if (state.behind) { delay(PAUSE_MS); state.catchUp() } }
     return state
 }
 
@@ -153,8 +159,41 @@ fun MarkdownField(
     readOnly: Boolean,
     placeholder: String,
     modifier: Modifier = Modifier,
-) {
-    val state = rememberEditor(EditorSource.Markdown(text, onChange, readOnly))
+) = TextField(EditorSource.Markdown(text, onChange, readOnly), services, placeholder, modifier)
+
+/** The page with this id as several people write in it, while this is on the screen. null without a live server. */
+@Composable
+fun rememberLivePage(id: String, live: Boolean): LivePage? {
+    val tasker = LocalShell.current.tasker
+    var page by remember(id, live) { mutableStateOf<LivePage?>(null) }
+    DisposableEffect(id, live) {
+        page = if (live) tasker.joinPage(id) else null
+        onDispose { page?.leave() }
+    }
+    return page
+}
+
+/** A description: written together with a live server, otherwise saved with `save` as [rememberDraft] says. */
+@Composable
+fun DescriptionField(id: String, text: String, live: Boolean, services: EditorServices, readOnly: Boolean, placeholder: String, modifier: Modifier = Modifier, save: (base: String, text: String) -> Unit) {
+    val page = rememberLivePage(id, live)
+    if (page == null) {
+        val (shown, write) = rememberDraft(id, text, save)
+        return key(id) { MarkdownField(shown, write, services, readOnly, placeholder, modifier) }
+    }
+    val now by page.state.collectAsStateWithLifecycle()
+    // Until the live text has arrived, what was last stored.
+    if (now.doc == null) return MarkdownField(text, {}, services, true, placeholder, modifier)
+    val shell = LocalShell.current
+    LaunchedEffect(shell.jump) { if (shell.jump != null) { delay(4000); shell.jump = null } }
+    if (now.full) Text(stringResource(UiR.string.page_full), color = MaterialTheme.colorScheme.error)
+    TextField(EditorSource.Live(page), services, placeholder, modifier)
+}
+
+@Composable
+private fun TextField(source: EditorSource, services: EditorServices, placeholder: String, modifier: Modifier) {
+    val state = rememberEditor(source)
+    val readOnly = !state.writable
     val blocks = rememberBlocks(state)
     Column(modifier) {
         blocks.forEachIndexed { i, b ->

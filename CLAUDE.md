@@ -45,6 +45,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - With `LIVE_SECRET` set, note text belongs to the live server: browsers connect to `/live`, `src/server/live.ts` signs them
   in and passes them on, `noteDoc.ts` merges the Yjs document with `note.desc`. Storing it does not raise `version`. Change
   events then come over the same socket. Without the secret, SSE and the version check do it all; keep both ways working.
+- The same goes for the descriptions of tasks (sections too), milestones and releases (`textOf` in `repo.ts`). A project's id opens a
+  room without a text: the cursor there says which view and item somebody has open (`src/client/where.ts`, `Where.kt`).
 - Token clients (MCP, add-ons, but not the Android app, which signs in with a session like a browser) reach only the routes in `TOKEN_ROUTES` (`src/server/app.ts`).
 - Notes (kind `note`) always belong to a project and nest through `parentId`. Token clients do not see them.
 - The store keeps the open page (`note`) apart from the selected task (`selected`). In the overview (view id `notes`) the page
