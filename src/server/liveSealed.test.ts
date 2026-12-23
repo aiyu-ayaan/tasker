@@ -194,13 +194,17 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
     await until('readable', () => a.synced && textOf(a).includes('AHello'));
     type(a, 'B');
     await until('stored', () => descOf(ctx, page.id) === 'BAHello');
+    const readable = a.doc.guid;
     now = await importKey(newKey());
     ctx.sqlite.prepare('UPDATE project SET sealed = 1 WHERE id = ?').run(page.projectId);
     ctx.sqlite.prepare('UPDATE note SET desc = ? WHERE id = ?').run(await sealText(now, page.projectId, 'BAHello'), page.id);
     publish();
-    await until('closed again', () => a.gone);
-    s.resealed();
-    await until('sealed again', () => a.synced && textOf(a).includes('BAHello'));
+    // This side knows already, so it opens the page again without being told.
+    await until('sealed again', () => a.synced && a.doc.guid !== readable && textOf(a).includes('BAHello'));
+    type(a, 'C');
+    await until('stored', () => !a.pending && sealedFor(descOf(ctx, page.id)) === page.projectId);
+    key = now;
+    await stored('sealed', (t) => t === 'CBAHello');
     assert.equal(textOf(a).split('Hello').length, 2, 'not doubled');
   });
 });

@@ -1,3 +1,4 @@
+import { loadKeys } from './keyring.js';
 import { VIEWS, type View } from './where.js';
 import { create } from 'zustand';
 import type { BulkAction, Kind, Role, Step } from '@shared/api.js';
@@ -478,9 +479,12 @@ export const useStore = create<State>((set, get) => ({
   trashDays: 30,
 
   load: async () => {
+    const { me } = get();
+    // Without its keys a project stays closed; everything else must open all the same.
+    const unlock = async (): Promise<unknown> => me && loadKeys(me).catch(console.error);
     set({ loading: true, error: null });
     try {
-      const [boot, settings] = await Promise.all([api.bootstrap(), get().guest ? get().settings : api.settings()]);
+      const [boot, settings] = await Promise.all([api.bootstrap(undefined, unlock), get().guest ? get().settings : api.settings()]);
       const known = (id: string): boolean => boot.projects.some((p) => p.id === id);
       // Opened by its link there is exactly one project.
       const scope = FILE ? (boot.projects[0]?.id ?? 'all') : get().scope === 'all' || known(get().scope) ? get().scope : 'all';

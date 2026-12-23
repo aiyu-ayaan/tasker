@@ -346,6 +346,8 @@ export class LiveDoc {
     } else if (kind === GONE) {
       this.gone = true;
       this.reset();
+      // Encryption was turned on or off, and this side has already heard of it.
+      if (!this.socket.sealingFor(this.id) !== !this.sealing) return this.hello();
     }
     this.tell();
     this.socket.settled(this);

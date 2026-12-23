@@ -1,11 +1,27 @@
 import type { Envelope } from '@shared/events.js';
 import { CLIENT_ID } from './api.js';
 import { FILE } from './file.js';
+import { sealer } from './sealer.js';
 import { useStore } from './store.js';
+
+/** Opening takes a moment, and the changes have to stay in order. */
+let queue: Promise<void> | null = null;
 
 export function hearChange(envelope: Envelope): void {
   // Der eigene Hall: diese Änderung steht längst im Store.
-  if (envelope.origin !== CLIENT_ID) useStore.getState().applyEvent(envelope.event);
+  if (envelope.origin === CLIENT_ID) return;
+  const { event } = envelope;
+  const sealed = sealer.concerns(JSON.stringify(event));
+  if (!queue && !sealed) return useStore.getState().applyEvent(event);
+  if (sealed) sealer.learn(event);
+  const mine = (queue ?? Promise.resolve())
+    .then(() => sealer.open(event))
+    .then((e) => useStore.getState().applyEvent(e))
+    .catch(console.error)
+    .then(() => {
+      if (queue === mine) queue = null;
+    });
+  queue = mine;
 }
 
 /**

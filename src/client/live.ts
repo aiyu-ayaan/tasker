@@ -6,6 +6,8 @@ import type { Note } from '@shared/model.js';
 import { FILE } from './file.js';
 import { hearChange } from './events.js';
 import { LiveSocket, type LiveDoc, type Person } from './liveSocket.js';
+import { sealingOf } from './sealedLive.js';
+import { sealer } from './sealer.js';
 import { useStore } from './store.js';
 
 /** The one connection of this tab to the live server, for pages and changes alike. */
@@ -24,6 +26,13 @@ export function liveSocket(): LiveSocket {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live${FILE ? `?file=${FILE}` : ''}`;
   socket = new LiveSocket(url, {
     event: (e) => hearChange(e as Envelope),
+    sealing: (id) => {
+      const project = sealer.projectOf(id);
+      // The room of a project itself holds no text.
+      if (!project || project === id) return null;
+      const key = sealer.keyOf(project);
+      return key ? sealingOf(key, project, id) : 'locked';
+    },
     ready: () => {
       const s = useStore.getState();
       s.setLive(true);
@@ -42,6 +51,7 @@ export function liveSocket(): LiveSocket {
     },
   });
   if (guestName()) socket.setName(guestName());
+  sealer.onChange = () => socket?.resealed();
   return socket;
 }
 

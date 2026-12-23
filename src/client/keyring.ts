@@ -1,0 +1,76 @@
+import { importKey, newKey, readKey, showKey, toBase64Url, fromBase64Url, unwrapKey, wrapKey, type Bytes, type Key } from '@shared/sealed.js';
+import { tx } from '@shared/i18n/index.js';
+import { api, ApiError, type StoredKeys } from './api.js';
+import { sealer } from './sealer.js';
+
+/**
+ * The keys of a person on this device. The account key opens the keys of the projects, which the
+ * server keeps wrapped. It never leaves the device; the person has it written down.
+ */
+
+/** `none`: never set up. `locked`: set up, but this device does not have the key. */
+export type KeyState = 'none' | 'locked' | 'ready';
+
+const storeKey = (user: string): string => `tasker.accountKey.${user}`;
+
+/** Tells whether a key is the right one without telling anything about it. */
+async function proofOf(account: Key): Promise<string> {
+  return toBase64Url(new Uint8Array(await crypto.subtle.sign('HMAC', account.mac, new TextEncoder().encode('account'))));
+}
+
+function rawOf(user: string): Bytes | null {
+  const saved = localStorage.getItem(storeKey(user));
+  return saved ? fromBase64Url(saved) : null;
+}
+
+/** The account key if this device has the one the server knows. */
+async function accountOf(user: string, now: StoredKeys): Promise<Key | null> {
+  const raw = rawOf(user);
+  if (!raw || !now.proof) return null;
+  const account = await importKey(raw);
+  return (await proofOf(account)) === now.proof ? account : null;
+}
+
+/** Brings the keys of all projects from the server. */
+export async function loadKeys(user: string): Promise<KeyState> {
+  const now = await api.keys();
+  if (!now.proof) return 'none';
+  const account = await accountOf(user, now);
+  if (!account) return 'locked';
+  for (const [project, wrapped] of Object.entries(now.keys)) {
+    if (!sealer.keyOf(project)) sealer.setKey(project, await importKey(await unwrapKey(account, project, wrapped)));
+  }
+  return 'ready';
+}
+
+/** The first time: makes the account key. The person has to write down what comes back. */
+export async function createAccountKey(user: string): Promise<string> {
+  const raw = newKey();
+  await api.putKeys(null, await proofOf(await importKey(raw)), {});
+  localStorage.setItem(storeKey(user), toBase64Url(raw));
+  return showKey(raw);
+}
+
+/** To write it down again; `null` if this device does not have it. */
+export async function recoveryKey(user: string): Promise<string | null> {
+  const raw = rawOf(user);
+  return raw && showKey(raw);
+}
+
+/** On another device: `false` if it is mistyped or belongs to another account. */
+export async function enterAccountKey(user: string, shown: string): Promise<boolean> {
+  const raw = await readKey(shown);
+  if (!raw || (await proofOf(await importKey(raw))) !== (await api.keys()).proof) return false;
+  localStorage.setItem(storeKey(user), toBase64Url(raw));
+  await loadKeys(user);
+  return true;
+}
+
+/** Keeps the key of a project, new or received with a link, for all devices of this person. */
+export async function keepProjectKey(user: string, project: string, raw: Bytes): Promise<void> {
+  const now = await api.keys();
+  const account = await accountOf(user, now);
+  if (!account || !now.proof) throw new ApiError(tx('sealing.enterKeyFirst'), 409);
+  await api.putProjectKey(project, now.proof, await wrapKey(account, project, raw));
+  sealer.setKey(project, await importKey(raw));
+}

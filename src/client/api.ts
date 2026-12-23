@@ -21,6 +21,7 @@ import type { ChangelogData } from '@shared/changelog.js';
 import { CLIENT_HEADER } from '@shared/events.js';
 import type { Data, Milestone, Task } from '@shared/model.js';
 import type { RefStub } from '@shared/refs.js';
+import { sealer } from './sealer.js';
 
 /**
  * Jeder Tab bekommt eine eigene Kennung und schickt sie bei jeder Anfrage mit.
@@ -100,27 +101,40 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, before?: (body: unknown) => Promise<void>): Promise<T> {
   // Bei FormData setzt der Browser den Inhaltstyp selbst – samt Grenze zwischen
   // den Teilen. Schreibt man ihn hier hin, fehlt sie und der Server versteht nichts.
   const form = init?.body instanceof FormData;
   const res = await fetch(path, {
     ...init,
+    ...(typeof init?.body === 'string' ? { body: await sealer.seal(path, init.body) } : {}),
     headers: {
       ...(form ? {} : { 'content-type': 'application/json' }),
       [CLIENT_HEADER]: CLIENT_ID,
       ...init?.headers,
     },
   });
-  const body = (await res.json().catch(() => null)) as
-    | { error?: string; current?: unknown }
-    | null;
+  const raw = await res.text().catch(() => '');
+  let body: { error?: string; current?: unknown } | null = null;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    // For example a page of the proxy; the status says enough.
+  }
+  if (sealer.concerns(raw)) {
+    sealer.learn(body);
+    await before?.(body);
+    body = await sealer.open(body);
+  }
   if (!res.ok) throw new ApiError(body?.error ?? `HTTP ${res.status}`, res.status, body?.current);
   return body as T;
 }
 
 const post = <T>(path: string, body?: unknown): Promise<T> =>
   request<T>(path, { method: 'POST', ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+/** The keys as the server has them; `proof` belongs to the account key they are wrapped with. */
+export type StoredKeys = { proof: string | null; keys: Record<string, string> };
 
 export type ArchiveEntry = {
   kind: 'task' | 'milestone';
@@ -269,7 +283,17 @@ export const api = {
 
   status: () => request<{ database: string; boots: number; firstBootAt: string }>('/api/status'),
 
-  bootstrap: (file = FILE) => request<Bootstrap>(`/api/bootstrap${file ? `?file=${file}` : ''}`),
+  /** `unlock` may bring missing keys before the texts are opened. */
+  bootstrap: (file = FILE, unlock?: () => Promise<unknown>) =>
+    request<Bootstrap>(`/api/bootstrap${file ? `?file=${file}` : ''}`, undefined, async () => {
+      if (sealer.locked.length) await unlock?.();
+    }),
+
+  keys: () => request<StoredKeys>('/api/keys'),
+  putKeys: (was: string | null, proof: string, keys: Record<string, string>) =>
+    request<StoredKeys>('/api/keys', { method: 'PUT', body: JSON.stringify({ was, proof, keys }) }),
+  putProjectKey: (projectId: string, proof: string, wrapped: string) =>
+    request<{ ok: true }>(`/api/keys/${projectId}`, { method: 'PUT', body: JSON.stringify({ proof, wrapped }) }),
 
   share: (id: string) => request<ShareInfo>(`/api/share/${id}`),
 
@@ -324,7 +348,21 @@ export const api = {
       ...(headings ? { headings } : {}),
     }),
 
-  bulk: (items: BulkItem[], action: BulkAction) => post<Undoable>('/api/bulk', { items, action }),
+  bulk: async (items: BulkItem[], action: BulkAction): Promise<Undoable> => {
+    const groups = new Map<string | null, BulkItem[]>();
+    for (const i of items) {
+      const project = action.type === 'tag' ? sealer.projectOf(i.id) : null;
+      groups.set(project, [...(groups.get(project) ?? []), i]);
+    }
+    // Every encrypted project seals a label with its own key, so each needs its own request.
+    const all: Undoable = { count: 0, undo: [] };
+    for (const some of groups.values()) {
+      const r = await post<Undoable>('/api/bulk', { items: some, action });
+      all.count += r.count;
+      all.undo.unshift(...r.undo);
+    }
+    return all;
+  },
 
   steps: (steps: Step[]) => post<Undoable>('/api/steps', { steps }),
 
