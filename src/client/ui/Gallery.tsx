@@ -4,7 +4,7 @@ import { imageUrl } from '../api.js';
 import { folderPath, scopeProjectIds, useStore } from '../store.js';
 import { startTilt } from './cardTilt.js';
 import { dragSource, dropTarget, useZone } from './dnd.js';
-import { hasFiles, refreshGallery, useUpload } from './imageDrop.js';
+import { hasFiles, useUpload } from './imageDrop.js';
 import { humanSize } from './imageFile.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import { coverMenu } from './Cards.js';
@@ -57,7 +57,7 @@ const onlyIn = (b: ImageEntry, where: 'archived' | 'trashed'): boolean => {
 
 export function Gallery() {
   const state = useStore();
-  const { images, imagesLoaded, loadImages, scope, trashImage, restoreImage, select, reveal } = state;
+  const { images, loadImages, scope, trashImage, restoreImage, select, reveal } = state;
   const { ws, imageSel, setImageSel, toggleImageSel, clearImageSel, trashImages } = state;
   const { folders, folderAt, openFolder, addFolder, renameFolder, deleteFolder, sortIntoFolder } = state;
   const [filter, setFilter] = useState<Filter>('alle');
@@ -72,9 +72,8 @@ export function Gallery() {
   // Im Ordner gilt dessen Projekt: dort abgelegte Bilder gehören dorthin.
   const uploader = useUpload(here ? here.projectId : projectId, folderAt);
 
-  useEffect(() => {
-    if (!imagesLoaded) void loadImages();
-  }, [imagesLoaded, loadImages]);
+  // Every time: text stored since the last look changes who uses what.
+  useEffect(() => void loadImages(), [loadImages]);
 
   // Ein anderer Filter zeigt andere Bilder; eine Auswahl, die man nicht mehr
   // sieht, aber noch löschen könnte, wäre eine Falle.
@@ -302,7 +301,7 @@ export function Gallery() {
       setOver(false);
       if (!hasFiles(e.dataTransfer)) return;
       e.preventDefault();
-      void uploader.upload(e.dataTransfer.files).then(refreshGallery);
+      void uploader.upload(e.dataTransfer.files);
     },
   };
 

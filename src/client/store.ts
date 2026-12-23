@@ -1393,6 +1393,10 @@ export const useStore = create<State>((set, get) => ({
     switch (event.type) {
       case 'upsert':
         set(upsert(boot, event.kind, event.object as Entity));
+        // Somebody's text may have taken up a picture or let go of one while the gallery is in view.
+        if (get().view === 'bilder' && (event.kind === 'task' || event.kind === 'milestone' || event.kind === 'note')) {
+          scheduleUsage(() => void get().loadImages());
+        }
         return;
       case 'addons':
         set({ addons: event.addons });
@@ -2126,4 +2130,14 @@ function scheduleReload(run: () => void): void {
     reloadTimer = null;
     run();
   }, 400);
+}
+
+let usageTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Not a timer that starts over with every change: somebody typing on must not hold it off. */
+function scheduleUsage(run: () => void): void {
+  usageTimer ??= setTimeout(() => {
+    usageTimer = null;
+    run();
+  }, 1000);
 }

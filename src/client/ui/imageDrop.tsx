@@ -104,6 +104,8 @@ export function useUpload(projectId: string | null, folder: UploadFolder = null)
         });
       } finally {
         setBusy(false);
+        // Our own change does not come back over the event stream.
+        if (done.length) refreshGallery();
       }
       return done;
     },
