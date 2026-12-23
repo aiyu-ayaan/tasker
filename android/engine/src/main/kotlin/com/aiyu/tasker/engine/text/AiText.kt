@@ -10,7 +10,8 @@ class AiSpot internal constructor(internal val path: List<Int>, internal val fro
     val isCode: Boolean get() = line.type == "code_block"
     val markdown: String = if (from == to) "" else {
         val part = joined(line.content.slice(from, to))
-        serializeMarkdown(DocNode("doc", content = listOf(if (line.type == "heading" || isCode) line.copy(content = part) else PARAGRAPH.copy(content = part)))).trim()
+        // A part of a heading goes without its sign, or the answer brings it along into the middle of the line.
+        serializeMarkdown(DocNode("doc", content = listOf(if (isCode || line.type == "heading" && part == line.content) line.copy(content = part) else PARAGRAPH.copy(content = part)))).trim()
     }
 }
 
