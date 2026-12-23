@@ -1,0 +1,149 @@
+import { refsIn } from './refs.js';
+
+/**
+ * The text of encrypted projects: `tsk1.<project>.<iv and ciphertext>{<references>}`.
+ *
+ * The part in braces stays readable: numbers and addresses that the text refers to. The server
+ * finds the use of pictures and the titles of references by it (see docs/superpowers/specs,
+ * "encrypted projects"). It can also stand inside a longer string, as in "in Milestone X".
+ *
+ * WebCrypto is only there on HTTPS and localhost.
+ */
+
+export type Bytes = Uint8Array<ArrayBuffer>;
+
+const TOKEN = /tsk1\.([\w-]{1,64})\.([\w-]{38,})\{([^{}]*)\}/g;
+const WHOLE = /^tsk1\.([\w-]{1,64})\.[\w-]{38,}\{[^{}]*\}$/;
+const IV = 12;
+const KEY = 32;
+
+const utf8 = new TextEncoder();
+const text = new TextDecoder('utf-8', { fatal: true });
+
+/* ------------------------------------------------------------------- Bytes */
+
+export function toBase64Url(b: Uint8Array): string {
+  let s = '';
+  // In pieces: `fromCharCode` takes only so many arguments.
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+export const fromBase64Url = (s: string): Bytes =>
+  Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+
+export const newKey = (): Bytes => crypto.getRandomValues(new Uint8Array(KEY));
+export const importKey = (raw: Bytes): Promise<CryptoKey> => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+/** `about` is not stored. Opening needs the same, so nothing can be passed off as something else. */
+export async function sealBytes(key: CryptoKey, about: string, data: Bytes): Promise<Bytes> {
+  const iv = crypto.getRandomValues(new Uint8Array(IV));
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8.encode(about) }, key, data);
+  const out = new Uint8Array(IV + sealed.byteLength);
+  out.set(iv);
+  out.set(new Uint8Array(sealed), IV);
+  return out;
+}
+
+/** Throws if the key is another one or the data was changed. */
+export async function openBytes(key: CryptoKey, about: string, data: Bytes): Promise<Bytes> {
+  const o = { name: 'AES-GCM', iv: data.subarray(0, IV), additionalData: utf8.encode(about) };
+  return new Uint8Array(await crypto.subtle.decrypt(o, key, data.subarray(IV)));
+}
+
+/* -------------------------------------------------------------------- Text */
+
+/** The project a string is sealed for, or `null` if any of it is readable. */
+export const sealedFor = (s: string): string | null => WHOLE.exec(s)?.[1] ?? null;
+
+const IMAGE = /\/api\/bilder\/([\w-]+)/g;
+const FILE = /\/api\/files\/[\w-]+(?:\.[a-z0-9]{1,8})?/g;
+const imagesIn = (s: string): string[] => [...new Set([...s.matchAll(IMAGE)].map((m) => m[1] as string))];
+
+/** The pictures come first and in their order: `open` finds by it which one was replaced. */
+const referencesOf = (s: string): string =>
+  [
+    ...imagesIn(s).map((id) => `![](/api/bilder/${id})`),
+    ...new Set(s.match(FILE) ?? []),
+    ...[...new Set(refsIn(s))].map((n) => `$${n}`),
+  ].join('|');
+
+/** Nothing stays nothing: an empty text has no content to hide, and the server may see that it is empty. */
+export async function sealText(key: CryptoKey, project: string, s: string): Promise<string> {
+  if (!s) return s;
+  const data = await sealBytes(key, `text.${project}`, utf8.encode(s));
+  return `tsk1.${project}.${toBase64Url(data)}{${referencesOf(s)}}`;
+}
+
+/** The server gave a picture another address (a copy), or removed it for good. */
+function followImages(s: string, references: string, removed: string): string {
+  const now = references.split('|');
+  const moved = new Map<string, string>();
+  imagesIn(s).forEach((id, i) => {
+    const next = /^!\[\]\(\/api\/bilder\/([\w-]+)\)$/.exec(now[i] ?? '')?.[1];
+    if (!next) s = s.replace(new RegExp(String.raw`!\[[^\]]*\]\(\s*/api/bilder/${id}(?![\w-])[^)]*\)`, 'g'), () => removed);
+    else if (next !== id) moved.set(id, next);
+  });
+  return moved.size ? s.replace(IMAGE, (all, id: string) => (moved.has(id) ? `/api/bilder/${moved.get(id)}` : all)) : s;
+}
+
+/**
+ * Opens everything sealed in a string. `keyOf` gives the key of a project; without one, or
+ * with a wrong one, `locked` stands there instead. `removed` takes the place of deleted pictures.
+ */
+export async function openText(
+  s: string,
+  keyOf: (project: string) => CryptoKey | undefined,
+  o: { locked: string; removed: string },
+): Promise<string> {
+  if (!s.includes('tsk1.')) return s;
+  const out: string[] = [];
+  let at = 0;
+  for (const m of s.matchAll(TOKEN)) {
+    const [all, project, data, references] = m as unknown as [string, string, string, string];
+    const key = keyOf(project);
+    let plain = o.locked;
+    if (key) {
+      try {
+        plain = followImages(text.decode(await openBytes(key, `text.${project}`, fromBase64Url(data))), references, o.removed);
+      } catch {
+        // Another key, or damaged: it stays locked, and the sealed text on the server stays as it is.
+      }
+    }
+    out.push(s.slice(at, m.index), plain);
+    at = m.index + all.length;
+  }
+  return out.join('') + s.slice(at);
+}
+
+/* -------------------------------------------------------------------- Keys */
+
+/** Without I, L, O and U: easy to mistake when written down. */
+const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const CHECK = 3;
+
+const checkOf = async (raw: Bytes): Promise<Uint8Array> => new Uint8Array(await crypto.subtle.digest('SHA-256', raw)).subarray(0, CHECK);
+
+/** A key to write down: 14 groups of four, with a check for typing errors. */
+export async function showKey(raw: Bytes): Promise<string> {
+  let bits = '';
+  for (const b of [...raw, ...(await checkOf(raw))]) bits += b.toString(2).padStart(8, '0');
+  const letters = (bits.match(/.{5}/g) as string[]).map((b) => LETTERS[parseInt(b, 2)]).join('');
+  return (letters.match(/.{4}/g) as string[]).join('-');
+}
+
+/** `null`: mistyped or incomplete. */
+export async function readKey(shown: string): Promise<Bytes | null> {
+  const letters = shown.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  if (letters.length !== ((KEY + CHECK) * 8) / 5 || [...letters].some((l) => !LETTERS.includes(l))) return null;
+  const bits = [...letters].map((l) => LETTERS.indexOf(l).toString(2).padStart(5, '0')).join('');
+  const all = Uint8Array.from(bits.match(/.{8}/g) as string[], (b) => parseInt(b, 2));
+  const raw = all.slice(0, KEY);
+  return (await checkOf(raw)).every((b, i) => b === all[KEY + i]) ? raw : null;
+}
+
+/** A project key as the server may keep it: only the account key opens it. */
+export const wrapKey = async (account: CryptoKey, project: string, raw: Bytes): Promise<string> =>
+  toBase64Url(await sealBytes(account, `key.${project}`, raw));
+/** Throws if it was wrapped with another account key. */
+export const unwrapKey = (account: CryptoKey, project: string, wrapped: string): Promise<Bytes> =>
+  openBytes(account, `key.${project}`, fromBase64Url(wrapped));
