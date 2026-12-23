@@ -605,6 +605,24 @@ export const imageGone = sqliteTable('image_gone', {
 });
 
 /**
+ * Uploaded files that a text links to. The bytes are in the image store, see files.ts.
+ * As with images there is no foreign key: a project in the trash keeps its files.
+ */
+export const files = sqliteTable(
+  'file',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').notNull(),
+    name: text('name').notNull(),
+    /** Decides how the file is served, so it is never taken from the address. */
+    ext: text('ext').notNull(),
+    size: integer('size').notNull(),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (t) => [index('file_project_idx').on(t.projectId)],
+);
+
+/**
  * Burnup-Protokoll eines Milestones (im Prototyp `m.log`): ein Eintrag je
  * Änderung von Umfang oder Erledigtem. Der Zeitpunkt ist UTC – zu Kalendertagen
  * macht ihn erst der Client, in seiner eigenen Zeitzone.

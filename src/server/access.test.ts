@@ -129,6 +129,10 @@ describe('access', () => {
     form.set('vorschau', new File(['x'], 'x.webp', { type: 'image/webp' }));
     form.set('breite', '1');
     form.set('hoehe', '1');
+    const upload = new FormData();
+    upload.set('projectId', x.p['id'] as string);
+    upload.set('file', new File(['x'], 'x.txt'));
+    ctx.sqlite.prepare("INSERT INTO file (id, project_id, name, ext, size) VALUES ('fSecret', ?, 'Secret file', 'txt', 1)").run(x.p['id']);
 
     const tries: Record<string, [string, unknown?][]> = {
       'GET /changelog/:releaseId': [[`/changelog/${x.release['id']}`]],
@@ -144,6 +148,8 @@ describe('access', () => {
       'POST /bilder': [['/bilder', form]],
       'POST /bilder/:id/loeschen': [['/bilder/bSecret/loeschen']],
       'POST /bilder/:id/zurueck': [['/bilder/bSecret/zurueck']],
+      'GET /files/:id': [['/files/fSecret'], ['/files/fSecret.txt'], ['/files/%66Secret.txt']],
+      'POST /files': [['/files', upload]],
       'POST /bildordner': [['/bildordner', { projectId: x.p['id'], name: 'x' }], ['/bildordner', { parentId: x.loose['id'], name: 'x' }]],
       'PATCH /bildordner/:id': [[`/bildordner/${x.folder['id']}`, { name: 'x' }], [`/bildordner/${x.loose['id']}`, { name: 'x' }]],
       'DELETE /bildordner/:id': [[`/bildordner/${x.folder['id']}?inhalt=weg`], [`/bildordner/${x.loose['id']}`]],
@@ -175,6 +181,7 @@ describe('access', () => {
       'DELETE /kind/:kind/:id': Object.entries(x.made).map(([kind, o]) => [`/kind/${kind}/${o['id']}`]),
       'POST /kind/:kind/:id/archive': [[`/kind/task/${id}/archive`]],
       'POST /kind/:kind/:id/restore': [[`/kind/task/${id}/restore`]],
+      'GET /people/:projectId': [[`/people/${x.p['id']}`]],
       'GET /share/:id': [[`/share/${x.p['id']}`], [`/share/${x.made['note']?.['id']}`]],
       'PUT /share/:id': [[`/share/${x.p['id']}`, { level: 'everyone', role: 'edit' }]],
       'POST /share/:id/people': [[`/share/${x.p['id']}/people`, { email: 'bob@example.com', role: 'edit' }]],

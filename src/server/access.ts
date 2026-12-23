@@ -3,6 +3,7 @@ import { matchedRoutes } from 'hono/route';
 import type { User } from './auth.js';
 import type { DbCtx } from './db.js';
 import type { Audience } from './events.js';
+import { fileIdIn } from './files.js';
 import type { Role, ShareRole } from '../shared/api.js';
 import type { ChangeEvent } from '../shared/events.js';
 import type { Note } from '../shared/model.js';
@@ -131,13 +132,13 @@ export function noteRole(ctx: DbCtx, who: Viewer, noteId: string): Role | null {
   return higher(projectRole(ctx, who, project), granted(ctx, who, path.map((n) => n.id)));
 }
 
-/** A picture can also be seen by whoever may open a page that shows it. */
-function imageRole(ctx: DbCtx, who: Viewer, imageId: string, projectId: string): Role | null {
+/** A picture or file can also be seen by whoever may open a page that contains its address. */
+function uploadRole(ctx: DbCtx, who: Viewer, address: string, projectId: string): Role | null {
   const role = projectRole(ctx, who, projectId);
   if (role) return role;
   const notes = ctx.sqlite
-    .prepare("SELECT id FROM note WHERE project_id = ? AND instr(desc, '/api/bilder/' || ?) > 0")
-    .all(projectId, imageId) as { id: string }[];
+    .prepare("SELECT id FROM note WHERE project_id = ? AND instr(desc, ?) > 0")
+    .all(projectId, address) as { id: string }[];
   return notes.some((n) => noteRole(ctx, who, n.id)) ? 'view' : null;
 }
 
@@ -209,7 +210,7 @@ export function heard(ctx: DbCtx, who: Viewer, file: string | null, event: Chang
 
 /* ------------------------------------------------------------------- Guard */
 
-const BY_PROJECT = ['task', 'milestone', '"group"', '"release"', 'pillar', 'term', 'catalog', 'note', 'mark', 'image'];
+const BY_PROJECT = ['task', 'milestone', '"group"', '"release"', 'pillar', 'term', 'catalog', 'note', 'mark', 'image', 'file'];
 
 const LOOKUP = `
   WITH ask(id) AS (SELECT value FROM json_each(?))
@@ -234,8 +235,10 @@ const roleOn = (ctx: DbCtx, who: Viewer, ref: Ref): Role | null =>
     : ref.kind === 'note'
       ? noteRole(ctx, who, ref.id)
       : ref.kind === 'image'
-        ? imageRole(ctx, who, ref.id, ref.project)
-        : projectRole(ctx, who, ref.project);
+        ? uploadRole(ctx, who, `/api/bilder/${ref.id}`, ref.project)
+        : ref.kind === 'file'
+          ? uploadRole(ctx, who, `/api/files/${ref.id}`, ref.project)
+          : projectRole(ctx, who, ref.project);
 
 /** Large and free of ids: the scene and picture of a drawing, and imported files. */
 const NO_IDS = new Set(['scene', 'svg', 'csv', 'csvs']);
@@ -281,6 +284,8 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'POST /bilder': 'edit',
   'POST /bilder/:id/loeschen': 'edit',
   'POST /bilder/:id/zurueck': 'edit',
+  'GET /files/:id': 'view',
+  'POST /files': 'edit',
   'POST /bildordner': 'self',
   'PATCH /bildordner/:id': 'edit',
   'DELETE /bildordner/:id': 'edit',
@@ -308,6 +313,7 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'DELETE /kind/:kind/:id': 'edit',
   'POST /kind/:kind/:id/archive': 'edit',
   'POST /kind/:kind/:id/restore': 'edit',
+  'GET /people/:projectId': 'view',
   'GET /share/:id': 'owner',
   'PUT /share/:id': 'owner',
   'POST /share/:id/people': 'owner',
@@ -323,6 +329,7 @@ export const GUEST_ROUTES = [
   'GET /drawings',
   'GET /zeichnungsbild',
   'GET /bilder/:id',
+  'GET /files/:id',
   'GET /design/verlauf/:id',
   'GET /design/stand/:projectId',
   'PATCH /kind/:kind/:id',
@@ -391,10 +398,11 @@ export const guard = (ctx: DbCtx): MiddlewareHandler<{ Variables: AccessVars }> 
 
   const writes = c.req.method !== 'GET' && c.req.method !== 'HEAD';
   const ids = new Set<string>();
-  collect(c.req.path.split('/').map(part), ids);
+  const parts = c.req.path.split('/').map(part);
+  collect(route === 'GET /files/:id' ? parts.map(fileIdIn) : parts, ids);
   collect(c.req.queries(), ids);
   // Read the way the route reads it, whatever content type the client claims.
-  const body: unknown = writes ? await (route === 'POST /bilder' ? c.req.parseBody() : c.req.json()).catch(() => null) : null;
+  const body: unknown = writes ? await (route === 'POST /bilder' || route === 'POST /files' ? c.req.parseBody() : c.req.json()).catch(() => null) : null;
   collect(body, ids);
 
   const refs = refsOf(ctx, ids);

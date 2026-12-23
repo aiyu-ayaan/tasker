@@ -2038,5 +2038,10 @@
   "modePick.both": "Both",
   "modePick.tasks": "Tasks",
   "modePick.notes": "Notes",
-  "modePick.projectFor": "Project for"
+  "modePick.projectFor": "Project for",
+  "files.unnamed": "File",
+  "files.noFile": "No file was received.",
+  "files.noProject": "Files always belong to a project – choose one first.",
+  "files.tooLarge": "The file is too large. At most {0} MB are possible.",
+  "files.couldNotBeSaved": "The file could not be saved."
 }

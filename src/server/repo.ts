@@ -60,6 +60,7 @@ import {
   untrashProjectImages,
   type ImageHolder,
 } from './images.js';
+import { purgeProjectFiles } from './files.js';
 import { newId, type IdPrefix } from './ids.js';
 import { tx } from '../shared/i18n/index.js';
 
@@ -1810,6 +1811,7 @@ export function applySteps(ctx: DbCtx, steps: Step[]): Undoable {
           ctx.sqlite
             .prepare('DELETE FROM trash WHERE id = ?')
             .run(remove(ctx, s.kind, s.id).trashId);
+          if (s.kind === 'project') purgeProjectFiles(ctx, s.id);
           break;
         case 'untrash':
           // Was aus dem Papierkorb kommt, bekommt neue Zeilen – ein sauberes

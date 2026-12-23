@@ -37,12 +37,13 @@ import type { Task } from '../shared/model.js';
 import { loadLogs, logScopes } from './burnup.js';
 import { convertCodecksRefs, importCodecks } from './codecks.js';
 import { claim, guard, heard, isOwner, ownedBy, peopleOn, projectRole, readable, touchedBy, userOf, viewerOf } from './access.js';
-import { accessInfo, addPerson, fileOf, openFile, removePerson, setLink, shareInfo } from './shares.js';
+import { accessInfo, addPerson, fileOf, openFile, peopleIn, removePerson, setLink, shareInfo } from './shares.js';
 import type { DbCtx } from './db.js';
 import { drawable, renderDrawing } from './drawingImage.js';
 import { createDrawing, drawingPreview, loadDrawings, patchDrawing, removeDrawing } from './drawings.js';
 import { AddonHub, type HubTimes } from './addons.js';
 import { appEvents, type EventBus } from './events.js';
+import { fileIdIn, MAX_FILE_MB, putFile, serveFile } from './files.js';
 import type { Filter, Live } from './live.js';
 import {
   addFolder,
@@ -445,6 +446,39 @@ export function dataRoutes(
       return getImage(ctx, c.req.param('id'));
     }),
   );
+
+  /* -------------------------------------------------------------- Files */
+
+  app.get('/files/:id', async (c) => {
+    const res = await serveFile(ctx, fileIdIn(c.req.param('id')), {
+      range: c.req.header('range'),
+      ifRange: c.req.header('if-range'),
+      head: c.req.method === 'HEAD',
+    });
+    return res ?? c.json({ error: tx('routes.notFound') }, 404);
+  });
+
+  // No event: nothing shows the file before a text links to it, and that is a change of its own.
+  app.post('/files', async (c) => {
+    const body = await c.req.parseBody().catch(() => null);
+    const file = body?.['file'];
+    if (!(file instanceof File)) return c.json({ error: tx('files.noFile') }, 400);
+    if (file.size > MAX_FILE_MB * 1024 * 1024) return c.json({ error: tx('files.tooLarge', MAX_FILE_MB) }, 413);
+    try {
+      const projectId = body?.['projectId'];
+      const meta = typeof projectId === 'string' ? await putFile(ctx, projectId, file) : null;
+      return meta ? c.json(meta, 201) : c.json({ error: tx('files.noProject') }, 400);
+    } catch (e) {
+      console.error(tx('files.couldNotBeSaved'), e);
+      return c.json({ error: tx('files.couldNotBeSaved') }, 502);
+    }
+  });
+
+  /** For the `@` picker. The guard also lets through other ids the person may see, such as a page. */
+  app.get('/people/:projectId', (c) => {
+    const id = c.req.param('projectId');
+    return fileOf(ctx, id)?.kind === 'project' ? c.json({ people: peopleIn(ctx, id) }) : c.json({ error: tx('routes.notFound') }, 404);
+  });
 
   /* ------------------------------------------------- Ordner der Galerie */
 

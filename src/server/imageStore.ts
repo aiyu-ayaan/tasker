@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, statSync } from 'node:fs';
-import { readFile, rm, writeFile, copyFile, mkdir } from 'node:fs/promises';
+import { open, readFile, rm, writeFile, copyFile, mkdir } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
+import { Readable } from 'node:stream';
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -24,6 +25,8 @@ export type ImageStore = {
   put(key: string, bytes: Buffer, mime: string): Promise<void>;
   /** `null`, wenn es den Schlüssel nicht gibt. */
   get(key: string): Promise<Buffer | null>;
+  /** For large files, whole or in part (`end` included). `null` as with `get`. */
+  stream(key: string, range?: { start: number; end: number }): Promise<ReadableStream | null>;
   copy(from: string, to: string): Promise<void>;
   /** Fehlt der Schlüssel schon, ist das kein Fehler. */
   delete(key: string): Promise<void>;
@@ -83,6 +86,16 @@ export function bucketStore(cfg: NonNullable<ReturnType<typeof bucketConfig>>): 
         throw e;
       }
     },
+    async stream(key, range) {
+      try {
+        const Range = range && `bytes=${range.start}-${range.end}`;
+        const res = await s3.send(new GetObjectCommand({ Bucket, Key: key, Range }));
+        return res.Body?.transformToWebStream() ?? null;
+      } catch (e) {
+        if (missing(e)) return null;
+        throw e;
+      }
+    },
     async copy(from, to) {
       await s3.send(
         new CopyObjectCommand({ Bucket, Key: to, CopySource: `${Bucket}/${encodeURIComponent(from).replace(/%2F/g, '/')}` }),
@@ -128,6 +141,15 @@ export function folderStore(root: string): ImageStore {
     async get(key) {
       try {
         return await readFile(at(key));
+      } catch (e) {
+        if (absent(e)) return null;
+        throw e;
+      }
+    },
+    async stream(key, range) {
+      try {
+        const file = await open(at(key));
+        return Readable.toWeb(file.createReadStream(range)) as ReadableStream;
       } catch (e) {
         if (absent(e)) return null;
         throw e;

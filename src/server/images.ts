@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { inScope, ownerOf, scopeParams, TRASH_PROJECT, type Scope } from './access.js';
 import type { DbCtx } from './db.js';
+import { purgeProjectFiles } from './files.js';
 import { imageStore } from './imageStore.js';
 import { tx } from '../shared/i18n/index.js';
 
@@ -914,7 +915,7 @@ export function purgeImagesFor<E extends { kind: string; payload: string }>(
     if (!projectId) continue;
     const n = purgeProjectImages(ctx, projectId);
     images += n;
-    if (n) final.add(e);
+    if (n + purgeProjectFiles(ctx, projectId)) final.add(e);
   }
   return { images, final };
 }

@@ -1,4 +1,4 @@
-import { allows, noteRole, ownerOf, pathOf, projectPath, projectRole, readable, asRoot, type Viewer } from './access.js';
+import { allows, noteRole, ownerOf, pathOf, peopleOn, projectPath, projectRole, readable, asRoot, type Viewer } from './access.js';
 import { userById } from './auth.js';
 import type { DbCtx } from './db.js';
 import { loadBootstrap, type Bootstrap } from './repo.js';
@@ -42,6 +42,16 @@ export function shareInfo(ctx: DbCtx, id: string): ShareInfo {
     ].filter((x) => isShared(ctx, x.id)),
   };
 }
+
+type Person = { id: string; name: string; avatar: string };
+
+/** The owner, then everybody listed on the project or above it. Without email, as viewers read this too. */
+export const peopleIn = (ctx: DbCtx, projectId: string): Person[] => {
+  const owner = ownerOf(ctx, projectId);
+  return ctx.sqlite
+    .prepare('SELECT id, name, avatar FROM user WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id <> ?, lower(name), id')
+    .all(JSON.stringify([owner, ...peopleOn(ctx, [projectId])]), owner) as Person[];
+};
 
 export function setLink(ctx: DbCtx, id: string, level: ShareLevel, role: ShareRole): void {
   if (level === 'restricted') ctx.sqlite.prepare('DELETE FROM share_link WHERE id = ?').run(id);
