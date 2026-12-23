@@ -36,7 +36,7 @@ const { api } = await import('../client/api.js');
 const { sealer, Sealer } = await import('../client/sealer.js');
 const keyring = await import('../client/keyring.js');
 const { openBytesOf } = await import('../client/sealedFiles.js');
-const { encrypt, decrypt } = await import('../client/encryption.js');
+const { encrypt, decrypt, readableCopy } = await import('../client/encryption.js');
 const { checklistToSubtasks, deleteDrawing } = await import('../client/sealedWork.js');
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-sealed-client-'));
@@ -363,6 +363,17 @@ describe('the client in an encrypted project', () => {
       await decrypt(anna, other.id);
       assert.deepEqual(await all(), full);
       assert.ok(!dump().includes('tsk1.'));
+    });
+
+    it('gives a readable copy of all of it, encrypted or not', async () => {
+      const copy = async (): Promise<string> => (await readableCopy(other.id)).text();
+      const inside = words.filter((w) => !['xCover', 'xOldLog'].includes(w) && !w.startsWith('xGone'));
+      const before = await copy();
+      for (const w of inside) assert.ok(before.includes(w), w);
+      await encrypt(anna, other.id);
+      const after = await copy();
+      for (const w of [...inside, 'xCover']) assert.ok(after.includes(w), w);
+      assert.ok(!after.includes('tsk1.'));
     });
 
     it('is refused if something changed meanwhile, or if the texts are readable', async () => {

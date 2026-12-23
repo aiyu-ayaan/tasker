@@ -31,5 +31,29 @@ async function turn(user: string, project: string, raw: ReturnType<typeof newKey
   if (seal) sealer.turnedOn(project, seal.key);
 }
 
+/** Everything the project holds that is text, also from the archive, as one readable file. */
+export async function readableCopy(project: string): Promise<Blob> {
+  const boot = await api.bootstrap(null);
+  const releases = new Set(boot.releases.filter((r) => r.projectId === project).map((r) => r.id));
+  const mine = (x: { id?: string; projectId?: string | null; releaseId?: string | null }): boolean =>
+    x.id === project || x.projectId === project || (x.projectId === undefined && releases.has(x.releaseId ?? ''));
+  const parts = ['projects', 'marks', 'groups', 'releases', 'stages', 'headings', 'milestones', 'tasks', 'pillars', 'terms', 'catalogs', 'notes'] as const;
+  const now = Object.fromEntries(parts.map((k) => [k, (boot[k] as { id: string }[]).filter(mine)]));
+  const archive = { tasks: [] as { id: string }[], milestones: [] as { id: string }[] };
+  for (let offset = 0, total = 1; offset < total; ) {
+    const page = await api.archivePage({ projectId: project, offset, limit: 200 });
+    archive.tasks.push(...page.tasks.filter(mine));
+    archive.milestones.push(...page.milestones.filter(mine));
+    total = page.entries.length ? page.total : 0;
+    offset += page.entries.length;
+  }
+  const drawings = [];
+  for (const kind of ['task', 'milestone'] as const) {
+    const owners = new Set(boot.drawings.map((d) => (kind === 'task' ? d.taskId : d.milestoneId)));
+    for (const { id } of [...(now[`${kind}s`] ?? []), ...archive[`${kind}s`]]) if (owners.has(id)) drawings.push(...(await api.drawings({ kind, id })).drawings);
+  }
+  return new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...now, archive, drawings }, null, 2)], { type: 'application/json' });
+}
+
 export const encrypt = (user: string, project: string): Promise<void> => turn(user, project, newKey());
 export const decrypt = (user: string, project: string): Promise<void> => turn(user, project, null);

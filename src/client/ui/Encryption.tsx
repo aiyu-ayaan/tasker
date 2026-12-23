@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createAccountKey, enterAccountKey, loadKeys, recoveryKey, type KeyState } from '../keyring.js';
+import { readableCopy } from '../encryption.js';
 import { useStore } from '../store.js';
 import { Modal } from './dialogs.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -26,8 +27,9 @@ export function RecoveryKey({ onState }: { onState?: (state: KeyState) => void }
       setError(message(e));
     }
   };
-  useEffect(() => void (me && run(async () => now(await loadKeys(me)))), [me]);
+  useEffect(() => void (me && window.isSecureContext && run(async () => now(await loadKeys(me)))), [me]);
   if (!me) return null;
+  if (!window.isSecureContext) return <p className="enc-key">{tx('sealing.needsHttps')}</p>;
 
   const enter = (e: FormEvent): void => {
     e.preventDefault();
@@ -117,10 +119,21 @@ export function EncryptionDialog({ id, onClose }: { id: string; onClose: () => v
     }
   };
 
+  const download = async (): Promise<void> => {
+    setError(null);
+    try {
+      const href = URL.createObjectURL(await readableCopy(id));
+      Object.assign(document.createElement('a'), { href, download: `${project.name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'tasker'}.json` }).click();
+      setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    } catch (e) {
+      setError(message(e));
+    }
+  };
+
   return (
     <Modal title={tx('sealing.title', project.name)} sub={tx(on ? 'sealing.isOn' : 'sealing.isOff')} onClose={onClose}>
       <ul className="enc-facts">
-        {(on ? (['sealing.factShare', 'sealing.factOff'] as const) : (['sealing.factServer', 'sealing.factVisible', 'sealing.factLost', 'sealing.factShare', 'sealing.factOffline'] as const)).map((k) => (
+        {(on ? (['sealing.factShare', 'sealing.factOff', 'sealing.factOffline'] as const) : (['sealing.factServer', 'sealing.factVisible', 'sealing.factLost', 'sealing.factShare', 'sealing.factOffline'] as const)).map((k) => (
           <li key={k}>{tx(k)}</li>
         ))}
       </ul>
@@ -132,7 +145,11 @@ export function EncryptionDialog({ id, onClose }: { id: string; onClose: () => v
           {error}
         </p>
       )}
+      <p className="pf-hint">{tx('sealing.downloadHint')}</p>
       <p className="enc-row">
+        <button className="btn" disabled={busy} onClick={() => void download()}>
+          {tx('sealing.download')}
+        </button>
         <button className={on ? 'btn' : 'btn primary'} disabled={busy || keys !== 'ready'} onClick={() => void turn()}>
           {tx(busy ? 'sealing.working' : on ? 'sealing.turnOff' : 'sealing.turnOn')}
         </button>
@@ -147,8 +164,8 @@ export function LockedNote() {
   if (!locked.some((p) => scope === 'all' || p === scope)) return null;
   return (
     <section className="enc-locked" aria-label={tx('sealing.locked')}>
-      <p>{tx(me ? 'sealing.lockedHint' : 'sealing.lockedGuest')}</p>
-      {me && <RecoveryKey />}
+      <p>{tx(!window.isSecureContext ? 'sealing.needsHttps' : me ? 'sealing.lockedHint' : 'sealing.lockedGuest')}</p>
+      {me && window.isSecureContext && <RecoveryKey />}
     </section>
   );
 }
