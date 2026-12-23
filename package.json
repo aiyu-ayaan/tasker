@@ -104,6 +104,7 @@
       "src/client/public/icon-512.png",
       "src/client/public/splash.css",
       "src/shared/i18n/en.json",
+      "src/shared/updates.mjs",
       "package.json",
       "!node_modules/**"
     ],

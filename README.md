@@ -121,6 +121,10 @@ directly.
 Get the apps from [Releases](https://github.com/aiyu-ayaan/tasker/releases). The desktop and Android apps ask for the
 address of your server on first start.
 
+They look for new releases at start and install them after you confirm (the AppImage, the Windows installer and the
+APK). Switch that off, or pick the alpha, beta or stable channel, in Settings. The web app only says that the server
+has a newer version.
+
 ### Linux desktop (x86_64)
 
 Install or update, without root:

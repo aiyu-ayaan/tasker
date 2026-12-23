@@ -38,38 +38,41 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
     val shell = LocalShell.current
     val t = shell.tasker
     val account = state.account
-    Scaffold(topBar = { TopAppBar({ Text(stringResource(R.string.settings)) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } }) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(Modifier.widthIn(max = 640.dp), Arrangement.spacedBy(16.dp)) {
-                if (account != null) Profile(account) else {
-                    var guest by remember { mutableStateOf(t.guestName) }
-                    Block(stringResource(R.string.your_name)) { OutlinedTextField(guest, { guest = it; t.setGuestName(it) }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.medium, supportingText = { Text(stringResource(R.string.guest_name_hint)) }) }
-                }
-                Block(stringResource(R.string.appearance)) {
-                    Choice(Themes.map { it.first to stringResource(it.second) }, state.settings.theme) { t.setSettings(mapOf("theme" to JsonPrimitive(it))) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text(stringResource(R.string.heading_titles)); Small(stringResource(R.string.heading_titles_hint)) }
-                        Switch(state.settings.headingTitles, { t.setSettings(mapOf("headingTitles" to JsonPrimitive(it))) })
-                    }
-                    Text(stringResource(R.string.font))
-                    Choice(Fonts + ("system" to stringResource(R.string.theme_system)), state.settings.font) { t.setSettings(mapOf("font" to JsonPrimitive(it))) }
-                }
-                if (account != null) {
-                    Password()
-                    Tokens()
-                    Codecks()
-                }
-                Block((state.phase as? Phase.Open)?.server.orEmpty()) {
-                    if (account != null) FilledTonalButton({ onBack(); t.signOut() }) { Icon(Icons.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.sign_out)) }
-                    TextButton({ onBack(); t.forgetServer() }) { Text(stringResource(R.string.other_server)) }
-                }
+    val guest: @Composable () -> Unit = {
+        var name by remember { mutableStateOf(t.guestName) }
+        Block(stringResource(R.string.your_name)) { OutlinedTextField(name, { name = it; t.setGuestName(it) }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.medium, supportingText = { Text(stringResource(R.string.guest_name_hint)) }) }
+    }
+    val own: @Composable ColumnScope.() -> Unit = {
+        SectionTitle(stringResource(R.string.settings_account))
+        if (account != null) { Profile(account); Password() } else guest()
+        Block((state.phase as? Phase.Open)?.server.orEmpty()) {
+            if (account != null) FilledTonalButton({ onBack(); t.signOut() }) { Icon(Icons.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.sign_out)) }
+            TextButton({ onBack(); t.forgetServer() }) { Text(stringResource(R.string.other_server)) }
+        }
+        SectionTitle(stringResource(R.string.settings_general))
+        Block(stringResource(R.string.appearance)) {
+            Choice(Themes.map { it.first to stringResource(it.second) }, state.settings.theme) { t.setSettings(mapOf("theme" to JsonPrimitive(it))) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(stringResource(R.string.heading_titles)); Small(stringResource(R.string.heading_titles_hint)) }
+                Switch(state.settings.headingTitles, { t.setSettings(mapOf("headingTitles" to JsonPrimitive(it))) })
             }
+            Text(stringResource(R.string.font))
+            Choice(Fonts + ("system" to stringResource(R.string.theme_system)), state.settings.font) { t.setSettings(mapOf("font" to JsonPrimitive(it))) }
+        }
+        Surface({ shell.open(Layer.About) }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            ListItem({ Text(stringResource(R.string.about)) }, supportingContent = { Text(stringResource(R.string.about_hint)) }, leadingContent = { Icon(Icons.Rounded.Info, null) }, colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow))
         }
     }
+    val workspace: (@Composable ColumnScope.() -> Unit)? = if (account == null) null else { {
+        SectionTitle(stringResource(R.string.settings_workspace))
+        Tokens()
+        Codecks()
+    } }
+    SettingsPage(stringResource(R.string.settings), onBack, own, workspace)
 }
 
 @Composable
-private fun Block(title: String, content: @Composable ColumnScope.() -> Unit) = Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+internal fun Block(title: String, content: @Composable ColumnScope.() -> Unit) = Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
     Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(10.dp)) { Text(title, style = MaterialTheme.typography.titleMedium); content() }
 }
 

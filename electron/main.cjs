@@ -7,6 +7,7 @@ const { pathToFileURL } = require('node:url');
 const en = require('../src/shared/i18n/en.json');
 const { signInOutside, signInUrl } = require('./signin.cjs');
 const { openWindow, pageInFront } = require('./window.cjs');
+const { installUpdates } = require('./updates.cjs');
 
 const SETUP_FILE = join(__dirname, 'setup.html');
 const SETUP_URL = pathToFileURL(SETUP_FILE).href;
@@ -16,13 +17,17 @@ let server = null; // origin, e.g. https://tasker.example.com
 /** What the main window shows below its title bar. */
 let page = null;
 
-const readServer = () => {
-  try {
-    return parseOrigin(JSON.parse(readFileSync(configPath(), 'utf8')).server);
-  } catch {
-    return null;
-  }
+const config = {
+  read: () => {
+    try {
+      return JSON.parse(readFileSync(configPath(), 'utf8')) ?? {};
+    } catch {
+      return {};
+    }
+  },
+  write: (patch) => writeFileSync(configPath(), JSON.stringify({ ...config.read(), ...patch })),
 };
+const readServer = () => parseOrigin(config.read().server);
 
 function parseOrigin(text) {
   try {
@@ -101,6 +106,11 @@ app.on('web-contents-created', (_event, contents) => {
 // Only the local setup page may read strings or change the server.
 const fromSetup = (event) => event.senderFrame?.url.startsWith(SETUP_URL) === true;
 
+installUpdates({
+  config,
+  trusted: (event) => event.senderFrame === event.sender.mainFrame && fromServer(event.senderFrame.url),
+});
+
 ipcMain.handle('strings', (event) =>
   fromSetup(event) ? Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('desktop.'))) : {},
 );
@@ -124,7 +134,7 @@ ipcMain.handle('connect', async (event, address) => {
   const problem = (await check(origin)) && (await check(origin));
   if (problem) return problem;
   server = origin;
-  writeFileSync(configPath(), JSON.stringify({ server }));
+  config.write({ server });
   void showServer();
   return null;
 });

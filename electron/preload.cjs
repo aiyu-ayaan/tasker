@@ -5,6 +5,18 @@ contextBridge.exposeInMainWorld('desktop', {
   strings: () => ipcRenderer.invoke('strings'),
   current: () => ipcRenderer.invoke('current'),
   connect: (address) => ipcRenderer.invoke('connect', address),
+  // Answered only for the server's page; `info` is `null` where this install cannot update itself.
+  updates: {
+    info: () => ipcRenderer.invoke('update:info'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    set: (patch) => ipcRenderer.invoke('update:set', patch),
+    onProgress: (listen) => {
+      const heard = (_event, fraction) => listen(fraction);
+      ipcRenderer.on('update:progress', heard);
+      return () => ipcRenderer.removeListener('update:progress', heard);
+    },
+  },
 });
 
 // splash.html began to build the mark when the window opened: the server's page goes on from the same moment.

@@ -15,6 +15,7 @@ import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
 import { HelpDialog, MarksDialog } from './ui/dialogs.js';
 import { SettingsDialog } from './ui/Settings.js';
+import { UpdatePrompt } from './ui/Updates.js';
 import { ARCHIVE_ICON, SIDE_ICON, STATUS_LABEL } from './ui/icons.js';
 import { tagStyle } from './ui/rows.js';
 import { Inspector } from './ui/Inspector.js';
@@ -528,6 +529,8 @@ function Shell({
         {dialog === 'help' && <HelpDialog onClose={() => setDialog('none')} />}
         {dialog === 'search' && <SearchPalette ws={ws} onClose={() => setDialog('none')} />}
         {dialog === 'quick' && <QuickAdd ws={ws} onClose={() => setDialog('none')} />}
+
+        {account && <UpdatePrompt admin={account.admin} />}
 
         {toastBox}
       </div>

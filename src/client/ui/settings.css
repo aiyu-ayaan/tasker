@@ -291,46 +291,130 @@
   outline-offset: 2px;
 }
 
-/* On a phone the sections lie in a row above the open one. */
+.set-dev {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  text-align: center;
+}
+
+.set-dev img {
+  border-radius: 50%;
+}
+
+.set-dev p {
+  margin: 0;
+}
+
+.up-notes {
+  max-height: 220px;
+  overflow: auto;
+  margin: 10px 0;
+  padding: 4px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.up-progress {
+  width: 100%;
+}
+
+.up-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* The admin page: on a phone the sections lie in a row above the open one. */
 @media (max-width: 720px) {
-  .set {
+  .set:where(.admin) {
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     height: 94vh;
   }
 
-  .set-nav {
+  :where(.admin) .set-nav {
     display: flex;
     gap: 4px;
     padding: 10px 52px 10px 10px;
   }
 
-  .set-nav h2,
-  .set-nav h3,
-  .set-who {
+  :where(.admin) .set-nav h2,
+  :where(.admin) .set-nav h3,
+  :where(.admin) .set-who {
     display: none;
   }
 
-  .set-group {
+  :where(.admin) .set-group {
     display: contents;
   }
 
-  .set-nav button,
-  .set-nav a {
+  :where(.admin) .set-nav button,
+  :where(.admin) .set-nav a {
     width: auto;
     flex: none;
     white-space: nowrap;
   }
 
-  .set-pane {
+  :where(.admin) .set-pane {
     padding: 18px 16px 24px;
   }
 
-  .set-pane header {
+  :where(.admin) .set-pane header {
     padding-right: 0;
   }
 
-  .set-close {
+  :where(.admin) .set-close {
     top: 8px;
+    right: 8px;
+  }
+}
+
+/* Only for a phone, where the list is left behind. */
+.set-back {
+  display: none;
+}
+
+/* On a phone the settings' list of sections fills the window, and the open one takes its place. */
+@media (max-width: 720px) {
+  .set:not(.admin) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    height: 94vh;
+  }
+
+  .set:not(.admin):not(.paged) .set-pane,
+  .set.paged .set-nav {
+    display: none;
+  }
+
+  .set:not(.admin) .set-nav {
+    padding: 18px 12px 24px;
+  }
+
+  .set:not(.admin) .set-nav button,
+  .set:not(.admin) .set-nav a {
+    min-height: 44px;
+  }
+
+  .set:not(.admin) .set-pane {
+    padding: 14px 16px 24px;
+  }
+
+  .set:not(.admin) .set-pane header {
+    padding-right: 36px;
+  }
+
+  .set-back {
+    display: inline-block;
+    margin-bottom: 8px;
+  }
+
+  .set:not(.admin) .set-close {
+    top: 10px;
     right: 8px;
   }
 }

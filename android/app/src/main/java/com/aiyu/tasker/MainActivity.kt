@@ -19,6 +19,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.tasker.engine.store.Phase
 import com.aiyu.tasker.engine.store.Tasker
+import com.aiyu.tasker.library.UpdatePrompt
 import com.aiyu.tasker.onboarding.Onboarding
 import com.aiyu.tasker.ui.LocalShell
 import com.aiyu.tasker.ui.Shell
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
                         var built by remember { mutableStateOf(false) }
                         if (built && !state.starting) started = true
                         AnimatedVisibility(!started, enter = EnterTransition.None, exit = fadeOut()) { Splash(splashSince) { built = true } }
+                        if (started) UpdatePrompt()
                     }
                 }
             }

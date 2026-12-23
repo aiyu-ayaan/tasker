@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
 import { FONTS, type Font, type Settings } from '@shared/model.js';
-import { version } from '../../../package.json';
 import { api, type Account, type ApiToken, type Provider } from '../api.js';
 import { useBackClose } from '../back.js';
+import { About } from './About.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
@@ -35,6 +35,13 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
   const { account } = of;
   const [section, setSection] = useState<Section>('appearance');
   useBackClose(onClose);
+  // On a phone the list of sections and the open one take turns.
+  const [paged, setPaged] = useState(false);
+  useBackClose(() => setPaged(false), paged);
+  const open = (s: Section): void => {
+    setSection(s);
+    setPaged(matchMedia('(max-width: 720px)').matches);
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
@@ -46,14 +53,14 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
   }, [onClose]);
 
   const entry = (s: Section, children: React.ReactNode, className = '') => (
-    <button key={s} className={className} aria-current={section === s ? 'page' : undefined} autoFocus={section === s} onClick={() => setSection(s)}>
+    <button key={s} className={className} aria-current={section === s ? 'page' : undefined} autoFocus={section === s} onClick={() => open(s)}>
       {children}
     </button>
   );
 
   return (
     <div className="help" onClick={onClose}>
-      <div className="set" role="dialog" aria-modal="true" aria-label={tx('settings.title')} onClick={(e) => e.stopPropagation()}>
+      <div className={paged ? 'set paged' : 'set'} role="dialog" aria-modal="true" aria-label={tx('settings.title')} onClick={(e) => e.stopPropagation()}>
         <nav className="set-nav" aria-label={tx('settings.title')}>
           <h2>{tx('settings.title')}</h2>
           {entry(
@@ -83,6 +90,9 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
         </nav>
         <div className="set-pane" key={section}>
           <header>
+            <button className="btn ghost tiny set-back" onClick={() => history.back()}>
+              ← {tx('settings.title')}
+            </button>
             <h2>{tx(`settings.${section}`)}</h2>
             <p className="muted">{SUB[section]}</p>
           </header>
@@ -284,23 +294,6 @@ function Planning() {
         onBlur={(e) => void setVelocity(Number(e.target.value))}
       />
     </Row>
-  );
-}
-
-const SOURCE = 'https://github.com/aiyu-ayaan/tasker';
-
-function About() {
-  return (
-    <>
-      <Row label={tx('settings.version')}>
-        <span className="muted">{version}</span>
-      </Row>
-      <Row label={tx('settings.source')} hint={tx('settings.sourceHint')}>
-        <a className="btn" href={SOURCE} target="_blank" rel="noreferrer">
-          {tx('settings.open')}
-        </a>
-      </Row>
-    </>
   );
 }
 
