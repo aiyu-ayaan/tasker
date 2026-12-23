@@ -24,7 +24,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 
 | Path | Contents |
 |---|---|
-| `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `shares.ts` sharing, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3) |
+| `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `shares.ts` sharing, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3), `files.ts` other uploads (same store) |
 | `src/client/` | React + zustand. `store.ts` state and actions, `api.ts` HTTP, `events.ts` SSE, `ui/` views, `design/` design book and editor, `notes/` note pages (same editor) |
 | `live/` | Rust live server: connections, open notes, `live.db`. `doc.rs` one task per note, `wire.rs` protocol (other end: `src/client/liveSocket.ts`) |
 | `src/shared/` | Types, zod schemas, pure logic used by both; `i18n/` strings |
@@ -49,7 +49,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - Notes (kind `note`) always belong to a project and nest through `parentId`. Token clients do not see them.
 - The store keeps the open page (`note`) apart from the selected task (`selected`). In the overview (view id `notes`) the page
   is the main part and a task opens beside it; in `PANE_VIEWS` the page opens in the right pane and a task lies on top.
-- Toggles, callouts, `[TOC]` and links to pages (`[Title](/s/<id>)`) are plain Markdown that both clients show in a special way:
+- Everything special in the `/` menu (toggles, callouts, `[TOC]`, links to pages, synced blocks, columns, colours, equations,
+  buttons, persons, files) is plain Markdown that both clients show in a special way:
   `src/shared/pageBlocks.ts` and `PageBlocks.kt` hold the same rules. No own node types: an older client would delete them from a live page.
 - Which page belongs to which task is not stored: it is read from the `$142` in the text (`notesByRef`, `refsIn`).
 - Projects nest through `parentId`. All of a tree has one owner, access is inherited downwards (`projectPath`), and only

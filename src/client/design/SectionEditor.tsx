@@ -385,7 +385,8 @@ export function SectionEditor({
         ...($from.parent.textContent.trim() === `/${slash[1]}`.trim() ? ['task'] : []),
       ]);
       const items = SLASH.filter((c) => !away.has(c.id) && (c.inline || !ONE_LINE.has($from.parent.type))).filter((c) => {
-        const named = c.label.toLowerCase().includes(q);
+        // From the start of a word: "red" is not the numbered list.
+        const named = ` ${c.label.toLowerCase()}`.includes(` ${q}`);
         return c.quiet ? q.length > 1 && named : !q || named || c.keywords.some((k) => k.startsWith(q));
       });
       next = { kind: 'slash', from: $from.pos - q.length - 1, to: $from.pos, items };
