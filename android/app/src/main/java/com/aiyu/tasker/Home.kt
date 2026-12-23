@@ -6,9 +6,11 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -169,6 +171,8 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
     val more = stringResource(R.string.more)
     val threshold = with(LocalDensity.current) { 8.dp.toPx() }
     val small = remember { ScrolledAway(threshold) }
+    // The open folder of the pictures is held here: the bar leads back out of it, and it outlasts a picture opened above.
+    var folder by rememberSaveable(state.scope, key = "folder:${state.scope}") { mutableStateOf<String?>(null) }
     // A short view could not scroll the hidden top bar back in.
     LaunchedEffect(view, state.scope) { small.away = false; scroll.state.heightOffset = 0f }
     Scaffold(
@@ -182,7 +186,10 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
                         }
                     },
                     subtitle = { Text(stringResource(view.label)) },
-                    navigationIcon = { if (menu) IconButton(openDrawer) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) } },
+                    navigationIcon = {
+                        if (view == View.Images && folder != null) IconButton({ folder = state.folders.find { it.id == folder }?.parentId }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+                        else if (menu) IconButton(openDrawer) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) }
+                    },
                     actions = {
                         Offline(state)
                         PeopleHere(state)
@@ -212,7 +219,7 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
                     View.Plan -> Plan(state, padding)
                     View.Timeline -> TimelineView(state, padding)
                     View.Design -> DesignBook(state, padding)
-                    View.Images -> Images(state, padding)
+                    View.Images -> Images(state, padding, folder) { folder = it }
                     View.Archive -> Archive(state, padding)
                     View.Trash -> Trash(state, padding)
                 }

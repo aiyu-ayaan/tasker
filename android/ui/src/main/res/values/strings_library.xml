@@ -1,5 +1,8 @@
 <resources>
     <string name="all_images">All images</string>
+    <string name="folders">Folders</string>
+    <string name="view_all">View all</string>
+    <string name="show_less">Show less</string>
     <string name="add_images">Add images</string>
     <string name="new_folder">New folder</string>
     <string name="no_images">No images here</string>

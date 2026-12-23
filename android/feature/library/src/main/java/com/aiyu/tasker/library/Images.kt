@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,12 +40,13 @@ import com.aiyu.tasker.ui.parts.*
 
 /** The pictures of a project in their folders. Holding one starts a selection. */
 @Composable
-fun Images(state: TaskerState, padding: PaddingValues) {
+fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder: (String?) -> Unit) {
     val shell = LocalShell.current
     val t = shell.tasker
     val ids = state.projectIds
-    var folder by remember(state.scope) { mutableStateOf<String?>(null) }
     var picked by remember(state.scope) { mutableStateOf(emptySet<String>()) }
+    var allFolders by rememberSaveable(folder) { mutableStateOf(false) }
+    var allImages by rememberSaveable(folder) { mutableStateOf(false) }
     val project = if (state.scope != TaskerState.ALL) state.scope else state.lastProject ?: ids.firstOrNull()
     val may = state.mayEdit(project)
     val add = rememberImagePicker(project, folder)
@@ -53,7 +55,7 @@ fun Images(state: TaskerState, padding: PaddingValues) {
     val path = generateSequence(folder) { f -> state.folders.find { it.id == f }?.parentId }.mapNotNull { f -> state.folders.find { it.id == f } }.toList().asReversed()
     val newFolder = stringResource(R.string.new_folder)
     val create = stringResource(R.string.create)
-    androidx.activity.compose.BackHandler(folder != null || picked.isNotEmpty()) { if (picked.isNotEmpty()) picked = emptySet() else folder = path.last().parentId }
+    androidx.activity.compose.BackHandler(folder != null || picked.isNotEmpty()) { if (picked.isNotEmpty()) picked = emptySet() else onFolder(path.lastOrNull()?.parentId) }
     LazyVerticalGrid(
         GridCells.Adaptive(112.dp), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 104.dp),
@@ -62,16 +64,18 @@ fun Images(state: TaskerState, padding: PaddingValues) {
         item("bar", { GridItemSpan(maxLineSpan) }) {
             if (picked.isNotEmpty()) PickedBar(state, picked, folder) { picked = emptySet() }
             else Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-                TextButton({ folder = null }, enabled = folder != null) { Text(stringResource(R.string.all_images)) }
-                for (f in path) { Small("/"); TextButton({ folder = f.id }, enabled = f.id != folder) { Text(f.name) } }
+                TextButton({ onFolder(null) }, enabled = folder != null) { Text(stringResource(R.string.all_images)) }
+                for (f in path) { Small("/"); TextButton({ onFolder(f.id) }, enabled = f.id != folder) { Text(f.name) } }
                 if (may) {
                     FilledTonalButton({ add() }) { Icon(Icons.Rounded.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_images)) }
                     TextButton({ shell.prompt = Prompt(newFolder, action = create) { t.addFolder(it, project, folder) } }) { Text(newFolder) }
                 }
             }
         }
-        items(folders, { it.id }, { GridItemSpan(maxLineSpan.coerceAtMost(2)) }) { f ->
-            Surface(Modifier.animateItem().clip(MaterialTheme.shapes.large).combinedClickable(onLongClick = { if (may) shell.menu(f.name) { folderMenu(shell, f) } }) { folder = f.id }, color = MaterialTheme.colorScheme.secondaryContainer) {
+        if (folders.isNotEmpty()) item("h-folders", { GridItemSpan(maxLineSpan) }) { Part(stringResource(R.string.folders), folders.size, FOLDERS_SHOWN, allFolders) { allFolders = !allFolders } }
+        // A phone has three columns: two of them would leave a hole beside each folder.
+        items(if (allFolders) folders else folders.take(FOLDERS_SHOWN), { it.id }, { GridItemSpan(if (maxLineSpan < 4) maxLineSpan else 2) }) { f ->
+            Surface(Modifier.animateItem().clip(MaterialTheme.shapes.large).combinedClickable(onLongClick = { if (may) shell.menu(f.name) { folderMenu(shell, f) } }) { onFolder(f.id) }, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Folder, null)
                     Column(Modifier.weight(1f)) {
@@ -85,7 +89,8 @@ fun Images(state: TaskerState, padding: PaddingValues) {
         }
         if (images == null) item("load", { GridItemSpan(maxLineSpan) }) { Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { ContainedLoadingIndicator() } }
         else if (images.isEmpty() && folders.isEmpty()) item("none", { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Rounded.Image, stringResource(R.string.no_images), stringResource(R.string.no_images_hint)) }
-        else itemsIndexed(images, { _, it -> it.id }) { i, img ->
+        else if (images.isNotEmpty()) item("h-images", { GridItemSpan(maxLineSpan) }) { Part(stringResource(R.string.view_images), images.size, IMAGES_SHOWN, allImages) { allImages = !allImages } }
+        itemsIndexed(images.orEmpty().let { if (allImages) it else it.take(IMAGES_SHOWN) }, { _, it -> it.id }) { i, img ->
             val url = t.imageUrl(img.id)
             val on = img.id in picked
             Box(Modifier.animateItem().aspectRatio(1f)) {
@@ -93,7 +98,7 @@ fun Images(state: TaskerState, padding: PaddingValues) {
                     t.imageUrl(img.id, small = true), img.name,
                     Modifier.fillMaxSize().padding(if (on) 8.dp else 0.dp).sharedThing("pic-$url").clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
                         .combinedClickable(onLongClick = { picked = picked + img.id }) {
-                            if (picked.isEmpty()) shell.open(Layer.Viewer(images.map { x -> t.imageUrl(x.id).let { Picture(it, x.name, "pic-$it", x.id) } }, i)) else picked = if (on) picked - img.id else picked + img.id
+                            if (picked.isEmpty()) shell.open(Layer.Viewer(images.orEmpty().map { x -> t.imageUrl(x.id).let { Picture(it, x.name, "pic-$it", x.id) } }, i)) else picked = if (on) picked - img.id else picked + img.id
                         }, contentScale = ContentScale.Crop,
                 )
                 if (on) Icon(Icons.Rounded.CheckCircle, stringResource(R.string.selected), Modifier.align(Alignment.TopEnd).padding(4.dp).background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.CircleShape), MaterialTheme.colorScheme.primary)
@@ -101,6 +106,16 @@ fun Images(state: TaskerState, padding: PaddingValues) {
         }
     }
 }
+
+private const val FOLDERS_SHOWN = 4
+private const val IMAGES_SHOWN = 12
+
+/** The heading of the folders or the pictures; with more than fit, it unfolds the rest. */
+@Composable
+private fun Part(title: String, count: Int, shown: Int, all: Boolean, toggle: () -> Unit) =
+    SectionTitle(title, Modifier.padding(start = 4.dp), count.toString()) {
+        if (count > shown) TextButton(toggle) { Text(stringResource(if (all) R.string.show_less else R.string.view_all)) }
+    }
 
 @Composable
 private fun folderMenu(shell: Shell, f: ImageFolder): List<MenuItem> {
