@@ -38,7 +38,8 @@ private const val RECENT = 24
 
 private val Marks = Regex("""!\[[^]]*]\([^)]*\)|!\[\[[^]]*]]|\[!\w+]""")
 /** Lines that are all sign: the rule under a table's head (or across the page), and the fences of code. */
-private val Frames = Regex("""(?m)^[ \t]*(?:\|?(?:[ \t]*:?-{3,}:?[ \t]*\|?)+|(?:```|~~~).*)[ \t]*(?:\n|$)""")
+// Dashes only repeat with something between them: else a long line of them with a title behind it takes Android's Regex minutes.
+private val Frames = Regex("""(?m)^[ \t]*(?:\|?[ \t]*:?-{3,}:?(?:(?:[ \t]*\|[ \t]*|[ \t]+):?-{3,}:?)*[ \t]*\|?|(?:```|~~~).*)[ \t]*(?:\n|$)""")
 private val Cells = Regex("""[ \t]*\|[ \t]*""")
 private val Links = Regex("""\[([^]]*)]\([^)]*\)""")
 private val Leads = Regex("""(?m)^\s*(?:[-*+>]\s+|\d+\.\s+|#+\s+)?(?:\[[ xX]]\s+)?""")
