@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 sealed interface Layer {
     data object Search : Layer
     data object Settings : Layer
+    data object About : Layer
     /** The dependency board of a project, showing what hangs together with [focusId]. */
     data class Graph(val projectId: String, val focusId: String?) : Layer
     data class Viewer(val images: List<Picture>, val index: Int) : Layer
