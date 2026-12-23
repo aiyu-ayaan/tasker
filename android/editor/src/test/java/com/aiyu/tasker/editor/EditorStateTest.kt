@@ -76,6 +76,18 @@ class EditorStateTest {
         assertEquals(START + page.text, e.input.text)
     }
 
+    @Test fun aBackspaceReportedTwiceTakesOnlyTheEmptyLine() {
+        // Below a line of text the caret goes up; below a rule the next line moves up to the caret.
+        for ((above, at) in listOf("one" to 1, "one\n\n---" to 2)) {
+            val page = FakePage("$above\n\ntwo")
+            page.state.value = page.state.value.let { it.copy(doc = it.doc!!.copy(content = it.doc!!.content.toMutableList().apply { add(at, DocNode("paragraph")) })) }
+            val e = open(page, 3).apply { focus(listOf(at), 0) }
+            val drawn = e.turn
+            repeat(2) { e.typed(listOf(at), TextFieldValue("", TextRange(0)), drawn) }
+            assertEquals(parseMarkdown("$above\n\ntwo"), page.state.value.doc)
+        }
+    }
+
     @Test fun whenTheLineIsGoneOneWritesOnInTheOneBefore() {
         val page = FakePage("one\n\n- a\n- b")
         val e = EditorState().apply { this.page = page; absorb(page.state.value); focus(listOf(1, 1, 0), 1) }

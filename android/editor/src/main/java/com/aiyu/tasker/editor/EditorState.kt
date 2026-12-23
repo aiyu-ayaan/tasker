@@ -174,7 +174,16 @@ internal class EditorState {
 
     /* -------------------------------------------------- Typing */
 
-    fun typed(at: List<Int>, new: TextFieldValue) {
+    /** Goes up when a key changes the lines themselves, as Enter and Backspace at the start do. */
+    var turn by mutableIntStateOf(0)
+        private set
+    private var last: Pair<List<Int>, String>? = null
+
+    /** `drawnAt`: [turn] when the field was drawn. */
+    fun typed(at: List<Int>, new: TextFieldValue, drawnAt: Int = turn) {
+        // A field can report the same key twice before it is drawn again. Its line is another one by then, or gone, and would lose its text.
+        if (drawnAt != turn && last == at to new.text) return
+        last = at to new.text
         if (at != path) focus(at, 0)
         if (line == null) return
         typedAt = System.currentTimeMillis()
@@ -183,6 +192,7 @@ internal class EditorState {
         val had = shown
         if (!new.text.startsWith(START) && old.selection.collapsed && START + new.text == old.text) {
             act { doc, c -> Edits.backspace(doc, c.path) }
+            turn++
             return
         }
         // A selection may have reached over the sign at the start.
@@ -223,7 +233,7 @@ internal class EditorState {
             }
         }
         // As it was typed, with what the keyboard is still composing.
-        if (plain) input = new1
+        if (plain) input = new1 else turn++
         if (key && line?.text == text) {
             caret?.let { Edits.shortcut(doc, it) }?.let { act { doc, c -> Edits.shortcut(doc, c) ?: Edited(doc, c) } }
         } else if (line?.text == text) input = new1

@@ -253,6 +253,7 @@ internal fun LineField(
     val line = state.asShown(whole)
     val look = remember(line, colors, services) { LineLook(line, colors, services) }
     val here = state.path == line.path
+    val turn = state.turn
     // While reading, one can still select and copy.
     var reading by remember(line.text) { mutableStateOf(TextFieldValue(START + line.text)) }
     val focus = remember { FocusRequester() }
@@ -274,7 +275,7 @@ internal fun LineField(
         if (code && !line.isMath) CodeHead(line, state)
         BasicTextField(
             value = if (here) state.input else reading,
-            onValueChange = { if (state.writable) state.typed(line.path, it) else reading = it },
+            onValueChange = { if (state.writable) state.typed(line.path, it, turn) else reading = it },
             modifier = Modifier.fillMaxWidth().bringIntoViewRequester(inView).focusRequester(focus)
                 .onFocusChanged {
                     if (it.isFocused && state.writable && state.path != line.path) state.focus(line.path, (reading.selection.end - 1).coerceAtLeast(0))
