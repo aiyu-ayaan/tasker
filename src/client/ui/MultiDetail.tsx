@@ -6,6 +6,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { useStore } from '../store.js';
 import { PrioIcon } from './icons.js';
 import { markdownHtml } from './markdown.js';
+import { dressCode } from '../design/editor/codeBlocks.js';
 import { focusAtEnd, useSmartEditor } from './editor.js';
 import { refClick, useRefResolver } from './refs.js';
 import { ChecklistBadge, StatusDot } from './rows.js';
@@ -134,11 +135,14 @@ function Card({ ws, task, onOpen }: { ws: Workspace; task: Task; onOpen: () => v
           title={tx('multiDetail.clickToEditSelectText')}
           aria-label={tx('multiDetail.editDescriptionOf', task.title)}
           onClick={(e) => {
-            if (refClick(e) || (e.target as HTMLElement).closest('a[href]')) return;
+            if (refClick(e) || (e.target as HTMLElement).closest('a[href], button')) return;
             setEditing(true);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') setEditing(true);
+            if (e.key === 'Enter' && e.target === e.currentTarget) setEditing(true);
+          }}
+          ref={(el) => {
+            if (el) dressCode(el);
           }}
           {...(task.desc
             ? { dangerouslySetInnerHTML: { __html: markdownHtml(task.desc, resolve) } }

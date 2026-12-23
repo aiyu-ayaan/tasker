@@ -18,6 +18,7 @@ import type { LiveDoc } from '../../liveSocket.js';
 import { blockDecorations, columnAt, equation, equations, liftItem, listItemAt, pageBlocks } from './blocks.js';
 import { liveCursors } from './cursors.js';
 import { schema } from './schema.js';
+import { codeBlocks } from './codeBlocks.js';
 import type { EmbedRegistry } from './views.js';
 import { tx } from '../../../shared/i18n/index.js';
 
@@ -40,6 +41,8 @@ export type EditorEnv = {
   person: (id: string) => string | null;
   /** Where the text of synced pages gets drawn, and whether there is one to show for this page. */
   synced?: { slots: EmbedRegistry; shows: (id: string) => boolean };
+  /** The language button of a code block was pressed. */
+  onCodeLanguage: (button: HTMLElement, at: () => number | undefined) => void;
 };
 
 /* ------------------------------------------------------------- Befehle */
@@ -606,6 +609,7 @@ export function designPlugins(env: EditorEnv, live?: Together): Plugin[] {
     tickBox,
     decorationsPlugin(env),
     equations,
+    codeBlocks(env.onCodeLanguage),
   ];
 }
 

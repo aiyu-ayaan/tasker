@@ -63,6 +63,7 @@ import { useDictation } from './dictation.js';
 import { fillPreviews } from './previews.js';
 import { LangChip } from './LangChip.js';
 import { refClick, useRefResolver } from './refs.js';
+import { dressCode } from '../design/editor/codeBlocks.js';
 import { docMenu, markSub, milestoneMenu, releaseSub, taskMenu } from './rowMenu.js';
 import { ReleaseDetail } from './Releases.js';
 import { type MenuItem, PropButton, useMenu } from './Menu.js';
@@ -1182,7 +1183,7 @@ function Content({
             return;
           }
           // Ein gewöhnlicher Link öffnet sein Ziel, nicht den Editor.
-          if ((e.target as HTMLElement).closest('a[href]')) return;
+          if ((e.target as HTMLElement).closest('a[href], button')) return;
           const next = checkboxClick(e, item.desc);
           if (next !== null) {
             void patch(kind, item.id, { desc: next });
@@ -1206,7 +1207,9 @@ function Content({
           )}
           {item.title || <em>{placeholder}</em>}
         </h2>
-        <div className="md">
+        <div className="md" ref={(el) => {
+            if (el) dressCode(el);
+          }}>
           {parts.length === 0 && <p className="hint">{tx('inspector.clickToWriteADescription')}</p>}
           {parts.map((part, i) =>
             part.kind === 'html' ? (

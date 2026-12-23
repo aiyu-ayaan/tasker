@@ -39,6 +39,9 @@ import {
   toggleQuestion,
   type EditorEnv,
 } from './editor/plugins.js';
+import { useMenu, type MenuItem } from '../ui/Menu.js';
+import { fenceOf } from './editor/codeBlocks.js';
+import { CODE_LANGUAGES, fenceName } from '@shared/codeLanguage.js';
 import {
   belowColumnTitle,
   deleteBlock,
@@ -243,6 +246,7 @@ export function SectionEditor({
   const uploader = useUpload(page.projectId, { top: gddFolder });
   const file = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
+  const languages = useMenu();
   const [active, setActive] = useState(0);
   const [menuPos, setMenuPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   /** What the file dialog was opened for. */
@@ -290,6 +294,32 @@ export function SectionEditor({
     },
     person: (id) => latest.current.people.find((p) => p.id === id)?.name || null,
     synced: { slots: registry, shows: (id) => id !== latest.current.page.id && !!latest.current.notes?.some((n) => n.id === id) },
+    onCodeLanguage: (button, at) => languages.openAt(button, () => languageMenu(at)),
+  };
+
+  /** The chosen name is the word behind ``` in the Markdown; none of them lets the clients guess. */
+  const languageMenu = (at: () => number | undefined): MenuItem[] => {
+    const v = view.current;
+    const pos = at();
+    const node = pos === undefined ? null : v?.state.doc.nodeAt(pos);
+    if (!v || node?.type !== N.code_block) return [];
+    const now = fenceOf(node.attrs['params'] as string);
+    const set = (params: string): void => {
+      const to = at();
+      if (to === undefined) return;
+      v.dispatch(v.state.tr.setNodeMarkup(to, null, { ...node.attrs, params }));
+      v.focus();
+    };
+    const entry = (fence: string, label: string): MenuItem => ({ label, check: now === fence, onSelect: () => set(fence) });
+    return [
+      { filter: tx('code.find') },
+      entry('', tx('code.auto')),
+      entry('text', tx('code.plain')),
+      { sep: true },
+      ...CODE_LANGUAGES.map(([fence, name]) => entry(fence, name)),
+      { sep: true },
+      { input: tx('code.other'), onSubmit: (typed) => fenceName(typed) && set(fenceName(typed)) },
+    ];
   };
 
   const followRef = (n: number): void => {
@@ -1055,6 +1085,7 @@ export function SectionEditor({
         ),
       )}
       {drawings.editor}
+      {languages.node}
       {menu && menuPos &&
         createPortal(
           <div className="ref-pick" role="listbox" style={menuPos}>
