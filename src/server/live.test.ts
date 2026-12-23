@@ -79,6 +79,16 @@ describe('a page and its live document', () => {
     assert.equal(sync(note.id, stateOf(doc), r.text).data, null);
   });
 
+  it('takes a text written elsewhere also when the page has an empty paragraph', () => {
+    const note = makeNote(ctx, projectId, 'First.\n\nSecond.');
+    const made = sync(note.id, null, null);
+    const doc = load(made.data);
+    doc.getXmlFragment(LIVE_FIELD).insert(1, [new Y.XmlElement('paragraph')]);
+    const kept = sync(note.id, stateOf(doc), made.text);
+    storeNoteText(ctx, note.id, 'All of it\n\nis new.');
+    assert.equal(sync(note.id, stateOf(load(kept.data, doc)), kept.text).text, 'All of it\n\nis new.');
+  });
+
   it('does not store more than a page may hold, and does once it is shorter', () => {
     const note = makeNote(ctx, projectId, 'Short.');
     const made = sync(note.id, null, null);
