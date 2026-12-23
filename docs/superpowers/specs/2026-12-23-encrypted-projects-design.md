@@ -1,6 +1,11 @@
 # Encrypted projects
 
-Issue #19. The content of a project is encrypted on the device; the server keeps only ciphertext.
+Issue #19. The content of a project is encrypted on the device; the server stores only ciphertext.
+
+Changed on 2026-12-23: the server now holds the keys as well. Before, only people's devices could open them, with a
+recovery key. That kept the server itself out, but a new device showed nothing until somebody typed that key. Notes
+have to open wherever one signs in, so encryption now protects what is stored: the database and its backups. It does
+not protect from whoever runs the server.
 
 ## Rule
 
@@ -11,9 +16,11 @@ a client does it instead.
 ## Keys
 
 - Every encrypted project has a random AES-256-GCM key.
-- An account key wraps the project keys. It is shown once as the recovery key and stays on each device. The server
-  stores only wrapped keys.
-- Whoever a project is shared with gets its key with the link, behind the `#`, which browsers do not send.
+- The server keeps it in `sealed_key`, sealed with its own key: `SERVER_KEY`, or the file `server.key` beside the
+  database (`src/server/secrets.ts`). Without that key nobody can open the texts.
+- `/api/bootstrap` hands it to everybody who may open the project, also to a guest with a link. Clients keep it in
+  memory only.
+- Encrypting a project encrypts its sub-projects too, each with its own key.
 - Needs HTTPS or localhost, because browsers offer WebCrypto only there.
 
 ## Sealed text

@@ -14,20 +14,21 @@ Design and file format: [encrypted-projects-design.md](superpowers/specs/2026-12
 | Part | State |
 |---|---|
 | Web and desktop: reading, writing, writing together, moving, archive, trash, history | Done, automatic tests |
-| Turning it on and off, recovery key, links that carry the key | Done, screens never tried by hand |
-| Pictures and files | Done, service worker never tried in a browser |
+| Turning it on and off, also for the sub-projects | Done; turning on tried by hand, off not |
+| Keys held by the server, sealed with `SERVER_KEY` or `server.key` | Done, automatic tests |
+| Pictures and files | Done, tried in a browser |
 | Readable copy to download, message on plain `http://` | Done, never tried by hand |
 | Bridge for agents (`src/bridge`, served as `/tasker-mcp.cjs`, commands under Settings, agents) | Done, tested as its own process |
 | Android | Done, automatic tests of the engine; no screen tried yet, see below |
-| Hand test on web, desktop and Android | Running |
+| Hand test | Web in part, on the version before the server held the keys. Open: sharing, writing together, moving, turning off, a large project, desktop, Android |
 
 ### Android
 
-Done: recovery key in the settings, a dialog when something is locked, texts, writing together, moves, subtasks,
-archive search, pictures, files, drawings as SVG, links with the key.
+Done: texts, writing together, moves, subtasks,
+archive search, pictures, files, drawings as SVG.
 
-Tested: `SealedTest` (values made by the web client), and `SealedServerTest`, which runs two signed-in clients and two
-guests against both servers. Afterwards the web client reads what Android wrote, and the database is searched for
+Tested: `SealedTest` (values made by the web client), and `SealedServerTest`, which runs two signed-in clients and a
+guest against both servers. Afterwards the web client reads what Android wrote, and the database is searched for
 readable text. `:app:assembleDebug` succeeds.
 
 Not tested: any screen on a device, sealed audio and video, the drawing editor in a WebView, drawings as SVG.
@@ -49,8 +50,9 @@ Run tests with `DATABASE_PATH` set to a file in an empty temporary folder. `andr
 
 ## Known limits of encryption
 
-- A lost recovery key cannot be reset.
-- The account key stays on the device after signing out.
+- Whoever runs the server can read everything. If `SERVER_KEY` or `server.key` is lost, nobody can.
+- A sub-project added to an encrypted project later is readable until it is encrypted itself.
+- Anything encrypted with a recovery key, before the server held the keys, does not open any more.
 - Documents of pages purged long ago may remain in `live.db`.
 - Pictures moved on Android keep their old key until a web client opens the project.
 - Drawings on Android are shown on white, also in the dark theme.
