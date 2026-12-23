@@ -364,6 +364,8 @@ function ChangelogBlock({
   const skipped = useMemo(() => data?.tasks.filter((t) => changelogState(t) === 'none') ?? [], [data]);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; before: boolean } | null>(null);
+  const together = useStore((x) => !!x.boot?.live);
+  const live = useLivePage(together ? release.id : null);
 
   if (!log) return <p className="rl-note muted">{tx('releases.loadingChangelog')}</p>;
 
@@ -411,8 +413,6 @@ function ChangelogBlock({
     );
   };
 
-  const together = useStore((x) => !!x.boot?.live);
-  const live = useLivePage(together ? release.id : null);
   const taskLink = (t: ChangelogTask) => (
     <button
       className="rl-ref"
