@@ -1,5 +1,7 @@
 import * as Y from 'yjs';
+import type { Bytes } from '../shared/sealed.js';
 import { tx } from '../shared/i18n/index.js';
+import type { Sealing } from './sealedLive.js';
 
 /**
  * The connection to the live server (`live/`): pages that several people write in, their
@@ -14,6 +16,18 @@ const SYNC = 1;
 const ACK = 4;
 const GONE = 5;
 const ROLE = 6;
+/** Documents of encrypted projects. */
+const SEALED_SYNC = 7;
+const JOB = 8;
+const SEALED_EDIT = 9;
+const SEALED_OPEN = 10;
+const DONE = 11;
+/** Flags of a result. */
+const FULL = 1;
+const FAILED = 2;
+
+/** Somebody who came only to hand in a text others left behind stays at most this long. */
+const HELP_MS = 15_000;
 
 /** Typing is collected this long before it is sent. */
 const SEND_MS = 40;
@@ -38,6 +52,7 @@ export const nameOf = (p: Person): string =>
 type Said =
   | { ready: number }
   | { full: { doc: string; on: boolean } }
+  | { help: string }
   | { people: { doc: string; all?: true; set: [number, string, string, boolean][]; at: [number, string | null][]; left: number[] } };
 
 const text = new TextEncoder();
@@ -59,6 +74,17 @@ const number = (n: number): Uint8Array => {
   return b;
 };
 
+const sized = (part: Uint8Array): Uint8Array[] => [number(part.length), part];
+/** Parts with their lengths in front, from `at` on. */
+function* partsOf(data: Bytes, at: number): Generator<Bytes, undefined> {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  while (at < data.length) {
+    const to = at + 4 + view.getUint32(at);
+    yield data.subarray(at + 4, to);
+    at = to;
+  }
+}
+
 /** One page. `doc` is replaced when the server built the page anew or took back the right to write. */
 export class LiveDoc {
   doc = new Y.Doc();
@@ -76,6 +102,16 @@ export class LiveDoc {
 
   /** Brings the place of a cursor into view; set by the editor that shows the page. */
   jumpTo: ((cursor: string) => void) | null = null;
+
+  /** Set in an encrypted project. */
+  private sealing: Sealing | null = null;
+  /** `doc` was made here from the text, only to be read: there is no shared document, or an outdated one. */
+  private local = false;
+  /** Sealing and opening take a moment; everything keeps its order. */
+  private incoming: Promise<void> = Promise.resolve();
+  private outgoing: Promise<void> = Promise.resolve();
+  /** Opened only to do a job. */
+  helping = false;
 
   private heardAt = 0;
   private epoch: Uint8Array = new Uint8Array(8);
@@ -127,7 +163,16 @@ export class LiveDoc {
     this.out = [];
     this.acked = this.seq;
     this.full = false;
+    this.local = false;
     this.watch();
+  }
+
+  /** Numbered at once, so that it counts as pending while it is being sealed. */
+  private sendEdit(update: Uint8Array): void {
+    const seq = number(++this.seq);
+    const { sealing } = this;
+    if (!sealing) return this.socket.send(frame(EDIT, this.id, seq, update));
+    this.outgoing = this.outgoing.then(async () => this.socket.send(frame(SEALED_EDIT, this.id, seq, await sealing.seal(update as Bytes)))).catch(console.error);
   }
 
   flush(): void {
@@ -137,7 +182,7 @@ export class LiveDoc {
     if (!this.out.length || !this.synced || !this.socket.open) return;
     const update = this.out.length === 1 ? (this.out[0] as Uint8Array) : Y.mergeUpdates(this.out);
     this.out = [];
-    this.socket.send(frame(EDIT, this.id, number(++this.seq), update));
+    this.sendEdit(update);
     // At the end of a line the cursor stays the same while one writes; that it comes again tells who does.
     if (this.cursor) this.tellCursor();
   }
@@ -156,7 +201,13 @@ export class LiveDoc {
 
   /** The connection stands. */
   hello(): void {
-    this.gone = false;
+    const sealing = this.socket.sealingFor(this.id);
+    // Without the key there is nothing to open.
+    this.gone = sealing === 'locked';
+    if (sealing === 'locked') return this.tell();
+    if (!sealing !== !this.sealing) this.reset();
+    this.sealing = sealing;
+    if (sealing) return this.socket.send(frame(SEALED_OPEN, this.id, this.epoch));
     this.socket.send(frame(OPEN, this.id, this.epoch, Y.encodeStateVector(this.doc)));
   }
 
@@ -171,7 +222,91 @@ export class LiveDoc {
     this.doc.destroy();
   }
 
-  receive(kind: number, data: Uint8Array): void {
+  receive(kind: number, data: Bytes): void {
+    if (!this.sealing) return this.take(kind, data);
+    this.incoming = this.incoming
+      .then(() => (kind === SEALED_SYNC ? this.takeSealed(data) : kind === SEALED_EDIT ? this.takeSealedEdit(data) : kind === JOB ? this.work(data) : this.take(kind, data)))
+      // One that cannot be opened must not hold up the others.
+      .catch((e: unknown) => console.error(`live ${this.id}:`, e));
+  }
+
+  private async takeSealedEdit(data: Bytes): Promise<void> {
+    const update = await this.sealing!.open(data);
+    if (this.local) {
+      this.reset();
+      return this.hello();
+    }
+    this.beforeRemote?.();
+    this.heardAt = Date.now();
+    Y.applyUpdate(this.doc, update, this);
+  }
+
+  /** The server cannot say what is missing on either side: it sends all, and the difference is found here. */
+  private async takeSealed(data: Bytes): Promise<void> {
+    const sealing = this.sealing!;
+    const epoch = data.slice(1, 9);
+    const built = data[9] === 1;
+    const [base, now, state, ...edits] = partsOf(data, 10) as Iterable<Bytes> as [Bytes, Bytes, Bytes, ...Bytes[]];
+    const updates = state.length ? [await sealing.open(state)] : [];
+    // The document opens, so the key is right: an edit that does not was not made with it.
+    for (const e of await Promise.allSettled(edits.map((b) => sealing.open(b)))) if (e.status === 'fulfilled') updates.push(e.value);
+    const role = data[0] === 2 ? 'edit' : 'view';
+    const same = base.length === now.length && base.every((b, i) => b === now[i]);
+    // Somebody who writes gets the shared document. A reader with nobody there to make it sees the text as it is.
+    const local = role === 'view' && (!built || !same);
+    const text = local ? await sealing.openText(new TextDecoder().decode(now)) : '';
+    const copy = new Y.Doc();
+    if (local) await sealing.together(copy, null, text);
+
+    // From here on without a pause: what is typed meanwhile must be in the difference.
+    this.beforeRemote?.();
+    const fresh = this.local || local || epoch.some((b, i) => b !== this.epoch[i]);
+    if (fresh) this.reset();
+    this.role = role;
+    this.local = local;
+    this.epoch = local ? new Uint8Array(8) : epoch;
+    this.out = [];
+    this.acked = this.seq;
+    if (local) Y.applyUpdate(this.doc, Y.encodeStateAsUpdate(copy), this);
+    else for (const u of updates) Y.applyUpdate(this.doc, u, this);
+    this.synced = local || built;
+    if (this.synced && role === 'edit' && !fresh) {
+      const missing = Y.encodeStateAsUpdate(this.doc, Y.encodeStateVectorFromUpdate(Y.mergeUpdates(updates)));
+      if (missing.length > 2) this.sendEdit(missing);
+    }
+    this.greeted();
+  }
+
+  /** On a copy: only what the server accepts comes back, to everybody. */
+  private async work(data: Bytes): Promise<void> {
+    const job = data.subarray(0, 4);
+    const sealing = this.sealing!;
+    let flags = FAILED;
+    let parts = [new Uint8Array(), new Uint8Array(), new Uint8Array()];
+    try {
+      // From an empty copy the page would be handed in empty.
+      if (this.local || (data[4] === 1 && !this.synced)) throw new Error('no document to work on');
+      const from = 9 + new DataView(data.buffer, data.byteOffset).getUint32(5);
+      const [base, now] = [data.subarray(9, from), data.subarray(from)].map((b) => new TextDecoder().decode(b)) as [string, string];
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(this.doc));
+      const before = Y.encodeStateVector(doc);
+      const text = await sealing.openText(now);
+      const r = await sealing.together(doc, data[4] === 1 ? await sealing.openText(base) : null, text);
+      parts = [
+        await sealing.seal(Y.encodeStateAsUpdate(doc) as Bytes),
+        // Sealed again it would look like a change.
+        new TextEncoder().encode(r.text === text ? now : await sealing.sealText(r.text)),
+        r.wrote ? await sealing.seal(Y.encodeStateAsUpdate(doc, before) as Bytes) : new Uint8Array(),
+      ];
+      flags = r.full ? FULL : 0;
+    } finally {
+      this.socket.send(frame(DONE, this.id, job, new Uint8Array([flags]), ...parts.flatMap(sized)));
+      if (this.helping) this.socket.leaveHelp(this);
+    }
+  }
+
+  private take(kind: number, data: Bytes): void {
     if (kind === EDIT || kind === SYNC) this.beforeRemote?.();
     if (kind === EDIT) {
       this.heardAt = Date.now();
@@ -198,11 +333,9 @@ export class LiveDoc {
       if (this.role === 'edit' && !fresh) {
         const missing = Y.encodeStateAsUpdate(this.doc, data.subarray(13, from));
         // An update without anything in it is two bytes long.
-        if (missing.length > 2) this.socket.send(frame(EDIT, this.id, number(++this.seq), missing));
+        if (missing.length > 2) this.sendEdit(missing);
       }
-      const { cursor } = this;
-      this.cursor = null;
-      if (cursor) this.setCursor(cursor);
+      return this.greeted();
     } else if (kind === ROLE) {
       this.role = data[0] === 2 ? 'edit' : 'view';
       if (this.role === 'view' && this.pending) {
@@ -214,6 +347,14 @@ export class LiveDoc {
       this.gone = true;
       this.reset();
     }
+    this.tell();
+    this.socket.settled(this);
+  }
+
+  private greeted(): void {
+    const { cursor } = this;
+    this.cursor = null;
+    if (cursor) this.setCursor(cursor);
     this.tell();
     this.socket.settled(this);
   }
@@ -257,6 +398,8 @@ export class LiveSocket {
       lost?: () => void;
       /** Could not connect at all. */
       refused?: () => void;
+      /** For a document of an encrypted project what is needed to open it, or `'locked'` without the key. */
+      sealing?: (id: string) => Sealing | 'locked' | null;
     } = {},
     private connect: (url: string) => WebSocket = (u) => new WebSocket(u),
   ) {
@@ -283,6 +426,7 @@ export class LiveSocket {
         }
         this.on.ready?.();
       } else if ('people' in m) this.docs.get(m.people.doc)?.hear(m);
+      else if ('help' in m) this.help(m.help);
       else if ('full' in m) this.docs.get(m.full.doc)?.hear(m);
       else this.on.event?.(m);
     };
@@ -305,6 +449,28 @@ export class LiveSocket {
     const end = 2 + (data[1] as number);
     const id = new TextDecoder().decode(data.subarray(2, end));
     this.docs.get(id)?.receive(data[0] as number, data.slice(end));
+  }
+
+  sealingFor(id: string): Sealing | 'locked' | null {
+    return this.on.sealing?.(id) ?? null;
+  }
+
+  /** Encryption was turned on or off, or a key has come: opens anew what that concerns. */
+  resealed(): void {
+    if (this.open) for (const d of this.docs.values()) if (d.gone) d.hello();
+  }
+
+  /** Somebody left before their text was stored, and only somebody with the key can do it for them. */
+  private help(id: string): void {
+    if (this.docs.has(id) || typeof (this.sealingFor(id) ?? 'none') === 'string') return;
+    const d = this.join(id);
+    d.helping = true;
+    setTimeout(() => this.leaveHelp(d), HELP_MS);
+  }
+  leaveHelp(d: LiveDoc): void {
+    if (!d.helping) return;
+    d.helping = false;
+    this.leave(d);
   }
 
   /** Tries again at once, for example because the device is back online. */

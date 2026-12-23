@@ -109,6 +109,17 @@ function followImages(s: string, references: string, removed: string): string {
   return moved.size ? s.replace(IMAGE, (all, id: string) => (moved.has(id) ? `/api/bilder/${moved.get(id)}` : all)) : s;
 }
 
+const openOne = async (key: Key, project: string, data: string, references: string, removed: string): Promise<string> =>
+  followImages(text.decode(await openBytes(key, `text.${project}`, fromBase64Url(data))), references, removed);
+
+/** One sealed text, or an empty one. Throws if it cannot be opened: for whoever is going to store it again. */
+export async function openWhole(key: Key, project: string, s: string, removed: string): Promise<string> {
+  if (!s) return s;
+  const m = [...s.matchAll(TOKEN)][0];
+  if (!m || m[0] !== s || m[1] !== project) throw new Error('not sealed for this project');
+  return openOne(key, project, m[2] as string, m[3] as string, removed);
+}
+
 /**
  * Opens everything sealed in a string. `keyOf` gives the key of a project; without one, or
  * with a wrong one, `locked` stands there instead. `removed` takes the place of deleted pictures.
@@ -127,7 +138,7 @@ export async function openText(
     let plain = o.locked;
     if (key) {
       try {
-        plain = followImages(text.decode(await openBytes(key, `text.${project}`, fromBase64Url(data))), references, o.removed);
+        plain = await openOne(key, project, data, references, o.removed);
       } catch {
         // Another key, or damaged: it stays locked, and the sealed text on the server stays as it is.
       }
