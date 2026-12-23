@@ -1,6 +1,6 @@
 # Android: what is done and what is not
 
-State of 23 December 2026. The work is tracked in https://github.com/aiyu-ayaan/tasker/issues/1.
+State of 24 December 2026. The work is tracked in https://github.com/aiyu-ayaan/tasker/issues/1.
 
 - **Done** means: built, and seen working on the emulator or covered by a test that passed.
 - **Built, not tested** means: the code is there and compiles, but nobody has tried it on a device yet.
@@ -38,6 +38,14 @@ State of 23 December 2026. The work is tracked in https://github.com/aiyu-ayaan/
 ## Known bugs
 
 - [ ] **Bottom bar and lists:** check that the + button never hides the end of a row that matters.
+
+## Ask AI: limits, for later
+
+Tracked in https://github.com/aiyu-ayaan/tasker/issues/25.
+
+- [x] Ask AI for a selection or the page, Replace, Insert below, Discard, undo and redo, none in encrypted projects
+- [ ] Turning the phone to landscape while an answer is open loses the answer, because the layout changes
+- [ ] Not tried on a device: the viewer role, Stop, Translate, a result from a tone, AI in task descriptions, back button on the sheet
 
 ## Built, not tested
 
