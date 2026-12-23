@@ -397,8 +397,11 @@ jobs:
               echo "Docker: \`$IMAGE:$VERSION\` and \`$IMAGE-live:$VERSION\` ([docker-compose.yml](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docker-compose.yml))"
               echo "Built for this release: \`${{ needs.plan.outputs.targets }}\`"
             } >> notes.md
+            # GitHub lists no pre-release in the sidebar, so until the first stable release each one is the latest.
+            flag=--latest
+            if [ "$CHANNEL" != latest ] && gh release list --json tagName -q '.[].tagName' | grep -qv -- -; then flag=--prerelease; fi
             gh release create "v$VERSION" $files --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md \
-              $([ "$CHANNEL" = latest ] && echo --latest || echo --prerelease)
+              $flag
           fi
 
       - uses: docker/setup-buildx-action@v3
