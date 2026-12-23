@@ -24,8 +24,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 
 | Path | Contents |
 |---|---|
-| `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `shares.ts` sharing, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3), `files.ts` other uploads (same store) |
-| `src/client/` | React + zustand. `store.ts` state and actions, `api.ts` HTTP, `events.ts` SSE, `ui/` views, `design/` design book and editor, `notes/` note pages (same editor) |
+| `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `shares.ts` sharing, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3), `files.ts` other uploads (same store), `ai.ts`/`aiLimits.ts`/`aiAdmin.ts` AI |
+| `src/client/` | React + zustand. `store.ts` state and actions, `api.ts` HTTP, `events.ts` SSE, `ui/` views, `design/` design book and editor, `notes/` note pages (same editor), `admin/` the page `/admin` (an entry of its own, web only) |
 | `live/` | Rust live server: connections, open notes, `live.db`. `doc.rs` one task per note, `wire.rs` protocol (other end: `src/client/liveSocket.ts`) |
 | `src/bridge/` | The MCP tools (`mcpServer.ts`, `mcpTools.ts`) as a local program for encrypted projects; built to `dist/client/tasker-mcp.cjs` |
 | `src/shared/` | Types, zod schemas, pure logic used by both; `i18n/` strings |
@@ -38,6 +38,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - Every project has an owner (`resource_owner`). `guard` in `src/server/access.ts` refuses requests that name
   things the person has no role for (`view`, `edit`, `owner`; `null` user = guest); a new data route must be added to `ROUTES` there or it answers 404. Whatever lists things
   takes a `Scope`; whatever publishes an event names its `Audience`, and `heard` decides who gets it.
+- AI shows nowhere until an administrator has set it up (`ai` in the start data is `null`), and never in encrypted projects.
 - `/s/<id>` shows one shared project or page alone (`FILE` in `src/client/file.ts`). What the client hides for viewers
   is convenience; the server refuses it.
 - User-facing text goes in `src/shared/i18n/en.json`, read with `tx('file.key', arg0)`. Never hard-code it.

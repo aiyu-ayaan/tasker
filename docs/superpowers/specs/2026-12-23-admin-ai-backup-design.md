@@ -20,7 +20,7 @@ One person writes this, another reviews it: every part below is its own series o
   Gateway, OpenAI-compatible (covers OpenAI, OpenRouter, Ollama and others), Anthropic, Google. The calls go through
   Vercel's AI SDK, which runs here; an account at Vercel is needed only for their hosted gateway.
 - Fallback: a request goes to the first provider that is on. On a network error, a timeout, 401, 403, 408, 429 or 5xx
-  it goes to the next. A refusal because of the request itself (400) does not. Once the first words have reached the
+  it goes to the next. A refusal (400) as well: some services answer a wrong key like that. Once the first words have reached the
   person there is no switching. The panel shows the last error of each provider and has a "Test" button.
 - Keys are sealed with `SERVER_KEY` from the environment and never sent back to a browser, only whether there is one.
 - Groups: made by administrators, each with a number of prompts per day or "unlimited". One is the default group; it

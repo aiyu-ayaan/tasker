@@ -67,7 +67,16 @@ a long line of dashes with text behind it froze the Android overview (`2a8dd12`)
 opened by keyboard in a read-only text (`bed3577`). The first has no automatic test: only Android's own Regex is slow
 there, not that of the JVM on which the unit tests run.
 
-## On hold
+## Administration and AI (#16, #23)
 
-Server owner, administrators and `/admin` (#16), AI (#23) and backups (#24) were stopped before any code was written.
-Design: [admin-ai-backup-design.md](superpowers/specs/2026-12-23-admin-ai-backup-design.md).
+Design: [admin-ai-backup-design.md](superpowers/specs/2026-12-23-admin-ai-backup-design.md). Built: the server owner,
+`/admin` (web only) with People, Sign-in, AI and Images, and "Ask AI" on web, desktop and Android.
+
+- Server: `ai.ts` asks the providers in order, `aiLimits.ts` counts prompts, `aiAdmin.ts` is what `/admin` calls. The
+  instructions for each action stand in `ai.ts`, what can be asked for in `src/shared/ai.ts`.
+- Unlike the design, a 400, 413 or 422 goes on to the next provider too: Google and xAI answer a wrong key with 400.
+- Web: `AskAi.tsx` is the panel, `editor/aiText.ts` brings the answer into the text. Android: `AskAi.kt` and `AiText.kt`.
+- Services to choose by name are in `src/client/admin/aiPresets.ts`; all but three are only an address.
+- AI is not offered in encrypted projects.
+
+Backups (#24) have no code yet.
