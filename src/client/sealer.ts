@@ -35,6 +35,10 @@ export class Sealer {
     return [...this.sealed].filter((p) => !this.keys.has(p));
   }
 
+  get any(): boolean {
+    return this.sealed.size > 0;
+  }
+
   /** The encrypted project something is in, or `null`. */
   projectOf(id: unknown): string | null {
     // Nothing lies deeper than that; it ends also if the data goes in a circle.
@@ -149,6 +153,7 @@ export class Sealer {
     };
     if (area === 'kind') await (b ? fields(b, a as Kind, o['changes']) : fields(o['projectId'] ?? o['releaseId'], a as Kind, o));
     else if (area === 'drawings') await (a ? fields(a, 'drawing', o['changes']) : fields(o['taskId'] ?? o['milestoneId'], 'drawing', o));
+    else if (area === 'duplicate') await fields(o['id'], 'task', o);
     else if (area === 'steps') {
       for (const s of o['steps'] as Fields[]) if (s['op'] === 'patch') await fields(s['id'], s['kind'] as Kind, s['changes']);
     } else if (area === 'bulk') {

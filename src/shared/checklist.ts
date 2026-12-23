@@ -221,3 +221,11 @@ export function replaceItems(
   }
   return lines.join('\n');
 }
+
+/** The checkboxes (without `which` all open ones) and sections that become tasks of their own, in their order. */
+export function convertibleParts(desc: string, which?: number[], headings?: number[]): (ChecklistItem | HeadingSection)[] {
+  const sections = headings ? convertibleSections(desc, headings) : [];
+  // Eine Checkbox in einem gewählten Abschnitt geht mit diesem.
+  const items = (headings && !which ? [] : convertibleItems(desc, which)).filter((it) => !sections.some((s) => s.from < it.from && it.from < s.to));
+  return [...sections, ...items].sort((a, b) => a.from - b.from);
+}

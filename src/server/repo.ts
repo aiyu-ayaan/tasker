@@ -31,7 +31,7 @@ import type {
   Undoable,
 } from '../shared/api.js';
 import type { ChangelogData } from '../shared/changelog.js';
-import { convertibleItems, convertibleSections, replaceItems } from '../shared/checklist.js';
+import { convertibleParts, replaceItems } from '../shared/checklist.js';
 import { parentStatusAfter } from '../shared/parentStatus.js';
 import { refsIn, type RefStub } from '../shared/refs.js';
 import { effectiveReleases } from '../shared/releaseOf.js';
@@ -1350,10 +1350,11 @@ const containerOf = (row: Record<string, unknown>): Container => ({
  * Prototyp. Angelegtes lässt sich nicht zurücknehmen, deshalb kommt hier auch
  * kein Gegen-Schritt heraus.
  */
-export function duplicate(ctx: DbCtx, id: string): { id: string } {
+export function duplicate(ctx: DbCtx, id: string, title?: string): { id: string } {
   return ctx.sqlite.transaction(() => {
     const row = readRow(ctx, 'task', id);
     if (!row) throw new NotFound();
+    if (title !== undefined) checkSealed(ctx, String(row['project_id']), 'task', { title });
 
     const copy = (source: Record<string, unknown>, parentId: string | null, title: string): string => {
       const copyId = newId('t');
@@ -1375,7 +1376,7 @@ export function duplicate(ctx: DbCtx, id: string): { id: string } {
     const where = containerOf(row);
     const index = containerIds(ctx, where).indexOf(id) + 1;
 
-    const copyId = copy(row, (row['parent_id'] as string | null) ?? null, tx('repo.copy', row['title'] ?? ''));
+    const copyId = copy(row, (row['parent_id'] as string | null) ?? null, title ?? tx('repo.copy', row['title'] ?? ''));
     reorder(ctx, where, copyId, index);
     return { id: copyId };
   })();
@@ -1570,14 +1571,7 @@ export function checklistToSubtasks(
     if (row['version'] !== version) throw new Conflict(read(ctx, 'task', id));
     if (row['doc']) throw new Error(tx('repo.aDocPageHasNo'));
     const desc = (row['desc'] as string | null) ?? '';
-    const sections = headings ? convertibleSections(desc, headings) : [];
-    // Eine Checkbox in einem gewählten Abschnitt geht mit diesem.
-    const items = [
-      ...sections,
-      ...(headings && !which ? [] : convertibleItems(desc, which)).filter(
-        (it) => !sections.some((s) => s.from < it.from && it.from < s.to),
-      ),
-    ].sort((a, b) => a.from - b.from);
+    const items = convertibleParts(desc, which, headings);
     if (!items.length) {
       throw new Error(headings ? tx('repo.noHeadingToConvert') : tx('repo.noOpenCheckboxToConvert'));
     }

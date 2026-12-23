@@ -235,6 +235,23 @@ export const imageUrl = (id: string, size: 'gross' | 'klein' = 'gross'): string 
 export const imageMarkdown = (m: { id: string; name: string }): string =>
   `![${m.name.replace(/[[\]]/g, '')}](${imageUrl(m.id)})`;
 
+/**
+ * The server cannot search in sealed titles, so the search happens here.
+ * shortcut: brings the whole archive for every search, keep it for a moment if archives of thousands get slow.
+ */
+async function searchArchive(text: string, o: { projectId?: string; offset?: number }): Promise<ArchivePage> {
+  const all: ArchivePage = { total: 0, entries: [], tasks: [], milestones: [] };
+  let page: ArchivePage;
+  do {
+    page = await api.archivePage({ ...(o.projectId ? { projectId: o.projectId } : {}), offset: all.entries.length, limit: 200 });
+    all.entries.push(...page.entries);
+    all.tasks.push(...page.tasks);
+    all.milestones.push(...page.milestones);
+  } while (page.entries.length && all.entries.length < page.total);
+  const found = all.entries.filter((e) => e.title.toLowerCase().includes(text.toLowerCase()));
+  return { ...all, total: found.length, entries: found.slice(o.offset ?? 0, (o.offset ?? 0) + 50) };
+}
+
 export type { Settings } from '@shared/model.js';
 import type { Settings } from '@shared/model.js';
 
@@ -327,7 +344,7 @@ export const api = {
   move: <T>(id: string, version: number, target: Record<string, unknown>) =>
     post<T>('/api/move', { id, version, ...target }),
 
-  duplicate: (id: string) => post<{ id: string }>('/api/duplicate', { id }),
+  duplicate: (id: string, title?: string) => post<{ id: string }>('/api/duplicate', { id, ...(title === undefined ? {} : { title }) }),
 
   /** „In Milestone umwandeln“ – gibt den neuen Milestone und die Rücknahme zurück. */
   convert: (id: string, version: number) =>
@@ -390,8 +407,10 @@ export const api = {
   convertCodecksRefs: (csvs: string[], dryRun: boolean) =>
     post<CodecksRefsResult>('/api/import/codecks-refs', { csvs, dryRun }),
 
-  archivePage: (params: { q?: string; projectId?: string; offset?: number }) => {
+  archivePage: async (params: { q?: string; projectId?: string; offset?: number; limit?: number }): Promise<ArchivePage> => {
+    if (params.q && sealer.any) return searchArchive(params.q, params);
     const q = new URLSearchParams();
+    if (params.limit) q.set('limit', String(params.limit));
     if (params.offset) q.set('offset', String(params.offset));
     if (params.q) q.set('q', params.q);
     if (params.projectId) q.set('projectId', params.projectId);

@@ -24,6 +24,7 @@ Object.assign(globalThis, {
 const { api } = await import('../client/api.js');
 const { sealer, Sealer } = await import('../client/sealer.js');
 const keyring = await import('../client/keyring.js');
+const { checklistToSubtasks, deleteDrawing } = await import('../client/sealedWork.js');
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-sealed-client-'));
 const realFetch = globalThis.fetch;
@@ -119,6 +120,82 @@ describe('the client in an encrypted project', () => {
     await api.restoreTrash(trashId);
     assert.equal((await read())?.title, 'xAfter');
     hidden('xBefore', 'xAfter', 'xLate', 'xa"', 'xb"');
+  });
+
+  const taskNow = async (id: string): Promise<Task> => (await api.bootstrap()).tasks.find((t) => t.id === id) as Task;
+
+  it('makes subtasks of a checklist, and one undo brings the text back', async () => {
+    const desc = '- [ ] xOne\n  - xDetail\n- [x] xDone\n- [ ] xTwo';
+    const task = await api.create<Task>('task', { projectId: project.id, title: 'xParent', desc });
+    const { count, undo } = await checklistToSubtasks(task);
+    assert.equal(count, 2);
+    const { tasks } = await api.bootstrap();
+    const kids = tasks.filter((t) => t.parentId === task.id);
+    assert.deepEqual(kids.map((k) => k.title).sort(), ['xOne', 'xTwo']);
+    assert.match(kids.find((k) => k.title === 'xOne')?.desc ?? '', /xDetail/);
+    const after = (await taskNow(task.id)).desc;
+    assert.ok(kids.every((k) => after.includes(`$${k.ref}`)) && after.includes('xDone') && !after.includes('xDetail'), after);
+    await api.steps(undo);
+    const back = await api.bootstrap();
+    assert.equal(back.tasks.find((t) => t.id === task.id)?.desc, desc);
+    assert.ok(!back.tasks.some((t) => t.parentId === task.id));
+    // Somebody else changed the text meanwhile: nothing half done stays behind.
+    await assert.rejects(checklistToSubtasks(task));
+    assert.ok(!(await api.bootstrap()).tasks.some((t) => t.parentId === task.id));
+    hidden('xOne', 'xTwo', 'xDetail', 'xDone', 'xParent');
+  });
+
+  it('copies a task with everything below it', async () => {
+    const task = await api.create<Task>('task', { projectId: project.id, title: 'xOriginal', tags: ['xtag'] });
+    await api.create('task', { projectId: project.id, parentId: task.id, title: 'xKid' });
+    const { id } = await api.duplicate(task.id, 'xOriginal (copy)');
+    const { tasks } = await api.bootstrap();
+    const copy = tasks.find((t) => t.id === id);
+    assert.deepEqual([copy?.title, copy?.tags], ['xOriginal (copy)', ['xtag']]);
+    assert.equal(tasks.find((t) => t.parentId === id)?.title, 'xKid');
+    hidden('xOriginal', 'xKid', 'xtag', '(copy)');
+  });
+
+  it('turns a task into a milestone and back', async () => {
+    const task = await api.create<Task>('task', { projectId: project.id, title: 'xBig', desc: 'xText', tags: ['xtag'] });
+    await api.create('task', { projectId: project.id, parentId: task.id, title: 'xPart' });
+    const { id, undo } = await api.convert(task.id, (await taskNow(task.id)).version);
+    const ms = (await api.bootstrap()).milestones.find((m) => m.id === id) as Milestone;
+    assert.deepEqual([ms.title, ms.desc], ['xBig', 'xText']);
+    await api.steps(undo);
+    assert.equal((await taskNow(task.id)).title, 'xBig');
+    const again = await api.convert(task.id, (await taskNow(task.id)).version);
+    const m = (await api.bootstrap()).milestones.find((x) => x.id === again.id) as Milestone;
+    const t = await api.convertMilestone(m.id, m.version);
+    assert.deepEqual([(await taskNow(t.id)).title, (await taskNow(t.id)).desc], ['xBig', 'xText']);
+    hidden('xBig', 'xText', 'xPart', 'xtag');
+  });
+
+  it('deletes a drawing together with its place in the text', async () => {
+    const task = await api.create<Task>('task', { projectId: project.id, title: 'x', desc: 'xAbove\n\n![[zeichnung:xSketch]]\n\nxBelow' });
+    const d = await api.addDrawing({ kind: 'task', id: task.id }, 'xSketch');
+    // Somebody else changed the text meanwhile: the drawing stays.
+    await assert.rejects(deleteDrawing(d.id, d.name, 'task', { ...task, version: task.version + 5 }));
+    assert.ok((await api.bootstrap()).drawings.some((x) => x.id === d.id));
+    const { undo } = await deleteDrawing(d.id, d.name, 'task', task);
+    assert.equal((await taskNow(task.id)).desc, 'xAbove\n\nxBelow');
+    await api.steps(undo);
+    const boot = await api.bootstrap();
+    assert.equal(boot.tasks.find((t) => t.id === task.id)?.desc, task.desc);
+    assert.equal(boot.drawings.find((x) => x.id === d.id)?.name, 'xSketch');
+  });
+
+  it('searches in the archive, page by page', async () => {
+    for (let i = 0; i < 53; i++) {
+      const t = await api.create<Task>('task', { projectId: project.id, title: i % 26 ? `xNeedle ${i}` : 'xHay' });
+      await api.archive('task', t.id);
+    }
+    const first = await api.archivePage({ q: 'xneedle', projectId: project.id });
+    assert.deepEqual([first.total, first.entries.length], [50, 50]);
+    const rest = await api.archivePage({ q: 'xneedle', projectId: project.id, offset: 45 });
+    assert.equal(rest.entries.length, 5);
+    assert.ok(rest.entries.every((e) => rest.tasks.some((t) => t.id === e.id)));
+    hidden('xNeedle', 'xneedle', 'xHay');
   });
 
   it('labels tasks of several projects at once, each with its own key', async () => {

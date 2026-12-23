@@ -306,7 +306,8 @@ export type CodecksSummary = {
 };
 
 /** „Duplizieren“ aus dem Kontextmenü: eine Aufgabe samt allem, was daran hängt. */
-export const duplicateBody = z.object({ id });
+/** `title`: of the copy. In an encrypted project only the client can make it. */
+export const duplicateBody = z.object({ id, title: title.optional() });
 
 /** „In Milestone umwandeln“: aus dem Task wird ein vorbereiteter Milestone. */
 export const convertBody = z.object({ id, version: z.number().int().positive() });

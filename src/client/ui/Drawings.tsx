@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type Drawing, type DrawingOwner, drawingsOf } from '../api.js';
 import { useStore } from '../store.js';
+import { uniqueName } from '@shared/drawingName.js';
 import { DrawingEditor } from './DrawingEditor.js';
 import { tx } from '../../shared/i18n/index.js';
 
@@ -61,7 +62,7 @@ export function useDrawings(owner: DrawingOwner, desc: string): DrawingsApi {
   async function add(place?: (token: string) => void): Promise<void> {
     setBusy(true);
     try {
-      const created = await api.addDrawing({ kind, id });
+      const created = await api.addDrawing({ kind, id }, uniqueName(undefined, metas));
       // Wie im Prototyp: die neue Zeichnung hängt gleich in der Beschreibung.
       const token = `![[zeichnung:${created.name}]]`;
       if (place) place(token);

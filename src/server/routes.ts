@@ -682,7 +682,7 @@ export function dataRoutes(
     const body = duplicateBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
     // Die Kopie bringt einen ganzen Teilbaum mit – andere Tabs laden neu.
-    return run(c, bus, () => duplicate(ctx, body.data.id), {
+    return run(c, bus, () => duplicate(ctx, body.data.id, body.data.title), {
       status: 201,
       event: () => ({ type: 'reload', reason: tx('routes.duplicated') }),
     });

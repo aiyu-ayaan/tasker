@@ -5,6 +5,7 @@ import { newId } from './ids.js';
 import { isPacked, pack, unpack } from './packing.js';
 import { Conflict, NotFound } from './repo.js';
 import { checkSealed, isSealed } from './sealing.js';
+import { stripEmbed, uniqueName } from '../shared/drawingName.js';
 import { tx } from '../shared/i18n/index.js';
 
 /**
@@ -237,26 +238,10 @@ export function removeDrawing(ctx: DbCtx, id: string): Undoable & { ownerId: str
   })();
 }
 
-/** Nimmt die Einbettung heraus, wie der Prototyp: ohne Lücke von Leerzeilen. */
-export const stripEmbed = (desc: string, name: string): string =>
-  desc
-    .split(`![[zeichnung:${name}]]`)
-    .join('')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-
 function readDrawing(ctx: DbCtx, id: string): Drawing {
   const row = ctx.sqlite.prepare(`SELECT ${COLUMNS} FROM drawing WHERE id = ?`).get(id) as Row | undefined;
   if (!row) throw new NotFound();
   return toDrawing(row);
-}
-
-/** Namen müssen je Besitzer eindeutig sein, damit `![[zeichnung:Name]]` trifft. */
-function uniqueName(wanted: string | undefined, existing: { name: string }[]): string {
-  const base = (wanted ?? '').trim() || tx('drawings.drawing');
-  const taken = new Set(existing.map((d) => d.name));
-  if (!taken.has(base)) return base;
-  for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;
 }
 
 /**

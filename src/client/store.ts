@@ -1,4 +1,6 @@
 import { loadKeys } from './keyring.js';
+import { checklistToSubtasks, deleteDrawing } from './sealedWork.js';
+import { sealer } from './sealer.js';
 import { VIEWS, type View } from './where.js';
 import { create } from 'zustand';
 import type { BulkAction, Kind, Role, Step } from '@shared/api.js';
@@ -1214,7 +1216,8 @@ export const useStore = create<State>((set, get) => ({
 
   duplicateTask: async (id) => {
     try {
-      const copy = await api.duplicate(id);
+      const task = get().ws?.task(id);
+      const copy = await api.duplicate(id, task ? tx('repo.copy', task.title).slice(0, 500) : undefined);
       await get().load();
       // Anlegen lässt sich nicht zurücknehmen – deshalb nur die Meldung.
       set({ selected: copy.id, toast: tx('store.duplicated'), toastUndo: false });
@@ -1261,7 +1264,9 @@ export const useStore = create<State>((set, get) => ({
     const task = get().ws?.task(id);
     if (!task) return;
     try {
-      const { count, undo } = await api.checklist(id, task.version, items, headings);
+      const { count, undo } = await (sealer.projectOf(id)
+        ? checklistToSubtasks(task, items, headings)
+        : api.checklist(id, task.version, items, headings));
       get().setCollapsed(id, false);
       await get().load();
       remember(count === 1 ? tx('store.oneSubtaskCreated') : tx('store.subtasksCreated', count), undo);
@@ -1369,7 +1374,9 @@ export const useStore = create<State>((set, get) => ({
 
   removeDrawing: async (id, name) => {
     try {
-      const { undo } = await api.deleteDrawing(id);
+      const meta = sealer.projectOf(id) ? get().boot?.drawings.find((d) => d.id === id) : null;
+      const owner = meta && (get().ws?.task(meta.taskId) ?? get().ws?.milestone(meta.milestoneId));
+      const { undo } = await (owner ? deleteDrawing(id, name, meta.taskId ? 'task' : 'milestone', owner) : api.deleteDrawing(id));
       await get().load();
       remember(tx('store.drawingDeleted', name), undo);
     } catch (e) {

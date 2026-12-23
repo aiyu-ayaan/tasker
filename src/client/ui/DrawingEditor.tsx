@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ApiError, api, type Drawing, type Scene } from '../api.js';
+import { uniqueName } from '@shared/drawingName.js';
+import { ApiError, api, drawingsOf, type Drawing, type Scene } from '../api.js';
 import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
 import { imageOf } from './previews.js';
@@ -95,7 +96,10 @@ export function DrawingEditor({ drawing, onClose }: { drawing: Drawing; onClose:
 
   async function close(): Promise<void> {
     await flush();
-    if (name.trim() && name !== drawing.name) await save({ name: name.trim() });
+    if (name.trim() && name !== drawing.name) {
+      const others = drawingsOf(useStore.getState().boot?.drawings, (drawing.taskId ?? drawing.milestoneId) as string).filter((d) => d.id !== drawing.id);
+      await save({ name: uniqueName(name, others) });
+    }
     // Die Namen stehen im Startpaket, deshalb einmal nachladen.
     await reload();
     onClose();
