@@ -321,7 +321,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           reading={false}
           onJump={reveal}
           addRef={addRef}
-          {...(canAdd ? { onNewPage: addSubpage } : {})}
+          {...(canAdd ? { onNewPage: (title: string) => addNote({ projectId: note.projectId, parentId: note.id, title }, false) } : {})}
         />
       )}
 

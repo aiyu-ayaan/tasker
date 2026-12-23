@@ -6,6 +6,7 @@ import { installBack } from './back.js';
 import './styles.css';
 import './app.css';
 import { installLigatures } from './ligatures.js';
+import { installPageLinks } from './pageLinks.js';
 import { installTouchMenu } from './touchMenu.js';
 import { syncUrl } from './url.js';
 import { tx } from '../shared/i18n/index.js';
@@ -13,6 +14,7 @@ import { tx } from '../shared/i18n/index.js';
 installBack();
 syncUrl();
 installLigatures();
+installPageLinks();
 installTouchMenu();
 
 const root = document.getElementById('root');

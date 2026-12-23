@@ -109,6 +109,12 @@
   margin: 28px 0 8px;
   font: 700 1.2em/1.35 var(--read);
 }
+.book.notes .pm .md-h1 {
+  font-size: 1.5em;
+}
+.book.notes .pm .md-h3 {
+  font-size: 1.05em;
+}
 /* The toolbar stays in reach on long pages. */
 .book.notes .sec-tools {
   position: sticky;

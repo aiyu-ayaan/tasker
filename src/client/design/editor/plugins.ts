@@ -15,6 +15,7 @@ import { todayStamp } from '@shared/designStats.js';
 import { LIVE_FIELD } from '@shared/live.js';
 import { redoCommand, undoCommand, ySyncPlugin, ySyncPluginKey, yUndoPlugin } from 'y-prosemirror';
 import type { LiveDoc } from '../../liveSocket.js';
+import { blockDecorations, pageBlocks } from './blocks.js';
 import { liveCursors } from './cursors.js';
 import { schema } from './schema.js';
 import { tx } from '../../../shared/i18n/index.js';
@@ -32,11 +33,13 @@ export type EditorEnv = {
   guide: () => string;
   /** Strg+K: Link setzen (die schwebende Leiste fragt nach der Adresse). */
   onLink: () => void;
+  /** What a link to this page shows now, or `null` if one cannot see the page. */
+  page: (id: string) => string | null;
 };
 
 /* ------------------------------------------------------------- Befehle */
 
-const inType = ($pos: ResolvedPos, type: NodeType): number => {
+export const inType = ($pos: ResolvedPos, type: NodeType): number => {
   for (let d = $pos.depth; d > 0; d--) if ($pos.node(d).type === type) return d;
   return -1;
 };
@@ -429,7 +432,7 @@ const decoKey = new PluginKey<{ focused: boolean }>('design-deco');
 export const refreshDecorations = (tr: Transaction): Transaction => tr.setMeta(decoKey, { refresh: true });
 
 function decorate(doc: PMNode, env: EditorEnv, focused: boolean): DecorationSet {
-  const decos: Decoration[] = [];
+  const decos: Decoration[] = blockDecorations(doc, env);
   const terms = env.terms();
   const names = terms.map((t) => t.term);
   const seen = new Set<string>();
@@ -578,6 +581,7 @@ export function designPlugins(env: EditorEnv, live?: Together): Plugin[] {
     // Zuerst, damit Pfeiltasten und Mehrfachauswahl in Tabellen bei ihr landen.
     tableEditing(),
     designInputRules(env),
+    ...pageBlocks(),
     ...designKeymap(env),
     ...(live ? [] : [history()]),
     gapCursor(),
