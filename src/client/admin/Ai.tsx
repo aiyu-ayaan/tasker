@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { AI_KINDS, type AiAdmin, type AiGroup, type AiKind, type AiPerson, type AiProvider } from '@shared/ai.js';
+import { type AiAdmin, type AiGroup, type AiKind, type AiPerson, type AiProvider } from '@shared/ai.js';
 import { api } from '../api.js';
 import { message, Row } from '../ui/setParts.js';
 import { tx } from '../../shared/i18n/index.js';
 import type { Say } from './Admin.js';
+import { PRESETS, presetOf } from './aiPresets.js';
 
 type Act = (what: () => Promise<AiAdmin>, said?: string) => Promise<boolean>;
 
@@ -44,8 +45,8 @@ export function Ai({ say }: { say: Say }) {
 
       <h3>{tx('admin.aiProviders')}</h3>
       <p className="pf-hint">{tx('admin.aiProvidersHint')}</p>
-      {ai.providers.map((p, i) => (
-        <Provider key={p.id} p={p} all={ai.providers} at={i} act={act} />
+      {ai.providers.map((p) => (
+        <Provider key={p.id} p={p} act={act} />
       ))}
       <details className="set-provider" key={`new${ai.providers.length}`}>
         <summary>
@@ -53,6 +54,8 @@ export function Ai({ say }: { say: Say }) {
         </summary>
         <ProviderForm onSave={(v) => act(() => api.addAiProvider(v))} />
       </details>
+
+      {ai.providers.length > 1 && <Priority all={ai.providers} act={act} />}
 
       <h3>{tx('admin.aiGroups')}</h3>
       <p className="pf-hint">{tx('admin.aiGroupsHint')}</p>
@@ -70,13 +73,76 @@ export function Ai({ say }: { say: Say }) {
   );
 }
 
-function Provider({ p, all, at, act }: { p: AiProvider; all: AiProvider[]; at: number; act: Act }) {
-  const [test, setTest] = useState<string | null>(null);
-  const move = (by: number): void => {
-    const ids = all.map((x) => x.id);
-    ids.splice(at + by, 0, ...ids.splice(at, 1));
+/** Who is asked first, and who if that one does not answer. */
+function Priority({ all, act }: { all: AiProvider[]; act: Act }) {
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const move = (id: string, to: number): void => {
+    const ids = all.map((p) => p.id);
+    const from = ids.indexOf(id);
+    if (from < 0 || from === to) return;
+    ids.splice(to, 0, ...ids.splice(from, 1));
     void act(() => api.orderAiProviders(ids), '');
   };
+  const end = (): void => {
+    setDragged(null);
+    setOver(null);
+  };
+  return (
+    <>
+      <h3>{tx('admin.aiPriority')}</h3>
+      <p className="pf-hint">{tx('admin.aiPriorityHint')}</p>
+      <ol className="ai-order">
+        {all.map((p, i) => (
+          <li
+            key={p.id}
+            draggable
+            className={dragged && over === i ? 'over' : undefined}
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = 'move';
+              // Firefox drags nothing without data.
+              e.dataTransfer.setData('text/plain', p.name);
+              setDragged(p.id);
+            }}
+            onDragOver={(e) => {
+              if (!dragged) return;
+              e.preventDefault();
+              setOver(i);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragged) move(dragged, i);
+              end();
+            }}
+            onDragEnd={end}
+          >
+            <span className="ai-grip" aria-hidden="true">
+              ⠿
+            </span>
+            <span className="muted">{i + 1}.</span>
+            <div>
+              <b>{p.name}</b>
+              {!p.on && <span className="set-chip">{tx('settings.off')}</span>}
+              {p.error && <span className="set-chip">{tx('admin.aiError')}</span>}
+              <small>
+                {p.model} ({presetOf(p)?.name ?? tx('admin.aiOther')})
+              </small>
+            </div>
+            <button type="button" className="btn tiny ghost" disabled={i === 0} aria-label={tx('admin.aiUp', p.name)} onClick={() => move(p.id, i - 1)}>
+              ↑
+            </button>
+            <button type="button" className="btn tiny ghost" disabled={i === all.length - 1} aria-label={tx('admin.aiDown', p.name)} onClick={() => move(p.id, i + 1)}>
+              ↓
+            </button>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function Provider({ p, act }: { p: AiProvider; act: Act }) {
+  const [test, setTest] = useState<string | null>(null);
   const ask = async (): Promise<void> => {
     setTest(tx('admin.aiTesting'));
     const r = await api.testAiProvider(p.id).catch((e: unknown) => ({ ok: false, text: message(e, '') }));
@@ -86,9 +152,7 @@ function Provider({ p, all, at, act }: { p: AiProvider; all: AiProvider[]; at: n
   return (
     <details className="set-provider">
       <summary>
-        <b>
-          {at + 1}. {p.name}
-        </b>
+        <b>{p.name}</b>
         <span className="muted">{p.error ? tx('admin.aiError') : p.on ? tx('settings.on') : tx('settings.off')}</span>
       </summary>
       {p.error && (
@@ -104,12 +168,6 @@ function Provider({ p, all, at, act }: { p: AiProvider; all: AiProvider[]; at: n
         </button>
         <button className="btn tiny" onClick={() => void ask()}>
           {tx('admin.aiTest')}
-        </button>
-        <button className="btn tiny" disabled={at === 0} onClick={() => move(-1)}>
-          {tx('admin.aiUp')}
-        </button>
-        <button className="btn tiny" disabled={at === all.length - 1} onClick={() => move(1)}>
-          {tx('admin.aiDown')}
         </button>
         <Remove onYes={() => void act(() => api.removeAiProvider(p.id))} />
       </p>
@@ -132,33 +190,43 @@ const MODEL: Record<AiKind, string> = { openai: 'gpt-…, llama3.2', anthropic: 
 
 function ProviderForm({ p, onSave }: { p?: AiProvider; onSave: (v: Omit<AiProvider, 'id' | 'hasKey' | 'error' | 'errorAt'> & { key?: string }) => Promise<boolean> }) {
   const [kind, setKind] = useState<AiKind>(p?.kind ?? 'openai');
+  const [name, setName] = useState(p?.name ?? '');
+  const [baseUrl, setBaseUrl] = useState(p?.baseUrl ?? '');
+  const preset = presetOf({ kind, baseUrl });
+  const choose = (chosen: string): void => {
+    const next = PRESETS.find((x) => x.name === chosen);
+    setKind(next?.kind ?? 'openai');
+    setBaseUrl(next?.baseUrl ?? '');
+    // A name somebody has typed stays.
+    if (!name || name === preset?.name) setName(next?.name ?? '');
+  };
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const of = (name: string): string => String(f.get(name)).trim();
     const key = of('key');
-    void onSave({ kind, name: of('name'), baseUrl: of('baseUrl'), model: of('model'), on: p?.on ?? true, ...(key ? { key } : {}) });
+    void onSave({ kind, name: name.trim(), baseUrl: baseUrl.trim(), model: of('model'), on: p?.on ?? true, ...(key ? { key } : {}) });
   };
   return (
     <form onSubmit={submit}>
       <label className="field">
         <span>{tx('admin.aiKind')}</span>
-        <select value={kind} onChange={(e) => setKind(e.target.value as AiKind)}>
-          {AI_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {tx(`admin.aiKind.${k}`)}
-            </option>
+        <select value={preset?.name ?? ''} onChange={(e) => choose(e.target.value)}>
+          <option value="">{tx('admin.aiOther')}</option>
+          {PRESETS.map((x) => (
+            <option key={x.name}>{x.name}</option>
           ))}
         </select>
       </label>
       <label className="field">
         <span>{tx('admin.aiName')}</span>
-        <input name="name" required maxLength={80} defaultValue={p?.name} />
+        <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="field">
         <span>{tx(kind === 'openai' ? 'admin.aiAddress' : 'admin.aiAddressOptional')}</span>
-        <input name="baseUrl" type="url" required={kind === 'openai'} placeholder={kind === 'openai' ? 'https://api.openai.com/v1' : ''} defaultValue={p?.baseUrl} />
+        <input type="url" required={kind === 'openai'} placeholder={kind === 'openai' ? 'https://…/v1' : ''} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
       </label>
+      {kind === 'openai' && /\/\/(localhost|127\.)/.test(baseUrl) && <p className="pf-hint">{tx('admin.aiLocal')}</p>}
       <label className="field">
         <span>{tx('admin.aiModel')}</span>
         <input name="model" required maxLength={200} placeholder={MODEL[kind]} defaultValue={p?.model} />

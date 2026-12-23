@@ -45,6 +45,64 @@
   text-decoration: none;
 }
 
+.admin .field select {
+  padding: 9px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* The open list is drawn by the system, which takes only these two from here. */
+.admin option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.admin .ai-order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.admin .ai-order li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: grab;
+}
+
+.admin .ai-order li + li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.admin .ai-order li.over {
+  background: var(--accent-soft);
+}
+
+.admin .ai-order li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin .ai-order .set-chip {
+  margin-left: 8px;
+}
+
+.admin .ai-order small {
+  display: block;
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+
+.admin .ai-grip {
+  color: var(--faint);
+}
+
 .admin .ai-row {
   display: flex;
   flex-wrap: wrap;
