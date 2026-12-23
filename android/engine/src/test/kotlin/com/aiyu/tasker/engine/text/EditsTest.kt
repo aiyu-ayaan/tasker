@@ -125,7 +125,7 @@ class EditsTest {
                 val writable = line.type !in setOf("horizontal_rule", "embed")
                 val at = Caret(line.path, random.nextInt(line.text.length + 1))
                 val cell = line.frames.lastOrNull() is Frame.Cell
-                val step = random.nextInt(17)
+                val step = random.nextInt(21)
                 val e = runCatching {
                     when {
                         !writable -> Edits.removeBlock(doc, line.path)
@@ -144,6 +144,10 @@ class EditsTest {
                         step == 12 && cell -> Edits.addColumn(doc, line.path)
                         step == 13 -> Edits.removeBlock(doc, line.path)
                         step == 14 -> Edits.insertRef(doc, at, 142)
+                        step == 16 -> Edits.insertColumns(doc, line.path, 2)
+                        step == 17 -> Edits.setColour(doc, line.path, 0, line.text.length, Colour("red", false))
+                        step == 18 -> Edits.addTodo(doc, line.path, "x", at)
+                        step == 19 -> Edits.setToggle(doc, line.path)
                         step == 15 -> Edits.shortcut(doc, at) ?: Edits.replace(doc, line.path, at.offset, line.text.length, "")
                         else -> Edits.replace(doc, line.path, minOf(at.offset, 2), at.offset, "x\ny")
                     }
@@ -195,5 +199,64 @@ class EditsTest {
         assertTrue(isCallout("💡 a") && isCallout("⚠️ a") && !isCallout("a 💡") && !isCallout("") && !isCallout("1"))
         assertEquals("n1", pageIdOf("/s/n1"))
         assertNull(pageIdOf("/s/n1/../x"))
+    }
+
+    @Test fun `addresses of our own`() {
+        for (c in COLOURS) for (back in listOf(true, false)) assertEquals(Colour(c, back), colourOf(colourHref(Colour(c, back))))
+        assertEquals("color:red-bg", colourHref(Colour("red", true)))
+        assertNull(colourOf("color:mauve")); assertNull(colourOf("https://red"))
+        assertEquals("button:task?title=Call%20Bob%20%281%2B1%29%20%26%20%E2%9C%93%21", buttonHref("task", "Call Bob (1+1) & ✓!"))
+        assertEquals(ButtonAction("task", "Call Bob (1+1) & ✓!"), buttonOf(buttonHref("task", "Call Bob (1+1) & ✓!")))
+        assertEquals("a+b", buttonOf("button:todo?title=a+b")?.title)
+        assertNull(buttonOf("button:task?title=%")); assertNull(buttonOf("button:task"))
+        assertEquals("u1", personIdOf(personHref("u1"))); assertNull(personIdOf("person:a/b"))
+        assertTrue(listOf("color:red", "Button:x", "person:1").all(::isOwnAddress) && !isOwnAddress("https://person:1"))
+        assertEquals(listOf(FileKind.Video, FileKind.Audio, FileKind.Other), listOf("mov", "ogg", "html").map { fileOf("/api/files/a-1.$it")?.kind })
+        assertNull(fileOf("https://x/api/files/a.mp4")); assertNull(fileOf("/api/files/../a.mp4"))
+    }
+
+    @Test fun `every new block survives being saved`() {
+        for (md in listOf("[text](color:red) and [b](color:blue-bg)", "```math\n\\frac{a}{b}\n```", "Is \$`E=mc^2`\$ .", "- ▥ a\n\n  - x\n\n- ▥ b", "[⟳ Title](/s/n1)",
+            "[Go](button:task?title=Call%20Bob%20%281%29)", "Ask [@Ann](person:u1) now", "[a b.mp4](/api/files/f1.mp4)")) assertEquals(md, serializeMarkdown(doc(md)))
+        fun line(md: String) = linesOf(doc(md))[0]
+        assertEquals("n1", line("[⟳ Title](/s/n1)").synced); assertNull(line("[Title](/s/n1)").synced); assertNull(line("x [⟳ Title](/s/n1)").synced)
+        assertEquals("f1", line("[a.mp4](/api/files/f1.mp4)").file?.id); assertNull(line("[a.mp4](/api/files/f1.mp4) x").file)
+        assertEquals(listOf(4 to 10), line("Is \$`E=mc^2`\$ .").math.map { it.from to it.to }); assertTrue(line("a `b` c").math.isEmpty())
+        assertEquals(listOf(true, true, false, false), listOf("""\frac{a}{b}""", """\{ a""", """\frac{a""", "}{").map(::balancedTex))
+        assertEquals("[New](/s/a) [⟳ New](/s/a) [x](/s/b)", withCurrentTitles("[Old](/s/a) [⟳ Old](/s/a) [x](/s/b)") { id -> "N[e]w".takeIf { id == "a" } })
+        for (t in listOf("`[Old](/s/a)`", "```\n[Old](/s/a)\n```", "![Old](/s/a)")) assertEquals(t, withCurrentTitles(t) { "N" })
+        assertEquals("[*x \\*y\\*](/s/a)".replaceFirst("*", ""), withCurrentTitles("[Old](/s/a)") { "x *y*" })
+        assertEquals(listOf(2, 2, 3, 3, 0), listOf("▾ a", "▥ a", "💡 a", "⚠️ a", "a").map(::signLength))
+    }
+
+    @Test fun `colours leave real links alone`() {
+        val d = doc("- ▾ one [two](https://x) three")
+        val red = Edits.setColour(d, listOf(0, 0, 0), 2, 15, Colour("red", false)).doc
+        assertEquals("- ▾ [one ](color:red)[two](https://x)[ three](color:red)", serializeMarkdown(red))
+        assertEquals(d, Edits.setColour(red, listOf(0, 0, 0), 2, 15, null).doc)
+    }
+
+    @Test fun `columns`() {
+        check("¦", "- ▥ ¦\n- ▥ ") { d, c -> Edits.insertColumns(d, c.path, 2) }
+        check("- ▥ one¦two\n- ▥ b", "- ▥ one\n\n  ¦two\n- ▥ b") { d, c -> Edits.enter(d, c) }
+        check("- ▥ one\n\n  two\n\n  ¦\n- ▥ b", "- ▥ one\n\n  two\n\n- ▥ b\n\n¦") { d, c -> Edits.enter(d, c) }
+        check("- ▥ a\n\n  b¦\n- ▥ c", "- ▥ a\n\n  - b¦\n\n- ▥ c") { d, c -> Edits.setKind(d, c.path, BlockKind.Bullet) }
+        check("- ▥ a¦\n- ▥ c", "- ▥ \n\n  ### a¦\n- ▥ c") { d, c -> Edits.setKind(d, c.path, BlockKind.Heading3) }
+        check("- ▥ ¦a\n- ▥ c", "¦a\n\nc") { d, c -> Edits.dropColumn(d, c.path.dropLast(1)) }
+        check("- ▥ a\n- ▥ ¦x", "- ▥ a¦") { d, c -> Edits.replace(d, c.path, 2, 3, "").doc.let { Edits.dropColumn(it, c.path.dropLast(1)) } }
+        val typed = Edits.insertColumns(doc(""), listOf(0), 2).let { Edits.replace(it.doc, it.caret!!.path, 2, 2, "a") }
+        val left = Edits.enter(typed.doc, typed.caret!!).let { Edits.enter(it.doc, it.caret!!) }
+        assertEquals(2 to Caret(listOf(1), 0), left.doc.content.size to left.caret)
+        assertEquals(listOf(0, 0, 1), linesOf(doc("- ▥\n\n  b\n- ▥ c")).map { (it.frames.last() as Frame.Bullet).column })
+        assertNull((linesOf(doc("- ▥ a\n- b"))[0].frames.last() as Frame.Bullet).column)
+    }
+
+    @Test fun `what a button adds`() {
+        val md = "[Go](button:todo?title=x)\n\nend¦"
+        check(md, "[Go](button:todo?title=x)\n\n- [ ] x\n\nend¦") { d, c -> Edits.addTodo(d, listOf(0), "x", c) }
+        check("[Go](button:todo?title=x)\n\n- [x] old¦", "[Go](button:todo?title=x)\n\n- [ ] x\n- [x] old¦") { d, c -> Edits.addTodo(d, listOf(0), "x", c) }
+        check(md, "[Go](button:todo?title=x)\n\n$7\n\nend¦") { d, c -> Edits.addRefBelow(d, listOf(0), 7, c) }
+        check("[a.pdf](/api/files/f.pdf)\n\nb\n\n¦c", "[a.pdf](/api/files/f.pdf)\n\nb¦c") { d, c -> Edits.backspace(d, c.path) }
+        check("[a.pdf](/api/files/f.pdf)\n\n¦c", "¦c") { d, c -> Edits.backspace(d, c.path) }
     }
 }

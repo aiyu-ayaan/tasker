@@ -80,12 +80,12 @@ fun linesOf(doc: DocNode): List<Line> {
         when (n.type) {
             "doc" -> each { _, _ -> null }
             "blockquote" -> isCallout(n.content.first().content.joinToString("") { it.lineText }).let { callout -> each { _, _ -> Frame.Quote(callout) } }
-            "bullet_list", "ordered_list" -> n.content.forEachIndexed { i, item ->
+            "bullet_list", "ordered_list" -> isColumns(n).let { columns -> n.content.forEachIndexed { i, item ->
                 val number = if (n.type == "ordered_list") (n.attrs.int("order") ?: 1) + i else null
                 item.content.forEachIndexed { j, c ->
-                    walk(c, path + i + j, frames + Frame.Bullet(number, item.attrs.bool("checked"), j == 0, path + i))
+                    walk(c, path + i + j, frames + Frame.Bullet(number, item.attrs.bool("checked"), j == 0, path + i, i.takeIf { columns }))
                 }
-            }
+            } }
             "table" -> n.content.forEachIndexed { r, row ->
                 row.content.forEachIndexed { c, cell ->
                     walk(cell, path + r + c, frames + Frame.Cell(r, c, row.content.size, cell.type == "table_header", cell.attrs.string("align"), path))

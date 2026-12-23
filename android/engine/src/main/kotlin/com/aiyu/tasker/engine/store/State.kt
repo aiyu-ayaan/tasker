@@ -94,6 +94,8 @@ data class TaskerState(
     val trash: TrashList? = null,
     val images: List<ImageEntry>? = null,
     val folders: List<ImageFolder> = emptyList(),
+    /** Who can open a project, as far as somebody asked (`Tasker.loadPeople`). */
+    val people: Map<String, List<Member>> = emptyMap(),
     /** Changes of others arrive right now. */
     val live: Boolean = false,
     /** The session ended while the app was open. */
