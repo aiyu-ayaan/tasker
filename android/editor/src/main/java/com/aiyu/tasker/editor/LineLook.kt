@@ -62,10 +62,12 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
     override fun filter(text: AnnotatedString): TransformedText {
         // The field can be a letter ahead of the line for a moment.
         if (text.text != START + line.text) return TransformedText(text, OffsetMapping.Identity)
+        // A picture is shown below its line. It keeps its place in the text, but takes no room there.
+        val own = StringBuilder(text.text).apply { for (p in line.spans) if (p.type == "image") setCharAt(p.from + 1, '\u200B') }
         val shown = buildAnnotatedString {
             var at = 0
-            for (e in extra) { append(text.text.substring(at, e.from)); append(e.shown); at = e.to }
-            append(text.text.substring(at).replace('\uFFFC', '▣'))
+            for (e in extra) { append(own.substring(at, e.from)); append(e.shown); at = e.to }
+            append(own.substring(at).replace('\uFFFC', '▣'))
             fun style(s: SpanStyle, from: Int, to: Int) = addStyle(s, mapping.originalToTransformed(from + 1).coerceAtMost(length), mapping.originalToTransformed(to + 1).coerceAtMost(length))
             for (s in line.spans) style(styleOf(s), s.from, s.to)
             for (c in coloured) style(styleOf(c.kind), c.from, c.to)
