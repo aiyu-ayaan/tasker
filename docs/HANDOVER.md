@@ -72,8 +72,12 @@ there, not that of the JVM on which the unit tests run.
 Design: [admin-ai-backup-design.md](superpowers/specs/2026-12-23-admin-ai-backup-design.md). Built: the server owner,
 `/admin` (web only) with People, Sign-in, AI and Images, and "Ask AI" on web, desktop and Android.
 
-- Server: `ai.ts` asks the providers in order, `aiLimits.ts` counts prompts, `aiAdmin.ts` is what `/admin` calls. The
-  instructions for each action stand in `ai.ts`, what can be asked for in `src/shared/ai.ts`.
+- Server: `ai.ts` asks the providers in order, `aiLimits.ts` counts prompts, `aiAdmin.ts` is what `/admin` calls. What
+  can be asked for stands in `src/shared/ai.ts`.
+- `aiPrompt.ts` is the system prompt: how to write (after Wikipedia's "Signs of AI writing"), what each action does, and
+  how many words, worked out from the text. The kind and title of the page go along. `aiClean.ts` takes out what weaker
+  models leave all the same: introductions, long dashes, curly quotes, marks of chat windows. It leaves alone what the
+  person's own text uses.
 - Unlike the design, a 400, 413 or 422 goes on to the next provider too: Google and xAI answer a wrong key with 400.
 - Web: `AskAi.tsx` is the panel, `editor/aiText.ts` brings the answer into the text. Android: `AskAi.kt` and `AiText.kt`.
 - The services to choose from are in `src/client/admin/aiServices.json`, made from models.dev by
@@ -83,5 +87,6 @@ Design: [admin-ai-backup-design.md](superpowers/specs/2026-12-23-admin-ai-backup
   only where the price is zero. The free plans of Google and Groq depend on the account and are only mentioned.
 - `aiUsage.ts` adds up tokens by person, day and model (table `ai_tokens`). Texts are never kept.
 - AI is not offered in encrypted projects.
+- Known: turning an Android phone to landscape while an answer is open loses the answer, because the layout changes.
 
 Backups (#24) have no code yet.
