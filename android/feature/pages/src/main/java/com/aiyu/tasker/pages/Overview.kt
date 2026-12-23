@@ -95,7 +95,7 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
 @Composable
 private fun Line(ws: Workspace, t: Task, state: TaskerState, project: Boolean, modifier: Modifier) {
     val shell = LocalShell.current
-    TaskRow(ws, t, modifier, project = project, milestone = true, canEdit = state.mayEdit(t.projectId), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.select(t.id) }
+    TaskRow(ws, t, modifier, project = project, milestone = true, multi = state.multi, canEdit = state.mayEdit(t.projectId), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.select(t.id) }
 }
 
 @Composable

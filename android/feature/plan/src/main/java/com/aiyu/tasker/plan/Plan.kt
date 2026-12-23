@@ -97,10 +97,10 @@ private fun Row(state: TaskerState, ws: Workspace, r: OutlineRow, plan: Schedule
             Box(modifier) {
                 families[task.id]?.let { Box(Modifier.align(Alignment.CenterStart).padding(start = 2.dp + 20.dp * r.depth.coerceAtMost(5)).size(3.dp, 22.dp).clip(MaterialTheme.shapes.extraSmall).background(hexColor(it))) }
                 TaskRow(
-                    ws, task, depth = r.depth, picked = task.id in state.multi || task.id == state.selected && hasSidePane(), picking = state.multi.isNotEmpty(), canEdit = state.mayEdit(task.projectId),
+                    ws, task, depth = r.depth, picked = task.id == state.selected && hasSidePane(), multi = state.multi, canEdit = state.mayEdit(task.projectId),
                     fold = if (kids.isEmpty()) null else ({ FoldButton(isCollapsed(folds, task.id), task.title) { t.setCollapsed(task.id, it) } }),
                     onMenu = { shell.menu(task.title) { taskMenu(shell, task.id) } },
-                ) { if (state.multi.isNotEmpty()) t.toggleMulti(task.id) else t.select(task.id) }
+                ) { t.select(task.id) }
             }
         }
     }
