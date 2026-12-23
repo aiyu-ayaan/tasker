@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'" />
+    <title>Tasker</title>
+    <style>
+      /* The system draws the window buttons into this bar and says with `titlebar-area-*` what is left of it. */
+      body {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        /* `BAR` in window.cjs. The page is as high as the window; the rest lies behind the view. */
+        height: 36px;
+        margin: 0;
+        padding: 0 8px 0 calc(env(titlebar-area-x, 0px) + 6px);
+        padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px);
+        border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+        font: 500 12.5px system-ui, sans-serif;
+        user-select: none;
+        -webkit-app-region: drag;
+      }
+      button {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 32px;
+        height: 26px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        -webkit-app-region: no-drag;
+      }
+      button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+      button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+      svg { width: 15px; height: 15px; fill: #1f6350; }
+      svg .task { fill: #c9951c; }
+      .dark svg { fill: #74c2a8; }
+      .dark svg .task { fill: #e6ae58; }
+      #title { overflow: hidden; margin-left: 6px; opacity: 0.8; text-overflow: ellipsis; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <button id="menu" type="button" aria-haspopup="menu">
+      <svg viewBox="24 24 208 208" aria-hidden="true">
+        <path d="M64 24H192A40 40 0 0 1 232 64V76A8 8 0 0 1 224 84H32A8 8 0 0 1 24 76V64A40 40 0 0 1 64 24Z" />
+        <path d="M96 76H160V224A8 8 0 0 1 152 232H104A8 8 0 0 1 96 224Z" />
+        <path class="task" d="M188 104H224A8 8 0 0 1 232 112V136A44 44 0 0 1 188 180A8 8 0 0 1 180 172V112A8 8 0 0 1 188 104Z" />
+      </svg>
+    </button>
+    <span id="title"></span>
+    <script src="titlebar.js"></script>
+  </body>
+</html>

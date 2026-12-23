@@ -17,4 +17,4 @@ A solid T with one task tucked under its arm. The symbol is drawn in a square of
 Leave at least the width of the stem free around it, and do not show it smaller than 16 px.
 
 The same shape is drawn in `src/client/public/favicon.svg`, `.mark` in `src/client/app.css`, the splash screens
-(`src/client/index.html`, `electron/splash.html`, `ic_splash.xml`), `ic_mark.xml` and `Mark.kt`. Change them together.
+(`src/client/index.html`, `electron/splash.html`, `ic_splash.xml`), `electron/titlebar.html`, `ic_mark.xml` and `Mark.kt`. Change them together.
