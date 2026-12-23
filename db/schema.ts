@@ -63,6 +63,8 @@ export const projects = sqliteTable('project', {
   mode: text('mode', { enum: ['both', 'tasks', 'notes'] }).notNull().default('both'),
   /** The project it sits under; sub-projects of a deleted one move to the top. */
   parentId: text('parent_id').references((): AnySQLiteColumn => projects.id, { onDelete: 'set null' }),
+  /** Encrypted: its texts are sealed on the devices (`src/shared/sealed.ts`), and readable ones are refused. */
+  sealed: integer('sealed', { mode: 'boolean' }).notNull().default(false),
   ...tracked,
 });
 
@@ -760,6 +762,27 @@ export const oauthIdentities = sqliteTable(
     email: text('email').notNull(),
   },
   (t) => [primaryKey({ columns: [t.provider, t.subject] }), index('oauth_identity_user_idx').on(t.userId)],
+);
+
+/** Somebody's account key, which only their devices know. `proof` tells a device whether a typed one is right. */
+export const accountKeys = sqliteTable('account_key', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  proof: text('proof').notNull(),
+});
+
+/** The keys of encrypted projects, each wrapped with somebody's account key. Like the owner, they outlive the trash. */
+export const projectKeys = sqliteTable(
+  'project_key',
+  {
+    projectId: text('project_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    wrapped: text('wrapped').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.userId] }), index('project_key_user_idx').on(t.userId)],
 );
 
 /** Angemeldete Sitzungen, damit „Abmelden“ tatsächlich abmeldet. */

@@ -138,6 +138,7 @@ describe('access', () => {
     const tries: Record<string, [string, unknown?][]> = {
       'GET /changelog/:releaseId': [[`/changelog/${x.release['id']}`]],
       'GET /graph/:id': [[`/graph/${id}`]],
+      'PUT /keys/:projectId': [[`/keys/${x.p['id']}`, { proof: 'p'.repeat(40), wrapped: 'w'.repeat(40) }]],
       'PUT /graph/:id': [[`/graph/${id}`, { nodes: {} }]],
       'GET /drawings': [[`/drawings?taskId=${id}`], [`/drawings?milestoneId=${x.milestone['id']}`]],
       'POST /drawings': [['/drawings', { taskId: id }]],

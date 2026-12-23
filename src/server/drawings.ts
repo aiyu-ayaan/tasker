@@ -4,6 +4,7 @@ import type { DbCtx } from './db.js';
 import { newId } from './ids.js';
 import { isPacked, pack, unpack } from './packing.js';
 import { Conflict, NotFound } from './repo.js';
+import { checkSealed, isSealed } from './sealing.js';
 import { tx } from '../shared/i18n/index.js';
 
 /**
@@ -136,8 +137,9 @@ export function drawingPreview(
 
 export function createDrawing(ctx: DbCtx, owner: Owner, name?: string): Drawing {
   return ctx.sqlite.transaction(() => {
-    const found = ctx.sqlite.prepare(`SELECT id FROM ${owner.kind} WHERE id = ?`).get(owner.id);
+    const found = ctx.sqlite.prepare(`SELECT project_id FROM ${owner.kind} WHERE id = ?`).get(owner.id) as { project_id: string } | undefined;
     if (!found) throw new NotFound();
+    if (isSealed(ctx, found.project_id)) checkSealed(ctx, found.project_id, 'drawing', { name: name ?? tx('drawings.drawing') });
 
     const existing = loadDrawings(ctx, owner);
     const id = newId('d');
@@ -162,6 +164,8 @@ export function patchDrawing(
     const row = ctx.sqlite.prepare(`SELECT ${COLUMNS} FROM drawing WHERE id = ?`).get(id) as Row | undefined;
     if (!row) throw new NotFound();
     if (row.version !== version) throw new Conflict(toDrawing(row));
+    const owner = ownerOf(row);
+    checkSealed(ctx, ctx.sqlite.prepare(`SELECT project_id FROM ${owner.kind} WHERE id = ?`).pluck().get(owner.id) as string, 'drawing', changes);
 
     const name =
       changes.name === undefined

@@ -61,6 +61,7 @@ import {
   type ImageHolder,
 } from './images.js';
 import { purgeProjectFiles } from './files.js';
+import { checkSealed, checkStays } from './sealing.js';
 import { newId, type IdPrefix } from './ids.js';
 import { tx } from '../shared/i18n/index.js';
 
@@ -748,6 +749,8 @@ function checkProjectParent(ctx: DbCtx, id: string | null, parentId: string): vo
 
 export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): unknown {
   return ctx.sqlite.transaction(() => {
+    const home = input['releaseId'] && (kind === 'stage' || kind === 'heading') ? projectOf(ctx, 'release', String(input['releaseId'])) : input['projectId'];
+    checkSealed(ctx, (home as string | undefined) ?? null, kind, input);
     const id = newId(PREFIX[kind]);
     // Labels, Abhängigkeiten und Säulen sind keine Spalten, sondern eigene Tabellen.
     const { tags, deps, pillars, ...rest } = input;
@@ -860,6 +863,8 @@ export function patch(
     const current = readRow(ctx, kind, id);
     if (!current) throw new NotFound();
     if (current['version'] !== version) throw new Conflict(read(ctx, kind, id));
+    checkSealed(ctx, projectOf(ctx, kind, id), kind, changes);
+    if (typeof changes['projectId'] === 'string') checkStays(ctx, String(current['project_id']), changes['projectId']);
 
     const { tags, deps, pillars, ...fields } = changes;
     if (kind === 'project' && fields['labelCovers'] !== undefined) {
@@ -1191,6 +1196,7 @@ export function move(ctx: DbCtx, id: string, version: number, target: MoveTarget
     const projectId =
       targetProject(ctx, { parentId, milestoneId, groupId, projectId: target.projectId }) ??
       current['project_id'];
+    checkStays(ctx, String(current['project_id']), String(projectId));
     // Das Dokumentations-Kennzeichen wird nur angefasst, wenn es ausdrücklich mitgeschickt wurde.
     const doc = target.doc === undefined ? (Number(current['doc']) ? 1 : 0) : target.doc ? 1 : 0;
     // Ins Release gezogen: nur lose Wurzeln (keine Unteraufgabe, kein Milestone, keine Doku).
@@ -2148,6 +2154,7 @@ export function textOf(ctx: DbCtx, id: string): { kind: TextKind; projectId: str
 export function storeText(ctx: DbCtx, kind: TextKind, id: string, desc: string): { id: string; projectId: string; desc: string } {
   return ctx.sqlite.transaction(() => {
     const before = readRow(ctx, kind, id);
+    checkSealed(ctx, projectOf(ctx, kind, id), kind, { desc });
     ctx.sqlite.prepare(`UPDATE ${TABLE[kind]} SET desc = ?, updated_at = ? WHERE id = ?`).run(desc, nowIso(), id);
     if (kind === 'task' && before?.['maturity']) logSection(ctx, id, 'desc', String(before['desc'] ?? ''), desc);
     adoptImages(ctx, holder(kind, id));
@@ -2821,7 +2828,7 @@ function groupValues<R, V>(
 type ProjectRow = {
   id: string; version: number; name: string; color: string; sort_order: number; cover_image_id: string | null;
   label_covers: string | null; mode: Project['mode'] | undefined;
-  parent_id: string | null;
+  parent_id: string | null; sealed: number | undefined;
 };
 type MarkRow = {
   id: string; version: number; project_id: string; emoji: string; name: string; sort_order: number;
@@ -2894,6 +2901,7 @@ const toProject = (r: ProjectRow): Project => ({
   labelCovers: parseJson(r.label_covers ?? '{}', {}),
   mode: r.mode ?? 'both',
   parentId: r.parent_id ?? null,
+  sealed: !!r.sealed,
 });
 
 const toMark = (r: MarkRow): Mark => ({

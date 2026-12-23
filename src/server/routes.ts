@@ -1,6 +1,7 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import {
+  accountKeyBody,
   archiveQuery,
   bulkBody,
   codecksImportBody,
@@ -23,6 +24,7 @@ import {
   kindSchema,
   moveBody,
   outlineBody,
+  projectKeyBody,
   purgeBody,
   settingsBody,
   shareLinkBody,
@@ -93,6 +95,7 @@ import {
   TRASH_DAYS,
 } from './repo.js';
 import { getGraph, getSettings, putGraph, putSettings, SERVER_SETTINGS } from './settings.js';
+import { keysOf, setAccountKey, setProjectKey } from './sealing.js';
 import { endSignature } from './enddates.js';
 import { stampSignature } from './sidequests.js';
 import { tx } from '../shared/i18n/index.js';
@@ -182,6 +185,27 @@ export function dataRoutes(
   app.get('/trash', (c) => c.json({ entries: loadTrash(ctx, ownedBy(ctx, userOf(c).id)), days: TRASH_DAYS }));
 
   app.get('/settings', (c) => c.json(getSettings(ctx, userOf(c).id)));
+
+  /* ------------------------------------------- Keys of encrypted projects */
+
+  app.get('/keys', (c) => c.json(keysOf(ctx, userOf(c).id)));
+
+  const keysChanged = (c: Context) => c.json({ error: tx('sealing.keysChanged'), current: keysOf(ctx, userOf(c).id) }, 409);
+
+  app.put('/keys', async (c) => {
+    const body = accountKeyBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    return setAccountKey(ctx, userOf(c).id, body.data.was, body.data) ? c.json(keysOf(ctx, userOf(c).id)) : keysChanged(c);
+  });
+
+  app.put('/keys/:projectId', async (c) => {
+    const body = projectKeyBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    const id = c.req.param('projectId');
+    const project = fileOf(ctx, id)?.projectId;
+    if (project !== id) return c.json({ error: tx('routes.notFound') }, 404);
+    return setProjectKey(ctx, userOf(c).id, id, body.data.proof, body.data.wrapped) ? c.json({ ok: true }) : keysChanged(c);
+  });
 
   app.get('/graph/:id', (c) => c.json(getGraph(ctx, c.req.param('id'))));
 

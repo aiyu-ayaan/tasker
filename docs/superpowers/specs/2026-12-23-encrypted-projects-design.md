@@ -52,7 +52,11 @@ This includes the archive, the trash, the history of sections and drawings.
 
 ## What the server refuses
 
-Readable text for an encrypted project, and moving items into or out of one. An old client cannot leak anything.
+Readable text for an encrypted project, and sealed text for any other. An old client cannot leak anything, and one
+that has not heard yet that encryption was turned off cannot store something nobody can read.
+
+Moving items into or out of an encrypted project works if the request brings their texts sealed for the project they
+go to. Without them the server refuses the move.
 
 ## Agents
 

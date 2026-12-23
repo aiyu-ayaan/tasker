@@ -53,6 +53,8 @@ export type Project = {
   mode: ProjectMode;
   /** The project it sits under. It may be one the reader does not see; then it stands at the top. */
   parentId: string | null;
+  /** Encrypted: the server only has sealed texts. */
+  sealed: boolean;
 };
 
 export type Mark = {
