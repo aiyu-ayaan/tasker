@@ -48,7 +48,7 @@ data class Notice(
     enum class Text {
         /** arg: what the server said. */
         Failed,
-        NoConnection, NothingToUndo, Undone, UndoStale, Stale, StaleReloaded,
+        NoConnection, NothingToUndo, Undone, UndoStale, Stale, StaleReloaded, SameSpot,
         ProjectCreated, ProjectRenamed, LastProject, ProjectTrashed, ProjectDestroyed,
         TaskCreated, SubtasksCreated, Moved, MovedTo, NowUnsorted, NoTaskAbove, AlreadyTop, AlreadyUnsorted, OtherProject,
         Archived, ArchivedMany, NothingToArchive, Restored, Duplicated, NowMilestone, NowTask, ReleaseCreated,

@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.tasker.engine.text.Frame
 import com.aiyu.tasker.engine.text.Line
 import com.aiyu.tasker.engine.text.shownLines
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -61,6 +62,32 @@ private fun rememberEditor(source: EditorSource): EditorState {
         }
     }
     return state
+}
+
+/**
+ * A text that is saved shortly after the last letter, and at once when it is left. Answers with what to show and with what
+ * takes a change. `save` gets the text the writing began with, and the new one.
+ */
+@Composable
+fun rememberDraft(key: String, text: String, save: (base: String, text: String) -> Unit): Pair<String, (String) -> Unit> = key(key) {
+    var draft by remember { mutableStateOf<String?>(null) }
+    // Not a state: only the next save asks for it.
+    val base = remember { arrayOf(text) }
+    if (draft == null) base[0] = text
+    val store = remember {
+        {
+            draft?.let {
+                save(base[0], it)
+                // Until the merged text is on the screen, one still writes in this one.
+                base[0] = it
+                draft = null
+            }
+            Unit
+        }
+    }
+    LaunchedEffect(draft) { if (draft != null) { delay(900); store() } }
+    DisposableEffect(Unit) { onDispose(store) }
+    (draft ?: text) to { draft = it }
 }
 
 /** A page that fills the screen, with its own bar for formatting above the keyboard. */

@@ -152,6 +152,16 @@ class LogicTest {
         assertNull(d.moveUnder(start, "s3", "s33"))
     }
 
+    /** The cases of `src/shared/notes.test.ts`. */
+    @Test fun merging() {
+        val base = "one\n\ntwo\n\nthree"
+        assertEquals(Merged("ONE\n\ntwo\n\nthree!", false), mergeText(base, "ONE\n\ntwo\n\nthree", "one\n\ntwo\n\nthree!"))
+        assertEquals(Merged("zero\n\none\n\ntwo\n\nTHREE", false), mergeText(base, "one\n\ntwo\n\nTHREE", "zero\n\n$base"))
+        assertEquals("new", mergeText(base, base, "new").text)
+        assertEquals("mine", mergeText(base, "mine", base).text)
+        assertEquals(Merged("a dog b", true), mergeText("a cat b", "a dog b", "a cow b"))
+    }
+
     @Test fun otherText() {
         assertEquals("p1" to "t_1", deepLinkPath("WEB+TASKER://p1/t%5F1"))
         for (l in listOf("web+tasker://p1", "web+tasker://p1/..", "web+tasker://p1/%2F%2Fx", "web+tasker://p1/t1%", "https://x.example/p1/t1")) assertNull(l, deepLinkPath(l))
