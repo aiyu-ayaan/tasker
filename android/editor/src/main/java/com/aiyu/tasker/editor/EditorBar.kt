@@ -1,9 +1,11 @@
 package com.aiyu.tasker.editor
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material.icons.rounded.*
@@ -21,13 +23,21 @@ import com.aiyu.tasker.engine.text.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+private class Kind(val kind: BlockKind, @StringRes val label: Int, val icon: ImageVector, val hint: String, val words: String)
 private val KINDS = listOf(
-    BlockKind.Paragraph to R.string.editor_text, BlockKind.Heading1 to R.string.editor_heading1, BlockKind.Heading2 to R.string.editor_heading2,
-    BlockKind.Heading3 to R.string.editor_heading3, BlockKind.Bullet to R.string.editor_list, BlockKind.Numbered to R.string.editor_numbered,
-    BlockKind.Check to R.string.editor_todo, BlockKind.Question to R.string.editor_question, BlockKind.Quote to R.string.editor_quote, BlockKind.Code to R.string.editor_code_block,
+    Kind(BlockKind.Paragraph, R.string.editor_text, Icons.Rounded.Notes, "", "paragraph plain"),
+    Kind(BlockKind.Heading1, R.string.editor_heading1, Icons.Rounded.Title, "#", "h1 title"),
+    Kind(BlockKind.Heading2, R.string.editor_heading2, Icons.Rounded.Title, "##", "h2 subtitle"),
+    Kind(BlockKind.Heading3, R.string.editor_heading3, Icons.Rounded.Title, "###", "h3"),
+    Kind(BlockKind.Bullet, R.string.editor_list, Icons.AutoMirrored.Rounded.FormatListBulleted, "-", "points ul"),
+    Kind(BlockKind.Numbered, R.string.editor_numbered, Icons.Rounded.FormatListNumbered, "1.", "ordered ol"),
+    Kind(BlockKind.Check, R.string.editor_todo, Icons.Rounded.Checklist, "[ ]", "todo checklist checkbox tasks"),
+    Kind(BlockKind.Question, R.string.editor_question, Icons.AutoMirrored.Rounded.HelpOutline, "?", "unclear"),
+    Kind(BlockKind.Quote, R.string.editor_quote, Icons.Rounded.FormatQuote, ">", "cite blockquote"),
+    Kind(BlockKind.Code, R.string.editor_code_block, Icons.Rounded.Code, "```", "snippet pre"),
 )
 
-/** Formatting, and above it what fits to `$…`, `§…` or `/…` before the caret. */
+/** Formatting, and above it what fits to `$…`, `§…`, `[[…` or `/…` before the caret. */
 @Composable
 internal fun EditorBar(state: EditorState, services: EditorServices, modifier: Modifier = Modifier) {
     val line = state.line ?: return
@@ -40,14 +50,18 @@ internal fun EditorBar(state: EditorState, services: EditorServices, modifier: M
 }
 
 private val QUERY = Regex("""(^|[^A-Za-z0-9_${'$'}§])([${'$'}§])([^\s${'$'}§]{0,40})$""")
-private val SLASH = Regex("""^/(\p{L}{0,20})$""")
+private val SLASH = Regex("""(?:^|\s)/((?:[\p{L}\d][\p{L}\d ]{0,20})?)$""")
+private val PAGE = Regex("""(?:^|[^!])\[\[([^\[\]\n\uFFFC]{0,60})$""")
 
 @Composable
 private fun Suggestions(state: EditorState, line: Line, services: EditorServices) {
+    var linking by remember { mutableStateOf<Caret?>(null) }
+    linking?.let { at -> LinkDialog("", { linking = null }) { href -> if (href != null) state.act { d, c -> Edits.insertLink(d, at.takeIf { state.holds(d, it) } ?: c, href, href.removePrefix("https://")) } } }
     if (!state.selection.collapsed || line.type == "code_block") return
     val before = line.text.take(state.selection.end)
     val query = QUERY.find(before)
     val slash = SLASH.find(before)
+    val page = PAGE.find(before)
     if (query != null) {
         val word = query.groupValues[3]
         val found = remember(word, state.doc) { services.searchRefs(word) }
@@ -57,40 +71,108 @@ private fun Suggestions(state: EditorState, line: Line, services: EditorServices
                 state.act { d, c -> Edits.replace(d, c.path, c.offset - word.length - 1, c.offset, "").let { Edits.insertRef(it.doc, it.caret!!, r.ref) } }
             }, { Text("$${r.ref} ${r.title}", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)) })
         }
+    } else if (page != null) {
+        val word = page.groupValues[1]
+        val found = remember(word, services) { services.searchPages(word) }
+        val new = word.isNotBlank() && services.canCreatePage
+        fun cut() = state.act { d, c -> Edits.replace(d, c.path, c.offset - word.length - 2, c.offset, "") }
+        if (found.isNotEmpty() || new) Choices {
+            for (p in found) Choice("${p.icon.ifEmpty { "📄" }} ${p.title}", null, p.where) { cut(); state.linkPage(p.id, p.title) }
+            if (new) Choice(stringResource(R.string.editor_new_page, word.trim()), Icons.AutoMirrored.Rounded.NoteAdd, "") { cut(); linkText(word).let { t -> services.createPage(t) { state.linkPage(it, t) } } }
+        }
     } else if (slash != null) {
         val word = slash.groupValues[1]
-        val length = slash.value.length
-        val commands = inserts(state, services) + KINDS.drop(1).map { (k, label) -> Insert(stringResource(label), Icons.Rounded.Notes) { act { d, c -> Edits.setKind(d, c.path, k) } } }
-        val found = commands.filter { it.label.contains(word, ignoreCase = true) }
+        val oneLine = line.frames.lastOrNull().let { it is Frame.Cell || it is Frame.Decision }
+        val found = commands(state, line, slash.value.trim(), services) { linking = it }.filter { i ->
+            (i.inline || !oneLine) && (word.isEmpty() || i.label.contains(word, ignoreCase = true) || i.words.split(' ').any { it.startsWith(word, ignoreCase = true) })
+        }
         if (found.isEmpty()) return
-        ChipRow {
-            for (i in found) SuggestionChip({
-                state.act { d, c -> Edits.replace(d, c.path, c.offset - length, c.offset, "") }
-                i.run(state)
-            }, { Text(i.label) })
+        Choices {
+            found.forEachIndexed { n, i ->
+                if (i.group != found.getOrNull(n - 1)?.group) Text(stringResource(i.group), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                Choice(i.label, i.icon, i.hint) {
+                    state.act { d, c -> Edits.replace(d, c.path, c.offset - word.length - 1, c.offset, "") }
+                    i.run(state)
+                }
+            }
         }
     }
 }
+
+private fun EditorState.holds(d: DocNode, at: Caret) = linesOf(d).any { it.path == at.path && it.text.length >= at.offset }
+private fun EditorState.linkPage(id: String, title: String) = act { d, c -> Edits.insertLink(d, c, pageHref(id), linkText(title)) }
+
+/** The entries of a menu, above the formatting. */
+@Composable
+private fun Choices(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().heightIn(max = 264.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp), content = content)
+
+@Composable
+private fun Choice(label: String, icon: ImageVector?, hint: String, run: () -> Unit) =
+    Row(Modifier.fillMaxWidth().clickable(onClick = run).heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (hint.isNotEmpty()) Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
 
 @Composable
 private fun ChipRow(content: @Composable RowScope.() -> Unit) =
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
-private class Insert(val label: String, val icon: ImageVector, val run: EditorState.() -> Unit)
+/** `words`: what else finds it. `inline`: also fits into a cell. */
+private class Insert(
+    val label: String, val icon: ImageVector, val words: String = "", val hint: String = "", val inline: Boolean = false,
+    @StringRes val group: Int = R.string.editor_insert, val run: EditorState.() -> Unit,
+)
+
+/** Everything `/` offers. `typed`: the command as it stands in the line so far; `link` asks for an address. */
+@Composable
+private fun commands(state: EditorState, line: Line, typed: String, services: EditorServices, link: (Caret) -> Unit): List<Insert> {
+    val into = R.string.editor_turn_into
+    val block = R.string.editor_this_block
+    val kinds = KINDS.map { k -> Insert(stringResource(k.label), k.icon, k.words, k.hint, group = into) { if (line.let(Edits::kindOf) != k.kind) act { d, c -> Edits.setKind(d, c.path, k.kind) } } }
+    return kinds + listOf(
+        Insert(stringResource(R.string.editor_toggle), Icons.AutoMirrored.Rounded.ArrowRight, "fold collapse details", OPEN, group = into) { act { d, c -> Edits.setToggle(d, c.path) } },
+        Insert(stringResource(R.string.editor_callout), Icons.Rounded.Lightbulb, "info tip warning box", CALLOUT, group = into) { act { d, c -> Edits.setCallout(d, c.path) } },
+        Insert(stringResource(R.string.editor_page_link), Icons.AutoMirrored.Rounded.Article, "page link mention", "[[", true) { put("[[") },
+    ) + listOfNotNull(
+        Insert(stringResource(R.string.editor_subpage), Icons.AutoMirrored.Rounded.NoteAdd, "page note", inline = true) {
+            services.createPage("") { id -> linkPage(id, services.page(id)?.title ?: "…"); services.openUrl(pageHref(id)) }
+        }.takeIf { services.canCreatePage },
+    ) + listOf(
+        Insert(stringResource(R.string.editor_task_link), Icons.Rounded.AlternateEmail, "mention reference", "$", true) { put("$") },
+        Insert(stringResource(R.string.editor_web_link), Icons.Rounded.Link, "url bookmark embed", inline = true) { path?.let { link(Caret(it, selection.end)) } },
+        Insert(stringResource(R.string.editor_today), Icons.Rounded.Today, "date now", inline = true) { put(today() + " ") },
+    ) + inserts(state, services) + listOfNotNull(
+        Insert(stringResource(R.string.editor_line_to_task), Icons.Rounded.AddTask, "create", group = block) {
+            val at = path
+            val text = this.line?.text?.trimEnd().orEmpty()
+            if (at != null && text.isNotEmpty()) services.createTask(text) { ref -> linkTask(at, 0, text.length, ref) }
+        }.takeIf { services.canCreateTask && line.text.trim() != typed },
+        Insert(stringResource(R.string.editor_duplicate), Icons.Rounded.ContentCopy, "copy", group = block) { act(op = Edits::duplicateBlock) },
+        Insert(stringResource(R.string.editor_up), Icons.Rounded.ArrowUpward, "", group = block) { act { d, c -> Edits.moveBlock(d, c.path, -1) } },
+        Insert(stringResource(R.string.editor_down), Icons.Rounded.ArrowDownward, "", group = block) { act { d, c -> Edits.moveBlock(d, c.path, 1) } },
+        Insert(stringResource(R.string.editor_delete), Icons.Rounded.Delete, "remove", group = block) { act { d, c -> Edits.removeBlock(d, c.path) } },
+    )
+}
+
+private fun EditorState.put(text: String) = act { d, c -> Edits.replace(d, c.path, c.offset, c.offset, text) }
+private fun today(): String = LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
 
 @Composable
 private fun inserts(state: EditorState, services: EditorServices): List<Insert> {
     val column1 = stringResource(R.string.editor_column1)
     val column2 = stringResource(R.string.editor_column2)
     return listOf(
-        Insert(stringResource(R.string.editor_image), Icons.Rounded.Image) {
+        Insert(stringResource(R.string.editor_image), Icons.Rounded.Image, "image photo upload media") {
             val at = path?.let { Caret(it, selection.end) }
             // The picker takes the focus, and with it the caret.
             services.pickImage { src, alt -> act { d, c -> (at?.takeIf { a -> linesOf(d).any { it.path == a.path && it.text.length >= a.offset } } ?: c).let { Edits.insertImage(d, it, src, alt) } } }
         },
-        Insert(stringResource(R.string.editor_table), Icons.Rounded.TableChart) { act { d, c -> Edits.insertTable(d, c.path, column1, column2) } },
-        Insert(stringResource(R.string.editor_decision), Icons.Rounded.Gavel) { act { d, c -> Edits.insertDecision(d, c.path, LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))) } },
-        Insert(stringResource(R.string.editor_rule), Icons.Rounded.HorizontalRule) { act { d, c -> Edits.insertRule(d, c.path) } },
+        Insert(stringResource(R.string.editor_table), Icons.Rounded.TableChart, "columns rows") { act { d, c -> Edits.insertTable(d, c.path, column1, column2) } },
+        Insert(stringResource(R.string.editor_decision), Icons.Rounded.Gavel) { act { d, c -> Edits.insertDecision(d, c.path, today()) } },
+        Insert(stringResource(R.string.editor_rule), Icons.Rounded.HorizontalRule, "divider separator hr", "---") { act { d, c -> Edits.insertRule(d, c.path) } },
+        Insert(stringResource(R.string.editor_toc), Icons.Rounded.Toc, "toc outline") { act { d, c -> Edits.insertToc(d, c.path) } },
     ) + services.drawings().map { Insert(stringResource(R.string.editor_drawing, it), Icons.Rounded.Draw) { act { d, c -> Edits.insertEmbed(d, c.path, "zeichnung", it) } } } +
         services.catalogs().map { Insert(stringResource(R.string.editor_catalog, it), Icons.Rounded.GridOn) { act { d, c -> Edits.insertEmbed(d, c.path, "katalog", it) } } }
 }
@@ -104,9 +186,9 @@ private fun Tools(state: EditorState, line: Line, services: EditorServices) {
 
     if (!plain) Menu(R.string.editor_kind, Icons.Rounded.FormatSize) { close ->
         val now = Edits.kindOf(line)
-        for ((k, label) in KINDS) DropdownMenuItem(
-            { Text(stringResource(label)) }, { close(); state.act { d, c -> Edits.setKind(d, c.path, k) } },
-            trailingIcon = if (k == now) ({ Icon(Icons.Rounded.Check, null) }) else null,
+        for (k in KINDS) DropdownMenuItem(
+            { Text(stringResource(k.label)) }, { close(); state.act { d, c -> Edits.setKind(d, c.path, k.kind) } },
+            trailingIcon = if (k.kind == now) ({ Icon(Icons.Rounded.Check, null) }) else null,
         )
     }
     if (line.type != "code_block") {

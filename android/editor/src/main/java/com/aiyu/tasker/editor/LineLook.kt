@@ -13,27 +13,32 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import com.aiyu.tasker.engine.text.Line
 import com.aiyu.tasker.engine.text.Span
+import com.aiyu.tasker.engine.text.pageIdOf
+import com.aiyu.tasker.engine.text.toggle
 import kotlinx.serialization.json.jsonPrimitive
 
 internal fun Span.text(key: String): String = attrs[key]?.jsonPrimitive?.content.orEmpty()
 
-/** Shows marks as they look, and behind each `$142` the title of what it stands for. */
+/** Shows marks as they look, behind each `$142` the title of what it stands for, and links to pages with the title these have now. */
 internal class LineLook(private val line: Line, private val colors: ColorScheme, private val services: EditorServices) : VisualTransformation {
-    /** Where something is written that is not in the text: place in the field, and the letters. */
-    private val extra: List<Pair<Int, String>> = line.spans.mapNotNull { s ->
+    /** Where something else is shown than what is in the text: the letters from [from] to [to] in the field, and what replaces them. */
+    private class Extra(val from: Int, val to: Int, val shown: String)
+    private val extra: List<Extra> = (line.spans.mapNotNull { s ->
         when (s.type) {
-            "ref" -> services.refTitle(s.text("n").toInt())?.let { s.to + 1 to " ${it.title}" }
-            "linked" -> s.to + 1 to " $${s.text("ref")}"
+            "ref" -> services.refTitle(s.text("n").toInt())?.let { Extra(s.to + 1, s.to + 1, " ${it.title}") }
+            "linked" -> Extra(s.to + 1, s.to + 1, " $${s.text("ref")}")
+            "link" -> pageIdOf(s.text("href"))?.let(services::page)?.let { Extra(s.from + 1, s.to + 1, "${it.icon.ifEmpty { "📄" }} ${it.title}") }
             else -> null
         }
-    }.sortedBy { it.first }
+        // The arrow of a toggle stands where the bullet would.
+    } + listOfNotNull(line.toggle?.let { Extra(1, 3, "") })).sortedBy { it.from }
 
     /** Between the field and what is shown. */
     val mapping = object : OffsetMapping {
-        override fun originalToTransformed(offset: Int) = offset + extra.sumOf { (at, s) -> if (at <= offset) s.length else 0 }
+        override fun originalToTransformed(offset: Int) = offset + extra.sumOf { if (it.to <= offset) it.shown.length - (it.to - it.from) else if (it.from < offset) it.shown.length - (offset - it.from) else 0 }
         override fun transformedToOriginal(offset: Int): Int {
             var out = offset
-            for ((at, s) in extra) if (at < out) out = maxOf(at, out - s.length)
+            for (e in extra) if (e.from < out || e.shown.isEmpty() && e.from == out) out = if (out >= e.from + e.shown.length) out - e.shown.length + (e.to - e.from) else e.to
             return out
         }
     }
@@ -43,7 +48,7 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
         if (text.text != START + line.text) return TransformedText(text, OffsetMapping.Identity)
         val shown = buildAnnotatedString {
             var at = 0
-            for ((where, s) in extra) { append(text.text.substring(at, where)); append(s); at = where }
+            for (e in extra) { append(text.text.substring(at, e.from)); append(e.shown); at = e.to }
             append(text.text.substring(at).replace('\uFFFC', '▣'))
             for (s in line.spans) {
                 val from = mapping.originalToTransformed(s.from + 1)

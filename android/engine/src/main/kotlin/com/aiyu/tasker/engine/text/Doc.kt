@@ -23,7 +23,7 @@ data class Span(val from: Int, val to: Int, val type: String, val attrs: Map<Str
 
 /** What a line stands in, from the outside in. */
 sealed interface Frame {
-    data object Quote : Frame
+    data class Quote(val callout: Boolean = false) : Frame
     /** `number` for ordered lists; `checked` for checklists; `first`: the line that carries the bullet. */
     data class Bullet(val number: Int?, val checked: Boolean?, val first: Boolean, val path: List<Int>) : Frame
     /** `path` is that of the table. */

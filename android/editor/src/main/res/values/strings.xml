@@ -3,10 +3,10 @@
     <string name="editor_redo">Redo</string>
     <string name="editor_kind">Kind of line</string>
     <string name="editor_text">Text</string>
-    <string name="editor_heading1">Large heading</string>
-    <string name="editor_heading2">Heading</string>
-    <string name="editor_heading3">Small heading</string>
-    <string name="editor_list">List</string>
+    <string name="editor_heading1">Heading 1</string>
+    <string name="editor_heading2">Heading 2</string>
+    <string name="editor_heading3">Heading 3</string>
+    <string name="editor_list">Bulleted list</string>
     <string name="editor_numbered">Numbered list</string>
     <string name="editor_todo">To-do list</string>
     <string name="editor_quote">Quote</string>
@@ -27,7 +27,7 @@
     <string name="editor_image">Picture</string>
     <string name="editor_table">Table</string>
     <string name="editor_decision">Decision</string>
-    <string name="editor_rule">Line</string>
+    <string name="editor_rule">Divider</string>
     <string name="editor_drawing">Drawing “%1$s”</string>
     <string name="editor_catalog">Catalog “%1$s”</string>
     <string name="editor_indent">Move in</string>
@@ -50,4 +50,20 @@
     <string name="editor_decision_title">What was decided</string>
     <string name="editor_decision_why">Why</string>
     <string name="editor_done">Done</string>
+    <string name="editor_turn_into">Turn into</string>
+    <string name="editor_this_block">This block</string>
+    <string name="editor_toggle">Toggle list</string>
+    <string name="editor_toggle_open">Open</string>
+    <string name="editor_toggle_close">Close</string>
+    <string name="editor_callout">Callout</string>
+    <string name="editor_toc">Table of contents</string>
+    <string name="editor_toc_empty">Headings of this page appear here</string>
+    <string name="editor_page_link">Link to page</string>
+    <string name="editor_subpage">New subpage</string>
+    <string name="editor_new_page">New subpage “%1$s”</string>
+    <string name="editor_task_link">Link to task</string>
+    <string name="editor_web_link">Web link</string>
+    <string name="editor_today">Today’s date</string>
+    <string name="editor_line_to_task">Turn line into a task</string>
+    <string name="editor_duplicate">Duplicate</string>
 </resources>

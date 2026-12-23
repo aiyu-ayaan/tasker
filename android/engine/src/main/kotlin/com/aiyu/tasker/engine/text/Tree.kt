@@ -79,7 +79,7 @@ fun linesOf(doc: DocNode): List<Line> {
         fun each(frame: (Int, DocNode) -> Frame?) = n.content.forEachIndexed { i, c -> walk(c, path + i, frames + listOfNotNull(frame(i, c))) }
         when (n.type) {
             "doc" -> each { _, _ -> null }
-            "blockquote" -> each { _, _ -> Frame.Quote }
+            "blockquote" -> isCallout(n.content.first().content.joinToString("") { it.lineText }).let { callout -> each { _, _ -> Frame.Quote(callout) } }
             "bullet_list", "ordered_list" -> n.content.forEachIndexed { i, item ->
                 val number = if (n.type == "ordered_list") (n.attrs.int("order") ?: 1) + i else null
                 item.content.forEachIndexed { j, c ->

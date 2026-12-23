@@ -37,6 +37,8 @@ internal class EditorState {
     /** The line whose field really has the focus; `path` can be ahead of it. */
     var focusedOnce: List<Int>? = null
     var page: LivePage? = null
+    /** Brings a line to the top of the screen, where the page scrolls. */
+    var scrollTo: (List<Int>) -> Unit = {}
     var onMarkdown: (String) -> Unit = {}
     private var written: String? = null
     private var seen = -1
@@ -171,7 +173,10 @@ internal class EditorState {
             val shift = c.offset - caretBefore
             val a = (from + shift).coerceAtLeast(0)
             val b = (to + shift).coerceAtLeast(a)
+            // What is shown as one piece goes as one.
+            val whole = if (insert.isEmpty() && b == a + 1) linesOf(doc).find { it.path == c.path }?.let { oneAt(it, a) } else null
             when {
+                whole != null -> Edits.replace(doc, c.path, whole.first, whole.last, "")
                 insert == "\n" -> Edits.enter(if (a < b) Edits.replace(doc, c.path, a, b, "").doc else doc, Caret(c.path, a))
                 '\n' in insert -> Edits.paste(doc, c.path, a, b, insert)
                 else -> Edits.replace(doc, c.path, a, b, insert, marks).also { key = insert.isNotEmpty() }
@@ -183,6 +188,11 @@ internal class EditorState {
             caret?.let { Edits.shortcut(doc, it) }?.let { act { doc, c -> Edits.shortcut(doc, c) ?: Edited(doc, c) } }
         } else if (line?.text == text) input = shown
     }
+
+    /** From and to of the link to a page, or the arrow of a toggle, that the letter at `at` is part of. */
+    private fun oneAt(line: Line, at: Int): IntRange? =
+        line.spans.find { it.type == "link" && at in it.from until it.to && pageIdOf(it.text("href")) != null }?.let { it.from..it.to }
+            ?: (0..2).takeIf { line.toggle != null && at < 2 }
 
     fun focus(at: List<Int>, offset: Int, ask: Boolean = false) {
         if (path != at) {

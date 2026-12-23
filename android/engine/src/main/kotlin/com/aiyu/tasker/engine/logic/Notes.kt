@@ -40,6 +40,14 @@ private fun <T> path(list: List<T>, start: String?, id: (T) -> String, parent: (
     return out
 }
 
+/** Pages for the picker: those of this project first, then the ones whose title begins with the words. */
+fun searchPages(notes: List<Note>, query: String, projectId: String, self: String?, max: Int = 8): List<Note> {
+    val q = query.trim()
+    return notes.filter { it.id != self && it.title.contains(q, ignoreCase = true) }
+        .sortedWith(compareBy<Note> { (if (it.projectId == projectId) 0 else 2) + if (it.title.startsWith(q, ignoreCase = true)) 0 else 1 }.thenByDescending { it.updatedAt })
+        .take(max)
+}
+
 enum class NoteDrop { Before, After, Into }
 data class NotePlace(val parentId: String?, val order: Double)
 

@@ -665,10 +665,10 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         return id
     }
 
-    suspend fun addNote(projectId: String, parentId: String? = null, title: String = "", desc: String = ""): String {
+    suspend fun addNote(projectId: String, parentId: String? = null, title: String = "", desc: String = "", open: Boolean = true): String {
         val note = net.send("POST", "/api/kind/note", obj("projectId" to projectId, "parentId" to parentId, "title" to title, "desc" to desc))
         s.boot?.let { b -> KINDS.getValue("note").let { s = s.withBoot(it.put(b, it.read(note))) } }
-        reveal(note.text("id"))
+        if (open) reveal(note.text("id"))
         return note.text("id")
     }
 
