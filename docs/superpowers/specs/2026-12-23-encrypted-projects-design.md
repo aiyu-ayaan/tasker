@@ -1,0 +1,70 @@
+# Encrypted projects
+
+Issue #19. The content of a project is encrypted on the device; the server keeps only ciphertext.
+
+## Rule
+
+Encryption takes no feature away. Writing in one text together, cursors, pictures, sharing, search, the gallery,
+undo and agents all go on working in an encrypted project. Where the server does something today by reading a text,
+a client does it instead.
+
+## Keys
+
+- Every encrypted project has a random AES-256-GCM key.
+- An account key wraps the project keys. It is shown once as the recovery key and stays on each device. The server
+  stores only wrapped keys.
+- Whoever a project is shared with gets its key with the link, behind the `#`, which browsers do not send.
+- Needs HTTPS or localhost, because browsers offer WebCrypto only there.
+
+## Sealed text
+
+`tsk1.<project>.<iv and ciphertext>{<what it refers to>}`
+
+- It can stand inside a longer string, because the server puts titles into sentences.
+- The braces hold, readable, the numbers (`$142`) and the addresses of pictures and files in the text. With them the
+  gallery, the titles of archived references, pages shared alone, and copying or deleting pictures work unchanged.
+  They tell the server which items are linked, as dependencies already do, but not what is written.
+- Also readable: status, dates, order, nesting, colours, sizes, who wrote when.
+
+## Writing together
+
+The live server stops looking into the documents of encrypted projects. It keeps sealed updates in order, confirms
+and relays them. What needs the text, it gives to one of the people who may write there, one job at a time:
+
+- build the document from the text when there is none yet,
+- merge a text that was changed elsewhere,
+- hand in the document and its text after a pause in the writing.
+
+A result counts only for the job it was given for, and only if the text is still the one it started from. So two
+devices never build the same document twice. The one who did the job gets its own result back like everybody else.
+Cursors are positions without text and stay as they are.
+
+## Turning it on and off
+
+1. A backup is downloaded.
+2. Writing in the project is held, and the live server hands in what it still has.
+3. The device encrypts every text, decrypts it again and compares.
+4. All of it is stored in one transaction. If a text is missing or has changed since, nothing changes.
+5. The old documents leave `live.db`, and freed pages are wiped.
+
+This includes the archive, the trash, the history of sections and drawings.
+
+## What the server refuses
+
+Readable text for an encrypted project, and moving items into or out of one. An old client cannot leak anything.
+
+## Agents
+
+A local bridge holds the key and offers the same MCP tools. The tools run in the bridge and use the data routes, as
+they do on the server.
+
+## Steps
+
+1. Format and keys
+2. Storage of keys, limits for longer texts, refusal of readable text
+3. Live server and clients: writing together
+4. Web and desktop: reading and writing, and what the server did by reading (checklists, copies, archive search)
+5. Turning it on and off
+6. Pictures and files
+7. Bridge for agents
+8. Android
