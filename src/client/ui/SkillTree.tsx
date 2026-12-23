@@ -33,7 +33,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Pos } from '@shared/graphLayout.js';
-import type { Milestone } from '@shared/model.js';
+import type { Milestone, Project } from '@shared/model.js';
 import { ownStatus } from '@shared/parentStatus.js';
 import { milestoneProgressPct } from '@shared/progress.js';
 import {
@@ -50,7 +50,7 @@ import {
   type SkillTree as Tree,
 } from '@shared/skilltree.js';
 import type { Workspace } from '@shared/workspace.js';
-import { useStore } from '../store.js';
+import { scopeProjectIds, useStore } from '../store.js';
 import { CardFace } from './Cards.js';
 import { edgeKey, elkLayout, fitRoute, roundedPath, startsVertical, type Layout, type Sized } from './graphElk.js';
 import { LOCK_ICON, MS_STATUS, STATUS_LABEL } from './icons.js';
@@ -67,6 +67,7 @@ type SkillNode = Node<
     item: SkillItem;
     state: SkillState;
     outside: boolean;
+    sub: Project | null;
     archived: boolean;
     marked: boolean;
     fx: Fx | null;
@@ -97,6 +98,7 @@ const dark = (): boolean =>
 
 export default function SkillTree({ ws }: { ws: Workspace }) {
   const scope = useStore((s) => s.scope);
+  const ids = useStore((s) => scopeProjectIds(s).join(' '));
   if (scope === 'all') {
     return (
       <div className="skt-view skt-center">
@@ -107,17 +109,17 @@ export default function SkillTree({ ws }: { ws: Workspace }) {
   }
   return (
     <ReactFlowProvider key={scope}>
-      <TreeView ws={ws} projectId={scope} />
+      <TreeView ws={ws} projectId={scope} ids={ids} />
     </ReactFlowProvider>
   );
 }
 
-function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
+function TreeView({ ws, projectId, ids }: { ws: Workspace; projectId: string; ids: string }) {
   const flow = useReactFlow();
   const menu = useMenu();
   const marked = useStore((s) => s.marked);
   const [archived, setArchived] = useShowArchived(projectId);
-  const tree = useMemo(() => skillTree(ws, projectId, { archived }), [ws, projectId, archived]);
+  const tree = useMemo(() => skillTree(ws, ids.split(' '), { archived }), [ws, ids, archived]);
   /** Ändert sich nur, wenn Knoten oder Verbindungen dazukommen oder wegfallen – dann wird neu angeordnet. */
   const structKey = useMemo(
     () => [...tree.items.map((x) => x.id), '|', ...tree.links.map((l) => edgeKey(l.source, l.target))].join(','),
@@ -154,6 +156,8 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
             item,
             state: tree.state.get(item.id) ?? 'open',
             outside: tree.outside.has(item.id),
+            // What a sub-project brings is marked with its project.
+            sub: item.projectId === projectId ? null : (ws.project(item.projectId) ?? null),
             archived: tree.archived.has(item.id),
             marked: marked === item.id,
             fx: fx.nodes.get(item.id) ?? null,
@@ -161,7 +165,7 @@ function TreeView({ ws, projectId }: { ws: Workspace; projectId: string }) {
         };
       });
     });
-  }, [tree, layout, marked, fx]);
+  }, [tree, layout, marked, fx, ws, projectId]);
 
   // Nur die Größe übernimmt das Board selbst – alles andere kommt aus den Daten.
   const onNodesChange = useCallback(
@@ -621,7 +625,7 @@ const SUB_ICON = (
  */
 function SkillNodeView({ data }: NodeProps<SkillNode>) {
   const ws = useStore((s) => s.ws);
-  const { item, state, outside, archived, marked, fx } = data;
+  const { item, state, outside, archived, sub, marked, fx } = data;
   if (!ws) return null;
   const ms = isSkillMilestone(item);
   const from = outside && !ms ? fromLabel(ws.milestone(ws.root(item).milestoneId)) : null;
@@ -649,6 +653,11 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
       }
     >
       <Handle type="target" position={Position.Left} id="in" isConnectable={false} />
+      {sub && (
+        <div className="skt-from">
+          <span className="dot" style={{ background: sub.color }} aria-hidden="true" /> {sub.name}
+        </div>
+      )}
       {ms ? (
         <MilestoneFace ws={ws} m={item} />
       ) : (

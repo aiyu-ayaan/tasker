@@ -8,7 +8,7 @@ import type { AddonPresence, ChangeEvent, RefineState } from '@shared/events.js'
 import { mergeText } from '@shared/mergeText.js';
 import { FONTS, isArchived, type Font, type Milestone, type Note, type ProjectMode, type Task } from '@shared/model.js';
 import { notePath } from '@shared/notes.js';
-import { shownParts } from '@shared/projectMode.js';
+import { shownParts, withSubProjects } from '@shared/projectMode.js';
 import {
   container,
   doneCandidates,
@@ -523,7 +523,9 @@ export const useStore = create<State>((set, get) => ({
     writeLocal(SCOPE_KEY, scope);
     const { view, note } = get();
     // A project opens with its overview; beside another view a page of its own may stay.
-    const stays = view !== 'notes' && (scope === 'all' || get().boot?.notes.find((n) => n.id === note)?.projectId === scope);
+    const stays =
+      view !== 'notes' &&
+      (scope === 'all' || inScope({ ...get(), scope }, get().boot?.notes.find((n) => n.id === note)?.projectId ?? ''));
     set({
       scope,
       ...(stays ? {} : { note: null }),
@@ -799,7 +801,7 @@ export const useStore = create<State>((set, get) => ({
     const path = notePath(s.boot?.notes ?? [], id);
     const note = path.at(-1);
     if (note) {
-      if (s.scope !== 'all' && s.scope !== note.projectId) get().setScope(note.projectId);
+      if (!inScope(s, note.projectId)) get().setScope(note.projectId);
       const collapsed = { ...s.collapsed };
       for (const up of [...path.slice(0, -1), ...notePath(s.boot?.projects ?? [], note.projectId)]) collapsed[up.id] = false;
       writeLocal(COLLAPSED_KEY, collapsed);
@@ -819,7 +821,7 @@ export const useStore = create<State>((set, get) => ({
     const t = m ? null : (ws?.task(id) ?? null);
     const x = m ?? t;
     if (!ws) return;
-    const scope = x && s.scope !== 'all' && s.scope !== x.projectId ? x.projectId : s.scope;
+    const scope = x && !inScope(s, x.projectId) ? x.projectId : s.scope;
     const scoped =
       scope !== s.scope
         ? { scope, lastProject: scope, archive: null }
@@ -1918,9 +1920,12 @@ function pushUndo(steps: Step[], label = tx('store.change')): void {
 
 /* ---------------------------------------------------------- Abgeleitetes */
 
-/** Die Projekte, die die aktuelle Ansicht zeigt – eines oder alle, in Reihenfolge. */
+/** Die Projekte, die die aktuelle Ansicht zeigt – alle, oder eines samt seinen Unterprojekten, in Reihenfolge. */
 export const scopeProjectIds = (s: State): string[] =>
-  s.scope === 'all' ? (s.boot?.projects.map((p) => p.id) ?? []) : [s.scope];
+  s.scope === 'all' ? (s.boot?.projects.map((p) => p.id) ?? []) : withSubProjects(s.boot?.projects ?? [], s.scope);
+
+/** Whether the view in front of one shows this project's content. */
+export const inScope = (s: State, projectId: string): boolean => s.scope === 'all' || scopeProjectIds(s).includes(projectId);
 
 /** Wohin Neues gehört: bei „Alle Projekte“ das zuletzt gewählte. */
 /**
@@ -1988,7 +1993,7 @@ export const projectFor = (s: State, part: 'tasks' | 'notes'): string | null => 
 /** Whether the current scope shows the task half and the notes half of the app. */
 export const partsOf = (s: State): { tasks: boolean; notes: boolean } =>
   s.boot
-    ? shownParts(s.boot, s.boot.projects.filter((p) => s.scope === 'all' || p.id === s.scope))
+    ? shownParts(s.boot, s.boot.projects.filter((p) => inScope(s, p.id)))
     : { tasks: true, notes: true };
 
 /** Views of tasks alone: a project without them does not show these. */

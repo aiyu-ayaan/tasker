@@ -83,24 +83,28 @@ export const hitOf = (ws: Workspace, x: Task | Milestone): SearchHit => ({
   snippet: null,
 });
 
+export type SearchWhere = { projectId: string | null; within?: string[]; all: boolean };
+
+const searched = (o: SearchWhere, id: string): boolean => o.all || !o.projectId || (o.within ?? [o.projectId]).includes(id);
+
 /**
  * Die Treffer in Anzeigereihenfolge: das eigene Projekt zuerst, dann die
  * übrigen in ihrer Reihenfolge; darin Erledigtes zuletzt, davor Nummer vor
  * Titelanfang vor Titel vor Beschreibung.
  *
- * `projectId` ist das eigene Projekt; ohne `all` bleibt die Suche darin.
+ * `projectId` ist das eigene Projekt; ohne `all` bleibt die Suche darin – samt `within`, seinen Unterprojekten.
  */
 export function searchWorkspace(
   ws: Workspace,
   q: SearchQuery,
-  o: { projectId: string | null; all: boolean },
+  o: SearchWhere,
 ): SearchHit[] {
   if (isEmptyQuery(q)) return [];
   const first = q.words[0] ?? '';
   const scored: { hit: SearchHit; score: number }[] = [];
 
   const consider = (x: Task | Milestone, kind: SearchHit['kind']): void => {
-    if (!o.all && o.projectId && x.projectId !== o.projectId) return;
+    if (!searched(o, x.projectId)) return;
     const task = kind === 'task' ? (x as Task) : null;
     if (q.tags.length) {
       if (!task) return;
@@ -151,12 +155,12 @@ export type NoteHit = { note: Note; snippet: string | null };
 export function searchNotes(
   notes: Note[],
   q: SearchQuery,
-  o: { projectId: string | null; all: boolean },
+  o: SearchWhere,
 ): NoteHit[] {
   const words = q.words;
   if (!words.length || q.tags.length) return [];
   const has = (text: string): boolean => words.every((w) => text.toLowerCase().includes(w));
-  const mine = notes.filter((n) => o.all || !o.projectId || n.projectId === o.projectId);
+  const mine = notes.filter((n) => searched(o, n.projectId));
   return [
     ...mine.filter((n) => has(n.title)).map((note) => ({ note, snippet: null })),
     ...mine

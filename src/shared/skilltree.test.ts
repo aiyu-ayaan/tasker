@@ -38,6 +38,20 @@ describe('Skill Tree', () => {
     assert.deepEqual([...tree.outside], ['fremd']);
   });
 
+  it('nimmt die Unterprojekte mit, wenn sie genannt sind', () => {
+    const ws = new Builder()
+      .project('p')
+      .project('sub')
+      .milestone('m', 'p', { status: 'progress' })
+      .milestone('n', 'sub', { status: 'progress' })
+      .task('a', 'p', { milestoneId: 'm' })
+      .task('b', 'sub', { milestoneId: 'n' })
+      .build();
+    const tree = skillTree(ws, ['p', 'sub']);
+    assert.deepEqual(ids(tree.items), ['m', 'a', 'n', 'b']);
+    assert.equal(tree.outside.size, 0);
+  });
+
   it('gesperrt ist, was auf Unerledigtes wartet – auch über den Eltern-Task oder den Milestone', () => {
     const ws = new Builder()
       .project('p')

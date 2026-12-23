@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { withSubProjects } from '@shared/projectMode.js';
 import type { Task } from '@shared/model.js';
 import { ownStatus } from '@shared/parentStatus.js';
 import { placeLabel } from '@shared/outline.js';
@@ -16,7 +17,7 @@ import {
 import type { Workspace } from '@shared/workspace.js';
 import { api, type ArchiveEntry } from '../api.js';
 import { useBackClose } from '../back.js';
-import { currentProjectId, homeView, useStore, VIEW_LABEL } from '../store.js';
+import { currentProjectId, homeView, inScope, useStore, VIEW_LABEL } from '../store.js';
 import { ARCHIVE_ICON, DOC_ICON, SEARCH_ICON, StatusIcon } from './icons.js';
 import { tagStyle } from './rows.js';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
@@ -60,11 +61,11 @@ useStore.subscribe((s, prev) => {
   }
 });
 
-function recentHits(ws: Workspace, projectId: string | null): SearchHit[] {
+function recentHits(ws: Workspace, projectIds: string[] | null): SearchHit[] {
   const out: SearchHit[] = [];
   for (const id of readRecent()) {
     const x = ws.milestone(id) ?? ws.task(id);
-    if (!x || !isLive(ws, x) || (projectId && x.projectId !== projectId)) continue;
+    if (!x || !isLive(ws, x) || (projectIds && !projectIds.includes(x.projectId))) continue;
     out.push(hitOf(ws, x));
     if (out.length === MAX_RECENT) break;
   }
@@ -122,13 +123,20 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
 
   const query = useMemo(() => parseQuery(text), [text]);
   const empty = isEmptyQuery(query);
+  const within = useMemo(() => (projectId ? withSubProjects(ws.projects, projectId) : []), [ws, projectId]);
   const hits = useMemo(
-    () => (empty ? recentHits(ws, all ? null : projectId) : searchWorkspace(ws, query, { projectId, all })),
-    [ws, query, empty, projectId, all],
+    () =>
+      empty
+        ? recentHits(ws, all || !projectId ? null : within)
+        : searchWorkspace(ws, query, { projectId, within, all }),
+    [ws, query, empty, projectId, within, all],
   );
 
   const notes = state.boot?.notes;
-  const noteHits = useMemo(() => searchNotes(notes ?? [], query, { projectId, all }), [notes, query, projectId, all]);
+  const noteHits = useMemo(
+    () => searchNotes(notes ?? [], query, { projectId, within, all }),
+    [notes, query, projectId, within, all],
+  );
 
   // Das Archiv kennt nur Titel: Labels und Nummern gibt es dort nicht zu finden.
   const archiveText = withArchive && !query.tags.length && !query.refOnly ? query.words.join(' ') : '';
@@ -181,7 +189,7 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
     if (row.type === 'note') return s.reveal(row.hit.note.id);
     // Das Archiv kommt seitenweise: mit dem Titel als Suche steht der Eintrag sicher da.
     const e = row.entry;
-    if (s.scope !== 'all' && s.scope !== e.projectId) s.setScope(e.projectId);
+    if (!inScope(s, e.projectId)) s.setScope(e.projectId);
     s.setArchiveQuery(e.title.slice(0, 200));
     s.setView('archive');
     s.select(e.id);

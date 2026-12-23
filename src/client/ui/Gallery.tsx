@@ -83,6 +83,15 @@ export function Gallery() {
   }, [filter, months, scope, clearImageSel]);
 
   const projectIds = scopeProjectIds(state);
+  /** With several projects in view, pictures and folders say whose they are. */
+  const whose = (id: string | null): React.ReactNode => {
+    const p = projectIds.length > 1 && id ? ws?.project(id) : null;
+    return p ? (
+      <span className="gal-meta">
+        <span className="dot" style={{ background: p.color }} aria-hidden="true" /> {p.name}
+      </span>
+    ) : null;
+  };
 
   /** Ein Ordner mit allem, was darin liegt – für Zählung und für die Filter. */
   const subtree = useCallback(
@@ -431,6 +440,7 @@ export function Gallery() {
                 key={f.id}
                 folder={f}
                 count={countInFolder(f.id)}
+                project={whose(f.projectId)}
                 onOpen={() => openFolder(f.id)}
                 onMenu={(e) => {
                   e.preventDefault();
@@ -460,6 +470,7 @@ export function Gallery() {
                 <span className="gal-meta">
                   {b.width}×{b.height} · {humanSize(b.size)}
                 </span>
+                {whose(b.projectId)}
                 {/* Die Verweise darin springen weg – ein Klick darauf ist keine Auswahl. */}
                 <Usage entry={b} onGo={goUse} />
                 <button
@@ -536,11 +547,13 @@ function Crumb({
 function FolderTile({
   folder,
   count: n,
+  project,
   onOpen,
   onMenu,
 }: {
   folder: ImageFolder;
   count: number;
+  project: React.ReactNode;
   onOpen: () => void;
   onMenu: (e: React.MouseEvent) => void;
 }) {
@@ -567,6 +580,7 @@ function FolderTile({
           {folder.name}
         </span>
         <span className="gal-meta">{n === 1 ? tx('gallery.1Image') : tx('gallery.images2', n)}</span>
+        {project}
       </figcaption>
     </figure>
   );

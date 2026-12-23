@@ -101,7 +101,7 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
   const resolve = useRefResolver();
   const menu = useMenu();
   const state = useStore();
-  const oneProject = state.scope !== 'all';
+  const oneProject = scopeProjectIds(state).length === 1;
   const alone = pageAlone(state);
   const parts = partsOf(state);
   const canAdd = !alone && mayEdit(state, projectFor(state, 'notes') ?? '');

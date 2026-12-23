@@ -50,8 +50,8 @@ export function ArchiveView() {
   }
 
   const out: React.ReactNode[] = [];
-  const pre = (projectId: string): string =>
-    scope === 'all' ? `${ws.project(projectId)?.name ?? ''} · ` : '';
+  const several = scopeProjectIds(state).length > 1;
+  const pre = (projectId: string): string => (several ? `${ws.project(projectId)?.name ?? ''} · ` : '');
 
   // Einzeln Archiviertes steht zweimal da – als Eintrag und im Baum darüber –, daher der Pfad im Schlüssel.
   const child = (t: Task, d: number, path: string): void => {
@@ -300,7 +300,7 @@ export function trashInView(ws: Workspace, entries: TrashEntry[], projectIds: st
 
 export function TrashView({ ws }: { ws: Workspace }) {
   const state = useStore();
-  const { trash, trashDays, loadTrash, restoreTrash, purgeTrash, scope } = state;
+  const { trash, trashDays, loadTrash, restoreTrash, purgeTrash } = state;
 
   useEffect(() => {
     if (!trash) void loadTrash();
@@ -340,7 +340,7 @@ export function TrashView({ ws }: { ws: Workspace }) {
           .filter(Boolean)
           .join(' · ');
         const pre =
-          e.kind !== 'project' && scope === 'all'
+          e.kind !== 'project' && scopeProjectIds(state).length > 1
             ? `${ws.project(e.projectId)?.name || tx('archive.deletedProject')} · `
             : '';
         return (

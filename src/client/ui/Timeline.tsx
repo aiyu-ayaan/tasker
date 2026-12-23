@@ -38,7 +38,7 @@ type Segment = { cls: string; from: number; to: number; title: string };
  */
 export function Timeline({ ws }: { ws: Workspace }) {
   const state = useStore();
-  const { settings, scope, select } = state;
+  const { settings, select } = state;
   const velocity = Math.max(1, settings.velocity);
   const all = schedule(ws, { velocity, milestones: timelineMilestones(ws) }).list;
   const ids = new Set(scopeProjectIds(state));
@@ -101,7 +101,7 @@ export function Timeline({ ws }: { ws: Workspace }) {
               g={g}
               span={span}
               pos={pos}
-              showProject={scope === 'all'}
+              showProject={ids.size > 1}
               showToday={minW < 0}
               onOpen={() => {
                 state.setView('plan');
@@ -127,7 +127,7 @@ export function Timeline({ ws }: { ws: Workspace }) {
               velocity={velocity}
               span={span}
               pos={pos}
-              showProject={scope === 'all' && !grouped}
+              showProject={ids.size > 1 && !grouped}
               showToday={minW < 0}
               onSelect={() => select(x.milestone.id)}
             />

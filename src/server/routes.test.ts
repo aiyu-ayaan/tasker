@@ -479,6 +479,20 @@ describe('Routen', () => {
     assert.deepEqual(seen, []);
   });
 
+  it('das Archiv eines Projekts enthält auch das seiner Unterprojekte', async () => {
+    const p = await mk('project', { name: 'P' });
+    const sub = await mk('project', { name: 'Sub', parentId: p.id });
+    const other = await mk('project', { name: 'Anderes' });
+    for (const projectId of [p.id, sub.id, other.id]) {
+      const t = await mk('task', { projectId, title: 'x' });
+      await send('POST', `/kind/task/${t.id}/archive`);
+    }
+    const total = async (id: string): Promise<number> =>
+      ((await send('GET', `/archive?projectId=${id}`)).body as { total: number }).total;
+    assert.equal(await total(p.id), 2);
+    assert.equal(await total(sub.id), 1);
+  });
+
   it('Archiv wird gesondert geholt und ist durchsuchbar', async () => {
     const p = await mk('project', { name: 'P' });
     const a = await mk('task', { projectId: p.id, title: 'Engine auswählen' });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { withSubProjects } from '@shared/projectMode.js';
 import { effectiveTags } from '@shared/inherit.js';
 import { isDone, SHOWN_STATUS, type Project, type ProjectMode, type Task } from '@shared/model.js';
 import { isLooseRoot, marksOf } from '@shared/outline.js';
@@ -6,7 +7,7 @@ import { ownStatus } from '@shared/parentStatus.js';
 import { noteTree, type TreeNode } from '@shared/notes.js';
 import type { Workspace } from '@shared/workspace.js';
 import { imageUrl, type Account } from '../api.js';
-import { archiveWorkspace, currentProjectId, mayEdit, partsOf, shownNote, useStore } from '../store.js';
+import { archiveWorkspace, currentProjectId, mayEdit, partsOf, scopeProjectIds, shownNote, useStore } from '../store.js';
 import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON, SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
@@ -45,11 +46,14 @@ export function Sidebar({
   const projectId = currentProjectId(state);
   const parts = partsOf(state);
 
-  const inScope = (t: Task): boolean => scope === 'all' || t.projectId === scope;
+  const shownIds = new Set(scopeProjectIds(state));
+  // The book stays per project: it shows the open one alone.
+  const ofScope = (t: Task): boolean =>
+    scope === 'all' || (view === 'design' ? t.projectId === scope : shownIds.has(t.projectId));
   // Im Archiv zählt, was dort geladen ist – dafür braucht es die archivierten Aufgaben.
   const vws = (view === 'archive' && archiveWorkspace(state)) || ws;
   const inView = (t: Task): boolean => {
-    if (!inScope(t)) return false;
+    if (!ofScope(t)) return false;
     // Wie im Prototyp zählt jede Ansicht, was auf ihr steht: das Archiv das
     // Archivierte, das Designbuch seine Abschnitte.
     if (view === 'archive') return !vws.isActive(t);
@@ -72,7 +76,7 @@ export function Sidebar({
   // Labels: alle des Bereichs, sortiert nach Häufigkeit in dieser Ansicht.
   const tagCount = new Map<string, number>();
   for (const t of ws.tasks) {
-    if (inScope(t) && ws.isActive(t)) for (const g of t.tags) if (!tagCount.has(g)) tagCount.set(g, 0);
+    if (ofScope(t) && ws.isActive(t)) for (const g of t.tags) if (!tagCount.has(g)) tagCount.set(g, 0);
   }
   for (const t of viewTasks) {
     for (const g of effectiveTags(vws, t).tags) tagCount.set(g, (tagCount.get(g) ?? 0) + 1);
@@ -81,7 +85,7 @@ export function Sidebar({
 
   const marks = projectId ? marksOf(ws, projectId) : [];
   // Labels an Abschnitten des Designbuchs nehmen ein Bild an – je Projekt im Bereich.
-  const bookProjects = ws.projects.filter((p) => scope === 'all' || p.id === scope);
+  const bookProjects = ws.projects.filter((p) => shownIds.has(p.id));
 
   const foreign = ws.projects.filter((p) => state.boot?.access[p.id]?.owner);
   const notes = state.boot?.notes ?? [];
@@ -108,7 +112,7 @@ export function Sidebar({
                 project={p}
                 owner={state.boot?.access[p.id]?.owner?.name ?? null}
                 on={scope === p.id}
-                open={openOf(p.id)}
+                open={withSubProjects(ws.projects, p.id).reduce((n, id) => n + openOf(id), 0)}
                 onClick={() => setScope(p.id)}
                 onDoubleClick={() => state.setEditProject(p.id)}
                 onContextMenu={(e) => {

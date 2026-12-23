@@ -156,15 +156,16 @@ export function releaseTreeTasks(ws: Workspace, r: Release, archived = false): T
 /** `archived`: erledigt Archiviertes bleibt im Baum stehen. */
 export type SkillTreeOptions = { archived?: boolean };
 
-export function skillTree(ws: Workspace, projectId: string, opts: SkillTreeOptions = {}): SkillTree {
+export function skillTree(ws: Workspace, projects: string | string[], opts: SkillTreeOptions = {}): SkillTree {
   const items = new Map<string, SkillItem>();
-  for (const m of activeMilestones(ws, projectId)) {
+  const projectIds = [projects].flat();
+  for (const m of projectIds.flatMap((id) => activeMilestones(ws, id))) {
     items.set(m.id, m);
     for (const r of opts.archived ? ws.msAllRoots(m) : ws.msRoots(m)) {
       for (const t of subtree(ws, r, !!opts.archived)) items.set(t.id, t);
     }
   }
-  for (const r of treeReleases(ws, projectId)) {
+  for (const r of projectIds.flatMap((id) => treeReleases(ws, id))) {
     for (const t of releaseTreeTasks(ws, r, opts.archived)) items.set(t.id, t);
   }
 

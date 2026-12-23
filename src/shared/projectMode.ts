@@ -2,6 +2,14 @@ import type { Data, Project, ProjectMode } from './model.js';
 
 type Content = Pick<Data, 'tasks' | 'milestones' | 'releases' | 'notes'> & { archiveCounts: Record<string, number> };
 
+/** A project and all under it, the project itself first. */
+export function withSubProjects(projects: readonly Pick<Project, 'id' | 'parentId'>[], id: string): string[] {
+  const ids = [id];
+  // The list grows while it is walked, so grandchildren are reached too.
+  for (const at of ids) for (const p of projects) if (p.parentId === at && !ids.includes(p.id)) ids.push(p.id);
+  return ids;
+}
+
 /** What is in a project, whatever it was created for. */
 export function projectContent(d: Content, projectId: string): { tasks: boolean; notes: boolean } {
   const mine = (x: { projectId: string }): boolean => x.projectId === projectId;

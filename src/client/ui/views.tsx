@@ -29,15 +29,18 @@ export function Outline({ ws, view }: { ws: Workspace; view: OutlineView }) {
   const shown = stack ? shownCollapsed(state) : collapsedOf(state);
   // Archivierte Releases auf Wunsch (Link an der Überschrift „Releases“) – nicht gemerkt.
   const [archivedReleases, setArchivedReleases] = useState(false);
-  const full = outline(ws, { view, projectIds, collapsed: shown, filter, archivedReleases });
-  const all = useHideDone(full, view === 'plan' && state.hideDone);
   // Filter-Chips der Stapelliste: nicht gemerkt, nach Reiter- oder Projektwechsel wieder „Alle“ (W6).
   const chipKey = `${view}:${projectIds.join(',')}`;
   const [chipState, setChips] = useState<{ key: string; set: Set<string> }>({ key: '', set: new Set() });
   const chips = chipState.key === chipKey ? chipState.set : new Set<string>();
+  // The open project: its chips stay when its sub-projects stand below it.
+  const single = state.scope === 'all' ? null : state.scope;
+  // A chip names a compartment of the open project, so only that one is listed while one is on.
+  const listed = stack && single && chips.size ? [single] : projectIds;
+  const full = outline(ws, { view, projectIds: listed, collapsed: shown, filter, archivedReleases });
+  const all = useHideDone(full, view === 'plan' && state.hideDone);
   // Auch nach Plan → Backlog → Plan wieder „Alle“: jeder Wechsel vergisst die Auswahl.
   useEffect(() => setChips({ key: chipKey, set: new Set() }), [chipKey]);
-  const single = projectIds.length === 1 ? (projectIds[0] as string) : null;
   // Karten: nur die Wurzeln; die Tastatur läuft zusätzlich durch die offenen Schubladen.
   const cardsOpen = useCardsOpen();
   const cards = cardsOn(state) ? cardRows(ws, all, cardsOpen.open) : null;

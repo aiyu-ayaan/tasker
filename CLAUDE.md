@@ -56,7 +56,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
   `src/shared/pageBlocks.ts` and `PageBlocks.kt` hold the same rules. No own node types: an older client would delete them from a live page.
 - Which page belongs to which task is not stored: it is read from the `$142` in the text (`notesByRef`, `refsIn`).
 - Projects nest through `parentId`. All of a tree has one owner, access is inherited downwards (`projectPath`), and only
-  the owner places a project. A project shows only its own content, not that of its sub-projects.
+  the owner places a project. A project shows the content of its sub-projects too (`scopeProjectIds`), each marked
+  with its project; new things go to the open one, and marks, releases and the design book stay per project.
 - `project.mode` (`both`, `tasks`, `notes`) decides which tabs show; `shownParts` in `src/shared/projectMode.ts`
   also shows a half that has content, so nothing gets hidden.
 - The splash screens (`src/client/public/splash.css` for web and desktop, `ic_splash.xml` and `Splash.kt` for Android) build

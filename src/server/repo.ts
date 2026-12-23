@@ -529,7 +529,10 @@ export function loadArchive(
   const where = `
     WHERE archived_at IS NOT NULL
       AND (:q = '' OR lower(title) LIKE :like)
-      AND (:pid IS NULL OR project_id = :pid)
+      AND (:pid IS NULL OR project_id IN (
+        WITH RECURSIVE tree(id) AS (
+          SELECT :pid UNION SELECT p.id FROM project p JOIN tree ON p.parent_id = tree.id
+        ) SELECT id FROM tree))
       AND ${inScope('project_id')}`;
   const params = { q: o.q ?? '', like, pid: o.projectId ?? null, ...scopeParams(scope) };
 
