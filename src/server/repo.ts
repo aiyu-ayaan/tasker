@@ -62,6 +62,7 @@ import {
 } from './images.js';
 import { purgeProjectFiles } from './files.js';
 import { checkSealed, checkStays } from './sealing.js';
+import { checkTrash } from './texts.js';
 import { newId, type IdPrefix } from './ids.js';
 import { tx } from '../shared/i18n/index.js';
 
@@ -2441,6 +2442,7 @@ function unpurge(ctx: DbCtx, rows: TrashRowData[]): void {
     if (!sameText(sig, signRow(ctx, r))) throw new NotFound();
     insert.run(r);
   }
+  checkTrash(ctx, rows.map((r) => r.id));
 }
 
 /**

@@ -24,6 +24,7 @@ Object.assign(globalThis, {
 const { api } = await import('../client/api.js');
 const { sealer, Sealer } = await import('../client/sealer.js');
 const keyring = await import('../client/keyring.js');
+const { encrypt, decrypt } = await import('../client/encryption.js');
 const { checklistToSubtasks, deleteDrawing } = await import('../client/sealedWork.js');
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-sealed-client-'));
@@ -288,6 +289,90 @@ describe('the client in an encrypted project', () => {
     assert.equal(r.count, 2);
     const { tasks } = await api.bootstrap();
     assert.ok([a, b].every(({ id }) => tasks.find((t) => t.id === id)?.tags.includes('both')));
+  });
+
+  describe('turning it on and off', () => {
+    const words = ['xProject', 'xTask', 'xText', 'xTag', 'xCover', 'xMile', 'xRelease', 'xShown', 'xStage', 'xHeading', 'xMark', 'xGroup', 'xPillar', 'xTerm', 'xCatalog', 'xColumn', 'xCell', 'xNote', 'xSketch', 'xShape', 'xOldLog', 'xArchived', 'xGone', 'xGoneTag', 'xGoneRelease', 'xGoneNote'];
+    let task: Task;
+    const entries = async (): Promise<string[]> => (await api.trash()).entries.filter((e) => e.projectId === other.id).map((e) => `${e.title} ${e.where}`).sort();
+
+    beforeEach(async () => {
+      const projectId = other.id;
+      const make = <T extends { id: string }>(kind: Parameters<typeof api.create>[0], fields: object): Promise<T> => api.create<T>(kind, { projectId, ...fields });
+      await api.patch('project', projectId, other.version, { name: 'xProject' });
+      ctx.sqlite.prepare(`UPDATE project SET label_covers = '{"xCover":"b-1"}' WHERE id = ?`).run(projectId);
+      const mark = await make<Mark>('mark', { emoji: '🐞', name: 'xMark' });
+      await make('group', { title: 'xGroup' });
+      const release = await make('release', { name: 'xRelease', title: 'xShown', desc: 'xText' });
+      await make('stage', { releaseId: release.id, name: 'xStage' });
+      await make('heading', { releaseId: release.id, title: 'xHeading' });
+      const milestone = await make<Milestone>('milestone', { title: 'xMile', desc: 'xText', releaseId: release.id });
+      task = await make<Task>('task', { title: 'xTask', desc: 'xText', tags: ['xTag', 'xCover'], milestoneId: milestone.id, markId: mark.id });
+      await make('pillar', { name: 'xPillar', desc: 'xText' });
+      await make('term', { term: 'xTerm', desc: 'xText' });
+      await make('catalog', { name: 'xCatalog', columns: [{ id: 'c1', name: 'xColumn', type: 'text' }], rows: [{ id: 'r1', cells: { c1: 'xCell' } }] });
+      await make('note', { title: 'xNote', desc: `xText $${task.ref}` });
+      const drawing = await api.addDrawing({ kind: 'task', id: task.id }, 'xSketch');
+      await api.saveDrawing(drawing.id, drawing.version, { scene: { elements: [{ id: 'e1', type: 'text', text: 'xShape' }] } as never, svg: '<svg>xShape</svg>' });
+      ctx.sqlite.prepare("INSERT INTO section_log (task_id, kind, before, after, at) VALUES (?, 'text', 'xOldLog', 'xText', '2026-01-01T00:00:00.000Z')").run(task.id);
+      const old = await make<Task>('task', { title: 'xArchived' });
+      await api.archive('task', old.id);
+      await api.remove('task', (await make<Task>('task', { title: 'xGone', tags: ['xGoneTag'] })).id);
+      await api.remove('release', (await make('release', { name: 'xGoneRelease', title: 'xShown' })).id);
+      await api.remove('note', (await make('note', { title: 'xGoneNote', desc: 'xText' })).id);
+    });
+    const all = async (): Promise<unknown> => {
+      const boot = (await api.bootstrap()) as unknown as Record<string, unknown>;
+      const mine = Object.entries(boot).flatMap(([k, v]) => (Array.isArray(v) ? [[k, v.filter((x: Record<string, unknown>) => x['projectId'] === other.id || x['id'] === other.id)]] : []));
+      const drawings = await api.drawings({ kind: 'task', id: task.id });
+      const plain = JSON.stringify([mine, drawings, await entries()], (k, v: unknown) => (['version', 'updatedAt', 'sealed'].includes(k) ? undefined : v));
+      return JSON.parse(plain) as unknown;
+    };
+
+    it('changes nothing but who can read it, in the archive and the trash too', async () => {
+      const before = await all();
+      await encrypt(anna, other.id);
+      ctx.sqlite.prepare('DELETE FROM project WHERE id <> ?').run(other.id);
+      ctx.sqlite.prepare('DELETE FROM trash WHERE project_id <> ?').run(other.id);
+      wire = '';
+      assert.deepEqual(await all(), before);
+      hidden(...words);
+      await api.create('task', { projectId: other.id, title: 'xLater' });
+      hidden('xLater');
+
+      const gone = (await api.trash()).entries.find((e) => e.title.includes('xGoneRelease'))!;
+      assert.equal(gone.title, 'xGoneRelease · xShown');
+      await api.restoreTrash(gone.id);
+      assert.ok((await api.bootstrap()).releases.some((r) => r.name === 'xGoneRelease'));
+
+      const full = await all();
+      await decrypt(anna, other.id);
+      assert.deepEqual(await all(), full);
+      assert.ok(!dump().includes('tsk1.'));
+      assert.equal(ctx.sqlite.prepare('SELECT count(*) FROM project_key WHERE project_id = ?').pluck().get(other.id), 0);
+    });
+
+    it('is refused if something changed meanwhile, or if the texts are readable', async () => {
+      const { texts } = await api.texts([other.id], []);
+      const swapped = texts.map(({ kind, id, was, texts: t }) => ({ kind, id, was, texts: t.map((x) => x.value) }));
+      const { proof } = await api.keys();
+      const put = (texts: typeof swapped, key: { proof: string; wrapped: string } | null): Promise<unknown> => api.putEncryption(other.id, { hold: null, key, texts });
+      const key = { proof: proof!, wrapped: 'w'.repeat(40) };
+      await assert.rejects(put(swapped, key), /encrypted/);
+      await assert.rejects(put(swapped.slice(1), key), /just now/);
+      await assert.rejects(put(swapped, null), /just now/);
+      await api.patch('task', task.id, task.version, { title: 'xNewer' });
+      await assert.rejects(put(swapped, key), /just now/);
+      assert.equal(ctx.sqlite.prepare('SELECT sealed FROM project WHERE id = ?').pluck().get(other.id), 0);
+      assert.ok(dump().includes('xNewer') && dump().includes('xOldLog'));
+    });
+
+    it('does not let "undo" bring readable texts back into the trash', async () => {
+      const { undo } = await api.emptyTrash((await api.trash()).entries.filter((e) => e.projectId === other.id).map((e) => e.id));
+      await encrypt(anna, other.id);
+      await assert.rejects(api.steps(undo), /encrypted/);
+      assert.equal(ctx.sqlite.prepare('SELECT count(*) FROM trash WHERE project_id = ?').pluck().get(other.id), 0);
+    });
   });
 
   it('without the key shows that it is locked, changes nothing, and opens with the recovery key', async () => {

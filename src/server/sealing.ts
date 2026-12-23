@@ -1,8 +1,7 @@
 import { projectRole } from './access.js';
 import type { DbCtx } from './db.js';
-import type { Kind } from '../shared/api.js';
 import { sealedFor } from '../shared/sealed.js';
-import { textSlots } from '../shared/sealedFields.js';
+import { textSlots, type TextKind } from '../shared/sealedFields.js';
 import { tx } from '../shared/i18n/index.js';
 
 /** Encrypted projects as the server sees them: it keeps wrapped keys and sealed texts, and refuses readable ones. */
@@ -15,8 +14,14 @@ export const isSealed = (ctx: DbCtx, projectId: string | null): boolean =>
  * Readable text does not get into an encrypted project, and sealed text not into any other:
  * after encryption was turned off, nobody might have the key any more.
  */
-export function checkSealed(ctx: DbCtx, projectId: string | null, kind: Kind | 'drawing' | 'log', fields: Record<string, unknown>): void {
+export function checkSealed(ctx: DbCtx, projectId: string | null, kind: TextKind, fields: Record<string, unknown>): void {
   const sealed = isSealed(ctx, projectId);
+  if (kind === 'trash') {
+    // Words of the server may stand between the sealed ones. What they are made of is checked by itself.
+    const has = (s: unknown): boolean => String(s ?? '').includes(`tsk1.${projectId}.`);
+    if (sealed ? fields['title'] && !has(fields['title']) : has(fields['title']) || has(fields['where'])) throw new Error(tx(sealed ? 'sealing.needsKey' : 'sealing.notEncrypted'));
+    return;
+  }
   for (const { value } of textSlots(kind, fields)) {
     if (value === '') continue;
     const by = typeof value === 'string' ? sealedFor(value) : null;

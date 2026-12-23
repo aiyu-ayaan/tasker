@@ -68,9 +68,15 @@ export async function enterAccountKey(user: string, shown: string): Promise<bool
 
 /** Keeps the key of a project, new or received with a link, for all devices of this person. */
 export async function keepProjectKey(user: string, project: string, raw: Bytes): Promise<void> {
+  const { proof, wrapped } = await wrapFor(user, project, raw);
+  await api.putProjectKey(project, proof, wrapped);
+  sealer.setKey(project, await importKey(raw));
+}
+
+/** The key of a project as the server may keep it for this person. */
+export async function wrapFor(user: string, project: string, raw: Bytes): Promise<{ proof: string; wrapped: string }> {
   const now = await api.keys();
   const account = await accountOf(user, now);
   if (!account || !now.proof) throw new ApiError(tx('sealing.enterKeyFirst'), 409);
-  await api.putProjectKey(project, now.proof, await wrapKey(account, project, raw));
-  sealer.setKey(project, await importKey(raw));
+  return { proof: now.proof, wrapped: await wrapKey(account, project, raw) };
 }

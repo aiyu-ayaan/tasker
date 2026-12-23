@@ -21,7 +21,7 @@ import type { ChangelogData } from '@shared/changelog.js';
 import { CLIENT_HEADER } from '@shared/events.js';
 import type { Data, Mark, Milestone, Task } from '@shared/model.js';
 import type { RefStub } from '@shared/refs.js';
-import type { StoredText } from '@shared/sealedFields.js';
+import type { StoredText, SwappedText } from '@shared/sealedFields.js';
 import { bringTexts, crossings } from './crossing.js';
 import { sealer } from './sealer.js';
 
@@ -349,7 +349,10 @@ export const api = {
   restore: <T>(kind: 'task' | 'milestone', id: string) =>
     post<T & { moved?: true }>(`/api/kind/${kind}/${id}/restore`),
 
-  /** All stored texts of tasks and milestones, to bring them along into the projects `to`. */
+  putEncryption: (project: string, body: { hold: string | null; key: { proof: string; wrapped: string } | null; texts: SwappedText[] }) =>
+    request<{ ok: true }>(`/api/encryption/${project}`, { method: 'PUT', body: JSON.stringify(body) }),
+
+  /** All stored texts of tasks and milestones, or of a project, to bring them along into the projects `to`. */
   texts: (ids: string[], to: string[]) => post<{ hold: string | null; texts: StoredText[]; marks: Mark[] }>('/api/texts', { ids, to }),
 
   move: <T>(id: string, version: number, target: Record<string, unknown>) =>

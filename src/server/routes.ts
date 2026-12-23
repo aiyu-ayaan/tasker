@@ -12,6 +12,7 @@ import {
   createSchemas,
   drawingCreate,
   drawingPatch,
+  encryptionBody,
   duplicateBody,
   folderCreate,
   folderPatch,
@@ -98,7 +99,7 @@ import {
 } from './repo.js';
 import { getGraph, getSettings, putGraph, putSettings, SERVER_SETTINGS } from './settings.js';
 import { keysOf, setAccountKey, setProjectKey } from './sealing.js';
-import { liveIds, marksFor, MOVING, storedTexts, withTexts, type Moving } from './texts.js';
+import { liveIds, marksFor, MOVING, setSealed, storedTexts, withTexts, type Moving } from './texts.js';
 import { endSignature } from './enddates.js';
 import { stampSignature } from './sidequests.js';
 import { tx } from '../shared/i18n/index.js';
@@ -122,6 +123,8 @@ const DRAWING_EDGE = 1600;
 
 /** So long writing may pause while a client seals texts anew. */
 const HOLD_MS = 60_000;
+/** The same for all texts of a project. */
+const HOLD_ALL_MS = 3 * 60_000;
 
 /** Streams of people without an account, all together; each one holds a connection open. */
 const MAX_GUEST_STREAMS = 1000;
@@ -162,9 +165,9 @@ export function dataRoutes(
   /* Moving between projects with different keys: the client gets the texts, and brings them along sealed for the other project. */
 
   const holds = new Map<string, Hold>();
-  const letGo = (key: string | null, forget: boolean): void => {
+  const letGo = (key: string | null, forget: boolean, more?: string[]): void => {
     if (!key) return;
-    holds.get(key)?.release(forget);
+    holds.get(key)?.release(forget, more);
     holds.delete(key);
   };
 
@@ -174,17 +177,50 @@ export function dataRoutes(
     const { ids, to } = body.data;
     let key: string | null = null;
     if (o.live) {
-      const hold = await o.live.hold(liveIds(storedTexts(ctx, ids)), HOLD_MS);
+      const before = storedTexts(ctx, ids);
+      const ms = before.some((t) => t.kind === 'project') ? HOLD_ALL_MS : HOLD_MS;
+      const hold = await o.live.hold(liveIds(before), ms);
       if (!hold.ok()) {
         hold.release(false);
         return c.json({ error: tx('sealing.stillWritten') }, 409);
       }
       key = newId('h');
       holds.set(key, hold);
-      setTimeout(letGo, HOLD_MS, key, false).unref();
+      setTimeout(letGo, ms, key, false).unref();
     }
     const texts = storedTexts(ctx, ids);
     return c.json({ hold: key, texts, marks: marksFor(ctx, texts, to) });
+  });
+
+  app.put('/encryption/:projectId', async (c) => {
+    const body = encryptionBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    const { hold, key, texts } = body.data;
+    if (o.live && !(hold && holds.get(hold)?.ok())) {
+      letGo(hold, false);
+      return c.json({ error: tx('sealing.changedMeanwhile') }, 409);
+    }
+    let trashed: string[] = [];
+    const answer = run(
+      c,
+      bus,
+      () => {
+        trashed = setSealed(ctx, userOf(c).id, c.req.param('projectId'), key, texts);
+        return { ok: true };
+      },
+      { event: () => ({ type: 'reload', reason: tx(key ? 'routes.encrypted' : 'routes.decrypted') }) },
+    );
+    letGo(hold, answer.ok, trashed);
+    if (answer.ok && key) {
+      // The readable texts must not stay behind in pages the database no longer uses.
+      try {
+        ctx.sqlite.exec('VACUUM');
+        ctx.sqlite.pragma('wal_checkpoint(TRUNCATE)');
+      } catch (e) {
+        console.error('Encrypted, but old pages of the database could not be cleaned:', e);
+      }
+    }
+    return answer;
   });
 
   app.use('*', async (c, next) => {

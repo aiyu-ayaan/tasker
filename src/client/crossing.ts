@@ -1,5 +1,5 @@
 import { asText, asValue, type StoredText, type SwappedText } from '@shared/sealedFields.js';
-import { openWhole, sealedFor, sealName, sealText } from '@shared/sealed.js';
+import { openWhole, sealedFor, sealName, sealText, type Key } from '@shared/sealed.js';
 import { tx } from '@shared/i18n/index.js';
 import type { Mark } from '@shared/model.js';
 import { api } from './api.js';
@@ -33,16 +33,16 @@ export function crossings(path: string, o: Fields): Map<string, string> {
   return out;
 }
 
-/** The same text for another project. It is opened again and compared, because afterwards the old one is gone. */
-async function reseal(value: string | number, label: boolean, to: string): Promise<string | number> {
+/** The same text for another key, or readable without one. It is opened again and compared, because afterwards the old one is gone. */
+export async function reseal(value: string | number, label: boolean, to: { project: string; key: Key } | null): Promise<string | number> {
   if (value === '') return value;
   const removed = tx('images.imageWasDeleted');
   const from = sealedFor(String(value));
   const plain = from ? asValue(await openWhole(sealer.need(from), from, String(value), removed)) : value;
-  if (!sealer.isSealed(to)) return plain;
-  const [key, text] = [sealer.need(to), asText(plain)];
-  const sealed = await (label ? sealName : sealText)(key, to, text);
-  if ((await openWhole(key, to, sealed, removed)) !== text) throw new Error(tx('sealing.changedMeanwhile'));
+  if (!to) return plain;
+  const text = asText(plain);
+  const sealed = await (label ? sealName : sealText)(to.key, to.project, text);
+  if ((await openWhole(to.key, to.project, sealed, removed)) !== text) throw new Error(tx('sealing.changedMeanwhile'));
   return sealed;
 }
 
@@ -59,8 +59,9 @@ export async function bringTexts(moves: Map<string, string>): Promise<{ hold: st
     }
     throw new Error(tx('sealing.changedMeanwhile'));
   };
+  const keyFor = (project: string) => (sealer.isSealed(project) ? { project, key: sealer.need(project) } : null);
   const swapped = await Promise.all(
-    texts.map(async (t) => ({ kind: t.kind, id: t.id, was: t.was, texts: await Promise.all(t.texts.map((x) => reseal(x.value, x.label, goal(t)))) })),
+    texts.map(async (t) => ({ kind: t.kind, id: t.id, was: t.was, texts: await Promise.all(t.texts.map((x) => reseal(x.value, x.label, keyFor(goal(t))))) })),
   );
   // The server finds the same mark by its name, which it cannot read here.
   const same: Record<string, string> = {};

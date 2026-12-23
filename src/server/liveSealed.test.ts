@@ -10,13 +10,14 @@ import { sealingOf } from '../client/sealedLive.js';
 import { LIVE_FIELD } from '../shared/live.js';
 import type { Note, Task } from '../shared/model.js';
 import type { StoredText } from '../shared/sealedFields.js';
-import { importKey, newKey, openWhole, sealedFor, sealText, type Key } from '../shared/sealed.js';
+import { importKey, newKey, openWhole, sealedFor, sealName, sealText, type Key } from '../shared/sealed.js';
 import type * as Y from 'yjs';
 import { claim } from './access.js';
 import { createSession, SESSION_COOKIE } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { startBoth } from './liveTesting.js';
-import { create, patch } from './repo.js';
+import { create, patch, remove } from './repo.js';
+import { setAccountKey } from './sealing.js';
 import { setLink } from './shares.js';
 import { addUser } from './testing.js';
 
@@ -184,9 +185,9 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
     let open: string;
     const homeOf = (): string => ctx.sqlite.prepare('SELECT project_id FROM task WHERE id = ?').pluck().get(task.id) as string;
     const desc = (): string => ctx.sqlite.prepare('SELECT desc FROM task WHERE id = ?').pluck().get(task.id) as string;
-    const call = async (path: string, body: unknown) => {
+    const call = async (path: string, body: unknown, method = 'POST') => {
       const headers = { cookie: `${SESSION_COOKIE}=${createSession(ctx, anna, false).token}`, 'content-type': 'application/json' };
-      const res = await fetch(`http://127.0.0.1:${both.port}/api${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+      const res = await fetch(`http://127.0.0.1:${both.port}/api${path}`, { method, headers, body: JSON.stringify(body) });
       return { status: res.status, body: (await res.json()) as { hold: string; texts: StoredText[] } };
     };
     /** Hears of the move only when told, as the app does. */
@@ -232,6 +233,45 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
         for (const f of to === open ? [] : readdirSync(dir).filter((x) => x.startsWith('live.db'))) assert.ok(!readFileSync(path.join(dir, f)).includes('BAHello'), f);
       });
     }
+
+    it('or while its project is encrypted, nothing is lost and nothing readable stays', async () => {
+      assert.ok(setAccountKey(ctx, anna, null, { proof: 'p'.repeat(40), keys: {} }));
+      const gone = create(ctx, 'note', { projectId: open, title: 'Gone', desc: 'BinQuince' }) as { id: string };
+      const old = socket(anna, { on: on(null) });
+      const bin = old.join(gone.id);
+      await until('has the page', () => bin.synced);
+      type(bin, 'Old');
+      await until('page stored', () => ctx.sqlite.prepare('SELECT desc FROM note WHERE id = ?').pluck().get(gone.id) === 'OldBinQuince');
+      old.stop();
+      remove(ctx, 'note', gone.id);
+
+      task = create(ctx, 'task', { projectId: open, title: '', desc: 'Quince' }) as Task;
+      let sealed = false;
+      const [a, b] = [0, 1].map(() => {
+        let at = false;
+        const s = socket(anna, { on: { sealing: () => (at ? sealingOf(key, open, task.id) : null) } });
+        return { d: s.join(task.id), hear: (): void => { at = sealed; s.resealed(); } };
+      }) as [{ d: LiveDoc; hear: () => void }, { d: LiveDoc; hear: () => void }];
+      await until('both have it', () => a.d.synced && b.d.synced);
+      type(a.d, 'A');
+      const asked = call('/texts', { ids: [open], to: [] });
+      await until('the pause', () => a.d.role === 'view' && b.d.role === 'view');
+      const { status, body } = await asked;
+      assert.equal(status, 200);
+      const texts = await Promise.all(body.texts.map(async (t) => ({ ...t, texts: await Promise.all(t.texts.map((x) => (x.label ? sealName : sealText)(key, open, String(x.value)))) })));
+      assert.equal((await call(`/encryption/${open}`, { hold: body.hold, key: { proof: 'p'.repeat(40), wrapped: 'w'.repeat(40) }, texts }, 'PUT')).status, 200);
+      sealed = true;
+      a.hear();
+      b.hear();
+      await until('writing goes on', () => [a, b].every(({ d }) => d.synced && d.role === 'edit' && textOf(d).includes('AQuince')));
+      type(b.d, 'B');
+      await until('the others see it', () => textOf(a.d).includes('BAQuince') && !b.d.pending);
+      assert.equal(textOf(a.d).split('Quince').length, 2, 'not doubled');
+      await until('stored sealed', () => sealedFor(desc()) === open);
+      const files = readdirSync(dir).filter((x) => /\.db/.test(x));
+      assert.ok(files.length > 1);
+      for (const f of files) for (const w of ['AQuince', 'BinQuince']) assert.ok(!readFileSync(path.join(dir, f)).includes(w), `${w} in ${f}`);
+    });
 
     it('writing goes on if the move fails, and texts from before are refused', async () => {
       task = create(ctx, 'task', { projectId: page.projectId, title: '', desc: await sealText(key, page.projectId, 'Hello') }) as Task;

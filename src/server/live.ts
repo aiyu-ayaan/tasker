@@ -21,8 +21,8 @@ import type { ChangeEvent, Envelope } from '../shared/events.js';
 /** What of a change somebody gets, or `null`; the same as in the event stream. */
 export type Filter = (who: Viewer, file: string | null, envelope: Envelope, to: Audience) => Envelope | null;
 
-/** Writing pauses in some texts. `ok`: everything written there is stored, and nothing has been added since. */
-export type Hold = { ok: () => boolean; release: (forget: boolean) => void };
+/** Writing pauses in some texts. `ok`: everything written there is stored, and nothing has been added since. `forget`: their documents start over, and those of `more` go. */
+export type Hold = { ok: () => boolean; release: (forget: boolean, more?: string[]) => void };
 
 export type Live = { filter: Filter | null; hold: (docs: string[], ms: number) => Promise<Hold> };
 
@@ -78,8 +78,8 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
     });
     return {
       ok: () => !mine.lost && !mine.left.size && Date.now() < until,
-      release: (forget) => {
-        if (holds.delete(mine)) tell({ t: 'release', docs, forget });
+      release: (forget, more = []) => {
+        if (holds.delete(mine)) tell({ t: 'release', docs: [...docs, ...more], forget });
       },
     };
   };

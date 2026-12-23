@@ -297,6 +297,7 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'DELETE /trash/:id': 'owner',
   'POST /trash/purge': 'owner',
   'POST /texts': 'edit',
+  'PUT /encryption/:projectId': 'owner',
   'POST /move': 'edit',
   'POST /duplicate': 'edit',
   'POST /design/gliederung': 'edit',
