@@ -627,6 +627,7 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
   const from = outside && !ms ? fromLabel(ws.milestone(ws.root(item).milestoneId)) : null;
   return (
     <div
+      data-item={item.id}
       className={[
         'tcard gn skt-node',
         `skt-${state}`,

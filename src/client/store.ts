@@ -1,3 +1,4 @@
+import { VIEWS, type View } from './where.js';
 import { create } from 'zustand';
 import type { BulkAction, Kind, Role, Step } from '@shared/api.js';
 import { FILE } from './file.js';
@@ -34,17 +35,7 @@ import { MS_STATUS } from './ui/icons.js';
 import { fillPreviews } from './ui/previews.js';
 import { LOCALE, tx } from '../shared/i18n/index.js';
 
-export const VIEWS = [
-  'skilltree',
-  'plan',
-  'design',
-  'timeline',
-  'notes',
-  'bilder',
-  'archive',
-  'trash',
-] as const;
-export type View = (typeof VIEWS)[number];
+export { VIEWS, type View };
 
 /** Darstellung als Liste oder Karten – seit dem Designbuch hat keine Ansicht mehr die Wahl. */
 export type Layout = 'list' | 'cards';

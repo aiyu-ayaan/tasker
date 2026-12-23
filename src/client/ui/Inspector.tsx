@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { DETACHED, openDetached } from '../detached.js';
 import { ownBlocked, removeBlockNote } from '@shared/blockNotes.js';
 import { dependsOn, inheritedBlock } from '@shared/blocking.js';
@@ -20,6 +20,8 @@ import { releaseLabel } from '@shared/release.js';
 import { schedule } from '@shared/schedule.js';
 import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf, imageMarkdown } from '../api.js';
+import { Editable } from '../design/Editable.js';
+import { useLivePage, useOthers } from '../live.js';
 import { collapsedOf, shownNote, useStore } from '../store.js';
 import { noteTitle } from './NotesNav.js';
 import { PagesOf } from './PageLinks.js';
@@ -70,6 +72,8 @@ import { LOCALE, tx } from '../../shared/i18n/index.js';
  * (Status „Unklar“), „blocked“: mit einem neuen Blockiert-Block.
  */
 type Editing = boolean | 'question' | 'blocked';
+
+const LiveText = lazy(() => import('../design/LiveText.js'));
 
 /** Fortschrittskette links, Sonderstatus rechts – zusammen eine Auswahl. */
 const PROGRESS_CHAIN: Status[] = ['open', 'ready', 'progress', 'done'];
@@ -825,6 +829,9 @@ function Content({
 }) {
   const patch = useStore((s) => s.patch);
   const saveText = useStore((s) => s.saveText);
+  const together = useStore((s) => !!s.boot?.live);
+  const live = useLivePage(together && !isArchived(item) ? item.id : null);
+  const others = useOthers(live?.page ?? null);
   const mark = kind === 'task' ? ws.mark((item as Task).markId) : null;
   const drawings = useDrawings({ kind, id: item.id }, item.desc);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -1051,6 +1058,47 @@ function Content({
       </div>
     );
   };
+
+  // With a live server one writes in the same text as the others, and sees them write.
+  if (live && (editing || others.some((p) => p.cursor))) {
+    return (
+      <>
+        <Editable
+          tag="h1"
+          className="d-h"
+          value={item.title}
+          placeholder={placeholder}
+          onSave={(title) => void patch(kind, item.id, { title: title.slice(0, 500) })}
+        />
+        <div
+          onKeyDown={(e) => {
+            if (e.defaultPrevented || !editing) return;
+            if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+              e.preventDefault();
+              setEditing(false);
+            }
+          }}
+        >
+          <Suspense fallback={null}>
+            <LiveText
+              key={item.id}
+              page={{ kind, id: item.id, projectId: item.projectId, title: item.title, desc: item.desc, version: item.version }}
+              live={live}
+              focus={!!editing}
+              {...(typeof editing === 'string' ? { start: editing === 'question' ? '- ? ' : '!> ' } : {})}
+            />
+          </Suspense>
+        </div>
+        {editing && (
+          <div className="d-editbar">
+            <button className="btn tiny" title={tx('inspector.applyAlsoWithEscOr')} onClick={() => setEditing(false)}>
+              {tx('inspector.done3')}
+            </button>
+          </div>
+        )}
+      </>
+    );
+  }
 
   if (editing) {
     return (

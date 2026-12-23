@@ -49,6 +49,8 @@ import { refResolver, refsAsText, searchRefs, useRefResolver } from '../ui/refs.
 import { exportMarkdown } from './exportBook.js';
 import { addSection, createDesign, saveOutline, useBook, type Book } from './data.js';
 import { Editable } from './Editable.js';
+import { useLivePage } from '../live.js';
+import { LiveBar } from '../notes/LiveBar.js';
 import { SectionEditor, freshTasks } from './SectionEditor.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { setCover, uploadCover } from '../ui/Cards.js';
@@ -765,6 +767,8 @@ function Section({
   onFocus: () => void;
 }) {
   const patch = useStore((x) => x.patch);
+  const together = useStore((x) => !!x.boot?.live);
+  const live = useLivePage(together ? s.id : null);
   const menu = useMenu();
   const H = (['h2', 'h3', 'h4'] as const)[s.level - 1] ?? 'h4';
   const pillarIdx = new Map(book.pillars.map((p, i) => [p.id, i]));
@@ -818,8 +822,10 @@ function Section({
         )}
         {changed && <span>{tx('designBook.changed')}{' '}{shortDate(changed)}</span>}
       </div>
+      {live && <LiveBar page={live.page} full={live.full} />}
       <SectionEditor
         page={{ kind: 'task', num: s.num, id: s.id, projectId: s.task.projectId, title: s.task.title, desc: s.task.desc, version: s.task.version }}
+        live={live}
         book={book}
         reading={reading}
         onJump={onJump}
