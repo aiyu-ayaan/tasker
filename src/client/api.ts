@@ -21,8 +21,9 @@ import type { ChangelogData } from '@shared/changelog.js';
 import { CLIENT_HEADER } from '@shared/events.js';
 import type { Data, Mark, Milestone, Task } from '@shared/model.js';
 import type { RefStub } from '@shared/refs.js';
-import type { StoredText, SwappedText } from '@shared/sealedFields.js';
+import type { StoredText, StrayFile, SwappedText } from '@shared/sealedFields.js';
 import { bringTexts, crossings } from './crossing.js';
+import { fixFiles, sealUpload } from './sealedFiles.js';
 import { sealer } from './sealer.js';
 
 /**
@@ -82,6 +83,8 @@ export type Bootstrap = Data & {
   milestoneLog: Record<string, LogEntry[]>;
   /** Welche Editor-Addons (Godot) gerade verbunden sind. */
   addons?: AddonPresence[];
+  /** Pictures and files that do not have the key of their project yet. */
+  strays?: StrayFile[];
   /** Whether there is a live server: notes are edited together, and changes come from there. */
   live?: boolean;
   /** What one may do in each project. */
@@ -352,6 +355,21 @@ export const api = {
   putEncryption: (project: string, body: { hold: string | null; key: { proof: string; wrapped: string } | null; texts: SwappedText[] }) =>
     request<{ ok: true }>(`/api/encryption/${project}`, { method: 'PUT', body: JSON.stringify(body) }),
 
+  /** Gives pictures and files the key their project has now. */
+  fixFiles: (files: StrayFile[], left: (n: number) => void) =>
+    fixFiles(
+      {
+        get: async (url) => {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
+          return res.blob();
+        },
+        put: (path, form) => request(path, { method: 'PUT', body: form }),
+      },
+      files,
+      left,
+    ),
+
   /** All stored texts of tasks and milestones, or of a project, to bring them along into the projects `to`. */
   texts: (ids: string[], to: string[]) => post<{ hold: string | null; texts: StoredText[]; marks: Mark[] }>('/api/texts', { ids, to }),
 
@@ -460,10 +478,16 @@ export const api = {
 
   people: (projectId: string) => request<{ people: ProjectPerson[] }>(`/api/people/${projectId}`),
 
-  addFile: (projectId: string, file: File) => {
+  addFile: async (projectId: string, file: File) => {
     const form = new FormData();
     form.append('projectId', projectId);
-    form.append('file', file, file.name);
+    const sealed = await sealUpload(projectId, file.name, file);
+    if (sealed) {
+      form.append('name', sealed.name);
+      // The server delivers by it: a video plays, everything else is a download.
+      form.append('ext', /\.([a-z0-9]{1,8})$/.exec(file.name.toLowerCase())?.[1] ?? 'bin');
+    }
+    form.append('file', sealed?.blobs[0] ?? file, sealed ? 'x' : file.name);
     return request<FileMeta>('/api/files', { method: 'POST', body: form });
   },
 
@@ -472,11 +496,13 @@ export const api = {
    * geht deshalb `FormData` raus und kein JSON; den Inhaltstyp setzt der
    * Browser selbst, samt Grenze zwischen den Teilen.
    */
-  addImage: (p: ImageUpload) => {
+  addImage: async (p: ImageUpload) => {
     const form = new FormData();
-    form.append('bild', p.blob, p.name);
-    form.append('vorschau', p.thumb, 'vorschau.webp');
-    form.append('name', p.name);
+    const sealed = await sealUpload(p.projectId, p.name, p.blob, p.thumb);
+    form.append('bild', sealed?.blobs[0] ?? p.blob, sealed ? 'x' : p.name);
+    form.append('vorschau', sealed?.blobs[1] ?? p.thumb, 'vorschau.webp');
+    form.append('name', sealed?.name ?? p.name);
+    if (sealed) form.append('hash', sealed.hash);
     form.append('breite', String(p.width));
     form.append('hoehe', String(p.height));
     if (p.projectId) form.append('projekt', p.projectId);

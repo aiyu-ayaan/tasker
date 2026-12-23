@@ -580,6 +580,8 @@ export const images = sqliteTable(
      * kopiert hat, wird von dort ausgeliefert.
      */
     copyFrom: text('copy_from'),
+    /** The project whose key the bytes are sealed with; for a while it may not fit the project, see `sealedFiles.ts`. */
+    sealed: text('sealed'),
     /** Im Papierkorb: die Bytes bleiben liegen, bis er geleert wird. */
     deletedAt: text('deleted_at'),
     ...tracked,
@@ -619,6 +621,8 @@ export const files = sqliteTable(
     /** Decides how the file is served, so it is never taken from the address. */
     ext: text('ext').notNull(),
     size: integer('size').notNull(),
+    /** As in `image`. */
+    sealed: text('sealed'),
     createdAt: text('created_at').notNull().default(now),
   },
   (t) => [index('file_project_idx').on(t.projectId)],

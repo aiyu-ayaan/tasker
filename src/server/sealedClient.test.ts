@@ -10,6 +10,8 @@ import type { Mark, Milestone, Project, Task } from '../shared/model.js';
 import { newKey } from '../shared/sealed.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
+import { listImages, syncImages } from './images.js';
+import { folderStore, imageStore, useImageStore } from './imageStore.js';
 import { dataRoutes } from './routes.js';
 import { addUser, signedIn } from './testing.js';
 
@@ -33,6 +35,7 @@ Object.assign(globalThis, {
 const { api } = await import('../client/api.js');
 const { sealer, Sealer } = await import('../client/sealer.js');
 const keyring = await import('../client/keyring.js');
+const { openBytesOf } = await import('../client/sealedFiles.js');
 const { encrypt, decrypt } = await import('../client/encryption.js');
 const { checklistToSubtasks, deleteDrawing } = await import('../client/sealedWork.js');
 
@@ -56,6 +59,7 @@ const hidden = (...words: string[]): void => {
 before(async () => {
   ctx = createDbCtx(join(dir, 'c.db'));
   migrate(ctx.db, { migrationsFolder: 'db/migrations' });
+  useImageStore(ctx, folderStore(join(dir, 'store')));
   const user = addUser(ctx, 'anna');
   anna = user.id;
   const app = new Hono();
@@ -75,6 +79,7 @@ after(() => {
 beforeEach(async () => {
   project = await api.create<Project>('project', { name: 'P' });
   other = await api.create<Project>('project', { name: 'Open' });
+  sealer.learn({ id: project.id, sealed: true });
   await keyring.keepProjectKey(anna, project.id, newKey());
   ctx.sqlite.prepare('UPDATE project SET sealed = 1 WHERE id = ?').run(project.id);
   ctx.sqlite.prepare('DELETE FROM mark WHERE project_id = ?').run(project.id);
@@ -358,7 +363,6 @@ describe('the client in an encrypted project', () => {
       await decrypt(anna, other.id);
       assert.deepEqual(await all(), full);
       assert.ok(!dump().includes('tsk1.'));
-      assert.equal(ctx.sqlite.prepare('SELECT count(*) FROM project_key WHERE project_id = ?').pluck().get(other.id), 0);
     });
 
     it('is refused if something changed meanwhile, or if the texts are readable', async () => {
@@ -381,6 +385,107 @@ describe('the client in an encrypted project', () => {
       await encrypt(anna, other.id);
       await assert.rejects(api.steps(undo), /encrypted/);
       assert.equal(ctx.sqlite.prepare('SELECT count(*) FROM trash WHERE project_id = ?').pluck().get(other.id), 0);
+    });
+  });
+
+  describe('pictures and files', () => {
+    const upload = (projectId: string, text = 'PICTURE', name = 'xPicture') =>
+      api.addImage({ projectId, name, width: 2, height: 1, blob: new Blob([text], { type: 'image/webp' }), thumb: new Blob([`small ${text}`], { type: 'image/webp' }) });
+    /** All stored bytes of a project, and whether somebody could read them. */
+    const disk = async (projectId: string): Promise<string> => {
+      const store = imageStore(ctx);
+      const all = await Promise.all((await store.list(`projekte/${projectId}/`)).map(async (o) => String(await store.get(o.key))));
+      return all.join('|');
+    };
+    /** As the browser shows it: what the server sends, opened as for the service worker. */
+    const shown = async (url: string): Promise<string | null> => {
+      const bytes = await openBytesOf(new Uint8Array(await (await fetch(url)).arrayBuffer()));
+      return bytes && Buffer.from(bytes).toString();
+    };
+    const strays = async () => (await api.bootstrap()).strays ?? [];
+    const fixAll = async (): Promise<void> => {
+      const left: number[] = [];
+      const list = await strays();
+      await api.fixFiles(list, (n) => left.push(n));
+      if (list.length) assert.equal(left.at(-1), 0);
+    };
+
+    it('leave the device sealed, with their names, and the same one is still found again', async () => {
+      const a = await upload(project.id);
+      const f = await api.addFile(project.id, new File(['FILECONTENT'], 'xFile.mp4'));
+      const folder = await api.addFolder({ projectId: project.id, parentId: null, name: 'xFolder' });
+      assert.deepEqual([a.name, f.name, folder.name, f.url.endsWith('.mp4')], ['xPicture', 'xFile.mp4', 'xFolder', true]);
+      assert.equal((await upload(project.id)).id, a.id);
+      assert.deepEqual([await shown(`/api/bilder/${a.id}`), await shown(`/api/bilder/${a.id}?v=klein`), await shown(f.url)], ['PICTURE', 'small PICTURE', 'FILECONTENT']);
+      hidden('xPicture', 'xFile', 'xFolder', 'PICTURE', 'FILECONTENT');
+      assert.doesNotMatch(await disk(project.id), /PICTURE|FILECONTENT/);
+      assert.deepEqual(await strays(), []);
+      const res = await fetch(`/api/bilder/${a.id}`);
+      assert.equal(res.headers.get('cache-control'), 'private, no-cache');
+      assert.equal((await fetch(`/api/bilder/${a.id}`, { headers: { 'if-none-match': res.headers.get('etag')! } })).status, 304);
+    });
+
+    it('are refused readable, by upload and as a replacement', async () => {
+      const a = await upload(project.id);
+      const form = (o: Record<string, string | Blob>): RequestInit => {
+        const body = new FormData();
+        for (const [k, v] of Object.entries(o)) body.append(k, v);
+        return { method: 'POST', body };
+      };
+      const plain = new Blob(['x'], { type: 'image/webp' });
+      assert.equal((await fetch('/api/bilder', form({ bild: plain, breite: '1', hoehe: '1', projekt: project.id, name: 'x' }))).status, 400);
+      assert.equal((await fetch('/api/files', form({ file: plain, projectId: project.id }))).status, 400);
+      assert.equal((await fetch(`/api/encryption/files/image/${a.id}`, { ...form({ file: plain, small: plain, name: 'x' }), method: 'PUT' })).status, 400);
+      assert.equal(await shown(`/api/bilder/${a.id}`), 'PICTURE');
+    });
+
+    it('get the key when encryption is turned on, and lose it when it is turned off', async () => {
+      const a = await upload(other.id);
+      const gone = await upload(other.id, 'GONE', 'xLost');
+      await api.trashImage(gone.id);
+      const f = await api.addFile(other.id, new File(['FILECONTENT'], 'xFile.pdf'));
+      await api.addFolder({ projectId: other.id, parentId: null, name: 'xFolder' });
+      await encrypt(anna, other.id);
+      ctx.sqlite.prepare('DELETE FROM project WHERE id <> ?').run(other.id);
+      wire = '';
+      assert.equal((await strays()).length, 3);
+      hidden('xPicture', 'xLost', 'xFile', 'xFolder');
+      // In between everything can be seen.
+      assert.equal(await shown(`/api/bilder/${a.id}`), 'PICTURE');
+      await fixAll();
+      assert.deepEqual(await strays(), []);
+      assert.doesNotMatch(await disk(other.id), /PICTURE|GONE|FILECONTENT/);
+      assert.deepEqual([await shown(`/api/bilder/${a.id}`), await shown(`/api/bilder/${gone.id}`), await shown(f.url)], ['PICTURE', 'GONE', 'FILECONTENT']);
+      assert.equal((await upload(other.id)).id, a.id, 'found again');
+
+      await decrypt(anna, other.id);
+      assert.equal(await shown(`/api/bilder/${a.id}`), 'PICTURE');
+      await assert.rejects(encrypt(anna, other.id), /still being changed/);
+      // Another device, which has to get the key first.
+      (sealer as unknown as { keys: Map<string, unknown> }).keys.delete(other.id);
+      await keyring.loadKeys(anna);
+      await fixAll();
+      assert.equal(await disk(other.id).then((d) => d.split('|').sort().join()), ['FILECONTENT', 'GONE', 'PICTURE', 'small GONE', 'small PICTURE'].join());
+      assert.deepEqual(listImages(ctx, [other.id]).map((i) => i.name).sort(), ['xLost', 'xPicture']);
+      assert.equal((await upload(other.id)).id, a.id, 'found again');
+      await encrypt(anna, other.id);
+      await fixAll();
+      assert.equal(await shown(`/api/bilder/${a.id}`), 'PICTURE');
+    });
+
+    it('follow a task into another project and get its key there', async () => {
+      const a = await upload(project.id);
+      const task = await api.create<Task>('task', { projectId: project.id, title: 'x', desc: `![x](/api/bilder/${a.id})` });
+      await api.move(task.id, task.version, { projectId: other.id } as never);
+      const copy = /bilder\/([\w-]+)/.exec((await api.bootstrap()).tasks.find((t) => t.id === task.id)!.desc)![1]!;
+      assert.notEqual(copy, a.id);
+      assert.equal(await shown(`/api/bilder/${copy}`), 'PICTURE');
+      await fixAll();
+      assert.deepEqual(await strays(), []);
+      assert.match(await disk(other.id), /PICTURE/);
+      assert.doesNotMatch(await disk(project.id), /PICTURE/);
+      assert.deepEqual([await shown(`/api/bilder/${a.id}`), listImages(ctx, [other.id])[0]?.name], ['PICTURE', 'xPicture']);
+      await syncImages(ctx);
     });
   });
 

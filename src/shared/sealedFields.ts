@@ -3,7 +3,7 @@ import type { Kind } from './api.js';
 /** Which fields of the data hold text that an encrypted project seals. Clients seal by it, the server checks by it. */
 
 /** `log`: an entry in the history of a section. `trash`: what the trash calls an entry, and where it was; the server may have put both together from several texts. */
-export type TextKind = Kind | 'drawing' | 'log' | 'trash';
+export type TextKind = Kind | 'drawing' | 'log' | 'trash' | 'folder' | 'image' | 'file';
 
 export const FIELDS: Record<TextKind, readonly string[]> = {
   project: ['name'],
@@ -21,6 +21,9 @@ export const FIELDS: Record<TextKind, readonly string[]> = {
   drawing: ['name', 'svg'],
   log: ['before', 'after'],
   trash: ['title', 'where'],
+  folder: ['name'],
+  image: ['name'],
+  file: ['name'],
 };
 
 /** One place that holds text. `label`: the server compares it, so it is sealed with `sealName`. */
@@ -82,3 +85,6 @@ export const asValue = (s: string): string | number => (s.startsWith(NUMBER) ? N
  */
 export type StoredText = { up: string | null; mark: string | null; kind: TextKind; id: string; was: string; texts: { value: string | number; label: boolean }[] };
 export type SwappedText = Pick<StoredText, 'kind' | 'id' | 'was'> & { texts: (string | number)[] };
+
+/** A picture or file whose bytes do not have the key of its project (yet). */
+export type StrayFile = { kind: 'image' | 'file'; id: string; projectId: string; name: string; url: string };

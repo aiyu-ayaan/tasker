@@ -298,6 +298,7 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'POST /trash/purge': 'owner',
   'POST /texts': 'edit',
   'PUT /encryption/:projectId': 'owner',
+  'PUT /encryption/files/:kind/:id': 'edit',
   'POST /move': 'edit',
   'POST /duplicate': 'edit',
   'POST /design/gliederung': 'edit',
@@ -407,7 +408,7 @@ export const guard = (ctx: DbCtx): MiddlewareHandler<{ Variables: AccessVars }> 
   collect(route === 'GET /files/:id' ? parts.map(fileIdIn) : parts, ids);
   collect(c.req.queries(), ids);
   // Read the way the route reads it, whatever content type the client claims.
-  const body: unknown = writes ? await (route === 'POST /bilder' || route === 'POST /files' ? c.req.parseBody() : c.req.json()).catch(() => null) : null;
+  const body: unknown = writes ? await (route === 'POST /bilder' || route === 'POST /files' || route === 'PUT /encryption/files/:kind/:id' ? c.req.parseBody() : c.req.json()).catch(() => null) : null;
   collect(body, ids);
 
   const refs = refsOf(ctx, ids);

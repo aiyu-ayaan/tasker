@@ -1,4 +1,5 @@
 import type { DbCtx } from './db.js';
+import { bytesSealedFor } from '../shared/sealed.js';
 import { newId } from './ids.js';
 import { imageStore } from './imageStore.js';
 import { tx } from '../shared/i18n/index.js';
@@ -37,23 +38,34 @@ const cleanName = (name: string): string =>
   // From the end, so that a long name keeps its extension; the Buffer replaces half a surrogate pair.
   Buffer.from(name.replace(/[\p{Cc}/\\\u202a-\u202e\u2066-\u2069]/gu, '').slice(-200)).toString() || tx('files.unnamed');
 
-/** `null` if the project is not there (any more). */
-export async function putFile(ctx: DbCtx, projectId: string, file: File): Promise<FileMeta | null> {
+/** `null` if the project is not there (any more). `sealed`: its name in an encrypted project, and what kind of file it is. */
+export async function putFile(ctx: DbCtx, projectId: string, file: File, sealed?: { name: string; ext: string }): Promise<FileMeta | null> {
   const there = ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?');
   if (!there.get(projectId)) return null;
   const id = newId('f');
-  const name = cleanName(file.name);
-  const ext = extOf(name);
+  const name = sealed?.name ?? cleanName(file.name);
+  const ext = sealed ? extOf(`.${sealed.ext}`) : extOf(name);
+  const bytes = Buffer.from(await file.arrayBuffer());
   const key = storageKey(projectId, id);
   const store = imageStore(ctx);
-  await store.put(key, Buffer.from(await file.arrayBuffer()), DOWNLOAD);
+  await store.put(key, bytes, DOWNLOAD);
   // The project can have been deleted while the bytes were on their way.
   if (!there.get(projectId)) {
     await store.delete(key);
     return null;
   }
-  ctx.sqlite.prepare('INSERT INTO file (id, project_id, name, ext, size) VALUES (?, ?, ?, ?, ?)').run(id, projectId, name, ext, file.size);
-  return { id, name, mime: MEDIA[ext] ?? DOWNLOAD, size: file.size, url: `/api/files/${id}.${ext}` };
+  ctx.sqlite.prepare('INSERT INTO file (id, project_id, name, ext, size, sealed) VALUES (?, ?, ?, ?, ?, ?)').run(id, projectId, name, ext, bytes.length, bytesSealedFor(bytes));
+  return { id, name, mime: MEDIA[ext] ?? DOWNLOAD, size: bytes.length, url: `/api/files/${id}.${ext}` };
+}
+
+/** Puts other bytes in place: the same file, sealed with another key or readable. */
+export async function replaceFile(ctx: DbCtx, id: string, name: string, bytes: Buffer): Promise<boolean> {
+  const row = ctx.sqlite.prepare('SELECT project_id FROM file WHERE id = ?').get(id) as { project_id: string } | undefined;
+  if (!row) return false;
+  const sealed = bytesSealedFor(bytes);
+  await imageStore(ctx).put(storageKey(row.project_id, id), bytes, DOWNLOAD);
+  ctx.sqlite.prepare('UPDATE file SET name = ?, size = ?, sealed = ? WHERE id = ?').run(sealed ? name : cleanName(name), bytes.length, sealed, id);
+  return true;
 }
 
 /** One range as in RFC 9110. `null`: none, or one that may be ignored; 'none': outside of the file. */
@@ -72,11 +84,12 @@ export async function serveFile(
   id: string,
   o: { range?: string | undefined; ifRange?: string | undefined; head?: boolean },
 ): Promise<Response | null> {
-  const row = ctx.sqlite.prepare('SELECT project_id, name, ext, size FROM file WHERE id = ?').get(id) as
-    | { project_id: string; name: string; ext: string; size: number }
+  const row = ctx.sqlite.prepare('SELECT project_id, name, ext, size, sealed FROM file WHERE id = ?').get(id) as
+    | { project_id: string; name: string; ext: string; size: number; sealed: string | null }
     | undefined;
   if (!row) return null;
-  const etag = `"${id}"`;
+  // Sealed, the same address gets other bytes when the key changes; the size changes with them.
+  const etag = row.sealed ? `"${id}-${row.sealed}-${row.size}"` : `"${id}"`;
   const mime = MEDIA[row.ext];
   // RFC 5987: what encodeURIComponent leaves but the header does not allow.
   const encoded = encodeURIComponent(row.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -86,8 +99,9 @@ export async function serveFile(
     'X-Content-Type-Options': 'nosniff',
     'Accept-Ranges': 'bytes',
     // As for images: not for shared caches.
-    'Cache-Control': 'private, max-age=31536000, immutable',
+    'Cache-Control': row.sealed ? 'private, no-store' : 'private, max-age=31536000, immutable',
     ETag: etag,
+    ...(row.sealed ? { 'X-Sealed': row.sealed } : {}),
   };
   const range = o.ifRange && o.ifRange !== etag ? null : rangeOf(o.range, row.size);
   if (range === 'none') {

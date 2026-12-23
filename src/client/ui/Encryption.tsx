@@ -35,7 +35,8 @@ export function RecoveryKey({ onState }: { onState?: (state: KeyState) => void }
       if (!(await enterAccountKey(me, typed))) return setError(tx('sealing.wrongKey'));
       setTyped('');
       now('ready');
-      await useStore.getState().load();
+      // Pictures that could not be opened are asked for again only by a new page.
+      location.reload();
     });
   };
 
@@ -97,6 +98,7 @@ export function RecoveryKey({ onState }: { onState?: (state: KeyState) => void }
 export function EncryptionDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const project = useStore((s) => s.boot?.projects.find((p) => p.id === id));
   const setEncryption = useStore((s) => s.setEncryption);
+  const filesLeft = useStore((s) => s.filesLeft);
   const [keys, setKeys] = useState<KeyState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +124,7 @@ export function EncryptionDialog({ id, onClose }: { id: string; onClose: () => v
           <li key={k}>{tx(k)}</li>
         ))}
       </ul>
+      {filesLeft > 0 && <p role="status">{tx(on ? 'sealing.filesClosing' : 'sealing.filesOpening', filesLeft)}</p>}
       <h3>{tx('sealing.recoveryKey')}</h3>
       <RecoveryKey onState={setKeys} />
       {error && (

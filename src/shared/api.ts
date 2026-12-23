@@ -414,7 +414,7 @@ export const purgeBody = z.object({ ids: z.array(id).min(1).max(10_000) });
 
 /* ---------------------------------------------------- Ordner der Galerie */
 
-const folderName = z.string().min(1).max(120);
+const folderName = text(120, 1);
 
 export const folderCreate = z.object({
   projectId: id.nullable().default(null),

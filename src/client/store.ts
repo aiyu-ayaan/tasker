@@ -1,5 +1,6 @@
 import { decrypt, encrypt } from './encryption.js';
-import { unlock } from './keyring.js';
+import { loadKeys, unlock } from './keyring.js';
+import { startOpening } from './sealedFiles.js';
 import { checklistToSubtasks, deleteDrawing } from './sealedWork.js';
 import { sealer } from './sealer.js';
 import { VIEWS, type View } from './where.js';
@@ -369,6 +370,8 @@ type State = {
   encryption: string | null;
   /** Encrypted projects this device has no key for. */
   locked: string[];
+  /** How many pictures and files still have to get the key of their project. */
+  filesLeft: number;
   /** The id of the signed-in person. */
   me: string | null;
   /** Takes oneself off the list of a project or page somebody else shared. */
@@ -476,6 +479,7 @@ export const useStore = create<State>((set, get) => ({
   sharing: null,
   encryption: null,
   locked: [],
+  filesLeft: 0,
   me: null,
   leave: async (id) => {
     try {
@@ -508,6 +512,10 @@ export const useStore = create<State>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const [boot, settings] = await Promise.all([api.bootstrap(undefined, open), get().guest ? get().settings : api.settings()]);
+      const strays = boot.strays ?? [];
+      // Of a project that was encrypted until just now nothing is locked, but its pictures still need the key.
+      if (me && strays.length) await loadKeys(me).catch(console.error);
+      if (sealer.any || strays.length) await startOpening();
       const known = (id: string): boolean => boot.projects.some((p) => p.id === id);
       // Opened by its link there is exactly one project.
       const scope = FILE ? (boot.projects[0]?.id ?? 'all') : get().scope === 'all' || known(get().scope) ? get().scope : 'all';
@@ -526,6 +534,9 @@ export const useStore = create<State>((set, get) => ({
         boot, ws, settings, scope, lastProject, loading: false, multi, locked: sealer.locked, addons: boot.addons ?? [],
         ...(noteGone ? { note: null } : {}),
       });
+      void api
+        .fixFiles(strays.filter((f) => mayEdit(get(), f.projectId)), (filesLeft) => set({ filesLeft }))
+        .then(() => (strays.length && get().imagesLoaded ? get().loadImages() : null));
       /**
        * Archiv und Papierkorb ziehen mit: offen neu geholt, sonst verworfen und
        * beim nächsten Öffnen geladen. So zeigt keine Ansicht einen alten Stand.

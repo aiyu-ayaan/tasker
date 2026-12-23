@@ -6,6 +6,7 @@ import { tx } from '../shared/i18n/index.js';
 import { TRASH_PROJECT } from './access.js';
 import type { DbCtx } from './db.js';
 import { pack, unpack } from './packing.js';
+import { filesNeedKey } from './sealedFiles.js';
 import { checkSealed, crossing, isSealed, setProjectKey } from './sealing.js';
 
 /**
@@ -22,6 +23,7 @@ const LIVE = new Set<TextKind>(['note', 'task', 'milestone', 'release']);
 const TABLE: Record<Exclude<TextKind, 'trash'>, string> = {
   project: 'project', mark: 'mark', group: '"group"', release: '"release"', stage: 'release_stage', heading: 'release_heading', milestone: 'milestone',
   task: 'task', pillar: 'pillar', term: 'term', catalog: 'catalog', note: 'note', drawing: 'drawing', log: 'section_log',
+  folder: 'image_folder', image: 'image', file: 'file',
 };
 /** The parts of an entry in the trash that hold text. */
 const IN_TRASH = {
@@ -133,7 +135,7 @@ function itemsOf(ctx: DbCtx, ids: string[]): Item[] {
     ...all(`SELECT * FROM drawing WHERE milestone_id IN ${IDS}`, m).map(item('drawing', 'milestone_id')),
     ...all(`SELECT * FROM section_log WHERE kind <> 'maturity' AND task_id IN ${IDS}`, t).map(item('log', 'task_id')),
     ...(['stage', 'heading'] as const).flatMap((k) => all(`SELECT * FROM ${TABLE[k]} WHERE release_id IN ${IDS}`, r).map(item(k, 'release_id'))),
-    ...(['mark', 'group', 'pillar', 'term', 'catalog', 'note'] as const).flatMap((k) =>
+    ...(['mark', 'group', 'pillar', 'term', 'catalog', 'note', 'folder', 'image', 'file'] as const).flatMap((k) =>
       all(`SELECT * FROM ${TABLE[k]} WHERE project_id IN ${IDS}`, given).map(item(k, 'project_id')),
     ),
     ...projects.flatMap((x) => inTrash(ctx, String(x['id']))),
@@ -218,9 +220,12 @@ export const setSealed = (ctx: DbCtx, userId: string, project: string, key: { pr
     ctx.sqlite
       .prepare('UPDATE project SET sealed = ?, updated_at = ?, version = version + 1 WHERE id = ?')
       .run(key ? 1 : 0, new Date().toISOString(), project);
-    // Keys from an earlier time open nothing any more.
-    ctx.sqlite.prepare('DELETE FROM project_key WHERE project_id = ?').run(project);
-    if (key && !setProjectKey(ctx, userId, project, key.proof, key.wrapped)) throw new Error(tx('sealing.keysChanged'));
+    if (key) {
+      // Keys from an earlier time go. After turning off they stay: pictures and files need them until each has been opened.
+      if (filesNeedKey(ctx, project)) throw new Error(tx('sealing.filesLeft'));
+      ctx.sqlite.prepare('DELETE FROM project_key WHERE project_id = ?').run(project);
+      if (!setProjectKey(ctx, userId, project, key.proof, key.wrapped)) throw new Error(tx('sealing.keysChanged'));
+    }
     checkAll(ctx, project, itemsOf(ctx, [project]));
     return items.filter((i) => LIVE.has(i.kind) && i.id.includes('/') && typeof i.row['id'] === 'string').map((i) => i.row['id'] as string);
   })();

@@ -28,7 +28,7 @@ async function turn(user: string, project: string, raw: ReturnType<typeof newKey
   const swapped = [];
   for (const { kind, id, was, texts: slots } of texts) swapped.push({ kind, id, was, texts: await Promise.all(slots.map((x) => turned(kind, x.value, x.label))) });
   await api.putEncryption(project, { hold, key: wrapped, texts: swapped });
-  if (seal) sealer.setKey(project, seal.key);
+  if (seal) sealer.turnedOn(project, seal.key);
 }
 
 export const encrypt = (user: string, project: string): Promise<void> => turn(user, project, newKey());

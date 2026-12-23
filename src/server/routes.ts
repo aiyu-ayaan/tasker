@@ -48,13 +48,14 @@ import { drawable, renderDrawing } from './drawingImage.js';
 import { createDrawing, drawingPreview, loadDrawings, patchDrawing, removeDrawing } from './drawings.js';
 import { AddonHub, type HubTimes } from './addons.js';
 import { appEvents, type EventBus } from './events.js';
-import { fileIdIn, MAX_FILE_MB, putFile, serveFile } from './files.js';
+import { fileIdIn, MAX_FILE_MB, putFile, replaceFile, serveFile } from './files.js';
 import type { Filter, Hold, Live } from './live.js';
 import {
   addFolder,
   deleteFolder,
   getFolder,
   getImage,
+  hashOf,
   imageBytes,
   kickSync,
   listFolders,
@@ -62,6 +63,7 @@ import {
   moveFolder,
   moveImages,
   NoProject,
+  replaceImage,
   putImage,
   renameFolder,
   sizeOf,
@@ -98,11 +100,14 @@ import {
   TRASH_DAYS,
 } from './repo.js';
 import { getGraph, getSettings, putGraph, putSettings, SERVER_SETTINGS } from './settings.js';
-import { keysOf, setAccountKey, setProjectKey } from './sealing.js';
+import { checkBytes, checkReplacement, strayFiles } from './sealedFiles.js';
+import { checkSealed, isSealed, keysOf, setAccountKey, setProjectKey } from './sealing.js';
 import { liveIds, marksFor, MOVING, setSealed, storedTexts, withTexts, type Moving } from './texts.js';
 import { endSignature } from './enddates.js';
 import { stampSignature } from './sidequests.js';
 import { tx } from '../shared/i18n/index.js';
+import { bytesSealedFor } from '../shared/sealed.js';
+import { z } from 'zod';
 
 /**
  * Alle Datenrouten. Die Anmeldung liegt davor, siehe index.ts.
@@ -260,7 +265,7 @@ export function dataRoutes(
     const boot = loadBootstrap(ctx, scope);
     // Säulen, Glossar und Kataloge des Designbuchs sowie die Notizen sind per Token nicht freigegeben.
     const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], notes: [], sectionArchived: [] } : boot;
-    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id), live });
+    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id), live, strays: viaToken ? [] : strayFiles(ctx, scope) });
   });
 
   app.get('/archive', (c) => {
@@ -481,12 +486,17 @@ export function dataRoutes(
     const small = c.req.query('v') === 'klein';
     const found = await imageBytes(ctx, c.req.param('id'), small ? 'klein' : 'gross');
     if (!found) return c.json({ error: tx('routes.notFound') }, 404);
+    const sealed = bytesSealedFor(found.bytes);
+    const etag = `"${sealed ? hashOf(found.bytes) : c.req.param('id')}${small ? '-k' : ''}"`;
+    if (sealed && c.req.header('if-none-match') === etag) return c.body(null, 304, { ETag: etag, 'X-Sealed': sealed });
     return c.body(found.bytes as unknown as ArrayBuffer, 200, {
       'Content-Type': found.mime,
       'Content-Length': String(found.bytes.length),
       // Not for shared caches: a proxy would hand it to people who may not see it.
-      'Cache-Control': 'private, max-age=31536000, immutable',
-      ETag: `"${c.req.param('id')}${small ? '-k' : ''}"`,
+      // Sealed bytes change with the key, under the same address.
+      'Cache-Control': sealed ? 'private, no-cache' : 'private, max-age=31536000, immutable',
+      ETag: etag,
+      ...(sealed ? { 'X-Sealed': sealed } : {}),
     });
   });
 
@@ -522,17 +532,30 @@ export function dataRoutes(
       return c.json({ error: new NoProject().message }, 400);
     }
 
+    const thumb = Buffer.from(await vorschau.arrayBuffer());
+    const sealed = isSealed(ctx, projectId);
+    const name = typeof body['name'] === 'string' && body['name'] ? body['name'].slice(0, sealed ? 2000 : 200) : tx('routes.image');
+    const hash = sealed ? HASH.safeParse(body['hash']).data : undefined;
+    try {
+      checkSealed(ctx, projectId, 'image', { name });
+      checkBytes(ctx, projectId, bytes, thumb);
+      if (sealed && !hash) throw new Error(tx('sealing.needsKey'));
+    } catch (e) {
+      return c.json({ error: (e as Error).message }, 400);
+    }
+
     try {
       const meta = await putImage(ctx, {
         projectId,
         // Die Galerie schickt mit, in welchem Ordner sie gerade steht.
         folderId: typeof body['ordner'] === 'string' && body['ordner'] ? body['ordner'] : null,
-        name: typeof body['name'] === 'string' && body['name'] ? body['name'].slice(0, 200) : tx('routes.image'),
+        name,
         mime: bild.type,
         width: Math.round(width),
         height: Math.round(height),
         bytes,
-        thumb: Buffer.from(await vorschau.arrayBuffer()),
+        thumb,
+        ...(hash ? { hash } : {}),
       });
       publish(c, bus, { type: 'reload', reason: tx('routes.imageAdded') });
       return c.json(meta, 201);
@@ -579,15 +602,44 @@ export function dataRoutes(
     const body = await c.req.parseBody().catch(() => null);
     const file = body?.['file'];
     if (!(file instanceof File)) return c.json({ error: tx('files.noFile') }, 400);
-    if (file.size > MAX_FILE_MB * 1024 * 1024) return c.json({ error: tx('files.tooLarge', MAX_FILE_MB) }, 413);
+    // Sealed, a file is a little longer.
+    const spare = isSealed(ctx, String(body?.['projectId'])) ? 200 : 0;
+    if (file.size > MAX_FILE_MB * 1024 * 1024 + spare) return c.json({ error: tx('files.tooLarge', MAX_FILE_MB) }, 413);
     try {
       const projectId = body?.['projectId'];
-      const meta = typeof projectId === 'string' ? await putFile(ctx, projectId, file) : null;
+      if (typeof projectId !== 'string') return c.json({ error: tx('files.noProject') }, 400);
+      const [name, ext] = [String(body?.['name'] ?? '').slice(0, 2000), String(body?.['ext'] ?? '')];
+      const sealed = isSealed(ctx, projectId);
+      try {
+        checkBytes(ctx, projectId, new Uint8Array(await file.slice(0, 80).arrayBuffer()));
+        if (sealed) checkSealed(ctx, projectId, 'file', { name: name || 'x' });
+      } catch (e) {
+        return c.json({ error: (e as Error).message }, 400);
+      }
+      const meta = await putFile(ctx, projectId, file, sealed ? { name, ext } : undefined);
       return meta ? c.json(meta, 201) : c.json({ error: tx('files.noProject') }, 400);
     } catch (e) {
       console.error(tx('files.couldNotBeSaved'), e);
       return c.json({ error: tx('files.couldNotBeSaved') }, 502);
     }
+  });
+
+  /** The same picture or file, sealed with the key its project has now, or readable. Nobody has to hear of it: it looks the same. */
+  app.put('/encryption/files/:kind/:id', async (c) => {
+    const { kind, id } = c.req.param();
+    const body = await c.req.parseBody().catch(() => null);
+    const [file, small, name] = [body?.['file'], body?.['small'], body?.['name']];
+    if (!(file instanceof File) || typeof name !== 'string' || !name || (kind === 'image') !== small instanceof File) return c.json({ error: tx('files.noFile') }, 400);
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const thumb = small instanceof File ? Buffer.from(await small.arrayBuffer()) : null;
+    const hash = HASH.safeParse(body?.['hash']).data;
+    try {
+      if (!checkReplacement(ctx, thumb ? 'image' : 'file', id, name, bytes, ...(thumb ? [thumb] : []))) throw new NotFound();
+    } catch (e) {
+      return e instanceof NotFound ? c.json({ error: tx('routes.notFound') }, 404) : c.json({ error: (e as Error).message }, 400);
+    }
+    const done = await (thumb ? replaceImage(ctx, id, { bytes, thumb, name, ...(hash && bytesSealedFor(bytes) ? { hash } : {}) }) : replaceFile(ctx, id, name, bytes));
+    return done ? c.json({ ok: true }) : c.json({ error: tx('sealing.changedMeanwhile') }, 409);
   });
 
   /** For the `@` picker. The guard also lets through other ids the person may see, such as a page. */
@@ -609,6 +661,7 @@ export function dataRoutes(
       c,
       bus,
       ctx.sqlite.transaction(() => {
+        checkSealed(ctx, body.data.projectId, 'folder', body.data);
         const folder = addFolder(ctx, { id: newId('o'), ...body.data });
         if (!folder.projectId) claim(ctx, folder.id, userOf(c).id);
         return folder;
@@ -629,6 +682,7 @@ export function dataRoutes(
         meta = moveFolder(ctx, id, body.data.parentId);
         if (!meta) throw new Conflict(tx('routes.aFolderCannotBeInside'));
       }
+      checkSealed(ctx, meta.projectId, 'folder', body.data);
       if (body.data.name !== undefined) meta = renameFolder(ctx, id, body.data.name);
       return meta;
     });
@@ -1112,6 +1166,7 @@ const json = (c: Context): Promise<unknown> => c.req.json().catch(() => null);
  * bliebe nur das erste Einzelbild übrig.
  */
 const ALLOWED = new Set(['image/webp', 'image/png']);
+const HASH = z.string().regex(/^b[\w-]{24}$/);
 
 const parseKind = (raw: string): Kind | null => {
   const k = kindSchema.safeParse(raw);

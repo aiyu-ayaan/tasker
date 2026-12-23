@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { inScope, ownerOf, scopeParams, TRASH_PROJECT, type Scope } from './access.js';
 import type { DbCtx } from './db.js';
 import { purgeProjectFiles } from './files.js';
+import { bytesSealedFor } from '../shared/sealed.js';
 import { imageStore } from './imageStore.js';
 import { tx } from '../shared/i18n/index.js';
 
@@ -121,6 +122,8 @@ export type NewImage = {
   height: number;
   bytes: Buffer;
   thumb: Buffer;
+  /** Of an encrypted picture: made with the key, see `sealedHash`. */
+  hash?: string;
 };
 
 /** Ein Bild ohne Projekt gibt es nicht. */
@@ -153,7 +156,7 @@ function revive(ctx: DbCtx, found: Row): ImageMeta {
  */
 export async function putImage(ctx: DbCtx, input: NewImage): Promise<ImageMeta> {
   if (!input.projectId) throw new NoProject();
-  const hash = hashOf(input.bytes);
+  const hash = input.hash ?? hashOf(input.bytes);
   const projectId = input.projectId;
   const found = findInProject(ctx, projectId, hash);
   if (found) return ctx.sqlite.transaction(() => revive(ctx, found))() as ImageMeta;
@@ -176,8 +179,8 @@ export async function putImage(ctx: DbCtx, input: NewImage): Promise<ImageMeta> 
       if (again) return revive(ctx, again);
       ctx.sqlite
         .prepare(
-          `INSERT INTO image (id, project_id, hash, folder_id, name, mime, width, height, size)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO image (id, project_id, hash, folder_id, name, mime, width, height, size, sealed)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -189,6 +192,7 @@ export async function putImage(ctx: DbCtx, input: NewImage): Promise<ImageMeta> 
           input.width,
           input.height,
           input.bytes.length,
+          bytesSealedFor(input.bytes),
         );
       // Durch `toMeta`, wie der Fall oben: sonst ginge die rohe Zeile mit ihren
       // Spaltennamen (`project_id`, `folder_id` …) an den Browser.
@@ -197,6 +201,25 @@ export async function putImage(ctx: DbCtx, input: NewImage): Promise<ImageMeta> 
   } finally {
     lane.uploading.delete(key);
   }
+}
+
+/** Puts other bytes in place of those of a picture: the same picture, sealed with another key or readable. */
+export async function replaceImage(ctx: DbCtx, id: string, to: Pick<NewImage, 'bytes' | 'thumb' | 'name' | 'hash'>): Promise<boolean> {
+  // Copies still take their bytes from the original, and this may be either of the two.
+  await syncImages(ctx);
+  const row = ctx.sqlite.prepare('SELECT project_id, mime, copy_from FROM image WHERE id = ?').get(id) as Pick<FullRow, 'project_id' | 'mime' | 'copy_from'> | undefined;
+  if (!row?.project_id) return false;
+  const key = storageKey(row.project_id, id);
+  if (row.copy_from || ctx.sqlite.prepare('SELECT 1 FROM image WHERE copy_from = ?').get(key)) return false;
+  const store = imageStore(ctx);
+  await store.put(bigKey(key, row.mime), to.bytes, row.mime);
+  await store.put(smallKey(key), to.thumb, 'image/webp');
+  ctx.sqlite
+    .prepare('UPDATE image SET name = ?, size = ?, sealed = ?, updated_at = ?, version = version + 1 WHERE id = ?')
+    .run(to.name, to.bytes.length, bytesSealedFor(to.bytes), new Date().toISOString(), id);
+  // The same picture may have been uploaded again meanwhile. Then the old hash stays, and there are two.
+  ctx.sqlite.prepare('UPDATE OR IGNORE image SET hash = ? WHERE id = ?').run(to.hash ?? hashOf(to.bytes), id);
+  return true;
 }
 
 /**
@@ -237,6 +260,7 @@ export const getImage = (ctx: DbCtx, id: string): ImageMeta | null => {
 type FullRow = Row & {
   hash: string;
   copy_from: string | null;
+  sealed: string | null;
 };
 
 /**
@@ -271,8 +295,8 @@ export function copyImageInto(
   const pending = src.copy_from ?? storageKey(src.project_id, src.id);
   ctx.sqlite
     .prepare(
-      `INSERT INTO image (id, project_id, hash, folder_id, name, mime, width, height, size, copy_from)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO image (id, project_id, hash, folder_id, name, mime, width, height, size, copy_from, sealed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       copyId,
@@ -285,6 +309,7 @@ export function copyImageInto(
       src.height,
       src.size,
       pending,
+      src.sealed,
     );
   ctx.sqlite.prepare('DELETE FROM image_gone WHERE key = ?').run(storageKey(projectId, copyId));
   return copyId;

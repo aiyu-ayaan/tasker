@@ -63,6 +63,33 @@ export async function openBytes(key: Key, about: string, data: Bytes): Promise<B
   return new Uint8Array(await crypto.subtle.decrypt(o, key.aes, data.subarray(IV)));
 }
 
+/* ------------------------------------------------------ Pictures and files */
+
+/** Sealed bytes say themselves for which project, so a picture can always be read, whatever its row says. */
+const FILE_MARK = /^tskb1\.([\w-]{1,64})\./;
+
+/** The project bytes are sealed for, or `null` if they are readable. */
+export const bytesSealedFor = (b: Uint8Array): string | null => FILE_MARK.exec(String.fromCharCode(...b.subarray(0, 72)))?.[1] ?? null;
+
+export async function sealFile(key: Key, project: string, data: Bytes): Promise<Bytes> {
+  const mark = utf8.encode(`tskb1.${project}.`);
+  const sealed = await sealBytes(key, `file.${project}`, data);
+  const out = new Uint8Array(mark.length + sealed.length);
+  out.set(mark);
+  out.set(sealed, mark.length);
+  return out;
+}
+
+/** Throws if the key is another one or the data was changed. */
+export const openFile = (key: Key, project: string, data: Bytes): Promise<Bytes> =>
+  openBytes(key, `file.${project}`, data.subarray(`tskb1.${project}.`.length));
+
+/** In place of the plain hash of a picture: the server still finds duplicates, but cannot recognise a picture it knows. */
+export async function sealedHash(key: Key, project: string, data: Bytes): Promise<string> {
+  const plain = toBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', data)));
+  return `b${toBase64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key.mac, utf8.encode(`image.${project}\n${plain}`)))).slice(0, 24)}`;
+}
+
 /* -------------------------------------------------------------------- Text */
 
 /** The project a string is sealed for, or `null` if any of it is readable. */

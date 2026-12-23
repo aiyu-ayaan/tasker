@@ -1,7 +1,7 @@
 import type { Kind } from '@shared/api.js';
 import { tx } from '@shared/i18n/index.js';
 import { openText, sealedFor, sealName, sealText, type Key } from '@shared/sealed.js';
-import { asText, asValue, textSlots } from '@shared/sealedFields.js';
+import { asText, asValue, textSlots, type TextKind } from '@shared/sealedFields.js';
 
 /**
  * Between the app and the server: what comes is opened, what goes is sealed. The app itself knows
@@ -19,6 +19,8 @@ const byText = (key: string) => (a: Fields, b: Fields) => {
 export class Sealer {
   private keys = new Map<string, Key>();
   private sealed = new Set<string>();
+  /** No longer encrypted, but were. */
+  private reopened = new Set<string>();
   /** What each thing belongs to, up to its project. Requests often name only the thing. */
   private above = new Map<string, string>();
   /** A project was encrypted or is no longer, or a key has come. */
@@ -27,6 +29,12 @@ export class Sealer {
   setKey(project: string, key: Key): void {
     this.keys.set(project, key);
     this.onChange?.();
+  }
+  /** This device has just encrypted it. */
+  turnedOn(project: string, key: Key): void {
+    this.reopened.delete(project);
+    this.sealed.add(project);
+    this.setKey(project, key);
   }
   keyOf(project: string): Key | undefined {
     return this.keys.get(project);
@@ -76,9 +84,10 @@ export class Sealer {
       const { id } = o;
       if (typeof id === 'string') {
         if (typeof o['sealed'] === 'boolean') {
-          this.sealed[o['sealed'] ? 'add' : 'delete'](id);
-          // Encrypted again later, it has another key.
-          if (!o['sealed']) this.keys.delete(id);
+          // Encrypted again after it was not, it has another key. Until then its files may need the old one.
+          if (o['sealed'] && this.reopened.delete(id)) this.keys.delete(id);
+          if (!o['sealed'] && this.sealed.delete(id)) this.reopened.add(id);
+          if (o['sealed']) this.sealed.add(id);
         }
         const above = o['projectId'] ?? o['taskId'] ?? o['milestoneId'] ?? o['releaseId'];
         if (typeof above === 'string') {
@@ -154,7 +163,7 @@ export class Sealer {
   }
 
   /** Seals the texts of `fields` in place. What is sealed already stays as it is. */
-  async sealFields(project: string, kind: Kind | 'drawing', fields: Fields): Promise<void> {
+  async sealFields(project: string, kind: TextKind, fields: Fields): Promise<void> {
     const slots = textSlots(kind, fields).filter((s) => s.value !== '' && sealedFor(String(s.value)) !== project);
     if (!slots.length) return;
     const key = this.need(project);
@@ -167,12 +176,13 @@ export class Sealer {
     if (!this.sealed.size) return body;
     const [, area, a, b] = path.replace(/^\/api/, '').split(/[?/]/) as [string, string, string?, string?];
     const o = JSON.parse(body) as Fields;
-    const fields = async (id: unknown, kind: Kind | 'drawing', what: unknown): Promise<void> => {
+    const fields = async (id: unknown, kind: TextKind, what: unknown): Promise<void> => {
       const project = this.projectOf(id);
       if (project && isFields(what)) await this.sealFields(project, kind, what);
     };
     if (area === 'kind') await (b ? fields(b, a as Kind, o['changes']) : fields(o['projectId'] ?? o['releaseId'], a as Kind, o));
     else if (area === 'drawings') await (a ? fields(a, 'drawing', o['changes']) : fields(o['taskId'] ?? o['milestoneId'], 'drawing', o));
+    else if (area === 'bildordner') await fields(a ?? o['projectId'], 'folder', o);
     else if (area === 'duplicate') await fields(o['id'], 'task', o);
     else if (area === 'steps') {
       for (const s of o['steps'] as Fields[]) if (s['op'] === 'patch') await fields(s['id'], s['kind'] as Kind, s['changes']);
