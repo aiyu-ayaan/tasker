@@ -342,6 +342,11 @@ export class LiveSocket {
     return d;
   }
 
+  /** A page that is open already. */
+  find(id: string): LiveDoc | undefined {
+    return this.docs.get(id);
+  }
+
   leave(d: LiveDoc): void {
     d.users--;
     d.setCursor(null);

@@ -19,7 +19,7 @@ export function setGuestName(name: string): void {
 }
 
 /** A page can ask for it before the app has connected. */
-function current(): LiveSocket {
+export function liveSocket(): LiveSocket {
   if (socket) return socket;
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live${FILE ? `?file=${FILE}` : ''}`;
   socket = new LiveSocket(url, {
@@ -46,7 +46,7 @@ function current(): LiveSocket {
 }
 
 export function connectLive(): () => void {
-  const s = current();
+  const s = liveSocket();
   const hurry = (): void => {
     if (!document.hidden) s.hurry();
   };
@@ -80,7 +80,7 @@ export function useLivePage(id: string | null): LivePage | null {
   const [page, setPage] = useState<LiveDoc | null>(null);
   useEffect(() => {
     if (!id) return;
-    const s = current();
+    const s = liveSocket();
     const joined = s.join(id);
     setPage(joined);
     return () => {
@@ -113,7 +113,7 @@ export function renameInNotes(notes: Note[], from: string, to: string): void {
       void patch('note', n.id, { desc: n.desc.split(`![[katalog:${from}]]`).join(`![[katalog:${to}]]`) });
       continue;
     }
-    const s = current();
+    const s = liveSocket();
     const page = s.join(n.id);
     const go = (): boolean => {
       if (!page.synced && !page.gone) return false;

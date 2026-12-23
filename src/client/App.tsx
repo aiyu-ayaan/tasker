@@ -28,6 +28,8 @@ import { useGlobalKeys } from './ui/keys.js';
 import { Outline } from './ui/views.js';
 import { HideDoneSwitch } from './ui/hideDone.js';
 import { SearchButton, SearchPalette } from './ui/Search.js';
+import { PeopleHere } from './ui/People.js';
+import { usePresence } from './presence.js';
 import { QuickAdd } from './ui/QuickAdd.js';
 import { useWheelScrollX } from './ui/wheelX.js';
 
@@ -191,6 +193,7 @@ function Shell({
   useGlobalKeys();
 
   // Änderungen aus anderen Tabs und Geräten kommen über den Strom herein.
+  const present = usePresence();
   const together = state.boot && !!state.boot.live;
   useEffect(() => (together === null ? undefined : together ? connectLive() : connectEvents()), [together]);
 
@@ -421,8 +424,8 @@ function Shell({
               </span>
             )}
 
-            {/* `LiveBar` shows here who else is at the open page. */}
-            <span id="live-slot" />
+            {/* Who else is here. For a page shared alone `LiveBar` fills this. */}
+            <span id="live-slot">{!pageAlone(state) && <PeopleHere present={present} />}</span>
 
             {/* Die Aktionen stehen als Icons rechts in der Titelzeile, die Reiter
                 dazwischen – oder, wenn es eng wird, darunter in einer eigenen Zeile. */}

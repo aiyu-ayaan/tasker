@@ -283,7 +283,7 @@ function Row({
         : '–';
 
   return (
-    <div className="tl-row">
+    <div className="tl-row" data-item={m.id}>
       <div>
         <div className="tl-name">
           <span className="dot" style={{ background: color }} aria-hidden="true" />

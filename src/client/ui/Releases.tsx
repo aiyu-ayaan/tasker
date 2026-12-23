@@ -12,7 +12,7 @@
  * Changelog gehören auch archivierte Aufgaben, und die fehlen im aktiven Bestand. Geändert wird es deshalb
  * über Schritte (`runSteps`), die auch archivierte Aufgaben erreichen.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Step } from '@shared/api.js';
 import {
   buildChangelog,
@@ -28,6 +28,7 @@ import { allDone, milestoneProgressPct } from '@shared/progress.js';
 import { RELEASE_STATUS_LABEL, releaseBonus, releaseLabel, releaseStatus } from '@shared/release.js';
 import type { Workspace } from '@shared/workspace.js';
 import { api } from '../api.js';
+import { useLivePage } from '../live.js';
 import { useStore } from '../store.js';
 import { GRAPH_ICON } from './icons.js';
 import { useMenu, type MenuItem } from './Menu.js';
@@ -35,6 +36,8 @@ import './releases.css';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /* ------------------------------------------------------------ Changelog laden */
+
+const LiveText = lazy(() => import('../design/LiveText.js'));
 
 /**
  * Lädt, woraus das Changelog entsteht, und hält es aktuell: jede Änderung am
@@ -408,6 +411,8 @@ function ChangelogBlock({
     );
   };
 
+  const together = useStore((x) => !!x.boot?.live);
+  const live = useLivePage(together ? release.id : null);
   const taskLink = (t: ChangelogTask) => (
     <button
       className="rl-ref"
@@ -430,12 +435,22 @@ function ChangelogBlock({
         {log.undecided.length > 0 && <span className="rl-warn">{log.undecided.length}{' '}{tx('releases.withoutDecision')}</span>}
       </summary>
 
-      <CommitArea
-        value={release.desc}
-        placeholder={tx('releases.introductionShownInTheChangelog')}
-        label={tx('releases.introduction')}
-        onCommit={(desc) => void patch('release', release.id, { desc })}
-      />
+      {live ? (
+        <Suspense fallback={null}>
+          <LiveText
+            key={release.id}
+            page={{ kind: 'release', id: release.id, projectId: release.projectId, title: release.name, desc: release.desc, version: release.version }}
+            live={live}
+          />
+        </Suspense>
+      ) : (
+        <CommitArea
+          value={release.desc}
+          placeholder={tx('releases.introductionShownInTheChangelog')}
+          label={tx('releases.introduction')}
+          onCommit={(desc) => void patch('release', release.id, { desc })}
+        />
+      )}
 
       {!items.length && (
         <p className="rl-note muted">

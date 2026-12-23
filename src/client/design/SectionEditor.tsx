@@ -140,7 +140,7 @@ const SLASH: Slash[] = [
 ];
 const GROUP = { blocks: tx('sectionEditor.groupBlocks'), insert: tx('sectionEditor.insert'), color: tx('sectionEditor.colour'), line: tx('sectionEditor.groupLine') };
 /** Drawings hang on a section; subpages exist only in notes. */
-const HIDDEN = { task: ['page'], note: ['draw'] };
+const HIDDEN = { task: ['page'], milestone: ['page'], release: ['page', 'draw'], note: ['draw'] };
 /** What opens the menu for these, as if it had been typed. */
 const OPENS: Record<string, string> = { ref: '$', section: '§', pagelink: '[[', person: '@', synced: `${SYNCED}[[` };
 /** In a cell or a decision stands one line, so only what fits into a line is offered there. */
@@ -151,15 +151,15 @@ type PagePick = { id: string | null; title: string; label: string; where: string
 /** An entry of a menu that says itself what it does. */
 type Pick = { key: string; label: string; where?: string; cls?: string; take: (v: EditorView) => void };
 
-/** What is being written: a section of the design book, or a page of the notes. */
+/** What is being written: a section of the design book, a page of the notes, or a description. */
 export type EditorPage = {
-  kind: 'task' | 'note';
+  kind: 'task' | 'note' | 'milestone' | 'release';
   id: string;
   projectId: string;
   title: string;
   desc: string;
   version: number;
-  /** The number in the outline; notes have none. */
+  /** The number in the outline of the design book; everything else has none. */
   num: string;
 };
 
@@ -209,7 +209,7 @@ export function SectionEditor({
   onAddTerm?: (text: string) => void;
   /** Notes only: create a subpage from the `/` menu; the id it got, or `null` if that failed. */
   onNewPage?: (title: string) => Promise<string | null>;
-  /** Notes only: the page as others write in it too. Without `doc` its text is still on the way. */
+  /** With a live server: the text as others write in it too. Without `doc` its text is still on the way. */
   live?: LivePage | null;
   /** Filled in here: puts a link to a task at the end of the text. */
   addRef?: React.RefObject<((ref: number) => void) | null>;
@@ -219,7 +219,7 @@ export function SectionEditor({
   const stubs = useStore((s) => s.boot?.refStubs);
   const patch = useStore((s) => s.patch);
   /** The live server takes care of saving and merging. */
-  const together = useStore((s) => page.kind === 'note' && !!s.boot?.live);
+  const together = useStore((s) => !!s.boot?.live);
   const lookingOnly = useStore((s) => !mayEdit(s, page.projectId, page.kind === 'note' ? 'notes' : 'all'));
   const locked = lookingOnly || (together && !live?.canWrite);
   const lockedNow = useRef(locked);
@@ -237,7 +237,7 @@ export function SectionEditor({
   const timer = useRef<number | undefined>(undefined);
   const registry = useMemo(() => new EmbedRegistry(), []);
   const slots = useSyncExternalStore(registry.subscribe, registry.get);
-  const drawings = useDrawings({ kind: 'task', id: page.id }, page.desc);
+  const drawings = useDrawings({ kind: page.kind === 'milestone' ? 'milestone' : 'task', id: page.id }, page.desc);
   const gddFolder = useStore((s) => s.settings.designImageFolder);
   const uploader = useUpload(page.projectId, { top: gddFolder });
   const file = useRef<HTMLInputElement>(null);
@@ -278,7 +278,7 @@ export function SectionEditor({
   const env: EditorEnv = {
     terms: () => latest.current.book.terms.filter((t) => t.term.trim()).map((t) => ({ term: t.term, defined: !!t.desc.trim() })),
     sectionRef: (num) => latest.current.book.sections.find((s) => s.num === num)?.task.ref ?? null,
-    guide: () => (latest.current.page.kind === 'note' ? tx('sectionEditor.noteGuide') : guideQuestion(latest.current.page.title)),
+    guide: () => (!latest.current.page.num ? tx('sectionEditor.noteGuide') : guideQuestion(latest.current.page.title)),
     onLink: () => {
       setHref('');
       setBubble((b) => (b ? { ...b, form: 'link' } : b));
