@@ -309,7 +309,7 @@ export function SectionEditor({
     void drawings.add((token) => {
       const name = /^!\[\[zeichnung:(.+)\]\]$/.exec(token)?.[1] ?? '';
       const cur = view.current;
-      if (cur) insertBlock(N.embed.create({ kind: 'drawing', name }))(cur.state, cur.dispatch);
+      if (cur) insertBlock(N.embed.create({ kind: 'zeichnung', name }))(cur.state, cur.dispatch);
     });
   };
 
