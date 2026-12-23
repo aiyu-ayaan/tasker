@@ -29,7 +29,8 @@ use doc::Msg;
 
 /// Messages that may wait for one browser. One that is slower than that is disconnected and catches up later.
 const QUEUE: usize = 1024;
-const MAX_MESSAGE: usize = 4 * 1024 * 1024;
+/// A sealed document is handed in as a whole, and it may be as large as `doc::MAX_STATE`.
+const MAX_MESSAGE: usize = 9 * 1024 * 1024;
 const MAX_CONTROL: usize = 64 * 1024 * 1024;
 /// Open texts per connection: the design book opens every section at once, and each project is a room too.
 /// shortcut: a longer book leaves the rest unopened; open only the visible sections when that happens.
@@ -107,6 +108,10 @@ impl App {
                 c.close();
             }
         }
+    }
+
+    pub fn signed_in(&self) -> Vec<Arc<Conn>> {
+        self.conns.lock().unwrap().values().filter(|c| c.user.is_some()).cloned().collect()
     }
 
     fn to_all_rooms(&self, msg: impl Fn() -> Msg) {
@@ -257,9 +262,10 @@ async fn serve_browser(app: Arc<App>, mut socket: WebSocket, id: u64, who: Optio
 fn on_binary(app: &Arc<App>, conn: &Arc<Conn>, data: axum::body::Bytes) -> bool {
     let Some((kind, id, content)) = wire::parse(&data) else { return false };
     match kind {
-        wire::OPEN => {
+        wire::OPEN | wire::SEALED_OPEN => {
             let Some((epoch, sv)) = content.split_first_chunk() else { return false };
-            let Ok(sv) = StateVector::decode_v1(sv) else { return false };
+            let sealed = kind == wire::SEALED_OPEN;
+            let Ok(sv) = (if sealed { Ok(StateVector::default()) } else { StateVector::decode_v1(sv) }) else { return false };
             {
                 let mut docs = conn.docs.lock().unwrap();
                 // Not the end of the connection: the browser would come back, ask for the same again, and so forever.
@@ -268,13 +274,14 @@ fn on_binary(app: &Arc<App>, conn: &Arc<Conn>, data: axum::body::Bytes) -> bool 
                 }
                 docs.insert(id.to_owned());
             }
-            app.to_room(id, Msg::Open { conn: conn.clone(), epoch: u64::from_be_bytes(*epoch), sv }, true);
+            app.to_room(id, Msg::Open { conn: conn.clone(), epoch: u64::from_be_bytes(*epoch), sv, sealed }, true);
         }
-        wire::EDIT => {
+        wire::EDIT | wire::SEALED_EDIT => {
             let Some((seq, update)) = content.split_first_chunk() else { return false };
-            let msg = Msg::Edit { conn: conn.id, seq: u32::from_be_bytes(*seq), data: data.slice_ref(update) };
+            let msg = Msg::Edit { conn: conn.id, seq: u32::from_be_bytes(*seq), data: data.slice_ref(update), sealed: kind == wire::SEALED_EDIT };
             app.to_room(id, msg, false);
         }
+        wire::DONE => app.to_room(id, Msg::Done { conn: conn.id, data: data.slice_ref(content) }, false),
         wire::CLOSE => {
             conn.docs.lock().unwrap().remove(id);
             app.to_room(id, Msg::Leave { conn: conn.id }, false);

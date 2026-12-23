@@ -13,7 +13,11 @@ use tokio::time::{Instant, sleep_until};
 use yrs::updates::{decoder::Decode, encoder::Encode};
 use yrs::{Doc, ReadTxn, StateVector, Transact, Update, merge_updates_v1};
 
+use crate::store::Saved;
 use crate::{App, Conn, wire};
+
+mod sealed;
+use sealed::Sealed;
 
 /// Edits are collected this long and then go out as one message, cursors as well.
 const EDITS: Duration = Duration::from_millis(50);
@@ -27,8 +31,12 @@ const AGAIN: Duration = Duration::from_secs(1);
 const MAX_STATE: usize = 8 * 1024 * 1024;
 
 pub enum Msg {
-    Open { conn: Arc<Conn>, epoch: u64, sv: StateVector },
-    Edit { conn: u64, seq: u32, data: Bytes },
+    /// `sealed`: by a client that knows the project is encrypted, and has the key.
+    Open { conn: Arc<Conn>, epoch: u64, sv: StateVector, sealed: bool },
+    Edit { conn: u64, seq: u32, data: Bytes, sealed: bool },
+    /// The result of a job in a sealed room.
+    Done { conn: u64, data: Bytes },
+    Stored { job: u32, answer: Option<Value> },
     Cursor { conn: u64, at: Option<String> },
     Renamed { conn: u64 },
     Leave { conn: u64 },
@@ -55,13 +63,16 @@ struct Joining {
     conn: Arc<Conn>,
     epoch: u64,
     sv: StateVector,
+    sealed: bool,
 }
 
 struct Room {
     app: Arc<App>,
     id: String,
     tx: mpsc::UnboundedSender<Msg>,
+    /// Empty in a sealed room.
     doc: Doc,
+    sealed: Option<Sealed>,
     epoch: u64,
     /// `None`: not built from Markdown yet.
     text: Option<String>,
@@ -146,19 +157,24 @@ impl Room {
         let doc = Doc::new();
         let (mut epoch, mut text, mut last) = (rand(), None, 0);
         let mut dirty = false;
+        let mut sealed = None;
         if let Some(s) = saved {
-            let mut t = doc.transact_mut();
-            t.apply_update(Update::decode_v1(&s.state)?)?;
-            for (n, data) in &s.edits {
-                t.apply_update(Update::decode_v1(data)?)?;
-                last = *n;
-            }
             dirty = !s.edits.is_empty();
-            (epoch, text) = (s.epoch, Some(s.text));
+            (epoch, text) = (s.epoch, Some(s.text.clone()));
+            last = s.edits.last().map_or(0, |e| e.0);
+            if s.sealed {
+                sealed = Some(Sealed::load(s));
+            } else {
+                let mut t = doc.transact_mut();
+                t.apply_update(Update::decode_v1(&s.state)?)?;
+                for (_, data) in &s.edits {
+                    t.apply_update(Update::decode_v1(data)?)?;
+                }
+            }
         }
         let now = Instant::now();
         Ok(Self {
-            app, id, tx, doc, epoch, text, last,
+            app, id, tx, doc, sealed, epoch, text, last,
             ready: false,
             members: BTreeMap::new(),
             joining: vec![],
@@ -179,18 +195,18 @@ impl Room {
     }
 
     fn save_at(&self) -> Option<Instant> {
-        let first = self.first_edit.filter(|_| !self.syncing && self.retry_at.is_none())?;
+        let first = self.first_edit.filter(|_| !self.syncing && self.retry_at.is_none() && !self.has_job())?;
         Some(if self.members.is_empty() { first } else { (self.last_edit + QUIET).min(first + LATEST) })
     }
 
     fn wake(&self) -> Option<Instant> {
-        [self.flush_at, self.news_at, self.retry_at, self.save_at()].into_iter().flatten().min()
+        [self.flush_at, self.news_at, self.retry_at, self.save_at(), self.job_until()].into_iter().flatten().min()
     }
 
     /// `true`: nobody needs the room any more.
     fn idle(&self) -> bool {
         self.ready && self.members.is_empty() && self.joining.is_empty() && self.batch.is_empty()
-            && self.first_edit.is_none() && !self.syncing && !self.asking
+            && self.first_edit.is_none() && !self.syncing && !self.asking && !self.has_job()
     }
 
     fn tick(&mut self) -> Result<bool, Broken> {
@@ -204,29 +220,38 @@ impl Room {
         }
         if due(self.retry_at) {
             self.retry_at = None;
-            if !self.ready || self.first_edit.is_some() || self.sync_again {
+            if !self.ready || (self.first_edit.is_some() && self.sealed.is_none()) || self.sync_again {
                 self.sync();
             }
             if self.ask_again || !self.joining.is_empty() {
                 self.ask_roles();
             }
+            self.try_again();
+        }
+        if due(self.job_until()) {
+            self.drop_late_job();
+            self.work();
         }
         if due(self.save_at()) {
             self.flush()?;
-            self.sync();
+            if self.sealed.is_some() {
+                self.work();
+            } else {
+                self.sync();
+            }
         }
         Ok(self.idle())
     }
 
     fn handle(&mut self, msg: Msg) -> Result<bool, Broken> {
         match msg {
-            Msg::Open { conn, epoch, sv } => {
+            Msg::Open { conn, epoch, sv, sealed } => {
                 self.joining.retain(|j| j.conn.id != conn.id);
-                self.joining.push(Joining { conn, epoch, sv });
+                self.joining.push(Joining { conn, epoch, sv, sealed });
                 self.ask_roles();
             }
-            Msg::Edit { conn, seq, data } => {
-                if self.members.get(&conn).is_some_and(|m| m.role == EDIT) && !self.locked {
+            Msg::Edit { conn, seq, data, sealed } => {
+                if sealed == self.sealed.is_some() && self.members.get(&conn).is_some_and(|m| m.role == EDIT) && !self.locked {
                     self.batch.push((conn, seq, data));
                     self.flush_at.get_or_insert(Instant::now() + EDITS);
                 }
@@ -249,6 +274,14 @@ impl Room {
                 self.flush()?;
                 self.joining.retain(|j| j.conn.id != conn);
                 self.remove(conn);
+                self.work();
+            }
+            Msg::Done { conn, data } => {
+                self.flush()?;
+                self.handed_in(conn, &data);
+            }
+            Msg::Stored { job, answer } => {
+                self.stored(job, answer)?;
             }
             Msg::Changed => self.sync(),
             Msg::Access => self.ask_roles(),
@@ -269,6 +302,7 @@ impl Room {
 
     fn remove(&mut self, conn: u64) {
         if self.members.remove(&conn).is_some() {
+            self.lost_worker(conn);
             self.news.came.remove(&conn);
             self.news.moved.remove(&conn);
             self.news.left.insert(conn);
@@ -281,6 +315,9 @@ impl Room {
     fn flush(&mut self) -> Result<(), Broken> {
         self.flush_at = None;
         let batch = std::mem::take(&mut self.batch);
+        if self.sealed.is_some() {
+            return self.flush_sealed(batch);
+        }
         let mut good = Vec::with_capacity(batch.len());
         let mut acks: BTreeMap<u64, u32> = BTreeMap::new();
         {
@@ -342,8 +379,10 @@ impl Room {
         }
         self.syncing = true;
         self.sync_again = false;
-        let state = self.text.is_some().then(|| B64.encode(self.state()));
-        let question = json!({ "t": "sync", "doc": self.id, "state": state, "text": self.text });
+        let known = self.sealed.is_none() && self.text.is_some();
+        let state = known.then(|| B64.encode(self.state()));
+        let text = self.text.as_ref().filter(|_| known);
+        let question = json!({ "t": "sync", "doc": self.id, "state": state, "text": text });
         let (app, tx, upto) = (self.app.clone(), self.tx.clone(), self.last);
         tokio::spawn(async move {
             let answer = app.link.ask(question).await;
@@ -378,7 +417,19 @@ impl Room {
             self.text = None;
             self.epoch = rand();
             self.doc = Doc::new();
+            self.sealed = None;
             return Ok(false);
+        }
+        if answer["sealed"] == true {
+            self.synced_sealed(answer["text"].as_str().unwrap_or_default())?;
+            if self.sync_again {
+                self.sync();
+            }
+            return Ok(true);
+        }
+        if self.sealed.is_some() {
+            // Not encrypted any more. The answer holds a new document made from the readable text.
+            self.start_over(None)?;
         }
         if let Some(data) = answer["data"].as_str() {
             let data = B64.decode(data)?;
@@ -387,25 +438,32 @@ impl Room {
         }
         let text = answer["text"].as_str().unwrap_or_default();
         let state = self.state();
-        tokio::task::block_in_place(|| self.app.store.save(&self.id, self.epoch, &state, text, upto))?;
+        tokio::task::block_in_place(|| self.app.store.save(&self.id, self.epoch, &state, text, upto, false))?;
         self.text = Some(text.to_owned());
         self.first_edit = (self.last > upto).then_some(self.last_edit);
 
-        let full = answer["full"] == true || state.len() > MAX_STATE;
-        if full != self.full {
-            self.full = full;
-            self.say(&json!({ "full": { "doc": self.id, "on": full } }));
-        }
-        if state.len() > MAX_STATE && !self.locked {
-            self.locked = true;
-            self.broadcast(wire::frame(wire::ROLE, &self.id, &[&[VIEW]]), None);
-        }
+        self.say_full(answer["full"] == true || state.len() > MAX_STATE);
+        self.lock_if(state.len());
         self.ready = true;
         self.ask_roles();
         if self.sync_again {
             self.sync();
         }
         Ok(true)
+    }
+
+    fn say_full(&mut self, full: bool) {
+        if full != self.full {
+            self.full = full;
+            self.say(&json!({ "full": { "doc": self.id, "on": full } }));
+        }
+    }
+
+    fn lock_if(&mut self, size: usize) {
+        if size > MAX_STATE && !self.locked {
+            self.locked = true;
+            self.broadcast(wire::frame(wire::ROLE, &self.id, &[&[VIEW]]), None);
+        }
     }
 
     /* --------------------------------------------------------------- Access */
@@ -463,6 +521,8 @@ impl Room {
             for j in std::mem::take(&mut self.joining) {
                 match roles.get(&j.conn.user) {
                     Some(0) => j.conn.send(gone.clone()),
+                    // Has not heard yet that encryption was turned on or off.
+                    Some(_) if j.sealed != self.sealed.is_some() => j.conn.send(gone.clone()),
                     Some(&role) => self.admit(j, role),
                     // Came while the question was on its way.
                     None => self.joining.push(j),
@@ -472,25 +532,35 @@ impl Room {
         if self.ask_again || (self.ready && !self.joining.is_empty()) {
             self.ask_roles();
         }
+        self.work();
     }
 
-    fn admit(&mut self, j: Joining, role: u8) {
+    fn sync_frame(&self, j: &Joining, role: u8) -> Bytes {
         // A copy from before the document was built anew must not be merged: it would double the text.
-        let theirs = if j.epoch == self.epoch { j.sv } else { StateVector::default() };
+        let none = StateVector::default();
+        let theirs = if j.epoch == self.epoch { &j.sv } else { &none };
         let (sv, diff) = {
             let t = self.doc.transact();
-            (t.state_vector().encode_v1(), t.encode_state_as_update_v1(&theirs))
+            (t.state_vector().encode_v1(), t.encode_state_as_update_v1(theirs))
         };
         let shown = if self.locked { VIEW } else { role };
         let len = (sv.len() as u32).to_be_bytes();
-        let sync = wire::frame(wire::SYNC, &self.id, &[&[shown], &self.epoch.to_be_bytes(), &len, &sv, &diff]);
-        j.conn.send(Message::Binary(sync));
+        wire::frame(wire::SYNC, &self.id, &[&[shown], &self.epoch.to_be_bytes(), &len, &sv, &diff])
+    }
+
+    fn admit(&mut self, j: Joining, role: u8) {
+        let hello = self.greeting(role).unwrap_or_else(|| self.sync_frame(&j, role));
+        j.conn.send(Message::Binary(hello));
         let set: Vec<Value> = self.members.iter().map(|(id, m)| person(*id, &m.conn)).collect();
         let at: Vec<Value> = self.members.iter().filter(|(_, m)| m.at.is_some()).map(|(id, m)| json!([id, m.at])).collect();
         let all = json!({ "people": { "doc": self.id, "all": true, "set": set, "at": at, "left": [] } });
         j.conn.send(Message::Text(all.to_string().into()));
         if self.full {
             j.conn.send(Message::Text(json!({ "full": { "doc": self.id, "on": true } }).to_string().into()));
+        }
+        if self.sealed.is_some() && role == EDIT {
+            // Somebody who can do what is waiting: at once, not at the next attempt.
+            self.retry_at = None;
         }
         self.news.came.insert(j.conn.id);
         self.news.left.remove(&j.conn.id);

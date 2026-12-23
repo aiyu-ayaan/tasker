@@ -19,6 +19,22 @@ pub const GONE: u8 = 5;
 /// To the browser: what it may do from now on.
 pub const ROLE: u8 = 6;
 
+/* Documents of encrypted projects. Kinds of their own, so that a client that does not know of
+   encryption can neither read them nor write readable edits into them. */
+
+/// From the browser: it has the key and wants the document.
+pub const SEALED_OPEN: u8 = 10;
+/// To the browser: role, epoch, whether there is a document, then with their lengths in front (4 bytes
+/// each) the text it stands for, the text as it is now, the document and the edits since.
+pub const SEALED_SYNC: u8 = 7;
+/// Both ways, as `EDIT`: one sealed update.
+pub const SEALED_EDIT: u8 = 9;
+/// To the browser: a job. Bring document and text together and hand in both. Its number (4 bytes), whether there is
+/// a document yet, the length of the text it stands for (4 bytes), that text, and the text as it is now.
+pub const JOB: u8 = 8;
+/// From the browser: number of the job, flags, then with their lengths document, text, and what is new in the document.
+pub const DONE: u8 = 11;
+
 pub fn frame(kind: u8, doc: &str, parts: &[&[u8]]) -> Bytes {
     let mut out = Vec::with_capacity(2 + doc.len() + parts.iter().map(|p| p.len()).sum::<usize>());
     out.push(kind);

@@ -6,7 +6,8 @@ import { SESSION_COOKIE, sessionOpen, sessionUser, userById } from './auth.js';
 import type { DbCtx } from './db.js';
 import type { Audience, EventBus } from './events.js';
 import { syncText } from './noteDoc.js';
-import { TEXT_KINDS, textOf } from './repo.js';
+import { storeText, TEXT_KINDS, textOf, type TextKind } from './repo.js';
+import { isSealed } from './sealing.js';
 import { fileOf } from './shares.js';
 import type { ChangeEvent, Envelope } from '../shared/events.js';
 
@@ -53,7 +54,7 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
 
   /* ------------------------------------------------------ Questions */
 
-  type Question = { q: number; t: string; doc: string; users?: (string | null)[]; state?: string | null; text?: string | null };
+  type Question = { q: number; t: string; doc: string; users?: (string | null)[]; state?: string | null; text?: string | null; was?: string };
 
   const isProject = (id: string): boolean => !!ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?').get(id);
 
@@ -71,10 +72,25 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
       };
     }
     if (isProject(m.doc)) return { data: null, text: '' };
-    const r = syncText(ctx, m.doc, m.state ?? null, m.text ?? null, (kind, object) => {
+    const stored = (kind: TextKind, object: ReturnType<typeof storeText>): void => {
       texts.set(object.id, object.desc);
       bus.publish({ type: 'upsert', kind, object } as ChangeEvent, ORIGIN, { projects: [object.projectId] });
-    });
+    };
+    const found = textOf(ctx, m.doc);
+    if (found && isSealed(ctx, found.projectId)) {
+      // Here a client brings document and text together. The text counts only if it is made from the latest.
+      let { desc } = found;
+      const ok = m.t === 'store' && m.was === desc;
+      if (ok && m.text !== desc) {
+        const now = storeText(ctx, found.kind, m.doc, m.text ?? '');
+        stored(found.kind, now);
+        desc = now.desc;
+      }
+      texts.set(m.doc, desc);
+      return { sealed: true, text: desc, ok };
+    }
+    if (m.t === 'store') return found ? {} : { gone: true };
+    const r = syncText(ctx, m.doc, m.state ?? null, m.text ?? null, stored);
     if ('gone' in r) texts.delete(m.doc);
     else texts.set(m.doc, r.text);
     return r;
