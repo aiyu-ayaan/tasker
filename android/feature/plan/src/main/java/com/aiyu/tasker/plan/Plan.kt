@@ -46,7 +46,7 @@ fun Plan(state: TaskerState, padding: PaddingValues) {
         }
     }
     val plan = remember(ws, state.settings.velocity) { schedule(ws, state.settings.velocity) }
-    if (state.planLayout == Layout.Cards) return PlanCards(state, ws, rows, padding)
+    if (state.planLayout == Layout.Cards) return PlanCards(state, ws, rows, plan, folds, archived, { archived = !archived }, padding)
     val families = remember(ws, ids) { ids.flatMap { familyColors(ws, it).entries }.associate { it.key to it.value } }
     val list = rememberLazyListState()
     LaunchedEffect(state.selected) {
@@ -223,18 +223,16 @@ internal fun Segments(ws: Workspace, x: Item, modifier: Modifier) {
 /* ------------------------------------------------------------------ Cards */
 
 @Composable
-private fun PlanCards(state: TaskerState, ws: Workspace, rows: List<OutlineRow>, padding: PaddingValues) {
-    val shell = LocalShell.current
+private fun PlanCards(state: TaskerState, ws: Workspace, rows: List<OutlineRow>, plan: Schedule, folds: Map<String, Boolean>, archived: Boolean, toggleArchived: () -> Unit, padding: PaddingValues) {
     LazyVerticalStaggeredGrid(
         StaggeredGridCells.Adaptive(168.dp), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 104.dp),
         verticalItemSpacing = 8.dp, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val plan = schedule(ws, state.settings.velocity)
         for (r in rows) when {
-            r is OutlineRow.OfTask && r.depth == 0 -> item(r.id, "card") { TaskCard(state, ws, r.task, Modifier.animateItem()) }
+            r is OutlineRow.OfTask && r.task.parentId == null -> item(r.id, "card") { TaskCard(state, ws, r.task, Modifier.animateItem()) }
             r is OutlineRow.OfTask -> {}
-            else -> item(r.id, "head", StaggeredGridItemSpan.FullLine) { Row(state, ws, r, plan, emptyMap(), state.collapsed, false, Modifier.animateItem()) {} }
+            else -> item(r.id, "head", StaggeredGridItemSpan.FullLine) { Row(state, ws, r, plan, emptyMap(), folds, archived, Modifier.animateItem(), toggleArchived) }
         }
     }
 }
