@@ -75,9 +75,6 @@ internal class SessionCookies(private val storage: Storage) : CookieJar {
 
 /** Requests to the server at [server], with the session and the id of this client. */
 internal class Http(val client: OkHttpClient, val clientId: String, val sealer: Sealer = Sealer()) {
-    /** Brings the keys for a start package that is still closed; gets it as it came. */
-    var unlock: suspend (String) -> Unit = {}
-
     @Volatile
     var server: HttpUrl? = null
 
@@ -92,17 +89,18 @@ internal class Http(val client: OkHttpClient, val clientId: String, val sealer: 
             val whole = if (moves.isEmpty()) given else JsonObject(given + ("moving" to sealer.bringTexts(moves, this)))
             withContext(Dispatchers.Default) { sealer.seal(path, whole) }
         } else given
-        return call(request(path).method(method, body?.toString()?.toRequestBody(JSON_TYPE) ?: if (method in NEED_BODY) EMPTY else null).build(), path.startsWith("/api/bootstrap"))
+        return call(request(path).method(method, body?.toString()?.toRequestBody(JSON_TYPE) ?: if (method in NEED_BODY) EMPTY else null).build())
     }
 
-    suspend fun call(request: Request, unlocks: Boolean = false): JsonElement {
+    suspend fun call(request: Request): JsonElement {
         val (code, text, came) = answer(request) { response ->
             val text = response.body.string()
             Triple(response.code, text, runCatching { json.parseToJsonElement(text) }.getOrNull())
         }
-        val parsed = if (came != null && sealer.concerns(text)) {
-            sealer.learn(came)
-            if (unlocks) unlock(text)
+        val concerns = came != null && sealer.concerns(text)
+        if (concerns) sealer.learn(came!!)
+        if (request.url.encodedPath.endsWith("/api/bootstrap")) ((came as? JsonObject)?.get("keys") as? JsonObject)?.let(sealer::takeKeys)
+        val parsed = if (came != null && concerns) {
             withContext(Dispatchers.Default) { sealer.open(came) }
         } else came
         if (code !in 200..299) {

@@ -60,6 +60,13 @@ internal class Sealer(val words: SealWords = SealWords()) {
         keys[project] = key
         onChange()
     }
+    /** As they come from the server with the start data. One that is damaged stays closed, the others open. */
+    fun takeKeys(all: JsonObject) {
+        for ((project, given) in all) {
+            val raw = runCatching { fromBase64Url(given.string()!!) }.getOrNull() ?: continue
+            if (keys[project]?.raw?.contentEquals(raw) != true) runCatching { SealKey(raw) }.onSuccess { setKey(project, it) }
+        }
+    }
     fun keyOf(project: String): SealKey? = keys[project]
     fun need(project: String): SealKey = keys[project] ?: throw ApiException(words.needsKey, 423)
 

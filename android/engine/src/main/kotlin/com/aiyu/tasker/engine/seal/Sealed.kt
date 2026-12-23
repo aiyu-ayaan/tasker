@@ -185,31 +185,3 @@ internal fun sampleOf(s: String, project: String): String? {
     }
     return null
 }
-
-/* -------------------------------------------------------------------- Keys */
-
-/** Without I, L, O and U: easy to mistake when written down. */
-private const val LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-private const val CHECK = 3
-private const val GROUP = 4
-
-private fun checkOf(raw: ByteArray) = MessageDigest.getInstance("SHA-256").digest(raw).copyOf(CHECK)
-
-/** A key to write down: 14 groups of four, with a check for typing errors. */
-internal fun showKey(raw: ByteArray): String =
-    (raw + checkOf(raw)).joinToString("") { (it.toInt() and 0xff).toString(2).padStart(8, '0') }
-        .chunked(5) { LETTERS[it.toString().toInt(2)] }.joinToString("").chunked(GROUP).joinToString("-")
-
-/** `null`: mistyped or incomplete. */
-internal fun readKey(shown: String): ByteArray? {
-    val letters = shown.uppercase().filterNot { it.isWhitespace() || it == '-' }.replace('I', '1').replace('L', '1').replace('O', '0')
-    if (letters.length != (KEY + CHECK) * 8 / 5 || letters.any { it !in LETTERS }) return null
-    val all = letters.map { LETTERS.indexOf(it).toString(2).padStart(5, '0') }.joinToString("").chunked(8) { it.toString().toInt(2).toByte() }.toByteArray()
-    val raw = all.copyOf(KEY)
-    return raw.takeIf { checkOf(it).contentEquals(all.copyOfRange(KEY, all.size)) }
-}
-
-/** A project key as the server may keep it: only the account key opens it. */
-internal fun wrapKey(account: SealKey, project: String, raw: ByteArray): String = toBase64Url(sealBytes(account, "key.$project", raw))
-/** Throws if it was wrapped with another account key. */
-internal fun unwrapKey(account: SealKey, project: String, wrapped: String): ByteArray = openBytes(account, "key.$project", fromBase64Url(wrapped))

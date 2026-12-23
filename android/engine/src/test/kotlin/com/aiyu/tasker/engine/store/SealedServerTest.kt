@@ -2,7 +2,6 @@ package com.aiyu.tasker.engine.store
 
 import com.aiyu.tasker.engine.live.LivePage
 import com.aiyu.tasker.engine.net.MemoryStorage
-import com.aiyu.tasker.engine.seal.KeyState
 import com.aiyu.tasker.engine.text.Edits
 import com.aiyu.tasker.engine.text.FileLink
 import com.aiyu.tasker.engine.text.linesOf
@@ -23,11 +22,10 @@ import java.util.concurrent.Executors
 /** In projects the web has encrypted. Started by `src/server/androidSealed.ts`, which checks afterwards what the server has. */
 class SealedServerTest {
     private val url = System.getenv("TASKER_TEST_URL").orEmpty()
-    private val key = System.getenv("TASKER_TEST_KEY").orEmpty()
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + thread)
 
-    @Before fun needsServer() = assumeTrue(url.isNotEmpty() && key.isNotEmpty())
+    @Before fun needsServer() = assumeTrue(url.isNotEmpty())
     @After fun end() {
         scope.cancel()
         thread.close()
@@ -48,15 +46,10 @@ class SealedServerTest {
     }
 
     @Test
-    fun everythingWorksWithTheKey(): Unit = runBlocking(thread) {
+    fun everythingWorks(): Unit = runBlocking(thread) {
         val a = signedIn()
-        assertEquals("closed", 2, a.state.value.locked.size)
-        assertEquals(KeyState.Locked, a.keyState())
-        assertTrue(a.state.value.boot!!.tasks.none { "Hidden" in it.title })
-        assertFalse(a.enterRecoveryKey(key.dropLast(1) + "?"))
-        assertTrue(a.enterRecoveryKey(key.lowercase()))
-        a.until("open") { it.locked.isEmpty() }
-        val b = signedIn().also { assertTrue(it.enterRecoveryKey(key)); it.until("open") { s -> s.locked.isEmpty() } }
+        assertTrue("signing in opens everything", a.state.value.locked.isEmpty())
+        val b = signedIn()
         fun project(name: String) = a.state.value.boot!!.projects.first { it.name == name }.id
         val (one, two, open) = listOf("Hidden one", "Hidden two", "Open").map(::project)
         val first = a.state.value.boot!!.tasks.first { it.projectId == one }
@@ -122,17 +115,12 @@ class SealedServerTest {
         pa.leave(); pb.leave()
         a.until("the text is stored") { s -> s.boot!!.notes.any { it.id == id && it.desc == "Hidden: from A Hello from B" } }
 
-        // A link carries the key, and only that opens it.
+        // Whoever may open the link gets the key.
         a.api.setShareLink(one, "everyone", "view")
         val link = a.api.shareLink(one)
-        assertTrue(link.contains("#key=$one."))
         val guest = Tasker(MemoryStorage(), scope, OkHttpClient()).also { it.start() }
         assertTrue(guest.openLink(link))
         guest.until("a guest reads it") { s -> s.boot?.notes?.any { it.title == "Hidden page" } == true && s.locked.isEmpty() }
-        val other = Tasker(MemoryStorage(), scope, OkHttpClient()).also { it.start() }
-        assertTrue(other.openLink(link.substringBefore('#')))
-        assertEquals(setOf(one), other.until("without the key it is closed") { it.boot != null }.locked)
-
         a.signOut()
         a.until("signed out") { it.phase is Phase.SignedOut }
     }

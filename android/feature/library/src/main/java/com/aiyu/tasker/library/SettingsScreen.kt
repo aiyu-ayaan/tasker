@@ -21,7 +21,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.net.ApiException
-import com.aiyu.tasker.engine.seal.KeyState
 import com.aiyu.tasker.engine.store.*
 import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
@@ -56,7 +55,6 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
                     Choice(Fonts + ("system" to stringResource(R.string.theme_system)), state.settings.font) { t.setSettings(mapOf("font" to JsonPrimitive(it))) }
                 }
                 if (account != null) {
-                    Encryption(state)
                     Password()
                     Tokens()
                     Codecks()
@@ -113,55 +111,6 @@ private fun Profile(a: Account) {
         if (name != a.name || avatar != a.avatar) Button({ d.run { t.updateAccount(name.trim(), avatar.trim()); saved } }, enabled = !d.busy) { Text(stringResource(R.string.save)) }
     }
 }
-
-/** The recovery key: made once, shown again, or entered on a new device. */
-@Composable
-private fun Encryption(state: TaskerState) {
-    val t = LocalShell.current.tasker
-    val copy = rememberCopy()
-    var now by remember { mutableStateOf<KeyState?>(null) }
-    var shown by remember { mutableStateOf<String?>(null) }
-    val d = rememberDoing()
-    LaunchedEffect(state.locked) { try { now = t.keyState() } catch (_: ApiException) { } }
-    Block(stringResource(R.string.seal_title)) {
-        d.Say()
-        when (now) {
-            null -> {}
-            KeyState.None -> {
-                Small(stringResource(R.string.seal_none_hint))
-                Button({ d.run { shown = t.createRecoveryKey(); now = KeyState.Ready; null } }, enabled = !d.busy) { Text(stringResource(R.string.seal_create)) }
-            }
-            KeyState.Locked -> RecoveryKeyField { now = KeyState.Ready }
-            KeyState.Ready -> {
-                val key = shown
-                if (key == null) TextButton({ shown = t.recoveryKey }) { Text(stringResource(R.string.seal_show)) } else {
-                    Small(stringResource(R.string.seal_write_down))
-                    Text(key, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                    FilledTonalButton({ copy(key) }) { Text(stringResource(R.string.seal_copy_key)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecoveryKeyField(onOpen: () -> Unit) {
-    val t = LocalShell.current.tasker
-    var key by remember { mutableStateOf("") }
-    val d = rememberDoing()
-    val wrong = stringResource(R.string.seal_wrong)
-    Small(stringResource(R.string.seal_locked_hint))
-    OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.seal_your_key)) }, shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-    d.Say()
-    Button({ d.run { if (t.enterRecoveryKey(key)) { onOpen(); null } else throw ApiException(wrong, 0) } }, enabled = !d.busy && key.isNotBlank()) { Text(stringResource(R.string.seal_unlock)) }
-}
-
-/** Says why everything in a project is called "Encrypted", and takes the key. */
-@Composable
-fun UnlockDialog(state: TaskerState, onClose: () -> Unit) = AlertDialog(
-    onClose, { TextButton(onClose) { Text(stringResource(R.string.seal_later)) } }, title = { Text(stringResource(R.string.seal_title)) },
-    text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { if (state.account == null) Text(stringResource(R.string.seal_locked_guest)) else RecoveryKeyField(onClose) } },
-)
 
 @Composable
 private fun Password() {

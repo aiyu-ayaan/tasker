@@ -80,18 +80,10 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /** With the session, for pictures from the server. */
     val client: OkHttpClient = http.newBuilder().cookieJar(cookies).addInterceptor(OpenFiles(sealer)).build()
     private val net = Http(client, UUID.randomUUID().toString(), sealer)
-    private val keyring = Keyring(net, sealer, storage)
     /** For what only one dialog needs: tokens, people, sharing, changelog, history, imports, board layouts. */
-    val api: TaskerApi = HttpApi(net, ::keysFor)
-
-    /** What an address needs behind it so that whoever opens it can read this project or page; empty if it is not encrypted. */
-    fun keysFor(id: String): String {
-        val projects = s.ws?.projects.orEmpty()
-        return keyring.linkWith((if (projects.any { it.id == id }) withSubProjects(projects, id) else listOfNotNull(sealer.homeOf(id))).filter(sealer::isSealed))
-    }
+    val api: TaskerApi = HttpApi(net)
 
     init {
-        net.unlock = { keyring.unlock(s.account?.id, it) }
         sealer.onChange = { scope.launch { socket?.resealed() } }
     }
 
@@ -214,7 +206,6 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             return true
         }
         val url = link.toHttpUrlOrNull() ?: return false
-        keyring.takeLinkKeys(url.fragment)
         val path = url.pathSegments.filter { it.isNotEmpty() }
         val root = url.newBuilder().encodedPath("/").query(null).fragment(null).build()
         if (path.size >= 2 && path[0] == "s") {
@@ -222,7 +213,6 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
                 // One's own projects open as usual, everything else alone.
                 val id = path[1]
                 if (net.server == root && s.file == null && s.boot?.let { b -> b.projects.any { it.id == id } || b.notes.any { it.id == id } } == true) {
-                    if (sealer.locked.isNotEmpty()) load()
                     reveal(id)
                 } else {
                     net.server = root
@@ -1371,15 +1361,6 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             }
         }
     }
-
-    /* ---- Encryption: turning it on or off is done on the web, where all texts can be converted at once */
-
-    suspend fun keyState(): KeyState = keyring.load(s.account?.id ?: return KeyState.None)
-    /** Makes the recovery key, once for a person. It has to be written down. */
-    suspend fun createRecoveryKey(): String = keyring.create(s.account!!.id)
-    val recoveryKey: String? get() = s.account?.let { keyring.recoveryKey(it.id) }
-    /** False if it is mistyped or belongs to another account. */
-    suspend fun enterRecoveryKey(key: String): Boolean = keyring.enter(s.account?.id ?: return false, key).also { if (it) reload() }
 
     val guestName: String get() = storage.get("guestName").orEmpty()
     fun setGuestName(name: String) {

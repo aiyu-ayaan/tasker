@@ -21,10 +21,6 @@ class SealedTest {
         assertEquals("the same references", sealed.substringAfter('{'), sealText(key, "prj_1", text).substringAfter('{'))
         assertArrayEquals(byteArrayOf(1, 2, 3), openFile(key, "prj_1", fromBase64Url("dHNrYjEucHJqXzEu4S30hJcxnMJ_qYYzpE0883qnKDI5yaGr6okHk2bLuQ")))
         assertEquals("b9Q7rJsJU3gaFXj0LvMiyE9Vy", sealedHash(key, "prj_1", byteArrayOf(1, 2, 3)))
-        assertEquals("003G-W58W-4CN3-2E1Z-8S6N-8PV2-D5R7-EZM5-HJ9S-N8D8-NYVB-VH6B-TBCJ-VZB0", showKey(raw))
-        assertArrayEquals(raw, readKey("003G-W58W-4CN3-2E1Z-8S6N-8PV2-D5R7-EZM5-HJ9S-N8D8-NYVB-VH6B-TBCJ-VZB0".lowercase().replace("-", " ")))
-        assertNull("mistyped", readKey("003G-W58W-4CN3-2E1Z-8S6N-8PV2-D5R7-EZM5-HJ9S-N8D8-NYVB-VH6B-TBCJ-VZB0".replaceFirst('3', '4')))
-        assertArrayEquals(raw, unwrapKey(key, "prj_1", "79GTUgaU4AqS-Wvu92z1-egd6zUVYZiHyXc-sRtF5DWhievfxaSH1SpOntG2Yel3ZjoXNVk1bFbvwy17"))
         assertEquals("replaced and removed pictures", "See \$12\n\n![a](/api/bilder/b_9) GONE [f](/api/files/f_1.pdf) Grüße 🎯",
             openWhole(key, "prj_1", sealed.replace("b_1", "b_9").replace("![](/api/bilder/b_2)", ""), "GONE"))
     }
@@ -43,7 +39,8 @@ class SealedTest {
         s.learn(Json.parseToJsonElement("""{"projects":[{"id":"p1","sealed":true},{"id":"p2","sealed":false}],"tasks":[{"id":"t1","projectId":"p1"},{"id":"t2","projectId":"p2"}]}"""))
         assertEquals(setOf("p1"), s.locked)
         assertTrue(runCatching { s.seal("/api/kind/task", obj("projectId" to "p1", "title" to "secret")) }.isFailure)
-        s.setKey("p1", key)
+        s.takeKeys(obj("p1" to toBase64Url(raw), "p2" to "damaged"))
+        assertTrue(s.locked.isEmpty())
         fun both(path: String, body: JsonObject) {
             val sent = s.seal(path, body)
             assertFalse("$path: $sent", "secret" in sent.toString())
