@@ -148,6 +148,8 @@ export function dataRoutes(
   const app = new Hono();
   const run = (...args: RunArgs) => runWith(ctx, ...args);
   const addons = new AddonHub(bus, o);
+  /** For writes to pictures and their folders: others, and other devices, load them anew. */
+  const imagesChanged = { event: () => ({ type: 'reload' as const, reason: tx('routes.imagesChanged') }) };
   let guestStreams = 0;
   const scopeOf = (c: Context): string[] => readable(ctx, userOf(c).id);
   /** The connected add-ons of the user's own projects. */
@@ -576,14 +578,14 @@ export function dataRoutes(
       const meta = trashImage(ctx, c.req.param('id'), trashId);
       if (!meta) throw new NotFound();
       return { ...meta, trashId };
-    }),
+    }, imagesChanged),
   );
 
   app.post('/bilder/:id/zurueck', (c) =>
     run(c, bus, () => {
       if (!untrashImage(ctx, c.req.param('id'))) throw new NotFound();
       return getImage(ctx, c.req.param('id'));
-    }),
+    }, imagesChanged),
   );
 
   /* -------------------------------------------------------------- Files */
@@ -666,7 +668,7 @@ export function dataRoutes(
         if (!folder.projectId) claim(ctx, folder.id, userOf(c).id);
         return folder;
       }),
-      { status: 201 },
+      { status: 201, ...imagesChanged },
     );
   });
 
@@ -685,7 +687,7 @@ export function dataRoutes(
       checkSealed(ctx, meta.projectId, 'folder', body.data);
       if (body.data.name !== undefined) meta = renameFolder(ctx, id, body.data.name);
       return meta;
-    });
+    }, imagesChanged);
   });
 
   /**
@@ -701,13 +703,13 @@ export function dataRoutes(
       });
       if (!res) throw new NotFound();
       return res;
-    }),
+    }, imagesChanged),
   );
 
   app.post('/bildordner/einsortieren', async (c) => {
     const body = folderSort.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
-    return run(c, bus, () => moveImages(ctx, body.data.ids, body.data.folderId));
+    return run(c, bus, () => moveImages(ctx, body.data.ids, body.data.folderId), imagesChanged);
   });
 
   /* ------------------------------------------------------------- Sharing */

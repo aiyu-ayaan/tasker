@@ -5,6 +5,7 @@ import { useStore } from '../store.js';
 import { parseMarkdown } from './editor/markdown.js';
 import { equations } from './editor/blocks.js';
 import { applyDoc, decorationsPlugin, type EditorEnv } from './editor/plugins.js';
+import { codeBlocks } from './editor/codeBlocks.js';
 import { schema } from './editor/schema.js';
 import { DecisionView, QuestionView, RefView, type RefLook } from './editor/views.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -26,7 +27,7 @@ export function SyncedPage({ id, env, look, onRef }: { id: string; env: EditorEn
     const inner: EditorEnv = { ...env, terms: () => [], guide: () => tx('sectionEditor.syncedEmpty') };
     delete inner.synced;
     const v: EditorView = new EditorView(host.current, {
-      state: EditorState.create({ doc: parseMarkdown(desc), plugins: [decorationsPlugin(inner), equations] }),
+      state: EditorState.create({ doc: parseMarkdown(desc), plugins: [decorationsPlugin(inner), equations, codeBlocks()] }),
       attributes: { class: 'pm body-text' },
       editable: () => false,
       nodeViews: {

@@ -47,15 +47,30 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
         }
     }
 
+    private val coloured = if (line.type == "code_block" && !line.isMath) codeColours(line.text, line.params) else emptyList()
+
+    private fun styleOf(kind: CodeKind): SpanStyle {
+        val dark = colors.surface.luminance() < .5f
+        return when (kind) {
+            CodeKind.Comment -> SpanStyle(color = noteColour("gray", false, dark), fontStyle = FontStyle.Italic)
+            CodeKind.Text -> SpanStyle(color = noteColour("green", false, dark))
+            CodeKind.Number -> SpanStyle(color = noteColour("orange", false, dark))
+            CodeKind.Keyword -> SpanStyle(color = noteColour("purple", false, dark))
+        }
+    }
+
     override fun filter(text: AnnotatedString): TransformedText {
         // The field can be a letter ahead of the line for a moment.
         if (text.text != START + line.text) return TransformedText(text, OffsetMapping.Identity)
+        // A picture is shown below its line. It keeps its place in the text, but takes no room there.
+        val own = StringBuilder(text.text).apply { for (p in line.spans) if (p.type == "image") setCharAt(p.from + 1, '\u200B') }
         val shown = buildAnnotatedString {
             var at = 0
-            for (e in extra) { append(text.text.substring(at, e.from)); append(e.shown); at = e.to }
-            append(text.text.substring(at).replace('\uFFFC', '▣'))
+            for (e in extra) { append(own.substring(at, e.from)); append(e.shown); at = e.to }
+            append(own.substring(at).replace('\uFFFC', '▣'))
             fun style(s: SpanStyle, from: Int, to: Int) = addStyle(s, mapping.originalToTransformed(from + 1).coerceAtMost(length), mapping.originalToTransformed(to + 1).coerceAtMost(length))
             for (s in line.spans) style(styleOf(s), s.from, s.to)
+            for (c in coloured) style(styleOf(c.kind), c.from, c.to)
             for (m in line.math) {
                 style(SpanStyle(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, background = colors.tertiaryContainer, color = colors.onTertiaryContainer), m.from, m.to)
                 for (sign in listOf(m.from - 1, m.to)) style(SpanStyle(color = colors.outline), sign, sign + 1)

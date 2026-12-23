@@ -96,7 +96,7 @@ fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder
             Box(Modifier.animateItem().aspectRatio(1f)) {
                 AsyncImage(
                     t.imageUrl(img.id, small = true), img.name,
-                    Modifier.fillMaxSize().padding(if (on) 8.dp else 0.dp).sharedThing("pic-$url").clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
+                    Modifier.fillMaxSize().padding(if (on) 8.dp else 0.dp).sharedPicture("pic-$url").clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
                         .combinedClickable(onLongClick = { picked = picked + img.id }) {
                             if (picked.isEmpty()) shell.open(Layer.Viewer(images.orEmpty().map { x -> t.imageUrl(x.id).let { Picture(it, x.name, "pic-$it", x.id) } }, i)) else picked = if (on) picked - img.id else picked + img.id
                         }, contentScale = ContentScale.Crop,

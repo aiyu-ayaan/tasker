@@ -196,7 +196,7 @@ private fun CoverPicture(ws: Workspace, task: Task) {
     val cover = remember(ws, task) { effectiveCover(ws, task) } ?: return
     val url = shell.tasker.imageUrl(cover.imageId)
     val title = titleOf(task.title)
-    AsyncImage(url, null, Modifier.fillMaxWidth().aspectRatio(16f / 7).clip(MaterialTheme.shapes.large).sharedThing("pic-$url").clickable { shell.open(Layer.Viewer(listOf(Picture(url, title, "pic-$url", cover.imageId)), 0)) }, contentScale = ContentScale.Crop)
+    AsyncImage(url, null, Modifier.fillMaxWidth().aspectRatio(16f / 7).clip(MaterialTheme.shapes.large).sharedPicture("pic-$url").clickable { shell.open(Layer.Viewer(listOf(Picture(url, title, "pic-$url", cover.imageId)), 0)) }, contentScale = ContentScale.Crop)
 }
 
 @Composable

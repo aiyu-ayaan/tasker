@@ -2186,3 +2186,60 @@
     break-after: avoid;
   }
 }
+
+/* Code blocks: the strip with language and copy button lies over the upper edge, above the text. */
+.code-tools {
+  position: relative;
+  height: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 4px;
+  padding-right: 4px;
+  font: 11px/1.5 var(--mono);
+  white-space: nowrap;
+  user-select: none;
+}
+.code-tools > * {
+  margin-top: 4px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
+.code-tools > button {
+  cursor: pointer;
+}
+.code-tools > button:hover,
+.code-tools > button:focus-visible {
+  background: var(--line);
+  color: var(--ink);
+}
+/* The list of languages is higher than a small window. Menus with submenus must not clip them. */
+.ctx:not(:has(.ctx-wrap)) {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+/* A locked or synced text only names the language. */
+.pm[contenteditable='false'] button.code-lang {
+  pointer-events: none;
+}
+.book .pm pre.code-box,
+.md pre.code-box {
+  padding-top: 28px;
+}
+/* The strip has no height of its own: the margin of a rendered block would part the two. */
+.md .code-tools + pre {
+  margin-top: 0;
+}
+.code-box :is(.hljs-comment, .hljs-quote) { color: light-dark(#5f6865, #a5afab); font-style: italic; }
+.code-box :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag) { color: light-dark(#6a4aa8, #b9a3ec); }
+.code-box :is(.hljs-string, .hljs-regexp, .hljs-addition) { color: light-dark(#256b41, #75c795); }
+.code-box :is(.hljs-number, .hljs-symbol, .hljs-bullet) { color: light-dark(#a84b00, #f0a05e); }
+.code-box :is(.hljs-title, .hljs-section, .hljs-selector-id, .hljs-selector-class) { color: light-dark(#1f5f9f, #7db4e8); }
+.code-box :is(.hljs-type, .hljs-built_in, .hljs-tag, .hljs-name) { color: light-dark(#a8326f, #ee93bf); }
+.code-box :is(.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-meta, .hljs-property) { color: light-dark(#7a4a2b, #cfa283); }
+.code-box .hljs-deletion { color: light-dark(#b0301f, #f08a78); }

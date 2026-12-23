@@ -213,6 +213,7 @@ internal class EditorState {
                 whole != null && whole.first == 0 && linesOf(doc).first { it.path == c.path }.let { it.sign > 0 && it.toggle == null } -> Edits.dropColumn(doc, c.path.dropLast(1))
                 whole != null -> Edits.replace(doc, c.path, whole.first, whole.last, "")
                 insert == "\n" -> Edits.enter(if (a < b) Edits.replace(doc, c.path, a, b, "").doc else doc, Caret(c.path, a))
+                insert == "\t" && linesOf(doc).find { it.path == c.path }?.type in setOf("table_cell", "table_header") -> Edits.nextCell(doc, c.path)
                 '\n' in insert -> Edits.paste(doc, c.path, a, b, insert)
                 else -> Edits.replace(doc, c.path, a, b, insert, marks).also { key = insert.isNotEmpty(); plain = true }
             }

@@ -74,6 +74,8 @@ val LocalShell = staticCompositionLocalOf<Shell> { error("no shell") }
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalShared = compositionLocalOf<SharedTransitionScope?> { null }
 val LocalScene = compositionLocalOf<AnimatedVisibilityScope?> { null }
+/** [Picture.key] of the picture that is open in full. */
+val LocalViewed = compositionLocalOf<String?> { null }
 
 /** The surface grows from here into the screen that has the same [key], and back. */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -91,4 +93,13 @@ fun Modifier.sharedThing(key: Any): Modifier {
     val shared = LocalShared.current ?: return this
     val scene = LocalScene.current ?: return this
     return with(shared) { this@sharedThing.sharedElement(rememberSharedContentState(key), scene) }
+}
+
+/** A picture that stays where it is while it is looked at in full above: it leaves its place to the large one. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedPicture(key: String): Modifier {
+    val shared = LocalShared.current ?: return this
+    val viewed = LocalViewed.current
+    return with(shared) { this@sharedPicture.sharedElementWithCallerManagedVisibility(rememberSharedContentState(key), viewed != key) }
 }

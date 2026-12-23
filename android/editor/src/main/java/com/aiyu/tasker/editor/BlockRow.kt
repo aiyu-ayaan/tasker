@@ -270,7 +270,8 @@ internal fun LineField(
     val style = styleOf(line).copy(color = if (done) colors.onSurfaceVariant else color, textAlign = align, textDecoration = if (done) TextDecoration.LineThrough else null)
     LaunchedEffect(state.focusCall, here) { if (here && state.focusCall > 0) runCatching { focus.requestFocus() } }
     val code = line.type == "code_block"
-    Column(Modifier.fillMaxWidth().then(if (code) Modifier.background(colors.surfaceContainer, MaterialTheme.shapes.small).padding(12.dp) else Modifier)) {
+    Column(Modifier.fillMaxWidth().then(if (code) Modifier.background(colors.surfaceContainer, MaterialTheme.shapes.small).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp) else Modifier)) {
+        if (code && !line.isMath) CodeHead(line, state)
         BasicTextField(
             value = if (here) state.input else reading,
             onValueChange = { if (state.writable) state.typed(line.path, it) else reading = it },
