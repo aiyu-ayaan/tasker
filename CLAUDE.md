@@ -64,6 +64,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
   with its project; new things go to the open one, and marks, releases and the design book stay per project.
 - `project.mode` (`both`, `tasks`, `notes`) decides which tabs show; `shownParts` in `src/shared/projectMode.ts`
   also shows a half that has content, so nothing gets hidden.
+- Updates: `src/shared/updates.mjs` picks the release for the page and Electron (`electron/updates.cjs`); `AppUpdate.kt`
+  in the Android engine holds the same rules. Change both.
 - The splash screens (`src/client/public/splash.css` for web and desktop, `ic_splash.xml` and `Splash.kt` for Android) build
   the mark once, then go on until there is something to show (`hideSplash`, `TaskerState.starting`). No fixed waits. The mark
   is drawn in several places: `docs/brand/README.md` lists them.
