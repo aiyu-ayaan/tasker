@@ -50,6 +50,18 @@ Cursors are positions without text and stay as they are.
 
 This includes the archive, the trash, the history of sections and drawings.
 
+## Pictures and files
+
+- The device seals the bytes, the preview and the name. The content hash that finds duplicates becomes a keyed one:
+  otherwise the server could recognise a picture it knows.
+- Each row says which project's key its bytes are sealed with. That may differ from its project for a while: after
+  encryption was turned on or off, and after a move copied a picture. Every state in between can be read, so a device
+  of somebody who may write there converts them one by one, and goes on later if it is interrupted.
+- New uploads have to be sealed at once. Names of folders are texts and change together with the other texts.
+- A service worker opens what `<img>`, players and downloads ask for. It asks the page for the key each time it starts
+  and stores none. Sealed bytes are not cached as unchangeable, because they change when encryption is turned off.
+- Service workers and the encryption of browsers need HTTPS or localhost. Elsewhere the screens say so.
+
 ## What the server refuses
 
 Readable text for an encrypted project, and sealed text for any other. An old client cannot leak anything, and one
