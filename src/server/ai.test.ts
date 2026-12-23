@@ -147,7 +147,8 @@ describe('AI', () => {
     it('answers in pieces and says what is left', async () => {
       const r = await ask('anna');
       assert.equal(r.status, 200);
-      assert.deepEqual(r.body, [{ text: 'The ' }, { text: 'text' }, { done: true, cut: false }]);
+      assert.equal(textOf(r.body), 'The text');
+      assert.deepEqual(r.body.at(-1), { done: true, cut: false });
       assert.equal(r.left, '29');
       assert.deepEqual([asked.length, asked[0]!.host, asked[0]!.auth], [1, 'one', 'Bearer key-of-one']);
       assert.match(asked[0]!.body, /Teh text/);
@@ -182,9 +183,17 @@ describe('AI', () => {
       assert.equal((await send('anna', 'GET', '/bootstrap')).body.ai.left, 30);
     });
 
+    it('says how much to write and where, and leaves out what a model thinks', async () => {
+      hosts['one'] = () => sse(chunk('<think>Hm, '), chunk('let me see.</think>'), chunk('Fine — '), chunk('now.'), chunk('', 'stop'));
+      const r = await ask('anna', { action: 'shorter', text: 'word '.repeat(40) });
+      assert.equal(textOf(r.body).trim(), 'Fine, now.');
+      assert.match(asked[0]!.body, /has 40 words. Write about 20/);
+      assert.match(asked[0]!.body, /<where>a page of notes/);
+    });
+
     it('does not begin anew when it breaks off in the middle', async () => {
       hosts['one'] = () => {
-        const all = new TextEncoder().encode(`data: ${JSON.stringify(chunk('Half'))}\n\n`);
+        const all = new TextEncoder().encode(`data: ${JSON.stringify(chunk('Half of the whole answer'))}\n\n`);
         let sent = false;
         const body = new ReadableStream({
           async pull(c) {
@@ -198,7 +207,7 @@ describe('AI', () => {
         return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
       };
       const r = await ask('anna');
-      assert.equal(r.body[0].text, 'Half');
+      assert.equal(r.body[0].text, 'Half of the whole');
       assert.ok(r.body.at(-1).error);
       assert.deepEqual(asked.map((a) => a.host), ['one']);
     });

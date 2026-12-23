@@ -98,6 +98,7 @@ import {
   loadTrash,
   purgeTrash,
   TRASH_DAYS,
+  textOf,
 } from './repo.js';
 import { getGraph, getSettings, putGraph, putSettings, SERVER_SETTINGS } from './settings.js';
 import { checkBytes, checkReplacement, strayFiles } from './sealedFiles.js';
@@ -300,7 +301,7 @@ export function dataRoutes(
     c.req.raw.signal.addEventListener('abort', () => gone.abort(), { once: true });
     let pieces: Awaited<ReturnType<typeof askAi>>;
     try {
-      pieces = await askAi(ctx, body.data, gone.signal, { fetch: o.aiFetch, user: userOf(c).id });
+      pieces = await askAi(ctx, { ...body.data, where: textOf(ctx, body.data.id) ?? undefined }, gone.signal, { fetch: o.aiFetch, user: userOf(c).id });
     } catch (e) {
       // Whoever left before the first word has used the prompt all the same.
       if (gone.signal.aborted) return c.body(null, 408);

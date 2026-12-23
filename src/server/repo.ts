@@ -2134,10 +2134,10 @@ type TrashPayload = {
 export const TEXT_KINDS = ['note', 'task', 'milestone', 'release'] as const;
 export type TextKind = (typeof TEXT_KINDS)[number];
 
-export function textOf(ctx: DbCtx, id: string): { kind: TextKind; projectId: string; desc: string } | null {
+export function textOf(ctx: DbCtx, id: string): { kind: TextKind; projectId: string; title: string; desc: string } | null {
   for (const kind of TEXT_KINDS) {
-    const row = ctx.sqlite.prepare(`SELECT project_id AS projectId, desc FROM ${TABLE[kind]} WHERE id = ?`).get(id) as
-      | { projectId: string; desc: string }
+    const row = ctx.sqlite.prepare(`SELECT project_id AS projectId, title, desc FROM ${TABLE[kind]} WHERE id = ?`).get(id) as
+      | { projectId: string; title: string; desc: string }
       | undefined;
     if (row) return { kind, ...row };
   }

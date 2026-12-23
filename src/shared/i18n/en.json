@@ -2280,7 +2280,7 @@
   "settings.ai": "AI",
   "settings.aiSub": "Who answers, and how often people may ask.",
   "admin.aiOn": "AI for people on this server",
-  "admin.aiOnHint": "Shows “Ask AI” wherever somebody writes. The text they ask about goes to the provider.",
+  "admin.aiOnHint": "Shows “Ask AI” wherever somebody writes. The text they ask about and the title of its page go to the provider.",
   "admin.aiNeedsProvider": "Nobody sees it yet: it needs at least one provider that is on.",
   "admin.aiProviders": "Providers",
   "admin.aiProvidersHint": "The service that writes the answers. Add a second one to have a fallback.",
