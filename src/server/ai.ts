@@ -19,7 +19,7 @@ const DO: Record<AiAction, string> = {
   translate: 'Translate the text into the language that is asked for.',
   summarize: 'Summarize the text in a few sentences or points, in the language of the text.',
   explain: 'Explain the text, or what the code does, in simple words. Answer in the language of the text; for code without any, in English.',
-  tasks: 'Find what has to be done according to the text. Answer only with a Markdown checklist, one "- [ ] " line for each task, in the language of the text.',
+  tasks: 'Find what has to be done according to the text. Answer only with a Markdown checklist, one "- [ ] " line for each task with who does it and until when if the text says so, in the language of the text.',
   mistakes: 'Look for mistakes in the code. Name each one and how to correct it. If there are none, say so.',
   continue: 'Continue the text where it ends, in its style and language, with one to three paragraphs. Do not repeat what is there.',
   outline: 'Write an outline for the text as a nested Markdown list, in the language of the text.',

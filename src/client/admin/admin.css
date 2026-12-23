@@ -45,79 +45,342 @@
   text-decoration: none;
 }
 
-.admin .field select {
+/* ---- AI: one card for each question an administrator has */
+.ai-card {
+  margin-top: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.ai-card > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+}
+
+.ai-card > header h3 {
+  margin: 0 0 2px;
+  color: var(--ink);
+  font: 700 15px var(--display);
+}
+
+.ai-card > header p,
+.ai-none {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.ai-card > header .btn {
+  flex: none;
+}
+
+.ai-none {
+  padding: 0 16px 16px;
+}
+
+.ai-card > ol,
+.ai-card > ul,
+.ai-pick ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-card > ol > li,
+.ai-card > ul > li {
+  display: grid;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.ai-what {
+  min-width: 0;
+}
+
+.ai-what b {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ai-card small,
+.admin-modal small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ai-what small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ai-card .ai-provider {
+  grid-template-columns: 12px 26px minmax(0, 1fr) auto;
+}
+
+.ai-provider[draggable='true'] {
+  cursor: grab;
+}
+
+.ai-provider.over {
+  background: var(--accent-soft);
+}
+
+.ai-grip {
+  color: var(--faint);
+}
+
+.ai-place {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skipped when somebody asks. */
+.ai-provider.off .ai-place {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--muted);
+}
+
+.ai-provider.off .ai-what b {
+  color: var(--muted);
+}
+
+.ai-do {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-do .set-switch {
+  margin-left: 6px;
+}
+
+.ai-provider > p {
+  grid-column: 3 / -1;
+  margin: 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.ai-provider > p.bad {
+  color: var(--bad);
+}
+
+.ai-provider > p.ok {
+  color: var(--ok);
+}
+
+.ai-card .ai-group {
+  grid-template-columns: minmax(0, 1fr) auto 130px auto;
+}
+
+.ai-faces {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 16px;
+}
+
+.ai-limit {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-card .ai-person {
+  grid-template-columns: minmax(0, 1fr) 120px 140px 190px;
+}
+
+.ai-used {
+  display: grid;
+  gap: 3px;
+}
+
+.ai-used meter {
+  width: 100%;
+  height: 8px;
+}
+
+.ai-own {
+  display: flex;
+  gap: 6px;
+}
+
+.ai-person select,
+.ai-person input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px var(--body);
+}
+
+.ai-own input {
+  flex: 0 0 72px;
+}
+
+/* An open list is drawn by the system, which takes only these two from here. */
+.admin option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.admin-modal {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.admin-modal::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.admin-modal > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 16px 20px 12px;
+  border: 0;
+}
+
+.admin-modal > header h2 {
+  margin: 0;
+  font: 700 17px var(--display);
+}
+
+.admin-modal form,
+.ai-pick {
+  padding: 0 20px 20px;
+}
+
+.admin-modal footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.admin-modal .ai-remove {
+  margin-right: auto;
+  color: var(--bad);
+}
+
+.ai-pick {
+  display: grid;
+  gap: 10px;
+}
+
+.ai-pick input {
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px var(--body);
+}
+
+/* As high with one hit as with all, so that nothing jumps while one types. */
+.ai-pick ul {
+  height: min(380px, 50dvh);
+  overflow-y: auto;
+}
+
+.ai-pick li button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
   padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-pick li button:hover,
+.ai-pick li button:focus-visible {
+  background: var(--hover);
+}
+
+.ai-pick li b {
+  flex: none;
+  max-width: 60%;
+}
+
+.ai-pick li small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-choice {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.ai-choice legend {
+  padding: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ai-choice label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ai-choice input {
+  accent-color: var(--accent);
+}
+
+.ai-choice input[type='number'] {
+  width: 96px;
+  padding: 7px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--bg);
   color: var(--ink);
 }
 
-/* The open list is drawn by the system, which takes only these two from here. */
-.admin option {
-  background: var(--surface);
-  color: var(--ink);
+.ai-choice input:disabled {
+  opacity: 0.5;
 }
 
-.admin .ai-order {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-
-.admin .ai-order li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  cursor: grab;
-}
-
-.admin .ai-order li + li {
-  border-top: 1px solid var(--line-soft);
-}
-
-.admin .ai-order li.over {
-  background: var(--accent-soft);
-}
-
-.admin .ai-order li > div {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.admin .ai-order .set-chip {
-  margin-left: 8px;
-}
-
-.admin .ai-order small {
-  display: block;
-  color: var(--muted);
-  font: 12px var(--mono);
-}
-
-.admin .ai-grip {
-  color: var(--faint);
-}
-
-.admin .ai-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 14px;
-}
-
-.admin .ai-group {
-  flex-wrap: wrap;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.admin .ai-group input[type='number'] {
-  flex: 0 1 120px;
+.ai-members {
+  max-height: 220px;
+  overflow-y: auto;
 }
 
 @media (max-width: 720px) {
@@ -128,5 +391,36 @@
 
   .admin .set-nav .admin-back {
     margin: 0;
+  }
+
+  .ai-card > header {
+    flex-wrap: wrap;
+  }
+
+  .ai-card .ai-provider {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+
+  /* On a touch screen nothing is dragged; the arrows do it. */
+  .ai-grip {
+    display: none;
+  }
+
+  .ai-do,
+  .ai-provider > p {
+    grid-column: 2;
+  }
+
+  .ai-card .ai-group {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .ai-faces {
+    display: none;
+  }
+
+  .ai-card .ai-person {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 8px;
   }
 }
