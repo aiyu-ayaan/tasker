@@ -167,6 +167,18 @@ describe('through both servers', { skip: BIN ? false : 'live server not built (c
     await until('from outside', () => textOf(a).includes('Hello there') && textOf(b).includes('Hello there'));
   });
 
+  it('one sees who writes, not who only moves the cursor', async () => {
+    const [a, b] = [socket(anna).join(note.id), socket(anna).join(note.id)];
+    await until('both have it', () => a.synced && b.synced && a.others.length === 1);
+    const seen = () => a.others[0]!;
+    b.setCursor('here');
+    await until('the cursor', () => seen().cursor === 'here');
+    assert.equal(seen().wroteAt, 0);
+    // The cursor stays the same, as at the end of a line.
+    type(b, 'B');
+    await until('writing', () => seen().wroteAt > 0);
+  });
+
   it('strangers get nothing, and access works at once', async () => {
     const s = socket(bob).join(note.id);
     await until('refused', () => s.gone);

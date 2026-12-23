@@ -100,6 +100,14 @@ export const liveCursors = (page: LiveDoc): Plugin<DecorationSet> =>
       const send = (): void => page.setCursor(view.hasFocus() && view.editable ? encode(view.state) : null);
       const read = (): void => readCaret(view);
       page.beforeRemote = read;
+      const jump = (cursor: string): void => {
+        const at = decode(view.state, cursor);
+        if (at === null) return;
+        const { node } = view.domAtPos(at);
+        // One's own caret stays where it is.
+        (node instanceof Element ? node : node.parentElement)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      };
+      page.jumpTo = jump;
       const unsubscribe = page.subscribe(soon);
       // Which element scrolls differs; all of them are heard on the way down.
       document.addEventListener('scroll', soon, { capture: true, passive: true });
@@ -115,6 +123,7 @@ export const liveCursors = (page: LiveDoc): Plugin<DecorationSet> =>
           cancelAnimationFrame(frame);
           unsubscribe();
           if (page.beforeRemote === read) page.beforeRemote = null;
+          if (page.jumpTo === jump) page.jumpTo = null;
           document.removeEventListener('scroll', soon, { capture: true });
           view.dom.removeEventListener('focus', send);
           view.dom.removeEventListener('blur', send);
