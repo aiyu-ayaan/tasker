@@ -824,6 +824,7 @@ function Content({
   placeholder: string;
 }) {
   const patch = useStore((s) => s.patch);
+  const saveText = useStore((s) => s.saveText);
   const mark = kind === 'task' ? ws.mark((item as Task).markId) : null;
   const drawings = useDrawings({ kind, id: item.id }, item.desc);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -925,18 +926,21 @@ function Content({
 
   useEffect(() => {
     if (!editing) return;
+    base.current = { title: item.title.trim(), desc: item.desc };
     focusAtEnd(ref.current);
     if (typeof editing === 'string' && ref.current) insertCommand(ref.current, editing);
     setDraftCount(convertibleItems(item.desc).length);
     // Nur beim Öffnen – danach zählt, was getippt wird.
   }, [editing]);
 
+  /** What the writing began with, to tell one's own changes from those of others. */
+  const base = useRef({ title: '', desc: '' });
   const commit = async (text: string): Promise<void> => {
     const [first = '', ...rest] = text.split('\n');
     const title = first.trim();
     const desc = rest.join('\n').replace(/^\n+/, '');
     setEditing(false);
-    if (title !== item.title || desc !== item.desc) await patch(kind, item.id, { title, desc });
+    await saveText(kind, item.id, base.current, { title, desc });
   };
 
   /**

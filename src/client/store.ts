@@ -3,6 +3,7 @@ import type { BulkAction, Kind, Role, Step } from '@shared/api.js';
 import { FILE } from './file.js';
 import { dayKey } from '@shared/burnup.js';
 import type { AddonPresence, ChangeEvent, RefineState } from '@shared/events.js';
+import { mergeText } from '@shared/mergeText.js';
 import { FONTS, isArchived, type Font, type Milestone, type Note, type ProjectMode, type Task } from '@shared/model.js';
 import { notePath } from '@shared/notes.js';
 import { shownParts } from '@shared/projectMode.js';
@@ -285,6 +286,11 @@ type State = {
   deleteFolder: (id: string, withContents?: boolean) => Promise<void>;
   sortIntoFolder: (ids: string[], folderId: string | null) => Promise<void>;
 
+  /**
+   * Saves a title and description written on the basis of `base`. What others changed meanwhile stays; where both
+   * changed the same spot ours counts, and a message says so.
+   */
+  saveText: (kind: Kind, id: string, base: { title: string; desc: string }, now: { title: string; desc: string }) => Promise<void>;
   /** `false` if the server did not take it (conflict or error). */
   patch: (kind: Kind, id: string, changes: Record<string, unknown>) => Promise<boolean>;
   /** Creates a note page and opens it. Without a project it goes to the current one. */
@@ -945,6 +951,29 @@ export const useStore = create<State>((set, get) => ({
   },
 
   say: (toast) => set({ toast, toastUndo: false, toastLink: null }),
+
+  saveText: async (kind, id, base, { title, desc }) => {
+    const now = (): Entity | undefined => (get().boot ? find(get().boot as Bootstrap, kind, id) : undefined);
+    // The editor drops empty lines at the start and knows only one kind of line end.
+    const plain = (s: string): string => s.replace(/\r\n?/g, '\n').replace(/^\n+/, '');
+    for (let i = 0; i < 3; i++) {
+      const current = now() as Task | undefined;
+      // Without one it lies in the archive.
+      const { text, lost } = mergeText(plain(base.desc), desc, current ? plain(current.desc) : plain(base.desc));
+      const changes = {
+        ...(title !== base.title ? { title } : {}),
+        ...(text !== plain(current?.desc ?? base.desc) ? { desc: text } : {}),
+      };
+      if (!Object.keys(changes).length) return;
+      if (await get().patch(kind, id, changes)) {
+        if (lost) get().say(tx('sectionEditor.sameSpotChanged'));
+        // A first try that came too late has said so.
+        else if (i) get().say(null);
+        return;
+      }
+      if (now()?.version === current?.version) return;
+    }
+  },
 
   /**
    * Ändern mit Vorgriff: die Zeile ändert sich sofort, die Antwort des Servers
