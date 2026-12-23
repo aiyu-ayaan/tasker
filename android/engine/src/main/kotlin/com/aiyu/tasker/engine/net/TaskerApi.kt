@@ -12,10 +12,6 @@ interface TaskerApi {
     suspend fun tokens(): List<ApiToken>
     suspend fun createToken(name: String): ApiToken
     suspend fun revokeToken(id: String)
-    /** Administrators only. */
-    suspend fun users(): List<Account>
-    /** Answers with the link to send. */
-    suspend fun createResetLink(userId: String): String
     suspend fun share(id: String): ShareInfo
     suspend fun setShareLink(id: String, level: String, role: String): ShareInfo
     suspend fun sharePerson(id: String, email: String, role: String): ShareInfo

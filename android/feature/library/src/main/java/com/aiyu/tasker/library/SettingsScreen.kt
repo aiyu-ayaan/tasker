@@ -59,7 +59,6 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
                     Encryption(state)
                     Password()
                     Tokens()
-                    if (account.admin) { ImageSettings(state); People(account) }
                     Codecks()
                 }
                 Block((state.phase as? Phase.Open)?.server.orEmpty()) {
@@ -207,42 +206,6 @@ private fun Tokens() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(name, { name = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.token_name)) }, singleLine = true, shape = MaterialTheme.shapes.medium)
             FilledTonalButton({ d.run { fresh = api.createToken(name.trim()).token; name = ""; list = api.tokens(); null } }, enabled = !d.busy && name.isNotBlank()) { Text(stringResource(R.string.create)) }
-        }
-        d.Say()
-    }
-}
-
-@Composable
-private fun ImageSettings(state: TaskerState) {
-    val t = LocalShell.current.tasker
-    val s = state.settings
-    @Composable fun field(label: String, key: String, value: String, number: IntRange?) {
-        Column { Small(label); Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Box(Modifier.padding(12.dp)) {
-            TitleField(value, label, true, key, style = MaterialTheme.typography.bodyLarge, single = true) { v ->
-                if (number == null) { if (v.isNotEmpty()) t.setSettings(mapOf(key to JsonPrimitive(v))) } else v.toIntOrNull()?.let { t.setSettings(mapOf(key to JsonPrimitive(it.coerceIn(number)))) }
-            }
-        } } }
-    }
-    Block(stringResource(R.string.images_server)) {
-        field(stringResource(R.string.image_kb), "imageMaxKb", s.imageMaxKb.toString(), 50..5000)
-        field(stringResource(R.string.image_edge), "imageMaxEdge", s.imageMaxEdge.toString(), 400..8000)
-        field(stringResource(R.string.folder_design), "designImageFolder", s.designImageFolder, null)
-        field(stringResource(R.string.folder_cover), "coverImageFolder", s.coverImageFolder, null)
-    }
-}
-
-@Composable
-private fun People(me: Account) {
-    val api = LocalShell.current.tasker.api
-    var list by remember { mutableStateOf<List<Account>>(emptyList()) }
-    val d = rememberDoing()
-    val copy = rememberCopy()
-    val copied = stringResource(R.string.reset_copied)
-    LaunchedEffect(Unit) { d.run { list = api.users(); null } }
-    Block(stringResource(R.string.people)) {
-        for (p in list) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(p.avatar.ifEmpty { p.name.take(1) }); Column(Modifier.weight(1f)) { Text(p.name); Small(p.email) }
-            if (p.id != me.id) TextButton({ d.run { copy(api.createResetLink(p.id)); copied } }) { Text(stringResource(R.string.reset_link)) }
         }
         d.Say()
     }

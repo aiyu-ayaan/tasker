@@ -56,7 +56,7 @@ State of 23 December 2026. The work is tracked in https://github.com/aiyu-ayaan/
 - [ ] Images: upload, folders, viewer
 - [ ] Archive, restoring from the trash, deleting for good
 - [ ] Sharing, shared projects and pages, view-only access, links that open the app
-- [ ] Settings: profile, password, tokens, people, image limits, Codecks import
+- [ ] Settings: profile, password, tokens, Codecks import
 - [ ] Dictation, refining a task in Godot
 - [ ] The app against a server without live editing (only the engine was tested that way)
 - [ ] Tablet: page beside the list, fixed drawer, all views in the bar

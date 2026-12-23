@@ -83,14 +83,6 @@
     <string name="last_used">last used %1$s</string>
     <string name="revoke">Revoke %1$s</string>
     <string name="copy">Copy</string>
-    <string name="images_server">Images on this server</string>
-    <string name="image_kb">Largest size in KB</string>
-    <string name="image_edge">Longest side in pixels</string>
-    <string name="folder_design">Folder for images from the design book</string>
-    <string name="folder_cover">Folder for cover images</string>
-    <string name="people">People on this server</string>
-    <string name="reset_link">Reset link</string>
-    <string name="reset_copied">Link copied. Send it to them, it sets a new password.</string>
     <string name="codecks">Import from Codecks</string>
     <string name="codecks_hint">Choose the CSV export. You see what is in it before anything is imported.</string>
     <string name="choose_csv">Choose CSV file</string>

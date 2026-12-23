@@ -15,11 +15,6 @@ internal class HttpApi(private val http: Http, private val keysFor: (String) -> 
         http.send("DELETE", "/api/tokens/${part(id)}")
     }
 
-    override suspend fun users(): List<Account> = list("/api/users", "users")
-    override suspend fun createResetLink(userId: String): String {
-        val token = http.send("POST", "/api/users/${part(userId)}/reset").jsonObject.getValue("token").jsonPrimitive.content
-        return "${http.url("/")}#reset=$token"
-    }
 
     override suspend fun share(id: String): ShareInfo = http.get("/api/share/${part(id)}")
     override suspend fun setShareLink(id: String, level: String, role: String): ShareInfo =
