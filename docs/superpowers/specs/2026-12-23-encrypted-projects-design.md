@@ -72,8 +72,9 @@ go to. Without them the server refuses the move.
 
 ## Agents
 
-A local bridge holds the key and offers the same MCP tools. The tools run in the bridge and use the data routes, as
-they do on the server.
+Built as `src/bridge`: one file, `tasker-mcp.cjs`, served with the web client and run with Node.js on the person's
+computer. It uses the web client's own requests, so there is one place that seals and opens. A token reaches the
+routes behind the tools under `/mcp/api` (`BRIDGE` in `src/server/mcp.ts`), and nothing that shares or purges.
 
 ## Steps
 

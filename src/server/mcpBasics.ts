@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Conflict, NotFound, type Bootstrap } from './repo.js';
+import type { Bootstrap } from './repo.js';
 import type { Milestone, Task } from '../shared/model.js';
 import { tx } from '../shared/i18n/index.js';
 
@@ -7,6 +7,9 @@ import { tx } from '../shared/i18n/index.js';
 
 /** The data routes as the user of the token, with all their checks and events. Throws what they refuse. */
 export type Api = (method: string, path: string, body?: unknown) => Promise<unknown>;
+
+/** All data the person may see, as it is now. */
+export type Load = () => Bootstrap | Promise<Bootstrap>;
 
 /** Eine Aufgabe oder ein Milestone per ID ("t…"/"m…") oder Nummer ("$142" oder "142"). */
 export const key = z.string().min(1).max(64);
@@ -66,14 +69,6 @@ export async function safely(fn: () => unknown) {
   try {
     return text(await fn());
   } catch (e) {
-    const message =
-      e instanceof NotFound
-        ? tx('mcp.notFound')
-        : e instanceof Conflict
-          ? tx('mcp.changedElsewhereInTheMeantime')
-          : e instanceof Error
-            ? e.message
-            : tx('mcp.error');
-    return { ...text(message), isError: true };
+    return { ...text(e instanceof Error ? e.message : tx('mcp.error')), isError: true };
   }
 }

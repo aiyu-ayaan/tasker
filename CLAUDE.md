@@ -27,6 +27,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 | `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `shares.ts` sharing, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3), `files.ts` other uploads (same store) |
 | `src/client/` | React + zustand. `store.ts` state and actions, `api.ts` HTTP, `events.ts` SSE, `ui/` views, `design/` design book and editor, `notes/` note pages (same editor) |
 | `live/` | Rust live server: connections, open notes, `live.db`. `doc.rs` one task per note, `wire.rs` protocol (other end: `src/client/liveSocket.ts`) |
+| `src/bridge/` | The MCP tools (`mcpServer.ts`, `mcpTools.ts`) as a local program for encrypted projects; built to `dist/client/tasker-mcp.cjs` |
 | `src/shared/` | Types, zod schemas, pure logic used by both; `i18n/` strings |
 | `db/` | Drizzle schema and migrations |
 | `android/` | Native client (Kotlin, Compose). Modules and build in `android/README.md`, state of the work in `android/TODO.md` |

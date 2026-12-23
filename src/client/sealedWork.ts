@@ -24,7 +24,8 @@ export async function checklistToSubtasks(task: Task, which?: number[], headings
       undo: [{ op: 'patch', kind: 'task', id: task.id, version: now.version, changes: { desc: task.desc } }, ...purge()],
     };
   } catch (e) {
-    if (made.length) await api.steps(purge()).catch(console.error);
+    // The bridge for agents may not purge, only move to the trash.
+    if (made.length) await api.steps(purge()).catch(() => Promise.all(made.map((m) => api.remove('task', m.id)))).catch(console.error);
     throw e;
   }
 }

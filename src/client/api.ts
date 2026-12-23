@@ -106,7 +106,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit, before?: (body: unknown) => Promise<void>): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit, before?: (body: unknown) => Promise<void>): Promise<T> {
   // Bei FormData setzt der Browser den Inhaltstyp selbst – samt Grenze zwischen
   // den Teilen. Schreibt man ihn hier hin, fehlt sie und der Server versteht nichts.
   const form = init?.body instanceof FormData;

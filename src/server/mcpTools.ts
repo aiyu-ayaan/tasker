@@ -1,35 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { Hono } from 'hono';
 import { z } from 'zod';
 import { KINDS, bulkBody, createSchemas, patchSchemas, type Kind } from '../shared/api.js';
 import type { Task } from '../shared/model.js';
-import type { User } from './auth.js';
-import { AI_CREATED, AI_UPDATED, find, key, milestoneOf, opt, projectOf, safely, taskOf, unlessNone, withLabel, type Api } from './mcpBasics.js';
+import { AI_CREATED, AI_UPDATED, find, key, milestoneOf, opt, projectOf, safely, taskOf, unlessNone, withLabel, type Api, type Load } from './mcpBasics.js';
 import { GUIDE } from './mcpGuide.js';
 import type { Bootstrap } from './repo.js';
 import { tx } from '../shared/i18n/index.js';
-
-/** The data routes, called as this person without going through the network. */
-export function apiFor(data: Hono, user: User): Api {
-  const app = new Hono<{ Variables: { user: User; viaToken: boolean } }>();
-  app.use('*', async (c, next) => {
-    c.set('user', user);
-    // Not `viaToken`: that is the narrow set for editor add-ons.
-    c.set('viaToken', false);
-    await next();
-  });
-  app.route('/', data);
-  return async (method, path, body) => {
-    const form = body instanceof FormData;
-    const res = await app.request(path, {
-      method,
-      ...(body === undefined ? {} : form ? { body } : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
-    });
-    const answer = (await res.json().catch(() => null)) as { error?: string } | null;
-    if (!res.ok) throw new Error(res.status === 409 ? tx('mcp.changedElsewhereInTheMeantime') : (answer?.error ?? tx('mcp.error')));
-    return answer;
-  };
-}
 
 /** Where the objects of a kind stand in the start package. */
 const LISTS = {
@@ -89,7 +65,7 @@ const READ = { readOnlyHint: true };
 /** Can be taken back: it goes to the trash or the archive. */
 const REMOVES = { destructiveHint: true };
 
-export function registerMore(server: McpServer, load: () => Bootstrap, api: Api): void {
+export function registerMore(server: McpServer, load: Load, api: Api): void {
   const about = <N extends 'guide' | 'list_items' | 'get_item' | 'create_item' | 'create_many' | 'update_item' | 'delete_item' | 'archive' | 'move_task' | 'bulk_tasks' | 'convert' | 'list_archive' | 'get_changelog' | 'list_trash' | 'restore_trash' | 'set_outline' | 'section_history' | 'people' | 'list_images' | 'get_drawings' | 'upload'>(name: N) => ({
     title: tx(`mcp.tool.${name}`),
     description: tx(`mcp.tool.${name}.d`),
@@ -117,8 +93,8 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
     'list_items',
     { ...about('list_items'), inputSchema: { kind, projectId: opt(z.string()), query: opt(z.string().max(200)) }, annotations: READ },
     (a) =>
-      safely(() => {
-        const boot = load();
+      safely(async () => {
+        const boot = await load();
         const project = a.projectId ? projectOf(boot, a.projectId) : null;
         const releases = new Set(boot.releases.filter((r) => r.projectId === project).map((r) => r.id));
         const q = a.query?.toLowerCase();
@@ -132,16 +108,16 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
   );
 
   server.registerTool('get_item', { ...about('get_item'), inputSchema: { kind, id: key }, annotations: READ }, (a) =>
-    safely(() => itemOf(load(), a.kind, a.id)),
+    safely(async () => itemOf(await load(), a.kind, a.id)),
   );
 
   const make = async (k: Kind, fields: Record<string, unknown>, made?: Map<string, string>): Promise<Item> => {
-    const input = withIds(load(), fields, made);
+    const input = withIds(await load(), fields, made);
     if (k === 'task') input['tags'] = withLabel((input['tags'] as string[] | undefined) ?? [], AI_CREATED);
     return (await api('POST', `/kind/${k}`, input)) as Item;
   };
 
-  server.registerTool('create_item', { ...about('create_item'), inputSchema: { kind, fields: fieldsOf } }, (a) => safely(() => make(a.kind, a.fields)));
+  server.registerTool('create_item', { ...about('create_item'), inputSchema: { kind, fields: fieldsOf } }, (a) => safely(async () => make(a.kind, a.fields)));
 
   server.registerTool(
     'create_many',
@@ -171,7 +147,7 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
     },
     (a) =>
       safely(async () => {
-        const boot = load();
+        const boot = await load();
         const item = itemOf(boot, a.kind, a.id);
         const changes = withIds(boot, a.changes ?? {});
         if (a.append !== undefined) {
@@ -189,7 +165,7 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
 
   server.registerTool('delete_item', { ...about('delete_item'), inputSchema: { kind, id: key }, annotations: REMOVES }, (a) =>
     safely(async () => {
-      await api('DELETE', `/kind/${a.kind}/${itemOf(load(), a.kind, a.id).id}`);
+      await api('DELETE', `/kind/${a.kind}/${itemOf(await load(), a.kind, a.id).id}`);
       return { ok: true, note: tx('mcp.trashed') };
     }),
   );
@@ -202,7 +178,7 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
     (a) =>
       safely(async () => {
         // What is archived is not among the active ones, so there it has to be the id.
-        await api('POST', `/kind/${a.kind}/${a.restore ? a.id : itemOf(load(), a.kind, a.id).id}/${a.restore ? 'restore' : 'archive'}`);
+        await api('POST', `/kind/${a.kind}/${a.restore ? a.id : itemOf(await load(), a.kind, a.id).id}/${a.restore ? 'restore' : 'archive'}`);
         return { ok: true };
       }),
   );
@@ -224,7 +200,7 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
     },
     (a) =>
       safely(async () => {
-        const boot = load();
+        const boot = await load();
         const t = taskOf(boot, a.task);
         const [parent, milestone] = [unlessNone(a.parent), unlessNone(a.milestone)];
         return api('POST', '/move', {
@@ -246,7 +222,7 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
     { ...about('bulk_tasks'), inputSchema: { tasks: z.array(key).min(1).max(1000), action: bulkBody.shape.action }, annotations: REMOVES },
     (a) =>
       safely(async () => {
-        const boot = load();
+        const boot = await load();
         const items = a.tasks.map((k) => taskOf(boot, k)).map(({ id, version }) => ({ id, version }));
         const done = (await api('POST', '/bulk', { items, action: a.action })) as { count: number };
         return { count: done.count };
@@ -254,8 +230,8 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
   );
 
   server.registerTool('convert', { ...about('convert'), inputSchema: { id: key, to: z.enum(['milestone', 'task', 'subtasks', 'duplicate']) } }, (a) =>
-    safely(() => {
-      const { id, version } = itemOf(load(), a.to === 'task' ? 'milestone' : 'task', a.id);
+    safely(async () => {
+      const { id, version } = itemOf(await load(), a.to === 'task' ? 'milestone' : 'task', a.id);
       if (a.to === 'duplicate') return api('POST', '/duplicate', { id });
       return api('POST', { milestone: '/convert', task: '/convert-milestone', subtasks: '/checklist' }[a.to], { id, version });
     }),
@@ -273,15 +249,15 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
       annotations: READ,
     },
     (a) =>
-      safely(() => {
+      safely(async () => {
         const q = new URLSearchParams({ offset: String(a.offset ?? 0) });
         if (a.query) q.set('q', a.query);
-        if (a.projectId) q.set('projectId', projectOf(load(), a.projectId));
+        if (a.projectId) q.set('projectId', projectOf(await load(), a.projectId));
         return api('GET', `/archive?${q}`);
       }),
   );
 
-  server.registerTool('list_trash', { ...about('list_trash'), annotations: READ }, () => safely(() => api('GET', '/trash')));
+  server.registerTool('list_trash', { ...about('list_trash'), annotations: READ }, () => safely(async () => api('GET', '/trash')));
 
   server.registerTool('restore_trash', { ...about('restore_trash'), inputSchema: { id: key } }, (a) =>
     safely(async () => {
@@ -297,7 +273,7 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
     { ...about('set_outline'), inputSchema: { projectId: z.string(), rows: z.array(z.object({ section: key, level: z.number().int().min(1).max(3) })).max(5000) } },
     (a) =>
       safely(async () => {
-        const boot = load();
+        const boot = await load();
         const rows = a.rows.map((r) => ({ id: taskOf(boot, r.section).id, level: r.level }));
         await api('POST', '/design/gliederung', { projectId: projectOf(boot, a.projectId), rows });
         return { ok: true };
@@ -305,26 +281,26 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
   );
 
   server.registerTool('section_history', { ...about('section_history'), inputSchema: { section: key }, annotations: READ }, (a) =>
-    safely(() => api('GET', `/design/verlauf/${taskOf(load(), a.section).id}`)),
+    safely(async () => api('GET', `/design/verlauf/${taskOf(await load(), a.section).id}`)),
   );
 
   /* ------------------------------------------------------- People and uploads */
 
   server.registerTool('people', { ...about('people'), inputSchema: { projectId: z.string() }, annotations: READ }, (a) =>
-    safely(() => api('GET', `/people/${projectOf(load(), a.projectId)}`)),
+    safely(async () => api('GET', `/people/${projectOf(await load(), a.projectId)}`)),
   );
 
   server.registerTool('list_images', { ...about('list_images'), inputSchema: { projectId: z.string() }, annotations: READ }, (a) =>
     safely(async () => {
-      const id = projectOf(load(), a.projectId);
+      const id = projectOf(await load(), a.projectId);
       const all = (await api('GET', '/bilder')) as { images: { projectId: string }[]; folders: { projectId: string | null }[] };
       return { images: all.images.filter((x) => x.projectId === id), folders: all.folders.filter((x) => x.projectId === id) };
     }),
   );
 
   server.registerTool('get_drawings', { ...about('get_drawings'), inputSchema: { of: key }, annotations: READ }, (a) =>
-    safely(() => {
-      const boot = load();
+    safely(async () => {
+      const boot = await load();
       const task = find(boot.tasks, a.of);
       return api('GET', task ? `/drawings?taskId=${task.id}` : `/drawings?milestoneId=${milestoneOf(boot, a.of).id}`);
     }),
@@ -335,7 +311,7 @@ export function registerMore(server: McpServer, load: () => Bootstrap, api: Api)
     { ...about('upload'), inputSchema: { projectId: z.string(), name: z.string().min(1).max(200), base64: z.base64().max(8_000_000) } },
     (a) =>
       safely(async () => {
-        const project = projectOf(load(), a.projectId);
+        const project = projectOf(await load(), a.projectId);
         const image = /\.(png|webp)$/i.exec(a.name)?.[1]?.toLowerCase();
         const file = new File([Buffer.from(a.base64, 'base64')], a.name, image ? { type: `image/${image}` } : {});
         const form = new FormData();

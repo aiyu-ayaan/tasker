@@ -30,8 +30,7 @@ import type { DbCtx } from './db.js';
 import { PRODUCTION } from './env.js';
 import type { EventBus } from './events.js';
 import type { Live } from './live.js';
-import { handleMcp } from './mcp.js';
-import { apiFor } from './mcpTools.js';
+import { apiFor, handleBridge, handleMcp } from './mcp.js';
 import {
   OAuthError,
   PROVIDERS,
@@ -298,13 +297,15 @@ export function buildApp(
    * Für Claude Code und andere MCP-Clients. Statt der Sitzung gilt hier ein
    * Zugangs-Token aus dem Profil, als `Authorization: Bearer tsk_…`.
    */
-  app.all('/mcp', async (c) => {
+  app.use('/mcp/*', bodyLimit({ maxSize: 64 * 1024 * 1024 }));
+  app.on(['GET', 'POST', 'PATCH', 'PUT', 'DELETE'], ['/mcp', '/mcp/api/*'], async (c) => {
     const user = tokenUser(ctx, c.req.header('authorization'));
     if (!user) {
       return c.json({ error: tx('index.invalidOrMissingToken') }, 401, {
         'WWW-Authenticate': 'Bearer realm="tasker"',
       });
     }
+    if (c.req.path !== '/mcp') return handleBridge(data, user, c.req.raw);
     return handleMcp(ctx, user, apiFor(data, user), c.req.raw);
   });
 

@@ -12,7 +12,7 @@ import type { User } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus, type Audience } from './events.js';
 import { handleMcp } from './mcp.js';
-import { apiFor } from './mcpTools.js';
+import { apiFor } from './mcp.js';
 import { create, loadBootstrap } from './repo.js';
 import { dataRoutes } from './routes.js';
 import { addUser, signedIn } from './testing.js';

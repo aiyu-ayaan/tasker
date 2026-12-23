@@ -349,6 +349,16 @@ export function clients(url: string, token: string): Client[] {
   ];
 }
 
+/** For encrypted projects: the same tools as a program on one's own computer, which has the key. */
+export function bridge(origin: string, token: string): { lang: string; code: string }[] {
+  const env = { TASKER_URL: origin, TASKER_TOKEN: token, TASKER_RECOVERY_KEY: 'YOUR_RECOVERY_KEY' };
+  const flags = Object.entries(env).map(([k, v]) => `-e ${k}=${v}`).join(' ');
+  return [
+    { lang: 'bash', code: `curl -fo tasker-mcp.cjs ${origin}/tasker-mcp.cjs\nclaude mcp add tasker --scope user ${flags} -- node "$PWD/tasker-mcp.cjs"` },
+    { lang: 'json', code: JSON.stringify({ mcpServers: { tasker: { command: 'node', args: ['/path/to/tasker-mcp.cjs'], env } } }, null, 2) },
+  ];
+}
+
 function Code({ lang, code }: { lang: string; code: string }) {
   const say = useStore((s) => s.say);
   return (
@@ -442,6 +452,12 @@ function Agents() {
           {c.hint && <p className="pf-hint">{c.hint}</p>}
           <Code lang={c.lang} code={c.code} />
         </section>
+      ))}
+
+      <h3>{tx('settings.bridge')}</h3>
+      <p className="pf-hint">{tx('settings.bridgeHint')}</p>
+      {bridge(location.origin, fresh ?? 'YOUR_TOKEN').map((c) => (
+        <Code key={c.lang} lang={c.lang} code={c.code} />
       ))}
 
       {tokens.length > 0 && <h3>{tx('settings.tokens')}</h3>}

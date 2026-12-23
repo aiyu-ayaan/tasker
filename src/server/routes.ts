@@ -66,7 +66,6 @@ import {
   replaceImage,
   putImage,
   renameFolder,
-  sizeOf,
   trashImage,
   untrashImage,
   usage,
@@ -105,6 +104,7 @@ import { checkSealed, isSealed, keysOf, setAccountKey, setProjectKey } from './s
 import { liveIds, marksFor, MOVING, setSealed, storedTexts, withTexts, type Moving } from './texts.js';
 import { endSignature } from './enddates.js';
 import { stampSignature } from './sidequests.js';
+import { sizeOf } from './imageSize.js';
 import { tx } from '../shared/i18n/index.js';
 import { bytesSealedFor } from '../shared/sealed.js';
 import { z } from 'zod';
