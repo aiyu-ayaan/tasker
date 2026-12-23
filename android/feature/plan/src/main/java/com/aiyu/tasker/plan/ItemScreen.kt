@@ -16,8 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.aiyu.tasker.editor.MarkdownField
-import com.aiyu.tasker.editor.rememberDraft
+import com.aiyu.tasker.editor.DescriptionField
 import com.aiyu.tasker.editor.rememberEditorServices
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
@@ -51,6 +50,7 @@ fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                 },
                 navigationIcon = { IconButton(onBack) { Icon(if (beside) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(if (beside) R.string.close else R.string.back)) } },
                 actions = {
+                    PeopleHere(state)
                     if (item != null) IconButton({ shell.open(Layer.Graph(item.projectId, id)) }) { Icon(Icons.Rounded.AccountTree, stringResource(R.string.show_graph)) }
                     IconButton({ shell.menu(menuTitle) { when { item is Task -> taskMenu(shell, id); item is Milestone -> milestoneMenu(shell, id); else -> releaseMenu(shell, id) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                 },
@@ -235,8 +235,10 @@ internal fun Description(state: TaskerState, kind: String, x: Item, may: Boolean
 internal fun Writing(kind: String, id: String, text: String, projectId: String, may: Boolean) {
     val shell = LocalShell.current
     val services = rememberEditorServices(projectId, id)
-    val (shown, write) = rememberDraft(id, text) { base, new -> shell.tasker.saveText(kind, id, base, new) }
-    key(id) { MarkdownField(shown, write, services, !may, stringResource(R.string.describe), Modifier.fillMaxWidth()) }
+    // What is archived stays as it is.
+    val state by shell.tasker.state.collectAsState()
+    val live = state.boot?.live == true && (state.ws?.item(id) != null || state.ws?.release(id) != null)
+    DescriptionField(id, text, live, services, !may, stringResource(R.string.describe), Modifier.fillMaxWidth()) { base, new -> shell.tasker.saveText(kind, id, base, new) }
 }
 
 @Composable

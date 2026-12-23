@@ -22,6 +22,8 @@ import com.aiyu.tasker.engine.store.Tasker
 import com.aiyu.tasker.onboarding.Onboarding
 import com.aiyu.tasker.ui.LocalShell
 import com.aiyu.tasker.ui.Shell
+import com.aiyu.tasker.ui.parts.LocalPresent
+import com.aiyu.tasker.ui.parts.rememberPresent
 import com.aiyu.tasker.ui.theme.TaskerTheme
 import com.aiyu.tasker.ui.theme.WithClickHaptics
 import dagger.hilt.android.AndroidEntryPoint
@@ -55,7 +57,7 @@ class MainActivity : ComponentActivity() {
                         var shown by remember { mutableStateOf(state.phase) }
                         if (state.phase !is Phase.Starting) shown = state.phase
                         val phase = shown
-                        if (phase is Phase.Open) Home(state) else if (phase !is Phase.Starting) Onboarding(tasker, phase, resetToken) { resetToken = null }
+                        if (phase is Phase.Open) CompositionLocalProvider(LocalPresent provides rememberPresent(state)) { Home(state) } else if (phase !is Phase.Starting) Onboarding(tasker, phase, resetToken) { resetToken = null }
 
                         // Only at the start: signing in later has its own signs of loading.
                         var started by rememberSaveable { mutableStateOf(false) }

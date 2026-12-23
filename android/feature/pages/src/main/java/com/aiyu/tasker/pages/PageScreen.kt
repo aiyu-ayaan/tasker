@@ -1,12 +1,9 @@
 package com.aiyu.tasker.pages
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -23,16 +20,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.aiyu.tasker.editor.*
-import com.aiyu.tasker.engine.live.IDLE_MS
-import com.aiyu.tasker.engine.live.LivePage
-import com.aiyu.tasker.engine.live.Person
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.store.*
@@ -46,7 +39,6 @@ import kotlinx.serialization.json.JsonPrimitive
 
 private val Icons1 = listOf("📄", "📝", "💡", "📌", "📚", "🎯")
 private val Icons2 = listOf("🗓️", "🧠", "🛒", "🏠", "💼", "⭐")
-private const val FACES = 5
 
 fun addPage(shell: Shell, projectId: String, parentId: String?) = shell.scope.attempt(shell) { shell.tasker.openNote(shell.tasker.addNote(projectId, parentId)) }
 
@@ -67,6 +59,10 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     val jumps = remember(id) { MutableSharedFlow<List<Int>>(extraBufferCapacity = 1) }
     val kids = remember(notes, id) { notes.filter { it.parentId == id }.sortedBy { it.order } }
     val menuTitle = note.title.ifBlank { stringResource(R.string.untitled_page) }
+    // Somebody's face was tapped, maybe in another view: their place comes into view once it is known.
+    val target = people?.people?.find { it.id == shell.jump }?.caret?.path
+    LaunchedEffect(target) { if (target != null) { jumps.emit(target); shell.jump = null } }
+    LaunchedEffect(shell.jump) { if (shell.jump != null) { delay(4000); shell.jump = null } }
 
     Scaffold(
         Modifier.fillMaxSize().sharedSurface("page-$id"),
@@ -76,7 +72,11 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                 title = {},
                 navigationIcon = { if (!alone) IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
-                    people?.people?.let { Faces(it) { to -> jumps.tryEmit(to) } }
+                    if (alone) {
+                        val here = people?.people.orEmpty()
+                        val busy = whoWrites(here)
+                        Faces(here.map { p -> PersonRow(p, p.id in busy, jump = p.caret?.let { c -> { jumps.tryEmit(c.path) } }) })
+                    } else PeopleHere(state)
                     if (!canWrite) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
                     if (beside) IconButton({ shell.tasker.setView(View.Notes); shell.tasker.openNote(id) }) { Icon(Icons.Rounded.OpenInFull, stringResource(R.string.full_size)) }
                     IconButton({ if (owns) shell.open(Layer.Share(id)) else copy(shell.tasker.api.shareLink(id)) }) { Icon(Icons.Rounded.Share, stringResource(if (owns) R.string.share_menu else R.string.copy_link)) }
@@ -112,69 +112,12 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     }
 }
 
-@Composable
-private fun rememberLivePage(id: String, live: Boolean): LivePage? {
-    val shell = LocalShell.current
-    var page by remember(id, live) { mutableStateOf<LivePage?>(null) }
-    DisposableEffect(id, live) {
-        page = if (live) shell.tasker.joinPage(id) else null
-        onDispose { page?.leave() }
-    }
-    return page
-}
-
 /** Without a live server the text is saved shortly after the last letter, and when the page is left. */
 @Composable
 private fun rememberText(note: Note, canWrite: Boolean): EditorSource {
     val shell = LocalShell.current
     val (shown, write) = rememberDraft(note.id, note.desc) { base, text -> shell.tasker.saveText("note", note.id, base, text) }
     return EditorSource.Markdown(shown, write, !canWrite)
-}
-
-/** Who else is here. A tap tells what each of them is doing, and leads to where they write. */
-@Composable
-private fun Faces(people: List<Person>, jump: (List<Int>) -> Unit) {
-    if (people.isEmpty()) return
-    val shell = LocalShell.current
-    val names = people.map { personName(it) }
-    val label = stringResource(R.string.also_here, names.joinToString())
-    val busy = whoWrites(people)
-    Row(
-        Modifier.animateContentSize().clip(CircleShape).clickable(role = Role.Button) {
-            shell.menu(label) {
-                // As they are when it opens; who left or moved on in the meantime is only a line that is no longer right.
-                people.mapIndexed { i, p ->
-                    val doing = stringResource(if (p.id in busy) R.string.person_writing else R.string.person_idle)
-                    MenuItem.Entry("${names[i]} · $doing", { Avatar(p.avatar.ifEmpty { names[i].take(1) }, size = 28.dp) }, enabled = p.caret != null) { p.caret?.let { jump(it.path) } }
-                }
-            }
-        }.heightIn(min = 48.dp).padding(horizontal = 6.dp).semantics { contentDescription = label },
-        Arrangement.spacedBy((-8).dp), Alignment.CenterVertically,
-    ) {
-        people.take(FACES).forEachIndexed { i, p ->
-            Box {
-                Avatar(p.avatar.ifEmpty { names[i].take(1) }, size = 28.dp)
-                if (p.id in busy) Box(Modifier.align(Alignment.BottomEnd).size(10.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(2.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-            }
-        }
-        if (people.size > FACES) Small("+${people.size - FACES}", Modifier.padding(start = 12.dp))
-    }
-}
-
-/** The ids of those who write right now. Nobody reports that they stopped, so it looks again every second. */
-@Composable
-private fun whoWrites(people: List<Person>): Set<Int> {
-    fun now() = System.currentTimeMillis().let { t -> people.filter { it.caret != null && t - it.wroteAt < IDLE_MS }.map { it.id }.toSet() }
-    var ids by remember(people) { mutableStateOf(now()) }
-    LaunchedEffect(people) { while (ids.isNotEmpty()) { delay(1000); ids = now() } }
-    return ids
-}
-
-@Composable
-private fun personName(p: Person) = when {
-    !p.guest -> p.name
-    p.name.isBlank() -> stringResource(R.string.guest_n, p.id)
-    else -> stringResource(R.string.guest_named, p.name)
 }
 
 @Composable
