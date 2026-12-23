@@ -34,6 +34,9 @@ export type Account = { id: string; email: string; name: string; avatar: string;
 /** An account elsewhere to sign in with; the names stand in `login.with.*`. */
 export type Provider = 'google' | 'github' | 'microsoft';
 
+/** How people get in, as the administrator sets it. */
+export type ServerInfo = { signup: boolean; providers: { provider: Provider; clientId: string; hasSecret: boolean }[] };
+
 /** Somebody with an account here, as the administrator sees them. */
 export type Person = Account & { createdAt: string; lastSeenAt: string | null; projects: number; providers: Provider[] };
 
@@ -237,6 +240,14 @@ export const api = {
 
   users: () => request<{ users: Person[] }>('/api/users'),
 
+  connections: () => request<{ connected: Provider[]; available: Provider[] }>('/api/connections'),
+  createUser: (email: string) => post<{ id: string; token: string }>('/api/users', { email }),
+  setAdmin: (id: string, admin: boolean) =>
+    request<{ ok: true }>(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify({ admin }) }),
+  removeUser: (id: string) => request<{ ok: true }>(`/api/users/${id}`, { method: 'DELETE' }),
+  server: () => request<ServerInfo>('/api/server'),
+  updateServer: (patch: { signup?: boolean; provider?: { name: Provider; clientId: string; clientSecret?: string; origin: string } }) =>
+    request<ServerInfo>('/api/server', { method: 'PATCH', body: JSON.stringify(patch) }),
   createResetToken: (userId: string) => post<{ token: string }>(`/api/users/${userId}/reset`),
 
   logout: () => post<{ ok: true }>('/api/logout'),

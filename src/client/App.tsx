@@ -6,13 +6,14 @@ import { DETACHED } from './detached.js';
 import { notePath } from '@shared/notes.js';
 import { FILE } from './file.js';
 import { hideSplash } from './splash.js';
-import { Login, resetToken } from './Login.js';
+import { Login, oauthError, resetToken } from './Login.js';
 import { ShareDialog } from './ui/Share.js';
 import { doneCandidates } from '@shared/outline.js';
 import { archiveWorkspace, currentProjectId, onlyTasks, pageAlone, partsOf, scopeProjectIds, shownNote, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
-import { HelpDialog, MarksDialog, ProfileDialog } from './ui/dialogs.js';
+import { HelpDialog, MarksDialog } from './ui/dialogs.js';
+import { SettingsDialog } from './ui/Settings.js';
 import { ARCHIVE_ICON, SIDE_ICON, STATUS_LABEL } from './ui/icons.js';
 import { tagStyle } from './ui/rows.js';
 import { Inspector } from './ui/Inspector.js';
@@ -97,6 +98,12 @@ export function App() {
           }
         }
         setAccount(r.account);
+        // Connecting an account elsewhere went wrong; without anyone signed in, the sign-in screen says it.
+        const failed = oauthError();
+        if (failed) {
+          history.replaceState(null, '', location.pathname);
+          useStore.getState().say(failed);
+        }
       })
       .catch(() => setAccount(null))
       .finally(() => setReady(true));
@@ -508,7 +515,7 @@ function Shell({
         )}
         {state.sharing && <ShareDialog key={state.sharing} id={state.sharing} onClose={() => state.setSharing(null)} />}
         {dialog === 'profile' && account && (
-          <ProfileDialog
+          <SettingsDialog
             account={account}
             onAccount={onAccount}
             onLogout={() => void logout()}

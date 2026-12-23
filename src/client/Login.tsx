@@ -6,7 +6,7 @@ import { tx } from '../shared/i18n/index.js';
 export const resetToken = (): string | null => /^#reset=([\w-]+)$/.exec(location.hash)?.[1] ?? null;
 
 /** What went wrong at the other end, if one comes back from there. */
-function oauthError(): string | null {
+export function oauthError(): string | null {
   const found = /^#oauth-error=(.+)$/.exec(location.hash)?.[1];
   try {
     return found ? decodeURIComponent(found) : null;

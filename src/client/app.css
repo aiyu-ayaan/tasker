@@ -1018,18 +1018,6 @@
   color: var(--muted);
 }
 
-.pf-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-  margin: 10px 0 0;
-}
-
-.pf-row .pf-grid {
-  flex: 1;
-  min-width: 0;
-}
-
 .pf-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -4764,28 +4752,6 @@ body:has(.bulk) .toast {
 
 /* ---------------------------------------------------- Profil: MCP-Tokens */
 
-.tk-fresh {
-  margin: 4px 0 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--accent-soft);
-}
-
-.tk-code {
-  display: block;
-  margin: 6px 0 8px;
-  font-size: 12px;
-  word-break: break-all;
-  user-select: all;
-}
-
-.tk-actions {
-  display: flex;
-  gap: 6px;
-  margin: 0;
-}
-
 .tk-list {
   margin: 4px 0 8px;
   padding: 0;
@@ -4799,10 +4765,6 @@ body:has(.bulk) .toast {
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
-}
-
-.tk-list .tk-fresh {
-  flex-basis: 100%;
 }
 
 .tk-name {
