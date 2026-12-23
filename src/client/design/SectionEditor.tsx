@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { toggleMark } from 'prosemirror-commands';
 import { EditorState, TextSelection, type Command, type Transaction } from 'prosemirror-state';
@@ -6,12 +6,15 @@ import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable } from 
 import { EditorView } from 'prosemirror-view';
 import { guideQuestion } from '@shared/design.js';
 import { implicitStatus } from '@shared/parentStatus.js';
+import { TOC, linkText, searchPages } from '@shared/pageBlocks.js';
+import { todayStamp } from '@shared/designStats.js';
 import { mergeText } from '@shared/mergeText.js';
 import type { Catalog } from '@shared/model.js';
 import { mayEdit, pageAlone, useStore } from '../store.js';
 import { useDrag } from '../ui/dnd.js';
 import { useDictation } from '../ui/dictation.js';
 import { DrawingEmbed, useDrawings } from '../ui/Drawings.js';
+import { noteTitle } from '../ui/NotesNav.js';
 import { TOOL_ICON } from '../ui/icons.js';
 import { useUpload } from '../ui/imageDrop.js';
 import { refLabel, refResolver, searchRefs, type RefTarget } from '../ui/refs.js';
@@ -23,6 +26,7 @@ import {
   applyDoc,
   designPlugins,
   insertBlock,
+  moveBlock,
   newDecision,
   newTable,
   refreshDecorations,
@@ -30,6 +34,7 @@ import {
   toggleQuestion,
   type EditorEnv,
 } from './editor/plugins.js';
+import { deleteBlock, duplicateBlock, insertPageLink, makeCallout, makeToggle, turnInto } from './editor/blocks.js';
 import { schema } from './editor/schema.js';
 import { initProseMirrorDoc, ySyncPluginKey } from 'y-prosemirror';
 import { LIVE_FIELD } from '@shared/live.js';
@@ -47,19 +52,47 @@ const SAVE_MS = 700;
 export const freshTasks = new Map<string, number>();
 
 /** Die Befehle im `/`-Menü (W9): wie in Beschreibungen, dazu Entscheidung, Katalog, Zeichnung. */
-type Slash = { id: string; label: string; hint: string; keywords: string[] };
+type Slash = { id: string; group: 'blocks' | 'insert' | 'line'; label: string; hint: string; keywords: string[]; inline?: boolean };
 const SLASH: Slash[] = [
-  { id: 'todo', label: tx('sectionEditor.todolist'), hint: '[ ]', keywords: ['todo', 'checklist', 'checkbox', 'tasks'] },
-  { id: 'question', label: tx('sectionEditor.openQuestion'), hint: '?', keywords: ['unclear', 'open', 'question'] },
-  { id: 'list', label: tx('sectionEditor.list'), hint: '-', keywords: ['list', tx('sectionEditor.bulleted'), 'points'] },
-  { id: 'table', label: tx('sectionEditor.table'), hint: '', keywords: ['table', 'columns', 'rows'] },
-  { id: 'decision', label: tx('sectionEditor.decision'), hint: '', keywords: ['decision', 'resolution'] },
-  { id: 'catalog', label: tx('sectionEditor.catalog'), hint: '', keywords: ['catalog', 'table', 'enemies', 'list'] },
-  { id: 'draw', label: tx('sectionEditor.drawing'), hint: '', keywords: ['drawing', 'sketch', 'excalidraw', 'draw'] },
-  { id: 'page', label: tx('sectionEditor.subpage'), hint: '', keywords: ['page', 'subpage', 'note'] },
+  { id: 'text', group: 'blocks', label: tx('sectionEditor.plainText'), hint: '', keywords: ['text', 'paragraph', 'plain'] },
+  { id: 'h1', group: 'blocks', label: tx('sectionEditor.heading1'), hint: '#', keywords: ['h1', 'heading', 'title'] },
+  { id: 'h2', group: 'blocks', label: tx('sectionEditor.heading2'), hint: '##', keywords: ['h2', 'heading', 'subtitle'] },
+  { id: 'h3', group: 'blocks', label: tx('sectionEditor.heading3'), hint: '###', keywords: ['h3', 'heading'] },
+  { id: 'list', group: 'blocks', label: tx('sectionEditor.bulletedList'), hint: '-', keywords: ['list', 'bullet', 'points', 'ul'] },
+  { id: 'olist', group: 'blocks', label: tx('sectionEditor.numberedList'), hint: '1.', keywords: ['list', 'number', 'ordered', 'ol'] },
+  { id: 'todo', group: 'blocks', label: tx('sectionEditor.todolist'), hint: '[ ]', keywords: ['todo', 'checklist', 'checkbox', 'tasks'] },
+  { id: 'toggle', group: 'blocks', label: tx('sectionEditor.toggleList'), hint: '▾', keywords: ['toggle', 'fold', 'collapse', 'details'] },
+  { id: 'quote', group: 'blocks', label: tx('sectionEditor.quote'), hint: '>', keywords: ['quote', 'cite', 'blockquote'] },
+  { id: 'callout', group: 'blocks', label: tx('sectionEditor.callout'), hint: '💡', keywords: ['callout', 'info', 'tip', 'warning', 'box'] },
+  { id: 'code', group: 'blocks', label: tx('sectionEditor.codeBlock'), hint: '```', keywords: ['code', 'snippet', 'pre'] },
+  { id: 'question', group: 'blocks', label: tx('sectionEditor.openQuestion'), hint: '?', keywords: ['unclear', 'open', 'question'] },
+  { id: 'pagelink', group: 'insert', label: tx('sectionEditor.linkToPage'), hint: '[[', keywords: ['page', 'link', 'mention'], inline: true },
+  { id: 'page', group: 'insert', label: tx('sectionEditor.subpage'), hint: '', keywords: ['page', 'subpage', 'note', 'new'], inline: true },
+  { id: 'ref', group: 'insert', label: tx('sectionEditor.taskLink'), hint: '$', keywords: ['task', 'link', 'mention', 'reference'], inline: true },
+  { id: 'section', group: 'insert', label: tx('sectionEditor.sectionLink'), hint: '§', keywords: ['section', 'link', 'reference'], inline: true },
+  { id: 'link', group: 'insert', label: tx('sectionEditor.webLink'), hint: '', keywords: ['link', 'url', 'web', 'bookmark', 'embed'], inline: true },
+  { id: 'date', group: 'insert', label: tx('sectionEditor.todaysDate'), hint: '', keywords: ['date', 'today', 'now'], inline: true },
+  { id: 'image', group: 'insert', label: tx('sectionEditor.image'), hint: '', keywords: ['image', 'picture', 'photo', 'upload', 'media'] },
+  { id: 'table', group: 'insert', label: tx('sectionEditor.table'), hint: '', keywords: ['table', 'columns', 'rows'] },
+  { id: 'divider', group: 'insert', label: tx('sectionEditor.divider'), hint: '---', keywords: ['divider', 'line', 'separator', 'rule', 'hr'] },
+  { id: 'toc', group: 'insert', label: tx('sectionEditor.toc'), hint: '', keywords: ['toc', 'contents', 'outline'] },
+  { id: 'decision', group: 'insert', label: tx('sectionEditor.decision'), hint: '', keywords: ['decision', 'resolution'] },
+  { id: 'catalog', group: 'insert', label: tx('sectionEditor.catalog'), hint: '', keywords: ['catalog', 'table', 'enemies', 'list'] },
+  { id: 'draw', group: 'insert', label: tx('sectionEditor.drawing'), hint: '', keywords: ['drawing', 'sketch', 'excalidraw', 'draw'] },
+  { id: 'task', group: 'line', label: tx('sectionEditor.lineToTask'), hint: '', keywords: ['task', 'create', 'turn'] },
+  { id: 'duplicate', group: 'line', label: tx('sectionEditor.duplicate'), hint: '', keywords: ['duplicate', 'copy'] },
+  { id: 'up', group: 'line', label: tx('sectionEditor.moveUp'), hint: 'Alt ↑', keywords: ['move', 'up'] },
+  { id: 'down', group: 'line', label: tx('sectionEditor.moveDown'), hint: 'Alt ↓', keywords: ['move', 'down'] },
+  { id: 'delete', group: 'line', label: tx('sectionEditor.deleteBlock'), hint: '', keywords: ['delete', 'remove'] },
 ];
+const GROUP = { blocks: tx('sectionEditor.groupBlocks'), insert: tx('sectionEditor.insert'), line: tx('sectionEditor.groupLine') };
 /** Catalogs and drawings hang on a section; subpages exist only in notes. */
 const HIDDEN = { task: ['page'], note: ['catalog', 'draw'] };
+/** In a cell or a decision stands one line, so only what fits into a line is offered there. */
+const ONE_LINE = new Set([N.table_cell, N.table_header, N.decision_title, N.decision_why]);
+
+/** An entry of the page picker; without `id` the page is still to be created. */
+type PagePick = { id: string | null; title: string; label: string; where: string };
 
 /** What is being written: a section of the design book, or a page of the notes. */
 export type EditorPage = {
@@ -75,6 +108,7 @@ export type EditorPage = {
 
 type Menu =
   | { kind: 'slash'; from: number; to: number; items: Slash[] }
+  | { kind: 'page'; from: number; to: number; items: PagePick[] }
   | { kind: 'ref' | 'sec'; from: number; to: number; items: RefTarget[] };
 
 type Bubble = { left: number; top: number; text: string; link: boolean };
@@ -85,6 +119,9 @@ const freeName = (catalogs: Catalog[], base = tx('sectionEditor.catalog')): stri
   if (!taken.has(base.toLowerCase())) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
 };
+
+/** Keeps the chosen entry in sight while the arrow keys run through the list. */
+const showActive = (el: HTMLElement | null): void => el?.scrollIntoView({ block: 'nearest' });
 
 export function SectionEditor({
   page,
@@ -103,14 +140,15 @@ export function SectionEditor({
   onJump: (id: string) => void;
   /** „Ins Glossar“ aus der Markierung (L4). */
   onAddTerm?: (text: string) => void;
-  /** Notes only: create a subpage from the `/` menu. */
-  onNewPage?: () => void;
+  /** Notes only: create a subpage from the `/` menu; the id it got, or `null` if that failed. */
+  onNewPage?: (title: string) => Promise<string | null>;
   /** Notes only: the page as others write in it too. Without `doc` its text is still on the way. */
   live?: LivePage | null;
   /** Filled in here: puts a link to a task at the end of the text. */
   addRef?: React.RefObject<((ref: number) => void) | null>;
 }) {
   const ws = useStore((s) => s.ws);
+  const notes = useStore((s) => s.boot?.notes);
   const stubs = useStore((s) => s.boot?.refStubs);
   const patch = useStore((s) => s.patch);
   /** The live server takes care of saving and merging. */
@@ -138,7 +176,7 @@ export function SectionEditor({
   const file = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [active, setActive] = useState(0);
-  const [menuPos, setMenuPos] = useState<{ left: number; top: number } | null>(null);
+  const [menuPos, setMenuPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const dismissed = useRef<number | null>(null);
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [href, setHref] = useState('');
@@ -147,8 +185,8 @@ export function SectionEditor({
   const [inTable, setInTable] = useState(false);
 
   // Was die Erweiterungen nachschlagen, immer zum neuesten Stand.
-  const latest = useRef({ book, ws, stubs, page });
-  latest.current = { book, ws, stubs, page };
+  const latest = useRef({ book, ws, stubs, page, notes, canUpload, onNewPage });
+  latest.current = { book, ws, stubs, page, notes, canUpload, onNewPage };
 
   const resolve = (n: number): RefTarget | null => {
     const l = latest.current;
@@ -174,6 +212,10 @@ export function SectionEditor({
     onLink: () => {
       setHref('');
       setBubble((b) => (b ? { ...b, link: true } : b));
+    },
+    page: (id) => {
+      const n = latest.current.notes?.find((x) => x.id === id);
+      return n ? `${n.icon || '📄'} ${noteTitle(n)}` : null;
     },
   };
 
@@ -238,16 +280,35 @@ export function SectionEditor({
       return;
     }
     const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼');
-    const base = $from.pos - $from.parentOffset;
     let next: Menu | null = null;
-    const slash = /^\/([\p{L}]{0,20})$/u.exec(before);
+    const slash = /(?:^|\s)\/((?:[\p{L}\d][\p{L}\d ]{0,20})?)$/u.exec(before);
+    const bracket = /(?:^|[^!])\[\[([^\[\]\n￼]{0,60})$/.exec(before);
     const dollar = /(^|[^\w$])\$([^\s$￼]{0,40})$/.exec(before);
     const para = /(^|[^\w§])§([^\s§￼]{0,40})$/.exec(before);
     const l = latest.current;
     if (slash) {
       const q = (slash[1] ?? '').toLowerCase();
-      const items = SLASH.filter((c) => !HIDDEN[page.kind].includes(c.id)).filter((c) => !q || c.label.toLowerCase().includes(q) || c.keywords.some((k) => k.startsWith(q)));
-      next = { kind: 'slash', from: base, to: $from.pos, items };
+      const away = new Set([
+        ...HIDDEN[l.page.kind],
+        ...(l.onNewPage ? [] : ['page']),
+        ...(l.canUpload ? [] : ['image']),
+        // There has to be something to make a task of.
+        ...($from.parent.textContent.trim() === `/${slash[1]}`.trim() ? ['task'] : []),
+      ]);
+      const items = SLASH.filter((c) => !away.has(c.id) && (c.inline || !ONE_LINE.has($from.parent.type))).filter(
+        (c) => !q || c.label.toLowerCase().includes(q) || c.keywords.some((k) => k.startsWith(q)),
+      );
+      next = { kind: 'slash', from: $from.pos - q.length - 1, to: $from.pos, items };
+    } else if (bracket) {
+      const q = bracket[1] ?? '';
+      const items: PagePick[] = searchPages(l.notes ?? [], q, l.page.projectId, l.page.id).map((n) => ({
+        id: n.id,
+        title: noteTitle(n),
+        label: `${n.icon || '📄'} ${noteTitle(n)}`,
+        where: n.projectId === l.page.projectId ? '' : (l.ws?.project(n.projectId)?.name ?? ''),
+      }));
+      if (q.trim() && l.onNewPage) items.push({ id: null, title: q.trim(), label: tx('sectionEditor.newPage', q.trim()), where: '' });
+      next = { kind: 'page', from: $from.pos - q.length - 2, to: $from.pos, items };
     } else if (dollar && l.ws) {
       const q = dollar[2] ?? '';
       next = { kind: 'ref', from: $from.pos - q.length - 1, to: $from.pos, items: searchRefs(l.ws, q, l.page.projectId, l.page.id) };
@@ -264,18 +325,31 @@ export function SectionEditor({
     });
   };
 
-  const takeMenu = (item: Slash | RefTarget): void => {
+  const takeMenu = (item: Slash | RefTarget | PagePick): void => {
     const v = view.current;
     if (!v || !menu) return;
     const tr = v.state.tr.delete(menu.from, menu.to);
     v.dispatch(tr);
     if (menu.kind === 'slash') runCommand((item as Slash).id);
+    else if (menu.kind === 'page') void linkPage(item as PagePick);
     else v.dispatch(v.state.tr.replaceSelectionWith(N.ref.create({ n: (item as RefTarget).ref })).insertText(' '));
-    setMenu(null);
+    // `[[`, `$` and `§` from the menu have opened the next one, which stays.
+    setMenu((m) => (m === menu ? null : m));
     v.focus();
   };
 
   /* -------------------------------------------------------------- Befehle */
+
+  /** Puts a link to a page into the text, creating the page first if there is none yet. */
+  const linkPage = async (p: PagePick, open = false): Promise<void> => {
+    const id = p.id ?? (await latest.current.onNewPage?.(linkText(p.title)));
+    const v = view.current;
+    if (!id || !v) return;
+    insertPageLink(id, p.title)(v.state, v.dispatch);
+    if (!open) return;
+    flush();
+    useStore.getState().reveal(id);
+  };
 
   /** Ohne Schreibmarke im Abschnitt kommt Neues ans Ende. */
   const ensureCaret = (): EditorView | null => {
@@ -329,7 +403,7 @@ export function SectionEditor({
     if (id === 'catalog') return void addCatalog();
     if (id === 'draw') return addDrawing();
     if (id === 'image') return file.current?.click();
-    if (id === 'page') return onNewPage?.();
+    if (id === 'page') return void linkPage({ id: null, title: '', label: '', where: '' }, true);
     if (!v) return;
     const { state, dispatch } = v;
     if (id === 'list') toggleList(N.bullet_list)(state, dispatch);
@@ -338,7 +412,30 @@ export function SectionEditor({
     else if (id === 'question') toggleQuestion(state, dispatch);
     else if (id === 'decision') insertBlock(newDecision(), 'inside')(state, dispatch);
     else if (id === 'table') insertBlock(newTable(), 'inside')(state, dispatch);
-    else if (id === 'ref' || id === 'section') v.dispatch(state.tr.insertText(id === 'ref' ? '$' : '§'));
+    else if (id === 'text') turnInto(N.paragraph)(state, dispatch);
+    else if (id === 'h1' || id === 'h2' || id === 'h3') turnInto(N.heading, { level: Number(id[1]) })(state, dispatch);
+    else if (id === 'code') turnInto(N.code_block)(state, dispatch);
+    else if (id === 'quote') turnInto(N.blockquote)(state, dispatch);
+    else if (id === 'callout') makeCallout(state, dispatch);
+    else if (id === 'toggle') makeToggle(state, dispatch);
+    else if (id === 'divider') insertBlock(N.horizontal_rule.create())(state, dispatch);
+    else if (id === 'toc') insertBlock(N.paragraph.create(null, schema.text(TOC)))(state, dispatch);
+    else if (id === 'duplicate') duplicateBlock(state, dispatch);
+    else if (id === 'delete') deleteBlock(state, dispatch);
+    else if (id === 'up' || id === 'down') moveBlock(id === 'up' ? -1 : 1)(state, dispatch);
+    else if (id === 'date') dispatch(state.tr.insertText(`${todayStamp()} `));
+    else if (id === 'task') {
+      const { $from } = state.selection;
+      dispatch(state.tr.setSelection(TextSelection.create(state.doc, $from.start(), $from.end())));
+      void makeTask();
+      // Left selected, the line would be gone with the next letter.
+      v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, v.state.selection.to)));
+    } else if (id === 'link') {
+      const at = v.coordsAtPos(state.selection.from);
+      setHref('');
+      setBubble({ left: at.left, top: at.top, text: '', link: true });
+      return;
+    } else if (id === 'ref' || id === 'section' || id === 'pagelink') dispatch(state.tr.insertText({ ref: '$', section: '§', pagelink: '[[' }[id]));
     v.focus();
   };
 
@@ -416,7 +513,9 @@ export function SectionEditor({
     const { from, to } = v.state.selection;
     const url = href.trim();
     const tr = v.state.tr.removeMark(from, to, M.link);
-    if (url) tr.addMark(from, to, M.link.create({ href: /^[a-z]+:|^\/|^#/i.test(url) ? url : `https://${url}` }));
+    // Without a selection the address itself becomes the text.
+    if (url && from === to) tr.insertText(url, from);
+    if (url) tr.addMark(from, from === to ? from + url.length : to, M.link.create({ href: /^[a-z]+:|^\/|^#/i.test(url) ? url : `https://${url}` }));
     v.dispatch(tr);
     setBubble(null);
     v.focus();
@@ -598,7 +697,7 @@ export function SectionEditor({
       s.title = l.title;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book.terms, ws, page.title]);
+  }, [book.terms, ws, notes, page.title]);
 
   useLayoutEffect(() => {
     const v = view.current;
@@ -607,7 +706,9 @@ export function SectionEditor({
       return;
     }
     const c = v.coordsAtPos(menu.from);
-    setMenuPos({ left: c.left, top: c.bottom + 4 });
+    // Below the line, or above it where there is more room.
+    const above = c.top > window.innerHeight - c.bottom && window.innerHeight - c.bottom < 340;
+    setMenuPos({ left: Math.max(8, Math.min(c.left, window.innerWidth - 336)), ...(above ? { bottom: window.innerHeight - c.top + 4 } : { top: c.bottom + 4 }) });
   }, [menu]);
 
   const run = (id: string) => (e: React.MouseEvent) => {
@@ -750,11 +851,13 @@ export function SectionEditor({
       {drawings.editor}
       {menu && menuPos &&
         createPortal(
-          <div className="ref-pick" role="listbox" style={{ left: menuPos.left, top: menuPos.top }}>
+          <div className="ref-pick" role="listbox" style={menuPos}>
             {menu.kind === 'slash'
               ? menu.items.map((c, i) => (
+                  <Fragment key={c.id}>
+                  {c.group !== menu.items[i - 1]?.group && <div className="ref-pick-h">{GROUP[c.group]}</div>}
                   <button
-                    key={c.id}
+                    ref={i === active ? showActive : null}
                     type="button"
                     role="option"
                     aria-selected={i === active}
@@ -766,6 +869,25 @@ export function SectionEditor({
                   >
                     <span className="lab">{c.label}</span>
                     <span className="no">{c.hint}</span>
+                  </button>
+                  </Fragment>
+                ))
+              : menu.kind === 'page'
+              ? menu.items.map((p, i) => (
+                  <button
+                    key={p.id ?? 'new'}
+                    ref={i === active ? showActive : null}
+                    type="button"
+                    role="option"
+                    aria-selected={i === active}
+                    className={`ref-pick-i${i === active ? ' on' : ''}`}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      takeMenu(p);
+                    }}
+                  >
+                    <span className="lab">{p.label}</span>
+                    <span className="no">{p.where}</span>
                   </button>
                 ))
               : menu.items.map((t, i) => (

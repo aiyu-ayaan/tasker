@@ -3849,6 +3849,8 @@ button.prop:hover {
 
 .ref-pick {
   position: fixed;
+  max-height: min(330px, 45vh);
+  overflow-y: auto;
   z-index: 90;
   width: 320px;
   max-width: calc(100vw - 16px);
@@ -3858,6 +3860,13 @@ button.prop:hover {
   border-radius: 9px;
   box-shadow: var(--shadow);
   font-size: 13px;
+}
+
+.ref-pick-h {
+  padding: 8px 8px 4px;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .ref-pick-i {

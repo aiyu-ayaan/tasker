@@ -659,6 +659,68 @@
   border-left: 3px solid var(--line-strong);
   color: var(--muted);
 }
+.book .pm blockquote.callout {
+  padding: 10px 14px;
+  border-left: 0;
+  border-radius: 8px;
+  background: var(--sunk);
+  color: inherit;
+}
+.book .pm blockquote > :last-child {
+  margin-bottom: 0;
+}
+/* A toggle: its arrow is the first letter of the entry and stands where the bullet would. */
+.book .pm li.toggle {
+  list-style: none;
+}
+.book .pm li.toggle > p:first-child {
+  margin-left: -20px;
+}
+.book .pm .toggle-arrow {
+  display: inline-block;
+  width: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+/* Who cannot write cannot open it either, so there everything shows. */
+.book .pm[contenteditable='true'] li.toggle.closed > :not(:first-child) {
+  display: none;
+}
+/* The text of a link to a page is the title it had; shown is the one it has. */
+.book .pm .page-link {
+  font-size: 0;
+  cursor: pointer;
+}
+.book .pm .page-link::before {
+  content: attr(data-page);
+  font-size: var(--read-size);
+}
+.book .pm p.toc-line {
+  margin: 0;
+  font-size: 0;
+}
+.book .pm p.toc-line::before {
+  content: attr(data-toc);
+  color: var(--faint);
+  font-size: 12px;
+}
+.book .pm .toc-list {
+  margin: 0 0 12px;
+  color: var(--faint);
+}
+.book .pm .toc-list button {
+  display: block;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.book .pm .toc-list button:hover {
+  text-decoration: underline;
+}
 .book .pm pre {
   font: 13px/1.5 var(--mono);
   background: var(--sunk);
