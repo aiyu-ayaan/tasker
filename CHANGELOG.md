@@ -1,0 +1,413 @@
+## v0.0.1-alpha.1 (2026-12-23)
+
+- release: workflow for images, desktop apps and signed APK (#5)
+- android: ignore the bin folders an editor writes
+- android: descriptions are written together, and every view shows who is where (#12)
+- android: letters no longer get lost when somebody else types in the same line
+- android: engine for descriptions written together and who is where; merge spot by spot (#12)
+- people: in a narrow window the faces are in the pane too, which lies over the bar (#12)
+- merge: a text changed in several places is merged spot by spot, so nothing in between gets lost
+- everything live: descriptions are written together, and every view shows who is where (#12)
+- server: descriptions of tasks, sections, milestones and releases are live texts, projects have a room (#12)
+- desktop: a title bar of its own (#11)
+- notes: the bar at the top shows who is here, who writes, and leads there (#10)
+- tasks: a description no longer overwrites what somebody else wrote meanwhile
+- android: a description no longer overwrites what somebody else wrote meanwhile
+- android: a tap on the faces tells who is writing, and leads there (#10)
+- android: the rest of the / menu, with files, catalogs and drawings (#10)
+- android: the engine knows colours, columns, equations, synced blocks, buttons, persons and files (#10)
+- notes: the / menu finds words by their beginning, so /red no longer offers a numbered list
+- design book: the button of an open question is in English
+- notes: colours, equations, columns, synced blocks, buttons, databases, mentions and files (#10)
+- notes: a text written through the API is no longer lost when the page has an empty paragraph
+- server: files of any kind can be uploaded, and the people of a project listed (#10)
+- android: the full / menu with toggles, callouts, contents and links to pages (#9)
+- notes: a full / menu with toggles, callouts, contents and links to pages (#9)
+- design book: a drawing placed from the menu is still there after a reload
+- android: cards show the tasks inside milestones, and the archived button works there
+- android: TODO after the first round of fixes and the release build
+- android: scrolled down, the add button drops to the bar and is pulled in beside it
+- android: a test for the layers of the dependency graph
+- server: the change stream sends no ping right before its end
+- docs: the Android app in README and CLAUDE.md
+- android: selecting several tasks works in the overview and the design book
+- docs: how the splash screens and the mark hang together
+- android: the splash screen builds the mark, then its task hops until loading is over
+- android: the new mark as app icon, in the interface and on the landing page
+- web: the splash screen builds the mark to its end before it leaves
+- desktop: the splash screen plays until the server answers and the page goes on with it
+- web: a splash screen that builds the mark and lasts as long as loading does
+- web: the new mark as favicon, app icon and in the interface
+- brand: the new mark, a T with one task tucked under its arm
+- android: TODO after the merge into master
+- android: TODO with what is done, untested and open
+- android: four views and More in the bottom bar, lighter builds
+- android: every view fits the bottom bar, which shrinks while scrolling
+- android: the skill tree is laid out off the main thread
+- android: signing in outlives the page that asked for it
+- android: the app shell, drawer, quick add, bulk actions and the design book
+- android: images, archive, trash, search, sharing, marks and settings
+- android: plan, inspector, releases, timeline, dependency board, skill tree, overview and pages
+- android: Hilt wiring, task rows and the menus of tasks, milestones and groups
+- android: state, sync, undo and every action of the store, tested against a server
+- android: the live connection, pages written together
+- android: buttons of the start pages take their size
+- android: notices, menus for projects, shapes for icons
+- android: HTTP client, session cookie and change stream
+- android: editor for pages, one field per line
+- android: theme, fonts, the mark, menus and the first screens
+- android: checks the logic against the values of the prototype
+- android: editing a page, line by line
+- android: the logic web and server share, in Kotlin
+- android: README, with editing drawings as future scope
+- android: Markdown is read and written as in the web app
+- android: models and the interface between engine and surface
+- android: Rust core that reads and writes pages the way the browser does
+- android: Gradle project with five modules that builds an empty app
+- docs: how an open page and a selected task go together
+- overview: work in progress and next tasks beside the latest pages
+- notes: tasks and pages show each other
+- notes: a page and a task are open side by side
+- sidebar: pages stand under their project, everything scrolls together, slim scrollbar
+- notes: keep the plan's index while typing in a page, and know which pages mention a task
+- client: draw only the part of the plan that is near the visible one
+- dev: stop React from comparing the whole workspace for every row it draws
+- demo: pnpm demo starts Tasker with example data in its own database
+- dev: proxy only /live itself, not the source files that start like it
+- dev: pnpm dev also starts the live server
+- client: say when the session ended while a note is open
+- live: load test with many people in one page
+- docs: live server, its ports and how to run it
+- docker: live server, ports and a local one for development that never starts by itself
+- client: write in a note together, with cursors, names and offline edits
+- server: pass browsers on to the live server, and keep live pages as Markdown
+- live: Rust server for notes edited together and change messages
+- projects: sub-projects under a project
+- client: share dialog, shared with me, and pages opened by link
+- server: share projects and pages, with people or by link
+- docs: accounts, TASKER_SIGNUP and updating from one account
+- client: create an account, set a new password, manage people
+- server: accounts for several people, each with their own projects
+- docs: plan for accounts and ownership
+- docs: design for accounts, sharing and live notes
+- ui: calmer colours, one-row header and sliding sidebar
+- notes: list pages by day and move titles between views
+- editor: tick checkboxes with a click
+- settings: choose the font, JetBrains Mono by default
+- notes: add nested note pages and project modes
+- docs: English README and project CLAUDE.md
+- desktop: add Electron client that connects to a self-hosted server
+- docker: add image and compose file for self-hosting
+- build: migrate from npm to pnpm, add desktop and Docker scripts
+- i18n: translate the app to English, move UI strings to src/shared/i18n/en.json
+- description: [[Up]], [[Down]], [[Left]], [[Right]] as arrow keys too
+- description: [[Hoch]], [[Runter]], [[Links]], [[Rechts]] as arrow keys
+- description: [[Key]] renders as a key cap, mouse buttons as a small mouse
+- list: drop the column header row
+- status: "blocked" follows a block note in the description
+- design book: one label per section, inherited downward, label images
+- inspector: search in the design section menu, changelog row always shown
+- plan: compact release and milestone heads, release frames its milestones
+- cards: cover image folder name set in the settings
+- design book: uploads go into a default folder, name set in the settings
+- design book: checklist items no longer use the status box class
+- tables in descriptions and the design book
+- skill tree: release tasks instead of the sidequest branch
+- plan: releases, plan and backlog in one tab
+- skill tree: drop the key hints from the bar
+- remove the board, the skill tree takes its place
+- skill tree: center the opened card next to the inspector
+- skill tree: toggle to keep archived done tasks in the tree
+- backlog: milestone head shows open questions from its description
+- cards: ready footer stays grey like open; checklist bar back to its own color
+- cards: open checklist points show like open tasks, not orange
+- cards: ready subtasks show like open in the bar; skill tree free glow back to accent
+- skill tree: free cards glow neutral like ready, green stays for done
+- skill tree: side quests as their own branch
+- design book: delete a section for good from its context menu
+- remove categories, design book sections take their place
+- design book: background images for the header and sections
+- design book: move blocks with Alt+Arrow, no spellcheck
+- design book: replace the docs tab with a game design document
+- images: drop the blob columns from the database
+- images: move bytes to a bucket, one folder per project
+- skill tree: unlock waves twice as fast
+- skill tree: unlock in waves along the hierarchy
+- skill tree: parents wait for their subtasks, feedback on "in progress"
+- skill tree: new tab that unlocks the active milestones' work
+- board: no wobble after scrolling, toggle to hide blocked tasks
+- graph: subtask lines leave from the bottom, without arrowhead
+- questions: center the ? box on the text
+- status: "unclear" follows open questions in the description
+- graph: dotted arrows from a milestone to its tasks, all subtasks on the board
+- graph: dotted arrow from a task to its subtasks
+- list: ctrl+g groups the selection under a new task
+- board: the spur takes the board's place and name
+- plan/backlog: stack list in place of the table and the cards Plan and backlog are now one list of stacks: milestones as sticky bands, backlog groups as boxes, family colours like the spur, finished stacks folded into one row, filter chips per milestone or group. - edit in place: status picker on the dot, name field with dictation,   ＋ in band and group head, link in an empty box - multi-select and drag: ctrl/shift on any cell, dropping into a box   opens it, the dropped task stays selected - cards only remain in the docs; the plan's card gap and the old   milestone, group and empty rows are gone - below 900 px list width: no column heads, no category and label   columns, horizontal chips; on touch the row actions only on the   selected row
+- spur: "up next" is a place on the board, not a status
+- spur: remove the table, clickable checklist, filter picks the clicked group
+- spur: new card kanban in place of the table – stock tree, your order, now, done
+- board: lying cards – cover behind a header row, status edge and status foot
+- board: show the parent's acceptance criteria in the group heading
+- board: close a stack from its group heading once everything under it is done
+- board: send a group on with an arrow, groups move as far as they may, dropped card stays put
+- board: back to kanban cards (cover on the left, one per row), keep the steadier drag
+- board: stable drag placement, groups and loose cards flow together
+- board: normal cards that wrap in the column, two-way placement with a placeholder and gliding cards
+- board: sort only, never regroup; gentler tilt; no outer column ring while dragging
+- board: drag whole groups by their heading, cards slide aside while dragging, no covers on mobile
+- board: active release as the first filter chip, subtasks framed under their parent
+- board: filter for the active release, sidequest stacks marked with a star
+- board: group cards by parent, blocked filter, open column as a toggle, cover always shown
+- board: drag copy keeps the card layout, empty open column hidden, subtasks grouped under their parent
+- board: cards get two columns, cover on the left and the rest on the right
+- board: cover as a strip above the title, bar with filter and image size, page padding
+- board: new tab with a kanban view of the active milestones' work
+- sidebar: only the status-to-labels area scrolls; header, projects, account and footer stay fixed
+- release menu: finished releases are no longer offered for a milestone (the current one stays visible)
+- burnup: a done milestone's curve runs to the day it was completed, not only to its end date
+- milestones: moving one to another release no longer drags its dependencies along; they stay pinned to the old release
+- march plan: end date changes on the same day merge into one entry; back to the start drops it
+- schedule: late compares whole days, so an end date taken from the forecast is not flagged
+- march plan: release start fixes forecast end dates and ready date; end date history while running; milestone doneAt; deps wait for forecast
+- sidequests: every status patch re-checks the stamp; stale stamps cleared at startup
+- sidequests: a stack that falls back with its subtasks loses its release stamp
+- sidequests: second stack on the table, heading renames the group
+- sidequests: own backlog section and drop/menu targets; release stamp on every task outside release milestones, settled on publish
+- token narrowed to what the godot addon needs; intake takes parentId; untouched intake tasks can be undone
+- drawings: stored packed, previews dropped on archive and redrawn by the web app; existing data repacked at startup
+- dictation: DE/EN chip next to every mic, shared and remembered
+- new task field: ends at the title column, ctrl+enter adds lines that become the description
+- new tasks: dictation and refine in godot while naming, inspector waits; godot bar in the footer, dependencies collapse
+- inspector: godot refine bar moves down above the dependencies
+- refine in godot: prompt bar with ai icon, optional instruction and dictation
+- list: titles grow with wide lists instead of the labels
+- quick add with ctrl+n, push-to-talk dictation that survives pauses
+- dictation: name the browser's error, stop hiding the button for good
+- deeper gd-integration using mic
+- events: renew the stream before the proxy cuts it, reopen when the browser gives up
+- timeline shows archived milestones of active releases
+- releases carry their archived milestones
+- Bereit-Symbol als Ring mit Punkt
+- Ablage-Panel bei offenem Inspektor nur mit Shift
+- Ablage-Panel füllt die Inspektor-Spalte
+- Ablage-Panel beim Ziehen, Inspektor gleitet
+- Kartenbild per Ziehen auf Projekt, Kategorie und Markierung
+- Gefiltert wieder ziehen und klappen
+- Beim Ziehen trotz Filter alle Gruppen zeigen
+- Statusfilter in der Seitenleiste
+- Status „Bereit“ statt Reiter „Ready“
+- Labels im Inspektor über dasselbe Menü wie in der Liste
+- Unteraufgaben vererben blockiert und unklar nach oben
+- Umwandeln nimmt die Zeichnungen mit
+- Milestone in Task umwandeln
+- detached inspector always fills the window
+- open the inspector in its own window
+- graph: delete takes a milestone out of its chain and bridges the gap
+- Timeline shows every milestone with tasks or a fixed date range
+- Plan follows releases: milestones are planned when they belong to one
+- Harden login, sessions, headers and markdown rendering
+- Add screenshots with sample data to the README
+- Add MIT license
+- README for the public repo, drop Codecks comparisons from code comments
+- open web+tasker:// links in the installed app
+- Add endpoint to intake tasks into backlog with strict validation
+- updated release support
+- updated milestone duration calculation
+- updated release support
+- added first release support
+- cards: make room for the dragged card in plan and ready
+- table: cards make room for the dragged card when sorting
+- render drawing images from an SVG saved by the web app
+- log drawing process start, renders and exit with memory
+- serve drawings as PNG for token clients
+- narrow token access: images and velocity read-only, no /me
+- add rest support
+- card & inspector updates
+- improve general card handling + visuals
+- improve general card handling
+- done-pile animation improvmenents
+- done-pile improvmenents
+- done-pile improvmenets
+- add table animation
+- add search
+- MCP: neue Aufgaben landen pauschal im Backlog unter „Unsortiert“
+- sections to task
+- editor.updates
+- Tisch: aufgeklappte Schublade holt Karten nicht mehr vom Erledigt-Stapel
+- Graph: Unteraufgaben zeigen ihre Eltern-Tasks über dem Titel
+- Tisch: Mausrad scrollt seitlich, oberste erledigte Karte wieder herausziehen
+- Tisch: erst entsperren, dann umräumen; Spielreihe ohne Scrollleiste
+- Tisch: Doppelklick, Tastatur, Spielreihe scrollt, jeder Zonenwechsel animiert
+- Tisch: aktiver Milestone als Kartenspiel
+- editor.updates
+- editor.updates
+- editor.updates
+- editor.updates
+- editor.updates
+- menu updates
+- menu updates
+- inspector updates
+- inspector updates
+- inspector updates
+- css update
+- graph-action for milestones
+- back-nav
+- lock done state
+- bugfix for drawings
+- webapp support
+- improved browser support
+- improved browser support
+- improved browser support
+- graph editor updates
+- added ligatures
+- updated tasks+cards
+- updated tasks+cards
+- updated dep-graph editor
+- updated dep-graph editor
+- updated dep-graph editor
+- updated dep-graph editor
+- updated dep-graph editor
+- updated dep-graph editor
+- updated dep-graph editor
+- updated dep-graph editor
+- updated dep-graph editor
+- updated dep-graph editor
+- added dep-graph
+- updated dep button
+- updated doc-page + npm dev bugfix
+- markers are per project
+- Zeichen-Editor: kein Schließen beim Nachladen, kein Verlust beim Speichern
+- mcp label ai tasks
+- improved mcp
+- added mcp
+- reorderd title image hierachy
+- fix weird card dropping
+- animate reordering of tasks
+- fixed reorder  bug
+- fixed create subtask bug
+- improved galerie items
+- improved galerie items
+- improved inspector
+- improved contextmenu
+- improved contextmenu
+- improved cards
+- improved dnd animations
+- updated 3d effect
+- updated 3d effect
+- 3d move effect speed adjustments
+- 3d move effect-part2
+- 3d move effect
+- better dropzone
+- improved milestone
+- milestones respect archived tasks
+- Karten zeigen die Priorität immer, auch „keine“
+- Ein Inspektor für Liste und Karten
+- Liste oder Karten je Ansicht, Karten auch für die Doku
+- Karten: Abzeichen und Zähler im Fuß rechtsbündig, ohne ＋ für die Markierung
+- Karten: schwarze Kontur um den Titel auf Titelbildern
+- Karten: Markierung als Leiste über dem Titel, Galerie-Menü entschlackt
+- Galerie: jedes Projekt, jede Kategorie und Markierung als Titelbild-Ziel
+- PHASE-2: Titelbild-Vorgaben beschrieben
+- Titelbild-Vorgaben an Projekt, Markierung und Kategorie
+- updated task-images
+- updated background inspector image
+- improved background
+- improve card-layout
+- Migration für Titelbilder nachgereicht
+- improved card-image-handling
+- improved card behavior
+- added base for card-view
+- Leere Gruppen stehen zu
+- Bei Erledigt ist Schluss, zurück mit Shift
+- Zeilen im Textfeld verschieben
+- Committed-Linie läuft bis zum geplanten Ende
+- Leertaste schaltet den Status weiter
+- Ordner auflösen oder löschen
+- Ordner für die Galerie
+- Bilder auswählen und in einem Zug behandeln
+- Dateien von außen zeigen sich auch
+- Ablageflächen zeigen sich
+- Auswahlfelder der Galerie lesbar machen
+- Hinweis statt kaputtem Bild
+- Galerie neu einlesen
+- Galerie: wiederfinden, zuordnen, aufräumen
+- Bilder: ablegen, einfügen, anzeigen
+- Mehr Luft unter dem Textfeld
+- Mehr Luft über dem leeren Gruppenfeld
+- Beim Ziehen tritt die Suche zurück
+- Abhängigkeiten per Ziehen setzen
+- Abhängigkeiten: Symbol wie in der Trefferliste
+- Task mit Unteraufgaben in einen Milestone umwandeln
+- Ein Task kann auf einen Milestone warten
+- Adresse: mit Auswahl ergibt sich die Ansicht aus dem Task
+- Verlauf: schnelles Durchblättern ist ein Schritt
+- Adresse: Filter mitführen, Zurück/Vor im Browser
+- Projekt, Ansicht und Auswahl in der Adresse
+- Checkbox-Punkt ohne Aufzählungszeichen auch nach Leerzeile
+- Label-Zelle: „Neues Label …“ als Textfeld im Menü
+- Mehrfachauswahl: neues Label für alle vergeben
+- Kategorien alphabetisch sortieren
+- Beschreibung öffnen: Schreibmarke am Ende statt am Anfang
+- Umbenennen: Enter legt keine neue Aufgabe mehr an
+- ﻿Umbenennen: Enter legt keine neue Aufgabe mehr an
+- Neue Aufgabe: Enter öffnet sie im Inspektor statt die nächste anzulegen
+- Label-Vorschläge nur aus dem eigenen Projekt
+- Beschreibung: Listen fortsetzen, Tab einrücken, Befehle mit /
+- Reiter „Ready“ für fertig vorbereitete Aufgaben
+- Gruppe umbenennen öffnet keinen leeren Inspektor mehr
+- Sammel-Aufgaben zählen wieder nur ihre Unteraufgaben
+- Ziffern-Kürzel aus Codecks nicht als spätere Tasker-Nummer stehen lassen
+- Codecks-Verweise in importierten Texten umwandeln
+- Verweise im Text mit festen Nummern ($142)
+- Untermenüs der dritten Ebene nicht mehr abgeschnitten
+- Reiter öffnen sich beim Ziehen nach kurzem Verweilen
+- Zeitplan je Projekt statt projektübergreifend
+- Liste scrollt beim Ziehen am Rand mit
+- Codecks-Import im Profil-Dialog
+- Codecks-Import aus dem CSV-Export (Server)
+- Backlog-Abschnitte und Schnellerfassung wie im Prototyp
+- Zeichnungs-Abzeichen öffnet die Zeichnung direkt
+- „+ Neues Projekt“ als Feld wie im Prototyp
+- Kürzel-Hilfe vollständig wie im Prototyp
+- Meldungen mit „Anzeigen“ und „Öffnen“ wie im Prototyp
+- Inspektor für Doku-Seiten wie im Prototyp
+- Seitenleisten-Zähler: Zeitplan zählt nur den Plan
+- Seitenleisten-Zähler: Doku und Archiv zählen ihre eigene Ansicht
+- Filterleiste wie im Prototyp
+- Kopf-Knöpfe wie im Prototyp
+- Gruppenzeile: Klick klappt auf/zu, Doppelklick benennt um
+- x/y an einer Aufgabe zählt nur ihre Unteraufgaben
+- Sammel-Aufgaben zählen selbst mit
+- Burnup-Protokoll in UTC, Tage bildet der Client
+- Zeichnungen an Milestones wie im Prototyp
+- Burnup im Milestone-Inspektor wie im Prototyp
+- Ziehen und Ablegen wie im Prototyp, samt Mehrfachauswahl
+- Archiv und Papierkorb wie im Prototyp
+- S schaltet nur Offen, In Progress, Erledigt durch
+- Tastenkürzel wie im Prototyp
+- Zeichnungen löschen, mit Rückgängig
+- Projektmenü in der Seitenleiste, Projekt vollständig wiederherstellen
+- Bearbeiten in der Tabelle wie im Prototyp
+- Optik an den Prototyp angleichen, doppeltes Anlegen beheben
+- Kontextmenue fuer eine einzelne Zeile
+- Erledigte archivieren und Rueckgaengig
+- Mehrfachauswahl mit Stapel-Aktionen aus dem Prototyp
+- Zeitplan 1:1 aus dem Prototyp portieren
+- Backlog 1:1 aus dem Prototyp portieren
+- Inspektor 1:1 aus dem Prototyp portieren
+- Add new icons to client UI (`LOCK_ICON`, `CHECK_ICON`, `DRAW_ICON`, `DOC_ICON`) and enhance task and milestone rows with improved layout, dynamic badges, and progress indicators. Refactor task and group handling logic for better reusability and update stylesheet for table-like layout.
+- Revamp UI styles, enhance Sidebar and task filtering, refactor color themes, and integrate new font support for better design consistency.
+- Enable project, milestone, and group creation in client UI, implement reusable `NewThing` component, assign default project colors, and update store and server for seamless integration.
+- Implement real-time updates via SSE for client synchronization, enhance optimistic updates and change conflict handling, and introduce `x-tasker-client` header to prevent duplicate updates. Add backend `EventBus` for managing change events, update `/api` endpoints to emit events, and extend client UI with offline state indicator.
+- Update dependencies to include `@excalidraw/excalidraw` and other libraries for enhanced functionality
+- Enhance client interface and state with new views (Backlog, Docs, Archive, Trash), add server settings for velocity and theme, implement trash management (restore, purge, expire), refactor ArchiveView and task rows for flexibility, and update `/api` endpoints accordingly.
+- Refactor API and frontend to align with updated workspace model, add state management with Zustand, enhance client UI with Inspector and Sidebar components, and introduce `/api` endpoints for task, milestone, and project handling.
+- Refactor database context management to support multiple instances, add `createDbCtx` function and `DbCtx` type, and reorganize exports. Implement archive handling, ID generation with prefixes, and `/api` routing for data access. Add repository with tests for task and milestone management.
+- Add `hidden_by` column and index to optimize archival filtering
+- Add shared logic with tests and task progress calculations
+- Implement user authentication system with account creation, session management, and Argon2 password hashing
+- Implement full Drizzle schema based on PHASE-2.md specifications
+- Add `warnIfNotPersistent` to validate `DATABASE_PATH` configuration
+- initial commit
+
