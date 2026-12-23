@@ -1,11 +1,11 @@
 # Handover
 
-State on 2026-12-23. Work stopped here on request; nothing is running and nothing has been pushed.
+State on 2026-12-23, late evening.
 
 ## Where the work is
 
-Everything is on `master`, the only branch. All tests passed on it, the Android ones included. `origin/master` is still
-at `635d465`: nothing has been pushed.
+Everything is on `master`, the only branch. All tests passed on it, the Android ones included. `origin/master` is at
+`111f0f5`; the commits after that are local.
 
 ## Encryption (issue #19)
 
@@ -19,7 +19,7 @@ Design and file format: [encrypted-projects-design.md](superpowers/specs/2026-12
 | Readable copy to download, message on plain `http://` | Done, never tried by hand |
 | Bridge for agents (`src/bridge`, served as `/tasker-mcp.cjs`, commands under Settings, agents) | Done, tested as its own process |
 | Android | Done, automatic tests of the engine; no screen tried yet, see below |
-| Hand test on web, desktop and Android | Not started |
+| Hand test on web, desktop and Android | Running |
 
 ### Android
 
@@ -35,9 +35,7 @@ Not tested: any screen on a device, sealed audio and video, the drawing editor i
 ## Next steps
 
 1. Try encryption by hand on web, desktop and Android. Use a copy of the data, not the real project.
-2. Push, then tick the Android box on #19. Close the issue only after the hand test.
-3. Useful small test: `sealName` with the key and value from `SealedTest.kt` in `src/shared/sealed.test.ts`, so that a
-   change on the web side is noticed there too.
+2. Push the local commits. Close #19 only after the hand test.
 
 All checks:
 
@@ -59,11 +57,13 @@ Run tests with `DATABASE_PATH` set to a file in an empty temporary folder. `andr
 - The app cache on Android holds opened pictures and files.
 - What an agent reads through the bridge goes to its provider.
 
-## Not reviewed
+## Reviewed
 
-These commits, now in `master`, passed the tests, but were not read by a second person or model:
-the sidebar style `f7b3d36`, web code blocks `13a9f11`, and the Android commits `f1d4b3a`, `c5aec76`, `f9ca0a0`,
-`c51ccb1`, `2b4fef8`, `b144a86`, `ca681a0`, `02a4f56`.
+The sidebar style `f7b3d36`, web code blocks `13a9f11`, and the Android commits `f1d4b3a`, `c5aec76`, `f9ca0a0`,
+`c51ccb1`, `2b4fef8`, `b144a86`, `ca681a0`, `02a4f56` were read on 2026-12-23. Two problems came out of it, both fixed:
+a long line of dashes with text behind it froze the Android overview (`2a8dd12`), and the language menu of a code block
+opened by keyboard in a read-only text (`bed3577`). The first has no automatic test: only Android's own Regex is slow
+there, not that of the JVM on which the unit tests run.
 
 ## On hold
 
