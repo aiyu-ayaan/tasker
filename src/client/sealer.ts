@@ -1,6 +1,6 @@
 import type { Kind } from '@shared/api.js';
 import { tx } from '@shared/i18n/index.js';
-import { openText, sealedFor, sealName, sealText, type Key } from '@shared/sealed.js';
+import { fromBase64Url, importKey, openText, sealedFor, sealName, sealText, type Key } from '@shared/sealed.js';
 import { asText, asValue, textSlots, type TextKind } from '@shared/sealedFields.js';
 
 /**
@@ -18,6 +18,8 @@ const byText = (key: string) => (a: Fields, b: Fields) => {
 
 export class Sealer {
   private keys = new Map<string, Key>();
+  /** The same as they came, to see whether one is new. */
+  private raw = new Map<string, string>();
   private sealed = new Set<string>();
   /** No longer encrypted, but were. */
   private reopened = new Set<string>();
@@ -29,6 +31,19 @@ export class Sealer {
   setKey(project: string, key: Key): void {
     this.keys.set(project, key);
     this.onChange?.();
+  }
+  /** As they come from the server. */
+  async takeKeys(keys: Record<string, string>): Promise<void> {
+    for (const [project, raw] of Object.entries(keys)) {
+      if (this.keys.has(project) && this.raw.get(project) === raw) continue;
+      try {
+        this.setKey(project, await importKey(fromBase64Url(raw)));
+        this.raw.set(project, raw);
+      } catch (e) {
+        // This one stays closed, for example because browsers offer no encryption over plain http.
+        console.error(`Key of ${project}:`, e);
+      }
+    }
   }
   /** This device has just encrypted it. */
   turnedOn(project: string, key: Key): void {

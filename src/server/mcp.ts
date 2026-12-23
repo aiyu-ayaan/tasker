@@ -55,11 +55,11 @@ export function apiFor(data: Hono, user: User): Api {
 }
 
 /**
- * What the bridge for encrypted projects (`src/bridge`) needs: the routes behind the tools, and the wrapped keys.
+ * What the bridge for encrypted projects (`src/bridge`) needs: the routes behind the tools. The start data has the keys.
  * As with the tools themselves, nothing that shares, touches accounts or cannot be taken back (`/steps` can purge).
  */
 const BRIDGE: Record<string, RegExp> = {
-  GET: /^\/(bootstrap|keys|trash|archive|bilder|drawings|changelog\/[^/]+|people\/[^/]+|design\/verlauf\/[^/]+)$/,
+  GET: /^\/(bootstrap|trash|archive|bilder|drawings|changelog\/[^/]+|people\/[^/]+|design\/verlauf\/[^/]+)$/,
   POST: /^\/(texts|move|bulk|duplicate|convert|convert-milestone|checklist|bilder|files|design\/gliederung|kind\/[^/]+(\/[^/]+\/(archive|restore))?|trash\/[^/]+\/restore)$/,
   PATCH: /^\/kind\/[^/]+\/[^/]+$/,
   DELETE: /^\/kind\/[^/]+\/[^/]+$/,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import { refsIn } from './refs.js';
-import { importKey, type Key, newKey, openBytes, openText, readKey, sealBytes, sealedFor, sealName, sealText, showKey, unwrapKey, wrapKey } from './sealed.js';
+import { importKey, type Key, newKey, openBytes, openText, sealBytes, sealedFor, sealName, sealText } from './sealed.js';
 
 const say = { locked: '[locked]', removed: '[removed]' };
 
@@ -77,26 +77,5 @@ describe('sealed text', () => {
     await assert.rejects(openBytes(key, 'live.n2', data));
     data[14]! ^= 1;
     await assert.rejects(openBytes(key, 'live.n1', data));
-  });
-});
-
-describe('keys', () => {
-  it('can be written down and typed in again', async () => {
-    const raw = newKey();
-    const shown = await showKey(raw);
-    assert.match(shown, /^([0-9A-Z]{4}-){13}[0-9A-Z]{4}$/);
-    assert.deepEqual(await readKey(` ${shown.toLowerCase().replaceAll('-', ' ')} `), raw);
-    assert.deepEqual(await readKey(shown.replaceAll('0', 'O').replaceAll('1', 'l')), raw);
-    assert.equal(await readKey((shown[0] === '2' ? '3' : '2') + shown.slice(1)), null);
-    assert.equal(await readKey(shown.slice(0, -1)), null);
-    assert.equal(await readKey(''), null);
-  });
-
-  it('of a project are opened by the account key alone, and only for that project', async () => {
-    const [account, other, raw] = [await importKey(newKey()), await importKey(newKey()), newKey()];
-    const wrapped = await wrapKey(account, 'p1', raw);
-    assert.deepEqual(await unwrapKey(account, 'p1', wrapped), raw);
-    await assert.rejects(unwrapKey(other, 'p1', wrapped));
-    await assert.rejects(unwrapKey(account, 'p2', wrapped));
   });
 });

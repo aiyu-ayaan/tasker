@@ -327,11 +327,6 @@ export const checklistBody = convertBody.extend({
   headings: z.array(z.number().int().min(0)).min(1).max(1000).optional(),
 });
 
-const wrapped = z.string().regex(/^[\w-]{40,200}$/);
-/** A new account key, or the first: `was` is the proof the device knew, `keys` all project keys wrapped anew. */
-export const accountKeyBody = z.object({ was: wrapped.nullable(), proof: wrapped, keys: z.record(id, wrapped) });
-export const projectKeyBody = z.object({ proof: wrapped, wrapped });
-
 /** Tasks and milestones, or a project, whose stored texts a client wants, to give them back sealed anew. */
 export const textsBody = z.object({ ids: z.array(id).min(1).max(2000), to: z.array(id).max(100) });
 const swapped = z.object({
@@ -345,7 +340,7 @@ const swapped = z.object({
 export const movingBody = z.object({ hold: id.nullable(), texts: z.array(swapped), marks: z.record(id, id) });
 
 /** Turns encryption on (with its key) or off. `texts` are all the project has. */
-export const encryptionBody = z.object({ hold: id.nullable(), key: projectKeyBody.nullable(), texts: z.array(swapped) });
+export const encryptionBody = z.object({ hold: id.nullable(), key: z.string().regex(/^[\w-]{43}$/).nullable(), texts: z.array(swapped) });
 
 /** Verschieben innerhalb des Baums: neuer Platz plus neue Reihenfolge. */
 export const moveBody = moveTarget.extend({

@@ -17,7 +17,6 @@ import { createSession, SESSION_COOKIE } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { startBoth } from './liveTesting.js';
 import { create, patch, remove } from './repo.js';
-import { setAccountKey } from './sealing.js';
 import { setLink } from './shares.js';
 import { addUser } from './testing.js';
 
@@ -235,7 +234,6 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
     }
 
     it('or while its project is encrypted, nothing is lost and nothing readable stays', async () => {
-      assert.ok(setAccountKey(ctx, anna, null, { proof: 'p'.repeat(40), keys: {} }));
       const gone = create(ctx, 'note', { projectId: open, title: 'Gone', desc: 'BinQuince' }) as { id: string };
       const old = socket(anna, { on: on(null) });
       const bin = old.join(gone.id);
@@ -259,7 +257,7 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
       const { status, body } = await asked;
       assert.equal(status, 200);
       const texts = await Promise.all(body.texts.map(async (t) => ({ ...t, texts: await Promise.all(t.texts.map((x) => (x.label ? sealName : sealText)(key, open, String(x.value)))) })));
-      assert.equal((await call(`/encryption/${open}`, { hold: body.hold, key: { proof: 'p'.repeat(40), wrapped: 'w'.repeat(40) }, texts }, 'PUT')).status, 200);
+      assert.equal((await call(`/encryption/${open}`, { hold: body.hold, key: 'k'.repeat(43), texts }, 'PUT')).status, 200);
       sealed = true;
       a.hear();
       b.hear();

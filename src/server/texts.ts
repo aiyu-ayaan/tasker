@@ -207,12 +207,11 @@ export function withTexts<T>(ctx: DbCtx, { texts, marks }: Moving, fn: () => T):
 const checkAll = (ctx: DbCtx, project: string, items: Item[]): void => items.forEach((i) => checkSealed(ctx, project, i.kind, i.fields));
 
 /**
- * Turns encryption of a project on or off. With `key` it is on from now on, and that is the key,
- * wrapped with the account key of whoever does it. Both are stored together or not at all: texts
- * without their key would be lost. Gives back the texts in the trash: nobody has them open, but
+ * Turns encryption of a project on or off. With `key` it is on from now on, and that is the key.
+ * Both are stored together or not at all: texts without their key would be lost. Gives back the texts in the trash: nobody has them open, but
  * the live server may still keep their documents.
  */
-export const setSealed = (ctx: DbCtx, userId: string, project: string, key: { proof: string; wrapped: string } | null, texts: SwappedText[]): string[] =>
+export const setSealed = (ctx: DbCtx, project: string, key: string | null, texts: SwappedText[]): string[] =>
   ctx.sqlite.transaction(() => {
     if (isSealed(ctx, project) === !!key) throw new Error(tx('sealing.changedMeanwhile'));
     const items = itemsOf(ctx, [project]);
@@ -221,10 +220,9 @@ export const setSealed = (ctx: DbCtx, userId: string, project: string, key: { pr
       .prepare('UPDATE project SET sealed = ?, updated_at = ?, version = version + 1 WHERE id = ?')
       .run(key ? 1 : 0, new Date().toISOString(), project);
     if (key) {
-      // Keys from an earlier time go. After turning off they stay: pictures and files need them until each has been opened.
+      // After turning off the old key stays: pictures and files need it until each has been opened.
       if (filesNeedKey(ctx, project)) throw new Error(tx('sealing.filesLeft'));
-      ctx.sqlite.prepare('DELETE FROM project_key WHERE project_id = ?').run(project);
-      if (!setProjectKey(ctx, userId, project, key.proof, key.wrapped)) throw new Error(tx('sealing.keysChanged'));
+      setProjectKey(ctx, project, key);
     }
     checkAll(ctx, project, itemsOf(ctx, [project]));
     return items.filter((i) => LIVE.has(i.kind) && i.id.includes('/') && typeof i.row['id'] === 'string').map((i) => i.row['id'] as string);

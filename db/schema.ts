@@ -774,7 +774,17 @@ export const oauthIdentities = sqliteTable(
   (t) => [primaryKey({ columns: [t.provider, t.subject] }), index('oauth_identity_user_idx').on(t.userId)],
 );
 
-/** Somebody's account key, which only their devices know. `proof` tells a device whether a typed one is right. */
+/** The key of each encrypted project, sealed with the key of the server (`secrets.ts`). Like the owner, it outlives the trash. */
+export const sealedKeys = sqliteTable('sealed_key', {
+  projectId: text('project_id').primaryKey(),
+  value: text('value').notNull(),
+});
+
+/**
+ * Not used any more: from when only people's devices could open the keys. Kept, because on a server
+ * that has encrypted something at that time these are the only ones there are. This one: `proof` of
+ * somebody's account key.
+ */
 export const accountKeys = sqliteTable('account_key', {
   userId: text('user_id')
     .primaryKey()
@@ -782,7 +792,7 @@ export const accountKeys = sqliteTable('account_key', {
   proof: text('proof').notNull(),
 });
 
-/** The keys of encrypted projects, each wrapped with somebody's account key. Like the owner, they outlive the trash. */
+/** Not used any more, see above: the keys of encrypted projects, each wrapped with somebody's account key. */
 export const projectKeys = sqliteTable(
   'project_key',
   {

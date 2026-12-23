@@ -138,7 +138,6 @@ describe('access', () => {
     const tries: Record<string, [string, unknown?][]> = {
       'GET /changelog/:releaseId': [[`/changelog/${x.release['id']}`]],
       'GET /graph/:id': [[`/graph/${id}`]],
-      'PUT /keys/:projectId': [[`/keys/${x.p['id']}`, { proof: 'p'.repeat(40), wrapped: 'w'.repeat(40) }]],
       'PUT /encryption/:projectId': [[`/encryption/${x.p['id']}`, { hold: null, key: null, texts: [] }]],
       'PUT /encryption/files/:kind/:id': [[`/encryption/files/image/bSecret`, {}]],
       'PUT /graph/:id': [[`/graph/${id}`, { nodes: {} }]],

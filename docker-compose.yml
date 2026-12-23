@@ -13,6 +13,8 @@ services:
       # The live server below. Both need the same secret.
       LIVE_URL: http://live:3001
       LIVE_SECRET: ${LIVE_SECRET:?Set LIVE_SECRET in .env, for example with openssl rand -hex 32}
+      # Optional, see .env.example.
+      SERVER_KEY: ${SERVER_KEY:-}
     volumes:
       - tasker-data:/data
     depends_on:

@@ -175,36 +175,3 @@ export async function openText(
   }
   return out.join('') + s.slice(at);
 }
-
-/* -------------------------------------------------------------------- Keys */
-
-/** Without I, L, O and U: easy to mistake when written down. */
-const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const CHECK = 3;
-
-const checkOf = async (raw: Bytes): Promise<Uint8Array> => new Uint8Array(await crypto.subtle.digest('SHA-256', raw)).subarray(0, CHECK);
-
-/** A key to write down: 14 groups of four, with a check for typing errors. */
-export async function showKey(raw: Bytes): Promise<string> {
-  let bits = '';
-  for (const b of [...raw, ...(await checkOf(raw))]) bits += b.toString(2).padStart(8, '0');
-  const letters = (bits.match(/.{5}/g) as string[]).map((b) => LETTERS[parseInt(b, 2)]).join('');
-  return (letters.match(/.{4}/g) as string[]).join('-');
-}
-
-/** `null`: mistyped or incomplete. */
-export async function readKey(shown: string): Promise<Bytes | null> {
-  const letters = shown.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
-  if (letters.length !== ((KEY + CHECK) * 8) / 5 || [...letters].some((l) => !LETTERS.includes(l))) return null;
-  const bits = [...letters].map((l) => LETTERS.indexOf(l).toString(2).padStart(5, '0')).join('');
-  const all = Uint8Array.from(bits.match(/.{8}/g) as string[], (b) => parseInt(b, 2));
-  const raw = all.slice(0, KEY);
-  return (await checkOf(raw)).every((b, i) => b === all[KEY + i]) ? raw : null;
-}
-
-/** A project key as the server may keep it: only the account key opens it. */
-export const wrapKey = async (account: Key, project: string, raw: Bytes): Promise<string> =>
-  toBase64Url(await sealBytes(account, `key.${project}`, raw));
-/** Throws if it was wrapped with another account key. */
-export const unwrapKey = (account: Key, project: string, wrapped: string): Promise<Bytes> =>
-  openBytes(account, `key.${project}`, fromBase64Url(wrapped));

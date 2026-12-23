@@ -183,9 +183,15 @@ because until then anyone who reaches the server can.
 | `TASKER_PORT` | 3000 | The app, the only port people need |
 | `LIVE_PORT` | 3001 | The live server, reachable from this machine only |
 | `TASKER_INSECURE_COOKIE` | 0 | `1` allows sign-in over plain http |
+| `SERVER_KEY` | made by the server | Seals the keys of encrypted projects in the database |
 
 **Back up** the `tasker-data` volume. `live-data` holds the last seconds of typing and the merge history of notes.
 Neither Postgres nor Redis is needed.
+
+Encrypted projects open on every device somebody signs in on, because the server keeps their keys. It seals them with
+`SERVER_KEY`, or with the file `server.key` beside the database. Whoever has only the database can read nothing;
+whoever has both, or runs the server, can. If that key is lost, encrypted projects cannot be opened any more, so back
+it up as well, best in another place than the data.
 
 **Reach it from anywhere** through a reverse proxy with TLS (Caddy, nginx, Cloudflare Tunnel). It has to pass
 WebSockets on for `/live`; nginx needs the `Upgrade` and `Connection` headers. Without a live server, do not buffer

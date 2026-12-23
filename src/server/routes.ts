@@ -1,7 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import {
-  accountKeyBody,
   archiveQuery,
   bulkBody,
   codecksImportBody,
@@ -26,7 +25,6 @@ import {
   moveBody,
   movingBody,
   outlineBody,
-  projectKeyBody,
   purgeBody,
   settingsBody,
   shareLinkBody,
@@ -100,7 +98,7 @@ import {
 } from './repo.js';
 import { getGraph, getSettings, putGraph, putSettings, SERVER_SETTINGS } from './settings.js';
 import { checkBytes, checkReplacement, strayFiles } from './sealedFiles.js';
-import { checkSealed, isSealed, keysOf, setAccountKey, setProjectKey } from './sealing.js';
+import { checkSealed, isSealed, keysOf } from './sealing.js';
 import { liveIds, marksFor, MOVING, setSealed, storedTexts, withTexts, type Moving } from './texts.js';
 import { endSignature } from './enddates.js';
 import { stampSignature } from './sidequests.js';
@@ -212,7 +210,7 @@ export function dataRoutes(
       c,
       bus,
       () => {
-        trashed = setSealed(ctx, userOf(c).id, c.req.param('projectId'), key, texts);
+        trashed = setSealed(ctx, c.req.param('projectId'), key, texts);
         return { ok: true };
       },
       { event: () => ({ type: 'reload', reason: tx(key ? 'routes.encrypted' : 'routes.decrypted') }) },
@@ -261,13 +259,13 @@ export function dataRoutes(
       const boot = openFile(ctx, viewerOf(c), file);
       if (!boot) return c.json({ error: tx('routes.notFound') }, 404);
       const isProject = fileOf(ctx, file)?.kind === 'project';
-      return c.json({ ...boot, milestoneLog: isProject ? loadLogs(ctx, [file]) : {}, addons: [], live });
+      return c.json({ ...boot, milestoneLog: isProject ? loadLogs(ctx, [file]) : {}, addons: [], live, keys: keysOf(ctx, boot.projects.map((p) => p.id)) });
     }
     const scope = scopeOf(c);
     const boot = loadBootstrap(ctx, scope);
     // Säulen, Glossar und Kataloge des Designbuchs sowie die Notizen sind per Token nicht freigegeben.
     const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], notes: [], sectionArchived: [] } : boot;
-    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id), live, strays: viaToken ? [] : strayFiles(ctx, scope) });
+    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id), live, strays: viaToken ? [] : strayFiles(ctx, scope), keys: viaToken ? {} : keysOf(ctx, scope) });
   });
 
   app.get('/archive', (c) => {
@@ -282,27 +280,6 @@ export function dataRoutes(
   app.get('/trash', (c) => c.json({ entries: loadTrash(ctx, ownedBy(ctx, userOf(c).id)), days: TRASH_DAYS }));
 
   app.get('/settings', (c) => c.json(getSettings(ctx, userOf(c).id)));
-
-  /* ------------------------------------------- Keys of encrypted projects */
-
-  app.get('/keys', (c) => c.json(keysOf(ctx, userOf(c).id)));
-
-  const keysChanged = (c: Context) => c.json({ error: tx('sealing.keysChanged'), current: keysOf(ctx, userOf(c).id) }, 409);
-
-  app.put('/keys', async (c) => {
-    const body = accountKeyBody.safeParse(await json(c));
-    if (!body.success) return fail(c, body.error);
-    return setAccountKey(ctx, userOf(c).id, body.data.was, body.data) ? c.json(keysOf(ctx, userOf(c).id)) : keysChanged(c);
-  });
-
-  app.put('/keys/:projectId', async (c) => {
-    const body = projectKeyBody.safeParse(await json(c));
-    if (!body.success) return fail(c, body.error);
-    const id = c.req.param('projectId');
-    const project = fileOf(ctx, id)?.projectId;
-    if (project !== id) return c.json({ error: tx('routes.notFound') }, 404);
-    return setProjectKey(ctx, userOf(c).id, id, body.data.proof, body.data.wrapped) ? c.json({ ok: true }) : keysChanged(c);
-  });
 
   app.get('/graph/:id', (c) => c.json(getGraph(ctx, c.req.param('id'))));
 

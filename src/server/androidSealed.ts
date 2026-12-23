@@ -36,23 +36,21 @@ async function main(): Promise<void> {
   let code = 1;
   try {
     const { api } = await import('../client/api.js');
-    const { createAccountKey, loadKeys } = await import('../client/keyring.js');
     const { encrypt } = await import('../client/encryption.js');
-    const { account } = await api.signUp({ email: 'demo@example.com', name: 'demo', password: 'demo-password-1234' });
-    const key = await createAccountKey(account.id);
+    await api.signUp({ email: 'demo@example.com', name: 'demo', password: 'demo-password-1234' });
     for (const name of ['Hidden one', 'Hidden two']) {
       const p = await api.create<Project>('project', { name });
       await api.create('task', { projectId: p.id, title: `Hidden task of ${name}`, desc: 'Hidden text\n\n- [ ] Hidden step', tags: ['Hidden label'] });
-      await encrypt(account.id, p.id);
+      await encrypt(p.id);
     }
     await api.create('project', { name: 'Open' });
     const gradle = spawn('./gradlew', [':engine:test', '--tests', '*SealedServerTest', '--console=plain', '-q'], {
       cwd: 'android',
       stdio: 'inherit',
-      env: { ...process.env, TASKER_TEST_URL: url, TASKER_TEST_KEY: key },
+      env: { ...process.env, TASKER_TEST_URL: url },
     });
     code = await new Promise<number>((r) => gradle.on('exit', (c) => r(c ?? 1)));
-    const boot = await api.bootstrap(null, async () => void (await loadKeys(account.id)));
+    const boot = await api.bootstrap(null);
     const note = boot.notes.find((n) => n.title === 'Hidden page');
     console.log('the web reads:', JSON.stringify(note?.desc), boot.tasks.map((t) => t.title));
     if (note?.desc !== 'Hidden: from A Hello from B') code ||= 2;

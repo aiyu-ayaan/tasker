@@ -6,10 +6,11 @@ import { join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import type { Hono } from 'hono';
-import { importKey, newKey, openText, sealBytes, sealName, sealText, toBase64Url, wrapKey, type Key } from '../shared/sealed.js';
+import { importKey, newKey, openText, sealName, sealText, toBase64Url, type Key } from '../shared/sealed.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { dataRoutes } from './routes.js';
+import { keysOf, setProjectKey } from './sealing.js';
 import { addUser, signedIn } from './testing.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'tasker-sealing-'));
@@ -115,32 +116,22 @@ describe('an encrypted project', () => {
   });
 });
 
-describe('the keys of a person', () => {
-  const proofOf = async (account: Key): Promise<string> => toBase64Url(await sealBytes(account, 'account', newKey()));
-
-  it('are kept wrapped, and only for projects they may open', async () => {
-    const account = await importKey(newKey());
-    const proof = await proofOf(account);
-    const wrapped = await wrapKey(account, secret['id'], newKey());
-    assert.deepEqual((await send(anna, 'GET', '/keys')).body, { proof: null, keys: {} });
-    // Without an account key nobody could open it.
-    assert.equal((await send(anna, 'PUT', `/keys/${secret['id']}`, { proof, wrapped })).status, 409);
-    assert.equal((await send(anna, 'PUT', '/keys', { was: null, proof, keys: {} })).status, 200);
-    assert.equal((await send(anna, 'PUT', `/keys/${secret['id']}`, { proof, wrapped })).status, 200);
-    assert.deepEqual((await send(anna, 'GET', '/keys')).body, { proof, keys: { [secret['id']]: wrapped } });
-    assert.deepEqual((await send(bob, 'GET', '/keys')).body, { proof: null, keys: {} });
-    assert.deepEqual((await send(bob, 'PUT', '/keys', { was: null, proof, keys: { [secret['id']]: wrapped } })).body, { proof, keys: {} });
-    assert.equal((await send(bob, 'PUT', `/keys/${secret['id']}`, { proof, wrapped })).status, 404);
+describe('the key of a project', () => {
+  it('comes with the start data for everybody who may open it, and lies sealed in the database', async () => {
+    const key = toBase64Url(newKey());
+    setProjectKey(ctx, secret['id'], key);
+    const keys = async (who: Hono, query = ''): Promise<unknown> => (await send(who, 'GET', `/bootstrap${query}`)).body['keys'];
+    assert.deepEqual(await keys(anna), { [secret['id']]: key });
+    assert.deepEqual(await keys(bob), {});
+    assert.equal(await keys(bob, `?file=${secret['id']}`), undefined, 'not shared');
+    assert.equal((await send(anna, 'PUT', `/share/${secret['id']}`, { level: 'account', role: 'view' })).status, 200);
+    assert.deepEqual(await keys(bob, `?file=${secret['id']}`), { [secret['id']]: key });
+    assert.doesNotMatch(JSON.stringify(ctx.sqlite.prepare('SELECT * FROM sealed_key').all()), new RegExp(key));
   });
 
-  it('are not replaced by a device that does not know the latest, or that would lose one', async () => {
-    const [a, b] = [await importKey(newKey()), await importKey(newKey())];
-    const [first, second] = [await proofOf(a), await proofOf(b)];
-    const wrapped = await wrapKey(a, secret['id'], newKey());
-    await send(anna, 'PUT', '/keys', { was: null, proof: first, keys: { [secret['id']]: wrapped } });
-    assert.equal((await send(anna, 'PUT', '/keys', { was: null, proof: second, keys: { [secret['id']]: wrapped } })).status, 409);
-    assert.equal((await send(anna, 'PUT', '/keys', { was: first, proof: second, keys: {} })).status, 409);
-    assert.equal((await send(anna, 'GET', '/keys')).body['proof'], first);
-    assert.equal((await send(anna, 'PUT', '/keys', { was: first, proof: second, keys: { [secret['id']]: wrapped } })).status, 200);
+  it('that the server cannot open any more closes only its own project', async () => {
+    setProjectKey(ctx, secret['id'], toBase64Url(newKey()));
+    ctx.sqlite.prepare("UPDATE sealed_key SET project_id = 'pOther'").run();
+    assert.deepEqual(keysOf(ctx, ['pOther', secret['id']]), {});
   });
 });

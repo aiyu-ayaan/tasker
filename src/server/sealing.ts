@@ -1,10 +1,10 @@
-import { projectRole } from './access.js';
 import type { DbCtx } from './db.js';
+import { openSecret, sealSecret } from './secrets.js';
 import { sealedFor } from '../shared/sealed.js';
 import { textSlots, type TextKind } from '../shared/sealedFields.js';
 import { tx } from '../shared/i18n/index.js';
 
-/** Encrypted projects as the server sees them: it keeps wrapped keys and sealed texts, and refuses readable ones. */
+/** Encrypted projects as the server sees them: it stores sealed texts only and refuses readable ones. It has the keys, for everybody who may open the project. */
 
 /** `*`, because migrations are tested on databases from before there was the column. */
 export const isSealed = (ctx: DbCtx, projectId: string | null): boolean =>
@@ -51,44 +51,25 @@ export function crossing<T>(fn: () => T): { result: T; crossed: string[] } {
 
 /* -------------------------------------------------------------------- Keys */
 
-export type Keys = { proof: string | null; keys: Record<string, string> };
+const aboutKey = (projectId: string): string => `project.${projectId}`;
 
-export function keysOf(ctx: DbCtx, userId: string): Keys {
-  const rows = ctx.sqlite.prepare('SELECT project_id, wrapped FROM project_key WHERE user_id = ?').all(userId) as {
-    project_id: string;
-    wrapped: string;
+/** The keys to these projects. Also of one that is no longer encrypted: its pictures and files may still need it. */
+export function keysOf(ctx: DbCtx, projects: string[]): Record<string, string> {
+  const rows = ctx.sqlite.prepare('SELECT project_id AS id, value FROM sealed_key WHERE project_id IN (SELECT value FROM json_each(?))').all(JSON.stringify(projects)) as {
+    id: string;
+    value: string;
   }[];
-  return {
-    proof: (ctx.sqlite.prepare('SELECT proof FROM account_key WHERE user_id = ?').pluck().get(userId) as string | undefined) ?? null,
-    keys: Object.fromEntries(rows.map((r) => [r.project_id, r.wrapped])),
-  };
+  return Object.fromEntries(
+    rows.flatMap(({ id, value }) => {
+      const key = openSecret(ctx, aboutKey(id), value);
+      if (!key) console.error(`The key of project ${id} does not open. Is SERVER_KEY or server.key another one than before?`);
+      return key ? [[id, key]] : [];
+    }),
+  );
 }
 
-const put = (ctx: DbCtx, userId: string, projectId: string, wrapped: string): void =>
+/** Takes the place of the one from an earlier time. */
+export const setProjectKey = (ctx: DbCtx, projectId: string, key: string): void =>
   void ctx.sqlite
-    .prepare('INSERT INTO project_key (project_id, user_id, wrapped) VALUES (?, ?, ?) ON CONFLICT (project_id, user_id) DO UPDATE SET wrapped = excluded.wrapped')
-    .run(projectId, userId, wrapped);
-
-/**
- * Sets the account key. `was` is the proof the device knew. If another device was faster, nothing
- * changes and the answer is `false`: its keys would be lost. Every stored key has to come along,
- * wrapped with the new one, for the same reason.
- */
-export const setAccountKey = (ctx: DbCtx, userId: string, was: string | null, next: { proof: string; keys: Record<string, string> }): boolean =>
-  ctx.sqlite.transaction(() => {
-    const now = keysOf(ctx, userId);
-    if (now.proof !== was || Object.keys(now.keys).some((id) => !next.keys[id])) return false;
-    ctx.sqlite
-      .prepare('INSERT INTO account_key (user_id, proof) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET proof = excluded.proof')
-      .run(userId, next.proof);
-    for (const [id, wrapped] of Object.entries(next.keys)) if (now.keys[id] || projectRole(ctx, { id: userId }, id)) put(ctx, userId, id, wrapped);
-    return true;
-  })();
-
-/** `proof`: the account key it was wrapped with. With an old one, nobody could open it any more. */
-export const setProjectKey = (ctx: DbCtx, userId: string, projectId: string, proof: string, wrapped: string): boolean =>
-  ctx.sqlite.transaction(() => {
-    if (keysOf(ctx, userId).proof !== proof) return false;
-    put(ctx, userId, projectId, wrapped);
-    return true;
-  })();
+    .prepare('INSERT INTO sealed_key (project_id, value) VALUES (?, ?) ON CONFLICT (project_id) DO UPDATE SET value = excluded.value')
+    .run(projectId, sealSecret(ctx, aboutKey(projectId), key));

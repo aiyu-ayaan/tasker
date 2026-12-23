@@ -7,16 +7,16 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { Hono } from 'hono';
 import type { Mark, Milestone, Project, Task } from '../shared/model.js';
-import { newKey } from '../shared/sealed.js';
+import { newKey, toBase64Url } from '../shared/sealed.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { listImages, syncImages } from './images.js';
 import { folderStore, imageStore, useImageStore } from './imageStore.js';
 import { dataRoutes } from './routes.js';
+import { setProjectKey } from './sealing.js';
 import { addUser, signedIn } from './testing.js';
 
 const saved = new Map<string, string>();
-let address = '';
 const storage = (m: Map<string, string>) => ({
   getItem: (k: string) => m.get(k) ?? null,
   setItem: (k: string, v: string) => void m.set(k, v),
@@ -30,11 +30,10 @@ Object.assign(globalThis, {
   location: { pathname: '/', search: '', hash: '' },
   localStorage: storage(saved),
   sessionStorage: storage(new Map()),
-  history: { state: null, replaceState: (_: unknown, __: string, to: string) => void (address = to) },
+  history: { state: null, replaceState: () => undefined },
 });
 const { api } = await import('../client/api.js');
 const { sealer, Sealer } = await import('../client/sealer.js');
-const keyring = await import('../client/keyring.js');
 const { openBytesOf } = await import('../client/sealedFiles.js');
 const { encrypt, decrypt, readableCopy } = await import('../client/encryption.js');
 const { checklistToSubtasks, deleteDrawing } = await import('../client/sealedWork.js');
@@ -69,7 +68,6 @@ before(async () => {
     wire += `${String(init?.body ?? '')}\n${await res.clone().text()}\n`;
     return res;
   }) as typeof fetch;
-  await keyring.createAccountKey(anna);
 });
 after(() => {
   globalThis.fetch = realFetch;
@@ -79,8 +77,7 @@ after(() => {
 beforeEach(async () => {
   project = await api.create<Project>('project', { name: 'P' });
   other = await api.create<Project>('project', { name: 'Open' });
-  sealer.learn({ id: project.id, sealed: true });
-  await keyring.keepProjectKey(anna, project.id, newKey());
+  setProjectKey(ctx, project.id, toBase64Url(newKey()));
   ctx.sqlite.prepare('UPDATE project SET sealed = 1 WHERE id = ?').run(project.id);
   ctx.sqlite.prepare('DELETE FROM mark WHERE project_id = ?').run(project.id);
   ctx.sqlite.prepare("UPDATE project SET name = '' WHERE id = ?").run(project.id);
@@ -238,7 +235,7 @@ describe('the client in an encrypted project', () => {
     const marksBefore = (await api.bootstrap()).marks.length;
 
     const second = await api.create<Project>('project', { name: 'Q' });
-    await keyring.keepProjectKey(anna, second.id, newKey());
+    setProjectKey(ctx, second.id, toBase64Url(newKey()));
     ctx.sqlite.prepare("UPDATE project SET sealed = 1, name = '' WHERE id = ?").run(second.id);
     ctx.sqlite.prepare('DELETE FROM mark WHERE project_id = ?').run(second.id);
     await api.bootstrap();
@@ -345,7 +342,7 @@ describe('the client in an encrypted project', () => {
 
     it('changes nothing but who can read it, in the archive and the trash too', async () => {
       const before = await all();
-      await encrypt(anna, other.id);
+      await encrypt(other.id);
       ctx.sqlite.prepare('DELETE FROM project WHERE id <> ?').run(other.id);
       ctx.sqlite.prepare('DELETE FROM trash WHERE project_id <> ?').run(other.id);
       wire = '';
@@ -360,17 +357,17 @@ describe('the client in an encrypted project', () => {
       assert.ok((await api.bootstrap()).releases.some((r) => r.name === 'xGoneRelease'));
 
       const full = await all();
-      await decrypt(anna, other.id);
+      await decrypt(other.id);
       assert.deepEqual(await all(), full);
       assert.ok(!dump().includes('tsk1.'));
     });
 
     it('gives a readable copy of all of it, encrypted or not', async () => {
-      const copy = async (): Promise<string> => (await readableCopy(other.id)).text();
+      const copy = async (): Promise<string> => (await readableCopy([other.id])).text();
       const inside = words.filter((w) => !['xCover', 'xOldLog'].includes(w) && !w.startsWith('xGone'));
       const before = await copy();
       for (const w of inside) assert.ok(before.includes(w), w);
-      await encrypt(anna, other.id);
+      await encrypt(other.id);
       const after = await copy();
       for (const w of [...inside, 'xCover']) assert.ok(after.includes(w), w);
       assert.ok(!after.includes('tsk1.'));
@@ -379,9 +376,8 @@ describe('the client in an encrypted project', () => {
     it('is refused if something changed meanwhile, or if the texts are readable', async () => {
       const { texts } = await api.texts([other.id], []);
       const swapped = texts.map(({ kind, id, was, texts: t }) => ({ kind, id, was, texts: t.map((x) => x.value) }));
-      const { proof } = await api.keys();
-      const put = (texts: typeof swapped, key: { proof: string; wrapped: string } | null): Promise<unknown> => api.putEncryption(other.id, { hold: null, key, texts });
-      const key = { proof: proof!, wrapped: 'w'.repeat(40) };
+      const put = (texts: typeof swapped, key: string | null): Promise<unknown> => api.putEncryption(other.id, { hold: null, key, texts });
+      const key = 'k'.repeat(43);
       await assert.rejects(put(swapped, key), /encrypted/);
       await assert.rejects(put(swapped.slice(1), key), /just now/);
       await assert.rejects(put(swapped, null), /just now/);
@@ -393,7 +389,7 @@ describe('the client in an encrypted project', () => {
 
     it('does not let "undo" bring readable texts back into the trash', async () => {
       const { undo } = await api.emptyTrash((await api.trash()).entries.filter((e) => e.projectId === other.id).map((e) => e.id));
-      await encrypt(anna, other.id);
+      await encrypt(other.id);
       await assert.rejects(api.steps(undo), /encrypted/);
       assert.equal(ctx.sqlite.prepare('SELECT count(*) FROM trash WHERE project_id = ?').pluck().get(other.id), 0);
     });
@@ -456,7 +452,7 @@ describe('the client in an encrypted project', () => {
       await api.trashImage(gone.id);
       const f = await api.addFile(other.id, new File(['FILECONTENT'], 'xFile.pdf'));
       await api.addFolder({ projectId: other.id, parentId: null, name: 'xFolder' });
-      await encrypt(anna, other.id);
+      await encrypt(other.id);
       ctx.sqlite.prepare('DELETE FROM project WHERE id <> ?').run(other.id);
       wire = '';
       assert.equal((await strays()).length, 3);
@@ -469,17 +465,16 @@ describe('the client in an encrypted project', () => {
       assert.deepEqual([await shown(`/api/bilder/${a.id}`), await shown(`/api/bilder/${gone.id}`), await shown(f.url)], ['PICTURE', 'GONE', 'FILECONTENT']);
       assert.equal((await upload(other.id)).id, a.id, 'found again');
 
-      await decrypt(anna, other.id);
+      await decrypt(other.id);
       assert.equal(await shown(`/api/bilder/${a.id}`), 'PICTURE');
-      await assert.rejects(encrypt(anna, other.id), /still being changed/);
+      await assert.rejects(encrypt(other.id), /still being changed/);
       // Another device, which has to get the key first.
       (sealer as unknown as { keys: Map<string, unknown> }).keys.delete(other.id);
-      await keyring.loadKeys(anna);
       await fixAll();
       assert.equal(await disk(other.id).then((d) => d.split('|').sort().join()), ['FILECONTENT', 'GONE', 'PICTURE', 'small GONE', 'small PICTURE'].join());
       assert.deepEqual(listImages(ctx, [other.id]).map((i) => i.name).sort(), ['xLost', 'xPicture']);
       assert.equal((await upload(other.id)).id, a.id, 'found again');
-      await encrypt(anna, other.id);
+      await encrypt(other.id);
       await fixAll();
       assert.equal(await shown(`/api/bilder/${a.id}`), 'PICTURE');
     });
@@ -500,54 +495,22 @@ describe('the client in an encrypted project', () => {
     });
   });
 
-  describe('with a link that carries the key', () => {
-    /** Forgets the key, like a device that never had it. */
-    const forget = async (hash: string): Promise<void> => {
-      (sealer as unknown as { keys: Map<string, unknown> }).keys.delete(project.id);
-      Object.assign(location, { hash });
-      assert.equal(keyring.takeLinkKeys(), !!hash);
-    };
-    const title = async (user: string | null): Promise<string | undefined> => (await api.bootstrap(null, (body) => keyring.unlock(user, body))).tasks.find((t) => t.projectId === project.id)?.title;
-    let link: string;
-
-    beforeEach(async () => {
-      await api.create('task', { projectId: project.id, title: 'xLinked' });
-      link = await keyring.linkWith(anna, [project.id, other.id]);
-      assert.match(link, new RegExp(`^#key=${project.id}\\.[\\w-]{43}$`));
-    });
-
-    it('opens it without an account, now and later, and leaves no key in the address or on the server', async () => {
-      await forget(link);
-      assert.equal(address, '/');
-      assert.equal(await title(null), 'xLinked');
-      await forget('');
-      assert.equal(await title(null), 'xLinked');
-      assert.equal(await keyring.linkWith(null, [project.id]), link);
-      hidden(link.split('.')[1] as string);
-    });
-
-    it('a wrong key opens nothing and does not take the place of the right one', async () => {
-      await forget(link);
-      await title(null);
-      await forget(`#key=${project.id}.${'A'.repeat(43)}`);
-      assert.equal(await title(null), 'xLinked');
-      saved.delete(`tasker.linkKey.${project.id}`);
-      await forget(`#key=${project.id}.${'A'.repeat(43)}`);
-      assert.equal(await title(null), 'Encrypted');
-      assert.ok(![...saved.keys()].includes(`tasker.linkKey.${project.id}`));
-    });
-
-    it('is kept with the account, for the other devices', async () => {
-      // The account has no key for it, and a damaged one for another project.
-      ctx.sqlite.prepare('UPDATE project_key SET project_id = ? WHERE project_id = ?').run(other.id, project.id);
-      await forget(link);
-      assert.equal(await title(anna), 'xLinked');
-      assert.ok((await api.keys()).keys[project.id]);
-      assert.ok(![...saved.keys()].some((k) => k.startsWith('tasker.linkKey.')));
-    });
+  it('opens on a device that was never there, and with a new key after it was off for a while', async () => {
+    await api.create('task', { projectId: project.id, title: 'xAnywhere' });
+    const keys = (sealer as unknown as { keys: Map<string, unknown> }).keys;
+    const title = async (): Promise<string | undefined> => (await api.bootstrap()).tasks.find((t) => t.projectId === project.id)?.title;
+    keys.clear();
+    assert.equal(await title(), 'xAnywhere');
+    // Another device turned it off and on again; this one still has the old key.
+    const old = keys.get(project.id);
+    await decrypt(project.id);
+    await encrypt(project.id);
+    keys.set(project.id, old);
+    assert.equal(await title(), 'xAnywhere');
+    assert.notEqual(keys.get(project.id), old);
   });
 
-  it('without the key shows that it is locked, changes nothing, and opens with the recovery key', async () => {
+  it('without the key shows that it is locked, and changes nothing', async () => {
     const task = await api.create<Task>('task', { projectId: project.id, title: 'xSecret' });
     const raw = await (await app(`/api/bootstrap`)).json();
     const stranger = new Sealer();
@@ -556,15 +519,6 @@ describe('the client in an encrypted project', () => {
     const seen = (await stranger.open(raw)) as { tasks: Task[] };
     assert.equal(seen.tasks.find((t) => t.id === task.id)?.title, 'Encrypted');
     await assert.rejects(stranger.seal(`/api/kind/task/${task.id}`, JSON.stringify({ version: 1, changes: { title: 'Encrypted' } })), /encrypted/);
-
-    const shown = (await keyring.recoveryKey(anna)) as string;
-    saved.clear();
-    assert.equal(await keyring.loadKeys(anna), 'locked');
-    await assert.rejects(keyring.keepProjectKey(anna, project.id, newKey()), /recovery key/);
-    assert.equal(await keyring.enterAccountKey(anna, shown.replace(/.$/, (c) => (c === '0' ? '1' : '0'))), false);
-    assert.equal(await keyring.enterAccountKey(anna, shown.toLowerCase()), true);
-    assert.equal(await keyring.loadKeys(anna), 'ready');
-    assert.ok(sealer.keyOf(project.id));
   });
 });
 

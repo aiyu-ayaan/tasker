@@ -7,7 +7,6 @@ import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
-import { RecoveryKey } from './Encryption.js';
 import { tx } from '../../shared/i18n/index.js';
 import { Code, message, Row } from './setParts.js';
 
@@ -161,9 +160,6 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
 
       <h3>{tx('dialogs.password')}</h3>
       <PasswordForm />
-
-      <h3>{tx('sealing.recoveryKey')}</h3>
-      <RecoveryKey />
 
       <h3>{tx('dialogs.session')}</h3>
       <Row label={tx('dialogs.signOut')} hint={tx('settings.signOutHint')}>
@@ -332,9 +328,9 @@ export function clients(url: string, token: string): Client[] {
   ];
 }
 
-/** For encrypted projects: the same tools as a program on one's own computer, which has the key. */
+/** For encrypted projects: the same tools as a program on one's own computer, which opens and seals the texts. */
 export function bridge(origin: string, token: string): { lang: string; code: string }[] {
-  const env = { TASKER_URL: origin, TASKER_TOKEN: token, TASKER_RECOVERY_KEY: 'YOUR_RECOVERY_KEY' };
+  const env = { TASKER_URL: origin, TASKER_TOKEN: token };
   const flags = Object.entries(env).map(([k, v]) => `-e ${k}=${v}`).join(' ');
   return [
     { lang: 'bash', code: `curl -fo tasker-mcp.cjs ${origin}/tasker-mcp.cjs\nclaude mcp add tasker --scope user ${flags} -- node "$PWD/tasker-mcp.cjs"` },

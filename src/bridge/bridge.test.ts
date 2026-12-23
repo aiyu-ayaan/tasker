@@ -29,7 +29,6 @@ describe('the bridge for agents', () => {
   let server: ServerType;
   let url: string;
   let token: string;
-  let key: string;
   let project: Project;
   let agent: Client;
 
@@ -67,15 +66,13 @@ describe('the bridge for agents', () => {
     }) as typeof fetch;
 
     const { api } = await import('../client/api.js');
-    const { createAccountKey } = await import('../client/keyring.js');
     const { encrypt } = await import('../client/encryption.js');
     const { account } = await api.signUp({ email: 'anna@example.com', name: 'anna', password: 'anna-password' });
-    key = await createAccountKey(account.id);
     project = await api.create<Project>('project', { name: 'Hidden project' });
     await api.create('task', { projectId: project.id, title: 'Hidden task', desc: '- [ ] Hidden step', tags: ['hidden label'] });
-    await encrypt(account.id, project.id);
+    await encrypt(project.id);
     token = createToken(ctx, account.id, 'agent').token;
-    agent = await start({ TASKER_URL: `${url}/`, TASKER_TOKEN: token, TASKER_RECOVERY_KEY: key });
+    agent = await start({ TASKER_URL: `${url}/`, TASKER_TOKEN: token });
   });
   after(async () => {
     await agent?.close();
@@ -85,7 +82,7 @@ describe('the bridge for agents', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('reads and writes with the same tools, and the server sees nothing', async () => {
+  it('reads and writes with the same tools, and the server stores nothing readable', async () => {
     assert.equal((await call('list_projects'))['projects'][0].name, 'Hidden project');
     const [found] = (await call('list_tasks', { query: 'hidden TASK', projectId: 'hidden project' }))['tasks'];
     assert.deepEqual([found.title, found.tags], ['Hidden task', ['hidden label']]);
@@ -111,9 +108,8 @@ describe('the bridge for agents', () => {
   it('labels and moves across projects with different keys', async () => {
     const { api } = await import('../client/api.js');
     const { encrypt } = await import('../client/encryption.js');
-    const { account } = (await api.me()) as { account: { id: string } };
     const second = await api.create<Project>('project', { name: 'Hidden second' });
-    await encrypt(account.id, second.id);
+    await encrypt(second.id);
     const open = await api.create<Project>('project', { name: 'Open' });
     const make = async (projectId: string, title: string): Promise<string> => (await call('create_task', { projectId, title }))['id'];
     const [a, b] = [await make(project.id, 'Hidden a'), await make(second.id, 'Hidden b')];
@@ -133,13 +129,13 @@ describe('the bridge for agents', () => {
     const ask = async (method: string, path: string, auth = `Bearer ${token}`): Promise<number> => (await realFetch(url + path, { method, headers: { authorization: auth } })).status;
     assert.equal(await ask('GET', '/mcp/api/bootstrap', 'Bearer tsk_wrong'), 401);
     assert.equal(await ask('GET', '/mcp/api/bootstrap'), 200);
-    for (const [method, path] of [['PUT', '/keys'], ['PUT', `/encryption/${project.id}`], ['GET', `/share/${project.id}`], ['POST', '/trash/purge'], ['POST', '/steps'], ['GET', '/events'], ['GET', '/bootstrap/../users']] as const) {
+    for (const [method, path] of [['PUT', `/encryption/${project.id}`], ['GET', `/share/${project.id}`], ['POST', '/trash/purge'], ['POST', '/steps'], ['GET', '/events'], ['GET', '/bootstrap/../users']] as const) {
       assert.equal(await ask(method, `/mcp/api${path}`), 404, `${method} ${path}`);
     }
-    assert.equal(await ask('GET', '/api/keys'), 401);
+    assert.equal(await ask('GET', '/api/bootstrap'), 200);
   });
 
-  it('does not start with a wrong key', async () => {
-    await assert.rejects(start({ TASKER_URL: url, TASKER_TOKEN: token, TASKER_RECOVERY_KEY: 'WRONG' }));
+  it('does not start with a wrong token', async () => {
+    await assert.rejects(start({ TASKER_URL: url, TASKER_TOKEN: 'WRONG' }));
   });
 });

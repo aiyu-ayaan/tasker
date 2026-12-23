@@ -22,23 +22,18 @@ function memory(): Storage {
   };
 }
 
-/** Name under which the client keeps the account key. Here there is only one person. */
-const ME = 'me';
-
 /** The tools on top of the web client's own requests, so there is one place that seals and opens. */
-export async function connect(url: string, token: string, recoveryKey: string, send: typeof fetch = fetch): Promise<McpServer> {
+export async function connect(url: string, token: string, send: typeof fetch = fetch): Promise<McpServer> {
   Object.assign(globalThis, { location: { pathname: '/', search: '', hash: '' }, localStorage: memory(), sessionStorage: memory() });
   const base = url.replace(/\/(mcp)?\/*$/, '');
   globalThis.fetch = ((path: string, init?: RequestInit) =>
     send(`${base}/mcp${path}`, { ...init, headers: { ...(init?.headers as Record<string, string>), authorization: `Bearer ${token}` } })) as typeof fetch;
   // Only now: they look for the browser when they are loaded.
   const { api: client, request, ApiError } = await import('../client/api.js');
-  const keyring = await import('../client/keyring.js');
   const { checklistToSubtasks } = await import('../client/sealedWork.js');
   const { sealer } = await import('../client/sealer.js');
-  if (!(await keyring.enterAccountKey(ME, recoveryKey))) throw new Error('TASKER_RECOVERY_KEY is not the recovery key of this account.');
 
-  const load = async (): Promise<Bootstrap> => (await client.bootstrap(null, (body) => keyring.unlock(ME, body))) as unknown as Bootstrap;
+  const load = async (): Promise<Bootstrap> => (await client.bootstrap(null)) as unknown as Bootstrap;
 
   /** What the server does by reading a text, the client has to do in an encrypted project. */
   const instead = async (method: string, path: string, body: unknown): Promise<unknown> => {

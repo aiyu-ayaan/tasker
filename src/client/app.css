@@ -5704,34 +5704,9 @@ body:has(.bulk) .toast {
   pointer-events: none;
 }
 
-/* Encryption: the recovery key, and what stands in place of closed texts. */
-.enc-key {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
-  margin-bottom: 14px;
-}
-.enc-key form {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
-  width: 100%;
-}
-.enc-key .field {
-  width: 100%;
-}
-.enc-key code {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-.enc-key p,
+/* Encryption, and what stands in place of closed texts. */
 .enc-row {
   margin: 0;
-}
-.enc-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -5749,8 +5724,5 @@ body:has(.bulk) .toast {
   border-radius: 10px;
 }
 .enc-locked p {
-  margin: 0 0 10px;
-}
-.enc-locked .enc-key {
   margin: 0;
 }

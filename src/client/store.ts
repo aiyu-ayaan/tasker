@@ -1,5 +1,4 @@
 import { decrypt, encrypt } from './encryption.js';
-import { loadKeys, unlock } from './keyring.js';
 import { startOpening } from './sealedFiles.js';
 import { checklistToSubtasks, deleteDrawing } from './sealedWork.js';
 import { sealer } from './sealer.js';
@@ -491,12 +490,16 @@ export const useStore = create<State>((set, get) => ({
   setSharing: (sharing) => set({ sharing }),
   showEncryption: (encryption) => set({ encryption }),
   setEncryption: async (id, on) => {
-    const { me } = get();
-    if (!me) return;
-    await (on ? encrypt : decrypt)(me, id);
-    // The steps still hold the texts as they were before.
-    set({ undoStack: [] });
-    await get().load();
+    const projects = get().boot?.projects ?? [];
+    // Its sub-projects show up in it, so they go along. It comes last: if one fails, trying again does the rest.
+    const all = withSubProjects(projects, id).filter((p) => projects.find((x) => x.id === p)?.sealed !== on);
+    try {
+      for (const p of all.reverse()) await (on ? encrypt : decrypt)(p);
+    } finally {
+      // The steps still hold the texts as they were before.
+      set({ undoStack: [] });
+      await get().load();
+    }
     get().say(tx(on ? 'routes.encrypted' : 'routes.decrypted'));
   },
   archive: null,
@@ -505,15 +508,10 @@ export const useStore = create<State>((set, get) => ({
   trashDays: 30,
 
   load: async () => {
-    const { me } = get();
-    // Without its keys a project stays closed; everything else must open all the same.
-    const open = async (body: unknown): Promise<unknown> => unlock(me, body).catch(console.error);
     set({ loading: true, error: null });
     try {
-      const [boot, settings] = await Promise.all([api.bootstrap(undefined, open), get().guest ? get().settings : api.settings()]);
+      const [boot, settings] = await Promise.all([api.bootstrap(), get().guest ? get().settings : api.settings()]);
       const strays = boot.strays ?? [];
-      // Of a project that was encrypted until just now nothing is locked, but its pictures still need the key.
-      if (me && strays.length) await loadKeys(me).catch(console.error);
       if (sealer.any || strays.length) await startOpening();
       const known = (id: string): boolean => boot.projects.some((p) => p.id === id);
       // Opened by its link there is exactly one project.

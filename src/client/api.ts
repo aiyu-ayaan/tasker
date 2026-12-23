@@ -132,20 +132,16 @@ export async function request<T>(path: string, init?: RequestInit, before?: (bod
   } catch {
     // For example a page of the proxy; the status says enough.
   }
-  if (sealer.concerns(raw)) {
-    sealer.learn(body);
-    await before?.(body);
-    body = await sealer.open(body);
-  }
+  const concerns = sealer.concerns(raw);
+  if (concerns) sealer.learn(body);
+  await before?.(body);
+  if (concerns) body = await sealer.open(body);
   if (!res.ok) throw new ApiError(body?.error ?? `HTTP ${res.status}`, res.status, body?.current);
   return body as T;
 }
 
 const post = <T>(path: string, body?: unknown): Promise<T> =>
   request<T>(path, { method: 'POST', ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-
-/** The keys as the server has them; `proof` belongs to the account key they are wrapped with. */
-export type StoredKeys = { proof: string | null; keys: Record<string, string> };
 
 export type ArchiveEntry = {
   kind: 'task' | 'milestone';
@@ -312,17 +308,13 @@ export const api = {
 
   status: () => request<{ database: string; boots: number; firstBootAt: string }>('/api/status'),
 
-  /** `unlock` may bring missing keys before the texts are opened. It gets them as they came. */
-  bootstrap: (file = FILE, unlock?: (body: unknown) => Promise<unknown>) =>
+  /** Brings the keys to encrypted projects along. They open what comes with them. */
+  bootstrap: (file = FILE) =>
     request<Bootstrap>(`/api/bootstrap${file ? `?file=${file}` : ''}`, undefined, async (body) => {
-      if (sealer.locked.length) await unlock?.(body);
+      const boot = body as { keys?: Record<string, string> } | null;
+      await sealer.takeKeys(boot?.keys ?? {});
+      if (boot) delete boot.keys;
     }),
-
-  keys: () => request<StoredKeys>('/api/keys'),
-  putKeys: (was: string | null, proof: string, keys: Record<string, string>) =>
-    request<StoredKeys>('/api/keys', { method: 'PUT', body: JSON.stringify({ was, proof, keys }) }),
-  putProjectKey: (projectId: string, proof: string, wrapped: string) =>
-    request<{ ok: true }>(`/api/keys/${projectId}`, { method: 'PUT', body: JSON.stringify({ proof, wrapped }) }),
 
   share: (id: string) => request<ShareInfo>(`/api/share/${id}`),
 
@@ -353,7 +345,7 @@ export const api = {
   restore: <T>(kind: 'task' | 'milestone', id: string) =>
     post<T & { moved?: true }>(`/api/kind/${kind}/${id}/restore`),
 
-  putEncryption: (project: string, body: { hold: string | null; key: { proof: string; wrapped: string } | null; texts: SwappedText[] }) =>
+  putEncryption: (project: string, body: { hold: string | null; key: string | null; texts: SwappedText[] }) =>
     request<{ ok: true }>(`/api/encryption/${project}`, { method: 'PUT', body: JSON.stringify(body) }),
 
   /** Gives pictures and files the key their project has now. */
