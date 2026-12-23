@@ -100,7 +100,7 @@ private fun Profile(a: Account) {
     val saved = stringResource(R.string.saved)
     Block(stringResource(R.string.profile)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(avatar, { avatar = it.take(16) }, Modifier.width(80.dp), label = { Text("🙂") }, singleLine = true, shape = MaterialTheme.shapes.medium)
+            OutlinedTextField(avatar, { avatar = it.take(16) }, Modifier.width(104.dp), label = { Text(stringResource(R.string.avatar), maxLines = 1) }, singleLine = true, shape = MaterialTheme.shapes.medium)
             OutlinedTextField(name, { name = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.your_name)) }, singleLine = true, shape = MaterialTheme.shapes.medium)
         }
         Small(a.email)

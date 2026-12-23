@@ -61,6 +61,7 @@
     <string name="theme_dark">Dark</string>
     <string name="appearance">Appearance</string>
     <string name="font">Font for texts</string>
+    <string name="avatar">Avatar</string>
     <string name="your_name">Your name</string>
     <string name="guest_name_hint">Others see it when you write on a page together.</string>
     <string name="profile">Profile</string>

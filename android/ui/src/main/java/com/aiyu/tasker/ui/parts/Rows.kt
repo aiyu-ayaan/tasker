@@ -53,20 +53,23 @@ fun StatusButton(ws: Workspace, t: Task, enabled: Boolean, size: Dp = 22.dp) {
     ) { StatusMark(status, size = size, faded = ownImplicit(t, implicitStatus(ws, t))) }
 }
 
-/** One task in a list. Tap opens it, holding it opens its menu; with a selection running, a tap adds to it. */
+/** One task in a list. Tap opens it, holding it opens its menu; with a selection running ([multi]), a tap adds to it. */
 @Composable
 fun TaskRow(
     ws: Workspace, t: Task, modifier: Modifier = Modifier, depth: Int = 0, project: Boolean = false, milestone: Boolean = false,
-    picked: Boolean = false, picking: Boolean = false, canEdit: Boolean = true, fold: (@Composable () -> Unit)? = null, onMenu: () -> Unit, onOpen: () -> Unit,
+    picked: Boolean = false, multi: Set<String> = emptySet(), canEdit: Boolean = true, fold: (@Composable () -> Unit)? = null, onMenu: () -> Unit, onOpen: () -> Unit,
 ) {
-    val back by androidx.compose.animation.animateColorAsState(if (picked) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, label = "picked")
+    val shell = LocalShell.current
+    val chosen = t.id in multi
+    val onTap = { if (multi.isEmpty()) onOpen() else shell.tasker.toggleMulti(t.id) }
+    val back by androidx.compose.animation.animateColorAsState(if (picked || chosen) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, label = "picked")
     Row(
         modifier.fillMaxWidth().sharedSurface("task-${t.id}").clip(MaterialTheme.shapes.medium).background(back)
-            .combinedClickable(onLongClick = onMenu, onClick = onOpen)
+            .combinedClickable(onLongClick = onMenu, onClick = onTap)
             .padding(start = 4.dp + 20.dp * depth.coerceAtMost(5), end = 8.dp).heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (picking) Checkbox(picked, { onOpen() }) else StatusButton(ws, t, canEdit)
+        if (multi.isNotEmpty()) Checkbox(chosen, { onTap() }) else StatusButton(ws, t, canEdit)
         Column(Modifier.weight(1f).padding(vertical = 8.dp), Arrangement.spacedBy(3.dp)) {
             Text(
                 titleOf(t.title), style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis,

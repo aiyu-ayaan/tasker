@@ -63,7 +63,7 @@ fun DesignBook(state: TaskerState, padding: PaddingValues) {
         when (part) {
             Part.Outline -> outlinePart(shell, state, book, may, filter) { filter = it }
             Part.Read -> readPart(book, state)
-            Part.Overview -> overviewPart(shell, ws, book, may)
+            Part.Overview -> overviewPart(shell, ws, book, state.multi, may)
             Part.Log -> logPart(shell, book)
         }
     }
@@ -255,7 +255,7 @@ private fun LazyListScope.readPart(book: Book, state: TaskerState) {
     if (book.sections.isEmpty()) item("none") { EmptyState(Icons.Rounded.AutoStories, stringResource(R.string.dbook_empty)) }
 }
 
-private fun LazyListScope.overviewPart(shell: Shell, ws: Workspace, book: Book, may: Boolean) {
+private fun LazyListScope.overviewPart(shell: Shell, ws: Workspace, book: Book, multi: Set<String>, may: Boolean) {
     item("sum") {
         Column(Modifier.padding(12.dp), Arrangement.spacedBy(12.dp)) {
             SegBar(Maturity.entries.asReversed().map { m -> maturityColor(m) to book.sections.count { it.maturity == m } }.filter { it.second > 0 }, Modifier.fillMaxWidth().height(12.dp))
@@ -271,7 +271,7 @@ private fun LazyListScope.overviewPart(shell: Shell, ws: Workspace, book: Book, 
         item("orphans") { SectionTitle(stringResource(R.string.orphans), Modifier.padding(horizontal = 12.dp), book.orphans.size.toString()) }
         items(book.orphans, { "o-${it.id}" }) { t ->
             val title = stringResource(R.string.assign_section)
-            TaskRow(ws, t, canEdit = may, fold = if (!may) null else ({ TextButton({ shell.menu(title) { book.sections.map { s -> MenuItem.Entry("§${s.num} ${titleOf(s.task.title)}") { shell.tasker.patch("task", t.id, mapOf("sectionId" to js(s.id))) } } } }) { Text("§") } }), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.select(t.id) }
+            TaskRow(ws, t, multi = multi, canEdit = may, fold = if (!may) null else ({ TextButton({ shell.menu(title) { book.sections.map { s -> MenuItem.Entry("§${s.num} ${titleOf(s.task.title)}") { shell.tasker.patch("task", t.id, mapOf("sectionId" to js(s.id))) } } } }) { Text("§") } }), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.select(t.id) }
         }
     }
 }

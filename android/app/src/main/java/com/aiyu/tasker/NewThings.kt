@@ -94,7 +94,7 @@ fun BulkBar(state: TaskerState, modifier: Modifier = Modifier) {
     val status = stringResource(R.string.status); val prio = stringResource(R.string.priority); val mark = stringResource(R.string.mark); val labels = stringResource(R.string.labels); val move = stringResource(R.string.move_to); val more = stringResource(R.string.more)
     HorizontalFloatingToolbar(true, modifier, FloatingToolbarDefaults.vibrantFloatingToolbarColors()) {
         IconButton({ t.setMulti(emptySet()) }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear_selection)) }
-        Text(pluralStringResource(R.plurals.selected_n, tasks.size, tasks.size), style = MaterialTheme.typography.labelLarge)
+        Text(pluralStringResource(R.plurals.selected_n, tasks.size, tasks.size), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
         IconButton({ shell.menu(status) { SetStatus.entries.map { s -> MenuItem.Entry(stringResource(s.label), { StatusMark(s.shown()) }) { t.bulk(Bulk.SetStatus(s)) } } } }) { Icon(Icons.Rounded.TaskAlt, status) }
         IconButton({ shell.menu(prio) { (0..3).map { p -> MenuItem.Entry(stringResource(prioLabel(p)), { PrioMark(p) }) { t.bulk(Bulk.Prio(p)) } } } }) { Icon(Icons.Rounded.SignalCellularAlt, prio) }
         IconButton({ shell.menu(move) { if (one != null) placeMenu(shell, ws, one, null) { t.bulk(Bulk.Move(it)) } else ws.projects.filter { state.mayEdit(it.id) }.map { p -> MenuItem.Entry(p.name) { t.bulk(Bulk.Move(Place(projectId = p.id))) } } } }) { Icon(Icons.Rounded.DriveFileMove, move) }
