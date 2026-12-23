@@ -3,7 +3,26 @@ import { describe, it } from 'node:test';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
 import { isCallout, pageIdOf, searchPages } from '@shared/pageBlocks.js';
 import type { Note } from '@shared/model.js';
-import { deleteBlock, duplicateBlock, flipToggle, insertPageLink, makeCallout, makeToggle, pageBlocks, turnInto } from './blocks.js';
+import {
+  belowColumnTitle,
+  deleteBlock,
+  duplicateBlock,
+  flipToggle,
+  insertBelow,
+  insertEquation,
+  insertLink,
+  insertPageLink,
+  insertSynced,
+  liftItem,
+  makeCallout,
+  makeColumns,
+  makeToggle,
+  newTodo,
+  pageBlocks,
+  setColor,
+  turnInto,
+} from './blocks.js';
+import { insertBlock, moveBlock, toggleList } from './plugins.js';
 import { parseMarkdown, roundTrip, serializeMarkdown } from './markdown.js';
 import { schema } from './schema.js';
 
@@ -23,7 +42,8 @@ function run(text: string, at: string, cmd: Command): string {
 const N = schema.nodes;
 const key = (name: string): Command => (state, dispatch) => {
   const press = { key: name, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, keyCode: 0 } as KeyboardEvent;
-  return !!pageBlocks()[0]!.props.handleKeyDown!.call(pageBlocks()[0]!, { state, dispatch } as never, press);
+  const keys = pageBlocks({ page: () => null, person: () => null } as never)[0]!;
+  return !!keys.props.handleKeyDown!.call(keys, { state, dispatch } as never, press);
 };
 
 describe('Editor: the blocks of the / menu', () => {
@@ -73,5 +93,69 @@ describe('Editor: the blocks of the / menu', () => {
     const page = (id: string, title: string, projectId = 'p'): Note => ({ id, title, projectId, version: 1, parentId: null, icon: '', desc: '', order: 0, updatedAt: '2026-01-01' });
     const notes = [page('a', 'Big plan', 'q'), page('b', 'Big plan'), page('c', 'Plan'), page('d', 'Plan B')];
     assert.deepEqual(searchPages(notes, 'plan', 'p', 'd').map((n) => n.id), ['c', 'b', 'a']);
+  });
+
+  it('every new block is stored as the text it was', () => {
+    for (const t of [
+      '[a](color:red) b [c](color:blue-bg)',
+      '$`E=mc^2`$ and $`x_1`$',
+      '```math\n\\frac{a}{b}\n```',
+      '- ▥ One\n\n  Text\n\n  - a\n  - b\n\n  ![[katalog:x]]\n\n  ---\n\n  | a |\n  | --- |\n  | b |\n\n- ▥ Two\n\n  - [ ] c',
+      '[⟳ Title](/s/n1)',
+      '[Call](button:task?title=Call%20Bob%20%28now%29)',
+      '[@Name](person:u-1)',
+      '[my_film (1).mp4](/api/files/f1.mp4)',
+    ]) {
+      assert.equal(roundTrip(t), t);
+    }
+  });
+
+  it('colours a line without its sign and without touching links', () => {
+    assert.equal(run('Hello', 'He', setColor('color:red')), '[Hello](color:red)');
+    assert.equal(run('- ▾ More', 'Mo', setColor('color:red')), '- ▾ [More](color:red)');
+    assert.equal(run('a [b](https://x.y) c', 'a', setColor('color:red-bg')), '[a ](color:red-bg)[b](https://x.y)[ c](color:red-bg)');
+    assert.equal(run('[a](color:red) [b](/s/n1)', 'a', setColor(null)), 'a [b](/s/n1)');
+    assert.equal(run('[a](color:red)', 'a', setColor('color:blue')), '[a](color:blue)');
+    assert.equal(run('[TOC]', 'TOC', setColor('color:red')), '[TOC]');
+    // A bracket alone would end the link.
+    const odd = run('see a] b', 'see', setColor('color:red'));
+    assert.equal(roundTrip(odd), odd);
+    assert.equal(parseMarkdown(odd).textContent, 'see a] b');
+  });
+
+  it('columns keep every entry a column', () => {
+    assert.equal(run('', '', makeColumns(2)), '- ▥ Column 1\n- ▥ Column 2');
+    const two = '- ▥ One\n\n  Body\n\n  - a\n  - b\n\n- ▥ Two';
+    assert.equal(run('- ▥ OneX\n- ▥ Two', 'One', key('Enter')), '- ▥ One\n\n  X\n- ▥ Two');
+    // Whatever is done in a column, the list stays one of columns.
+    const kept = (text: string, at: string, cmd: Command, has: string): void => {
+      const now = roundTrip(run(text, at, cmd));
+      assert.ok(now.startsWith('- ▥ One\n') && now.endsWith('\n- ▥ Two') && now.includes(has), now);
+    };
+    kept('- ▥ One\n- ▥ Two', 'One', belowColumnTitle, '');
+    kept(two, 'Body', turnInto(N.heading, { level: 2 }), '\n  ## Body\n');
+    kept(two, 'Body', toggleList(N.bullet_list, false), '\n  - [ ] Body\n');
+    kept(two, 'Body', insertBlock(N.horizontal_rule.create()), '\n  Body\n\n  ---\n');
+    kept(two, 'b', liftItem, '\n  - a\n\n  b\n');
+    kept(two, 'Body', makeToggle, '\n  - ▾ Body\n');
+    assert.equal(run(two, 'Body', moveBlock(-1)), two);
+    assert.equal(run(two, 'Two', moveBlock(-1)), '- ▥ Two\n\n- ▥ One\n\n  Body\n\n  - a\n  - b');
+    assert.equal(run('- ▥ One\n- ▥ Two', '▥ ', key('Backspace')), 'One\n\n- ▥ Two');
+  });
+
+  it('equations, synced pages, buttons and persons', () => {
+    assert.equal(run('ab', 'a', insertEquation), 'a$`x`$b');
+    assert.equal(run('See', 'See', insertSynced('n1', 'A [draft]')), 'See\n\n[⟳ A draft](/s/n1)');
+    assert.equal(run('Hi', 'Hi', insertLink('@Bob', 'person:u1')), 'Hi[@Bob](person:u1) ');
+    assert.equal(run('Hi [@Bob](person:u1) x', '@Bob', key('Backspace')), 'Hi  x');
+    assert.equal(run('Hi [Red](color:red) x', 'Red', key('Backspace')), 'Hi [Red](color:red) x');
+  });
+
+  it('a button puts its line below the block it stands in', () => {
+    const below = (text: string, at: string) => run(text, at, (state, d) => (d?.(insertBelow(state, state.selection.from, newTodo('New'))), true));
+    assert.equal(below('[B](button:todo?title=x)\n\nafter', 'B'), '[B](button:todo?title=x)\n\n- [ ] New\n\nafter');
+    assert.equal(below('[B](button:todo?title=x)\n\n- [ ] Old', 'B'), '[B](button:todo?title=x)\n\n- [ ] New\n- [ ] Old');
+    assert.equal(below('| [B](button:todo?title=x) |\n| --- |\n| c |', 'B'), '| [B](button:todo?title=x) |\n| --- |\n| c |\n\n- [ ] New');
+    assert.equal(below('- ▥ [B](button:todo?title=x)\n- ▥ Two', 'B'), '- ▥ [B](button:todo?title=x)\n  - [ ] New\n- ▥ Two');
   });
 });

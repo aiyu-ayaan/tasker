@@ -123,7 +123,8 @@ export function CatalogBlock({
   name: string;
   catalog: Catalog | undefined;
   projectId: string;
-  sectionId: string;
+  /** `null` in a note. */
+  sectionId: string | null;
   sectionNum: string;
   onRename: (from: string, to: string) => void;
   onCreate: () => void;
@@ -166,14 +167,14 @@ export function CatalogBlock({
 
   const makeTask = async (row: CatalogRow, col: CatalogColumn): Promise<void> => {
     const title = `${c.name}: ${rowName(row) || tx('catalog.entry')}`;
-    const id = await addTask({ projectId, title, sectionId });
+    const id = await addTask({ projectId, title, ...(sectionId ? { sectionId } : {}) });
     const t = id ? useStore.getState().ws?.task(id) : null;
     if (!t) return;
     const fresh = useStore.getState().boot?.catalogs.find((x) => x.id === c.id) ?? c;
     void patch('catalog', c.id, {
       rows: fresh.rows.map((r) => (r.id === row.id ? { ...r, cells: { ...r.cells, [col.id]: t.ref } } : r)),
     });
-    say(tx('catalog.createdAndLinkedTo', t.ref, sectionNum));
+    say(sectionId ? tx('catalog.createdAndLinkedTo', t.ref, sectionNum) : tx('sectionEditor.createdFromNote', t.ref));
   };
 
   const taskCell = (row: CatalogRow, col: CatalogColumn) => {

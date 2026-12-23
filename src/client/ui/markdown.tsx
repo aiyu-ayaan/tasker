@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { type HeadingSection, toggleChecklistItem } from '@shared/checklist.js';
 import { BLOCK_RE, blockNotes } from '@shared/blockNotes.js';
+import { isOwnHref, ownClass } from '@shared/pageBlocks.js';
 import { questions } from '@shared/questions.js';
 import type { Drawing } from '../api.js';
 import { linkRefs, type RefResolver } from './refs.js';
@@ -37,6 +38,11 @@ export function markdownHtml(
   return serialize(markdownDom(src, resolve, subtasks, sections).childNodes);
 }
 
+// DOMPurify would take these addresses away; `markdownDom` makes plain text of the links right after.
+DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
+  if (node.nodeName === 'A' && data.attrName === 'href' && isOwnHref(data.attrValue)) data.forceKeepAttr = true;
+});
+
 /**
  * Alles nach dem Bereinigen geschieht am DOM, nie am HTML-Text: ein Regex über
  * HTML trifft auch, was in einem Attribut steht, und kann es dort aufbrechen.
@@ -51,6 +57,15 @@ function markdownDom(
   const raw = marked.parse(withBlockQuotes(src ?? ''), { async: false, gfm: true, breaks: true }) as string;
   const root = DOMPurify.sanitize(raw, { RETURN_DOM_FRAGMENT: true });
 
+  // Colours, buttons and persons look like they do in notes, but no link is left.
+  for (const a of root.querySelectorAll('a[href]')) {
+    const href = a.getAttribute('href') ?? '';
+    if (!isOwnHref(href)) continue;
+    const span = document.createElement('span');
+    span.className = ownClass(href);
+    span.append(...a.childNodes);
+    a.replaceWith(span);
+  }
   // Links nach draußen öffnen einen neuen Tab – sonst verlässt ein Klick die Anwendung.
   for (const a of root.querySelectorAll('a[href]')) {
     if (!/^https?:/i.test(a.getAttribute('href') ?? '')) continue;

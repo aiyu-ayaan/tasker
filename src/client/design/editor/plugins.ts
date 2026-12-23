@@ -15,9 +15,10 @@ import { todayStamp } from '@shared/designStats.js';
 import { LIVE_FIELD } from '@shared/live.js';
 import { redoCommand, undoCommand, ySyncPlugin, ySyncPluginKey, yUndoPlugin } from 'y-prosemirror';
 import type { LiveDoc } from '../../liveSocket.js';
-import { blockDecorations, pageBlocks } from './blocks.js';
+import { blockDecorations, columnAt, equation, equations, liftItem, listItemAt, pageBlocks } from './blocks.js';
 import { liveCursors } from './cursors.js';
 import { schema } from './schema.js';
+import type { EmbedRegistry } from './views.js';
 import { tx } from '../../../shared/i18n/index.js';
 
 const N = schema.nodes;
@@ -34,7 +35,11 @@ export type EditorEnv = {
   /** Strg+K: Link setzen (die schwebende Leiste fragt nach der Adresse). */
   onLink: () => void;
   /** What a link to this page shows now, or `null` if one cannot see the page. */
-  page: (id: string) => string | null;
+  page: (id: string) => { title: string; label: string } | null;
+  /** The name a person has now, or `null` if they are not in the project. */
+  person: (id: string) => string | null;
+  /** Where the text of synced pages gets drawn, and whether there is one to show for this page. */
+  synced?: { slots: EmbedRegistry; shows: (id: string) => boolean };
 };
 
 /* ------------------------------------------------------------- Befehle */
@@ -49,10 +54,10 @@ export const toggleQuestion: Command = (state, dispatch) => {
   const { $from } = state.selection;
   if ($from.parent.type === N.question) return setBlockType(N.paragraph)(state, dispatch);
   // Aus einem Listenpunkt wird die Frage erst herausgehoben.
-  if (inType($from, N.list_item) >= 0) {
+  if (listItemAt($from) >= 0) {
     if (!dispatch) return true;
     let tr = state.tr;
-    liftListItem(N.list_item)(state, (t) => (tr = t));
+    liftItem(state, (t) => (tr = t));
     const s2 = state.apply(tr);
     setBlockType(N.question)(s2, (t) => t.steps.forEach((s) => tr.step(s)));
     dispatch(tr.scrollIntoView());
@@ -65,12 +70,12 @@ export const toggleQuestion: Command = (state, dispatch) => {
 export function toggleList(type: NodeType, checked: boolean | null = null): Command {
   return (state, dispatch) => {
     const { $from } = state.selection;
-    const d = inType($from, N.list_item);
+    const d = listItemAt($from);
     if (d >= 0) {
       const list = $from.node(d - 1);
       const item = $from.node(d);
       const same = list.type === type && (item.attrs['checked'] === null) === (checked === null);
-      if (same) return liftListItem(N.list_item)(state, dispatch);
+      if (same) return liftItem(state, dispatch);
       if (!dispatch) return true;
       const tr = state.tr;
       if (list.type !== type) tr.setNodeMarkup($from.before(d - 1), type);
@@ -109,11 +114,13 @@ export function insertBlock(node: PMNode, select: 'inside' | 'after' = 'after'):
     if (!dispatch) return true;
     const { $from } = state.selection;
     const tr = state.tr;
+    // In a column it goes into the column, else between the blocks of the page.
+    const base = Math.max(1, columnAt($from) + 1);
     // Steht man in einer leeren Zeile, ersetzt der Block sie.
-    const top = $from.depth >= 1 ? $from.before(1) : 0;
-    const topNode = $from.depth >= 1 ? $from.node(1) : null;
+    const top = $from.depth >= 1 ? $from.before(base) : 0;
+    const topNode = $from.depth >= 1 ? $from.node(base) : null;
     const emptyLine = topNode?.type === N.paragraph && topNode.content.size === 0;
-    const at = emptyLine ? top : $from.depth >= 1 ? $from.after(1) : state.doc.content.size;
+    const at = emptyLine ? top : $from.depth >= 1 ? $from.after(base) : state.doc.content.size;
     if (emptyLine) tr.replaceWith(top, top + topNode!.nodeSize, node);
     else tr.insert(at, node);
     const end = at + node.nodeSize;
@@ -263,7 +270,10 @@ export function moveBlock(dir: -1 | 1): Command {
     const { $from, $to } = sel;
     let depth = 1;
     const dl = inType($from, N.list_item);
-    if (dl >= 0 && $to.depth >= dl - 1 && $to.node(dl - 1) === $from.node(dl - 1)) depth = dl;
+    // Below the title of a column its blocks change places, not the columns.
+    const body = dl >= 0 && columnAt($from) === dl && $from.index(dl) > 0;
+    if (body && $to.depth > dl && $to.node(dl) === $from.node(dl)) depth = dl + 1;
+    else if (dl >= 0 && $to.depth >= dl - 1 && $to.node(dl - 1) === $from.node(dl - 1)) depth = dl;
     const pd = depth - 1;
     const parent = $from.node(pd);
     const first = $from.index(pd);
@@ -271,7 +281,7 @@ export function moveBlock(dir: -1 | 1): Command {
     const last = $to.depth === pd && $to.pos > $from.pos ? $to.index(pd) - 1 : $to.index(pd);
     if (last < first) return false;
     const target = dir < 0 ? first - 1 : last + 1;
-    if (target < 0 || target >= parent.childCount) return false;
+    if (target < (depth === dl + 1 && body ? 1 : 0) || target >= parent.childCount) return false;
     if (!dispatch) return true;
     let rangeStart = $from.start(pd);
     for (let i = 0; i < first; i++) rangeStart += parent.child(i).nodeSize;
@@ -418,6 +428,10 @@ export function designInputRules(env: EditorEnv): Plugin {
       markRule(/(?:^|\s)\*\*([^*\s][^*]*[^*\s]|[^*\s])\*\*$/, M.strong),
       markRule(/(?:^|[^*\w])\*([^*\s][^*]*[^*\s]|[^*\s])\*$/, M.em),
       markRule(/(?:^|\s)`([^`]+)`$/, M.code),
+      // $`E=mc^2`$ typed by hand.
+      new InputRule(/\$`([^`]+)`\$$/, (state, m, start, end) =>
+        state.doc.resolve(start).parent.type.spec.code ? null : state.tr.replaceWith(start, end, equation(m[1]!)).removeStoredMark(M.code),
+      ),
       markRule(/(?:^|\s)~~([^~\s][^~]*[^~\s]|[^~\s])~~$/, M.strike),
       ligatureRule,
     ],
@@ -427,6 +441,7 @@ export function designInputRules(env: EditorEnv): Plugin {
 /* --------------------------------------------- Glossar, Leitfrage, Stellen */
 
 const decoKey = new PluginKey<{ focused: boolean }>('design-deco');
+export const isFocused = (state: EditorState): boolean => !!decoKey.getState(state)?.focused;
 
 /** Für Erweiterungen, die neu zeichnen müssen, wenn sich das Glossar ändert. */
 export const refreshDecorations = (tr: Transaction): Transaction => tr.setMeta(decoKey, { refresh: true });
@@ -581,7 +596,7 @@ export function designPlugins(env: EditorEnv, live?: Together): Plugin[] {
     // Zuerst, damit Pfeiltasten und Mehrfachauswahl in Tabellen bei ihr landen.
     tableEditing(),
     designInputRules(env),
-    ...pageBlocks(),
+    ...pageBlocks(env),
     ...designKeymap(env),
     ...(live ? [] : [history()]),
     gapCursor(),
@@ -590,6 +605,7 @@ export function designPlugins(env: EditorEnv, live?: Together): Plugin[] {
     clickBelow,
     tickBox,
     decorationsPlugin(env),
+    equations,
   ];
 }
 

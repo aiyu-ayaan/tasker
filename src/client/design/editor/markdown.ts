@@ -277,9 +277,18 @@ type Internals = MarkdownSerializerState & { out: string; closed: unknown; flush
 const Base = MarkdownSerializerState as unknown as new (nodes: unknown, marks: unknown, options: object) => Internals;
 
 class State extends Base {
+  /** In a link: a bracket without its partner would end it. */
+  inLink = false;
   override esc(str: string, startOfLine = false): string {
-    return escapeText(str, startOfLine);
+    const out = escapeText(str, startOfLine);
+    return this.inLink && !balanced(str) ? out.replace(/\\?([[\]])/g, '\\$1') : out;
   }
+}
+
+function balanced(str: string): boolean {
+  let open = 0;
+  for (const c of str) if ((open += c === '[' ? 1 : c === ']' ? -1 : 0) < 0) return false;
+  return !open;
 }
 
 /** Fragen folgen dicht aufeinander, ohne Leerzeile – wie man sie von Hand schreibt. */
@@ -322,7 +331,11 @@ const serializer = new MarkdownSerializer(
         });
         rows.push(cells);
       });
-      state.write(tableMarkdown(rows, align));
+      // Line by line, so that in a list each gets its indentation.
+      for (const line of tableMarkdown(rows, align).split('\n')) {
+        state.ensureNewLine();
+        state.write(line);
+      }
       state.closeBlock(node);
     },
     heading(state, node) {
@@ -400,7 +413,10 @@ const serializer = new MarkdownSerializer(
       state.write(`$${node.attrs['n']}`);
     },
     text(state, node) {
+      const s = state as unknown as State;
+      s.inLink = node.marks.some((m) => m.type.name === 'link');
       state.text(node.text ?? '', !(state as unknown as { inAutolink?: boolean }).inAutolink);
+      s.inLink = false;
     },
   },
   {

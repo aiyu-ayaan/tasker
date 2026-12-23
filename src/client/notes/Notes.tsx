@@ -85,6 +85,9 @@ const excerpt = (md: string): string =>
     .replace(/!\[[^\]]*\]\([^)]*\)|!\[\[[^\]]*\]\]|\[!\w+\]/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/^\s*(?:[-*+>]\s+|\d+\.\s+|#+\s+)?(?:\[[ xX]\]\s+)?/gm, '')
+    // The signs of toggles, columns and synced pages, and what an equation stands in.
+    .replace(/^\s*[▾▸▥⟳] |\[TOC\]/gm, '')
+    .replace(/\$(`[^`]+`)\$/g, '$1')
     .replace(/[*_`~|]+/g, '')
     .trim();
 

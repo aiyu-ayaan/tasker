@@ -6,7 +6,7 @@ import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable } from 
 import { EditorView } from 'prosemirror-view';
 import { guideQuestion } from '@shared/design.js';
 import { implicitStatus } from '@shared/parentStatus.js';
-import { TOC, linkText, searchPages } from '@shared/pageBlocks.js';
+import { BUTTON_ACTIONS, COLORS, SYNCED, TOC, buttonHref, buttonOf, linkText, personHref, searchPages, toneOf, type ButtonAction } from '@shared/pageBlocks.js';
 import { todayStamp } from '@shared/designStats.js';
 import { mergeText } from '@shared/mergeText.js';
 import type { Catalog } from '@shared/model.js';
@@ -16,10 +16,14 @@ import { useDictation } from '../ui/dictation.js';
 import { DrawingEmbed, useDrawings } from '../ui/Drawings.js';
 import { noteTitle } from '../ui/NotesNav.js';
 import { TOOL_ICON } from '../ui/icons.js';
-import { useUpload } from '../ui/imageDrop.js';
+import { uploadFiles, useUpload } from '../ui/imageDrop.js';
+import { imagesIn } from '../ui/imageFile.js';
 import { refLabel, refResolver, searchRefs, type RefTarget } from '../ui/refs.js';
 import { imageUrl } from '../api.js';
+import { usePeople } from '../people.js';
+import { renameInNotes } from '../live.js';
 import { CatalogBlock, NEW_CATALOG_COLUMNS } from './Catalog.js';
+import { SyncedPage } from './SyncedPage.js';
 import { createDesign, type Book } from './data.js';
 import { parseMarkdown, serializeMarkdown, withTrailingLine } from './editor/markdown.js';
 import {
@@ -34,7 +38,24 @@ import {
   toggleQuestion,
   type EditorEnv,
 } from './editor/plugins.js';
-import { deleteBlock, duplicateBlock, insertPageLink, makeCallout, makeToggle, turnInto } from './editor/blocks.js';
+import {
+  belowColumnTitle,
+  deleteBlock,
+  duplicateBlock,
+  hrefOf,
+  insertBelow,
+  insertEquation,
+  insertLink,
+  insertLoneLink,
+  insertPageLink,
+  insertSynced,
+  makeCallout,
+  makeColumns,
+  makeToggle,
+  newTodo,
+  setColor,
+  turnInto,
+} from './editor/blocks.js';
 import { schema } from './editor/schema.js';
 import { initProseMirrorDoc, ySyncPluginKey } from 'y-prosemirror';
 import { LIVE_FIELD } from '@shared/live.js';
@@ -52,7 +73,28 @@ const SAVE_MS = 700;
 export const freshTasks = new Map<string, number>();
 
 /** Die Befehle im `/`-Menü (W9): wie in Beschreibungen, dazu Entscheidung, Katalog, Zeichnung. */
-type Slash = { id: string; group: 'blocks' | 'insert' | 'line'; label: string; hint: string; keywords: string[]; inline?: boolean };
+type Slash = {
+  id: string;
+  group: 'blocks' | 'insert' | 'color' | 'line';
+  label: string;
+  hint: string;
+  keywords: string[];
+  inline?: boolean;
+  /** Only shown when searched for. */
+  quiet?: boolean;
+};
+/** The colours of the menu and the bar; `null` takes the colour away. */
+const COLOR_PICKS: { href: string | null; label: string }[] = [
+  { href: null, label: tx('sectionEditor.colourDefault') },
+  ...COLORS.map((c) => ({ href: `color:${c}`, label: tx(`sectionEditor.${c}`) })),
+  ...COLORS.map((c) => ({ href: `color:${c}-bg`, label: tx('sectionEditor.background', tx(`sectionEditor.${c}`)) })),
+];
+const ACTION_LABEL: Record<ButtonAction, string> = {
+  task: tx('sectionEditor.buttonTask'),
+  page: tx('sectionEditor.buttonPage'),
+  todo: tx('sectionEditor.buttonTodo'),
+};
+const MEDIA_ACCEPT: Record<string, string> = { file: '', video: '.mp4,.webm,.mov', audio: '.mp3,.m4a,.ogg,.wav' };
 const SLASH: Slash[] = [
   { id: 'text', group: 'blocks', label: tx('sectionEditor.plainText'), hint: '', keywords: ['text', 'paragraph', 'plain'] },
   { id: 'h1', group: 'blocks', label: tx('sectionEditor.heading1'), hint: '#', keywords: ['h1', 'heading', 'title'] },
@@ -65,6 +107,7 @@ const SLASH: Slash[] = [
   { id: 'quote', group: 'blocks', label: tx('sectionEditor.quote'), hint: '>', keywords: ['quote', 'cite', 'blockquote'] },
   { id: 'callout', group: 'blocks', label: tx('sectionEditor.callout'), hint: '💡', keywords: ['callout', 'info', 'tip', 'warning', 'box'] },
   { id: 'code', group: 'blocks', label: tx('sectionEditor.codeBlock'), hint: '```', keywords: ['code', 'snippet', 'pre'] },
+  { id: 'math', group: 'blocks', label: tx('sectionEditor.equation'), hint: '', keywords: ['equation', 'math', 'formula', 'tex', 'latex', 'katex'] },
   { id: 'question', group: 'blocks', label: tx('sectionEditor.openQuestion'), hint: '?', keywords: ['unclear', 'open', 'question'] },
   { id: 'pagelink', group: 'insert', label: tx('sectionEditor.linkToPage'), hint: '[[', keywords: ['page', 'link', 'mention'], inline: true },
   { id: 'page', group: 'insert', label: tx('sectionEditor.subpage'), hint: '', keywords: ['page', 'subpage', 'note', 'new'], inline: true },
@@ -72,27 +115,41 @@ const SLASH: Slash[] = [
   { id: 'section', group: 'insert', label: tx('sectionEditor.sectionLink'), hint: '§', keywords: ['section', 'link', 'reference'], inline: true },
   { id: 'link', group: 'insert', label: tx('sectionEditor.webLink'), hint: '', keywords: ['link', 'url', 'web', 'bookmark', 'embed'], inline: true },
   { id: 'date', group: 'insert', label: tx('sectionEditor.todaysDate'), hint: '', keywords: ['date', 'today', 'now'], inline: true },
+  { id: 'person', group: 'insert', label: tx('sectionEditor.person'), hint: '@', keywords: ['person', 'people', 'mention', 'user'], inline: true },
+  { id: 'inlinemath', group: 'insert', label: tx('sectionEditor.inlineEquation'), hint: '$`x`$', keywords: ['equation', 'math', 'formula', 'inline', 'tex', 'latex'], inline: true },
+  { id: 'button', group: 'insert', label: tx('sectionEditor.button'), hint: '', keywords: ['button', 'action', 'template'], inline: true },
+  { id: 'synced', group: 'insert', label: tx('sectionEditor.syncedBlock'), hint: '⟳', keywords: ['synced', 'sync', 'page', 'transclude', 'embed'] },
+  ...[2, 3, 4].map((n): Slash => ({ id: `columns${n}`, group: 'insert', label: tx('sectionEditor.columns', n), hint: '', keywords: ['columns', 'layout', 'side'] })),
   { id: 'image', group: 'insert', label: tx('sectionEditor.image'), hint: '', keywords: ['image', 'picture', 'photo', 'upload', 'media'] },
+  { id: 'file', group: 'insert', label: tx('sectionEditor.file'), hint: '', keywords: ['file', 'upload', 'attachment', 'pdf', 'document'] },
+  { id: 'video', group: 'insert', label: tx('sectionEditor.video'), hint: '', keywords: ['video', 'movie', 'film', 'upload', 'media', 'mp4'] },
+  { id: 'audio', group: 'insert', label: tx('sectionEditor.audio'), hint: '', keywords: ['audio', 'sound', 'music', 'upload', 'media', 'mp3'] },
   { id: 'table', group: 'insert', label: tx('sectionEditor.table'), hint: '', keywords: ['table', 'columns', 'rows'] },
   { id: 'divider', group: 'insert', label: tx('sectionEditor.divider'), hint: '---', keywords: ['divider', 'line', 'separator', 'rule', 'hr'] },
   { id: 'toc', group: 'insert', label: tx('sectionEditor.toc'), hint: '', keywords: ['toc', 'contents', 'outline'] },
   { id: 'decision', group: 'insert', label: tx('sectionEditor.decision'), hint: '', keywords: ['decision', 'resolution'] },
-  { id: 'catalog', group: 'insert', label: tx('sectionEditor.catalog'), hint: '', keywords: ['catalog', 'table', 'enemies', 'list'] },
+  { id: 'catalog', group: 'insert', label: tx('sectionEditor.catalog'), hint: '', keywords: ['catalog', 'database', 'table', 'enemies', 'list'] },
   { id: 'draw', group: 'insert', label: tx('sectionEditor.drawing'), hint: '', keywords: ['drawing', 'sketch', 'excalidraw', 'draw'] },
+  { id: 'color', group: 'color', label: tx('sectionEditor.colour'), hint: '', keywords: ['colour', 'color', 'highlight', 'background'], inline: true },
+  ...COLOR_PICKS.map((c): Slash => ({ id: `color ${c.href ?? ''}`, group: 'color', label: c.label, hint: '', keywords: [], inline: true, quiet: true })),
   { id: 'task', group: 'line', label: tx('sectionEditor.lineToTask'), hint: '', keywords: ['task', 'create', 'turn'] },
   { id: 'duplicate', group: 'line', label: tx('sectionEditor.duplicate'), hint: '', keywords: ['duplicate', 'copy'] },
   { id: 'up', group: 'line', label: tx('sectionEditor.moveUp'), hint: 'Alt ↑', keywords: ['move', 'up'] },
   { id: 'down', group: 'line', label: tx('sectionEditor.moveDown'), hint: 'Alt ↓', keywords: ['move', 'down'] },
   { id: 'delete', group: 'line', label: tx('sectionEditor.deleteBlock'), hint: '', keywords: ['delete', 'remove'] },
 ];
-const GROUP = { blocks: tx('sectionEditor.groupBlocks'), insert: tx('sectionEditor.insert'), line: tx('sectionEditor.groupLine') };
-/** Catalogs and drawings hang on a section; subpages exist only in notes. */
-const HIDDEN = { task: ['page'], note: ['catalog', 'draw'] };
+const GROUP = { blocks: tx('sectionEditor.groupBlocks'), insert: tx('sectionEditor.insert'), color: tx('sectionEditor.colour'), line: tx('sectionEditor.groupLine') };
+/** Drawings hang on a section; subpages exist only in notes. */
+const HIDDEN = { task: ['page'], note: ['draw'] };
+/** What opens the menu for these, as if it had been typed. */
+const OPENS: Record<string, string> = { ref: '$', section: '§', pagelink: '[[', person: '@', synced: `${SYNCED}[[` };
 /** In a cell or a decision stands one line, so only what fits into a line is offered there. */
 const ONE_LINE = new Set([N.table_cell, N.table_header, N.decision_title, N.decision_why]);
 
 /** An entry of the page picker; without `id` the page is still to be created. */
 type PagePick = { id: string | null; title: string; label: string; where: string };
+/** An entry of a menu that says itself what it does. */
+type Pick = { key: string; label: string; where?: string; cls?: string; take: (v: EditorView) => void };
 
 /** What is being written: a section of the design book, or a page of the notes. */
 export type EditorPage = {
@@ -109,9 +166,19 @@ export type EditorPage = {
 type Menu =
   | { kind: 'slash'; from: number; to: number; items: Slash[] }
   | { kind: 'page'; from: number; to: number; items: PagePick[] }
+  | { kind: 'synced'; from: number; to: number; items: PagePick[] }
+  | { kind: 'pick'; from: number; to: number; items: Pick[] }
   | { kind: 'ref' | 'sec'; from: number; to: number; items: RefTarget[] };
 
-type Bubble = { left: number; top: number; text: string; link: boolean };
+type Bubble = { left: number; top: number; text: string; form: 'link' | 'color' | 'button' | null };
+
+/** Above the text. What has more than one line grows upwards, or stands below where there is no room. */
+const bubblePlace = (b: Bubble): React.CSSProperties => {
+  if (b.form !== 'button' && b.form !== 'color') return { left: b.left, top: b.top - 40 };
+  const half = Math.min(214, window.innerWidth / 2);
+  const left = Math.min(Math.max(b.left, half), window.innerWidth - half);
+  return b.top < 120 ? { left, top: b.top + 28 } : { left, bottom: window.innerHeight - b.top + 6 };
+};
 
 /** Ein Katalogname, der im Projekt noch frei ist. */
 const freeName = (catalogs: Catalog[], base = tx('sectionEditor.catalog')): string => {
@@ -177,6 +244,9 @@ export function SectionEditor({
   const [menu, setMenu] = useState<Menu | null>(null);
   const [active, setActive] = useState(0);
   const [menuPos, setMenuPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  /** What the file dialog was opened for. */
+  const media = useRef<HTMLInputElement>(null);
+  const people = usePeople(page.projectId);
   const dismissed = useRef<number | null>(null);
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [href, setHref] = useState('');
@@ -185,8 +255,8 @@ export function SectionEditor({
   const [inTable, setInTable] = useState(false);
 
   // Was die Erweiterungen nachschlagen, immer zum neuesten Stand.
-  const latest = useRef({ book, ws, stubs, page, notes, canUpload, onNewPage });
-  latest.current = { book, ws, stubs, page, notes, canUpload, onNewPage };
+  const latest = useRef({ book, ws, stubs, page, notes, canUpload, onNewPage, people });
+  latest.current = { book, ws, stubs, page, notes, canUpload, onNewPage, people };
 
   const resolve = (n: number): RefTarget | null => {
     const l = latest.current;
@@ -211,12 +281,20 @@ export function SectionEditor({
     guide: () => (latest.current.page.kind === 'note' ? tx('sectionEditor.noteGuide') : guideQuestion(latest.current.page.title)),
     onLink: () => {
       setHref('');
-      setBubble((b) => (b ? { ...b, link: true } : b));
+      setBubble((b) => (b ? { ...b, form: 'link' } : b));
     },
     page: (id) => {
       const n = latest.current.notes?.find((x) => x.id === id);
-      return n ? `${n.icon || '📄'} ${noteTitle(n)}` : null;
+      return n ? { title: noteTitle(n), label: `${n.icon || '📄'} ${noteTitle(n)}` } : null;
     },
+    person: (id) => latest.current.people.find((p) => p.id === id)?.name || null,
+    synced: { slots: registry, shows: (id) => id !== latest.current.page.id && !!latest.current.notes?.some((n) => n.id === id) },
+  };
+
+  const followRef = (n: number): void => {
+    const t = resolve(n);
+    if (t?.section) onJumpRef.current(t.id);
+    else if (t) useStore.getState().follow(t.id);
   };
 
   /* ------------------------------------------------------------ Speichern */
@@ -273,9 +351,19 @@ export function SectionEditor({
 
   /* -------------------------------------------------------- Menüs am Cursor */
 
+  const pagePicks = (q: string): PagePick[] => {
+    const l = latest.current;
+    return searchPages(l.notes ?? [], q, l.page.projectId, l.page.id).map((n) => ({
+      id: n.id,
+      title: noteTitle(n),
+      label: `${n.icon || '📄'} ${noteTitle(n)}`,
+      where: n.projectId === l.page.projectId ? '' : (l.ws?.project(n.projectId)?.name ?? ''),
+    }));
+  };
+
   const readMenu = (state: EditorState): void => {
     const { $from, empty } = state.selection;
-    if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) {
+    if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code || M.code.isInSet($from.marks())) {
       setMenu(null);
       return;
     }
@@ -283,6 +371,7 @@ export function SectionEditor({
     let next: Menu | null = null;
     const slash = /(?:^|\s)\/((?:[\p{L}\d][\p{L}\d ]{0,20})?)$/u.exec(before);
     const bracket = /(?:^|[^!])\[\[([^\[\]\n￼]{0,60})$/.exec(before);
+    const person = /(?:^|\s)@((?:[\p{L}\d][^\n￼@]{0,30})?)$/u.exec(before);
     const dollar = /(^|[^\w$])\$([^\s$￼]{0,40})$/.exec(before);
     const para = /(^|[^\w§])§([^\s§￼]{0,40})$/.exec(before);
     const l = latest.current;
@@ -291,24 +380,40 @@ export function SectionEditor({
       const away = new Set([
         ...HIDDEN[l.page.kind],
         ...(l.onNewPage ? [] : ['page']),
-        ...(l.canUpload ? [] : ['image']),
+        ...(l.canUpload ? [] : ['image', 'file', 'video', 'audio', 'catalog']),
         // There has to be something to make a task of.
         ...($from.parent.textContent.trim() === `/${slash[1]}`.trim() ? ['task'] : []),
       ]);
-      const items = SLASH.filter((c) => !away.has(c.id) && (c.inline || !ONE_LINE.has($from.parent.type))).filter(
-        (c) => !q || c.label.toLowerCase().includes(q) || c.keywords.some((k) => k.startsWith(q)),
-      );
+      const items = SLASH.filter((c) => !away.has(c.id) && (c.inline || !ONE_LINE.has($from.parent.type))).filter((c) => {
+        const named = c.label.toLowerCase().includes(q);
+        return c.quiet ? q.length > 1 && named : !q || named || c.keywords.some((k) => k.startsWith(q));
+      });
       next = { kind: 'slash', from: $from.pos - q.length - 1, to: $from.pos, items };
     } else if (bracket) {
       const q = bracket[1] ?? '';
-      const items: PagePick[] = searchPages(l.notes ?? [], q, l.page.projectId, l.page.id).map((n) => ({
-        id: n.id,
-        title: noteTitle(n),
-        label: `${n.icon || '📄'} ${noteTitle(n)}`,
-        where: n.projectId === l.page.projectId ? '' : (l.ws?.project(n.projectId)?.name ?? ''),
-      }));
-      if (q.trim() && l.onNewPage) items.push({ id: null, title: q.trim(), label: tx('sectionEditor.newPage', q.trim()), where: '' });
-      next = { kind: 'page', from: $from.pos - q.length - 2, to: $from.pos, items };
+      const items = pagePicks(q);
+      // `/synced` has put its sign in front.
+      const synced = before[$from.parentOffset - q.length - 3] === SYNCED;
+      if (synced) next = { kind: 'synced', from: $from.pos - q.length - 3, to: $from.pos, items };
+      else if (q.trim() && l.onNewPage) items.push({ id: null, title: q.trim(), label: tx('sectionEditor.newPage', q.trim()), where: '' });
+      next ??= { kind: 'page', from: $from.pos - q.length - 2, to: $from.pos, items };
+    } else if (person) {
+      const q = person[1] ?? '';
+      const has = (s: string): boolean => s.toLowerCase().includes(q.trim().toLowerCase());
+      const day = (label: string, ahead: number): Pick => {
+        const d = new Date();
+        d.setDate(d.getDate() + ahead);
+        return { key: label, label, where: todayStamp(d), take: (v) => v.dispatch(v.state.tr.insertText(`${todayStamp(d)} `)) };
+      };
+      const items: Pick[] = [
+        ...l.people
+          .filter((p) => p.name && has(p.name))
+          .slice(0, 8)
+          .map((p) => ({ key: p.id, label: `@${p.name}`, take: (v: EditorView) => void insertLink(`@${p.name}`, personHref(p.id))(v.state, v.dispatch) })),
+        ...[day(tx('sectionEditor.today'), 0), day(tx('sectionEditor.tomorrow'), 1)].filter((d) => has(d.label)),
+        ...pagePicks(q).map((p) => ({ key: p.id!, label: p.label, where: p.where, take: () => void linkPage(p) })),
+      ];
+      next = { kind: 'pick', from: $from.pos - q.length - 1, to: $from.pos, items };
     } else if (dollar && l.ws) {
       const q = dollar[2] ?? '';
       next = { kind: 'ref', from: $from.pos - q.length - 1, to: $from.pos, items: searchRefs(l.ws, q, l.page.projectId, l.page.id) };
@@ -325,13 +430,15 @@ export function SectionEditor({
     });
   };
 
-  const takeMenu = (item: Slash | RefTarget | PagePick): void => {
+  const takeMenu = (item: Slash | RefTarget | PagePick | Pick): void => {
     const v = view.current;
     if (!v || !menu) return;
     const tr = v.state.tr.delete(menu.from, menu.to);
     v.dispatch(tr);
     if (menu.kind === 'slash') runCommand((item as Slash).id);
     else if (menu.kind === 'page') void linkPage(item as PagePick);
+    else if (menu.kind === 'synced') insertSynced((item as PagePick).id!, (item as PagePick).title)(v.state, v.dispatch);
+    else if (menu.kind === 'pick') (item as Pick).take(v);
     else v.dispatch(v.state.tr.replaceSelectionWith(N.ref.create({ n: (item as RefTarget).ref })).insertText(' '));
     // `[[`, `$` and `§` from the menu have opened the next one, which stays.
     setMenu((m) => (m === menu ? null : m));
@@ -398,13 +505,84 @@ export function SectionEditor({
     v.focus();
   };
 
+  /** Each file gets a line of its own: a player, or a card to download it. */
+  const insertFiles = async (files: FileList | File[] | null | undefined, at?: number): Promise<void> => {
+    const added = await uploadFiles(files, page.projectId);
+    const v = view.current;
+    if (!v || !added.length) return;
+    if (at !== undefined) v.dispatch(v.state.tr.setSelection(TextSelection.near(v.state.doc.resolve(Math.min(at, v.state.doc.content.size)))));
+    for (const f of added) insertLoneLink(f.name, f.url)(v.state, v.dispatch);
+    v.focus();
+  };
+  const takeFiles = async (files: FileList, at?: number): Promise<void> => {
+    const images = imagesIn(files);
+    const others = [...files].filter((f) => !images.includes(f));
+    if (images.length) await insertImages(images, at);
+    if (others.length) await insertFiles(others, at);
+  };
+
+  /** A press on a button in the text. */
+  const pressButton = async (v: EditorView, el: HTMLElement): Promise<void> => {
+    const href = el.dataset['href'] ?? '';
+    const button = buttonOf(href);
+    if (!button || lockedNow.current) return;
+    const { title } = button;
+    if (button.action === 'page') {
+      flush();
+      return void (await useStore.getState().addNote({ projectId: page.projectId, parentId: page.kind === 'note' ? page.id : null, title }));
+    }
+    const was = v.posAtDOM(el, 0);
+    if (button.action === 'todo') return v.dispatch(insertBelow(v.state, was, newTodo(title)).scrollIntoView());
+    const id = await useStore.getState().addTask({ projectId: page.projectId, title, ...(page.kind === 'task' ? { sectionId: page.id } : {}) });
+    const t = id ? useStore.getState().ws?.task(id) : null;
+    const cur = view.current;
+    if (!t || !cur) return;
+    freshTasks.set(t.id, Date.now());
+    // Somebody may have written above it in the meantime.
+    let at = -1;
+    cur.state.doc.descendants((n, pos) => {
+      if (n.isText && hrefOf(n) === href && (at < 0 || Math.abs(pos - was) < Math.abs(at - was))) at = pos;
+    });
+    if (at >= 0) cur.dispatch(insertBelow(cur.state, at, N.paragraph.create(null, N.ref.create({ n: t.ref }))).scrollIntoView());
+    flush();
+  };
+
+  const colorMenu = (v: EditorView): void => {
+    const at = v.state.selection.from;
+    setActive(0);
+    setMenu({
+      kind: 'pick',
+      from: at,
+      to: at,
+      items: COLOR_PICKS.map((c) => ({
+        key: c.href ?? 'none',
+        label: c.label,
+        ...(c.href ? { cls: toneOf(c.href)! } : {}),
+        take: (now) => setColor(c.href)(now.state, now.dispatch),
+      })),
+    });
+  };
+
+  const openForm = (v: EditorView, form: 'link' | 'button'): void => {
+    const at = v.coordsAtPos(v.state.selection.from);
+    setHref('');
+    setBubble({ left: at.left, top: at.top, text: '', form });
+  };
+
   const runCommand = (id: string): void => {
     const v = id === 'catalog' || id === 'draw' ? null : ensureCaret();
     if (id === 'catalog') return void addCatalog();
     if (id === 'draw') return addDrawing();
     if (id === 'image') return file.current?.click();
+    if (id in MEDIA_ACCEPT && media.current) {
+      media.current.accept = MEDIA_ACCEPT[id]!;
+      return media.current.click();
+    }
     if (id === 'page') return void linkPage({ id: null, title: '', label: '', where: '' }, true);
     if (!v) return;
+    if (id === 'color') return colorMenu(v);
+    // In a column the title stays; what is turned into something is the line below it.
+    if (SLASH.find((c) => c.id === id)?.group === 'blocks') belowColumnTitle(v.state, v.dispatch);
     const { state, dispatch } = v;
     if (id === 'list') toggleList(N.bullet_list)(state, dispatch);
     else if (id === 'olist') toggleList(N.ordered_list)(state, dispatch);
@@ -415,6 +593,11 @@ export function SectionEditor({
     else if (id === 'text') turnInto(N.paragraph)(state, dispatch);
     else if (id === 'h1' || id === 'h2' || id === 'h3') turnInto(N.heading, { level: Number(id[1]) })(state, dispatch);
     else if (id === 'code') turnInto(N.code_block)(state, dispatch);
+    else if (id === 'math') turnInto(N.code_block, { params: 'math' })(state, dispatch);
+    else if (id === 'inlinemath') insertEquation(state, dispatch);
+    else if (id.startsWith('columns')) makeColumns(Number(id.slice(7)))(state, dispatch);
+    else if (id.startsWith('color ')) setColor(id.slice(6) || null)(state, dispatch);
+    else if (id === 'button') return openForm(v, 'button');
     else if (id === 'quote') turnInto(N.blockquote)(state, dispatch);
     else if (id === 'callout') makeCallout(state, dispatch);
     else if (id === 'toggle') makeToggle(state, dispatch);
@@ -431,11 +614,8 @@ export function SectionEditor({
       // Left selected, the line would be gone with the next letter.
       v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, v.state.selection.to)));
     } else if (id === 'link') {
-      const at = v.coordsAtPos(state.selection.from);
-      setHref('');
-      setBubble({ left: at.left, top: at.top, text: '', link: true });
-      return;
-    } else if (id === 'ref' || id === 'section' || id === 'pagelink') dispatch(state.tr.insertText({ ref: '$', section: '§', pagelink: '[[' }[id]));
+      return openForm(v, 'link');
+    } else if (id in OPENS) dispatch(state.tr.insertText(OPENS[id]!));
     v.focus();
   };
 
@@ -466,7 +646,7 @@ export function SectionEditor({
   const readBubble = (v: EditorView): void => {
     const sel = v.state.selection;
     if (sel.empty || !(sel instanceof TextSelection) || !v.hasFocus()) {
-      setBubble((b) => (b?.link ? b : null));
+      setBubble((b) => (b?.form && b.form !== 'color' ? b : null));
       return;
     }
     const text = v.state.doc.textBetween(sel.from, sel.to, ' ', ' ').trim();
@@ -476,7 +656,7 @@ export function SectionEditor({
     }
     const a = v.coordsAtPos(sel.from);
     const b = v.coordsAtPos(sel.to);
-    setBubble((old) => ({ left: (a.left + b.left) / 2, top: Math.min(a.top, b.top), text, link: old?.link ?? false }));
+    setBubble((old) => ({ left: (a.left + b.left) / 2, top: Math.min(a.top, b.top), text, form: old?.form ?? null }));
   };
 
   const makeTask = async (): Promise<void> => {
@@ -578,10 +758,7 @@ export function SectionEditor({
       handleClickOn(_v, _pos, node, _nodePos, event) {
         // Ein Verweis springt; in einem Abschnitt des Designbuchs dorthin.
         if (node.type === N.ref) {
-          const t = resolve(node.attrs['n'] as number);
-          if (!t) return true;
-          if (t.section) onJumpRef.current(t.id);
-          else useStore.getState().follow(t.id);
+          followRef(node.attrs['n'] as number);
           event.preventDefault();
           return true;
         }
@@ -589,10 +766,21 @@ export function SectionEditor({
       },
       handleDOMEvents: {
         click: (_v, e) => {
+          const button = (e.target as HTMLElement).closest<HTMLElement>('.page-btn');
+          if (button) {
+            void pressRef.current(v, button);
+            return true;
+          }
           const sup = (e.target as HTMLElement).closest<HTMLElement>('sup.linked-ref');
           if (!sup) return false;
           const t = resolve(Number(sup.dataset['ref']));
           if (t) useStore.getState().follow(t.id);
+          return true;
+        },
+        // The caret stays where it is when a button in the text is pressed.
+        mousedown: (_v, e) => {
+          if (!(e.target as HTMLElement).closest('.page-btn')) return false;
+          e.preventDefault();
           return true;
         },
         focus: () => {
@@ -612,7 +800,7 @@ export function SectionEditor({
       handlePaste(_v, e) {
         const files = e.clipboardData?.files;
         if (!files?.length) return false;
-        void insertImages(files);
+        void takeFiles(files);
         return true;
       },
       handleDrop(v2, e) {
@@ -635,7 +823,7 @@ export function SectionEditor({
         const files = (e as DragEvent).dataTransfer?.files;
         if (!files?.length) return false;
         const at = v2.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos;
-        void insertImages(files, at);
+        void takeFiles(files, at);
         return true;
       },
     });
@@ -675,6 +863,8 @@ export function SectionEditor({
   activeRef.current = active;
   const takeRef = useRef(takeMenu);
   takeRef.current = takeMenu;
+  const pressRef = useRef(pressButton);
+  pressRef.current = pressButton;
   const onJumpRef = useRef(onJump);
   onJumpRef.current = onJump;
   const hostBox = useRef<HTMLDivElement>(null);
@@ -697,7 +887,7 @@ export function SectionEditor({
       s.title = l.title;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book.terms, ws, notes, page.title]);
+  }, [book.terms, ws, notes, people, page.title]);
 
   useLayoutEffect(() => {
     const v = view.current;
@@ -727,7 +917,7 @@ export function SectionEditor({
     if (v) toggleMark(m)(v.state, v.dispatch);
   };
   const short = bubble ? bubble.text.split(/\s+/).length <= 3 && bubble.text.length <= 30 : false;
-  const catalogs = book.catalogs;
+  const catalogOf = (name: string): Catalog | undefined => book.catalogs.find((c) => c.name.toLowerCase() === name.toLowerCase());
 
   const renameCatalog = (from: string, to: string): void => {
     // Hier gleich im Text, in den übrigen Abschnitten über den gespeicherten Text.
@@ -745,6 +935,7 @@ export function SectionEditor({
       if (s.id === page.id || !s.task.desc.includes(token)) continue;
       void patch('task', s.id, { desc: s.task.desc.split(token).join(`![[katalog:${to}]]`) });
     }
+    renameInNotes((latest.current.notes ?? []).filter((n) => n.projectId === page.projectId && n.id !== page.id && n.desc.includes(token)), from, to);
   };
 
   return (
@@ -774,15 +965,15 @@ export function SectionEditor({
           <button type="button" title={tx('sectionEditor.table')} onMouseDown={run('table')}>
             {TOOL_ICON.table}
           </button>
+          {canUpload && (
+            <button type="button" title={tx('sectionEditor.catalog')} onMouseDown={run('catalog')}>
+              {TOOL_ICON.catalog}
+            </button>
+          )}
           {page.kind === 'task' && (
-            <>
-              <button type="button" title={tx('sectionEditor.catalog')} onMouseDown={run('catalog')}>
-                {TOOL_ICON.catalog}
-              </button>
-              <button type="button" title={tx('sectionEditor.drawing')} onMouseDown={run('draw')} disabled={drawings.busy}>
-                {TOOL_ICON.draw}
-              </button>
-            </>
+            <button type="button" title={tx('sectionEditor.drawing')} onMouseDown={run('draw')} disabled={drawings.busy}>
+              {TOOL_ICON.draw}
+            </button>
           )}
           <button type="button" title={tx('sectionEditor.image')} onMouseDown={run('image')} disabled={uploader.busy || !canUpload}>
             {TOOL_ICON.image}
@@ -825,16 +1016,29 @@ export function SectionEditor({
           e.target.value = '';
         }}
       />
+      <input
+        ref={media}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          // Emptying the field empties its list as well.
+          void insertFiles([...(e.target.files ?? [])]);
+          e.target.value = '';
+        }}
+      />
       {slots.map((s, i) =>
         createPortal(
-          page.kind === 'note' ? (
+          s.kind === 'synced' ? (
+            <SyncedPage id={s.name} env={env} look={look} onRef={followRef} />
+          ) : page.kind === 'note' && (s.kind !== 'katalog' || (!canUpload && !catalogOf(s.name))) ? (
             <div className="fig">{tx('sectionEditor.onlyInDesignBook', s.name)}</div>
           ) : s.kind === 'katalog' ? (
             <CatalogBlock
               name={s.name}
-              catalog={catalogs.find((c) => c.name.toLowerCase() === s.name.toLowerCase())}
+              catalog={catalogOf(s.name)}
               projectId={page.projectId}
-              sectionId={page.id}
+              sectionId={page.kind === 'task' ? page.id : null}
               sectionNum={page.num}
               onRename={renameCatalog}
               onCreate={() =>
@@ -867,15 +1071,15 @@ export function SectionEditor({
                       takeMenu(c);
                     }}
                   >
-                    <span className="lab">{c.label}</span>
+                    <span className={`lab ${toneOf(c.id.slice(6)) ?? ''}`}>{c.label}</span>
                     <span className="no">{c.hint}</span>
                   </button>
                   </Fragment>
                 ))
-              : menu.kind === 'page'
+              : menu.kind === 'page' || menu.kind === 'synced' || menu.kind === 'pick'
               ? menu.items.map((p, i) => (
                   <button
-                    key={p.id ?? 'new'}
+                    key={('key' in p ? p.key : p.id) ?? 'new'}
                     ref={i === active ? showActive : null}
                     type="button"
                     role="option"
@@ -886,7 +1090,7 @@ export function SectionEditor({
                       takeMenu(p);
                     }}
                   >
-                    <span className="lab">{p.label}</span>
+                    <span className={`lab ${('cls' in p && p.cls) || ''}`}>{p.label}</span>
                     <span className="no">{p.where}</span>
                   </button>
                 ))
@@ -913,12 +1117,41 @@ export function SectionEditor({
         createPortal(
           <div
             className="selpop"
-            style={{ left: bubble.left, top: bubble.top - 40 }}
+            style={bubblePlace(bubble)}
             onMouseDown={(e) => {
-              if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+              if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) e.preventDefault();
             }}
           >
-            {bubble.link ? (
+            {bubble.form === 'button' ? (
+              <ButtonForm
+                onDone={(label, action, title) => {
+                  const v = view.current;
+                  setBubble(null);
+                  if (!v) return;
+                  if (label) insertLink(label, buttonHref(action, title))(v.state, v.dispatch);
+                  v.focus();
+                }}
+              />
+            ) : bubble.form === 'color' ? (
+              <div className="selpop-tones">
+                {COLOR_PICKS.map((c) => (
+                  <button
+                    key={c.href ?? 'none'}
+                    type="button"
+                    title={c.label}
+                    aria-label={c.label}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      const v = view.current;
+                      if (v) setColor(c.href)(v.state, v.dispatch);
+                      setBubble((b) => b && { ...b, form: null });
+                    }}
+                  >
+                    <span className={(c.href && toneOf(c.href)) || ''}>{c.href ? 'A' : '✕'}</span>
+                  </button>
+                ))}
+              </div>
+            ) : bubble.form === 'link' ? (
               <form
                 className="selpop-link"
                 onSubmit={(e) => {
@@ -965,6 +1198,17 @@ export function SectionEditor({
                 >
                   🔗
                 </button>
+                <button
+                  type="button"
+                  title={tx('sectionEditor.colour')}
+                  aria-label={tx('sectionEditor.colour')}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setBubble({ ...bubble, form: 'color' });
+                  }}
+                >
+                  <span className="selpop-a">A</span>
+                </button>
                 <button type="button" onMouseDown={(e) => (e.preventDefault(), void makeTask())}>
                   {tx('sectionEditor.makeItATask')}
                 </button>
@@ -986,6 +1230,34 @@ export function SectionEditor({
           document.body,
         )}
     </div>
+  );
+}
+
+/** Asks what a new button says and does; an empty label means it was cancelled. */
+function ButtonForm({ onDone }: { onDone: (label: string, action: ButtonAction, title: string) => void }) {
+  const [label, setLabel] = useState('');
+  const [action, setAction] = useState<ButtonAction>('task');
+  const [title, setTitle] = useState('');
+  return (
+    <form
+      className="selpop-link selpop-btn"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onDone(linkText(label), action, title.trim());
+      }}
+      onKeyDown={(e) => e.key === 'Escape' && onDone('', action, '')}
+    >
+      <input autoFocus required value={label} placeholder={tx('sectionEditor.buttonLabel')} aria-label={tx('sectionEditor.buttonLabel')} onChange={(e) => setLabel(e.target.value)} />
+      <select value={action} aria-label={tx('sectionEditor.buttonAction')} onChange={(e) => setAction(e.target.value as ButtonAction)}>
+        {BUTTON_ACTIONS.map((a) => (
+          <option key={a} value={a}>
+            {ACTION_LABEL[a]}
+          </option>
+        ))}
+      </select>
+      <input required value={title} placeholder={tx('sectionEditor.buttonTitle')} aria-label={tx('sectionEditor.buttonTitle')} onChange={(e) => setTitle(e.target.value)} />
+      <button type="submit">{tx('sectionEditor.ok')}</button>
+    </form>
   );
 }
 

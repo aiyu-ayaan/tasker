@@ -1,4 +1,5 @@
 import { MATURITY_LABEL, pillarLetter } from '@shared/design.js';
+import { freshLinkTitles } from '@shared/pageBlocks.js';
 import { REF_PATTERN } from '@shared/refs.js';
 import type { Book } from './data.js';
 import type { RefResolver } from '../ui/refs.js';
@@ -11,7 +12,7 @@ import { LOCALE, tx } from '../../shared/i18n/index.js';
  * werden zu „§3.2 Titel“ bzw. zum Titel der Aufgabe – die feste Nummer sagt
  * draußen niemandem etwas.
  */
-export function exportMarkdown(book: Book, title: string, resolve: RefResolver, onlyFest: boolean): string {
+export function exportMarkdown(book: Book, title: string, resolve: RefResolver, onlyFest: boolean, titleOf: (id: string) => string | undefined): string {
   const out: string[] = [`# ${title}`, '', tx('exportBook.designBookAsOf', new Date().toLocaleDateString(LOCALE)), ''];
 
   if (book.pillars.length) {
@@ -54,7 +55,7 @@ export function exportMarkdown(book: Book, title: string, resolve: RefResolver, 
       .filter(Boolean)
       .join(', ');
     out.push(`*${MATURITY_LABEL[s.maturity]}${pillars ? tx('exportBook.pillars2', pillars) : ''}*`, '');
-    const body = (s.task.desc || '')
+    const body = freshLinkTitles(s.task.desc || '', titleOf)
       .replace(/^!\[\[katalog:([^\]\n]+)\]\][ \t]*$/gm, (_m, name: string) => catalog(name))
       .replace(/==([^=\n]+)==\(\$(\d+)\)/g, '$1')
       .replace(/^>\s?\[!(?:Decision|Entscheidung)(?:\s+([^\]]*))?\]\s*(.*)$/gm, (_m, date: string | undefined, t: string) =>

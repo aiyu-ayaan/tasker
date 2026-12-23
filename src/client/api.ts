@@ -155,6 +155,11 @@ export type TrashList = { days: number; entries: TrashEntry[] };
 /** Das Ergebnis eines endgültigen Löschens; `images` fällt nicht unter „Rückgängig“. */
 export type Purged = Undoable & { images: number };
 
+/** Somebody who can open a project, as others there see them. */
+export type ProjectPerson = { id: string; name: string; avatar: string };
+
+export type FileMeta = { id: string; name: string; mime: string; size: number; url: string };
+
 export type ImageMeta = {
   id: string;
   projectId: string | null;
@@ -367,6 +372,15 @@ export const api = {
   deleteDrawing: (id: string) => request<Undoable>(`/api/drawings/${id}`, { method: 'DELETE' }),
 
   images: () => request<{ images: ImageEntry[]; folders: ImageFolder[] }>('/api/bilder'),
+
+  people: (projectId: string) => request<{ people: ProjectPerson[] }>(`/api/people/${projectId}`),
+
+  addFile: (projectId: string, file: File) => {
+    const form = new FormData();
+    form.append('projectId', projectId);
+    form.append('file', file, file.name);
+    return request<FileMeta>('/api/files', { method: 'POST', body: form });
+  },
 
   /**
    * Das Bild ist beim Hochladen schon fertig – verkleinert und als WebP. Hier

@@ -479,3 +479,39 @@ a.nav-i {
 a.login-go {
   text-align: center;
 }
+
+/* ── What stands in texts everywhere: colours, buttons, persons (`pageBlocks.ts`) ── */
+.tone {
+  color: var(--tone);
+}
+.tone[class*='-bg'] {
+  color: inherit;
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.tone[class*='tone-gray'] { --tone: light-dark(#5f6865, #a5afab); }
+.tone[class*='tone-brown'] { --tone: light-dark(#7a4a2b, #cfa283); }
+.tone[class*='tone-orange'] { --tone: light-dark(#a84b00, #f0a05e); }
+.tone[class*='tone-yellow'] { --tone: light-dark(#7d6000, #e3c04f); }
+.tone[class*='tone-green'] { --tone: light-dark(#256b41, #75c795); }
+.tone[class*='tone-blue'] { --tone: light-dark(#1f5f9f, #7db4e8); }
+.tone[class*='tone-purple'] { --tone: light-dark(#6a4aa8, #b9a3ec); }
+.tone[class*='tone-pink'] { --tone: light-dark(#a8326f, #ee93bf); }
+.tone[class*='tone-red'] { --tone: light-dark(#b0301f, #f08a78); }
+.page-person {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.page-btn {
+  display: inline-block;
+  padding: 1px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.88em/1.6 var(--body);
+}
