@@ -4,9 +4,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.tasker.engine.text.Frame
@@ -85,8 +89,18 @@ fun PageEditor(
             if (footer != null) item(key = "footer") { footer() }
             item(key = "room") { Spacer(Modifier.height(if (state.writable) 120.dp else 24.dp)) }
         }
+        Transfer(services, Modifier.align(Alignment.TopCenter))
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.align(Alignment.BottomCenter).padding(8.dp))
     }
+}
+
+/** A file on its way up or down. */
+@Composable
+private fun Transfer(services: EditorServices, modifier: Modifier) {
+    val now = services.transfer ?: return
+    val label = stringResource(R.string.editor_transfer)
+    val bar = modifier.fillMaxWidth().semantics { contentDescription = label }
+    if (now < 0) LinearWavyProgressIndicator(bar) else LinearWavyProgressIndicator({ now }, bar)
 }
 
 /** The same editor as part of something that scrolls already. */
@@ -107,6 +121,7 @@ fun MarkdownField(
             if (readOnly && i > 0 && i == blocks.lastIndex && b is Block.One && b.line.text.isEmpty()) return@forEachIndexed
             key(b.lines[0].path) { BlockRow(b, blocks.getOrNull(i - 1), blocks.getOrNull(i + 1), state, services, placeholder.takeIf { blocks.size == 1 }) }
         }
+        Transfer(services, Modifier.padding(top = 8.dp))
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.padding(top = 8.dp))
     }
 }

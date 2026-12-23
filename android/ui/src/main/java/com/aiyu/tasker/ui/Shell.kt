@@ -27,6 +27,8 @@ sealed interface Layer {
     /** The dependency board of a project, showing what hangs together with [focusId]. */
     data class Graph(val projectId: String, val focusId: String?) : Layer
     data class Viewer(val images: List<Picture>, val index: Int) : Layer
+    /** The drawings of a task or milestone, on the web app of the server. */
+    data class DrawingEditor(val ownerId: String) : Layer
     /** These are sheets over whatever is there. */
     data object QuickAdd : Layer
     data class Share(val id: String) : Layer

@@ -66,4 +66,55 @@
     <string name="editor_today">Today’s date</string>
     <string name="editor_line_to_task">Turn line into a task</string>
     <string name="editor_duplicate">Duplicate</string>
+    <string name="editor_colour">Colour</string>
+    <string name="editor_colour_default">Default colour</string>
+    <string name="editor_colour_back">%1$s background</string>
+    <string-array name="editor_colours">
+        <item>Gray</item>
+        <item>Brown</item>
+        <item>Orange</item>
+        <item>Yellow</item>
+        <item>Green</item>
+        <item>Blue</item>
+        <item>Purple</item>
+        <item>Pink</item>
+        <item>Red</item>
+    </string-array>
+    <string name="editor_equation">Equation</string>
+    <string name="editor_equation_inline">Equation in the line</string>
+    <string name="editor_equation_empty">Empty equation</string>
+    <string name="editor_equation_wrong">This is not valid TeX</string>
+    <string name="editor_equation_edit">Edit the equation</string>
+    <plurals name="editor_columns">
+        <item quantity="one">%d column</item>
+        <item quantity="other">%d columns</item>
+    </plurals>
+    <string name="editor_column_n">Column %1$d</string>
+    <string name="editor_synced">Synced page</string>
+    <string name="editor_open_page">Open “%1$s”</string>
+    <string name="editor_button">Button</string>
+    <string name="editor_button_label">Text on the button</string>
+    <string name="editor_button_task">Creates a task</string>
+    <string name="editor_button_page">Creates a subpage</string>
+    <string name="editor_button_todo">Adds a to-do</string>
+    <string name="editor_button_title">Title of what it creates</string>
+    <string name="editor_edit_line">Edit this line</string>
+    <string name="editor_mention">Mention a person</string>
+    <string name="editor_day_today">Today</string>
+    <string name="editor_day_tomorrow">Tomorrow</string>
+    <string name="editor_file">File, video or audio</string>
+    <string name="editor_transfer">Transferring a file</string>
+    <string name="editor_database">New catalog</string>
+    <string name="editor_new_drawing">New drawing</string>
+    <string name="editor_file_large">The file is too large. At most %1$d MB are possible.</string>
+    <string name="editor_file_not_saved">The file could not be saved</string>
+    <string name="editor_file_open">Open with another app</string>
+    <string name="editor_file_share">Share</string>
+    <string name="editor_file_save">Save to this phone</string>
+    <string name="editor_file_more">Actions for %1$s</string>
+    <string name="editor_play">Play</string>
+    <string name="editor_pause">Pause</string>
+    <string name="editor_position">Position</string>
+    <string name="editor_cannot_play">This cannot be played here. The menu opens it with another app.</string>
+    <string name="editor_close">Close</string>
 </resources>

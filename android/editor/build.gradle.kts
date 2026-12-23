@@ -28,4 +28,6 @@ dependencies {
     implementation(project(":engine"))
     implementation(project(":ui"))
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // Draws equations; plain Java with fonts, nothing native.
+    implementation(libs.jlatexmath)
 }

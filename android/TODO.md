@@ -70,11 +70,13 @@ State of 23 December 2026. The work is tracked in https://github.com/aiyu-ayaan/
 ## Missing compared with the desktop
 
 - [ ] Reordering by dragging. For now: "Move up" and "Move down" in the menus
-- [ ] Editing drawings, see "Future scope" in `README.md`
+- [x] Editing drawings: the web editor in a WebView, see "Editing drawings" in `README.md`
+- [ ] Editing drawings: inserting a picture (the WebView has no file chooser), stylus, and a real phone are not tried
 - [ ] Editor: selecting across several lines
 - [ ] Editor: glossary terms are not highlighted
 - [x] Editor: the `/` menu offers the same as the desktop, with toggles, callouts and links to pages
-- [ ] Editor: the `/` menu cannot create a catalog or a drawing
+- [x] Editor: colours, equations, columns, synced pages, buttons, catalogs, people, files with video and audio, new drawings
+- [ ] Editor: an equation inside a line shows its source; the rendered one appears below the line when the caret is in it
 - [ ] Design book: export as PDF, background image of a section
 - [ ] Dependency graph: lines do not bend around cards
 

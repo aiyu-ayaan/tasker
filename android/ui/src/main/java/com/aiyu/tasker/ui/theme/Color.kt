@@ -101,3 +101,17 @@ fun tagColors(tag: String): Pair<Color, Color> {
 /** `#2f7d4f` as the server stores it. */
 fun hexColor(hex: String?): Color =
     runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.Gray)
+
+/** Text in light and dark, then what lies behind text in light and dark. Each reads at 4.5:1 or better on its theme. */
+private val NOTE_COLOURS = mapOf(
+    "gray" to longArrayOf(0xFF5F6B67, 0xFFA5AFAB, 0xFFE6EAE9, 0xFF3A4142),
+    "brown" to longArrayOf(0xFF7A5236, 0xFFD0A88C, 0xFFEFE3DA, 0xFF473629),
+    "orange" to longArrayOf(0xFFA3480A, 0xFFF0A668, 0xFFFBE3CF, 0xFF4F3517),
+    "yellow" to longArrayOf(0xFF755700, 0xFFE6C34F, 0xFFFAEFC4, 0xFF463B12),
+    "green" to longArrayOf(0xFF2A6E44, 0xFF7CCB98, 0xFFDBEFE1, 0xFF1F4030),
+    "blue" to longArrayOf(0xFF245F9E, 0xFF83B8EC, 0xFFDCE9F7, 0xFF1E3A54),
+    "purple" to longArrayOf(0xFF6A4FA3, 0xFFBBA8F0, 0xFFE7E0F4, 0xFF372D55),
+    "pink" to longArrayOf(0xFFA63A78, 0xFFF09AC8, 0xFFF8DFEC, 0xFF4B2A3F),
+    "red" to longArrayOf(0xFFA93324, 0xFFF08A78, 0xFFF8E1DC, 0xFF50291F),
+)
+fun noteColour(name: String, back: Boolean, dark: Boolean): Color = Color(NOTE_COLOURS.getValue(name)[(if (back) 2 else 0) + if (dark) 1 else 0])

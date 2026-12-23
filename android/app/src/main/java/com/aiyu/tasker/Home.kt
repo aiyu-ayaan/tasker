@@ -149,6 +149,7 @@ private fun Over(state: TaskerState, layer: Layer, back: () -> Unit) = when (lay
     Layer.Settings -> SettingsScreen(state, back)
     is Layer.Graph -> GraphScreen(state, layer.projectId, layer.focusId, back)
     is Layer.Viewer -> Viewer(state, layer, back)
+    is Layer.DrawingEditor -> DrawingEditor(layer.ownerId, back)
     else -> {}
 }
 
