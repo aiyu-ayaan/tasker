@@ -1,7 +1,7 @@
 # Tasker
 
 Self-hosted project manager for several people (tasks, milestones, releases, design book, notes in Markdown).
-Fork of tomate_salat's Tasker (MIT). Goal: self-host with Docker; web and desktop clients now, native Android later.
+Fork of tomate_salat's Tasker (MIT). Goal: self-host with Docker; web, desktop and native Android clients.
 
 ## Commands
 
@@ -29,6 +29,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 | `live/` | Rust live server: connections, open notes, `live.db`. `doc.rs` one task per note, `wire.rs` protocol (other end: `src/client/liveSocket.ts`) |
 | `src/shared/` | Types, zod schemas, pure logic used by both; `i18n/` strings |
 | `db/` | Drizzle schema and migrations |
+| `android/` | Native client (Kotlin, Compose). Modules and build in `android/README.md`, state of the work in `android/TODO.md` |
 | `electron/` | Thin client: asks for a server URL and loads it. No data, no bundled server |
 
 ## Rules
@@ -44,7 +45,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - With `LIVE_SECRET` set, note text belongs to the live server: browsers connect to `/live`, `src/server/live.ts` signs them
   in and passes them on, `noteDoc.ts` merges the Yjs document with `note.desc`. Storing it does not raise `version`. Change
   events then come over the same socket. Without the secret, SSE and the version check do it all; keep both ways working.
-- Token clients (MCP, add-ons, a future Android app) reach only the routes in `TOKEN_ROUTES` (`src/server/app.ts`).
+- Token clients (MCP, add-ons, but not the Android app, which signs in with a session like a browser) reach only the routes in `TOKEN_ROUTES` (`src/server/app.ts`).
 - Notes (kind `note`) always belong to a project and nest through `parentId`. Token clients do not see them.
 - The store keeps the open page (`note`) apart from the selected task (`selected`). In the overview (view id `notes`) the page
   is the main part and a task opens beside it; in `PANE_VIEWS` the page opens in the right pane and a task lies on top.

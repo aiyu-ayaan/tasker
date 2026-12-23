@@ -94,6 +94,12 @@ the **Server** menu. The app stores no data besides that address.
 - On some Linux systems (Ubuntu 24.04+) Electron aborts with a `chrome-sandbox` error. Fix:
   `sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox`
 
+## Android app
+
+A native client in Kotlin, in `android/`. There is no download yet: build it with `./gradlew :app:assembleDebug`.
+What it needs is in [android/README.md](android/README.md), what works and what is missing in
+[android/TODO.md](android/TODO.md).
+
 ## Commands
 
 | Command | Purpose |
