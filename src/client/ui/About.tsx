@@ -1,0 +1,40 @@
+import { version, buildNumber } from '../../../package.json';
+import { REPO } from '../../shared/updates.mjs';
+import { tx } from '../../shared/i18n/index.js';
+import { Row } from './setParts.js';
+
+const SOURCE = `https://github.com/${REPO}`;
+
+function Link({ label, hint, href }: { label: string; hint: string; href: string }) {
+  return (
+    <Row label={label} hint={hint}>
+      <a className="btn" href={href} target="_blank" rel="noreferrer">
+        {tx('settings.open')}
+      </a>
+    </Row>
+  );
+}
+
+export function About() {
+  return (
+    <>
+      <Row label={tx('settings.version')}>
+        <span className="muted">{tx('about.versionBuild', version, buildNumber)}</span>
+      </Row>
+
+      <h3>{tx('about.developer')}</h3>
+      <div className="set-dev">
+        <img src="/developer.jpg" alt="" width={80} height={80} />
+        <b>aiyu-ayaan</b>
+        <p className="muted">{tx('about.developerNote')}</p>
+      </div>
+      <Link label="GitHub" hint="github.com/aiyu-ayaan" href="https://github.com/aiyu-ayaan" />
+      <Link label={tx('about.portfolio')} hint="aiyu.co.in" href="https://aiyu.co.in" />
+
+      <h3>{tx('about.openSource')}</h3>
+      <Link label={tx('settings.source')} hint={`github.com/${REPO}`} href={SOURCE} />
+      <Link label={tx('about.license')} hint={tx('about.licenseHint')} href={`${SOURCE}/blob/master/LICENSE`} />
+      <Link label={tx('about.original')} hint={tx('about.originalHint')} href="https://github.com/tomate-salat" />
+    </>
+  );
+}

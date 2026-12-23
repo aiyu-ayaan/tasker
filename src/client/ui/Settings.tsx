@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
 import { FONTS, type Font, type Settings } from '@shared/model.js';
-import { version } from '../../../package.json';
 import { api, type Account, type ApiToken, type Provider } from '../api.js';
 import { useBackClose } from '../back.js';
+import { About } from './About.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
@@ -284,23 +284,6 @@ function Planning() {
         onBlur={(e) => void setVelocity(Number(e.target.value))}
       />
     </Row>
-  );
-}
-
-const SOURCE = 'https://github.com/aiyu-ayaan/tasker';
-
-function About() {
-  return (
-    <>
-      <Row label={tx('settings.version')}>
-        <span className="muted">{version}</span>
-      </Row>
-      <Row label={tx('settings.source')} hint={tx('settings.sourceHint')}>
-        <a className="btn" href={SOURCE} target="_blank" rel="noreferrer">
-          {tx('settings.open')}
-        </a>
-      </Row>
-    </>
   );
 }
 
