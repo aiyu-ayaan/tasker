@@ -57,10 +57,14 @@ export function connectLive(): () => void {
   window.addEventListener('online', hurry);
   document.addEventListener('visibilitychange', hurry);
   window.addEventListener('beforeunload', leaving);
+  // The browser may keep the page for "back"; the others must not see somebody there who left.
+  const left = (): void => s.drop();
+  window.addEventListener('pagehide', left);
   return () => {
     window.removeEventListener('online', hurry);
     document.removeEventListener('visibilitychange', hurry);
     window.removeEventListener('beforeunload', leaving);
+    window.removeEventListener('pagehide', left);
     s.stop();
     if (socket === s) socket = null;
   };

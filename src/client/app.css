@@ -714,9 +714,18 @@
     padding-bottom: 16px;
   }
 
-  .tab-actions {
+  .tab-actions,
+  #live-slot {
     order: 1;
   }
+}
+
+/* Without anybody there it must not take up a gap. */
+#live-slot:empty {
+  display: none;
+}
+#live-slot {
+  margin-left: auto;
 }
 
 .tab:hover {

@@ -23,7 +23,13 @@ const RETRY_MAX_MS = 15_000;
 /** Without a word for this long the connection is dead; the server pings, but browsers do not show that. */
 const OPENING_MS = 10_000;
 
-export type Person = { id: number; name: string; avatar: string; guest: boolean; cursor: string | null };
+/** A cursor that comes this soon after an edit belongs to whoever wrote it. */
+const WROTE_MS = 1000;
+/** Without another letter for this long somebody is no longer writing. */
+export const IDLE_MS = 4000;
+
+/** `wroteAt`: when they last wrote, 0 if they have not since one is here. */
+export type Person = { id: number; name: string; avatar: string; guest: boolean; cursor: string | null; wroteAt: number };
 
 /** Guests choose their name themselves, so it says that they are one. */
 export const nameOf = (p: Person): string =>
@@ -68,6 +74,10 @@ export class LiveDoc {
   /** Called before something from others gets into `doc`. */
   beforeRemote: (() => void) | null = null;
 
+  /** Brings the place of a cursor into view; set by the editor that shows the page. */
+  jumpTo: ((cursor: string) => void) | null = null;
+
+  private heardAt = 0;
   private epoch: Uint8Array = new Uint8Array(8);
   private out: Uint8Array[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -128,11 +138,16 @@ export class LiveDoc {
     const update = this.out.length === 1 ? (this.out[0] as Uint8Array) : Y.mergeUpdates(this.out);
     this.out = [];
     this.socket.send(frame(EDIT, this.id, number(++this.seq), update));
+    // At the end of a line the cursor stays the same while one writes; that it comes again tells who does.
+    if (this.cursor) this.tellCursor();
   }
 
   setCursor(at: string | null): void {
     if (at === this.cursor) return;
     this.cursor = at;
+    this.tellCursor();
+  }
+  private tellCursor(): void {
     this.cursorTimer ??= setTimeout(() => {
       this.cursorTimer = undefined;
       if (this.synced) this.socket.send(JSON.stringify({ cursor: { doc: this.id, at: this.cursor } }));
@@ -158,7 +173,10 @@ export class LiveDoc {
 
   receive(kind: number, data: Uint8Array): void {
     if (kind === EDIT || kind === SYNC) this.beforeRemote?.();
-    if (kind === EDIT) return Y.applyUpdate(this.doc, data, this);
+    if (kind === EDIT) {
+      this.heardAt = Date.now();
+      return Y.applyUpdate(this.doc, data, this);
+    }
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     if (kind === ACK) {
       this.acked = Math.max(this.acked, view.getUint32(0));
@@ -204,11 +222,12 @@ export class LiveDoc {
     if ('full' in m) this.full = m.full.on;
     else if ('people' in m) {
       const { all, set, at, left } = m.people;
+      const now = Date.now();
       const people = new Map(all ? [] : this.people);
-      for (const [id, name, avatar, guest] of set) people.set(id, { id, name, avatar, guest, cursor: people.get(id)?.cursor ?? null });
+      for (const [id, name, avatar, guest] of set) people.set(id, { id, name, avatar, guest, cursor: people.get(id)?.cursor ?? null, wroteAt: people.get(id)?.wroteAt ?? 0 });
       for (const [id, cursor] of at) {
         const p = people.get(id);
-        if (p) people.set(id, { ...p, cursor });
+        if (p) people.set(id, { ...p, cursor, wroteAt: cursor && !all && now - this.heardAt < WROTE_MS ? now : p.wroteAt });
       }
       for (const id of left) people.delete(id);
       this.people = people;
@@ -294,6 +313,12 @@ export class LiveSocket {
     clearTimeout(this.retry);
     this.delay = RETRY_MIN_MS;
     this.start();
+  }
+
+  /** Lets go of the connection; it comes back by itself if the page goes on. */
+  drop(): void {
+    for (const d of this.docs.values()) d.flush();
+    this.ws?.close();
   }
 
   send(data: string | Uint8Array<ArrayBuffer>): void {

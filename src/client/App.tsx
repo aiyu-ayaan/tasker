@@ -421,6 +421,9 @@ function Shell({
               </span>
             )}
 
+            {/* `LiveBar` shows here who else is at the open page. */}
+            <span id="live-slot" />
+
             {/* Die Aktionen stehen als Icons rechts in der Titelzeile, die Reiter
                 dazwischen – oder, wenn es eng wird, darunter in einer eigenen Zeile. */}
             {FILE &&
