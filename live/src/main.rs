@@ -44,6 +44,8 @@ pub struct App {
     pub link: link::Link,
     conns: Mutex<HashMap<u64, Arc<Conn>>>,
     rooms: Mutex<HashMap<String, mpsc::UnboundedSender<Msg>>>,
+    /// Texts in which writing pauses, and until when at the latest.
+    held: Mutex<HashMap<String, Instant>>,
 }
 
 /// One browser tab.
@@ -114,6 +116,52 @@ impl App {
         self.conns.lock().unwrap().values().filter(|c| c.user.is_some()).cloned().collect()
     }
 
+    pub fn held_until(&self, id: &str) -> Option<Instant> {
+        self.held.lock().unwrap().get(id).copied().filter(|at| *at > Instant::now())
+    }
+
+    /// Writing pauses in these texts. Tasker hears of each when it has all that was written in it.
+    fn hold(self: &Arc<Self>, docs: Vec<String>, time: Duration) {
+        let until = Instant::now() + time;
+        {
+            let mut held = self.held.lock().unwrap();
+            held.retain(|_, at| *at > Instant::now());
+            held.extend(docs.iter().map(|d| (d.clone(), until)));
+        }
+        let unsaved: HashSet<String> = match self.store.unsaved() {
+            Ok(docs) => docs.into_iter().collect(),
+            // Not reported as handed in, so nothing is done with them.
+            Err(e) => return eprintln!("live.db: {e}"),
+        };
+        let mut still = vec![];
+        for doc in docs {
+            if self.rooms.lock().unwrap().contains_key(&doc) || unsaved.contains(&doc) {
+                self.to_room(&doc, Msg::Hold(until), true);
+            } else {
+                still.push(doc);
+            }
+        }
+        self.tell_held(&still);
+    }
+
+    pub fn tell_held(self: &Arc<Self>, docs: &[String]) {
+        let (app, question) = (self.clone(), json!({ "t": "held", "doc": "", "docs": docs }));
+        tokio::spawn(async move { app.link.ask(question).await });
+    }
+
+    /// Writing goes on. `forget`: the texts are sealed with another key now, or no longer, so the documents start over.
+    fn release(&self, docs: &[String], forget: bool) {
+        self.held.lock().unwrap().retain(|d, _| !docs.contains(d));
+        for doc in docs {
+            let rooms = self.rooms.lock().unwrap();
+            if let Some(tx) = rooms.get(doc) {
+                let _ = tx.send(Msg::Release { forget });
+            } else if forget && let Err(e) = self.store.forget(doc) {
+                eprintln!("live.db: {doc}: {e}");
+            }
+        }
+    }
+
     fn to_all_rooms(&self, msg: impl Fn() -> Msg) {
         for tx in self.rooms.lock().unwrap().values() {
             let _ = tx.send(msg());
@@ -139,6 +187,7 @@ async fn main() {
         link: link::Link::default(),
         conns: Mutex::default(),
         rooms: Mutex::default(),
+        held: Mutex::default(),
     });
 
     let address = format!("{}:{}", var("LIVE_HOST").unwrap_or_else(|| "127.0.0.1".into()), var("LIVE_PORT").unwrap_or_else(|| "3001".into()));
@@ -366,6 +415,10 @@ async fn serve_tasker(app: Arc<App>, mut socket: WebSocket) {
     app.link.down(id);
 }
 
+fn docs_in(v: &Value) -> Vec<String> {
+    v["docs"].as_array().into_iter().flatten().filter_map(|d| d.as_str().map(str::to_owned)).collect()
+}
+
 fn on_tasker(app: &Arc<App>, mut v: Value) {
     match v["t"].as_str() {
         Some("answer") => app.link.answered(v),
@@ -374,6 +427,8 @@ fn on_tasker(app: &Arc<App>, mut v: Value) {
                 app.to_room(doc, Msg::Changed, false);
             }
         }
+        Some("hold") => app.hold(docs_in(&v), Duration::from_millis(v["ms"].as_u64().unwrap_or(0))),
+        Some("release") => app.release(&docs_in(&v), v["forget"] == true),
         Some("access") => app.to_all_rooms(|| Msg::Access),
         // A message about a change, for these connections.
         Some("event") => {

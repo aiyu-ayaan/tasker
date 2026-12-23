@@ -144,7 +144,7 @@ impl Room {
     pub(super) fn greeting(&self, role: u8) -> Option<Bytes> {
         let s = self.sealed.as_ref()?;
         let base = self.text.as_deref().unwrap_or_default().as_bytes();
-        let mut head = vec![if self.locked { VIEW } else { role }];
+        let mut head = vec![self.shown(role)];
         head.extend(self.epoch.to_be_bytes());
         head.push(s.built.into());
         let mut parts: Vec<&[u8]> = vec![&head];

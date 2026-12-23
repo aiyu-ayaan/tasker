@@ -19,6 +19,9 @@ pub const GONE: u8 = 5;
 /// To the browser: what it may do from now on.
 pub const ROLE: u8 = 6;
 
+/// To the browser: writing pauses for a moment. What is on its way still counts, unlike with `ROLE`.
+pub const HOLD: u8 = 12;
+
 /* Documents of encrypted projects. Kinds of their own, so that a client that does not know of
    encryption can neither read them nor write readable edits into them. */
 

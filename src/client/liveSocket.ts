@@ -22,6 +22,7 @@ const JOB = 8;
 const SEALED_EDIT = 9;
 const SEALED_OPEN = 10;
 const DONE = 11;
+const HOLD = 12;
 /** Flags of a result. */
 const FULL = 1;
 const FAILED = 2;
@@ -199,13 +200,19 @@ export class LiveDoc {
     }, CURSOR_MS);
   }
 
+  /** Encryption was turned on or off, or the text is in another project now. */
+  get outdated(): boolean {
+    const now = this.socket.sealingFor(this.id);
+    return now !== 'locked' && now?.project !== this.sealing?.project;
+  }
+
   /** The connection stands. */
   hello(): void {
     const sealing = this.socket.sealingFor(this.id);
     // Without the key there is nothing to open.
     this.gone = sealing === 'locked';
     if (sealing === 'locked') return this.tell();
-    if (!sealing !== !this.sealing) this.reset();
+    if (sealing?.project !== this.sealing?.project) this.reset();
     this.sealing = sealing;
     if (sealing) return this.socket.send(frame(SEALED_OPEN, this.id, this.epoch));
     this.socket.send(frame(OPEN, this.id, this.epoch, Y.encodeStateVector(this.doc)));
@@ -343,11 +350,15 @@ export class LiveDoc {
         this.reset();
         this.hello();
       } else if (this.role === 'edit') this.hello();
+    } else if (kind === HOLD) {
+      // The server still takes what is written up to here. `ROLE` tells when writing goes on.
+      this.flush();
+      this.role = 'view';
     } else if (kind === GONE) {
       this.gone = true;
       this.reset();
       // Encryption was turned on or off, and this side has already heard of it.
-      if (!this.socket.sealingFor(this.id) !== !this.sealing) return this.hello();
+      if (this.outdated) return this.hello();
     }
     this.tell();
     this.socket.settled(this);
@@ -459,7 +470,7 @@ export class LiveSocket {
 
   /** Encryption was turned on or off, or a key has come: opens anew what that concerns. */
   resealed(): void {
-    if (this.open) for (const d of this.docs.values()) if (d.gone) d.hello();
+    if (this.open) for (const d of this.docs.values()) if (d.gone || d.outdated) d.hello();
   }
 
   /** Somebody left before their text was stored, and only somebody with the key can do it for them. */

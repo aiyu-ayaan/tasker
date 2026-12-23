@@ -21,7 +21,10 @@ import type { ChangeEvent, Envelope } from '../shared/events.js';
 /** What of a change somebody gets, or `null`; the same as in the event stream. */
 export type Filter = (who: Viewer, file: string | null, envelope: Envelope, to: Audience) => Envelope | null;
 
-export type Live = { filter: Filter | null };
+/** Writing pauses in some texts. `ok`: everything written there is stored, and nothing has been added since. */
+export type Hold = { ok: () => boolean; release: (forget: boolean) => void };
+
+export type Live = { filter: Filter | null; hold: (docs: string[], ms: number) => Promise<Hold> };
 
 type Conn = { user: string | null; token: string | null; file: string | null; from: string; socket: Duplex };
 
@@ -30,6 +33,8 @@ const MAX_GUESTS = 1000;
 const MAX_GUESTS_PER_ADDRESS = 300;
 const SESSION_CHECK_MS = 15_000;
 const RETRY_MS = 1000;
+/** Longest wait until everything written in some texts is handed in. */
+const HAND_IN_MS = 12_000;
 /** The origin of changes that come out of live editing. No browser has it as its own. */
 const ORIGIN = 'live';
 
@@ -40,7 +45,7 @@ const cookie = (req: IncomingMessage, name: string): string | undefined =>
     .find(([k]) => k === name)?.[1];
 
 export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: string }) {
-  const live: Live = { filter: null };
+  const live: Live = { filter: null, hold: (docs, ms) => hold(docs, ms) };
   const conns = new Map<number, Conn>();
   /** The pages that are open, with the text they were last known to have. */
   const texts = new Map<string, string>();
@@ -52,13 +57,47 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
     if (control?.readyState === WebSocket.OPEN) control.send(JSON.stringify(message));
   };
 
+  /* ----------------------------------------------------------- Pauses */
+
+  /** What the live server has not reported back yet. It has forgotten them all when the connection was lost. */
+  const holds = new Set<{ left: Set<string>; lost: boolean; check: () => void }>();
+
+  const hold = async (docs: string[], ms: number): Promise<Hold> => {
+    const until = Date.now() + ms;
+    const mine = { left: new Set(docs), lost: !control, check: (): void => {} };
+    holds.add(mine);
+    tell({ t: 'hold', docs, ms });
+    await new Promise<void>((done) => {
+      const timer = setTimeout(done, HAND_IN_MS);
+      mine.check = () => {
+        if (mine.left.size && !mine.lost) return;
+        clearTimeout(timer);
+        done();
+      };
+      mine.check();
+    });
+    return {
+      ok: () => !mine.lost && !mine.left.size && Date.now() < until,
+      release: (forget) => {
+        if (holds.delete(mine)) tell({ t: 'release', docs, forget });
+      },
+    };
+  };
+
   /* ------------------------------------------------------ Questions */
 
-  type Question = { q: number; t: string; doc: string; users?: (string | null)[]; state?: string | null; text?: string | null; was?: string };
+  type Question = { q: number; t: string; doc: string; users?: (string | null)[]; state?: string | null; text?: string | null; was?: string; docs?: string[] };
 
   const isProject = (id: string): boolean => !!ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?').get(id);
 
   const answer = (m: Question): unknown => {
+    if (m.t === 'held') {
+      for (const h of holds) {
+        for (const id of m.docs ?? []) h.left.delete(id);
+        h.check();
+      }
+      return {};
+    }
     if (m.t === 'roles') {
       return {
         roles: m.users!.map((id) => {
@@ -116,6 +155,10 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
     };
     ws.onclose = () => {
       if (control === ws) control = null;
+      for (const h of holds) {
+        h.lost = true;
+        h.check();
+      }
       if (!stopped) retry = setTimeout(open, RETRY_MS);
     };
     ws.onerror = () => {};

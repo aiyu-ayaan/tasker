@@ -5,6 +5,7 @@ import type { Together } from './liveText.js';
 
 /** What a live document of an encrypted project needs besides the connection. */
 export type Sealing = {
+  project: string;
   seal: (data: Bytes) => Promise<Bytes>;
   open: (data: Bytes) => Promise<Bytes>;
   sealText: (s: string) => Promise<string>;
@@ -14,6 +15,7 @@ export type Sealing = {
 };
 
 export const sealingOf = (key: Key, project: string, id: string): Sealing => ({
+  project,
   seal: (data) => sealBytes(key, `live.${id}`, data),
   open: (data) => openBytes(key, `live.${id}`, data),
   sealText: (s) => sealText(key, project, s),

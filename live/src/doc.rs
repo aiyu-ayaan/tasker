@@ -25,6 +25,8 @@ const CURSORS: Duration = Duration::from_millis(100);
 /// The note becomes Markdown this long after the last edit, and at the latest this long after the first.
 const QUIET: Duration = Duration::from_secs(2);
 const LATEST: Duration = Duration::from_secs(10);
+/// When writing pauses, what is on its way may still arrive for this long.
+const GRACE: Duration = Duration::from_secs(1);
 /// When Tasker could not be asked.
 const AGAIN: Duration = Duration::from_secs(1);
 /// A document that has grown beyond this cannot be written in any more.
@@ -42,12 +44,15 @@ pub enum Msg {
     Leave { conn: u64 },
     /// The text was changed outside of this server.
     Changed,
+    /// Writing pauses, until then at the latest, and everything is handed in.
+    Hold(std::time::Instant),
+    Release { forget: bool },
     /// Somebody's rights may have changed.
     Access,
     /// Tasker is there (again).
     Linked,
     Roles(Option<HashMap<Option<String>, u8>>),
-    Synced { answer: Option<Value>, upto: i64 },
+    Synced { answer: Option<Value>, upto: i64, epoch: u64 },
 }
 
 const VIEW: u8 = 1;
@@ -93,10 +98,19 @@ struct Room {
     full: bool,
     /// Too large to go on.
     locked: bool,
+    held: Option<Held>,
     news: Presence,
     flush_at: Option<Instant>,
     news_at: Option<Instant>,
     retry_at: Option<Instant>,
+}
+
+struct Held {
+    until: Instant,
+    /// From here on nothing more is taken.
+    from: Instant,
+    shut: bool,
+    told: bool,
 }
 
 #[derive(Default)]
@@ -137,6 +151,9 @@ pub async fn run(app: Arc<App>, id: String, tx: mpsc::UnboundedSender<Msg>, mut 
             },
             () = sleep_until(wake.unwrap_or_else(Instant::now)), if wake.is_some() => room.tick(),
         };
+        if result.is_ok() {
+            room.tell_held();
+        }
         match result {
             // Nobody can send to it once it is off the list, so nothing gets lost.
             Ok(true) if app.close_room(&id, &rx) => return,
@@ -173,7 +190,10 @@ impl Room {
             }
         }
         let now = Instant::now();
+        // Opened during a pause: nobody has written in it yet.
+        let held = app.held_until(&id).map(|until| Held { until: until.into(), from: now, shut: true, told: false });
         Ok(Self {
+            held,
             app, id, tx, doc, sealed, epoch, text, last,
             ready: false,
             members: BTreeMap::new(),
@@ -196,11 +216,15 @@ impl Room {
 
     fn save_at(&self) -> Option<Instant> {
         let first = self.first_edit.filter(|_| !self.syncing && self.retry_at.is_none() && !self.has_job())?;
+        if let Some(h) = &self.held {
+            return Some(h.from);
+        }
         Some(if self.members.is_empty() { first } else { (self.last_edit + QUIET).min(first + LATEST) })
     }
 
     fn wake(&self) -> Option<Instant> {
-        [self.flush_at, self.news_at, self.retry_at, self.save_at(), self.job_until()].into_iter().flatten().min()
+        let held = self.held.as_ref().map(|h| if h.shut { h.until } else { h.from });
+        [self.flush_at, self.news_at, self.retry_at, self.save_at(), self.job_until(), held].into_iter().flatten().min()
     }
 
     /// `true`: nobody needs the room any more.
@@ -214,6 +238,17 @@ impl Room {
         let due = |at: Option<Instant>| at.is_some_and(|at| at <= now);
         if due(self.flush_at) {
             self.flush()?;
+        }
+        if due(self.held.as_ref().filter(|h| !h.shut).map(|h| h.from)) {
+            self.flush()?;
+            if let Some(h) = &mut self.held {
+                h.shut = true;
+            }
+            self.show_roles();
+        }
+        if due(self.held.as_ref().map(|h| h.until)) {
+            self.held = None;
+            self.show_roles();
         }
         if due(self.news_at) {
             self.tell_news();
@@ -251,7 +286,7 @@ impl Room {
                 self.ask_roles();
             }
             Msg::Edit { conn, seq, data, sealed } => {
-                if sealed == self.sealed.is_some() && self.members.get(&conn).is_some_and(|m| m.role == EDIT) && !self.locked {
+                if sealed == self.sealed.is_some() && self.members.get(&conn).is_some_and(|m| m.role == EDIT) && !self.locked && !self.held.as_ref().is_some_and(|h| h.shut) {
                     self.batch.push((conn, seq, data));
                     self.flush_at.get_or_insert(Instant::now() + EDITS);
                 }
@@ -284,6 +319,29 @@ impl Room {
                 self.stored(job, answer)?;
             }
             Msg::Changed => self.sync(),
+            Msg::Hold(until) => {
+                let now = Instant::now();
+                // Again: what was written in between, if there was a between, has to be handed in too.
+                let (from, shut) = self.held.as_ref().map_or((now + GRACE, false), |h| (h.from, h.shut));
+                self.held = Some(Held { until: until.into(), from, shut, told: false });
+                if self.sealed.is_some() {
+                    // Whoever can hand it in may have come in the meantime.
+                    self.retry_at = None;
+                }
+                if !shut {
+                    self.broadcast(wire::frame(wire::HOLD, &self.id, &[]), None);
+                }
+            }
+            Msg::Release { forget } => {
+                self.held = None;
+                if forget {
+                    self.start_over(None)?;
+                    self.ready = false;
+                    self.sync();
+                } else {
+                    self.show_roles();
+                }
+            }
             Msg::Access => self.ask_roles(),
             Msg::Linked => {
                 self.retry_at = None;
@@ -291,8 +349,12 @@ impl Room {
                 self.ask_roles();
             }
             Msg::Roles(roles) => self.roles(roles),
-            Msg::Synced { answer, upto } => {
-                if !self.synced(answer, upto)? {
+            Msg::Synced { answer, upto, epoch } => {
+                if epoch != self.epoch {
+                    // Asked about a document that has started over since.
+                    self.syncing = false;
+                    self.sync();
+                } else if !self.synced(answer, upto)? {
                     return Ok(true);
                 }
             }
@@ -383,10 +445,10 @@ impl Room {
         let state = known.then(|| B64.encode(self.state()));
         let text = self.text.as_ref().filter(|_| known);
         let question = json!({ "t": "sync", "doc": self.id, "state": state, "text": text });
-        let (app, tx, upto) = (self.app.clone(), self.tx.clone(), self.last);
+        let (app, tx, upto, epoch) = (self.app.clone(), self.tx.clone(), self.last, self.epoch);
         tokio::spawn(async move {
             let answer = app.link.ask(question).await;
-            let _ = tx.send(Msg::Synced { answer, upto });
+            let _ = tx.send(Msg::Synced { answer, upto, epoch });
         });
     }
 
@@ -452,6 +514,26 @@ impl Room {
         Ok(true)
     }
 
+    /// Tells everybody anew what they may do. Whoever may write again asks for the document, so nothing is missed.
+    fn show_roles(&self) {
+        for m in self.members.values() {
+            m.conn.send(Message::Binary(wire::frame(wire::ROLE, &self.id, &[&[self.shown(m.role)]])));
+        }
+    }
+
+    const fn shown(&self, role: u8) -> u8 {
+        if self.locked || self.held.is_some() { VIEW } else { role }
+    }
+
+    /// In a pause: Tasker has everything that was written here. Not if the text is too long for it.
+    fn tell_held(&mut self) {
+        let handed_in = self.ready && self.batch.is_empty() && self.first_edit.is_none() && !self.syncing && !self.has_job() && !self.full;
+        if handed_in && let Some(h) = self.held.as_mut().filter(|h| h.shut && !h.told) {
+            h.told = true;
+            self.app.tell_held(std::slice::from_ref(&self.id));
+        }
+    }
+
     fn say_full(&mut self, full: bool) {
         if full != self.full {
             self.full = full;
@@ -505,7 +587,7 @@ impl Room {
                 Some(0) => out.push(*id),
                 Some(&role) if role != m.role => {
                     m.role = role;
-                    let shown = if self.locked { VIEW } else { role };
+                    let shown = if self.locked || self.held.is_some() { VIEW } else { role };
                     m.conn.send(Message::Binary(wire::frame(wire::ROLE, &self.id, &[&[shown]])));
                 }
                 _ => {}
@@ -543,7 +625,7 @@ impl Room {
             let t = self.doc.transact();
             (t.state_vector().encode_v1(), t.encode_state_as_update_v1(theirs))
         };
-        let shown = if self.locked { VIEW } else { role };
+        let shown = self.shown(role);
         let len = (sv.len() as u32).to_be_bytes();
         wire::frame(wire::SYNC, &self.id, &[&[shown], &self.epoch.to_be_bytes(), &len, &sv, &diff])
     }
