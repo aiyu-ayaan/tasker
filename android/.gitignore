@@ -2,6 +2,9 @@
 .kotlin/
 /build
 /*/build
+# Copies the editor's Java extension writes
+/*/bin
+/feature/*/bin
 /feature/*/build
 local.properties
 .idea/
