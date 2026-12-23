@@ -1,14 +1,22 @@
 import { z } from 'zod';
 import { CATALOG_COLUMN_TYPES, FONTS, MATURITY, MILESTONE_STATUS, PROJECT_MODES, TASK_STATUS } from './model.js';
+import { sealedFor } from './sealed.js';
 import { tx } from './i18n/index.js';
 
 /** Was der Client anlegen und ändern darf – die Grenze zwischen außen und innen. */
 
 const id = z.string().min(1).max(64);
-const title = z.string().max(500);
-const desc = z.string().max(200_000);
+/** Text up to a length. Sealed it is longer: up to four times, plus what it refers to. */
+const text = (max: number, min = 0) =>
+  z
+    .string()
+    .min(min)
+    .refine((s) => s.length <= max || (s.length <= max * 6 + 200 && sealedFor(s) !== null), { message: tx('api.textTooLong', max) })
+    .meta({ maxLength: max });
+const title = text(500);
+const desc = text(200_000);
 const prio = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
-const tag = z.string().min(1).max(60);
+const tag = text(60, 1);
 const isoDay = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, tx('api.dateMustBeYyyyMm'))
@@ -39,7 +47,7 @@ export const kindSchema = z.enum(KINDS);
 export const intakeTask = z
   .object({
     projectId: id,
-    title: title.min(1),
+    title: text(500, 1),
     desc: desc.optional(),
     markId: id.optional(),
     /** Kategorien gibt es nicht mehr – ältere Godot-Addons schicken sie noch mit; sie wird übergangen. */
@@ -82,23 +90,23 @@ export const refineStatusBody = z
   .strict();
 
 /** One emoji, or empty. Joined emoji are longer than they look. */
-const noteIcon = z.string().max(16);
+const noteIcon = text(16);
 
 const catalogColumns = z
-  .array(z.object({ id: z.string().min(1).max(40), name: z.string().max(100), type: z.enum(CATALOG_COLUMN_TYPES) }))
+  .array(z.object({ id: z.string().min(1).max(40), name: text(100), type: z.enum(CATALOG_COLUMN_TYPES) }))
   .max(40);
 const catalogRows = z
   .array(
     z.object({
       id: z.string().min(1).max(40),
-      cells: z.record(z.string().max(40), z.union([z.string().max(5000), z.number(), z.null()])),
+      cells: z.record(z.string().max(40), z.union([text(5000), z.number(), z.null()])),
     }),
   )
   .max(2000);
 
 export const createSchemas = {
   project: z.object({ name: title, color: z.string().max(32).optional(), mode: z.enum(PROJECT_MODES).optional(), parentId: id.nullable().optional() }),
-  mark: z.object({ projectId: id, emoji: z.string().min(1).max(8), name: title }),
+  mark: z.object({ projectId: id, emoji: text(8, 1), name: title }),
   group: z.object({ projectId: id, title }),
   // `name` ist die Versionsbezeichnung („0.4.0“). Die Kanäle bringt das neue
   // Release vom vorherigen im Projekt mit.
@@ -165,7 +173,7 @@ export const patchSchemas = {
     })
     .partial(),
   mark: z
-    .object({ emoji: z.string().min(1).max(8), name: title, order: z.number(), coverImageId: id.nullable() })
+    .object({ emoji: text(8, 1), name: title, order: z.number(), coverImageId: id.nullable() })
     .partial(),
   group: z.object({ title, order: z.number() }).partial(),
   // Archiviert wird wie beim Kanal über den Zeitpunkt – `null` holt zurück.
@@ -317,6 +325,11 @@ export const checklistBody = convertBody.extend({
   headings: z.array(z.number().int().min(0)).min(1).max(1000).optional(),
 });
 
+const wrapped = z.string().regex(/^[\w-]{40,200}$/);
+/** A new account key, or the first: `was` is the proof the device knew, `keys` all project keys wrapped anew. */
+export const accountKeyBody = z.object({ was: wrapped.nullable(), proof: wrapped, keys: z.record(id, wrapped) });
+export const projectKeyBody = z.object({ proof: wrapped, wrapped });
+
 /** Verschieben innerhalb des Baums: neuer Platz plus neue Reihenfolge. */
 export const moveBody = moveTarget.extend({
   id,
@@ -369,7 +382,7 @@ export type BulkItem = z.infer<typeof bulkBody>['items'][number];
 export const trashRow = z.object({
   id,
   kind: z.string().max(20),
-  title: z.string().max(2000),
+  title: text(2000),
   project_id: id.nullable(),
   payload: z.string(),
   deleted_at: z.string().max(40),
@@ -470,7 +483,7 @@ export const drawingPatch = z.object({
   // `svg` ist die Zeichnung als fertiges Bild, von der Web-App gezeichnet und
   // zusammen mit der Szene geschickt – siehe drawings.ts.
   changes: z
-    .object({ name: title, scene: sceneSchema, svg: z.string().max(30_000_000), order: z.number() })
+    .object({ name: title, scene: sceneSchema, svg: text(30_000_000), order: z.number() })
     .partial(),
 });
 

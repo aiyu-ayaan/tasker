@@ -1,0 +1,73 @@
+import type { Kind } from './api.js';
+
+/** Which fields of the data hold text that an encrypted project seals. Clients seal by it, the server checks by it. */
+
+const FIELDS: Record<Kind | 'drawing', readonly string[]> = {
+  project: ['name'],
+  mark: ['emoji', 'name'],
+  group: ['title'],
+  release: ['name', 'title', 'desc'],
+  stage: ['name'],
+  heading: ['title'],
+  milestone: ['title', 'desc'],
+  task: ['title', 'desc', 'changelog'],
+  pillar: ['name', 'desc'],
+  term: ['term', 'desc'],
+  catalog: ['name'],
+  note: ['title', 'desc', 'icon'],
+  drawing: ['name', 'svg'],
+};
+
+/** One place that holds text. `label`: the server compares it, so it is sealed with `sealName`. */
+export type TextSlot = { value: string | number; label: boolean; set: (value: string | number) => void };
+
+type Fields = Record<string, unknown>;
+
+/** Every text in `fields`, as a request or an answer has them. `set` changes `fields` itself. */
+export function textSlots(kind: Kind | 'drawing', fields: Fields): TextSlot[] {
+  const out: TextSlot[] = [];
+  const at = (o: Fields, k: string, label = false): void => {
+    const value = o[k];
+    if (typeof value === 'string' || typeof value === 'number') out.push({ value, label, set: (v) => void (o[k] = v) });
+  };
+  for (const f of FIELDS[kind]) at(fields, f);
+
+  if (kind === 'task' && Array.isArray(fields['tags'])) {
+    const tags = fields['tags'] as string[];
+    tags.forEach((_, i) => at(tags as unknown as Fields, String(i), true));
+  }
+  if (kind === 'project' && fields['labelCovers']) {
+    // Here the label is the key.
+    const covers = fields['labelCovers'] as Fields;
+    for (const label of Object.keys(covers)) {
+      out.push({
+        value: label,
+        label: true,
+        set: (v) => {
+          const image = covers[label];
+          delete covers[label];
+          covers[v] = image;
+        },
+      });
+    }
+  }
+  if (kind === 'catalog') {
+    for (const c of (fields['columns'] as Fields[] | undefined) ?? []) at(c, 'name');
+    for (const r of (fields['rows'] as { cells: Fields }[] | undefined) ?? []) for (const k of Object.keys(r.cells)) at(r.cells, k);
+  }
+  if (kind === 'drawing' && fields['scene']) {
+    // Sealed, the whole scene is the only element.
+    const scene = fields['scene'] as { elements: unknown[]; files?: unknown };
+    const [only] = scene.elements;
+    const sealed = scene.elements.length === 1 && typeof only === 'string' && !scene.files;
+    if (scene.elements.length) {
+      out.push({ value: sealed ? only : JSON.stringify(scene), label: false, set: (v) => void (fields['scene'] = { elements: [v] }) });
+    }
+  }
+  return out;
+}
+
+/** Numbers in catalogs are content as well. Sealed they are texts, marked so that they become numbers again. */
+const NUMBER = '\u0000#';
+export const asText = (v: string | number): string => (typeof v === 'number' ? NUMBER + v : v);
+export const asValue = (s: string): string | number => (s.startsWith(NUMBER) ? Number(s.slice(NUMBER.length)) : s);
