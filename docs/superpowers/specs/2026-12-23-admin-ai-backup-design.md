@@ -40,8 +40,10 @@ One person writes this, another reviews it: every part below is its own series o
     undo, and reaches the others like anything typed.
   - Somebody may change the text while the answer is written. The selection is kept as positions that move along; if it
     is gone, only "insert below" and "copy" are left.
-  - The panel says how many prompts are left today. "Try again" counts as a prompt. Without a provider, or for somebody
-    who may only read, nothing of this shows.
+  - The panel says how many prompts are left today. "Try again" counts as a prompt.
+  - AI is off until an administrator sets it up: it needs the switch in the admin panel and at least one provider that is
+    on. Until then no client shows any trace of it (no button, no `/` entry, no setting), and the server refuses the
+    route. Turning it on or off reaches open clients at once. Somebody who may only read does not see it either.
   - The instructions for each action stand on the server; the client names the action and sends the text.
 - The text of an encrypted project is not sent to a provider.
 
