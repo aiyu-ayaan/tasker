@@ -78,7 +78,7 @@ routes behind the tools under `/mcp/api` (`BRIDGE` in `src/server/mcp.ts`), and 
 
 ## Android
 
-On the branch `feat/encryption`, see `docs/HANDOVER.md` for its state. `engine/seal` holds the same format, field rules,
+`engine/seal` holds the same format, field rules,
 keys and moves as the web, and `LiveSocket.kt` the same sealed documents, including the jobs that store a text. Pictures
 and files are opened by `OpenFiles`, an interceptor of the HTTP client; what the app keeps in its own cache is readable.
 Drawings come as SVG, always on white, because the server cannot draw them. Turning encryption on and off is done on

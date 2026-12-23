@@ -4,17 +4,8 @@ State on 2026-12-23. Work stopped here on request; nothing is running and nothin
 
 ## Where the work is
 
-| Branch | Contents | State |
-|---|---|---|
-| `master` (local) | Everything below except encryption on Android | All tests passed at `265dab3`; only documents were added since |
-| `feat/encryption` | `master` plus encryption on Android (one commit) | Builds, own tests pass, last full run was stopped, not merged |
-| `feat/accounts-settings-mcp` | Code blocks, pictures, Android fixes | Contained in `master` |
-
-`origin/master` is still at `635d465`. The older branches (`notes`, `presence`, `android` and others) have an earlier
-history of their own and were left alone.
-
-`feat/encryption` is checked out in a temporary worktree that a reboot may clear. The commits are safe in the
-repository; `git worktree prune` removes the leftover entry, after which the branch can be checked out normally.
+Everything is on `master`, the only branch. All tests passed on it, the Android ones included. `origin/master` is still
+at `635d465`: nothing has been pushed.
 
 ## Encryption (issue #19)
 
@@ -27,7 +18,7 @@ Design and file format: [encrypted-projects-design.md](superpowers/specs/2026-12
 | Pictures and files | Done, service worker never tried in a browser |
 | Readable copy to download, message on plain `http://` | Done, never tried by hand |
 | Bridge for agents (`src/bridge`, served as `/tasker-mcp.cjs`, commands under Settings, agents) | Done, tested as its own process |
-| Android | On `feat/encryption`, see below |
+| Android | Done, automatic tests of the engine; no screen tried yet, see below |
 | Hand test on web, desktop and Android | Not started |
 
 ### Android
@@ -43,20 +34,20 @@ Not tested: any screen on a device, sealed audio and video, the drawing editor i
 
 ## Next steps
 
-1. On `feat/encryption`, run everything once more:
-
-       pnpm check
-       (cd live && cargo build && cargo test)
-       pnpm test
-       pnpm exec tsx src/server/androidSealed.ts
-       (cd android && ./gradlew :engine:test :app:assembleDebug)
-
-   Run tests with `DATABASE_PATH` set to a file in an empty temporary folder. `android/local.properties` is not in git.
-2. Merge it: `git switch master && git merge feat/encryption`.
-3. Try encryption by hand on web, desktop and Android. Use a copy of the data, not the real project.
-4. Push, then tick the Android box on #19. Close the issue only after the hand test.
-5. Useful small test: `sealName` with the key and value from `SealedTest.kt` in `src/shared/sealed.test.ts`, so that a
+1. Try encryption by hand on web, desktop and Android. Use a copy of the data, not the real project.
+2. Push, then tick the Android box on #19. Close the issue only after the hand test.
+3. Useful small test: `sealName` with the key and value from `SealedTest.kt` in `src/shared/sealed.test.ts`, so that a
    change on the web side is noticed there too.
+
+All checks:
+
+    pnpm check
+    (cd live && cargo build && cargo test)
+    pnpm test
+    pnpm exec tsx src/server/androidSealed.ts
+    (cd android && ./gradlew :engine:test :app:assembleDebug)
+
+Run tests with `DATABASE_PATH` set to a file in an empty temporary folder. `android/local.properties` is not in git.
 
 ## Known limits of encryption
 
