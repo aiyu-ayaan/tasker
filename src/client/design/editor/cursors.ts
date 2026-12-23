@@ -12,14 +12,15 @@ const key = new PluginKey<DecorationSet>('live-cursors');
 type Sync = { type: Y.XmlFragment; doc: Y.Doc; binding: { mapping: Map<Y.AbstractType<unknown>, never> } | null };
 const syncOf = (state: EditorState): Sync | undefined => ySyncPluginKey.getState(state) as Sync | undefined;
 
-const encode = (state: EditorState): string | null => {
+/** Ties a place to the letter beside it. `null` in a text that is not live. */
+export const encode = (state: EditorState, pos = state.selection.head): string | null => {
   const s = syncOf(state);
   if (!s?.binding) return null;
-  const at = absolutePositionToRelativePosition(state.selection.head, s.type, s.binding.mapping) as Y.RelativePosition;
+  const at = absolutePositionToRelativePosition(pos, s.type, s.binding.mapping) as Y.RelativePosition;
   return btoa(String.fromCharCode(...Y.encodeRelativePosition(at)));
 };
 
-const decode = (state: EditorState, cursor: string): number | null => {
+export const decode = (state: EditorState, cursor: string): number | null => {
   const s = syncOf(state);
   if (!s?.binding) return null;
   try {

@@ -26,6 +26,7 @@ import {
 } from '@shared/outline.js';
 import { Workspace } from '@shared/workspace.js';
 import {
+  onAiLeft,
   ApiError,
   api,
   type ArchivePage,
@@ -2170,3 +2171,8 @@ function scheduleUsage(run: () => void): void {
     run();
   }, 1000);
 }
+
+onAiLeft((left) => {
+  const { boot } = useStore.getState();
+  if (boot?.ai) useStore.setState({ boot: { ...boot, ai: { left } } });
+});

@@ -1,0 +1,75 @@
+.ask-ai {
+  position: fixed;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+}
+.ask-ai:focus {
+  outline: none;
+}
+.ask-ai form,
+.ask-ai-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ask-ai input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px var(--body);
+}
+.ask-ai-list {
+  display: grid;
+  overflow-y: auto;
+}
+.ask-ai-list button {
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ask-ai-list button:hover:not(:disabled),
+.ask-ai-list button:focus-visible {
+  background: var(--hover);
+}
+.ask-ai-list button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.ask-ai-answer {
+  flex: 1;
+  min-height: 40px;
+  padding: 2px 6px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.ask-ai p {
+  margin: 0;
+}
+.ask-ai-answer .pm p {
+  margin: 0 0 8px;
+}
+.ask-ai-left {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ask-ai-left:empty {
+  display: none;
+}

@@ -27,6 +27,8 @@ export const aiBody = z
   })
   .refine((b) => !AI_WANTS[b.action] || b.more, { path: ['more'], message: 'missing' });
 
+export type AiBody = z.input<typeof aiBody>;
+
 /**
  * The answer comes as lines of JSON: pieces of text, and at the end `done`. Without that line the
  * connection broke. `cut`: the model stopped because the answer became too long.

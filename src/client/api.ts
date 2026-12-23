@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { AiAdmin, aiGroupBody, aiPersonPatch, aiProviderBody, aiProviderPatch, AiState } from '@shared/ai.js';
+import type { AiAdmin, aiGroupBody, aiPersonPatch, aiProviderBody, aiProviderPatch, AiBody, AiLine, AiState } from '@shared/ai.js';
 import { FILE } from './file.js';
 import type {
   ProjectAccess,
@@ -26,6 +26,7 @@ import type { RefStub } from '@shared/refs.js';
 import type { StoredText, StrayFile, SwappedText } from '@shared/sealedFields.js';
 import { bringTexts, crossings } from './crossing.js';
 import { fixFiles, sealUpload } from './sealedFiles.js';
+import { tx } from '@shared/i18n/index.js';
 import { sealer } from './sealer.js';
 
 /**
@@ -143,6 +144,33 @@ export async function request<T>(path: string, init?: RequestInit, before?: (bod
   if (!res.ok) throw new ApiError(body?.error ?? `HTTP ${res.status}`, res.status, body?.current);
   return body as T;
 }
+
+/** Asks the AI. `onText` gets the answer piece by piece; `cut`: it became too long and stops in the middle. */
+export async function askAi(body: AiBody, onText: (piece: string) => void, signal: AbortSignal): Promise<{ cut: boolean }> {
+  const res = await fetch('/api/ai', { method: 'POST', signal, body: JSON.stringify(body), headers: { 'content-type': 'application/json', [CLIENT_HEADER]: CLIENT_ID } });
+  if (!res.ok || !res.body) {
+    if (res.status === 429) aiLeft?.(0);
+    throw new ApiError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}`, res.status);
+  }
+  const left = res.headers.get('x-ai-left');
+  if (left) aiLeft?.(Number(left));
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let rest = ''; ; ) {
+    const { value, done } = await reader.read();
+    const lines = (rest + (value ?? '')).split('\n');
+    rest = lines.pop() ?? '';
+    for (const l of lines) {
+      const line = JSON.parse(l) as AiLine;
+      if ('error' in line) throw new ApiError(line.error, 502);
+      if ('done' in line) return { cut: line.cut };
+      onText(line.text);
+    }
+    if (done) throw new ApiError(tx('ai.brokeOff'), 0);
+  }
+}
+let aiLeft: ((left: number) => void) | null = null;
+/** Gets how many prompts are left today. */
+export const onAiLeft = (fn: typeof aiLeft): void => void (aiLeft = fn);
 
 const post = <T>(path: string, body?: unknown): Promise<T> =>
   request<T>(path, { method: 'POST', ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { toggleMark } from 'prosemirror-commands';
+import { closeHistory } from 'prosemirror-history';
 import { EditorState, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
@@ -23,6 +24,9 @@ import { refLabel, refResolver, searchRefs, type RefTarget } from '../ui/refs.js
 import { imageUrl } from '../api.js';
 import { usePeople } from '../people.js';
 import { renameInNotes } from '../live.js';
+import { sealer } from '../sealer.js';
+import { AskAi } from './AskAi.js';
+import { insertAnswer, modeOf, moved, pageText, replaceWith, spotOf, type Spot } from './editor/aiText.js';
 import { CatalogBlock, NEW_CATALOG_COLUMNS } from './Catalog.js';
 import { SyncedPage } from './SyncedPage.js';
 import { createDesign, type Book } from './data.js';
@@ -79,7 +83,7 @@ export const freshTasks = new Map<string, number>();
 /** Die Befehle im `/`-Menü (W9): wie in Beschreibungen, dazu Entscheidung, Katalog, Zeichnung. */
 type Slash = {
   id: string;
-  group: 'blocks' | 'insert' | 'color' | 'line';
+  group: 'ai' | 'blocks' | 'insert' | 'color' | 'line';
   label: string;
   hint: string;
   keywords: string[];
@@ -100,6 +104,7 @@ const ACTION_LABEL: Record<ButtonAction, string> = {
 };
 const MEDIA_ACCEPT: Record<string, string> = { file: '', video: '.mp4,.webm,.mov', audio: '.mp3,.m4a,.ogg,.wav' };
 const SLASH: Slash[] = [
+  { id: 'ai', group: 'ai', label: tx('ai.ask'), hint: '✨', keywords: ['ai', 'ask', 'write', 'continue', 'summarize', 'outline'] },
   { id: 'text', group: 'blocks', label: tx('sectionEditor.plainText'), hint: '', keywords: ['text', 'paragraph', 'plain'] },
   { id: 'h1', group: 'blocks', label: tx('sectionEditor.heading1'), hint: '#', keywords: ['h1', 'heading', 'title'] },
   { id: 'h2', group: 'blocks', label: tx('sectionEditor.heading2'), hint: '##', keywords: ['h2', 'heading', 'subtitle'] },
@@ -142,7 +147,7 @@ const SLASH: Slash[] = [
   { id: 'down', group: 'line', label: tx('sectionEditor.moveDown'), hint: 'Alt ↓', keywords: ['move', 'down'] },
   { id: 'delete', group: 'line', label: tx('sectionEditor.deleteBlock'), hint: '', keywords: ['delete', 'remove'] },
 ];
-const GROUP = { blocks: tx('sectionEditor.groupBlocks'), insert: tx('sectionEditor.insert'), color: tx('sectionEditor.colour'), line: tx('sectionEditor.groupLine') };
+const GROUP = { ai: tx('settings.ai'), blocks: tx('sectionEditor.groupBlocks'), insert: tx('sectionEditor.insert'), color: tx('sectionEditor.colour'), line: tx('sectionEditor.groupLine') };
 /** Drawings hang on a section; subpages exist only in notes. */
 const HIDDEN = { task: ['page'], milestone: ['page'], release: ['page', 'draw'], note: ['draw'] };
 /** What opens the menu for these, as if it had been typed. */
@@ -254,14 +259,19 @@ export function SectionEditor({
   const people = usePeople(page.projectId);
   const dismissed = useRef<number | null>(null);
   const [bubble, setBubble] = useState<Bubble | null>(null);
+  /** The panel of the AI, and the place in the text it is about. */
+  const [ai, setAi] = useState<{ mode: ReturnType<typeof modeOf>; place: { left: number; top: number; bottom: number } } | null>(null);
+  const aiSpot = useRef<Spot | null>(null);
+  // Not in encrypted projects: their texts are not given to a provider.
+  const canAsk = useStore((s) => !!s.boot?.ai) && !locked && !sealer.isSealed(page.projectId);
   const [href, setHref] = useState('');
   const [focused, setFocused] = useState(false);
   // Steht die Schreibmarke in einer Tabelle, zeigt die Leiste Zeilen und Spalten.
   const [inTable, setInTable] = useState(false);
 
   // Was die Erweiterungen nachschlagen, immer zum neuesten Stand.
-  const latest = useRef({ book, ws, stubs, page, notes, canUpload, onNewPage, people });
-  latest.current = { book, ws, stubs, page, notes, canUpload, onNewPage, people };
+  const latest = useRef({ book, ws, stubs, page, notes, canUpload, onNewPage, people, canAsk });
+  latest.current = { book, ws, stubs, page, notes, canUpload, onNewPage, people, canAsk };
 
   const resolve = (n: number): RefTarget | null => {
     const l = latest.current;
@@ -411,6 +421,7 @@ export function SectionEditor({
       const away = new Set([
         ...HIDDEN[l.page.kind],
         ...(l.onNewPage ? [] : ['page']),
+        ...(l.canAsk ? [] : ['ai']),
         ...(l.canUpload ? [] : ['image', 'file', 'video', 'audio', 'catalog']),
         // There has to be something to make a task of.
         ...($from.parent.textContent.trim() === `/${slash[1]}`.trim() ? ['task'] : []),
@@ -601,6 +612,28 @@ export function SectionEditor({
     setBubble({ left: at.left, top: at.top, text: '', form });
   };
 
+  const openAi = (v: EditorView): void => {
+    const { from, to } = v.state.selection;
+    const [a, b] = [v.coordsAtPos(from), v.coordsAtPos(to)];
+    aiSpot.current = spotOf(v.state);
+    setBubble(null);
+    setAi({ mode: modeOf(v.state), place: { left: Math.min(a.left, b.left), top: a.top, bottom: b.bottom } });
+  };
+  const closeAi = useCallback((): void => {
+    aiSpot.current = null;
+    setAi(null);
+    view.current?.focus();
+  }, []);
+  /** `false` if the answer has no place any more. It is one step to undo. */
+  const takeAnswer = (change: (state: EditorState, spot: Spot) => Transaction | null): boolean => {
+    const v = view.current;
+    const tr = v && aiSpot.current && change(v.state, aiSpot.current);
+    if (!v || !tr) return false;
+    v.dispatch(closeHistory(tr));
+    closeAi();
+    return true;
+  };
+
   const runCommand = (id: string): void => {
     const v = id === 'catalog' || id === 'draw' ? null : ensureCaret();
     if (id === 'catalog') return void addCatalog();
@@ -613,6 +646,7 @@ export function SectionEditor({
     if (id === 'page') return void linkPage({ id: null, title: '', label: '', where: '' }, true);
     if (!v) return;
     if (id === 'color') return colorMenu(v);
+    if (id === 'ai') return openAi(v);
     // In a column the title stays; what is turned into something is the line below it.
     if (SLASH.find((c) => c.id === id)?.group === 'blocks') belowColumnTitle(v.state, v.dispatch);
     const { state, dispatch } = v;
@@ -763,6 +797,7 @@ export function SectionEditor({
         if (lockedNow.current && tr.docChanged && !absorbing.current && !theirs) return;
         const next = v.state.apply(tr);
         v.updateState(next);
+        if (aiSpot.current && tr.docChanged) aiSpot.current = moved(aiSpot.current, tr);
         if (tr.docChanged) schedule();
         readMenu(next);
         if (!theirs) readBubble(v);
@@ -1086,6 +1121,22 @@ export function SectionEditor({
       )}
       {drawings.editor}
       {languages.node}
+      {ai && canAsk && (
+        <AskAi
+          id={page.id}
+          mode={ai.mode}
+          place={ai.place}
+          look={look}
+          textFor={(action) => {
+            const [v, spot] = [view.current, aiSpot.current];
+            if (!v || !spot) return '';
+            return ai.mode === 'page' ? pageText(v.state, spot, action === 'continue') : spot.markdown;
+          }}
+          onReplace={(md) => takeAnswer((s, spot) => replaceWith(s, spot, md))}
+          onInsert={(md) => void takeAnswer((s, spot) => insertAnswer(s, spot, md))}
+          onClose={closeAi}
+        />
+      )}
       {menu && menuPos &&
         createPortal(
           <div className="ref-pick" role="listbox" style={menuPos}>
@@ -1209,6 +1260,17 @@ export function SectionEditor({
               </form>
             ) : (
               <>
+                {canAsk && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      if (view.current) openAi(view.current);
+                    }}
+                  >
+                    ✨ {tx('ai.ask')}
+                  </button>
+                )}
                 <button type="button" title={tx('sectionEditor.boldCtrlB')} onMouseDown={mark(M.strong)}>
                   <b>B</b>
                 </button>
