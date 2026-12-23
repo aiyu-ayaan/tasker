@@ -242,6 +242,12 @@ describe('AI', () => {
       assert.equal((await send('anna', 'DELETE', `/admin/ai/groups/${groups[0]!.id}`)).status, 404, 'which stays');
     });
 
+    it('leaves out characters nobody sees, but not those emoji are made of', async () => {
+      hosts['one'] = () => sse(chunk('\u200BHel\u2060lo '), chunk('\uFEFF'), chunk('👩\u200D💻'), chunk('', 'stop'));
+      const { raw } = await ask('anna');
+      assert.equal(textOf(raw.trim().split('\n').map((l) => JSON.parse(l))), 'Hello 👩\u200D💻');
+    });
+
     it('adds up the tokens of everybody by model', async () => {
       const withUsage = (prompt_tokens: number, completion_tokens: number) => () =>
         sse(chunk('Hi'), chunk('', 'stop'), { ...chunk(''), choices: [], usage: { prompt_tokens, completion_tokens, total_tokens: prompt_tokens + completion_tokens } });
