@@ -102,6 +102,8 @@ data class TaskerState(
     val live: Boolean = false,
     /** The session ended while the app was open. */
     val signedOut: Boolean = false,
+    /** Encrypted projects this device has no key for. */
+    val locked: Set<String> = emptySet(),
     /** Tasks being reworked in Godot, with the state (sent, accepted, working, done, failed) and what it says. */
     val refines: Map<String, Pair<String, String?>> = emptyMap(),
 ) {

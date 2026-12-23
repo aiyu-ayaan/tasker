@@ -100,4 +100,21 @@
     <string name="convert_refs">Convert Codecks links</string>
     <string name="refs_found">%1$d links in %2$d texts can be converted.</string>
     <string name="other_server">Use another server</string>
+    <string name="seal_title">Encryption</string>
+    <string name="seal_locked">Encrypted</string>
+    <string name="seal_copy">%s (copy)</string>
+    <string name="seal_drawing">Drawing</string>
+    <string name="seal_needs_key">This project is encrypted. It can only be changed with its key.</string>
+    <string name="seal_changed">Somebody changed this just now. Please try again.</string>
+    <string name="seal_locked_hint">Something here is encrypted, and this device does not have the key. Enter your recovery key, or open the link you were sent.</string>
+    <string name="seal_locked_guest">This is encrypted. Open it with the complete link you were sent: it contains the key.</string>
+    <string name="seal_none_hint">A recovery key opens your encrypted projects on every device. Encryption is turned on for a project in the web app.</string>
+    <string name="seal_create">Create recovery key</string>
+    <string name="seal_write_down">Keep this key in a safe place, such as a password manager. It is stored on this device only, and never sent to the server.</string>
+    <string name="seal_show">Show recovery key</string>
+    <string name="seal_copy_key">Copy</string>
+    <string name="seal_your_key">Your recovery key</string>
+    <string name="seal_unlock">Unlock</string>
+    <string name="seal_later">Later</string>
+    <string name="seal_wrong">This is not your recovery key. Check it for typing mistakes.</string>
 </resources>

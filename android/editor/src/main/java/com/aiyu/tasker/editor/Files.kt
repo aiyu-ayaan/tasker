@@ -49,6 +49,7 @@ import com.aiyu.tasker.ui.parts.Small
 import com.aiyu.tasker.ui.parts.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
@@ -139,7 +140,8 @@ internal fun rememberFileMenu(transfer: (Float?) -> Unit): (FileLink, String) ->
 }
 
 /** The address with the session, for the players of the system. They must not carry it to another server. */
-private fun Tasker.source(file: FileLink): Pair<Uri, Map<String, String>> {
+private suspend fun Tasker.source(context: Context, file: FileLink): Pair<Uri, Map<String, String>> {
+    if (mayBeSealed) return local(context, file, "play").toUri() to emptyMap()
     val url = absolute("/api/files/${file.id}.${file.ext}")
     return url.toUri() to mapOf("Cookie" to sessionFor(url).joinToString("; ") { "${it.name}=${it.value}" }, "android-allow-cross-domain-redirect" to "0")
 }
@@ -176,6 +178,7 @@ private fun AudioPlayer(file: FileLink) {
     var failed by remember(file) { mutableStateOf(false) }
     var playing by remember(file) { mutableStateOf(false) }
     var at by remember(file) { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
     val sound = remember { context.getSystemService<AudioManager>() }
     val focus = remember(file) {
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(MEDIA)
@@ -191,8 +194,14 @@ private fun AudioPlayer(file: FileLink) {
             new.setOnPreparedListener { ready = true; if (playing) it.start() }
             new.setOnCompletionListener { playing = false; at = 0 }
             new.setOnErrorListener { _, _, _ -> failed = true; stop(); true }
-            val (uri, headers) = tasker.source(file)
-            try { new.setDataSource(context, uri, headers); new.prepareAsync() } catch (_: IOException) { failed = true; return stop() }
+            scope.launch {
+                try {
+                    val (uri, headers) = tasker.source(context.applicationContext, file)
+                    if (player !== new) return@launch
+                    new.setDataSource(context, uri, headers)
+                    new.prepareAsync()
+                } catch (_: IOException) { failed = true; stop() } catch (_: ApiException) { failed = true; stop() }
+            }
         }
         sound?.requestAudioFocus(focus)
         playing = true
@@ -219,16 +228,16 @@ private val MEDIA: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAtt
 @Composable
 private fun VideoDialog(file: FileLink, name: String, close: () -> Unit) {
     val tasker = LocalShell.current.tasker
+    val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<Boolean?>(null) }
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
             AndroidView({ context ->
                 val video = VideoView(context)
-                val (uri, headers) = tasker.source(file)
                 video.setMediaController(MediaController(context).apply { setAnchorView(video) })
                 video.setOnPreparedListener { state = true; it.start() }
                 video.setOnErrorListener { _, _, _ -> state = false; true }
-                video.setVideoURI(uri, headers)
+                scope.launch { try { tasker.source(context.applicationContext, file).let { (uri, headers) -> video.setVideoURI(uri, headers) } } catch (_: ApiException) { state = false } }
                 FrameLayout(context).apply { addView(video, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER)) }
             }, Modifier.fillMaxSize(), onRelease = { (it.getChildAt(0) as VideoView).stopPlayback() })
             if (state == null) CircularWavyProgressIndicator()

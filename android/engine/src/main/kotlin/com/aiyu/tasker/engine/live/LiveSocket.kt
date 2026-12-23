@@ -23,6 +23,18 @@ private const val SYNC = 1
 private const val ACK = 4
 private const val GONE = 5
 private const val ROLE = 6
+/** Documents of encrypted projects. */
+private const val SEALED_SYNC = 7
+private const val JOB = 8
+private const val SEALED_EDIT = 9
+private const val SEALED_OPEN = 10
+private const val DONE = 11
+private const val HOLD = 12
+/** Flags of a result. */
+private const val FULL = 1
+private const val FAILED = 2
+/** Somebody who came only to hand in a text others left behind stays at most this long. */
+private const val HELP_MS = 15_000L
 
 private const val SEND_MS = 40L
 private const val CURSOR_MS = 100L
@@ -40,6 +52,27 @@ private fun frame(kind: Int, id: String, vararg parts: ByteArray): ByteString {
 }
 
 private fun number(n: Int): ByteArray = ByteBuffer.allocate(4).putInt(n).array()
+
+private fun sized(part: ByteArray): List<ByteArray> = listOf(number(part.size), part)
+/** Parts with their lengths in front, from `at` on. */
+private fun partsOf(data: ByteArray, from: Int): List<ByteArray> = buildList {
+    var at = from
+    while (at < data.size) {
+        val to = at + 4 + ByteBuffer.wrap(data, at, 4).int
+        add(data.copyOfRange(at + 4, to))
+        at = to
+    }
+}
+
+/** What is needed to open a document. */
+internal sealed interface LiveKey {
+    data object None : LiveKey
+    data object Locked : LiveKey
+    class Of(val sealing: LiveSealing) : LiveKey
+}
+
+/** Of a document with nothing in it. */
+private val EMPTY_STATE = byteArrayOf(0)
 
 internal interface LiveListener {
     /** A message about a change, as in the event stream. */
@@ -73,6 +106,12 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     private var telling: Job? = null
     private var people = LinkedHashMap<Int, Other>()
     private var heardAt = 0L
+    /** Set in an encrypted project. shortcut: sealing runs on the thread of the socket, which keeps the order; move it off when pages of megabytes stutter. */
+    private var sealing: LiveSealing? = null
+    /** The page was made here from the text, only to be read: there is no shared document, or an outdated one. */
+    private var local = false
+    /** Opened only to do a job. */
+    var helping = false
 
     val pending: Boolean get() = dirty || acked < seq
 
@@ -102,9 +141,14 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         val update = YNative.take(page)
         dirty = false
         if (update.isEmpty()) return
-        socket.send(frame(EDIT, id, number(++seq), update))
+        sendEdit(update)
         // At the end of a line the cursor stays the same while one writes; that it comes again tells who does.
         if (cursor != null) tellCursor()
+    }
+
+    private fun sendEdit(update: ByteArray) {
+        val sealed = sealing
+        socket.send(if (sealed == null) frame(EDIT, id, number(++seq), update) else frame(SEALED_EDIT, id, number(++seq), sealed.seal(update)))
     }
 
     override fun setCaret(caret: Caret?) {
@@ -176,12 +220,106 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         dirty = false
         acked = seq
         full = false
+        local = false
     }
 
     /** The connection stands. */
     fun hello() {
-        gone = false
+        val key = socket.sealingFor(id)
+        // Without the key there is nothing to open.
+        gone = key == LiveKey.Locked
+        if (gone) return tell()
+        val now = (key as? LiveKey.Of)?.sealing
+        if (now?.project != sealing?.project) {
+            reset()
+            show()
+        }
+        sealing = now
+        if (now != null) return socket.send(frame(SEALED_OPEN, id, epoch))
         socket.send(frame(OPEN, id, epoch, YNative.stateVector(page)))
+    }
+
+    /** Encryption was turned on or off, or the text is in another project now. */
+    val outdated: Boolean get() = when (val now = socket.sealingFor(id)) {
+        LiveKey.Locked -> false
+        LiveKey.None -> sealing != null
+        is LiveKey.Of -> now.sealing.project != sealing?.project
+    }
+    val isGone: Boolean get() = gone
+
+    /** The server cannot say what is missing on either side: it sends all, and the difference is found here. */
+    private fun takeSealed(sealing: LiveSealing, data: ByteArray) {
+        val told = data.copyOfRange(1, 9)
+        val built = data[9].toInt() == 1
+        val parts = partsOf(data, 10)
+        val (base, now, stored) = parts
+        // The document opens, so the key is right: an edit that does not was not made with it.
+        val updates = (if (stored.isEmpty()) emptyList() else listOf(sealing.open(stored))) + parts.drop(3).mapNotNull { runCatching { sealing.open(it) }.getOrNull() }
+        val writes = data[0].toInt() == 2
+        // Somebody who writes gets the shared document. A reader with nobody there to make it sees the text as it is.
+        val alone = !writes && (!built || !base.contentEquals(now))
+        val text = if (alone) sealing.openText(now.decodeToString()) else ""
+        val fresh = local || alone || !told.contentEquals(epoch)
+        if (fresh) reset()
+        role = data[0].toInt()
+        local = alone
+        epoch = if (alone) ByteArray(8) else told
+        YNative.take(page)
+        dirty = false
+        acked = seq
+        if (alone) {
+            bringTogether(page, null, text)
+            YNative.take(page)
+        } else updates.forEach { YNative.apply(page, it) }
+        synced = alone || built
+        if (synced && writes && !fresh) {
+            val theirs = YNative.create()
+            val missing = try {
+                updates.forEach { YNative.apply(theirs, it) }
+                YNative.diff(page, YNative.stateVector(theirs))
+            } finally {
+                YNative.free(theirs)
+            }
+            if (missing.size > 2) sendEdit(missing)
+        }
+        greeted()
+    }
+
+    /** On a copy: only what the server accepts comes back, to everybody. */
+    private fun work(sealing: LiveSealing, data: ByteArray) {
+        var flags = FAILED
+        var parts = List(3) { ByteArray(0) }
+        val copy = YNative.create()
+        try {
+            val built = data[4].toInt() == 1
+            // From an empty copy the page would be handed in empty.
+            check(!local && (!built || synced)) { "no document to work on" }
+            val from = 9 + ByteBuffer.wrap(data, 5, 4).int
+            val (base, now) = data.copyOfRange(9, from).decodeToString() to data.copyOfRange(from, data.size).decodeToString()
+            YNative.apply(copy, YNative.diff(page, YNative.stateVector(copy)))
+            val before = YNative.stateVector(copy)
+            val text = sealing.openText(now)
+            val r = bringTogether(copy, if (built) sealing.openText(base) else null, text)
+            parts = listOf(
+                sealing.seal(YNative.diff(copy, EMPTY_STATE)),
+                // Sealed again it would look like a change.
+                (if (r.text == text) now else sealing.sealText(r.text)).toByteArray(),
+                if (r.wrote) sealing.seal(YNative.diff(copy, before)) else ByteArray(0),
+            )
+            flags = if (r.full) FULL else 0
+        } finally {
+            YNative.free(copy)
+            socket.send(frame(DONE, id, data.copyOf(4), byteArrayOf(flags.toByte()), *parts.flatMap(::sized).toTypedArray()))
+            if (helping) socket.leaveHelp(this)
+        }
+    }
+
+    private fun greeted() {
+        val at = cursor
+        cursor = null
+        if (at != null) point(at)
+        show()
+        socket.settled(this)
     }
 
     fun lost() {
@@ -198,6 +336,26 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     }
 
     fun receive(kind: Int, data: ByteArray) {
+        val sealed = sealing
+        if (sealed != null) try {
+            when (kind) {
+                SEALED_SYNC -> return takeSealed(sealed, data)
+                JOB -> return work(sealed, data)
+                SEALED_EDIT -> {
+                    val update = sealed.open(data)
+                    if (local) {
+                        reset()
+                        return hello()
+                    }
+                    heardAt = System.currentTimeMillis()
+                    YNative.apply(page, update)
+                    return show()
+                }
+            }
+        } catch (_: Exception) {
+            // One that cannot be opened must not hold up the others.
+            return
+        }
         when (kind) {
             EDIT -> {
                 heardAt = System.currentTimeMillis()
@@ -225,12 +383,14 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
                 if (role == 2 && !fresh) {
                     val missing = YNative.diff(page, data.copyOfRange(13, from))
                     // An update without anything in it is two bytes long.
-                    if (missing.size > 2) socket.send(frame(EDIT, id, number(++seq), missing))
+                    if (missing.size > 2) sendEdit(missing)
                 }
-                val at = cursor
-                cursor = null
-                if (at != null) point(at)
-                show()
+                return greeted()
+            }
+            // The server still takes what is written up to here. `ROLE` tells when writing goes on.
+            HOLD -> {
+                flush()
+                role = 1
             }
             ROLE -> {
                 role = data[0].toInt()
@@ -245,6 +405,8 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
                 gone = true
                 reset()
                 show()
+                // Encryption was turned on or off, and this side has already heard of it.
+                if (outdated) return hello()
             }
         }
         tell()
@@ -284,6 +446,7 @@ internal class LiveSocket(
     private var name: String = "",
     /** When one last wrote here oneself. */
     val wroteAt: MutableStateFlow<Long> = MutableStateFlow(0),
+    val sealingFor: (String) -> LiveKey = { LiveKey.None },
 ) {
     var open = false
         private set
@@ -333,9 +496,29 @@ internal class LiveSocket(
                 }
                 on.ready()
             }
+            m["help"] != null -> help(m.getValue("help").jsonPrimitive.content)
             said != null -> docs[said["doc"]?.jsonPrimitive?.content]?.hear(m)
             else -> on.event(m)
         }
+    }
+
+    /** Encryption was turned on or off, or a key has come: opens anew what that concerns. */
+    fun resealed() { if (open) docs.values.toList().forEach { if (it.isGone || it.outdated) it.hello() } }
+
+    /** Somebody left before their text was stored, and only somebody with the key can do it for them. */
+    private fun help(id: String) {
+        if (id in docs || sealingFor(id) !is LiveKey.Of) return
+        val d = join(id)
+        d.helping = true
+        scope.launch {
+            delay(HELP_MS)
+            leaveHelp(d)
+        }
+    }
+    fun leaveHelp(d: LiveDoc) {
+        if (!d.helping) return
+        d.helping = false
+        leave(d)
     }
 
     private fun closed() {

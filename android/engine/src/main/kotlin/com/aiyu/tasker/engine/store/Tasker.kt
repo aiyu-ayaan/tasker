@@ -1,11 +1,14 @@
 package com.aiyu.tasker.engine.store
 
+import com.aiyu.tasker.engine.live.LiveKey
 import com.aiyu.tasker.engine.live.LivePage
+import com.aiyu.tasker.engine.live.LiveSealing
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.live.LiveListener
 import com.aiyu.tasker.engine.live.LiveSocket
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.net.*
+import com.aiyu.tasker.engine.seal.*
 import com.aiyu.tasker.engine.text.FileLink
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +67,7 @@ private fun step(op: String, vararg more: Pair<String, Any?>): JsonObject = obj(
  * [scope] must run on one thread, the one that calls. What talks to the server runs there and reports through
  * `state.notice`. Functions that `suspend` answer directly and throw `ApiException`.
  */
-class Tasker(private val storage: Storage, private val scope: CoroutineScope, http: OkHttpClient) {
+class Tasker(private val storage: Storage, private val scope: CoroutineScope, http: OkHttpClient, words: SealWords = SealWords()) {
     private val now = MutableStateFlow(TaskerState())
     val state: StateFlow<TaskerState> get() = now
     private var s: TaskerState by object {
@@ -73,11 +76,24 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
 
     private val cookies = SessionCookies(storage)
+    private val sealer = Sealer(words)
     /** With the session, for pictures from the server. */
-    val client: OkHttpClient = http.newBuilder().cookieJar(cookies).build()
-    private val net = Http(client, UUID.randomUUID().toString())
+    val client: OkHttpClient = http.newBuilder().cookieJar(cookies).addInterceptor(OpenFiles(sealer)).build()
+    private val net = Http(client, UUID.randomUUID().toString(), sealer)
+    private val keyring = Keyring(net, sealer, storage)
     /** For what only one dialog needs: tokens, people, sharing, changelog, history, imports, board layouts. */
-    val api: TaskerApi = HttpApi(net)
+    val api: TaskerApi = HttpApi(net, ::keysFor)
+
+    /** What an address needs behind it so that whoever opens it can read this project or page; empty if it is not encrypted. */
+    fun keysFor(id: String): String {
+        val projects = s.ws?.projects.orEmpty()
+        return keyring.linkWith((if (projects.any { it.id == id }) withSubProjects(projects, id) else listOfNotNull(sealer.homeOf(id))).filter(sealer::isSealed))
+    }
+
+    init {
+        net.unlock = { keyring.unlock(s.account?.id, it) }
+        sealer.onChange = { scope.launch { socket?.resealed() } }
+    }
 
     /* ---- Server and account */
 
@@ -134,6 +150,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /** In the scope of the store: the page that asked is gone as soon as the phase changes, and its scope with it. */
     private suspend fun connect() = scope.launch {
         close()
+        sealer.clear()
         s = fresh(Phase.Starting).copy(view = s.view, file = s.file, notice = s.notice)
         try {
             val account = try {
@@ -197,14 +214,17 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             return true
         }
         val url = link.toHttpUrlOrNull() ?: return false
+        keyring.takeLinkKeys(url.fragment)
         val path = url.pathSegments.filter { it.isNotEmpty() }
         val root = url.newBuilder().encodedPath("/").query(null).fragment(null).build()
         if (path.size >= 2 && path[0] == "s") {
             scope.launch {
                 // One's own projects open as usual, everything else alone.
                 val id = path[1]
-                if (net.server == root && s.file == null && s.boot?.let { b -> b.projects.any { it.id == id } || b.notes.any { it.id == id } } == true) reveal(id)
-                else {
+                if (net.server == root && s.file == null && s.boot?.let { b -> b.projects.any { it.id == id } || b.notes.any { it.id == id } } == true) {
+                    if (sealer.locked.isNotEmpty()) load()
+                    reveal(id)
+                } else {
                     net.server = root
                     s = s.copy(file = id)
                     connect()
@@ -268,7 +288,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
                 override fun ready() = connected(true)
                 override fun lost() { s = s.copy(live = false) }
                 override fun refused() = check()
-            }, storage.get("guestName").orEmpty(), wrote)
+            }, storage.get("guestName").orEmpty(), wrote, ::sealingFor)
         } else {
             var again = false
             stream = scope.launch {
@@ -279,6 +299,12 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
                 )
             }
         }
+    }
+
+    /** Whether a document is encrypted, and with what. The room of a project itself holds no text. */
+    private fun sealingFor(id: String): LiveKey {
+        val project = sealer.projectOf(id)?.takeIf { it != id } ?: return LiveKey.None
+        return LiveKey.Of(LiveSealing(project, sealer.keyOf(project) ?: return LiveKey.Locked, id, sealer.words.removed))
     }
 
     private fun connected(missed: Boolean) {
@@ -297,7 +323,9 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     private fun hear(envelope: JsonObject) {
         if (envelope["origin"]?.jsonPrimitive?.contentOrNull == net.clientId) return
-        val e = envelope["event"] as? JsonObject ?: return
+        val came = envelope["event"] as? JsonObject ?: return
+        sealer.learn(came)
+        val e = if (sealer.any) sealer.open(came).jsonObject else came
         val boot = s.boot ?: return
         fun text(key: String) = (e[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
         val kind = KINDS[text("kind")]
@@ -354,7 +382,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             val scope = if (file != null) boot.projects.firstOrNull()?.id ?: TaskerState.ALL else s.scope.takeIf(::known) ?: TaskerState.ALL
             val first = s.boot == null
             s = s.copy(
-                boot = boot, ws = ws, settings = settings, error = null, scope = scope,
+                locked = sealer.locked, boot = boot, ws = ws, settings = settings, error = null, scope = scope,
                 lastProject = scope.takeIf { it != TaskerState.ALL } ?: s.lastProject?.takeIf(::known) ?: boot.projects.firstOrNull()?.id,
                 multi = s.multi.filterTo(HashSet()) { ws.task(it) != null },
                 note = (s.note ?: file.takeIf { first })?.takeIf { id -> boot.notes.any { it.id == id } },
@@ -837,8 +865,12 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         }
     }
 
+    /** The server cannot name the copy of what it cannot read. */
+    private fun sealedCopy(id: String): Map<String, JsonElement> =
+        if (sealer.projectOf(id) == null) emptyMap() else obj("title" to sealer.words.copy.format(s.ws?.task(id)?.title.orEmpty()).take(500))
+
     fun duplicate(id: String) = act {
-        val copy = net.send("POST", "/api/duplicate", obj("id" to id)).text("id")
+        val copy = net.send("POST", "/api/duplicate", JsonObject(obj("id" to id) + sealedCopy(id))).text("id")
         load()
         select(copy)
         say(Notice.Text.Duplicated)
@@ -855,8 +887,34 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     fun toMilestone(taskId: String) { convert("/api/convert", s.ws?.task(taskId) ?: return, Notice.Text.NowMilestone) }
     fun toTask(milestoneId: String) { convert("/api/convert-milestone", s.ws?.milestone(milestoneId) ?: return, Notice.Text.NowTask) }
 
+    /** What the server does by reading the text, in several requests: if one fails, what was made goes again. */
+    private suspend fun sealedSubtasks(t: Task, items: List<Int>?, headings: List<Int>?): List<JsonObject> {
+        val parts: List<Convertible> = if (headings != null) convertibleSections(t.desc, headings) else convertibleItems(t.desc, items)
+        val made = ArrayList<Triple<Convertible, String, Int>>()
+        fun purge() = made.map { step("purge", "kind" to "task", "id" to it.second) }
+        try {
+            for (p in parts) {
+                val kid = net.send("POST", "/api/kind/task", obj("projectId" to t.projectId, "parentId" to t.id, "title" to p.title.take(500), "desc" to p.desc))
+                made += Triple(p, kid.text("id"), kid.count("ref"))
+            }
+            if (made.isEmpty()) return emptyList()
+            val now = net.send("PATCH", "/api/kind/task/${part(t.id)}", obj("version" to t.version, "changes" to obj("desc" to replaceItems(t.desc, made.map { it.first to it.third }))))
+            return listOf(step("patch", "kind" to "task", "id" to t.id, "version" to now.count("version"), "changes" to obj("desc" to t.desc))) + purge()
+        } catch (e: ApiException) {
+            if (made.isNotEmpty()) runCatching { net.send("POST", "/api/steps", obj("steps" to purge())) }
+            throw e
+        }
+    }
+
     fun toSubtasks(id: String, items: List<Int>? = null, headings: List<Int>? = null) = act {
         val t = s.ws?.task(id) ?: return@act
+        if (sealer.projectOf(id) != null) {
+            val back = sealedSubtasks(t, items, headings)
+            setCollapsed(id, false)
+            load()
+            remember(back)
+            return@act say(Notice.Text.SubtasksCreated, max(0, back.size - 1), undo = back.isNotEmpty())
+        }
         val body = obj("id" to id, "version" to t.version) + listOfNotNull(items?.let { "items" to toJson(it) }, headings?.let { "headings" to toJson(it) })
         val done = net.send("POST", "/api/checklist", JsonObject(body))
         setCollapsed(id, false)
@@ -987,11 +1045,14 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             Bulk.Archive -> obj("type" to "archive")
             Bulk.Trash -> obj("type" to "trash")
         }
-        val done = net.send("POST", "/api/bulk", obj("items" to inOrder(ws, tasks).map { obj("id" to it.id, "version" to it.version) }, "action" to body))
+        // Every encrypted project seals a label with its own key, so each needs its own request.
+        val done = inOrder(ws, tasks).groupBy { if (action is Bulk.Tag) sealer.projectOf(it.id) else null }.values.map { some ->
+            net.send("POST", "/api/bulk", obj("items" to some.map { obj("id" to it.id, "version" to it.version) }, "action" to body))
+        }
         if (action == Bulk.Archive || action == Bulk.Trash) s = s.copy(multi = emptySet(), selected = null)
         load()
-        remember(done.undoSteps())
-        val n = done.count()
+        remember(done.flatMap { it.undoSteps() })
+        val n = done.sumOf { it.count() }
         when (action) {
             is Bulk.SetStatus -> say(Notice.Text.BulkStatus, undo = true)
             is Bulk.Prio -> say(Notice.Text.BulkPrio, undo = true)
@@ -1040,9 +1101,22 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /* ---- Archive, trash, pictures */
 
+    /** The server cannot search sealed titles: all of it comes, and is looked through here. */
+    private suspend fun searchSealed(query: String, of: String) {
+        var all = ArchivePage()
+        do {
+            val page = net.get<ArchivePage>("/api/archive?limit=200&offset=${all.entries.size}" + if (of == TaskerState.ALL) "" else "&projectId=${part(of)}")
+            all = ArchivePage(page.total, all.entries + page.entries, all.tasks + page.tasks, all.milestones + page.milestones)
+        } while (page.entries.isNotEmpty() && all.entries.size < page.total)
+        if (s.scope != of || s.archiveQuery.trim() != query) return
+        val found = all.entries.filter { it.title.contains(query, ignoreCase = true) }
+        s = s.copy(archive = all.copy(total = found.size, entries = found))
+    }
+
     private suspend fun loadArchive(more: Boolean) {
         val query = s.archiveQuery.trim()
         val of = s.scope
+        if (query.isNotEmpty() && sealer.any) return searchSealed(query, of)
         val before = s.archive?.takeIf { more }
         val ask = "/api/archive?q=${part(query)}&offset=${before?.entries?.size ?: 0}" + if (of == TaskerState.ALL) "" else "&projectId=${part(of)}"
         val page = net.get<ArchivePage>(ask)
@@ -1075,11 +1149,16 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /** `bytes` and `thumb` are WebP or PNG within the limits of the settings. Answers with the picture. */
     suspend fun addImage(name: String, bytes: ByteArray, thumb: ByteArray, mime: String, width: Int, height: Int, projectId: String?, folderId: String? = null): ImageEntry {
         val type = mime.toMediaType()
+        val sealed = projectId?.takeIf(sealer::isSealed)
+        val key = sealed?.let(sealer::need)
+        fun ready(data: ByteArray) = if (key == null) data else sealFile(key, sealed, data)
+        val shown = if (key == null) name else sealText(key, sealed, name)
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("bild", name, bytes.toRequestBody(type))
-            .addFormDataPart("vorschau", "vorschau.webp", thumb.toRequestBody("image/webp".toMediaType()))
-            .addFormDataPart("name", name).addFormDataPart("breite", "$width").addFormDataPart("hoehe", "$height")
+            .addFormDataPart("bild", if (key == null) name else "x", ready(bytes).toRequestBody(type))
+            .addFormDataPart("vorschau", "vorschau.webp", ready(thumb).toRequestBody("image/webp".toMediaType()))
+            .addFormDataPart("name", shown).addFormDataPart("breite", "$width").addFormDataPart("hoehe", "$height")
         projectId?.let { form.addFormDataPart("projekt", it) }
+        if (key != null) form.addFormDataPart("hash", sealedHash(key, sealed, bytes))
         folderId?.let { form.addFormDataPart("ordner", it) }
         val entry = json.decodeFromJsonElement(ImageEntry.serializer(), net.call(net.request("/api/bilder").post(form.build()).build()))
         if (s.images != null) loadImages()
@@ -1165,7 +1244,15 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
 
     suspend fun addFile(projectId: String, name: String, body: RequestBody): FileEntry {
-        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("projectId", projectId).addFormDataPart("file", name, body)
+        var (shown, data) = name to body
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("projectId", projectId)
+        if (sealer.isSealed(projectId)) {
+            val key = sealer.need(projectId)
+            data = withContext(Dispatchers.IO) { sealFile(key, projectId, okio.Buffer().also(body::writeTo).readByteArray()) }.toRequestBody()
+            shown = "x"
+            form.addFormDataPart("name", sealText(key, projectId, name)).addFormDataPart("ext", name.substringAfterLast('.', "").lowercase())
+        }
+        form.addFormDataPart("file", shown, data)
         return json.decodeFromJsonElement(FileEntry.serializer(), net.call(net.request("/api/files").post(form.build()).build()))
     }
 
@@ -1185,9 +1272,16 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /** The session, for a player or a page that fetches by itself. Only for an address of this server. */
     fun sessionFor(url: String): List<Cookie> = if (isOurs(url)) cookies.loadForRequest(url.toHttpUrl()) else emptyList()
 
+    /** Whether a file may come sealed. The players of the system cannot open it: they need it downloaded. */
+    val mayBeSealed: Boolean get() = sealer.any
+
     /** Creates a drawing for a task or milestone and answers with its name. */
     suspend fun addDrawing(ownerId: String): String {
-        val name = api.addDrawing(if (s.ws?.milestone(ownerId) != null) "milestone" else "task", ownerId, null).name
+        // Sealed, the server cannot find a name that is still free.
+        val wanted = if (sealer.projectOf(ownerId) == null) null else s.boot?.drawings.orEmpty().filter { (it.taskId ?: it.milestoneId) == ownerId }.map { it.name }.let { taken ->
+            generateSequence(1) { it + 1 }.map { n -> sealer.words.drawing + if (n == 1) "" else " $n" }.first { it !in taken }
+        }
+        val name = api.addDrawing(if (s.ws?.milestone(ownerId) != null) "milestone" else "task", ownerId, wanted).name
         load()
         return name
     }
@@ -1214,9 +1308,20 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
 
     fun deleteDrawing(id: String, name: String) = act {
+        val at = s.boot?.drawings?.find { it.id == id }
+        val owner = (at?.taskId ?: at?.milestoneId)?.takeIf { sealer.projectOf(it) != null }?.let { s.ws?.item(it) }
+        val shows = "![[zeichnung:$name]]"
+        val back = ArrayList<JsonElement>()
+        // The server cannot take it out of a text it cannot read. The text first: if somebody changed it, nothing is gone.
+        if (owner != null && shows in owner.desc) {
+            val kind = if (owner is Task) "task" else "milestone"
+            val desc = owner.desc.replace(shows, "").replace(Regex("\n{3,}"), "\n\n").trim()
+            val now = net.send("PATCH", "/api/kind/$kind/${part(owner.id)}", obj("version" to owner.version, "changes" to obj("desc" to desc)))
+            back += step("patch", "kind" to kind, "id" to owner.id, "version" to now.count("version"), "changes" to obj("desc" to owner.desc))
+        }
         val done = net.send("DELETE", "/api/drawings/${part(id)}")
         load()
-        remember(done.undoSteps())
+        remember(done.undoSteps() + back)
         say(Notice.Text.DrawingDeleted, name, undo = true)
     }
 
@@ -1266,6 +1371,15 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             }
         }
     }
+
+    /* ---- Encryption: turning it on or off is done on the web, where all texts can be converted at once */
+
+    suspend fun keyState(): KeyState = keyring.load(s.account?.id ?: return KeyState.None)
+    /** Makes the recovery key, once for a person. It has to be written down. */
+    suspend fun createRecoveryKey(): String = keyring.create(s.account!!.id)
+    val recoveryKey: String? get() = s.account?.let { keyring.recoveryKey(it.id) }
+    /** False if it is mistyped or belongs to another account. */
+    suspend fun enterRecoveryKey(key: String): Boolean = keyring.enter(s.account?.id ?: return false, key).also { if (it) reload() }
 
     val guestName: String get() = storage.get("guestName").orEmpty()
     fun setGuestName(name: String) {

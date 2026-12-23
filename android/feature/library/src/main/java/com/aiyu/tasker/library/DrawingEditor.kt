@@ -50,12 +50,12 @@ fun DrawingEditor(ownerId: String, onBack: () -> Unit) {
         if (failed) Text(stringResource(R.string.load_failed), Modifier.padding(16.dp), MaterialTheme.colorScheme.error)
         else AndroidView({ context ->
             open++
-            webView(context, tasker, { progress = it }) { failed = true }.also { web = it; it.loadUrl(tasker.absolute("/all/$ownerId")) }
+            webView(context, tasker, { progress = it }) { failed = true }.also { web = it; it.loadUrl(tasker.absolute("/all/$ownerId") + tasker.keysFor(ownerId)) }
         }, Modifier.fillMaxSize(), onRelease = { view ->
             // Not posted to the view: one that is on no screen would not run it.
             Handler(Looper.getMainLooper()).postDelayed({
                 view.destroy()
-                if (--open == 0) CookieManager.getInstance().run { removeAllCookies(null); flush() }
+                if (--open == 0) CookieManager.getInstance().run { removeAllCookies(null); flush() }.also { WebStorage.getInstance().deleteAllData() }
             }, SAVE_MS)
         })
     }

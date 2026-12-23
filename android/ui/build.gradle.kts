@@ -37,4 +37,6 @@ dependencies {
     api(libs.androidx.lifecycle.runtime.compose)
     api(libs.coil.compose)
     api(libs.coil.network.okhttp)
+    // Finds itself: drawings of encrypted projects come as SVG.
+    runtimeOnly(libs.coil.svg)
 }

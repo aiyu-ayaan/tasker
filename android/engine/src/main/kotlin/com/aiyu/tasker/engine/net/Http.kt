@@ -1,5 +1,8 @@
 package com.aiyu.tasker.engine.net
 
+import com.aiyu.tasker.engine.seal.Sealer
+import com.aiyu.tasker.engine.seal.bringTexts
+import com.aiyu.tasker.engine.seal.crossings
 import com.aiyu.tasker.engine.store.Storage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -71,7 +74,10 @@ internal class SessionCookies(private val storage: Storage) : CookieJar {
 }
 
 /** Requests to the server at [server], with the session and the id of this client. */
-internal class Http(val client: OkHttpClient, val clientId: String) {
+internal class Http(val client: OkHttpClient, val clientId: String, val sealer: Sealer = Sealer()) {
+    /** Brings the keys for a start package that is still closed; gets it as it came. */
+    var unlock: suspend (String) -> Unit = {}
+
     @Volatile
     var server: HttpUrl? = null
 
@@ -79,22 +85,36 @@ internal class Http(val client: OkHttpClient, val clientId: String) {
 
     fun request(path: String): Request.Builder = Request.Builder().url(url(path)).header(CLIENT_HEADER, clientId)
 
-    suspend fun send(method: String, path: String, body: JsonElement? = null): JsonElement =
-        call(request(path).method(method, body?.toString()?.toRequestBody(JSON_TYPE) ?: if (method in NEED_BODY) EMPTY else null).build())
+    /** What belongs to an encrypted project leaves sealed and comes back opened. */
+    suspend fun send(method: String, path: String, given: JsonElement? = null): JsonElement {
+        val body = if (given is JsonObject && sealer.any) {
+            val moves = sealer.crossings(path, given)
+            val whole = if (moves.isEmpty()) given else JsonObject(given + ("moving" to sealer.bringTexts(moves, this)))
+            withContext(Dispatchers.Default) { sealer.seal(path, whole) }
+        } else given
+        return call(request(path).method(method, body?.toString()?.toRequestBody(JSON_TYPE) ?: if (method in NEED_BODY) EMPTY else null).build(), path.startsWith("/api/bootstrap"))
+    }
 
-    suspend fun call(request: Request): JsonElement = answer(request) { response ->
-        val text = response.body.string()
-        val parsed = runCatching { json.parseToJsonElement(text) }.getOrNull()
-        if (!response.isSuccessful) {
+    suspend fun call(request: Request, unlocks: Boolean = false): JsonElement {
+        val (code, text, came) = answer(request) { response ->
+            val text = response.body.string()
+            Triple(response.code, text, runCatching { json.parseToJsonElement(text) }.getOrNull())
+        }
+        val parsed = if (came != null && sealer.concerns(text)) {
+            sealer.learn(came)
+            if (unlocks) unlock(text)
+            withContext(Dispatchers.Default) { sealer.open(came) }
+        } else came
+        if (code !in 200..299) {
             val said = parsed as? JsonObject
             throw ApiException(
-                (said?.get("error") as? JsonPrimitive)?.contentOrNull ?: "HTTP ${response.code}",
-                response.code,
+                (said?.get("error") as? JsonPrimitive)?.contentOrNull ?: "HTTP $code",
+                code,
                 said?.get("current")?.takeIf { it !is JsonNull },
             )
         }
         // A proxy or a sign-in page in between answers with something else.
-        parsed as? JsonObject ?: throw ApiException("HTTP ${response.code}: not a Tasker server", response.code)
+        return parsed as? JsonObject ?: throw ApiException("HTTP $code: not a Tasker server", code)
     }
 
     /** Reads the answer on a thread of OkHttp; `status` 0 if there was none. */

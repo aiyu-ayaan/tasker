@@ -3,7 +3,8 @@ package com.aiyu.tasker.engine.net
 import com.aiyu.tasker.engine.model.*
 import kotlinx.serialization.json.*
 
-internal class HttpApi(private val http: Http) : TaskerApi {
+/** `keysFor`: what a link to a project or page has to carry behind it. */
+internal class HttpApi(private val http: Http, private val keysFor: (String) -> String = { "" }) : TaskerApi {
     override suspend fun changePassword(current: String, next: String) {
         http.send("POST", "/api/password", obj("current" to current, "next" to next))
     }
@@ -27,7 +28,7 @@ internal class HttpApi(private val http: Http) : TaskerApi {
         http.post("/api/share/${part(id)}/people", obj("email" to email, "role" to role))
     override suspend fun unsharePerson(id: String, userId: String): ShareInfo =
         decode(http.send("DELETE", "/api/share/${part(id)}/people/${part(userId)}"))
-    override fun shareLink(id: String): String = http.url("/s/$id").toString()
+    override fun shareLink(id: String): String = http.url("/s/$id").toString() + keysFor(id)
 
     override suspend fun changelog(releaseId: String): ChangelogData = http.get("/api/changelog/${part(releaseId)}")
     override suspend fun sectionLog(id: String, since: String?): List<SectionLogEntry> =

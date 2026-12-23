@@ -387,7 +387,9 @@ private fun Dialogs(state: TaskerState) {
     shell.confirm?.let { c ->
         AlertDialog({ shell.confirm = null }, { TextButton({ shell.confirm = null; c.onDone() }) { Text(c.action, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ shell.confirm = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(c.title) }, text = { Text(c.text) })
     }
-    if (state.signedOut) SignInAgain(state)
+    // Once for each project that turns up closed; the settings have it as well.
+    var later by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    if (state.signedOut) SignInAgain(state) else if (state.locked.any { it !in later }) UnlockDialog(state) { later = state.locked.toList() }
     Notices(state)
 }
 
