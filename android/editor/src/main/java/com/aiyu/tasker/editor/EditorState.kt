@@ -2,14 +2,19 @@ package com.aiyu.tasker.editor
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.aiyu.tasker.engine.logic.shiftOver
 import com.aiyu.tasker.engine.live.LivePage
 import com.aiyu.tasker.engine.live.LivePageState
 import com.aiyu.tasker.engine.live.Person
 import com.aiyu.tasker.engine.text.*
+
+/** Without a key for this long one is not typing. */
+const val PAUSE_MS = 1000L
 
 /** Stands before the text of each field: a keyboard says nothing when Backspace finds nothing to delete. */
 internal const val START = "\u200B"
@@ -43,6 +48,28 @@ internal class EditorState {
     private var written: String? = null
     private var seen = -1
 
+    /** When the last key arrived. */
+    var typedAt by mutableLongStateOf(0)
+        private set
+    /**
+     * To replace the text of a field restarts the keyboard, and keys that arrive meanwhile are lost. So while one types, the
+     * field keeps its text and what others write in the same line comes in with [catchUp] at the next pause.
+     */
+    private val shown: String get() = input.text.removePrefix(START)
+    val behind: Boolean get() = line?.let { it.text != shown } == true
+    /** The line as its field shows it. */
+    fun asShown(l: Line): Line = if (l.path != path || l.text == shown) l else l.copy(
+        text = shown,
+        spans = l.spans.map { it.copy(from = shiftOver(l.text, shown, it.from), to = shiftOver(l.text, shown, it.to)) }.filter { it.from < it.to },
+    )
+    fun catchUp() {
+        val l = line ?: return
+        if (l.text == shown) return
+        val now = shown
+        fun at(p: Int) = shiftOver(now, l.text, p) + 1
+        input = TextFieldValue(START + l.text, TextRange(at(selection.start), at(selection.end)))
+    }
+
     private class Step(val doc: DocNode, val caret: Caret?, val at: Long, val typing: Boolean)
     private val undone = ArrayDeque<Step>()
     private val done = ArrayDeque<Step>()
@@ -50,7 +77,7 @@ internal class EditorState {
     val line: Line? get() = lines.find { it.path == path }
     /** The selection in terms of [Line.text]. */
     val selection: TextRange get() = input.selection.let { TextRange((it.min - 1).coerceAtLeast(0), (it.max - 1).coerceAtLeast(0)) }
-    private val caret: Caret? get() = path?.let { Caret(it, selection.end) }
+    private val caret: Caret? get() = path?.let { Caret(it, shiftOver(shown, line?.text ?: shown, selection.end)) }
 
     /* -------------------------------------------------- From outside */
 
@@ -80,7 +107,8 @@ internal class EditorState {
         val moved = target.path != path
         val end = at!!.offset.coerceAtMost(target.text.length) + 1
         // Somebody else changed another line: the keyboard must not notice.
-        if (input.text != START + target.text || moved) input = TextFieldValue(START + target.text, TextRange(end))
+        val typing = System.currentTimeMillis() - typedAt < PAUSE_MS
+        if (moved || input.text != START + target.text && !typing) input = TextFieldValue(START + target.text, TextRange(end))
         path = target.path
         if (moved) focusCall++
     }
@@ -90,6 +118,7 @@ internal class EditorState {
     /** `op` gets the page and the caret as they are when it is carried out. */
     fun act(typing: Boolean = false, op: (DocNode, Caret) -> Edited) {
         if (!writable) return
+        if (!typing) { typedAt = 0; catchUp() }
         val at = caret ?: Caret(lines.last().path, lines.last().text.length)
         val before = Step(doc, caret, System.currentTimeMillis(), typing)
         var e = op(doc, at)
@@ -131,8 +160,8 @@ internal class EditorState {
         if (changed && page == null) serializeMarkdown(doc).let { written = it; onMarkdown(it) }
     }
 
-    fun undo() = page?.undo() ?: step(done, undone)
-    fun redo() = page?.redo() ?: step(undone, done)
+    fun undo() { typedAt = 0; page?.undo() ?: step(done, undone) }
+    fun redo() { typedAt = 0; page?.redo() ?: step(undone, done) }
     private fun step(from: ArrayDeque<Step>, to: ArrayDeque<Step>) {
         val s = from.removeLastOrNull() ?: return
         to += Step(doc, caret, 0, false)
@@ -143,8 +172,11 @@ internal class EditorState {
 
     fun typed(at: List<Int>, new: TextFieldValue) {
         if (at != path) focus(at, 0)
-        val now = line ?: return
+        if (line == null) return
+        typedAt = System.currentTimeMillis()
         val old = input
+        // Not the line itself: that can be ahead by what others wrote.
+        val had = shown
         if (!new.text.startsWith(START) && old.selection.collapsed && START + new.text == old.text) {
             act { doc, c -> Edits.backspace(doc, c.path) }
             return
@@ -153,26 +185,28 @@ internal class EditorState {
         val lead = if (new.text.startsWith(START)) 1 else 0
         val text = new.text.substring(lead).replace(START, "")
         val caretAt = (new.selection.end - lead).coerceIn(0, text.length)
-        val shown = TextFieldValue(START + text, TextRange((new.selection.start + 1 - lead).coerceIn(1, text.length + 1), caretAt + 1), new.composition?.takeIf { lead == 1 })
-        if (text == now.text) {
-            input = shown
+        val new1 = TextFieldValue(START + text, TextRange((new.selection.start + 1 - lead).coerceIn(1, text.length + 1), caretAt + 1), new.composition?.takeIf { lead == 1 })
+        if (text == had) {
+            input = new1
             pending = null
             page?.setCaret(caret)
             return
         }
         // What was typed ends at the caret; so in "aab" it is clear which "a" is new.
         val tail = text.length - caretAt
-        val to = if (tail <= now.text.length && now.text.endsWith(text.substring(caretAt))) now.text.length - tail
-            else now.text.length - now.text.commonSuffixWith(text).length.coerceAtMost(minOf(now.text.length, text.length))
-        val from = now.text.substring(0, to).commonPrefixWith(text.substring(0, text.length - (now.text.length - to)).ifEmpty { "" }).length
-        val insert = text.substring(from, text.length - (now.text.length - to))
-        val caretBefore = selection.end
+        val to = if (tail <= had.length && had.endsWith(text.substring(caretAt))) had.length - tail
+            else had.length - had.commonSuffixWith(text).length.coerceAtMost(minOf(had.length, text.length))
+        val from = had.substring(0, to).commonPrefixWith(text.substring(0, text.length - (had.length - to)).ifEmpty { "" }).length
+        val insert = text.substring(from, text.length - (had.length - to))
         val marks = pending
         var key = false
+        var plain = false
         act(typing = true) { doc, c ->
-            val shift = c.offset - caretBefore
-            val a = (from + shift).coerceAtLeast(0)
-            val b = (to + shift).coerceAtLeast(a)
+            // Asked again when somebody was quicker, so it looks at the line as it is then.
+            val there = linesOf(doc).find { it.path == c.path }?.text ?: had
+            val a = shiftOver(had, there, from)
+            val b = shiftOver(had, there, to).coerceAtLeast(a)
+            plain = false
             // What is shown as one piece goes as one.
             val whole = if (insert.isEmpty() && b == a + 1) linesOf(doc).find { it.path == c.path }?.let { oneAt(it, a) } else null
             when {
@@ -180,14 +214,14 @@ internal class EditorState {
                 whole != null -> Edits.replace(doc, c.path, whole.first, whole.last, "")
                 insert == "\n" -> Edits.enter(if (a < b) Edits.replace(doc, c.path, a, b, "").doc else doc, Caret(c.path, a))
                 '\n' in insert -> Edits.paste(doc, c.path, a, b, insert)
-                else -> Edits.replace(doc, c.path, a, b, insert, marks).also { key = insert.isNotEmpty() }
+                else -> Edits.replace(doc, c.path, a, b, insert, marks).also { key = insert.isNotEmpty(); plain = true }
             }
         }
         // As it was typed, with what the keyboard is still composing.
+        if (plain) input = new1
         if (key && line?.text == text) {
-            input = shown
             caret?.let { Edits.shortcut(doc, it) }?.let { act { doc, c -> Edits.shortcut(doc, c) ?: Edited(doc, c) } }
-        } else if (line?.text == text) input = shown
+        } else if (line?.text == text) input = new1
     }
 
     /** From and to of the page link, button or person, or the sign of a toggle or column, that the letter at `at` is part of. */
@@ -223,6 +257,7 @@ internal class EditorState {
     }
 
     fun mark(type: String) {
+        catchUp()
         val s = selection
         if (s.collapsed) {
             val now = pending ?: MARKS.filter(::has).toSet()
@@ -231,6 +266,7 @@ internal class EditorState {
     }
 
     fun link(href: String?) {
+        catchUp()
         val s = selection
         val span = line?.spans?.find { it.type == "link" && s.start >= it.from && s.end <= it.to }
         val (from, to) = if (s.collapsed) (span ?: return).let { it.from to it.to } else s.start to s.end
@@ -239,6 +275,7 @@ internal class EditorState {
 
     /** `null` is the ordinary colour. Without a selection it is that of the line. */
     fun colour(colour: Colour?) {
+        catchUp()
         val s = selection
         if (s.collapsed) act { doc, c -> linesOf(doc).first { it.path == c.path }.text.let { Edits.setColour(doc, c.path, signLength(it).coerceAtMost(it.length), it.length, colour).copy(caret = c) } }
         else keepingSelection { doc, c -> Edits.setColour(doc, c.path, c.offset - s.length, c.offset, colour) }

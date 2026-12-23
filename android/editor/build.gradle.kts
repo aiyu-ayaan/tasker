@@ -30,4 +30,5 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     // Draws equations; plain Java with fonts, nothing native.
     implementation(libs.jlatexmath)
+    testImplementation(libs.junit)
 }
