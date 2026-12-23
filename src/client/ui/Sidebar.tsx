@@ -92,6 +92,9 @@ export function Sidebar({
   const openPage = shownNote(state);
   const trashCount = state.trash?.length ?? 0;
 
+  // One row is marked: the open page if there is one, else the project or "All projects".
+  const chosen = openPage ? null : scope;
+
   const projectRow = ({ note: p, kids }: TreeNode<Project>, depth: number): React.ReactNode => {
     const pages = notes.some((n) => n.projectId === p.id);
     const current = scope === p.id;
@@ -111,7 +114,7 @@ export function Sidebar({
               <ProjectItem
                 project={p}
                 owner={state.boot?.access[p.id]?.owner?.name ?? null}
-                on={scope === p.id}
+                on={chosen === p.id}
                 open={withSubProjects(ws.projects, p.id).reduce((n, id) => n + openOf(id), 0)}
                 onClick={() => setScope(p.id)}
                 onDoubleClick={() => state.setEditProject(p.id)}
@@ -159,8 +162,12 @@ export function Sidebar({
               {kids.map((k) => projectRow(k, depth + 1))}
               {pages && <PageTree projectId={p.id} depth={depth} />}
               {!pages && canAdd && (
-                <button className="nav-i muted page-new" style={style} onClick={addPage}>
-                  + {tx('notes.newPage')}
+                // At the depth of the pages it makes.
+                <button className="nav-i muted page-new" style={{ '--d': depth + 1 } as React.CSSProperties} onClick={addPage}>
+                  <span className="note-ico" aria-hidden="true">
+                    +
+                  </span>
+                  <span>{tx('notes.newPage')}</span>
                 </button>
               )}
             </div>
@@ -197,10 +204,10 @@ export function Sidebar({
 
       {/* Everything between the head and the account scrolls together. */}
       <div className="side-scroll">
-      <div className="nav" aria-label={tx('sidebar.projects')}>
+      <div className="nav nav-tree" aria-label={tx('sidebar.projects')}>
         <div className="nav-h">{tx('sidebar.projects')}</div>
         <button
-          className={`nav-i ${scope === 'all' ? 'on' : ''}`}
+          className={`nav-i ${chosen === 'all' ? 'on' : ''}`}
           onClick={() => setScope('all')}
           title={tx('sidebar.openTasks')}
         >
@@ -216,7 +223,7 @@ export function Sidebar({
       </div>
 
       {(foreign.length > 0 || !!state.boot?.sharedNotes.length) && (
-        <div className="nav" aria-label={tx('share.sharedWithMe')}>
+        <div className="nav nav-tree" aria-label={tx('share.sharedWithMe')}>
           <div className="nav-h">{tx('share.sharedWithMe')}</div>
           {noteTree(foreign).map((n) => projectRow(n, 0))}
           {/* A page alone opens like for everybody else who has its link. */}

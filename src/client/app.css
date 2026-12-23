@@ -319,20 +319,27 @@
   color: var(--ink);
 }
 
-/* The page tree of the notes: indented by depth, the arrow in front of the icon. */
-.note-row .nav-i {
-  padding-left: calc(20px + var(--d) * 14px);
-}
-/* A project's dot stays in line with "All projects"; its caret stands in the margin. */
+/* The tree of projects and pages. Every row has a column for its caret, then its dot or icon;
+   one level is one step of 16px for both. */
+.note-row .nav-i,
 .proj-row .nav-i,
-.proj-row .new-proj {
-  padding-left: calc(8px + var(--d) * 14px);
-}
 .page-new {
-  padding-left: calc(22px + var(--d) * 14px);
+  padding-left: calc(22px + var(--d) * 16px);
 }
+/* "All projects", a shared page and the new project have no caret but keep its column. */
+.nav-tree > .nav-i,
+.nav-tree .new-proj {
+  padding-left: 22px;
+}
+/* A dot takes the room of a page icon, so that both stand in one line. */
+.nav-tree .nav-i > .dot {
+  margin-inline: 4.5px;
+}
+/* Room for the two buttons while they show: under the pointer, or reached with the keyboard. */
 .note-row:hover .nav-i,
-.note-row:focus-within .nav-i {
+.note-row:has(:focus-visible) .nav-i,
+.proj-row:hover .nav-i,
+.proj-row:has(:focus-visible) .nav-i {
   padding-right: 54px;
 }
 .note-ico {
@@ -385,32 +392,31 @@
 .note-kids .nav-i:focus-visible {
   outline-offset: -2px;
 }
-/* The line from a page down to its last subpage. */
+/* The line from a project or page down to what is under it, below its caret. */
 .note-kids > div::before {
   content: '';
   position: absolute;
-  inset: 0 auto 4px calc(11px + var(--d) * 14px);
+  inset: 0 auto 4px calc(10px + var(--d) * 16px);
   width: 1px;
   background: var(--line-strong);
 }
-.note-row .note-caret {
+.note-row .note-caret,
+.proj-row .note-caret {
   position: absolute;
-  left: calc(3px + var(--d) * 14px);
+  left: calc(2px + var(--d) * 16px);
   top: 50%;
   transform: translateY(-50%);
 }
-.proj-row .note-caret {
-  position: absolute;
-  left: calc(-9px + var(--d) * 14px);
-  top: 50%;
-  transform: translateY(-50%);
+.note-caret:focus-visible {
+  outline-offset: -2px;
 }
 .nav-more.note-add {
   right: 28px;
 }
 /* Touch shows both buttons all the time, so the title keeps clear of them. */
 @media (hover: none) {
-  .note-row .nav-i {
+  .note-row .nav-i,
+  .proj-row .nav-i {
     padding-right: 58px;
   }
 }
