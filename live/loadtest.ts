@@ -19,7 +19,7 @@ import { claim } from '../src/server/access.js';
 import { createSession, SESSION_COOKIE } from '../src/server/auth.js';
 import { createDbCtx } from '../src/server/db.js';
 import { startBoth } from '../src/server/liveTesting.js';
-import { syncNote } from '../src/server/noteDoc.js';
+import { syncText } from '../src/server/noteDoc.js';
 import { create } from '../src/server/repo.js';
 import { addUser } from '../src/server/testing.js';
 import { LIVE_FIELD } from '../src/shared/live.js';
@@ -240,7 +240,7 @@ async function main(): Promise<void> {
     check('95 % arrive within 250 ms', at(0.95) <= 250);
     const { desc } = ctx.sqlite.prepare('SELECT desc FROM note WHERE id = ?').get(note.id) as { desc: string };
     // Comparing changes nothing and answers with nothing exactly if both say the same.
-    const compared = syncNote(ctx, note.id, last[0]!.state, desc, () => {}) as { data: string | null; text: string };
+    const compared = syncText(ctx, note.id, last[0]!.state, desc, () => {}) as { data: string | null; text: string };
     check(`the stored Markdown is the same (${desc.length} characters)`, compared.data === null && compared.text === desc);
   } finally {
     for (const w of workers) w.kill();

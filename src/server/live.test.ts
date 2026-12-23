@@ -8,13 +8,13 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import * as Y from 'yjs';
 import { LiveSocket, type LiveDoc } from '../client/liveSocket.js';
 import { LIVE_FIELD } from '../shared/live.js';
-import type { Note } from '../shared/model.js';
+import type { Note, Task } from '../shared/model.js';
 import { claim } from './access.js';
 import { createSession, SESSION_COOKIE } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { startBoth } from './liveTesting.js';
-import { syncNote } from './noteDoc.js';
-import { create, patch, storeNoteText } from './repo.js';
+import { syncText } from './noteDoc.js';
+import { create, patch, storeText } from './repo.js';
 import { setLink } from './shares.js';
 import { addUser } from './testing.js';
 
@@ -36,7 +36,7 @@ describe('a page and its live document', () => {
   let projectId: string;
   const stored: string[] = [];
   const sync = (id: string, state: string | null, text: string | null) =>
-    syncNote(ctx, id, state, text, (x) => stored.push(x.desc)) as { data: string | null; text: string; full?: true };
+    syncText(ctx, id, state, text, (_kind, x) => stored.push(x.desc)) as { data: string | null; text: string; full?: true };
   const load = (data: string | null, doc = new Y.Doc()): Y.Doc => {
     if (data) Y.applyUpdate(doc, Buffer.from(data, 'base64'));
     return doc;
@@ -70,7 +70,7 @@ describe('a page and its live document', () => {
     const made = sync(note.id, null, null);
     const doc = load(made.data);
     firstText(doc).insert(0, 'Live: ');
-    storeNoteText(ctx, note.id, 'First.\n\nSecond, elsewhere.');
+    storeText(ctx, 'note', note.id, 'First.\n\nSecond, elsewhere.');
     const r = sync(note.id, stateOf(doc), made.text);
     assert.equal(r.text, 'Live: First.\n\nSecond, elsewhere.');
     assert.equal(descOf(ctx, note.id), r.text);
@@ -85,7 +85,7 @@ describe('a page and its live document', () => {
     const doc = load(made.data);
     doc.getXmlFragment(LIVE_FIELD).insert(1, [new Y.XmlElement('paragraph')]);
     const kept = sync(note.id, stateOf(doc), made.text);
-    storeNoteText(ctx, note.id, 'All of it\n\nis new.');
+    storeText(ctx, 'note', note.id, 'All of it\n\nis new.');
     assert.equal(sync(note.id, stateOf(load(kept.data, doc)), kept.text).text, 'All of it\n\nis new.');
   });
 
@@ -101,7 +101,7 @@ describe('a page and its live document', () => {
     assert.equal(sync(note.id, stateOf(doc), r.text).text, 'xShort.');
   });
 
-  it('is gone with the page', () => assert.deepEqual(syncNote(ctx, 'nope', null, null, () => {}), { gone: true }));
+  it('is gone with the page', () => assert.deepEqual(syncText(ctx, 'nope', null, null, () => {}), { gone: true }));
 });
 
 const BIN = process.env.LIVE_BIN ?? ['debug', 'release'].map((k) => `./live/target/${k}/tasker-live`).find(existsSync);
@@ -165,6 +165,31 @@ describe('through both servers', { skip: BIN ? false : 'live server not built (c
     patch(ctx, 'note', note.id, version, { desc: `${descOf(ctx, note.id)} there` });
     both.bus.publish({ type: 'reload', reason: '' }, null, { projects: [note.projectId] });
     await until('from outside', () => textOf(a).includes('Hello there') && textOf(b).includes('Hello there'));
+  });
+
+  it('a task description is written together, and its status can change meanwhile', async () => {
+    const task = create(ctx, 'task', { projectId: note.projectId, title: 'T', desc: 'Do it' }) as Task;
+    const [a, b] = [socket(anna).join(task.id), socket(anna).join(task.id)];
+    const stranger = socket(bob).join(task.id);
+    await until('both have it', () => a.synced && b.synced && stranger.gone);
+    type(a, 'A');
+    await until('the same text', () => textOf(b).includes('ADo it'));
+    const desc = (): string => ctx.sqlite.prepare('SELECT desc FROM task WHERE id = ?').pluck().get(task.id) as string;
+    await until('stored', () => desc() === 'ADo it');
+    patch(ctx, 'task', task.id, task.version, { status: 'progress' });
+    // Written by a client that knows nothing of live texts.
+    patch(ctx, 'task', task.id, task.version + 1, { desc: 'ADo it now' });
+    both.bus.publish({ type: 'reload', reason: '' }, null, { projects: [note.projectId] });
+    await until('from outside', () => textOf(a).includes('ADo it now'));
+  });
+
+  it('in the room of a project one sees where the others are, and can write nothing', async () => {
+    const [a, b] = [socket(anna).join(note.projectId), socket(anna).join(note.projectId)];
+    const stranger = socket(bob).join(note.projectId);
+    await until('both are in', () => a.synced && b.synced && stranger.gone);
+    assert.equal(a.role, 'view');
+    b.setCursor('{"v":"timeline"}');
+    await until('where', () => a.others[0]?.cursor === '{"v":"timeline"}');
   });
 
   it('one sees who writes, not who only moves the cursor', async () => {

@@ -1,14 +1,13 @@
 import * as Y from 'yjs';
 import { updateYFragment, yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror';
 import type { DbCtx } from './db.js';
-import { storeNoteText } from './repo.js';
+import { storeText, textOf, type TextKind } from './repo.js';
 import { parseMarkdown, serializeMarkdown, withTrailingLine } from '../client/design/editor/markdown.js';
 import { schema } from '../client/design/editor/schema.js';
 import { LIVE_FIELD } from '../shared/live.js';
 import { mergeText } from '../shared/mergeText.js';
-import type { Note } from '../shared/model.js';
 
-/** A page as a document that several people can write in, and back to Markdown. */
+/** A page or description as a document that several people can write in, and back to Markdown. */
 
 /** As long as `desc` may be in any other request. */
 const MAX_TEXT = 200_000;
@@ -29,15 +28,16 @@ export type Synced =
  * were the same; what was written on either side since then is merged. Without a document yet
  * (`state`), it is made from the page.
  */
-export function syncNote(
+export function syncText(
   ctx: DbCtx,
   id: string,
   state: string | null,
   text: string | null,
-  stored: (note: Note) => void,
+  stored: (kind: TextKind, object: ReturnType<typeof storeText>) => void,
 ): Synced {
-  const desc = ctx.sqlite.prepare('SELECT desc FROM note WHERE id = ?').pluck().get(id) as string | undefined;
-  if (desc === undefined) return { gone: true };
+  const found = textOf(ctx, id);
+  if (!found) return { gone: true };
+  const { kind, desc } = found;
 
   const doc = new Y.Doc();
   if (state) Y.applyUpdate(doc, Buffer.from(state, 'base64'));
@@ -67,9 +67,9 @@ export function syncNote(
   if (merged === theirs) return answer(desc);
   // The base stays, so nothing is lost: as soon as it is short enough, it is stored.
   if (merged.length > MAX_TEXT) return answer(desc === text ? text : desc, true);
-  const note = storeNoteText(ctx, id, merged);
+  const now = storeText(ctx, kind, id, merged);
   // Pictures of other projects became copies, so their addresses changed.
-  if (note.desc !== merged) set(note.desc);
-  stored(note);
-  return answer(note.desc);
+  if (now.desc !== merged) set(now.desc);
+  stored(kind, now);
+  return answer(now.desc);
 }
