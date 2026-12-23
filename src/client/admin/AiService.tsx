@@ -43,7 +43,7 @@ function Pick({ all, onPick }: { all: Service[]; onPick: (s: Service) => void })
   const found = searchServices(all, query);
   return (
     <div className="ai-pick">
-      <input autoFocus type="search" value={query} aria-label={tx('admin.aiSearch')} placeholder={tx('admin.aiSearch')} onChange={(e) => setQuery(e.target.value)} />
+      <input autoFocus type="search" value={query} aria-label={tx('admin.aiSearch')} placeholder={tx('admin.aiSearch')} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && query.trim() && found[0] && (e.preventDefault(), onPick(found[0]))} />
       <ul>
         {found.map((s) => (
           <li key={s.id}>
@@ -90,7 +90,7 @@ function Details({ p, service, act, onOther, onSaved, onRemoved }: { p: AiProvid
     <form onSubmit={(e) => void save(e)}>
       <label className="field">
         <span>{tx('admin.aiKey')}</span>
-        <input autoFocus type="password" autoComplete="new-password" value={key} placeholder={kept ? tx('settings.secretKept') : ''} onChange={(e) => setKey(e.target.value)} />
+        <input autoFocus required={!!service.id && !local && !kept && baseUrl.trim() === service.baseUrl} type="password" autoComplete="new-password" value={key} placeholder={kept ? tx('settings.secretKept') : ''} onChange={(e) => setKey(e.target.value)} />
         {p?.hasKey && !kept ? <small>{tx('admin.aiKeyMoves')}</small> : local && <small>{tx('admin.aiNoKey')}</small>}
       </label>
       <ModelField
