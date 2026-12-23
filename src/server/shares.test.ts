@@ -235,6 +235,22 @@ describe('sharing', () => {
     assert.equal((await open('carl', page)).status, 404);
   });
 
+  it('names the people of a project to those in it, without email', async () => {
+    const child = await mk('project', { name: 'Child', parentId: project['id'] });
+    const people = (who: Who, file: Any) => send(who, 'GET', `/people/${file['id']}`);
+    await invite(project, 'bob', 'view');
+    await invite(child, 'carl', 'edit');
+    const person = (name: string) => ({ id: `u_${name}`, name, avatar: '🙂' });
+    assert.deepEqual((await people('bob', project)).body, { people: [person('anna'), person('bob')] });
+    assert.deepEqual((await people('carl', child)).body, { people: [person('anna'), person('bob'), person('carl')] });
+    assert.equal((await people('carl', project)).status, 404);
+    await link(page, 'everyone');
+    for (const file of [page, project]) {
+      assert.equal((await people('carl', file)).status, 404, 'a shared page does not name them');
+      assert.equal((await people('guest', file)).status, 401);
+    }
+  });
+
   it('says where else something is open', async () => {
     await link(project, 'account');
     await invite(page, 'bob', 'view');
