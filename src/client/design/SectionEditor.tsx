@@ -294,7 +294,7 @@ export function SectionEditor({
     },
     person: (id) => latest.current.people.find((p) => p.id === id)?.name || null,
     synced: { slots: registry, shows: (id) => id !== latest.current.page.id && !!latest.current.notes?.some((n) => n.id === id) },
-    onCodeLanguage: (button, at) => languages.openAt(button, () => languageMenu(at)),
+    onCodeLanguage: (button, at) => view.current?.editable && languages.openAt(button, () => languageMenu(at)),
   };
 
   /** The chosen name is the word behind ``` in the Markdown; none of them lets the clients guess. */
