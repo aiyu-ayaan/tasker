@@ -26,13 +26,13 @@ Server neu starten** – `dist/client/index.html` wird einmal beim Start gelesen
 Im Hintergrund laufen lassen, damit die Sitzung weiterarbeiten kann. Mit der Bash-Shell:
 
 ```bash
-NODE_ENV=production PORT=3121 HOST=127.0.0.1 DATABASE_PATH=./data-demo/tasker.db TASKER_EMAIL=demo@example.com TASKER_PASSWORD=demo-passwort-1234 TASKER_NAME=Demo node dist/server/index.js
+NODE_ENV=production PORT=3121 HOST=127.0.0.1 DATABASE_PATH=./data-demo/tasker.db node dist/server/index.js
 ```
 
 In PowerShell:
 
 ```powershell
-$env:NODE_ENV='production'; $env:PORT='3121'; $env:HOST='127.0.0.1'; $env:DATABASE_PATH='./data-demo/tasker.db'; $env:TASKER_EMAIL='demo@example.com'; $env:TASKER_PASSWORD='demo-passwort-1234'; $env:TASKER_NAME='Demo'; node dist/server/index.js
+$env:NODE_ENV='production'; $env:PORT='3121'; $env:HOST='127.0.0.1'; $env:DATABASE_PATH='./data-demo/tasker.db'; node dist/server/index.js
 ```
 
 Worauf es dabei ankommt:
@@ -41,16 +41,15 @@ Worauf es dabei ankommt:
 |---|---|
 | `NODE_ENV=production` | Ohne das antwortet `/` mit 404 – das Frontend wird nur unter `PRODUCTION` ausgeliefert. |
 | `DATABASE_PATH=./data-demo/tasker.db` | Eine eigene Datenbank. Ohne das läuft die Prüfung auf den echten Daten des Nutzers. |
-| `TASKER_EMAIL` / `TASKER_PASSWORD` | Legen das Konto an – **nur** wenn die Datenbank noch keines hat ([auth.ts:43](src/server/auth.ts:43)). Liegt `data-demo/` schon, werden sie stillschweigend ignoriert; dann vorher löschen. |
 | `PORT=3121` | Irgendein freier Port abseits von 3000 und 5173, damit ein laufendes `npm run dev` des Nutzers ungestört bleibt. |
 | `HOST=127.0.0.1` | Vorgabe wäre `0.0.0.0`; für eine Prüfung reicht die eigene Maschine. |
 
 Die Warnung „DATABASE_PATH ist relativ“ beim Start ist hier richtig und ohne Belang – sie gilt dem
-Railway-Betrieb. Steht am Ende „Konto angelegt für demo@example.com“, hat es geklappt.
+Railway-Betrieb. 
 
 ### 3. Anmelden
 
-Im eingebauten Browser `http://127.0.0.1:3121` öffnen, dann über die Felder:
+Im eingebauten Browser `http://127.0.0.1:3121` öffnen. Beim ersten Mal legt der Dialog das Konto an, danach meldet man sich an:
 
 ```
 E-Mail:   demo@example.com

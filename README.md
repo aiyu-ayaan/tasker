@@ -156,7 +156,7 @@ git clone https://github.com/aiyu-ayaan/tasker.git && cd tasker
 cp .env.example .env
 ```
 
-Set `TASKER_EMAIL`, `TASKER_PASSWORD` and `LIVE_SECRET` (`openssl rand -hex 32`) in `.env`. To use the published
+Set `LIVE_SECRET` (`openssl rand -hex 32`) in `.env`. To use the published
 images, add `docker-compose.override.yml`:
 
 ```yaml
@@ -173,14 +173,13 @@ services:
 docker compose up -d            # without the override file: docker compose up -d --build
 ```
 
-Open `http://<host>:3000`. The email and password create the administrator's account on the first start and are
-ignored afterwards.
+Open `http://<host>:3000` and create the first account: it becomes the administrator. Do it right after the start,
+because until then anyone who reaches the server can.
 
 | Variable in `.env` | Default | What it does |
 | --- | --- | --- |
 | `TASKER_PORT` | 3000 | The app, the only port people need |
 | `LIVE_PORT` | 3001 | The live server, reachable from this machine only |
-| `TASKER_SIGNUP` | 1 | `0` stops new people from creating an account |
 | `TASKER_INSECURE_COOKIE` | 0 | `1` allows sign-in over plain http |
 
 **Back up** the `tasker-data` volume. `live-data` holds the last seconds of typing and the merge history of notes.
@@ -200,7 +199,7 @@ disk. For writing together, also run the program from `live/` with the same `LIV
 
 ## Account and security
 
-- Anyone who can reach the server can create an account, unless `TASKER_SIGNUP=0`.
+- Anyone who can reach the server can create an account, until the administrator closes sign-up in the settings.
 - Everyone sees only their own and shared projects. The administrator additionally sees the list of people and the
   image settings.
 - Passwords are stored as Argon2id hashes, sessions as HttpOnly cookies (90 days with "Keep me signed in").
@@ -209,8 +208,8 @@ disk. For writing together, also run the program from `live/` with the same `LIV
 - People without an account can at most change the text of a shared page, never tasks.
 - An access token has the rights of the person who created it.
 - Sign-in locks for 15 minutes after 10 failed attempts. One address can create 5 accounts per hour.
-- Forgotten password: the administrator creates a one-time link in the profile. For the administrator's own
-  password, set a new `TASKER_PASSWORD` and `TASKER_PASSWORD_RESET=1`, restart once, then remove the variable.
+- Forgotten password: the administrator creates a one-time link in the settings. For the administrator's own
+  password, `docker compose exec tasker node dist/server/index.js reset-password` prints such a link.
 - **Coming from the version with one account:** your account becomes the administrator and keeps all its projects.
   Back up the database first; the older version cannot open it afterwards.
 
@@ -220,7 +219,7 @@ Needs Node 22+, pnpm (`corepack enable`) and, for live editing, Rust.
 
 ```bash
 pnpm install
-cp .env.example .env      # set TASKER_EMAIL and TASKER_PASSWORD
+cp .env.example .env
 pnpm dev                  # open http://localhost:5173
 ```
 

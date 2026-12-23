@@ -6,12 +6,8 @@ services:
     ports:
       - "${TASKER_PORT:-3000}:3000"
     environment:
-      # Used only on the first start, to create the administrator's account.
-      TASKER_EMAIL: ${TASKER_EMAIL:-}
-      TASKER_PASSWORD: ${TASKER_PASSWORD:-}
-      # 0 stops new people from creating an account.
+      # Only for servers set up before the switch in the settings: 0 keeps sign-up closed until it is used.
       TASKER_SIGNUP: ${TASKER_SIGNUP:-1}
-      TASKER_PASSWORD_RESET: ${TASKER_PASSWORD_RESET:-0}
       # Set to 1 only if you reach the server over plain http (no TLS) on a trusted network.
       TASKER_INSECURE_COOKIE: ${TASKER_INSECURE_COOKIE:-0}
       # The live server below. Both need the same secret.
