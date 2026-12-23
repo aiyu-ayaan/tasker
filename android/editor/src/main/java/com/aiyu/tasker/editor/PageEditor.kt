@@ -16,6 +16,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.tasker.engine.text.Frame
 import com.aiyu.tasker.engine.text.Line
 import com.aiyu.tasker.engine.text.shownLines
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /** What stands below each other: a line, or a whole table. */
@@ -70,6 +72,8 @@ fun PageEditor(
     contentPadding: PaddingValues = PaddingValues(),
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    /** Lines to bring into view, as paths. */
+    jumps: Flow<List<Int>> = emptyFlow(),
 ) {
     val state = rememberEditor(source)
     val list = rememberLazyListState()
@@ -77,6 +81,14 @@ fun PageEditor(
     val before = if (header != null) 1 else 0
     val scope = rememberCoroutineScope()
     state.scrollTo = { to -> blocks.indexOfFirst { b -> b.lines[0].path == to }.takeIf { it >= 0 }?.let { scope.launch { list.animateScrollToItem(it + before) } } }
+    val shown by rememberUpdatedState(blocks)
+    LaunchedEffect(jumps) {
+        jumps.collect { to ->
+            // The nearest one above, if the line itself is folded away in a toggle.
+            val at = shown.indexOfFirst { b -> b.lines.any { it.path == to } }.takeIf { it >= 0 } ?: shown.indexOfLast { b -> comesBefore(b.lines[0].path, to) }
+            if (at >= 0) list.animateScrollToItem(at + before)
+        }
+    }
     LaunchedEffect(state.focusCall) {
         val at = blocks.indexOfFirst { b -> b.lines.any { it.path == state.path } }
         // Only what is on the screen can take the focus.
@@ -93,6 +105,8 @@ fun PageEditor(
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.align(Alignment.BottomCenter).padding(8.dp))
     }
 }
+
+private fun comesBefore(a: List<Int>, b: List<Int>): Boolean = a.zip(b).firstOrNull { (x, y) -> x != y }?.let { (x, y) -> x < y } ?: (a.size <= b.size)
 
 /** A file on its way up or down. */
 @Composable
