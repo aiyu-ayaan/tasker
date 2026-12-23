@@ -5,13 +5,15 @@ const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const en = require('../src/shared/i18n/en.json');
+const { openWindow, pageInFront } = require('./window.cjs');
 
 const SETUP_FILE = join(__dirname, 'setup.html');
 const SETUP_URL = pathToFileURL(SETUP_FILE).href;
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
 let server = null; // origin, e.g. https://tasker.example.com
-let win = null;
+/** What the main window shows below its title bar. */
+let page = null;
 
 const readServer = () => {
   try {
@@ -36,31 +38,28 @@ function openExternal(url) {
   if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url);
 }
 
-const showSetup = (error) => win.loadFile(SETUP_FILE, { query: error ? { error } : {} });
+const showSetup = (error) => page.loadFile(SETUP_FILE, { query: error ? { error } : {} });
 
 async function showServer() {
   try {
-    await win.loadFile(join(__dirname, 'splash.html'));
-    await win.loadURL(server);
+    await page.loadFile(join(__dirname, 'splash.html'));
+    await page.loadURL(server);
   } catch (e) {
     if (e.code !== 'ERR_ABORTED') await showSetup('desktop.loadFailed');
   }
 }
 
 function createWindow() {
-  win = new BrowserWindow({
+  ({ page } = openWindow({
     width: 1280,
     height: 860,
-    autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1a1e1f' : '#ffffff',
-    icon: join(__dirname, '../src/client/public/icon-512.png'),
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       additionalArguments: [`--opened=${Date.now()}`],
       contextIsolation: true,
       sandbox: true,
     },
-  });
+  }));
   void (server ? showServer() : showSetup());
 }
 
@@ -72,7 +71,12 @@ app.on('web-contents-created', (_event, contents) => {
     openExternal(url);
   });
   contents.setWindowOpenHandler(({ url }) => {
-    if (fromServer(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } };
+    if (fromServer(url)) {
+      return {
+        action: 'allow',
+        createWindow: ({ width = 560, height = 900, webContents }) => openWindow({ width, height, webContents }).page,
+      };
+    }
     openExternal(url);
     return { action: 'deny' };
   });
@@ -110,9 +114,21 @@ void app.whenReady().then(() => {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
-      { label: en['desktop.menuServer'], submenu: [{ label: en['desktop.changeServer'], click: () => showSetup() }] },
+      { label: en['desktop.menuServer'], submenu: [{ label: en['desktop.changeServer'], click: () => (page.isDestroyed() ? createWindow() : void showSetup()) }] },
       { role: 'editMenu' },
-      { role: 'viewMenu' },
+      {
+        label: en['desktop.menuView'],
+        submenu: [
+          { label: en['desktop.reload'], accelerator: 'CmdOrCtrl+R', click: () => pageInFront()?.reload() },
+          { label: en['desktop.devTools'], accelerator: 'CmdOrCtrl+Shift+I', click: () => pageInFront()?.toggleDevTools() },
+          { type: 'separator' },
+          { role: 'resetZoom' },
+          { role: 'zoomIn' },
+          { role: 'zoomOut' },
+          { type: 'separator' },
+          { role: 'togglefullscreen' },
+        ],
+      },
       { role: 'windowMenu' },
     ]),
   );
