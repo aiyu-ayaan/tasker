@@ -1,4 +1,4 @@
-import { importKey, newKey, readKey, showKey, toBase64Url, fromBase64Url, unwrapKey, wrapKey, type Bytes, type Key } from '@shared/sealed.js';
+import { importKey, newKey, openWhole, readKey, showKey, toBase64Url, fromBase64Url, unwrapKey, wrapKey, type Bytes, type Key } from '@shared/sealed.js';
 import { tx } from '@shared/i18n/index.js';
 import { api, ApiError, type StoredKeys } from './api.js';
 import { sealer } from './sealer.js';
@@ -23,6 +23,63 @@ function rawOf(user: string): Bytes | null {
   return saved ? fromBase64Url(saved) : null;
 }
 
+/* A link carries the keys behind `#`, which browsers do not send to the server. */
+
+/** Of keys that came with a link and opened something. */
+const LINK = 'tasker.linkKey.';
+/** Of keys that have yet to show that they are the right ones. */
+const NEW = 'tasker.newKey.';
+const linkKeys = (): string[] =>
+  Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) as string).flatMap((k) => (k.startsWith(LINK) ? k.slice(LINK.length) : []));
+
+/** Takes the keys out of the address, so that they do not stay in the history. Whether there were any. */
+export function takeLinkKeys(): boolean {
+  const given = /^#key=([\w.,-]+)$/.exec(location.hash)?.[1];
+  if (!given) return false;
+  for (const one of given.split(',')) {
+    const [project, key] = one.split('.');
+    if (project && key) sessionStorage.setItem(NEW + project, key);
+  }
+  history.replaceState(history.state, '', location.pathname + location.search);
+  return true;
+}
+
+/** What a link to these projects needs behind it. Without the key of one, that one stays closed for whoever gets the link. */
+export async function linkWith(user: string | null, projects: string[]): Promise<string> {
+  const now = user ? await api.keys() : null;
+  const account = user && now && (await accountOf(user, now));
+  const keys = await Promise.all(
+    projects.map(async (p) => {
+      const wrapped = now?.keys[p];
+      const key = account && wrapped ? toBase64Url(await unwrapKey(account, p, wrapped)) : localStorage.getItem(LINK + p);
+      return key ? [`${p}.${key}`] : [];
+    }),
+  );
+  return keys.flat().length ? `#key=${keys.flat().join()}` : '';
+}
+
+/** Brings the keys for what just came and is still closed. `body`: the texts as they came. */
+export async function unlock(user: string | null, body: unknown): Promise<void> {
+  const raw = JSON.stringify(body);
+  for (const project of sealer.locked) {
+    const sample = new RegExp(`tsk1\\.${project}\\.[\\w-]{38,}\\{[^{}]*\\}`).exec(raw)?.[0];
+    for (const saved of [sessionStorage.getItem(NEW + project), localStorage.getItem(LINK + project)]) {
+      if (!saved || !sample) continue;
+      try {
+        const key = await importKey(fromBase64Url(saved));
+        await openWhole(key, project, sample, '');
+        sealer.setKey(project, key);
+        localStorage.setItem(LINK + project, saved);
+        break;
+      } catch {
+        // Of another project or time, or cut off when it was copied.
+      }
+    }
+    sessionStorage.removeItem(NEW + project);
+  }
+  if (user) await loadKeys(user);
+}
+
 /** The account key if this device has the one the server knows. */
 async function accountOf(user: string, now: StoredKeys): Promise<Key | null> {
   const raw = rawOf(user);
@@ -38,7 +95,22 @@ export async function loadKeys(user: string): Promise<KeyState> {
   const account = await accountOf(user, now);
   if (!account) return 'locked';
   for (const [project, wrapped] of Object.entries(now.keys)) {
-    if (!sealer.keyOf(project)) sealer.setKey(project, await importKey(await unwrapKey(account, project, wrapped)));
+    if (sealer.keyOf(project)) continue;
+    try {
+      sealer.setKey(project, await importKey(await unwrapKey(account, project, wrapped)));
+    } catch (e) {
+      // This one stays closed, the others open.
+      console.error(`Key of ${project}:`, e);
+    }
+  }
+  // Keys that came with a link before this account had one of its own.
+  for (const project of linkKeys()) {
+    try {
+      if (!now.keys[project]) await keepProjectKey(user, project, fromBase64Url(localStorage.getItem(LINK + project) as string));
+      localStorage.removeItem(LINK + project);
+    } catch {
+      // Not shared with the account, only opened by its link: the key stays on this device.
+    }
   }
   return 'ready';
 }

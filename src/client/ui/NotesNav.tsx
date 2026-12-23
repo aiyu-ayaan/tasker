@@ -32,7 +32,7 @@ export function noteMenu(note: Note): MenuItem[] {
   const above = beside[beside.findIndex((n) => n.id === note.id) - 1];
   const share: MenuItem[] = roleIn(s, note.projectId) === 'owner'
     ? [{ label: tx('share.menu'), onSelect: () => s.setSharing(note.id) }]
-    : [{ label: tx('share.copyLink'), onSelect: () => copyLink(note.id) }];
+    : [{ label: tx('share.copyLink'), onSelect: () => void copyLink(note.id) }];
   if (!mayEdit(s, note.projectId)) return share;
   const sub: MenuItem = { label: tx('notes.addSubpage'), onSelect: () => void s.addNote({ projectId: note.projectId, parentId: note.id }) };
   // Its place and the trash are a matter of the project, which is not open here.

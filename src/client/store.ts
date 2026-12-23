@@ -1,4 +1,5 @@
-import { loadKeys } from './keyring.js';
+import { decrypt, encrypt } from './encryption.js';
+import { unlock } from './keyring.js';
 import { checklistToSubtasks, deleteDrawing } from './sealedWork.js';
 import { sealer } from './sealer.js';
 import { VIEWS, type View } from './where.js';
@@ -364,11 +365,18 @@ type State = {
   guest: boolean;
   /** The project or page whose share dialog is open. */
   sharing: string | null;
+  /** The project whose encryption is shown. */
+  encryption: string | null;
+  /** Encrypted projects this device has no key for. */
+  locked: string[];
   /** The id of the signed-in person. */
   me: string | null;
   /** Takes oneself off the list of a project or page somebody else shared. */
   leave: (id: string) => Promise<void>;
   setSharing: (id: string | null) => void;
+  showEncryption: (id: string | null) => void;
+  /** Turns encryption of a project on or off. Throws if that did not work; then nothing has changed. */
+  setEncryption: (id: string, on: boolean) => Promise<void>;
   /** Je Aufgabe der letzte Auftrag „In Godot verfeinern“ und wie es darum steht. */
   refines: Record<string, { requestId: string; state: RefineState; message: string | null }>;
   refineInGodot: (taskId: string, prompt?: string) => Promise<void>;
@@ -466,6 +474,8 @@ export const useStore = create<State>((set, get) => ({
   settings: { velocity: 8, theme: 'system', font: FONTS[0], imageMaxKb: 500, imageMaxEdge: 2560, designImageFolder: 'GDD', coverImageFolder: tx('store.cardImages'), headingTitles: true },
   guest: false,
   sharing: null,
+  encryption: null,
+  locked: [],
   me: null,
   leave: async (id) => {
     try {
@@ -476,6 +486,16 @@ export const useStore = create<State>((set, get) => ({
     }
   },
   setSharing: (sharing) => set({ sharing }),
+  showEncryption: (encryption) => set({ encryption }),
+  setEncryption: async (id, on) => {
+    const { me } = get();
+    if (!me) return;
+    await (on ? encrypt : decrypt)(me, id);
+    // The steps still hold the texts as they were before.
+    set({ undoStack: [] });
+    await get().load();
+    get().say(tx(on ? 'routes.encrypted' : 'routes.decrypted'));
+  },
   archive: null,
   archiveQuery: '',
   trash: null,
@@ -484,10 +504,10 @@ export const useStore = create<State>((set, get) => ({
   load: async () => {
     const { me } = get();
     // Without its keys a project stays closed; everything else must open all the same.
-    const unlock = async (): Promise<unknown> => me && loadKeys(me).catch(console.error);
+    const open = async (body: unknown): Promise<unknown> => unlock(me, body).catch(console.error);
     set({ loading: true, error: null });
     try {
-      const [boot, settings] = await Promise.all([api.bootstrap(undefined, unlock), get().guest ? get().settings : api.settings()]);
+      const [boot, settings] = await Promise.all([api.bootstrap(undefined, open), get().guest ? get().settings : api.settings()]);
       const known = (id: string): boolean => boot.projects.some((p) => p.id === id);
       // Opened by its link there is exactly one project.
       const scope = FILE ? (boot.projects[0]?.id ?? 'all') : get().scope === 'all' || known(get().scope) ? get().scope : 'all';
@@ -503,7 +523,7 @@ export const useStore = create<State>((set, get) => ({
       const isOpen = (n: Note): boolean => n.id === get().note;
       const noteGone = !!get().boot?.notes.some(isOpen) && !boot.notes.some(isOpen);
       set({
-        boot, ws, settings, scope, lastProject, loading: false, multi, addons: boot.addons ?? [],
+        boot, ws, settings, scope, lastProject, loading: false, multi, locked: sealer.locked, addons: boot.addons ?? [],
         ...(noteGone ? { note: null } : {}),
       });
       /**

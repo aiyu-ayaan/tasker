@@ -14,12 +14,21 @@ import { dataRoutes } from './routes.js';
 import { addUser, signedIn } from './testing.js';
 
 const saved = new Map<string, string>();
-Object.assign(globalThis, {
-  location: { pathname: '/' },
-  localStorage: {
-    getItem: (k: string) => saved.get(k) ?? null,
-    setItem: (k: string, v: string) => void saved.set(k, v),
+let address = '';
+const storage = (m: Map<string, string>) => ({
+  getItem: (k: string) => m.get(k) ?? null,
+  setItem: (k: string, v: string) => void m.set(k, v),
+  removeItem: (k: string) => void m.delete(k),
+  key: (i: number) => [...m.keys()][i] ?? null,
+  get length() {
+    return m.size;
   },
+});
+Object.assign(globalThis, {
+  location: { pathname: '/', search: '', hash: '' },
+  localStorage: storage(saved),
+  sessionStorage: storage(new Map()),
+  history: { state: null, replaceState: (_: unknown, __: string, to: string) => void (address = to) },
 });
 const { api } = await import('../client/api.js');
 const { sealer, Sealer } = await import('../client/sealer.js');
@@ -372,6 +381,53 @@ describe('the client in an encrypted project', () => {
       await encrypt(anna, other.id);
       await assert.rejects(api.steps(undo), /encrypted/);
       assert.equal(ctx.sqlite.prepare('SELECT count(*) FROM trash WHERE project_id = ?').pluck().get(other.id), 0);
+    });
+  });
+
+  describe('with a link that carries the key', () => {
+    /** Forgets the key, like a device that never had it. */
+    const forget = async (hash: string): Promise<void> => {
+      (sealer as unknown as { keys: Map<string, unknown> }).keys.delete(project.id);
+      Object.assign(location, { hash });
+      assert.equal(keyring.takeLinkKeys(), !!hash);
+    };
+    const title = async (user: string | null): Promise<string | undefined> => (await api.bootstrap(null, (body) => keyring.unlock(user, body))).tasks.find((t) => t.projectId === project.id)?.title;
+    let link: string;
+
+    beforeEach(async () => {
+      await api.create('task', { projectId: project.id, title: 'xLinked' });
+      link = await keyring.linkWith(anna, [project.id, other.id]);
+      assert.match(link, new RegExp(`^#key=${project.id}\\.[\\w-]{43}$`));
+    });
+
+    it('opens it without an account, now and later, and leaves no key in the address or on the server', async () => {
+      await forget(link);
+      assert.equal(address, '/');
+      assert.equal(await title(null), 'xLinked');
+      await forget('');
+      assert.equal(await title(null), 'xLinked');
+      assert.equal(await keyring.linkWith(null, [project.id]), link);
+      hidden(link.split('.')[1] as string);
+    });
+
+    it('a wrong key opens nothing and does not take the place of the right one', async () => {
+      await forget(link);
+      await title(null);
+      await forget(`#key=${project.id}.${'A'.repeat(43)}`);
+      assert.equal(await title(null), 'xLinked');
+      saved.delete(`tasker.linkKey.${project.id}`);
+      await forget(`#key=${project.id}.${'A'.repeat(43)}`);
+      assert.equal(await title(null), 'Encrypted');
+      assert.ok(![...saved.keys()].includes(`tasker.linkKey.${project.id}`));
+    });
+
+    it('is kept with the account, for the other devices', async () => {
+      // The account has no key for it, and a damaged one for another project.
+      ctx.sqlite.prepare('UPDATE project_key SET project_id = ? WHERE project_id = ?').run(other.id, project.id);
+      await forget(link);
+      assert.equal(await title(anna), 'xLinked');
+      assert.ok((await api.keys()).keys[project.id]);
+      assert.ok(![...saved.keys()].some((k) => k.startsWith('tasker.linkKey.')));
     });
   });
 

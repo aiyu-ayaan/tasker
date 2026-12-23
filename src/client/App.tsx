@@ -7,6 +7,7 @@ import { notePath } from '@shared/notes.js';
 import { FILE } from './file.js';
 import { hideSplash } from './splash.js';
 import { Login, oauthError, resetToken } from './Login.js';
+import { EncryptionDialog, LockedNote } from './ui/Encryption.js';
 import { ShareDialog } from './ui/Share.js';
 import { doneCandidates } from '@shared/outline.js';
 import { archiveWorkspace, currentProjectId, onlyTasks, pageAlone, partsOf, scopeProjectIds, shownNote, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
@@ -456,6 +457,7 @@ function Shell({
             {!pageAlone(state) && <Tabs view={view} tasks={parts.tasks} onSelect={setView} />}
           </header>
 
+          <LockedNote />
           {!pageAlone(state) && <FilterBar ws={ws} />}
 
           {view === 'skilltree' && (
@@ -514,6 +516,7 @@ function Shell({
           />
         )}
         {state.sharing && <ShareDialog key={state.sharing} id={state.sharing} onClose={() => state.setSharing(null)} />}
+        {state.encryption && <EncryptionDialog id={state.encryption} onClose={() => state.showEncryption(null)} />}
         {dialog === 'profile' && account && (
           <SettingsDialog
             account={account}

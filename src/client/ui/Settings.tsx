@@ -7,6 +7,7 @@ import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
+import { RecoveryKey } from './Encryption.js';
 import { tx } from '../../shared/i18n/index.js';
 import './settings.css';
 
@@ -177,6 +178,9 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
 
       <h3>{tx('dialogs.password')}</h3>
       <PasswordForm />
+
+      <h3>{tx('sealing.recoveryKey')}</h3>
+      <RecoveryKey />
 
       <h3>{tx('dialogs.session')}</h3>
       <Row label={tx('dialogs.signOut')} hint={tx('settings.signOutHint')}>

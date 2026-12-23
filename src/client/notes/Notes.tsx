@@ -264,7 +264,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
         {beside && <PeopleInPane />}
         <small className="notes-edited">{tx('notes.edited', when(note.updatedAt))}</small>
         {!canWrite && <small>{tx('share.viewOnly')}</small>}
-        <button className="notes-share" onClick={() => (owns ? state.setSharing(note.id) : copyLink(note.id))}>
+        <button className="notes-share" onClick={() => (owns ? state.setSharing(note.id) : void copyLink(note.id))}>
           {owns ? (state.boot?.shared.includes(note.id) ? tx('share.shared') : tx('share.share')) : tx('share.copyLink')}
         </button>
         <button

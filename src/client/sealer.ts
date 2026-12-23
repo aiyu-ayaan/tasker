@@ -75,7 +75,11 @@ export class Sealer {
       if (!isFields(o)) return;
       const { id } = o;
       if (typeof id === 'string') {
-        if (typeof o['sealed'] === 'boolean') this.sealed[o['sealed'] ? 'add' : 'delete'](id);
+        if (typeof o['sealed'] === 'boolean') {
+          this.sealed[o['sealed'] ? 'add' : 'delete'](id);
+          // Encrypted again later, it has another key.
+          if (!o['sealed']) this.keys.delete(id);
+        }
         const above = o['projectId'] ?? o['taskId'] ?? o['milestoneId'] ?? o['releaseId'];
         if (typeof above === 'string') {
           moved ||= (this.above.get(id) ?? above) !== above;

@@ -308,10 +308,10 @@ export const api = {
 
   status: () => request<{ database: string; boots: number; firstBootAt: string }>('/api/status'),
 
-  /** `unlock` may bring missing keys before the texts are opened. */
-  bootstrap: (file = FILE, unlock?: () => Promise<unknown>) =>
-    request<Bootstrap>(`/api/bootstrap${file ? `?file=${file}` : ''}`, undefined, async () => {
-      if (sealer.locked.length) await unlock?.();
+  /** `unlock` may bring missing keys before the texts are opened. It gets them as they came. */
+  bootstrap: (file = FILE, unlock?: (body: unknown) => Promise<unknown>) =>
+    request<Bootstrap>(`/api/bootstrap${file ? `?file=${file}` : ''}`, undefined, async (body) => {
+      if (sealer.locked.length) await unlock?.(body);
     }),
 
   keys: () => request<StoredKeys>('/api/keys'),

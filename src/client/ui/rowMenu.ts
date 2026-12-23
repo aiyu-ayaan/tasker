@@ -333,7 +333,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
   if (role !== 'owner') {
     return [
       { label: tx('rowMenu.open'), onSelect: () => store.setScope(p.id) },
-      { label: tx('share.copyLink'), onSelect: () => copyLink(p.id) },
+      { label: tx('share.copyLink'), onSelect: () => void copyLink(p.id) },
       { sep: true },
       { label: tx('share.leave'), danger: true, disabled: !me || !!ws.project(p.parentId), onSelect: () => void store.leave(p.id) },
     ];
@@ -346,6 +346,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
       onSelect: () => void store.addProject(tx('rowMenu.subprojectName'), p.mode, p.id).then((id) => id && store.setEditProject(id)),
     },
     { label: tx('share.menu'), onSelect: () => store.setSharing(p.id) },
+    { label: tx('sealing.menu'), onSelect: () => store.showEncryption(p.id) },
     { label: tx('rowMenu.rename'), kbd: tx('rowMenu.doubleClick'), onSelect: () => store.setEditProject(p.id) },
     // Im selben Dialog steht das Titelbild des Projekts.
     { label: tx('rowMenu.marksCoverImage'), onSelect: () => store.openMarks(p.id) },

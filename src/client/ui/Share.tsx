@@ -1,7 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ShareInfo, ShareLevel, ShareRole } from '@shared/api.js';
+import { withSubProjects } from '@shared/projectMode.js';
 import { api } from '../api.js';
 import { linkTo } from '../file.js';
+import { linkWith } from '../keyring.js';
+import { sealer } from '../sealer.js';
 import { useStore } from '../store.js';
 import { Modal } from './dialogs.js';
 import { noteTitle } from './NotesNav.js';
@@ -13,10 +16,16 @@ const LEVELS: Record<ShareLevel, { label: string; hint: string }> = {
   everyone: { label: tx('share.everyone'), hint: tx('share.everyoneHint') },
 };
 
-export function copyLink(id: string): void {
-  void navigator.clipboard.writeText(linkTo(id)).then(
-    () => useStore.getState().say(tx('share.linkCopied')),
-    () => useStore.getState().say(linkTo(id)),
+/** Of an encrypted project the link carries the key. */
+export async function copyLink(id: string): Promise<void> {
+  const { boot, me, say } = useStore.getState();
+  const projects = boot?.projects.some((p) => p.id === id) ? withSubProjects(boot.projects, id) : [sealer.homeOf(id) ?? ''];
+  const sealed = projects.filter((p) => sealer.isSealed(p));
+  const link = linkTo(id) + (sealed.length ? await linkWith(me, sealed).catch(() => '') : '');
+  if (sealed.length && !link.includes('#')) return say(tx('sealing.needsKey'));
+  await navigator.clipboard.writeText(link).then(
+    () => say(tx(sealed.length ? 'sealing.linkCopied' : 'share.linkCopied')),
+    () => say(link),
   );
 }
 
@@ -137,11 +146,12 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
                 onChange={(r) => void run(api.setShareLink(id, info.level, r))}
               />
             )}
-            <button className="btn" onClick={() => copyLink(id)}>
+            <button className="btn" onClick={() => void copyLink(id)}>
               {tx('share.copyLink')}
             </button>
           </div>
           <p className="pf-hint">{LEVELS[info.level].hint}</p>
+          {sealer.projectOf(id) && <p className="pf-hint">{tx('sealing.factShare')}</p>}
           {info.level === 'everyone' && info.role === 'edit' && <p className="share-warn">{tx('share.everyoneEditWarning')}</p>}
           {info.inherited.length > 0 && (
             <p className="pf-hint">
