@@ -30,8 +30,19 @@ One person writes this, another reviews it: every part below is its own series o
   number, the number of the group. So a personal permission for unlimited wins over a group with 30.
 - Counting: one row per person and day (UTC), counted up in the same transaction that checks the limit, before the
   request leaves, so that parallel requests cannot pass it. If every provider fails, the count is given back.
-- Use in the app: "Ask AI" in the `/` menu of pages and descriptions, on web, desktop and Android. The answer is
-  inserted as ordinary Markdown and can be undone. It shows how many prompts are left today.
+- Use in the app, on web, desktop and Android, in pages and descriptions:
+  - Text is selected: "Ask AI" in the formatting bar. Improve writing, rewrite, fix spelling and grammar, shorter,
+    longer, change tone, translate, summarize, explain, find the tasks in it. For a code block: explain, find mistakes.
+  - Nothing is selected: "Ask AI" in the `/` menu. Continue writing, summarize the page, outline, or a question of one's
+    own. A free instruction works for a selection as well.
+  - The answer appears word by word in a panel beside the text, and the page stays as it is until the person decides:
+    replace the selection, insert below, copy, try again, discard. What is taken over is ordinary Markdown, one step to
+    undo, and reaches the others like anything typed.
+  - Somebody may change the text while the answer is written. The selection is kept as positions that move along; if it
+    is gone, only "insert below" and "copy" are left.
+  - The panel says how many prompts are left today. "Try again" counts as a prompt. Without a provider, or for somebody
+    who may only read, nothing of this shows.
+  - The instructions for each action stand on the server; the client names the action and sends the text.
 - The text of an encrypted project is not sent to a provider.
 
 ## Backups (own issue)
