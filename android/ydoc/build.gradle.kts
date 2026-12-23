@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.aiyu.tasker.ydoc"
     compileSdk = 37
+    ndkVersion = "28.2.13676358" // release.yml installs the same
     defaultConfig { minSdk = 26 }
 }
 

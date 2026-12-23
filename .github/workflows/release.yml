@@ -84,8 +84,8 @@ jobs:
           INPUT_TARGETS: ${{ inputs.targets }}
           BEFORE_SHA: ${{ github.event.before }}
         run: |
-          # version + build number: the release PR always changes it, a normal commit never does.
-          stamp='const p = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(p.buildNumber ? p.version + "+" + p.buildNumber : "")'
+          # build number: the release PR always raises it, a normal commit or a revert never does.
+          stamp='const p = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(p.buildNumber || "")'
           current="$(node -p "require('./package.json').version")"
           # The last release, or 0.0.0 when there is none: the first !alpha is then 0.0.1-alpha.1.
           previous="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
@@ -106,7 +106,7 @@ jobs:
 
           if [ "$EVENT" = workflow_dispatch ] && [ "$MODE" = release ]; then
             mode=release
-          elif [ "$EVENT" = push ] && before="$(git show HEAD^:package.json | node -e "$stamp")" && [ -n "$before" ] && [ "$before" != "$(node -e "$stamp" < package.json)" ]; then
+          elif [ "$EVENT" = push ] && before="$(git show HEAD^:package.json | node -e "$stamp")" && [ -n "$before" ] && [ "$(node -e "$stamp" < package.json)" -gt "$before" ]; then
             mode=release # the release PR was merged
           elif [ "$(field marker)" = patch ]; then
             mode=patch
@@ -330,7 +330,8 @@ jobs:
           java-version: 17
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v4
-      # The Rust core of :ydoc is built with the NDK that Gradle installs.
+      # The Rust core of :ydoc needs this NDK (ndkVersion in android/ydoc/build.gradle.kts).
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
       - run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
       - run: cargo install cargo-ndk --locked
       # The same keystore.properties a local release build reads (app/build.gradle.kts).
