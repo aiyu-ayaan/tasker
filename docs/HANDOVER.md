@@ -87,6 +87,17 @@ Design: [admin-ai-backup-design.md](superpowers/specs/2026-12-23-admin-ai-backup
   only where the price is zero. The free plans of Google and Groq depend on the account and are only mentioned.
 - `aiUsage.ts` adds up tokens by person, day and model (table `ai_tokens`). Texts are never kept.
 - AI is not offered in encrypted projects.
-- Known: turning an Android phone to landscape while an answer is open loses the answer, because the layout changes.
+
+### Limits, for later
+
+- Android: turning the phone to landscape while an answer is open loses it, because the layout changes.
+- "Make longer" barely grows a text that is already tight, because it may not invent facts.
+- The writing rules are instructions: a weaker model may follow them less well. Only Gemini Flash Lite was tried.
+  `aiClean.ts` catches only introductions, dashes, quotes and chat marks. AI detectors may still flag a text.
+- An open page shows the old number of prompts left after an administrator changes a limit, until it is reloaded.
+- The free plans of Google and Groq depend on the account, so their models are not marked "Free".
+- The list of services is a file; new services and prices need `node scripts/ai-services.mjs`.
+- Not tried by hand: on Android the viewer role, Stop, Translate and AI in task descriptions; on the web a person's own
+  number, editing the default group and the usage periods of 7, 30 and 365 days.
 
 Backups (#24) have no code yet.
