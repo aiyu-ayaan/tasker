@@ -2,6 +2,7 @@ package com.aiyu.tasker
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -21,6 +22,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.ProjectMode
 import com.aiyu.tasker.engine.store.*
@@ -31,6 +33,7 @@ import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.*
 import com.aiyu.tasker.ui.theme.hexColor
+import com.aiyu.tasker.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -220,7 +223,10 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
 
 private val MAIN_VIEWS = setOf(View.Notes, View.Plan, View.Timeline, View.Design)
 
-/** The tabs of the desktop as a floating bar, with the button for new things above it. */
+/**
+ * The tabs of the desktop as a floating bar, with the button for new things above it. Scrolled down, the button gets
+ * small, drops to the level of the bar and is then pulled in beside it, the two centred together.
+ */
 @Composable
 private fun ViewBar(state: TaskerState, view: View, views: List<View>, small: ScrolledAway) {
     val shell = LocalShell.current
@@ -229,8 +235,9 @@ private fun ViewBar(state: TaskerState, view: View, views: List<View>, small: Sc
     val page = t.projectFor(false)?.takeIf(state::mayEdit)
     val title = stringResource(R.string.create)
     val newTask = stringResource(R.string.new_task); val newPage = stringResource(R.string.new_page); val newProject = stringResource(R.string.new_project)
-    val add: @Composable () -> Unit = {
-        if (task != null || page != null) FloatingActionButton({
+    val adds = task != null || page != null
+    val add: @Composable (Modifier) -> Unit = { at ->
+        FloatingActionButton({
             // In the plan it is always a task; elsewhere one chooses.
             if (view == View.Plan && task != null || page == null) shell.open(Layer.QuickAdd) else shell.menu(title) {
                 listOfNotNull(
@@ -239,25 +246,35 @@ private fun ViewBar(state: TaskerState, view: View, views: List<View>, small: Sc
                     MenuItem.Entry(newProject, { Icon(Icons.Rounded.CreateNewFolder, null) }) { shell.open(Layer.NewProject(null)) }.takeIf { state.account != null },
                 )
             }
-        }) { Icon(Icons.Rounded.Add, title) }
+        }, at) { Icon(Icons.Rounded.Add, title) }
     }
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp)) {
-        Box(Modifier.align(Alignment.End).padding(end = 4.dp, bottom = 12.dp)) { add() }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // One clock for both moves, so that scrolling back halfway through runs the same way back. The bar widens only once the button is out of its way.
+    val way by animateFloatAsState(if (small.away) 1f else 0f, if (rememberReducedMotion()) snap() else tween(480, easing = LinearEasing), label = "add")
+    val drop = FastOutSlowInEasing.transform((way / .55f).coerceAtMost(1f))
+    val pull = FastOutSlowInEasing.transform(((way - .45f) / .55f).coerceAtLeast(0f))
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().align(Alignment.BottomCenter), Alignment.BottomCenter) {
             // Four views and "More" on a phone; everything where there is room, or when there are not more than five.
             val main = if (views.size <= 5 || maxWidth >= 520.dp) views else views.filter { it in MAIN_VIEWS }
             val rest = if (main.size == views.size) emptyList() else views - main.toSet() + listOfNotNull(View.Trash.takeIf { state.file == null })
             // A view from "More" that is open takes over the last slot, so the bar always says where one is.
             val more = NavTab(stringResource(if (view in rest) view.label else R.string.nav_more), if (view in rest) view.icon else Icons.Rounded.MoreHoriz)
             val moreTitle = stringResource(R.string.nav_more)
-            NavBar(main.map { NavTab(stringResource(it.label), it.icon) } + listOfNotNull(more.takeIf { rest.isNotEmpty() }), if (view in rest) main.size else main.indexOf(view), small.away, {
+            NavBar(main.map { NavTab(stringResource(it.label), it.icon) } + listOfNotNull(more.takeIf { rest.isNotEmpty() }), if (view in rest) main.size else main.indexOf(view), small.away || adds && way > .3f, {
                 small.away = false
                 if (it < main.size) t.setView(main[it])
                 else shell.menu(moreTitle) { rest.map { v -> MenuItem.Entry(stringResource(v.label), { Icon(v.icon, null) }, check = v == view) { t.setView(v) } } }
-            }, Modifier.fillMaxWidth())
+            }, Modifier.fillMaxWidth().offset(x = if (adds) -(ADD_SMALL + ADD_GAP) / 2 * pull else 0.dp))
+            if (adds) {
+                val beside = (maxWidth - smallBarWidth(main.size + if (rest.isEmpty()) 0 else 1) - ADD_GAP - ADD_SMALL) / 2
+                add(Modifier.align(Alignment.BottomEnd).padding(end = lerp(4.dp, beside.coerceAtLeast(0.dp), pull), bottom = lerp(80.dp, 6.dp, drop)).size(lerp(56.dp, ADD_SMALL, drop)))
+            }
         }
     }
 }
+
+private val ADD_SMALL = 48.dp
+private val ADD_GAP = 8.dp
 
 @Composable
 private fun viewMenu(shell: Shell): List<MenuItem> {
