@@ -5,9 +5,10 @@ import { allows, noteRole, projectRole, type Viewer } from './access.js';
 import { SESSION_COOKIE, sessionOpen, sessionUser, userById } from './auth.js';
 import type { DbCtx } from './db.js';
 import type { Audience, EventBus } from './events.js';
-import { syncNote } from './noteDoc.js';
+import { syncText } from './noteDoc.js';
+import { TEXT_KINDS, textOf } from './repo.js';
 import { fileOf } from './shares.js';
-import type { Envelope } from '../shared/events.js';
+import type { ChangeEvent, Envelope } from '../shared/events.js';
 
 /**
  * The live server (`live/`, in Rust) holds the connections and the open pages. Browsers reach it
@@ -54,18 +55,25 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
 
   type Question = { q: number; t: string; doc: string; users?: (string | null)[]; state?: string | null; text?: string | null };
 
+  const isProject = (id: string): boolean => !!ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?').get(id);
+
   const answer = (m: Question): unknown => {
     if (m.t === 'roles') {
       return {
         roles: m.users!.map((id) => {
-          const role = noteRole(ctx, id === null ? null : { id }, m.doc);
+          const who = id === null ? null : { id };
+          // The room of a project has no text, only the people in it and where each of them is.
+          if (isProject(m.doc)) return projectRole(ctx, who, m.doc) ? 1 : 0;
+          const found = textOf(ctx, m.doc);
+          const role = !found ? null : found.kind === 'note' ? noteRole(ctx, who, m.doc) : projectRole(ctx, who, found.projectId);
           return allows(role, 'edit') ? 2 : allows(role, 'view') ? 1 : 0;
         }),
       };
     }
-    const r = syncNote(ctx, m.doc, m.state ?? null, m.text ?? null, (note) => {
-      texts.set(note.id, note.desc);
-      bus.publish({ type: 'upsert', kind: 'note', object: note }, ORIGIN, { projects: [note.projectId] });
+    if (isProject(m.doc)) return { data: null, text: '' };
+    const r = syncText(ctx, m.doc, m.state ?? null, m.text ?? null, (kind, object) => {
+      texts.set(object.id, object.desc);
+      bus.publish({ type: 'upsert', kind, object } as ChangeEvent, ORIGIN, { projects: [object.projectId] });
     });
     if ('gone' in r) texts.delete(m.doc);
     else texts.set(m.doc, r.text);
@@ -105,13 +113,12 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
   const look = (): void => {
     looking = undefined;
     tell({ t: 'access' });
-    const desc = ctx.sqlite.prepare('SELECT desc FROM note WHERE id = ?').pluck();
-    for (const [id, text] of texts) if (desc.get(id) !== text) tell({ t: 'changed', doc: id });
+    for (const [id, text] of texts) if (textOf(ctx, id)?.desc !== text) tell({ t: 'changed', doc: id });
   };
 
   const unsubscribe = bus.subscribe((envelope, to) => {
     const { event, origin } = envelope;
-    if (origin !== ORIGIN && (event.type !== 'upsert' || event.kind === 'note' || event.kind === 'project')) looking ??= setImmediate(look);
+    if (origin !== ORIGIN && (event.type !== 'upsert' || event.kind === 'project' || (TEXT_KINDS as readonly string[]).includes(event.kind))) looking ??= setImmediate(look);
 
     // Everybody who sees the same gets the same message.
     const groups = new Map<string, { who: Viewer; file: string | null; ids: number[] }>();

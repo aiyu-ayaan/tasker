@@ -2126,16 +2126,32 @@ type TrashPayload = {
   sectionLinks?: { id: string; section_id: string }[];
 };
 
+/** What has a text that several people can write in at once. */
+export const TEXT_KINDS = ['note', 'task', 'milestone', 'release'] as const;
+export type TextKind = (typeof TEXT_KINDS)[number];
+
+export function textOf(ctx: DbCtx, id: string): { kind: TextKind; projectId: string; desc: string } | null {
+  for (const kind of TEXT_KINDS) {
+    const row = ctx.sqlite.prepare(`SELECT project_id AS projectId, desc FROM ${TABLE[kind]} WHERE id = ?`).get(id) as
+      | { projectId: string; desc: string }
+      | undefined;
+    if (row) return { kind, ...row };
+  }
+  return null;
+}
+
 /**
- * The text of a page as it stands after live editing. The version stays: it protects against
+ * A text as it stands after live editing. The version stays: it protects against
  * overwriting what one has not seen, and here everything was merged. If it went up with every
- * few seconds of typing, nobody could rename or move the page in the meantime.
+ * few seconds of typing, nobody could rename or move the page or task in the meantime.
  */
-export function storeNoteText(ctx: DbCtx, id: string, desc: string): Note {
+export function storeText(ctx: DbCtx, kind: TextKind, id: string, desc: string): { id: string; projectId: string; desc: string } {
   return ctx.sqlite.transaction(() => {
-    ctx.sqlite.prepare('UPDATE note SET desc = ?, updated_at = ? WHERE id = ?').run(desc, nowIso(), id);
-    adoptImages(ctx, [{ kind: 'note', id }]);
-    return read(ctx, 'note', id) as Note;
+    const before = readRow(ctx, kind, id);
+    ctx.sqlite.prepare(`UPDATE ${TABLE[kind]} SET desc = ?, updated_at = ? WHERE id = ?`).run(desc, nowIso(), id);
+    if (kind === 'task' && before?.['maturity']) logSection(ctx, id, 'desc', String(before['desc'] ?? ''), desc);
+    adoptImages(ctx, holder(kind, id));
+    return read(ctx, kind, id) as { id: string; projectId: string; desc: string };
   })();
 }
 
