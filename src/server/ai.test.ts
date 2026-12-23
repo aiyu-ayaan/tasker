@@ -131,7 +131,7 @@ describe('AI', () => {
       assert.deepEqual((await ask('anna')).body.at(-1), { done: true, cut: true });
     });
 
-    for (const [name, fails] of Object.entries({ 'no connection': undefined, 401: status(401), 429: status(429), 500: status(500), 'an empty answer': words() })) {
+    for (const [name, fails] of Object.entries({ 'no connection': undefined, 400: status(400), 401: status(401), 429: status(429), 500: status(500), 'an empty answer': words() })) {
       it(`goes to the next provider: ${name}`, async () => {
         if (fails) hosts['one'] = fails;
         else delete hosts['one'];
@@ -146,10 +146,11 @@ describe('AI', () => {
       });
     }
 
-    it('does not go on when the request is at fault, and counts nothing that failed', async () => {
-      hosts['one'] = status(400);
+    it('says so when all refuse, and counts nothing that failed', async () => {
+      hosts = { one: status(400), two: status(413) };
       assert.equal((await ask('anna')).status, 422);
-      assert.deepEqual(asked.map((a) => a.host), ['one']);
+      hosts['two'] = status(500);
+      assert.equal((await ask('anna')).status, 502);
       hosts = {};
       const r = await ask('anna');
       assert.equal(r.status, 502);

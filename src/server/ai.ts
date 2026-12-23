@@ -47,8 +47,9 @@ function modelOf(ctx: DbCtx, p: Row, ask?: typeof fetch): LanguageModel {
   return createOpenAICompatible({ ...rest, name: 'openai', baseURL: p.base_url, ...(key ? { apiKey: key } : {}) })(p.model);
 }
 
-/** The request itself is at fault, so another provider would refuse it as well. */
+/** The request itself seems to be at fault. The next one is asked all the same: some answer a wrong key or model like this too. */
 const REFUSED = new Set([400, 413, 422]);
+/** All of them refused it. */
 export class AiRefused extends Error {}
 /** None of them answered. */
 export class AiFailed extends Error {}
@@ -100,6 +101,7 @@ export async function askAi(ctx: DbCtx, prompt: Prompt, signal: AbortSignal, o: 
     .prepare(`SELECT id, kind, base_url, model, key FROM ai_provider WHERE ${o.only ? 'id = ?' : '"on" = 1'} ORDER BY sort`)
     .all(...(o.only ? [o.only] : [])) as Row[];
   let last = '';
+  let refused = rows.length > 0;
   for (const p of rows) {
     const pieces = answer(ctx, p, prompt, signal, o.fetch);
     try {
@@ -119,8 +121,8 @@ export async function askAi(ctx: DbCtx, prompt: Prompt, signal: AbortSignal, o: 
       const e = plain(thrown);
       last = says(e);
       note(ctx, p.id, last);
-      if (APICallError.isInstance(e) && REFUSED.has(e.statusCode ?? 0)) throw new AiRefused(last);
+      refused &&= APICallError.isInstance(e) && REFUSED.has(e.statusCode ?? 0);
     }
   }
-  throw new AiFailed(last);
+  throw refused ? new AiRefused(last) : new AiFailed(last);
 }
