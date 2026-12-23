@@ -126,6 +126,8 @@ const app = buildApp(appDb, appEvents, {
 // ein einziger Railway-Service statt zweier. In der Entwicklung macht das Vite.
 if (PRODUCTION) {
   const indexHtml = readFileSync('dist/client/index.html', 'utf8');
+  const adminHtml = readFileSync('dist/client/admin/index.html', 'utf8');
+  app.get('/admin', (c) => c.html(adminHtml));
   app.use('/*', serveStatic({ root: './dist/client' }));
   app.get('/*', (c) => c.html(indexHtml)); // SPA-Fallback
 }

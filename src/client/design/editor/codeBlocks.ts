@@ -3,6 +3,7 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { CODE_LANGUAGES, guessLanguage } from '../../../shared/codeLanguage.js';
 import { tx } from '../../../shared/i18n/index.js';
+import { copy } from '../../copy.js';
 import type { Span } from './codeColours.js';
 
 /**
@@ -24,18 +25,6 @@ function labelOf(fence: string, code: string): string {
   if (fence) return nameOf(fence);
   const guess = guessLanguage(code);
   return guess ? tx('code.guessed', nameOf(guess)) : tx('code.plain');
-}
-
-/** Without HTTPS there is no clipboard object, and a server at home often has none. */
-function copy(text: string): Promise<void> {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text);
-  const area = document.createElement('textarea');
-  area.value = text;
-  document.body.append(area);
-  area.select();
-  const done = document.execCommand('copy');
-  area.remove();
-  return done ? Promise.resolve() : Promise.reject(new Error());
 }
 
 /** The strip above a block. Without `pick` the language is only named. */

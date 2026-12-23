@@ -2,23 +2,22 @@ import { useEffect, useState } from 'react';
 import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
 import { FONTS, type Font, type Settings } from '@shared/model.js';
 import { version } from '../../../package.json';
-import { api, type Account, type ApiToken, type Person, type Provider, type ServerInfo } from '../api.js';
+import { api, type Account, type ApiToken, type Provider } from '../api.js';
 import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
 import { RecoveryKey } from './Encryption.js';
 import { tx } from '../../shared/i18n/index.js';
-import './settings.css';
+import { Code, message, Row } from './setParts.js';
 
 /** The settings: sections at the side, one of them open. */
 
-type Section = 'account' | 'appearance' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'import' | 'people' | 'signIn' | 'images';
+type Section = 'account' | 'appearance' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'import';
 
-const GROUPS: { title: 'general' | 'workspace' | 'administration'; sections: Section[] }[] = [
+const GROUPS: { title: 'general' | 'workspace'; sections: Section[] }[] = [
   { title: 'general', sections: ['appearance', 'planning', 'shortcuts', 'about'] },
   { title: 'workspace', sections: ['agents', 'import'] },
-  { title: 'administration', sections: ['people', 'signIn', 'images'] },
 ];
 
 const SUB: Record<Section, string> = {
@@ -29,12 +28,7 @@ const SUB: Record<Section, string> = {
   about: tx('settings.aboutSub'),
   agents: tx('settings.agentsSub'),
   import: tx('settings.importSub'),
-  people: tx('settings.peopleSub'),
-  signIn: tx('settings.signInSub'),
-  images: tx('settings.imagesSub'),
 };
-
-const message = (e: unknown, otherwise: string): string => (e instanceof Error ? e.message : otherwise);
 
 type AccountProps = { account: Account; onAccount: (account: Account) => void; onLogout: () => void };
 
@@ -76,12 +70,17 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
             </>,
             'set-me',
           )}
-          {GROUPS.filter((g) => g.title !== 'administration' || account.admin).map((g) => (
+          {GROUPS.map((g) => (
             <div key={g.title} className="set-group">
               <h3>{tx(`settings.${g.title}`)}</h3>
               {g.sections.map((s) => entry(s, tx(`settings.${s}`)))}
             </div>
           ))}
+          {account.admin && (
+            <div className="set-group">
+              <a href="/admin">{tx('admin.title')} →</a>
+            </div>
+          )}
         </nav>
         <div className="set-pane" key={section}>
           <header>
@@ -106,27 +105,11 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
               <CodecksRefs onDone={onClose} />
             </>
           )}
-          {section === 'people' && <People me={account.id} />}
-          {section === 'signIn' && <SignIn />}
-          {section === 'images' && <Images />}
         </div>
         <button className="icon-btn set-close" aria-label={tx('dialogs.close')} onClick={onClose}>
           ✕
         </button>
       </div>
-    </div>
-  );
-}
-
-/** One setting: what it is on the left, the control on the right. */
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="set-row">
-      <div>
-        <b>{label}</b>
-        {hint && <p>{hint}</p>}
-      </div>
-      <div className="set-ctl">{children}</div>
     </div>
   );
 }
@@ -357,21 +340,6 @@ export function bridge(origin: string, token: string): { lang: string; code: str
     { lang: 'bash', code: `curl -fo tasker-mcp.cjs ${origin}/tasker-mcp.cjs\nclaude mcp add tasker --scope user ${flags} -- node "$PWD/tasker-mcp.cjs"` },
     { lang: 'json', code: JSON.stringify({ mcpServers: { tasker: { command: 'node', args: ['/path/to/tasker-mcp.cjs'], env } } }, null, 2) },
   ];
-}
-
-function Code({ lang, code }: { lang: string; code: string }) {
-  const say = useStore((s) => s.say);
-  return (
-    <figure className="set-code">
-      <figcaption>
-        <span>{lang}</span>
-        <button className="btn tiny" onClick={() => void navigator.clipboard.writeText(code).then(() => say(tx('dialogs.copied')))}>
-          {tx('settings.copy')}
-        </button>
-      </figcaption>
-      <pre>{code}</pre>
-    </figure>
-  );
 }
 
 function Agents() {
@@ -654,240 +622,6 @@ function CodecksRefs({ onDone }: { onDone: () => void }) {
           </button>
         </>
       )}
-    </>
-  );
-}
-
-/* -------------------------------------------------------- Administration */
-
-/** Everybody with an account. There is no mail server, so the administrator passes on the link for a password. */
-function People({ me }: { me: string }) {
-  const say = useStore((s) => s.say);
-  const [people, setPeople] = useState<Person[]>([]);
-  const [email, setEmail] = useState('');
-  const [link, setLink] = useState<{ id: string; url: string } | null>(null);
-  const linkOf = (id: string, token: string): void => setLink({ id, url: `${location.origin}/#reset=${token}` });
-
-  const load = (): Promise<void> => api.users().then((r) => setPeople(r.users));
-  /** Every change here ends with the list as it is then. */
-  const act = (what: () => Promise<unknown>): void => {
-    void what()
-      .then(load)
-      .catch((e: unknown) => say(message(e, tx('settings.loadFailed'))));
-  };
-  useEffect(() => act(async () => undefined), []);
-
-  return (
-    <>
-      <h3>{tx('settings.addPerson')}</h3>
-      <form
-        className="set-line"
-        onSubmit={(e) => {
-          e.preventDefault();
-          act(async () => {
-            const made = await api.createUser(email.trim());
-            linkOf(made.id, made.token);
-            setEmail('');
-          });
-        }}
-      >
-        <input type="email" required aria-label={tx('dialogs.email')} placeholder={tx('login.youExampleCom')} value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button className="btn primary">{tx('settings.add')}</button>
-      </form>
-      <p className="pf-hint">{tx('settings.addPersonHint')}</p>
-
-      <h3>{tx('settings.people')}</h3>
-      {people.map((p) => (
-        <div key={p.id}>
-          <Row
-            label={`${p.avatar} ${p.name}${p.id === me ? ` (${tx('settings.you')})` : ''}${p.admin ? ` · ${tx('settings.admin')}` : ''}`}
-            hint={tx('settings.personMeta', p.email, p.projects, p.lastSeenAt ? new Date(p.lastSeenAt).toLocaleDateString() : tx('settings.never'))}
-          >
-            <button className="btn tiny ghost" onClick={() => act(async () => linkOf(p.id, (await api.createResetToken(p.id)).token))}>
-              {tx('dialogs.newPasswordLink')}
-            </button>
-            {p.id !== me && (
-              <>
-                <button className="btn tiny ghost" onClick={() => act(() => api.setAdmin(p.id, !p.admin))}>
-                  {p.admin ? tx('settings.endAdmin') : tx('settings.makeAdmin')}
-                </button>
-                <button
-                  className="btn tiny ghost"
-                  onClick={() => {
-                    if (!confirm(tx('settings.confirmRemove', p.name))) return;
-                    act(async () => {
-                      await api.removeUser(p.id);
-                      say(tx('settings.removed', p.name));
-                    });
-                  }}
-                >
-                  {tx('settings.remove')}
-                </button>
-              </>
-            )}
-          </Row>
-          {link?.id === p.id && (
-            <div role="status">
-              <p className="pf-hint">{tx('dialogs.newPasswordLinkHint', p.name)}</p>
-              <Code lang="link" code={link.url} />
-            </div>
-          )}
-        </div>
-      ))}
-    </>
-  );
-}
-
-/** Where an OAuth app is made. */
-const CONSOLE: Record<Provider, string> = {
-  google: 'https://console.cloud.google.com/apis/credentials',
-  github: 'https://github.com/settings/applications/new',
-  microsoft: 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
-};
-
-function SignIn() {
-  const say = useStore((s) => s.say);
-  const [info, setInfo] = useState<ServerInfo | null>(null);
-  useEffect(() => {
-    void api.server().then(setInfo, (e: unknown) => say(message(e, tx('settings.loadFailed'))));
-  }, [say]);
-  if (!info) return null;
-
-  const save = (patch: Parameters<typeof api.updateServer>[0]): void => {
-    void api
-      .updateServer(patch)
-      .then((r) => {
-        setInfo(r);
-        say(tx('settings.saved'));
-      })
-      .catch((e: unknown) => say(message(e, tx('dialogs.savingFailed'))));
-  };
-
-  return (
-    <>
-      <Row label={tx('settings.signup')} hint={tx('settings.signupHint')}>
-        <input
-          type="checkbox"
-          role="switch"
-          className="set-switch"
-          aria-label={tx('settings.signup')}
-          checked={info.signup}
-          onChange={(e) => save({ signup: e.target.checked })}
-        />
-      </Row>
-      <h3>{tx('settings.providersTitle')}</h3>
-      <p className="pf-hint">{tx('settings.providersHint')}</p>
-      {info.providers.map(({ provider: p, clientId, hasSecret }) => (
-        <details key={p} className="set-provider">
-          <summary>
-            <b>{tx(`settings.provider.${p}`)}</b>
-            <span className="muted">{clientId && hasSecret ? tx('settings.on') : tx('settings.off')}</span>
-          </summary>
-          <form
-            key={clientId}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              const clientSecret = String(f.get('secret'));
-              save({ provider: { name: p, clientId: String(f.get('id')), ...(clientSecret ? { clientSecret } : {}), origin: location.origin } });
-            }}
-          >
-            <p className="pf-hint">
-              <a href={CONSOLE[p]} target="_blank" rel="noreferrer">
-                {tx('settings.getApp')}
-              </a>
-            </p>
-            <Code lang={tx('settings.redirect')} code={`${location.origin}/api/oauth/${p}/callback`} />
-            <label className="field">
-              <span>{tx('settings.clientId')}</span>
-              <input name="id" required autoComplete="off" defaultValue={clientId} />
-            </label>
-            <label className="field">
-              <span>{tx('settings.clientSecret')}</span>
-              <input
-                name="secret"
-                type="password"
-                autoComplete="new-password"
-                required={!hasSecret}
-                placeholder={hasSecret ? tx('settings.secretKept') : ''}
-              />
-            </label>
-            <button className="btn primary">{tx('settings.save')}</button>{' '}
-            {clientId && (
-              <button type="button" className="btn ghost" onClick={() => save({ provider: { name: p, clientId: '', origin: location.origin } })}>
-                {tx('settings.turnOff')}
-              </button>
-            )}
-          </form>
-        </details>
-      ))}
-    </>
-  );
-}
-
-function Images() {
-  const { settings, setImageLimits } = useStore();
-  return (
-    <>
-      <label className="field pf-vel">
-        <span>{tx('dialogs.sizePerImage')}</span>
-        <input
-          type="number"
-          min={50}
-          max={5000}
-          step={50}
-          defaultValue={settings.imageMaxKb}
-          key={`kb${settings.imageMaxKb}`}
-          onBlur={(e) => void setImageLimits({ imageMaxKb: Number(e.target.value) })}
-        />
-      </label>
-      <label className="field pf-vel">
-        <span>{tx('dialogs.longerEdge')}</span>
-        <input
-          type="number"
-          min={400}
-          max={8000}
-          step={160}
-          defaultValue={settings.imageMaxEdge}
-          key={`px${settings.imageMaxEdge}`}
-          onBlur={(e) => void setImageLimits({ imageMaxEdge: Number(e.target.value) })}
-        />
-      </label>
-      <p className="pf-hint">
-        {tx('dialogs.kilobytesAndPixelsUploadedImages')}
-      </p>
-      <label className="field pf-folder">
-        <span>{tx('dialogs.folderForTheDesignBook')}</span>
-        <input
-          type="text"
-          maxLength={120}
-          defaultValue={settings.designImageFolder}
-          key={`gdd${settings.designImageFolder}`}
-          onBlur={(e) => {
-            const name = e.target.value.trim();
-            if (!name) e.target.value = settings.designImageFolder;
-            else if (name !== settings.designImageFolder) void setImageLimits({ designImageFolder: name });
-          }}
-        />
-      </label>
-      <p className="pf-hint">
-        {tx('dialogs.imagesUploadedInTheDesign')}
-      </p>
-      <label className="field pf-folder">
-        <span>{tx('dialogs.folderForCoverImages')}</span>
-        <input
-          type="text"
-          maxLength={120}
-          defaultValue={settings.coverImageFolder}
-          key={`cover${settings.coverImageFolder}`}
-          onBlur={(e) => {
-            const name = e.target.value.trim();
-            if (!name) e.target.value = settings.coverImageFolder;
-            else if (name !== settings.coverImageFolder) void setImageLimits({ coverImageFolder: name });
-          }}
-        />
-      </label>
-      <p className="pf-hint">{tx('dialogs.coverImagesDraggedOrPasted')}</p>
     </>
   );
 }

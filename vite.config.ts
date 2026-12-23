@@ -7,7 +7,18 @@ import react from '@vitejs/plugin-react';
 // in der Entwicklung reicht Vite /api an den Server auf Port 3000 durch.
 export default defineConfig({
   root: 'src/client',
-  plugins: [react()],
+  plugins: [
+    react(),
+    // The server answers `/admin` with the page of the panel; Vite only knows it with a slash behind it.
+    {
+      name: 'admin',
+      configureServer: (s) =>
+        void s.middlewares.use((req, _res, next) => {
+          if (req.url === '/admin') req.url = '/admin/';
+          next();
+        }),
+    },
+  ],
   // Excalidraw fragt diese Variable zur Laufzeit ab; ohne Wert bricht das Bündel.
   define: { 'process.env.IS_PREACT': JSON.stringify('false') },
   resolve: {
@@ -18,6 +29,9 @@ export default defineConfig({
   build: {
     outDir: '../../dist/client',
     emptyOutDir: true,
+    rollupOptions: {
+      input: ['index.html', 'admin/index.html'].map((f) => fileURLToPath(new URL(`./src/client/${f}`, import.meta.url))),
+    },
   },
   server: {
     port: 5173,

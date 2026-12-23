@@ -3,6 +3,7 @@ import { loadKeys, unlock } from './keyring.js';
 import { startOpening } from './sealedFiles.js';
 import { checklistToSubtasks, deleteDrawing } from './sealedWork.js';
 import { sealer } from './sealer.js';
+import { applyFont, applyTheme } from './theme.js';
 import { VIEWS, type View } from './where.js';
 import { create } from 'zustand';
 import type { BulkAction, Kind, Role, Step } from '@shared/api.js';
@@ -248,9 +249,6 @@ type State = {
   say: (message: string | null) => void;
   setVelocity: (velocity: number) => Promise<void>;
   /** Obergrenze und Kantenlänge für hochgeladene Bilder, Ordner für Designbuch und Titelbilder. */
-  setImageLimits: (
-    patch: Partial<Pick<Settings, 'imageMaxKb' | 'imageMaxEdge' | 'designImageFolder' | 'coverImageFolder'>>,
-  ) => Promise<void>;
 
   /** Der Bestand für die Galerie – samt Verwendungen, aber ohne die Bytes. */
   images: ImageEntry[];
@@ -641,14 +639,6 @@ export const useStore = create<State>((set, get) => ({
       set({ settings: await api.putSettings({ velocity }) });
     } catch (e) {
       set({ toast: e instanceof Error ? e.message : tx('store.couldNotSetVelocity') });
-    }
-  },
-
-  setImageLimits: async (patch) => {
-    try {
-      set({ settings: await api.putSettings(patch) });
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.couldNotChangeTheSetting') });
     }
   },
 
@@ -2050,22 +2040,6 @@ export const partsOf = (s: State): { tasks: boolean; notes: boolean } =>
 
 /** Views of tasks alone: a project without them does not show these. */
 export const onlyTasks = (v: View): boolean => v !== 'notes' && v !== 'bilder' && v !== 'trash';
-
-/** Setzt die Darstellung am Dokument; `system` überlässt sie dem Betriebssystem. */
-const applyFont = (font: Font): void => void (document.documentElement.dataset['font'] = font);
-
-export function applyTheme(theme: Settings['theme']): void {
-  const root = document.documentElement;
-  if (theme === 'system') root.removeAttribute('data-theme');
-  else root.setAttribute('data-theme', theme);
-  // Statusleiste der installierten App: bei `system` gelten die Vorgaben aus
-  // index.html je nach Betriebssystem, sonst beide Einträge in der festen Farbe.
-  const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
-  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
-    meta.dataset.system ??= meta.content;
-    meta.content = theme === 'system' ? meta.dataset.system : bg;
-  });
-}
 
 /* ------------------------------------------------------------------ Intern */
 

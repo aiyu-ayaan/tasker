@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, type Account } from '../api.js';
+import { Login } from '../Login.js';
+import { applyFont, applyTheme } from '../theme.js';
+import { tx } from '../../shared/i18n/index.js';
+import { Images } from './Images.js';
+import { People } from './People.js';
+import { SignIn } from './SignIn.js';
+import '../ui/settings.css';
+import './admin.css';
+
+export type Say = (text: string) => void;
+
+const SECTIONS = ['people', 'signIn', 'images'] as const;
+type Section = (typeof SECTIONS)[number];
+
+/** The open section stands in the address, so that a reload and going back keep it. */
+const opened = (): Section => SECTIONS.find((s) => location.hash === `#${s}`) ?? SECTIONS[0];
+
+/** The administration of the server: a page of its own, with the same accounts and sessions as the app. */
+export function Admin() {
+  const [account, setAccount] = useState<Account | null>();
+  const [section, setSection] = useState(opened);
+  const [toast, setToast] = useState<string | null>(null);
+  const say = useCallback<Say>((text) => setToast(text), []);
+
+  const load = useCallback(() => void api.me().then((r) => setAccount(r.account), () => setAccount(null)), []);
+  useEffect(load, [load]);
+  useEffect(() => {
+    if (account) {
+      void api.settings().then((s) => {
+        applyTheme(s.theme);
+        applyFont(s.font);
+      }, () => undefined);
+    }
+  }, [account?.id]);
+  useEffect(() => {
+    const onHash = (): void => setSection(opened());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  if (account === undefined) return <main className="boot" />;
+  if (!account) return <Login reset={null} onDone={setAccount} />;
+  if (!account.admin) {
+    return (
+      <main className="admin-refused">
+        <h1>{tx('admin.refused')}</h1>
+        <p>{tx('admin.refusedHint', account.email)}</p>
+        <a className="btn primary" href="/">
+          {tx('admin.back')}
+        </a>
+      </main>
+    );
+  }
+
+  return (
+    <div className="set admin">
+      <nav className="set-nav" aria-label={tx('admin.title')}>
+        <h2>{tx('admin.title')}</h2>
+        {SECTIONS.map((s) => (
+          <a key={s} href={`#${s}`} aria-current={section === s ? 'page' : undefined}>
+            {tx(`settings.${s}`)}
+          </a>
+        ))}
+        <a className="admin-back" href="/">
+          ← {tx('admin.back')}
+        </a>
+      </nav>
+      <main className="set-pane" key={section}>
+        <div className="admin-width">
+          <header>
+            <h1>{tx(`settings.${section}`)}</h1>
+            <p className="muted">{tx(`settings.${section}Sub`)}</p>
+          </header>
+          {section === 'people' && <People me={account} say={say} onHandedOver={load} />}
+          {section === 'signIn' && <SignIn say={say} />}
+          {section === 'images' && <Images say={say} />}
+        </div>
+      </main>
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
