@@ -59,6 +59,7 @@ import {
   NoProject,
   putImage,
   renameFolder,
+  sizeOf,
   trashImage,
   untrashImage,
   usage,
@@ -384,18 +385,19 @@ export function dataRoutes(
     const body = await c.req.parseBody().catch(() => null);
     if (!body) return c.json({ error: tx('routes.noImageReceived') }, 400);
     const bild = body['bild'];
-    const vorschau = body['vorschau'];
-    if (!(bild instanceof File) || !(vorschau instanceof File)) {
-      return c.json({ error: tx('routes.noImageReceived') }, 400);
-    }
+    if (!(bild instanceof File)) return c.json({ error: tx('routes.noImageReceived') }, 400);
+    // Agents send only the picture; it is its own preview then.
+    const vorschau = body['vorschau'] instanceof File ? body['vorschau'] : bild;
     if (!ALLOWED.has(bild.type)) return c.json({ error: tx('routes.isNotAccepted', bild.type) }, 400);
 
     const limit = getSettings(ctx, userOf(c).id).imageMaxKb * 1024;
     // Etwas Luft: die Grenze zieht der Browser, hier hängt nur das Netz.
     if (bild.size > limit * 1.5) return c.json({ error: tx('routes.theImageIsTooLarge') }, 413);
 
-    const width = Number(body['breite']);
-    const height = Number(body['hoehe']);
+    const bytes = Buffer.from(await bild.arrayBuffer());
+    const size = body['breite'] === undefined ? sizeOf(bytes) : null;
+    const width = size?.width ?? Number(body['breite']);
+    const height = size?.height ?? Number(body['hoehe']);
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
       return c.json({ error: tx('routes.dimensionsAreMissing') }, 400);
     }
@@ -415,7 +417,7 @@ export function dataRoutes(
         mime: bild.type,
         width: Math.round(width),
         height: Math.round(height),
-        bytes: Buffer.from(await bild.arrayBuffer()),
+        bytes,
         thumb: Buffer.from(await vorschau.arrayBuffer()),
       });
       publish(c, bus, { type: 'reload', reason: tx('routes.imageAdded') });

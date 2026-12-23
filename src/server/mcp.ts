@@ -1,14 +1,27 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import type { ChangeEvent } from '../shared/events.js';
-import { TASK_STATUS, type Milestone, type Task } from '../shared/model.js';
-import { logScopes } from './burnup.js';
-import { ownedBy } from './access.js';
+import { TASK_STATUS, type Task } from '../shared/model.js';
+import { readable } from './access.js';
 import type { User } from './auth.js';
 import type { DbCtx } from './db.js';
-import type { EventBus } from './events.js';
-import { Conflict, NotFound, create, inBootstrap, loadBootstrap, move, patch, type Bootstrap } from './repo.js';
+import {
+  AI_CREATED,
+  AI_UPDATED,
+  NONE,
+  key,
+  known,
+  milestoneOf,
+  opt,
+  projectOf,
+  safely,
+  taskOf,
+  unlessNone,
+  withLabel,
+  type Api,
+} from './mcpBasics.js';
+import { registerMore } from './mcpTools.js';
+import { loadBootstrap, type Bootstrap } from './repo.js';
 import { tx } from '../shared/i18n/index.js';
 
 /**
@@ -18,12 +31,13 @@ import { tx } from '../shared/i18n/index.js';
  * Zustandslos: jede Anfrage bekommt ihren eigenen Server samt Transport. Das
  * kostet fast nichts und erspart Sitzungen, die ein Neustart ohnehin verlöre.
  *
- * Die Werkzeuge rufen dieselbe Datenschicht wie die Routen und melden sich
- * danach im Änderungs-Strom – eine offene App sieht die Änderung sofort.
- * Gelöscht wird über MCP bewusst nichts.
+ * Writing goes through the data routes (`api`), so an agent is allowed exactly what its
+ * person is, and an open app sees the change at once. Deleting only moves to the trash;
+ * what an agent could be tricked into and nobody could take back is left out: sharing,
+ * accounts and emptying the trash.
  */
-export async function handleMcp(ctx: DbCtx, bus: EventBus, user: User, req: Request): Promise<Response> {
-  const server = buildServer(ctx, bus, user);
+export async function handleMcp(ctx: DbCtx, user: User, api: Api, req: Request): Promise<Response> {
+  const server = buildServer(ctx, user, api);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -37,55 +51,6 @@ export async function handleMcp(ctx: DbCtx, bus: EventBus, user: User, req: Requ
 const STATUS_HELP =
   tx('mcp.openOpenReadyReadyPlanning');
 const PRIO_HELP = tx('mcp.priorities');
-
-/** Eine Aufgabe oder ein Milestone per ID ("t…"/"m…") oder Nummer ("$142" oder "142"). */
-const key = z.string().min(1).max(64);
-
-/**
- * Manche Clients (etwa der JetBrains-Assistent) schicken jedes Feld mit, auch
- * die nicht gebrauchten – als "" oder null. Beides heißt deshalb überall
- * „nicht angegeben“; wer etwas ausdrücklich entfernen will, schreibt `NONE`.
- */
-const opt = <T extends z.ZodType>(s: T) =>
-  z.preprocess((v) => (v === '' || v === null ? undefined : v), s.optional());
-const NONE = 'none';
-
-/** Labels, an denen man sieht, was über MCP angelegt oder geändert wurde. */
-const AI_CREATED = 'ai-created';
-const AI_UPDATED = 'ai-updated';
-const withLabel = (tags: string[], label: string): string[] => [...new Set([...tags, label])];
-const unlessNone = (v: string | undefined): string | null | undefined => (v === NONE ? null : v);
-
-/** Marks and groups come as a bare id; it has to be one of the user's own. */
-function known(list: { id: string }[], id: string): void {
-  if (!list.some((x) => x.id === id)) throw new Error(tx('mcp.unknownId', id));
-}
-
-function find<T extends { id: string; ref: number }>(list: T[], k: string): T | undefined {
-  const n = k.match(/^\$?(\d+)$/)?.[1];
-  return n ? list.find((x) => x.ref === Number(n)) : list.find((x) => x.id === k);
-}
-
-function taskOf(boot: Bootstrap, k: string): Task {
-  const t = find(boot.tasks, k);
-  if (!t) throw new Error(tx('mcp.taskDoesNotExistOr', k));
-  return t;
-}
-
-function milestoneOf(boot: Bootstrap, k: string): Milestone {
-  const m = find(boot.milestones, k);
-  if (!m) throw new Error(tx('mcp.milestoneDoesNotExistOr', k));
-  return m;
-}
-
-/** Ein Projekt per ID oder Name – Modelle kennen oft nur den Namen. */
-function projectOf(boot: Bootstrap, k: string): string {
-  const p =
-    boot.projects.find((x) => x.id === k) ??
-    boot.projects.find((x) => x.name.trim().toLowerCase() === k.trim().toLowerCase());
-  if (!p) throw new Error(tx('mcp.projectDoesNotExistAvailable', k, boot.projects.map((x) => x.name).join(', ')));
-  return p.id;
-}
 
 /** Wo eine Aufgabe steht, in Worten – so wie die Reiter der App. */
 function placeOf(boot: Bootstrap, t: Task): string {
@@ -131,34 +96,13 @@ function detail(boot: Bootstrap, t: Task) {
   };
 }
 
-const text = (value: unknown) => ({
-  content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
-});
-
-/** Fehler gehen als Werkzeug-Ergebnis zurück, damit das Modell sie lesen und reagieren kann. */
-async function safely(fn: () => unknown) {
-  try {
-    return text(await fn());
-  } catch (e) {
-    const message =
-      e instanceof NotFound
-        ? tx('mcp.notFound')
-        : e instanceof Conflict
-          ? tx('mcp.changedElsewhereInTheMeantime')
-          : e instanceof Error
-            ? e.message
-            : tx('mcp.error');
-    return { ...text(message), isError: true };
-  }
-}
-
 /* ------------------------------------------------------------- Werkzeuge */
 
-function buildServer(ctx: DbCtx, bus: EventBus, user: User): McpServer {
-  /** Everything the tools see and accept comes from here: only the user's own projects. */
-  const load = (): Bootstrap => loadBootstrap(ctx, ownedBy(ctx, user.id));
+function buildServer(ctx: DbCtx, user: User, api: Api): McpServer {
+  /** Everything the tools see and accept comes from here: the user's own projects and those shared with them. */
+  const load = (): Bootstrap => loadBootstrap(ctx, readable(ctx, user.id));
   const server = new McpServer(
-    { name: 'tasker', version: '0.1.0' },
+    { name: 'tasker', version: '0.2.0' },
     {
       instructions:
         tx('mcp.taskerIsTheUserS') +
@@ -167,12 +111,6 @@ function buildServer(ctx: DbCtx, bus: EventBus, user: User): McpServer {
         tx('mcp.newTasksAlwaysLandIn'),
     },
   );
-
-  // Nach jeder Änderung wie in den Routen: Burnup nachführen, andere Tabs benachrichtigen.
-  const changed = (event: ChangeEvent, ...projects: string[]): void => {
-    logScopes(ctx);
-    bus.publish(event, null, { projects });
-  };
 
   server.registerTool(
     'list_projects',
@@ -191,6 +129,9 @@ function buildServer(ctx: DbCtx, bus: EventBus, user: User): McpServer {
             id: p.id,
             name: p.name,
             parentId: p.parentId,
+            mode: p.mode,
+            releases: boot.releases.filter((r) => r.projectId === p.id && !r.archivedAt).map((r) => ({ id: r.id, name: r.name, title: r.title })),
+            notes: boot.notes.filter((x) => x.projectId === p.id).length,
             milestones: boot.milestones
               .filter((m) => m.projectId === p.id)
               .map((m) => ({ id: m.id, ref: `$${m.ref}`, title: m.title, status: m.status, planned: m.planned })),
@@ -276,20 +217,24 @@ function buildServer(ctx: DbCtx, bus: EventBus, user: User): McpServer {
         markId: opt(z.string()),
         tags: opt(z.array(z.string().min(1).max(60))),
         deps: opt(z.array(key)).describe(tx('mcp.tasksThisOneWaitsFor')),
+        parent: opt(z.string().max(64)).describe(tx('mcp.underThisTask')),
+        milestone: opt(z.string().max(64)).describe(tx('mcp.inThisMilestone')),
+        groupId: opt(z.string().max(64)).describe(tx('mcp.inThisGroup')),
       },
     },
     (a) =>
-      safely(() => {
+      safely(async () => {
         const boot = load();
         if (!a.projectId) throw new Error(tx('mcp.projectidIsMissing'));
 
-        // Neues liegt pauschal lose im Backlog („Unsortiert“) – einsortiert wird in der App.
+        const [parent, milestone, group] = [unlessNone(a.parent), unlessNone(a.milestone), unlessNone(a.groupId)];
+        if (group) known(boot.groups, group);
         const input: Record<string, unknown> = {
           projectId: projectOf(boot, a.projectId),
           title: a.title,
-          parentId: null,
-          milestoneId: null,
-          groupId: null,
+          parentId: parent ? taskOf(boot, parent).id : null,
+          milestoneId: milestone ? milestoneOf(boot, milestone).id : null,
+          groupId: group ?? null,
           doc: false,
         };
         if (a.markId) known(boot.marks, a.markId);
@@ -299,8 +244,7 @@ function buildServer(ctx: DbCtx, bus: EventBus, user: User): McpServer {
         input['tags'] = withLabel(a.tags ?? [], AI_CREATED);
         if (a.deps) input['deps'] = a.deps.map((d) => taskOf(boot, d).id);
 
-        const created = create(ctx, 'task', input) as Task;
-        changed({ type: 'upsert', kind: 'task', object: created }, created.projectId);
+        const created = (await api('POST', '/kind/task', input)) as Task;
         const after = load();
         return detail(after, taskOf(after, created.id));
       }),
@@ -334,7 +278,7 @@ function buildServer(ctx: DbCtx, bus: EventBus, user: User): McpServer {
       },
     },
     (a) =>
-      safely(() => {
+      safely(async () => {
         let boot = load();
         const t = taskOf(boot, a.task);
         let version = a.version ?? t.version;
@@ -355,11 +299,12 @@ function buildServer(ctx: DbCtx, bus: EventBus, user: User): McpServer {
                 groupId: group ?? null,
               }
             : { parentId: t.parentId, milestoneId: t.milestoneId, groupId: t.groupId };
-          const moved = move(ctx, t.id, version, {
+          const moved = (await api('POST', '/move', {
+            id: t.id,
+            version,
             ...target,
             ...(projectId !== undefined ? { projectId: projectOf(boot, projectId) } : {}),
-          }) as Task;
-          changed({ type: 'reload', reason: tx('mcp.movedViaMcp') }, t.projectId, moved.projectId);
+          })) as Task;
           version = moved.version;
           boot = load();
         }
@@ -377,19 +322,13 @@ function buildServer(ctx: DbCtx, bus: EventBus, user: User): McpServer {
         }
 
         if (Object.keys(changes).length) {
-          const updated = patch(ctx, 'task', t.id, version, changes);
-          changed(
-            // Der Status einer Unteraufgabe kann den der Eltern-Aufgaben mitziehen.
-            inBootstrap(ctx, 'task', t.id) && !('status' in changes && (updated as Task).parentId)
-              ? { type: 'upsert', kind: 'task', object: updated }
-              : { type: 'reload', reason: tx('mcp.changedViaMcp') },
-            (updated as Task).projectId,
-          );
+          await api('PATCH', `/kind/task/${t.id}`, { version, changes });
           boot = load();
         }
         return detail(boot, taskOf(boot, t.id));
       }),
   );
 
+  registerMore(server, load, api);
   return server;
 }

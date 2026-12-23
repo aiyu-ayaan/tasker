@@ -69,7 +69,9 @@ This fork takes that one-person tool and opens it to several people and more dev
 
 **Connecting**
 
-- MCP endpoint with access tokens, so tools such as Claude Code can read and create tasks
+- MCP endpoint for coding agents (Claude Code, Antigravity, Codex, GitHub Copilot, OpenCode and others): projects,
+  pages, tasks, releases, the design book, files and a guide for moving a whole folder in. Ready commands are in
+  Settings, AI agents
 - Godot plugin by the original author
 - Import from the Codecks CSV export
 

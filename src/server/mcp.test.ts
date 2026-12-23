@@ -15,6 +15,8 @@ import { addUser, own } from './testing.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { handleMcp } from './mcp.js';
+import { apiFor } from './mcpTools.js';
+import { dataRoutes } from './routes.js';
 import { create } from './repo.js';
 import { createToken, listTokens, revokeToken, tokenUser } from './tokens.js';
 
@@ -45,11 +47,11 @@ beforeEach(() => {
 });
 
 let rpcId = 0;
-async function call(name: string, args: Record<string, unknown> = {}) {
+async function call(name: string, args: Record<string, unknown> = {}, as = anna) {
   const res = await handleMcp(
     ctx,
-    bus,
-    anna,
+    as,
+    apiFor(dataRoutes(ctx, bus), as),
     new Request('http://localhost/mcp', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
@@ -102,20 +104,15 @@ describe('Werkzeuge', () => {
     assert.equal(all.data.total, 1);
   });
 
-  it('legt pauschal unter „Unsortiert“ an, was auch immer als Ort mitkommt', async () => {
+  it('creates in the backlog, or in the one place that is named', async () => {
     const parent = await call('create_task', { projectId, title: 'Level 1' });
-    const ms = create(ctx, 'milestone', { projectId, title: 'Alpha' }) as { id: string };
+    assert.equal(parent.data.place, 'Backlog');
+    const ms = create(ctx, 'milestone', { projectId, title: 'Alpha' }) as { id: string; ref: number };
     const group = create(ctx, 'group', { projectId, title: 'Später' }) as { id: string };
-    for (const place of [{ parent: parent.data.ref }, { milestone: ms.id }, { groupId: group.id }, { doc: true }]) {
-      const made = await call('create_task', { projectId, title: 'Boden', ...place });
-      assert.equal(made.error, false, made.text);
-      assert.equal(made.data.place, 'Backlog', JSON.stringify(place));
-      assert.equal(made.data.parentId, null);
-      assert.equal(made.data.milestoneId, null);
-      assert.equal(made.data.groupId, null);
-    }
-    // Ohne Projekt geht es nicht mehr – auch nicht über eine Elternaufgabe.
-    assert.equal((await call('create_task', { parent: parent.data.ref, title: 'Boden' })).error, true);
+    assert.equal((await call('create_task', { projectId, title: 'a', parent: parent.data.ref })).data.parentId, parent.data.id);
+    assert.equal((await call('create_task', { projectId, title: 'b', milestone: `$${ms.ref}` })).data.milestoneId, ms.id);
+    assert.equal((await call('create_task', { projectId, title: 'c', groupId: group.id })).data.groupId, group.id);
+    assert.equal((await call('create_task', { parent: parent.data.ref, title: 'Boden' })).error, true, 'needs a project');
   });
 
   it('der Ort lässt sich ändern', async () => {
@@ -184,5 +181,75 @@ describe('Werkzeuge', () => {
     const stale = create(ctx, 'task', { projectId, title: 'x' }) as Task;
     const conflict = await call('update_task', { task: stale.id, title: 'y', version: stale.version + 5 });
     assert.equal(conflict.error, true);
+  });
+
+  it('creates a whole tree at once, and says where it stopped', async () => {
+    const made = await call('create_many', {
+      items: [
+        { kind: 'project', key: 'p', fields: { name: 'Shop', mode: 'both' } },
+        { kind: 'note', key: 'docs', fields: { projectId: '@p', title: 'Docs' } },
+        { kind: 'note', key: 'setup', fields: { projectId: '@p', parentId: '@docs', title: 'Setup', desc: 'Run it.' } },
+        { kind: 'release', key: 'r', fields: { projectId: '@p', name: '1.0' } },
+        { kind: 'milestone', key: 'm', fields: { projectId: '@p', title: 'Checkout', releaseId: '@r' } },
+        { kind: 'task', key: 'a', fields: { projectId: '@p', milestoneId: '@m', title: 'Cart' } },
+        { kind: 'task', fields: { projectId: '@p', milestoneId: '@m', title: 'Pay', deps: ['@a'] } },
+        { kind: 'task', fields: { projectId: '@p', parentId: '@nobody', title: 'Lost' } },
+      ],
+    });
+    assert.equal(made.data.created.length, 7);
+    assert.match(made.data.error, /Item 7 .*@nobody/);
+    const pages = await call('list_items', { kind: 'note', projectId: 'shop' });
+    assert.deepEqual(pages.data.items.map((n: { title: string }) => n.title), ['Docs', 'Setup']);
+    const pay = await call('get_task', { task: made.data.created[6].id });
+    assert.match(pay.data.deps[0], /Cart$/);
+    assert.deepEqual(pay.data.tags, ['ai-created']);
+
+    const setup = made.data.created[2].id as string;
+    await call('update_item', { kind: 'note', id: setup, append: 'Then test.' });
+    assert.equal((await call('get_item', { kind: 'note', id: setup })).data.desc, 'Run it.\n\nThen test.');
+  });
+
+  it('moves to the trash and back, and archives', async () => {
+    const page = await call('create_item', { kind: 'note', fields: { projectId, title: 'Page' } });
+    assert.equal((await call('delete_item', { kind: 'note', id: page.data.id })).error, false);
+    assert.equal((await call('get_item', { kind: 'note', id: page.data.id })).error, true);
+    const [entry] = (await call('list_trash')).data.entries;
+    assert.equal((await call('restore_trash', { id: entry.id })).error, false);
+    assert.equal((await call('get_item', { kind: 'note', id: page.data.id })).data.title, 'Page');
+
+    const task = await call('create_task', { projectId, title: 'Done' });
+    await call('archive', { kind: 'task', id: task.data.ref });
+    assert.equal((await call('list_archive', { query: 'done' })).data.total, 1);
+    await call('archive', { kind: 'task', id: task.data.id, restore: true });
+    assert.equal((await call('get_task', { task: task.data.id })).error, false);
+  });
+
+  it('lets an agent do in a shared project what its person may, and nothing elsewhere', async () => {
+    const bob = addUser(ctx, 'bob');
+    const page = await call('create_item', { kind: 'note', fields: { projectId, title: 'Page' } });
+    const change = () => call('update_item', { kind: 'note', id: page.data.id, changes: { title: 'Bob was here' } }, bob);
+    assert.equal((await call('list_projects', {}, bob)).data.projects.length, 0);
+    assert.equal((await change()).error, true);
+    assert.equal((await call('create_item', { kind: 'note', fields: { projectId, title: 'x' } }, bob)).error, true);
+    const share = (role: string) => ctx.sqlite.prepare('INSERT OR REPLACE INTO share_member (id, user_id, role) VALUES (?, ?, ?)').run(projectId, bob.id, role);
+    share('view');
+    assert.equal((await call('get_item', { kind: 'note', id: page.data.id }, bob)).data.title, 'Page');
+    assert.equal((await change()).error, true);
+    assert.equal((await call('create_task', { projectId, title: 'x' }, bob)).error, true);
+    share('edit');
+    assert.equal((await change()).error, false);
+    assert.equal((await call('delete_item', { kind: 'project', id: projectId }, bob)).error, true, 'only the owner');
+  });
+
+  it('uploads files and images, and explains itself', async () => {
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAC0lEQVR42mNgQAUAABIAAeRVjecAAAAASUVORK5CYII=';
+    const image = await call('upload', { projectId, name: 'plan.png', base64: png });
+    assert.match(image.data.markdown, /^!\[plan\.png\]\(\/api\/bilder\/[\w-]+\)$/);
+    const [meta] = (await call('list_images', { projectId })).data.images;
+    assert.deepEqual([meta.width, meta.height], [2, 3]);
+    const file = await call('upload', { projectId, name: 'notes.pdf', base64: 'aGVsbG8=' });
+    assert.match(file.data.markdown, /^\[notes\.pdf\]\(\/api\/files\/[\w-]+\.pdf\)$/);
+    const fields = (await call('guide', { topic: 'fields' })).data;
+    assert.ok(fields.note.create.properties.parentId && fields.catalog.update.properties.rows);
   });
 });

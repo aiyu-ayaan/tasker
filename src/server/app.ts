@@ -31,6 +31,7 @@ import { PRODUCTION } from './env.js';
 import type { EventBus } from './events.js';
 import type { Live } from './live.js';
 import { handleMcp } from './mcp.js';
+import { apiFor } from './mcpTools.js';
 import {
   OAuthError,
   PROVIDERS,
@@ -291,6 +292,8 @@ export function buildApp(
 
   /* ------------------------------------------------------------------- MCP */
 
+  const data = dataRoutes(ctx, bus, o.live ? { live: o.live } : {});
+
   /**
    * Für Claude Code und andere MCP-Clients. Statt der Sitzung gilt hier ein
    * Zugangs-Token aus dem Profil, als `Authorization: Bearer tsk_…`.
@@ -302,7 +305,7 @@ export function buildApp(
         'WWW-Authenticate': 'Bearer realm="tasker"',
       });
     }
-    return handleMcp(ctx, bus, user, c.req.raw);
+    return handleMcp(ctx, user, apiFor(data, user), c.req.raw);
   });
 
   /* ------------------------------------------------- Ab hier nur angemeldet */
@@ -319,14 +322,14 @@ export function buildApp(
    *   ihre Szene; die Bytes eines Bildes, aber weder Galerie noch Hochladen.
    * - POST: verschieben; eine Aufgabe hereinreichen (der Server legt sie ab);
    *   melden, wie es um „In Godot verfeinern“ steht – den Auftrag gibt nur die
-   *   Web-App, mit Sitzung.
+   *   Web-App, mit Sitzung. Files and images, for agents with a shell (`curl`).
    * - PATCH: nur Aufgaben und Milestones, und davon nur die Felder aus
    *   `TOKEN_PATCH_FIELDS` (geprüft in routes.ts).
    * - DELETE: nur über den Eingang Angelegtes, solange es unberührt ist.
    */
   const TOKEN_ROUTES: Record<string, RegExp> = {
-    GET: /^\/api\/(bootstrap|events|settings|zeichnungsbild|bilder\/[^/]+)$/,
-    POST: /^\/api\/(move|intake\/task|godot\/status)$/,
+    GET: /^\/api\/(bootstrap|events|settings|zeichnungsbild|(bilder|files)\/[^/]+)$/,
+    POST: /^\/api\/(move|intake\/task|godot\/status|files|bilder)$/,
     PATCH: /^\/api\/kind\/(task|milestone)\/[^/]+$/,
     DELETE: /^\/api\/intake\/task\/[^/]+$/,
   };
@@ -498,7 +501,7 @@ export function buildApp(
     return user ? c.json({ token: createResetLink(ctx, user.id) }, 201) : c.json({ error: tx('index.notFound') }, 404);
   });
 
-  app.route('/api', dataRoutes(ctx, bus, o.live ? { live: o.live } : {}));
+  app.route('/api', data);
 
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 

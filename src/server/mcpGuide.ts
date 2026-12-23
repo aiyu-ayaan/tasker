@@ -1,0 +1,65 @@
+/** What an agent has to know about Tasker beyond the descriptions of the tools. Read with the tool `guide`. */
+export const GUIDE = {
+  overview: `# How Tasker is built
+
+Everything belongs to a **project**. Projects nest (\`parentId\`); a project shows only its own content, not that of its sub-projects. Its \`mode\` says what it is for: \`both\`, \`tasks\` or \`notes\`.
+
+**Work**
+- **task**: title, Markdown description, status (open, ready, progress, done), priority (0 none, 1 high, 2 medium, 3 low), labels (\`tags\`), one mark, dependencies (\`deps\`). Tasks nest through \`parentId\`. A task sits in exactly one place: under a parent task, in a milestone, in a group, or loose in the backlog.
+- **milestone**: a goal with tasks. It appears in the plan and timeline once it has a release. \`startDate\` and \`endDate\` are YYYY-MM-DD; with \`endAuto\` the end follows the forecast.
+- **release**: a version (\`name\` "1.2.0", \`title\`, \`desc\` as the introduction of the changelog) that collects milestones. **stage**: a channel it is published on, ticked off with \`doneAt\`. **heading**: a heading in its changelog. A task's line there is its field \`changelog\`; \`changelogSkip\` leaves it out.
+- **group**: a drawer in the backlog. **mark**: an emoji with a name (Bug, Feature), one per task.
+- Tasks and milestones share one sequence of numbers. \`$142\` in any text links to number 142.
+
+**Writing**
+- **note**: a page in Markdown with an icon. Pages nest to any depth through \`parentId\`, always within one project.
+- **Design book**: tasks with \`doc: true\` are its sections, numbered in up to three levels, with \`maturity\` idee (idea), entwurf (draft), fest (settled) or verworfen (dropped). A task says with \`sectionId\` which section it carries out. **pillar**: a principle that sections serve. **term**: an entry of the glossary. **catalog**: a table of typed columns, shown in a text with \`![[katalog:Name]]\`.
+
+**Rules**
+- Unclear and Blocked are never set. A task is unclear while its text has an open question, and blocked while it has a blocked block (see \`guide\` with topic "markdown") or a dependency is not done.
+- The status of a parent follows its subtasks.
+- Finished work is archived, not deleted. Deleting moves to the trash, from where it can be restored for a while.
+- Every object has a \`version\`. Pass the one you read if nobody may have changed it in between; without it the change applies to the current one.
+- You can do what the person whose token you use can do, also in projects shared with them. Not over MCP, on purpose: sharing, accounts, server settings and emptying the trash.`,
+
+  markdown: `# Text in Tasker
+
+Descriptions and pages are ordinary Markdown (GFM: tables, task lists, fenced code with a language). These additions are plain text too:
+
+| Write | Shows |
+|---|---|
+| \`$142\` | link to the task or milestone with that number |
+| \`[Title](/s/<page id>)\` | link to a page or project, always with its current title |
+| \`[⟳ Title](/s/<page id>)\` alone in its paragraph | the content of that page, synced |
+| \`- ? Question\` | an open question: the task counts as unclear |
+| indented \`→ answer\` below it | the question is answered |
+| \`!> Reason\` | a blocked block: the task counts as blocked |
+| \`> [!Decision 28.11.2026] What\` and more \`> \` lines | a decision with its reasons |
+| \`> 💡 Text\` | a callout; any emoji works |
+| \`- ▸ Title\` with indented content | a closed toggle (\`▾\` open) |
+| \`- ▥ Title\` entries of one list | columns side by side |
+| \`[TOC]\` alone on a line | table of contents |
+| \`$\\\`E=mc^2\\\`$\` or a code block \`math\` | equation |
+| \`[text](color:red)\`, \`[text](color:red-bg)\` | colour: gray, brown, orange, yellow, green, blue, purple, pink, red |
+| \`[Label](button:task?title=Call%20Bob)\` | a button that creates a task (also \`page\`, \`todo\`) |
+| \`[@Name](person:<user id>)\` | a person; ids from \`people\` |
+| \`![Alt](/api/bilder/<id>)\` | an image of the gallery |
+| \`[name.pdf](/api/files/<id>.pdf)\` | an uploaded file; video and sound get a player |
+
+The title of a task or page is a field of its own: do not repeat it as a heading in the text. A \`$\` directly before a number is a link, so write amounts as \`5 $\` or in code.`,
+
+  migrate: `# Moving a folder of projects into Tasker
+
+1. Look at the folder first: which directories are projects, which files are documentation, which hold plans or to-dos. Tell the person the structure you intend and ask before creating much.
+2. \`list_projects\`: what is there already is not created again.
+3. One project per real project, sub-projects for parts that live on their own. \`mode\`: \`notes\` for documentation only, otherwise \`both\`.
+4. Documentation (README, docs/, ADRs) becomes notes: one page per file, folders as parent pages. Take the first heading as the title and leave it out of the text. Keep the text; do not summarise unless asked.
+5. To-dos (TODO files, checklists, roadmaps, issues) become tasks: phases as milestones, sections as parent tasks or groups, lines as tasks, finished ones with status \`done\`. If a version is planned, a release with its milestones.
+6. Create with \`create_many\`: up to 100 at once, and later items refer to earlier ones as \`@key\`, so a whole tree takes one call.
+7. Relative links between files: create the pages first, then replace the links with \`/s/<id>\` in a second pass (\`update_item\`).
+8. Images and files: upload them, then put the returned Markdown into the text. With a shell this is far cheaper than the tool \`upload\`:
+   \`curl -H "Authorization: Bearer $TOKEN" -F projectId=<id> -F file=@plan.pdf <server>/api/files\`
+   \`curl -H "Authorization: Bearer $TOKEN" -F projekt=<id> -F name=diagram -F bild=@diagram.png <server>/api/bilder\` (PNG or WebP; convert others first)
+9. Never copy secrets: no .env files, keys, tokens or passwords. Leave out source code, dependencies and build output; the repository stays their home. Link to it.
+10. At the end compare: list what you created against the files you read, and tell the person what you left out.`,
+} as const;
