@@ -8,7 +8,7 @@ import { hash } from '@node-rs/argon2';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { claimUnowned, ownedBy } from './access.js';
 import { buildApp } from './app.js';
-import { administrator, checkPassword } from './auth.js';
+import { checkPassword, serverOwner } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { challengeOf } from './oauth.js';
@@ -69,7 +69,7 @@ describe('accounts', () => {
     const bob = await signUp('bob');
     const me = (await send('GET', '/api/me', undefined, anna)).body;
     assert.deepEqual(me, {
-      account: { id: me['account'].id, email: 'anna@example.com', name: 'anna', avatar: '🙂', admin: true },
+      account: { id: me['account'].id, email: 'anna@example.com', name: 'anna', avatar: '🙂', admin: true, owner: true },
     });
     assert.equal((await send('GET', '/api/me', undefined, bob)).body['account'].admin, false);
 
@@ -199,12 +199,62 @@ describe('administration', () => {
     const [annaId, bobId] = [await idOf(anna, 'anna@example.com'), await idOf(anna, 'bob@example.com')];
     assert.equal((await send('DELETE', `/api/users/${annaId}`, undefined, bob)).status, 403);
     assert.equal((await send('DELETE', `/api/users/${annaId}`, undefined, anna)).status, 409);
-    assert.equal((await send('PATCH', `/api/users/${annaId}`, { admin: false }, anna)).status, 409, 'the last administrator');
+    assert.equal((await send('PATCH', `/api/users/${annaId}`, { admin: false }, anna)).status, 409, 'the owner');
     assert.equal((await send('DELETE', `/api/users/${bobId}`, undefined, anna)).status, 200);
     assert.equal((await send('GET', '/api/me', undefined, bob)).status, 401);
     assert.equal((await send('GET', '/api/bootstrap', undefined, { token })).status, 401);
     const boot = (await send('GET', '/api/bootstrap', undefined, anna)).body;
     assert.deepEqual((boot['projects'] as Any[]).map((p) => p['id']), [project]);
+  });
+});
+
+describe('the owner of the server', () => {
+  const idOf = async (admin: Auth, name: string): Promise<string> =>
+    ((await send('GET', '/api/users', undefined, admin)).body['users'] as Any[]).find((u) => u['name'] === name)?.['id'];
+
+  it('alone decides about administrators, who cannot touch the owner or each other', async () => {
+    const [anna, bob, carl, dora] = [await signUp('anna'), await signUp('bob'), await signUp('carl'), await signUp('dora')];
+    const id = { anna: await idOf(anna, 'anna'), bob: await idOf(anna, 'bob'), carl: await idOf(anna, 'carl'), dora: await idOf(anna, 'dora') };
+    for (const who of [id.bob, id.carl]) assert.equal((await send('PATCH', `/api/users/${who}`, { admin: true }, anna)).status, 200);
+    assert.equal((await send('PATCH', `/api/users/${id.dora}`, { admin: true }, bob)).status, 403);
+    for (const who of [id.anna, id.carl]) {
+      assert.equal((await send('PATCH', `/api/users/${who}`, { admin: false }, bob)).status, 403);
+      assert.equal((await send('DELETE', `/api/users/${who}`, undefined, bob)).status, 403);
+      assert.equal((await send('POST', `/api/users/${who}/reset`, undefined, bob)).status, 403);
+    }
+    assert.equal((await send('POST', `/api/users/${id.bob}/reset`, undefined, bob)).status, 201, 'their own');
+    assert.equal((await send('POST', `/api/users/${id.dora}/reset`, undefined, bob)).status, 201);
+    assert.equal((await send('DELETE', `/api/users/${id.dora}`, undefined, bob)).status, 200);
+    assert.equal((await send('DELETE', `/api/users/${id.carl}`, undefined, anna)).status, 200);
+  });
+
+  it('gives the server away with the password only, and stays an administrator', async () => {
+    const [anna, bob] = [await signUp('anna'), await signUp('bob')];
+    const id = await idOf(anna, 'bob');
+    const give = (password: string, who: Auth) => send('POST', '/api/server/owner', { id, password }, who);
+    assert.equal((await give('bob-password', bob)).status, 403);
+    assert.equal((await give('wrong', anna)).status, 403);
+    assert.equal((await give('anna-password', anna)).status, 200);
+    const me = async (who: Auth) => (await send('GET', '/api/me', undefined, who)).body['account'];
+    assert.deepEqual([(await me(anna)).owner, (await me(anna)).admin, (await me(bob)).owner, (await me(bob)).admin], [false, true, true, true]);
+    assert.equal((await give('anna-password', anna)).status, 403);
+    assert.throws(() => ctx.sqlite.prepare('UPDATE user SET owner = 1').run(), /UNIQUE/);
+  });
+
+  it('is the administrator who has been there longest, on a server from before', () => {
+    const c = open();
+    const folder = mkdtempSync(join(dir, 'm'));
+    cpSync('db/migrations', folder, { recursive: true });
+    const path = join(folder, 'meta/_journal.json');
+    const journal = JSON.parse(readFileSync(path, 'utf8')) as { entries: { idx: number }[] };
+    writeFileSync(path, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx < 42) }));
+    migrate(c.db, { migrationsFolder: folder });
+    const put = c.sqlite.prepare("INSERT INTO user (id, email, name, avatar, password_hash, admin, created_at) VALUES (?, ?, '', '', '!', ?, ?)");
+    put.run('u1', 'a', 0, '2020');
+    put.run('u3', 'c', 1, '2022');
+    put.run('u2', 'b', 1, '2021');
+    migrate(c.db, { migrationsFolder: 'db/migrations' });
+    assert.deepEqual(c.sqlite.prepare('SELECT id FROM user WHERE owner = 1').pluck().all(), ['u2']);
   });
 });
 
@@ -319,12 +369,12 @@ describe('the one account from before', () => {
     `);
 
     migrate(c.db, { migrationsFolder: 'db/migrations' });
-    const me = administrator(c);
+    const me = serverOwner(c);
     assert.ok(me);
     assert.equal(claimUnowned(c, me.id), 3);
     assert.equal(claimUnowned(c, me.id), 0);
 
-    assert.deepEqual({ ...me, id: '' }, { id: '', email: 'me@example.com', name: 'Me', avatar: '🦊', admin: true });
+    assert.deepEqual({ ...me, id: '' }, { id: '', email: 'me@example.com', name: 'Me', avatar: '🦊', admin: true, owner: true });
     assert.equal((await checkPassword(c, 'me@example.com', 'old-password', 'test'))?.id, me.id);
     assert.deepEqual(ownedBy(c, me.id).sort(), ['o1', 'p0', 'p1']);
     assert.deepEqual(c.sqlite.prepare('SELECT user_id FROM session UNION ALL SELECT user_id FROM api_token').pluck().all(), [me.id, me.id]);

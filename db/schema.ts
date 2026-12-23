@@ -693,16 +693,22 @@ export const settings = sqliteTable('setting', {
 });
 
 /** The people who can sign in. The first one is the administrator. */
-export const users = sqliteTable('user', {
-  id: text('id').primaryKey(),
-  /** Always lower case, so that the unique index catches other spellings. */
-  email: text('email').notNull().unique(),
-  name: text('name').notNull(),
-  avatar: text('avatar').notNull(),
-  passwordHash: text('password_hash').notNull(),
-  admin: integer('admin', { mode: 'boolean' }).notNull().default(false),
-  createdAt: text('created_at').notNull().default(now),
-});
+export const users = sqliteTable(
+  'user',
+  {
+    id: text('id').primaryKey(),
+    /** Always lower case, so that the unique index catches other spellings. */
+    email: text('email').notNull().unique(),
+    name: text('name').notNull(),
+    avatar: text('avatar').notNull(),
+    passwordHash: text('password_hash').notNull(),
+    admin: integer('admin', { mode: 'boolean' }).notNull().default(false),
+    /** Whose server it is: one account, always an administrator too. */
+    owner: integer('owner', { mode: 'boolean' }).notNull().default(false),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (t) => [uniqueIndex('user_owner_idx').on(t.owner).where(sql`${t.owner} = 1`)],
+);
 
 /**
  * Who owns a project, or a gallery folder that belongs to no project. No foreign key to

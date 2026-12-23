@@ -33,7 +33,7 @@ import { sealer } from './sealer.js';
  */
 export const CLIENT_ID = Math.random().toString(36).slice(2, 10);
 
-export type Account = { id: string; email: string; name: string; avatar: string; admin: boolean };
+export type Account = { id: string; email: string; name: string; avatar: string; admin: boolean; owner: boolean };
 
 /** An account elsewhere to sign in with; the names stand in `login.with.*`. */
 export type Provider = 'google' | 'github' | 'microsoft';
@@ -286,6 +286,7 @@ export const api = {
   createUser: (email: string) => post<{ id: string; token: string }>('/api/users', { email }),
   setAdmin: (id: string, admin: boolean) =>
     request<{ ok: true }>(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify({ admin }) }),
+  handOver: (id: string, password: string) => post<{ ok: true }>('/api/server/owner', { id, password }),
   removeUser: (id: string) => request<{ ok: true }>(`/api/users/${id}`, { method: 'DELETE' }),
   server: () => request<ServerInfo>('/api/server'),
   updateServer: (patch: { signup?: boolean; provider?: { name: Provider; clientId: string; clientSecret?: string; origin: string } }) =>

@@ -14,7 +14,7 @@ import { runMigrations } from './migrate.js';
 import { flattenSections } from './design.js';
 import { adoptAll, kickSync, sweepStore, syncImages } from './images.js';
 import { imageStore } from './imageStore.js';
-import { administrator, createResetLink, listUsers, purgeExpiredSessions } from './auth.js';
+import { serverOwner, createResetLink, listUsers, purgeExpiredSessions } from './auth.js';
 import { tx } from '../shared/i18n/index.js';
 
 warnIfNotPersistent();
@@ -41,7 +41,7 @@ runMigrations();
 if (process.argv[2] === 'reset-password') {
   // For an administrator who is locked out: whoever can run this on the server owns it anyway.
   const email = process.argv[3]?.trim().toLowerCase();
-  const user = email ? listUsers(appDb).find((u) => u.email === email) : administrator(appDb);
+  const user = email ? listUsers(appDb).find((u) => u.email === email) : serverOwner(appDb);
   console.log(user ? tx('auth.resetLink', user.email, createResetLink(appDb, user.id)) : tx('auth.noSuchAccount'));
   process.exit(user ? 0 : 1);
 }
@@ -55,9 +55,9 @@ if (!getMeta('bildspaltenVacuum')) {
 }
 purgeExpiredSessions(appDb);
 {
-  // What was there before there were several accounts belongs to the administrator.
-  const admin = administrator(appDb);
-  if (admin) claimUnowned(appDb, admin.id);
+  // What was there before there were several accounts belongs to the owner of the server.
+  const owner = serverOwner(appDb);
+  if (owner) claimUnowned(appDb, owner.id);
   else console.warn(tx('auth.noAccountYet'));
 }
 {

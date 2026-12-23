@@ -6,10 +6,10 @@ import type { DbCtx } from './db.js';
 /** A person for tests, without the slow password hash. The first one is the administrator, as in the app. */
 export function addUser(ctx: DbCtx, name = 'anna'): User {
   const admin = !ctx.sqlite.prepare('SELECT 1 FROM user').get();
-  const user: User = { id: `u_${name}`, email: `${name}@example.com`, name, avatar: '🙂', admin };
+  const user: User = { id: `u_${name}`, email: `${name}@example.com`, name, avatar: '🙂', admin, owner: admin };
   ctx.sqlite
-    .prepare('INSERT INTO user (id, email, name, avatar, password_hash, admin) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(user.id, user.email, user.name, user.avatar, '-', admin ? 1 : 0);
+    .prepare('INSERT INTO user (id, email, name, avatar, password_hash, admin, owner) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(user.id, user.email, user.name, user.avatar, '-', admin ? 1 : 0, admin ? 1 : 0);
   return user;
 }
 

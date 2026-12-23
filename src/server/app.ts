@@ -12,12 +12,14 @@ import {
   createSession,
   createUser,
   destroySession,
-  administrator,
+  handOver,
   listUsers,
   loginLocked,
+  mayManage,
   providersOf,
   removeUser,
   resetPassword,
+  serverOwner,
   sessionUser,
   setAdmin,
   signupLocked,
@@ -68,7 +70,7 @@ class Budget {
 }
 
 /** What the client learns about the signed-in person. */
-const account = (u: User) => ({ id: u.id, email: u.email, name: u.name, avatar: u.avatar, admin: u.admin });
+const account = (u: User) => ({ id: u.id, email: u.email, name: u.name, avatar: u.avatar, admin: u.admin, owner: u.owner });
 
 /** Everything under `/api` and `/mcp`: sign-in, accounts and, behind them, the data routes. */
 export function buildApp(
@@ -88,7 +90,7 @@ export function buildApp(
   /** The first person always may: somebody has to set the server up. */
   const signupOpen = (): boolean => {
     const chosen = getSetting(ctx, 'server.signup');
-    return !administrator(ctx) || (chosen === null ? (o.signup ?? true) : chosen === '1');
+    return !serverOwner(ctx) || (chosen === null ? (o.signup ?? true) : chosen === '1');
   };
   const app = new Hono<{ Variables: { viaToken: boolean; user: User } }>();
 
@@ -174,7 +176,7 @@ export function buildApp(
   const password = z.string().min(8, tx('index.atLeast8Characters')).max(200);
   const first = (e: z.ZodError): string => e.issues[0]?.message ?? tx('index.invalidRequest');
 
-  app.get('/api/signup', (c) => c.json({ open: signupOpen(), setup: !administrator(ctx), providers: enabledProviders(ctx) }));
+  app.get('/api/signup', (c) => c.json({ open: signupOpen(), setup: !serverOwner(ctx), providers: enabledProviders(ctx) }));
 
   const signupBody = z.object({
     email: z.string().trim().max(200).pipe(z.email(tx('index.notAnEmail'))),
@@ -190,7 +192,7 @@ export function buildApp(
     if (locked) return c.json({ error: tx('index.tooManyAttemptsPleaseTry', Math.ceil(locked / 60)) }, 429);
     try {
       const user = await createUser(ctx, parsed.data);
-      if (user.admin) claimUnowned(ctx, user.id);
+      if (user.owner) claimUnowned(ctx, user.id);
       signIn(c, user, true);
       return c.json({ account: account(user) }, 201);
     } catch (e) {
@@ -454,19 +456,43 @@ export function buildApp(
     }
   });
 
-  app.patch('/api/users/:id', adminOnly, async (c) => {
+  const ownerOnly: MiddlewareHandler<{ Variables: { user: User } }> = async (c, next) =>
+    c.get('user').owner ? next() : c.json({ error: tx('users.onlyTheOwner') }, 403);
+
+  app.patch('/api/users/:id', adminOnly, ownerOnly, async (c) => {
     const parsed = z.object({ admin: z.boolean() }).safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
-    const id = c.req.param('id');
-    if (!userById(ctx, id)) return c.json({ error: tx('index.notFound') }, 404);
-    return setAdmin(ctx, id, parsed.data.admin) ? c.json({ ok: true }) : c.json({ error: tx('users.lastAdministrator') }, 409);
+    const other = userById(ctx, c.req.param('id'));
+    if (!other) return c.json({ error: tx('index.notFound') }, 404);
+    if (other.owner) return c.json({ error: tx('users.ownerStays') }, 409);
+    setAdmin(ctx, other.id, parsed.data.admin);
+    return c.json({ ok: true });
+  });
+
+  /** Gives the server to somebody else, confirmed with the password: a session left open must not be enough. */
+  app.post('/api/server/owner', adminOnly, ownerOnly, small, async (c) => {
+    const parsed = z.object({ id: z.string().max(64), password: z.string().min(1).max(200) }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
+    const client = clientOf(c);
+    const locked = loginLocked(client);
+    if (locked) return c.json({ error: tx('index.tooManyAttemptsPleaseTry', Math.ceil(locked / 60)) }, 429);
+    const other = userById(ctx, parsed.data.id);
+    if (!other || other.owner) return c.json({ error: tx('index.notFound') }, 404);
+    const me = await checkPassword(ctx, c.get('user').email, parsed.data.password, client);
+    if (!me) return c.json({ error: tx('index.currentPasswordIsWrong') }, 403);
+    // Checking took a moment, in which it could have been given away already.
+    if (!me.owner || !userById(ctx, other.id)) return c.json({ error: tx('index.invalidRequest') }, 409);
+    handOver(ctx, other.id);
+    return c.json({ ok: true });
   });
 
   /** The projects of a removed person go to the administrator who removes them. */
   app.delete('/api/users/:id', adminOnly, (c) => {
     const [id, me] = [c.req.param('id'), c.get('user').id];
     if (id === me) return c.json({ error: tx('users.notYourself') }, 409);
-    if (!userById(ctx, id)) return c.json({ error: tx('index.notFound') }, 404);
+    const other = userById(ctx, id);
+    if (!other) return c.json({ error: tx('index.notFound') }, 404);
+    if (!mayManage(c.get('user'), other)) return c.json({ error: tx('users.onlyTheOwner') }, 403);
     removeUser(ctx, id, me);
     bus.publish({ type: 'access' }, null, { projects: [], people: [id, me] });
     return c.json({ ok: true });
@@ -498,8 +524,10 @@ export function buildApp(
 
   /** There is no mail server, so the administrator passes the link on. */
   app.post('/api/users/:id/reset', adminOnly, (c) => {
-    const user = userById(ctx, c.req.param('id'));
-    return user ? c.json({ token: createResetLink(ctx, user.id) }, 201) : c.json({ error: tx('index.notFound') }, 404);
+    const [me, user] = [c.get('user'), userById(ctx, c.req.param('id'))];
+    if (!user) return c.json({ error: tx('index.notFound') }, 404);
+    if (user.id !== me.id && !mayManage(me, user)) return c.json({ error: tx('users.onlyTheOwner') }, 403);
+    return c.json({ token: createResetLink(ctx, user.id) }, 201);
   });
 
   app.route('/api', data);

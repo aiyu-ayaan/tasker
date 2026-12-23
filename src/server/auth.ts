@@ -12,7 +12,7 @@ const RESET_HOURS = 24;
 
 /* ------------------------------------------------------------------ Konten */
 
-export type User = { id: string; email: string; name: string; avatar: string; admin: boolean };
+export type User = { id: string; email: string; name: string; avatar: string; admin: boolean; owner: boolean };
 
 const toUser = (r: typeof users.$inferSelect): User => ({
   id: r.id,
@@ -20,6 +20,7 @@ const toUser = (r: typeof users.$inferSelect): User => ({
   name: r.name,
   avatar: r.avatar,
   admin: r.admin,
+  owner: r.owner,
 });
 
 const normal = (email: string): string => email.trim().toLowerCase();
@@ -48,8 +49,9 @@ export function listUsers(ctx: DbCtx) {
 export const providersOf = (ctx: DbCtx, userId: string): string[] =>
   ctx.db.select({ p: oauthIdentities.provider }).from(oauthIdentities).where(eq(oauthIdentities.userId, userId)).all().map((r) => r.p);
 
-export const administrator = (ctx: DbCtx): User | null => {
-  const row = ctx.db.select().from(users).where(eq(users.admin, true)).get();
+/** Whose server it is; `null` until somebody has set it up. */
+export const serverOwner = (ctx: DbCtx): User | null => {
+  const row = ctx.db.select().from(users).where(eq(users.owner, true)).get();
   return row ? toUser(row) : null;
 };
 
@@ -62,20 +64,22 @@ export class EmailTaken extends Error {
 /** Stands where the hash would be if somebody has no password; no password matches it. */
 const NO_PASSWORD = '!';
 
-/** Creates an account, without a password for somebody who signs in elsewhere. The first one on a server is the administrator. */
+/** Creates an account, without a password for somebody who signs in elsewhere. The first one on a server owns it. */
 export async function createUser(ctx: DbCtx, input: { email: string; name: string; password: string | null }): Promise<User> {
   const passwordHash = input.password === null ? NO_PASSWORD : await hash(input.password);
   const email = normal(input.email);
   // Nothing is awaited from here on, so two sign-ups cannot both be the first.
   return ctx.sqlite.transaction(() => {
     if (ctx.db.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) throw new EmailTaken();
+    const first = !serverOwner(ctx);
     const row = {
       id: newId('u'),
       email,
       name: input.name.trim() || email.split('@')[0] || tx('auth.account'),
       avatar: '🙂',
       passwordHash,
-      admin: !administrator(ctx),
+      admin: first,
+      owner: first,
     };
     ctx.db.insert(users).values(row).run();
     return userById(ctx, row.id) as User;
@@ -93,12 +97,20 @@ export function updateUser(ctx: DbCtx, id: string, patch: { name?: string; avata
   return userById(ctx, id);
 }
 
-/** Gives or takes the administration. `false`: it would leave the server without an administrator. */
-export function setAdmin(ctx: DbCtx, id: string, admin: boolean): boolean {
-  const other = ctx.db.select({ id: users.id }).from(users).where(and(eq(users.admin, true), ne(users.id, id))).get();
-  if (!admin && !other) return false;
-  ctx.db.update(users).set({ admin }).where(eq(users.id, id)).run();
-  return true;
+/** Whether `me`, an administrator, may remove `other` or reset their password: the owner everybody's, others only that of people who are no administrators. */
+export const mayManage = (me: User, other: User): boolean => me.owner || !other.admin;
+
+/** Gives or takes the administration. The owner always keeps it. */
+export const setAdmin = (ctx: DbCtx, id: string, admin: boolean): void => {
+  ctx.db.update(users).set({ admin }).where(and(eq(users.id, id), eq(users.owner, false))).run();
+};
+
+/** Makes somebody else the owner; who owned the server before stays an administrator. */
+export function handOver(ctx: DbCtx, to: string): void {
+  ctx.sqlite.transaction(() => {
+    ctx.db.update(users).set({ owner: false }).where(eq(users.owner, true)).run();
+    ctx.db.update(users).set({ owner: true, admin: true }).where(eq(users.id, to)).run();
+  })();
 }
 
 /** Removes an account. Its projects are not deleted: they go to `heir`. */
