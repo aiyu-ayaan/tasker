@@ -153,8 +153,9 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     private suspend fun enter(account: Account?) = scope.launch {
         s = s.copy(phase = Phase.Open(address), account = account, signedOut = false)
+        val again = s.boot != null
         load()
-        listen()
+        if (again) listen()
     }.join()
 
     private suspend fun account(path: String, body: JsonObject): Account =
@@ -242,6 +243,9 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /* ---- Changes of others */
 
     private var socket: LiveSocket? = null
+    private val wrote = MutableStateFlow(0L)
+    /** When one last wrote in a live text; for telling the others. */
+    val wroteAt: StateFlow<Long> = wrote
     private var stream: Job? = null
     private var reloading: Job? = null
 
@@ -264,7 +268,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
                 override fun ready() = connected(true)
                 override fun lost() { s = s.copy(live = false) }
                 override fun refused() = check()
-            }, storage.get("guestName").orEmpty())
+            }, storage.get("guestName").orEmpty(), wrote)
         } else {
             var again = false
             stream = scope.launch {
@@ -355,6 +359,8 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
                 multi = s.multi.filterTo(HashSet()) { ws.task(it) != null },
                 note = (s.note ?: file.takeIf { first })?.takeIf { id -> boot.notes.any { it.id == id } },
             )
+            // Before anything here waits: the screens join their rooms as soon as there is something to show.
+            if (first) listen()
             if (first) opened?.also { opened = null }?.invoke()
             if (s.view == View.Archive) loadArchive(false)
             if (s.view == View.Trash || s.trash != null) loadTrash()
@@ -1237,8 +1243,8 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /* ---- Pages */
 
-    /** null without a live server: then [saveText] does it. */
-    fun joinPage(noteId: String): LivePage? = socket?.join(noteId)
+    /** A page, or what has a description, or the room of a project. null without a live server: then [saveText] does it. */
+    fun joinPage(id: String): LivePage? = socket?.join(id)
 
     /**
      * Saves a description that somebody wrote on the basis of `base`. What others changed in it meanwhile stays; where
