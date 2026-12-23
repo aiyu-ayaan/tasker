@@ -4,8 +4,14 @@ import com.aiyu.tasker.engine.text.Caret
 import com.aiyu.tasker.engine.text.DocNode
 import kotlinx.coroutines.flow.StateFlow
 
-/** Somebody else at the page. `caret` is where they write, already in terms of the page as it is now. */
-data class Person(val id: Int, val name: String, val avatar: String, val guest: Boolean, val caret: Caret?)
+/** Without another letter for this long somebody is no longer writing. */
+const val IDLE_MS = 4000L
+
+/**
+ * Somebody else at the page. `caret` is where they write, already in terms of the page as it is now. `wroteAt`: when
+ * they last wrote (`System.currentTimeMillis`), 0 if they have not since one is here.
+ */
+data class Person(val id: Int, val name: String, val avatar: String, val guest: Boolean, val caret: Caret?, val wroteAt: Long = 0)
 
 data class LivePageState(
     /** null until the text has arrived. */

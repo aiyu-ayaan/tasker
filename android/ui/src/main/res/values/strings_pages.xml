@@ -16,6 +16,8 @@
     <string name="subpages">Subpages</string>
     <string name="page_full">This page is too long to be saved. Move a part of it to another page.</string>
     <string name="also_here">Also here: %1$s</string>
+    <string name="person_writing">Writing</string>
+    <string name="person_idle">Idle</string>
     <string name="guest_n">Guest %1$d</string>
     <string name="guest_named">%1$s (guest)</string>
     <string name="page_icon">Icon</string>

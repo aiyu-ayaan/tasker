@@ -106,7 +106,7 @@ class ServerTest {
         a.until("restored") { it.ws?.task(third) != null }
 
         // A stale version is refused and the newer state shown.
-        val old = b.task(third)!!
+        val old = b.until("restored there too") { it.ws?.task(third) != null }.ws!!.task(third)!!
         a.patch("task", third, mapOf("title" to JsonPrimitive("New")))
         a.until("changed") { it.ws!!.task(third)!!.version > old.version }
         a.destroy("project", project)

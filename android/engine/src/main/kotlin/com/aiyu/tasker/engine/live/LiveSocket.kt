@@ -26,6 +26,8 @@ private const val ROLE = 6
 
 private const val SEND_MS = 40L
 private const val CURSOR_MS = 100L
+/** A cursor that comes this soon after an edit belongs to whoever wrote it. */
+private const val WROTE_MS = 1000L
 private const val RETRY_MIN_MS = 500L
 private const val RETRY_MAX_MS = 15_000L
 private const val OPENING_MS = 10_000L
@@ -51,7 +53,7 @@ internal interface LiveListener {
 
 /** One page. All of it runs on the thread of [LiveSocket.scope]. */
 internal class LiveDoc(override val id: String, private val socket: LiveSocket) : LivePage {
-    private class Other(val name: String, val avatar: String, val guest: Boolean, val cursor: String?)
+    private class Other(val name: String, val avatar: String, val guest: Boolean, val cursor: String?, val wroteAt: Long = 0)
 
     override val state = MutableStateFlow(LivePageState())
     var users = 0
@@ -70,6 +72,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     private var caret: Caret? = null
     private var telling: Job? = null
     private var people = LinkedHashMap<Int, Other>()
+    private var heardAt = 0L
 
     val pending: Boolean get() = dirty || acked < seq
 
@@ -97,7 +100,10 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         if (!dirty || !synced || !socket.open) return
         val update = YNative.take(page)
         dirty = false
-        if (update.isNotEmpty()) socket.send(frame(EDIT, id, number(++seq), update))
+        if (update.isEmpty()) return
+        socket.send(frame(EDIT, id, number(++seq), update))
+        // At the end of a line the cursor stays the same while one writes; that it comes again tells who does.
+        if (cursor != null) tellCursor()
     }
 
     override fun setCaret(caret: Caret?) {
@@ -111,6 +117,9 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     private fun point(at: String?) {
         if (at == cursor) return
         cursor = at
+        tellCursor()
+    }
+    private fun tellCursor() {
         if (telling == null) telling = socket.scope.launch {
             delay(CURSOR_MS)
             telling = null
@@ -154,7 +163,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     }
 
     private fun located(doc: DocNode?, lines: List<Line> = if (people.values.any { it.cursor != null } && doc != null) linesOf(doc) else emptyList()): List<Person> =
-        people.filterKeys { it != socket.me }.map { (id, p) -> Person(id, p.name, p.avatar, p.guest, p.cursor?.let { place(it, lines) }) }
+        people.filterKeys { it != socket.me }.map { (id, p) -> Person(id, p.name, p.avatar, p.guest, p.cursor?.let { place(it, lines) }, p.wroteAt) }
 
     private fun reset() {
         YNative.free(page)
@@ -188,6 +197,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     fun receive(kind: Int, data: ByteArray) {
         when (kind) {
             EDIT -> {
+                heardAt = System.currentTimeMillis()
                 YNative.apply(page, data)
                 return show()
             }
@@ -241,14 +251,16 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     fun hear(said: JsonObject) {
         (said["full"] as? JsonObject)?.let { full = it["on"]?.jsonPrimitive?.booleanOrNull == true }
         (said["people"] as? JsonObject)?.let { m ->
-            if (m["all"]?.jsonPrimitive?.booleanOrNull == true) people = LinkedHashMap()
+            val all = m["all"]?.jsonPrimitive?.booleanOrNull == true
+            val now = System.currentTimeMillis()
+            if (all) people = LinkedHashMap()
             for (p in m["set"]?.jsonArray.orEmpty()) {
                 val (id, name, avatar, guest) = p.jsonArray.map { it.jsonPrimitive }
-                people[id.int] = Other(name.content, avatar.content, guest.boolean, people[id.int]?.cursor)
+                people[id.int] = Other(name.content, avatar.content, guest.boolean, people[id.int]?.cursor, people[id.int]?.wroteAt ?: 0)
             }
             for (c in m["at"]?.jsonArray.orEmpty()) {
                 val (id, at) = c.jsonArray.map { it.jsonPrimitive }
-                people[id.int]?.let { people[id.int] = Other(it.name, it.avatar, it.guest, at.contentOrNull) }
+                people[id.int]?.let { people[id.int] = Other(it.name, it.avatar, it.guest, at.contentOrNull, if (at.contentOrNull != null && !all && now - heardAt < WROTE_MS) now else it.wroteAt) }
             }
             for (id in m["left"]?.jsonArray.orEmpty()) people.remove(id.jsonPrimitive.int)
             state.value = state.value.copy(people = located(state.value.doc))
