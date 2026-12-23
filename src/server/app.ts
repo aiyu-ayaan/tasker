@@ -99,7 +99,8 @@ export function buildApp(
    * Sicherheits-Header für alles. Die CSP ist das Netz unter der Beschreibung:
    * die kommt auch von außen (MCP, Token, Import) und wird als HTML gezeigt.
    * Freigegeben ist nur, was die Oberfläche braucht – Google Fonts, dazu esm.sh,
-   * von wo Excalidraw Schriften nachlädt, die nicht im Bündel liegen. Für dessen
+   * von wo Excalidraw Schriften nachlädt, die nicht im Bündel liegen, und die
+   * GitHub-API für neue Versionen. Für dessen
    * Schrift-Untermengen beim Export braucht es WASM und `new Function`; das
    * Wichtigste bleibt trotzdem verboten: Skripte im HTML und Event-Attribute.
    */
@@ -112,7 +113,7 @@ export function buildApp(
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://esm.sh'],
         imgSrc: ["'self'", 'data:', 'blob:'],
-        connectSrc: ["'self'", 'data:', 'blob:', 'https://esm.sh'],
+        connectSrc: ["'self'", 'data:', 'blob:', 'https://esm.sh', 'https://api.github.com'],
         workerSrc: ["'self'", 'blob:'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],

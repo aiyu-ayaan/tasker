@@ -308,6 +308,28 @@
   margin: 0;
 }
 
+.up-notes {
+  max-height: 220px;
+  overflow: auto;
+  margin: 10px 0;
+  padding: 4px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.up-progress {
+  width: 100%;
+}
+
+.up-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
 /* On a phone the sections lie in a row above the open one. */
 @media (max-width: 720px) {
   .set {

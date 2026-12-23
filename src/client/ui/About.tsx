@@ -2,6 +2,7 @@ import { version, buildNumber } from '../../../package.json';
 import { REPO } from '../../shared/updates.mjs';
 import { tx } from '../../shared/i18n/index.js';
 import { Row } from './setParts.js';
+import { UpdateSettings } from './Updates.js';
 
 const SOURCE = `https://github.com/${REPO}`;
 
@@ -21,6 +22,8 @@ export function About() {
       <Row label={tx('settings.version')}>
         <span className="muted">{tx('about.versionBuild', version, buildNumber)}</span>
       </Row>
+
+      <UpdateSettings />
 
       <h3>{tx('about.developer')}</h3>
       <div className="set-dev">
