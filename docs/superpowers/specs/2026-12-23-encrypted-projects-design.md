@@ -76,6 +76,14 @@ Built as `src/bridge`: one file, `tasker-mcp.cjs`, served with the web client an
 computer. It uses the web client's own requests, so there is one place that seals and opens. A token reaches the
 routes behind the tools under `/mcp/api` (`BRIDGE` in `src/server/mcp.ts`), and nothing that shares or purges.
 
+## Android
+
+On the branch `feat/encryption`, see `docs/HANDOVER.md` for its state. `engine/seal` holds the same format, field rules,
+keys and moves as the web, and `LiveSocket.kt` the same sealed documents, including the jobs that store a text. Pictures
+and files are opened by `OpenFiles`, an interceptor of the HTTP client; what the app keeps in its own cache is readable.
+Drawings come as SVG, always on white, because the server cannot draw them. Turning encryption on and off is done on
+the web, and so is giving moved pictures their new key.
+
 ## Steps
 
 1. Format and keys
