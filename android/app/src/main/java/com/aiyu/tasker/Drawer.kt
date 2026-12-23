@@ -39,7 +39,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
     val shared = remember(foreign) { noteTree(foreign) }
     fun LazyListScope.project(node: TreeNode<Project>, depth: Int) {
         val p = node.note
-        val pages = boot.notes.filter { it.projectId == p.id }
+        val pages = state.pages.filter { it.projectId == p.id }
         val current = state.scope == p.id
         // Until somebody folds it, a project shows its pages while it is the one at hand.
         val closed = state.collapsed[p.id] ?: !(current || node.kids.isNotEmpty() || pages.any { it.id == state.note })

@@ -1,5 +1,6 @@
 package com.aiyu.tasker.engine.store
 
+import com.aiyu.tasker.engine.logic.named
 import com.aiyu.tasker.engine.logic.withSubProjects
 import com.aiyu.tasker.engine.logic.Workspace
 import com.aiyu.tasker.engine.model.*
@@ -107,6 +108,9 @@ data class TaskerState(
     /** The projects in view: all, or the chosen one with its sub-projects. */
     val projectIds: List<String>
         get() = if (scope == ALL) ws?.projects.orEmpty().map { it.id } else withSubProjects(ws?.projects.orEmpty(), scope)
+
+    /** The pages under the names they are shown with; `boot.notes` has them as stored. */
+    val pages: List<Note> by lazy { named(boot?.notes.orEmpty(), settings.headingTitles) }
 
     fun inView(projectId: String?): Boolean = scope == ALL || projectId in projectIds
 

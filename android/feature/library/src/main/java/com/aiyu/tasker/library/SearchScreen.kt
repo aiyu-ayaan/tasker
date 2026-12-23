@@ -39,7 +39,7 @@ fun SearchScreen(state: TaskerState, onBack: () -> Unit) {
     val q = remember(text) { parseQuery(text) }
     val within = state.projectIds
     val hits = remember(q, ws, all, within) { if (q.isEmpty) emptyList() else searchWorkspace(ws, q, project, all, within).take(60) }
-    val pages = remember(q, ws, all, within) { if (q.isEmpty) emptyList() else searchNotes(ws.notes, q, project, all, within).take(30) }
+    val pages = remember(q, ws, state.pages, all, within) { if (q.isEmpty) emptyList() else searchNotes(state.pages, q, project, all, within).take(30) }
     fun go(id: String) { onBack(); shell.tasker.reveal(id) }
     Scaffold(Modifier.sharedSurface("search"), topBar = {
         Row(Modifier.statusBarsPadding().padding(end = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

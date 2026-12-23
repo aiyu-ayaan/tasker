@@ -50,7 +50,7 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
     fun act(what: suspend () -> ShareInfo) { scope.launch { busy = true; error = null; try { info = what(); shell.tasker.reload() } catch (e: ApiException) { error = e.message } finally { busy = false } } }
     LaunchedEffect(id) { try { info = api.share(id) } catch (e: ApiException) { error = e.message } }
     val project = state.ws?.project(id)
-    val name = project?.name ?: state.boot?.notes?.find { it.id == id }?.title.orEmpty()
+    val name = project?.name ?: state.pages.find { it.id == id }?.title.orEmpty()
     Sheet(stringResource(R.string.share_title, titleOf(name)), onClose) {
         Text(stringResource(if (project != null) R.string.share_project else R.string.share_page), color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

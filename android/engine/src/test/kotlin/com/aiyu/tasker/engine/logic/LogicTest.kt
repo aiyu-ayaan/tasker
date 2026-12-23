@@ -177,6 +177,17 @@ class LogicTest {
     }
 
     /** The cases of `src/shared/notes.test.ts`. */
+    @Test fun headingNames() {
+        assertEquals("The plan for next week", headingOf("intro\n\n## The **plan** for [next](https://x.y) week ##\n# later"))
+        assertEquals("snake_case and code *kept*", headingOf("```sh\n# only a comment\n```\n# snake_case and `code` \\*kept\\*"))
+        assertEquals("red soon marked", headingOf("# ![a](/api/bilder/x)\n# [red](color:red) _soon_ ==marked==(\$4)"))
+        assertEquals("", headingOf("#no heading\ntext"))
+        val list = listOf(Note("a", projectId = "p", desc = "# Found"), Note("b", projectId = "p", title = "b", desc = "# Other"))
+        assertEquals(listOf("Found", "b"), named(list, true).map { it.title })
+        assertEquals(listOf("", "b"), named(list, false).map { it.title })
+    }
+
+    /** The cases of `src/shared/notes.test.ts`. */
     @Test fun merging() {
         val base = "one\n\ntwo\n\nthree"
         assertEquals(Merged("ONE\n\ntwo\n\nthree!", false), mergeText(base, "ONE\n\ntwo\n\nthree", "one\n\ntwo\n\nthree!"))

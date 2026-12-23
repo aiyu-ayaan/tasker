@@ -71,7 +71,7 @@ fun PeopleHere(state: TaskerState) {
     val shell = LocalShell.current
     Faces(LocalPresent.current.map { (p, where) ->
         if (where == null) return@map PersonRow(p, false)
-        val note = state.boot?.notes?.find { it.id == where.item }
+        val note = state.pages.find { it.id == where.item }
         val title = where.item?.let { id -> note?.title ?: state.ws?.item(id)?.title ?: state.ws?.release(id)?.name }
         val view = stringResource(viewName(where.view))
         PersonRow(p, where.writing, if (title.isNullOrBlank()) view else "$view, $title") {

@@ -45,6 +45,7 @@ import { questions } from '@shared/questions.js';
 import type { Workspace } from '@shared/workspace.js';
 import { api, imageUrl } from '../api.js';
 import { useStore } from '../store.js';
+import { pageName } from '../ui/NotesNav.js';
 import { refResolver, refsAsText, searchRefs, useRefResolver } from '../ui/refs.js';
 import { exportMarkdown } from './exportBook.js';
 import { addSection, createDesign, saveOutline, useBook, type Book } from './data.js';
@@ -1511,7 +1512,10 @@ function ExportDialog({ book, title, onClose }: { book: Book; title: string; onC
   const stubs = useStore((s) => s.boot?.refStubs);
   const download = (): void => {
     if (!ws) return;
-    const md = exportMarkdown(book, title, refResolver(ws, stubs), onlyFest, (id) => useStore.getState().boot?.notes.find((n) => n.id === id)?.title);
+    const md = exportMarkdown(book, title, refResolver(ws, stubs), onlyFest, (id) => {
+      const n = useStore.getState().boot?.notes.find((x) => x.id === id);
+      return n && pageName(n);
+    });
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

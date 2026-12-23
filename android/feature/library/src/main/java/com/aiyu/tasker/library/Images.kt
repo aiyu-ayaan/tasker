@@ -160,7 +160,7 @@ fun Viewer(state: TaskerState, layer: Layer.Viewer, onBack: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(pic.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val uses = entry?.usage?.live.orEmpty()
-                if (entry != null) Small("${entry.width} × ${entry.height}" + if (uses.isEmpty()) "" else ", " + uses.joinToString { it.title }, color = Color.White.copy(alpha = .8f))
+                if (entry != null) Small("${entry.width} × ${entry.height}" + if (uses.isEmpty()) "" else ", " + uses.joinToString { use -> state.pages.find { it.id == use.id }?.title?.ifBlank { null } ?: use.title }, color = Color.White.copy(alpha = .8f))
             }
             if (layer.images.size > 1) Small("${pager.currentPage + 1}/${layer.images.size}", Modifier.padding(horizontal = 12.dp), Color.White)
         }

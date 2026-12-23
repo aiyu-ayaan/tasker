@@ -37,6 +37,7 @@ const DEFAULTS: Settings = {
   imageMaxEdge: 2560,
   designImageFolder: 'GDD',
   coverImageFolder: 'Cardimages',
+  headingTitles: true,
 };
 
 /** Ordnername ohne Ränder; leer oder zu lang fällt auf die Vorgabe zurück. */
@@ -66,6 +67,7 @@ export function getSettings(ctx: DbCtx, userId: string): Settings {
     imageMaxEdge: num(ctx, 'bild.maxKante', DEFAULTS.imageMaxEdge, 400, 8000),
     designImageFolder: folderName(getSetting(ctx, 'bild.ordnerDesign'), DEFAULTS.designImageFolder),
     coverImageFolder: folderName(getSetting(ctx, 'bild.ordnerTitelbild'), DEFAULTS.coverImageFolder),
+    headingTitles: getSetting(ctx, own(userId, 'ui.headingTitles')) !== 'false',
   };
 }
 
@@ -75,6 +77,7 @@ export function putSettings(ctx: DbCtx, userId: string, patch: Partial<Settings>
   }
   if (patch.theme !== undefined) setSetting(ctx, own(userId, 'ui.theme'), patch.theme);
   if (patch.font !== undefined) setSetting(ctx, own(userId, 'ui.font'), patch.font);
+  if (patch.headingTitles !== undefined) setSetting(ctx, own(userId, 'ui.headingTitles'), String(patch.headingTitles));
   if (patch.imageMaxKb !== undefined) {
     setSetting(ctx, 'bild.maxKb', String(Math.min(5000, Math.max(50, Math.round(patch.imageMaxKb)))));
   }

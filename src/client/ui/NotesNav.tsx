@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Note } from '@shared/model.js';
-import { noteTree, placeNote, type NoteDrop, type NoteNode } from '@shared/notes.js';
+import { named, noteTree, placeNote, type NoteDrop, type NoteNode } from '@shared/notes.js';
 import { mayEdit, pageAlone, roleIn, shownNote, useStore } from '../store.js';
 import { copyLink } from './Share.js';
 import { withTransition } from '../motion.js';
@@ -10,7 +10,10 @@ import { tx } from '../../shared/i18n/index.js';
 
 const MIME = 'application/x-tasker-note';
 
-export const noteTitle = (n: Note): string => n.title || tx('notes.untitled');
+/** The name of the page itself, or the one its heading gives it; '' for one without either. */
+export const pageName = (n: Note): string => named([n], useStore.getState().settings.headingTitles)[0]!.title;
+
+export const noteTitle = (n: Note): string => pageName(n) || tx('notes.untitled');
 
 const move = (id: string, targetId: string, where: NoteDrop): void => {
   const s = useStore.getState();
@@ -117,7 +120,7 @@ export function PageTree({ projectId, depth: top }: { projectId: string; depth: 
             }}
           >
             <span className="note-ico">{note.icon || DOC_ICON}</span>
-            <span className={note.title ? '' : 'muted'}>{title}</span>
+            <span className={pageName(note) ? '' : 'muted'}>{title}</span>
             {state.boot?.shared.includes(note.id) && SHARED_ICON}
           </button>
           {kids.length > 0 && (

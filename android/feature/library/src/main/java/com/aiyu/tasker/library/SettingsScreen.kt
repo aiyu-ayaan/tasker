@@ -47,6 +47,10 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
                 }
                 Block(stringResource(R.string.appearance)) {
                     Choice(Themes.map { it.first to stringResource(it.second) }, state.settings.theme) { t.setSettings(mapOf("theme" to JsonPrimitive(it))) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text(stringResource(R.string.heading_titles)); Small(stringResource(R.string.heading_titles_hint)) }
+                        Switch(state.settings.headingTitles, { t.setSettings(mapOf("headingTitles" to JsonPrimitive(it))) })
+                    }
                     Text(stringResource(R.string.font))
                     Choice(Fonts + ("system" to stringResource(R.string.theme_system)), state.settings.font) { t.setSettings(mapOf("font" to JsonPrimitive(it))) }
                 }

@@ -65,8 +65,8 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
                 return searchWorkspace(ws, parseQuery(query), projectId, true).take(20).map { info(it.item) }
             }
             private fun info(n: Note) = PageInfo(n.id, n.title.ifBlank { untitled }, n.icon, if (n.projectId == projectId) "" else state.boot?.projects?.find { it.id == n.projectId }?.name.orEmpty())
-            override fun page(id: String) = state.boot?.notes?.find { it.id == id }?.let(::info)
-            override fun searchPages(query: String) = searchPages(state.boot?.notes.orEmpty(), query, projectId, pageId).map(::info)
+            override fun page(id: String) = state.pages.find { it.id == id }?.let(::info)
+            override fun searchPages(query: String) = searchPages(state.pages, query, projectId, pageId).map(::info)
             override val canCreatePage get() = pageId != null && state.file == null && state.mayEdit(projectId)
             override fun createPage(title: String, onPage: (String) -> Unit) {
                 shell.scope.attempt(shell) { onPage(shell.tasker.addNote(projectId, pageId, title, open = false)) }
@@ -81,7 +81,7 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
             override fun drawings() = state.boot?.drawings.orEmpty().filter { ownerId != null && (it.taskId == ownerId || it.milestoneId == ownerId) }.map { it.name }
             override fun catalogs() = state.boot?.catalogs.orEmpty().filter { it.projectId == projectId }.map { it.name }
             override fun pickPage(onPage: (PageInfo) -> Unit) = shell.menu(choosePage) {
-                listOf(MenuItem.Filter(search)) + searchPages(state.boot?.notes.orEmpty(), "", projectId, pageId, Int.MAX_VALUE).map(::info).map { p ->
+                listOf(MenuItem.Filter(search)) + searchPages(state.pages, "", projectId, pageId, Int.MAX_VALUE).map(::info).map { p ->
                     MenuItem.Entry("${p.icon.ifEmpty { "📄" }} ${p.title}" + if (p.where.isEmpty()) "" else " · ${p.where}") { onPage(p) }
                 }
             }

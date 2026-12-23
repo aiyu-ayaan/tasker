@@ -10,6 +10,41 @@ import java.time.temporal.ChronoUnit
 /** `note` is a page, or a project with its sub-projects. */
 data class TreeNode<T>(val note: T, val kids: List<TreeNode<T>>)
 
+/** A line of Markdown as the words one reads. */
+private val unmark = listOf(
+    Regex("""[ \t]+#+[ \t]*$""") to "",
+    Regex("""!\[[^\]]*\]\([^)]*\)""") to "",
+    Regex("""\[([^\]]*)\]\([^)]*\)""") to "$1",
+    Regex("""==([^\n]*?)==\(\$\d+\)""") to "$1",
+    Regex("""\${'$'}`([^`]*)`\${'$'}""") to "$1",
+    Regex("""(?<!\\)`""") to "",
+    // Emphasis only around words: snake_case keeps its underscores.
+    Regex("""(^|[^\p{L}\p{N}\\])(\*{1,3}|_{1,3}|~~)(?=\S)(.*?[^\s\\])\2(?![\p{L}\p{N}])""") to "$1$3",
+    Regex("""\\([!-/:-@\[-`{-~])""") to "$1",
+)
+private val fenceMark = Regex("""^ {0,3}(`{3,}|~{3,})""")
+private val headingLine = Regex("""^ {0,3}#{1,6}[ \t]+(.*)""")
+
+/** The words of the first heading outside code blocks; "" without one. `headingOf` in `notes.ts` is the same. */
+fun headingOf(md: String): String {
+    var fence = ""
+    for (line in md.lineSequence()) {
+        val mark = fenceMark.find(line)?.groupValues?.get(1)
+        if (mark != null) {
+            if (fence.isEmpty()) fence = mark else if (mark.startsWith(fence)) fence = ""
+            continue
+        }
+        val text = if (fence.isEmpty()) headingLine.find(line)?.groupValues?.get(1) else null
+        val name = unmark.fold(text ?: continue) { s, (find, keep) -> s.replace(find, keep) }.trim()
+        if (name.isNotEmpty()) return name.take(500)
+    }
+    return ""
+}
+
+/** Pages as they are called: one without a name of its own goes by its first heading, if the person wants that. */
+fun named(notes: List<Note>, fromHeading: Boolean): List<Note> =
+    if (fromHeading) notes.map { if (it.title.isEmpty()) it.copy(title = headingOf(it.desc)) else it } else notes
+
 @JvmName("notesTree")
 fun noteTree(notes: List<Note>): List<TreeNode<Note>> = tree(notes, Note::id, Note::parentId, Note::order)
 @JvmName("projectsTree")

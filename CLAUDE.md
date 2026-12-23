@@ -54,6 +54,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - Everything special in the `/` menu (toggles, callouts, `[TOC]`, links to pages, synced blocks, columns, colours, equations,
   buttons, persons, files) is plain Markdown that both clients show in a special way:
   `src/shared/pageBlocks.ts` and `PageBlocks.kt` hold the same rules. No own node types: an older client would delete them from a live page.
+- A page with an empty title is shown under its first heading (setting `headingTitles`). The name is derived on the
+  client (`named` in `src/shared/notes.ts`, `Notes.kt`), never stored: show it, but edit and save `note.title` as it is.
 - Which page belongs to which task is not stored: it is read from the `$142` in the text (`notesByRef`, `refsIn`).
 - Projects nest through `parentId`. All of a tree has one owner, access is inherited downwards (`projectPath`), and only
   the owner places a project. A project shows the content of its sub-projects too (`scopeProjectIds`), each marked

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { withSubProjects } from '@shared/projectMode.js';
+import { named } from '@shared/notes.js';
 import type { Task } from '@shared/model.js';
 import { ownStatus } from '@shared/parentStatus.js';
 import { placeLabel } from '@shared/outline.js';
@@ -133,9 +134,10 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
   );
 
   const notes = state.boot?.notes;
+  const { headingTitles } = state.settings;
   const noteHits = useMemo(
-    () => searchNotes(notes ?? [], query, { projectId, within, all }),
-    [notes, query, projectId, within, all],
+    () => searchNotes(named(notes ?? [], headingTitles), query, { projectId, within, all }),
+    [notes, headingTitles, query, projectId, within, all],
   );
 
   // Das Archiv kennt nur Titel: Labels und Nummern gibt es dort nicht zu finden.

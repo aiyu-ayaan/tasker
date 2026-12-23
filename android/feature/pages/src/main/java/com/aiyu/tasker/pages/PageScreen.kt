@@ -46,8 +46,10 @@ fun addPage(shell: Shell, projectId: String, parentId: String?) = shell.scope.at
 @Composable
 fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Unit) {
     val shell = LocalShell.current
-    val notes = state.boot?.notes.orEmpty()
-    val note = notes.find { it.id == id } ?: return
+    val notes = state.pages
+    // As stored: the title field edits the name the page really has.
+    val note = state.boot?.notes?.find { it.id == id } ?: return
+    val shownTitle = notes.find { it.id == id }?.title.orEmpty()
     val alone = state.file == id
     val canWrite = state.mayEdit(note.projectId)
     val owns = state.owns(note.projectId)
@@ -58,7 +60,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     val copy = rememberCopy()
     val jumps = remember(id) { MutableSharedFlow<List<Int>>(extraBufferCapacity = 1) }
     val kids = remember(notes, id) { notes.filter { it.parentId == id }.sortedBy { it.order } }
-    val menuTitle = note.title.ifBlank { stringResource(R.string.untitled_page) }
+    val menuTitle = shownTitle.ifBlank { stringResource(R.string.untitled_page) }
     // Somebody's face was tapped, maybe in another view: their place comes into view once it is known.
     val target = people?.people?.find { it.id == shell.jump }?.caret?.path
     LaunchedEffect(target) { if (target != null) { jumps.emit(target); shell.jump = null } }
@@ -94,7 +96,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                     if (!alone) Path(state, notes, note)
                     if (people?.full == true) Text(stringResource(R.string.page_full), color = MaterialTheme.colorScheme.error)
                     PageIcon(note, canWrite)
-                    TitleField(note.title, stringResource(R.string.untitled_page), canWrite, "page") { shell.tasker.patch("note", id, mapOf("title" to JsonPrimitive(it.take(500)))) }
+                    TitleField(note.title, shownTitle.ifBlank { stringResource(R.string.untitled_page) }, canWrite, "page") { shell.tasker.patch("note", id, mapOf("title" to JsonPrimitive(it.take(500)))) }
                     Small(stringResource(R.string.edited_at, dateTime(note.updatedAt)))
                 }
             },

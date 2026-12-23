@@ -9,6 +9,44 @@ type Placed = Pick<Note, 'id' | 'parentId' | 'order'>;
 
 const byOrder = (a: Placed, b: Placed): number => a.order - b.order || a.id.localeCompare(b.id);
 
+/** A line of Markdown as the words one reads. */
+const wordsOf = (line: string): string =>
+  line
+    .replace(/[ \t]+#+[ \t]*$/, '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/==([^\n]*?)==\(\$\d+\)/g, '$1')
+    .replace(/\$`([^`]*)`\$/g, '$1')
+    .replace(/(?<!\\)`/g, '')
+    // Emphasis only around words: snake_case keeps its underscores.
+    .replace(/(^|[^\p{L}\p{N}\\])(\*{1,3}|_{1,3}|~~)(?=\S)(.*?[^\s\\])\2(?![\p{L}\p{N}])/gu, '$1$3')
+    .replace(/\\([!-/:-@[-`{-~])/g, '$1')
+    .trim();
+
+/** The words of the first heading outside code blocks; '' without one. `headingOf` in `Notes.kt` is the same. */
+export function headingOf(md: string): string {
+  let fence = '';
+  for (const line of md.split('\n')) {
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (mark) {
+      if (!fence) fence = mark;
+      else if (mark.startsWith(fence)) fence = '';
+      continue;
+    }
+    const text = fence ? undefined : /^ {0,3}#{1,6}[ \t]+(.*)/.exec(line)?.[1];
+    const words = text === undefined ? '' : wordsOf(text);
+    if (words) return words.slice(0, 500);
+  }
+  return '';
+}
+
+/**
+ * Pages as they are called: one without a name of its own goes by its first heading, if the person wants that.
+ * The name is never stored, so it follows the heading, in live and in encrypted text too.
+ */
+export const named = <T extends Pick<Note, 'title' | 'desc'>>(notes: T[], fromHeading: boolean): T[] =>
+  fromHeading ? notes.map((n) => (n.title ? n : { ...n, title: headingOf(n.desc) })) : notes;
+
 /** Pages whose parent is missing stand at the top, so that none is ever hidden. */
 export function noteTree<T extends Placed>(notes: T[]): TreeNode<T>[] {
   const nodes = new Map(notes.map((note) => [note.id, { note, kids: [] as TreeNode<T>[] }]));

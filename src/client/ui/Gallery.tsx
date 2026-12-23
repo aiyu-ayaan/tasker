@@ -5,6 +5,7 @@ import { folderPath, scopeProjectIds, useStore } from '../store.js';
 import { startTilt } from './cardTilt.js';
 import { dragSource, dropTarget, useZone } from './dnd.js';
 import { hasFiles, useUpload } from './imageDrop.js';
+import { noteTitle } from './NotesNav.js';
 import { humanSize } from './imageFile.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import { coverMenu } from './Cards.js';
@@ -596,6 +597,12 @@ const USE_KIND: Partial<Record<ImageUse['kind'], string>> = {
 function Usage({ entry, onGo }: { entry: ImageEntry; onGo: (use: ImageUse) => void }) {
   const u = entry.usage;
   const alle = uses(entry);
+  // The server cannot name a page after its heading; the page here can.
+  const notes = useStore((s) => s.boot?.notes);
+  const titled = (e: ImageUse): string => {
+    const note = e.kind === 'note' ? notes?.find((n) => n.id === e.id) : null;
+    return note ? noteTitle(note) : e.title || tx('gallery.untitled');
+  };
   if (!alle.length) return <span className="gal-use none">{tx('gallery.unused')}</span>;
 
   return (
@@ -612,7 +619,7 @@ function Usage({ entry, onGo }: { entry: ImageEntry; onGo: (use: ImageUse) => vo
         >
           {e.kind === 'milestone' ? '◆ ' : ''}
           {USE_KIND[e.kind] ? `${USE_KIND[e.kind]}: ` : ''}
-          {e.title || tx('gallery.untitled')}
+          {titled(e)}
         </button>
       ))}
       {/* Archiviertes und Gelöschtes ist nicht anspringbar – es steht nicht in der Liste. */}

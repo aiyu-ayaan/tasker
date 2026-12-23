@@ -56,7 +56,7 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
     val ids = state.projectIds
     val parts = remember(boot, ids) { shownParts(boot, ws.projects.filter { it.id in ids }) }
     val work = remember(ws, ids) { workNow(ws, ids, NEXT) }
-    val notes = remember(boot.notes, ids) { boot.notes.filter { it.projectId in ids }.sortedByDescending { it.updatedAt }.take(RECENT) }
+    val notes = remember(state.pages, ids) { state.pages.filter { it.projectId in ids }.sortedByDescending { it.updatedAt }.take(RECENT) }
     val days = remember(notes) { notesByDay(notes) }
     val pages = parts.notes || notes.isNotEmpty()
     val many = ids.size > 1

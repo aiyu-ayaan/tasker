@@ -14,6 +14,7 @@ import { mayEdit, pageAlone, useStore } from '../store.js';
 import { useDrag } from '../ui/dnd.js';
 import { useDictation } from '../ui/dictation.js';
 import { DrawingEmbed, useDrawings } from '../ui/Drawings.js';
+import { named } from '@shared/notes.js';
 import { noteTitle } from '../ui/NotesNav.js';
 import { TOOL_ICON } from '../ui/icons.js';
 import { uploadFiles, useUpload } from '../ui/imageDrop.js';
@@ -353,7 +354,7 @@ export function SectionEditor({
 
   const pagePicks = (q: string): PagePick[] => {
     const l = latest.current;
-    return searchPages(l.notes ?? [], q, l.page.projectId, l.page.id).map((n) => ({
+    return searchPages(named(l.notes ?? [], useStore.getState().settings.headingTitles), q, l.page.projectId, l.page.id).map((n) => ({
       id: n.id,
       title: noteTitle(n),
       label: `${n.icon || '📄'} ${noteTitle(n)}`,

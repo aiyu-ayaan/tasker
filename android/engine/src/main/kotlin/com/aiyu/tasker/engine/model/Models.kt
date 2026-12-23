@@ -263,6 +263,8 @@ data class Settings(
     val imageMaxEdge: Int = 2560,
     val designImageFolder: String = "GDD",
     val coverImageFolder: String = "",
+    /** A page without a name of its own goes by its first heading. */
+    val headingTitles: Boolean = true,
 )
 
 /* ------------------------------------------------------------ What the server answers */

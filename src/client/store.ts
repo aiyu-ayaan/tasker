@@ -153,6 +153,7 @@ type State = {
   cycleTheme: () => Promise<void>;
   setTheme: (theme: Settings['theme']) => Promise<void>;
   setFont: (font: Font) => Promise<void>;
+  setHeadingTitles: (headingTitles: boolean) => Promise<void>;
   setView: (view: View) => void;
   select: (id: string | null) => void;
   /**
@@ -460,7 +461,7 @@ export const useStore = create<State>((set, get) => ({
   editing: null,
   collapsed: readLocal<Record<string, boolean>>(COLLAPSED_KEY, {}),
   filterCollapsed: {},
-  settings: { velocity: 8, theme: 'system', font: FONTS[0], imageMaxKb: 500, imageMaxEdge: 2560, designImageFolder: 'GDD', coverImageFolder: tx('store.cardImages') },
+  settings: { velocity: 8, theme: 'system', font: FONTS[0], imageMaxKb: 500, imageMaxEdge: 2560, designImageFolder: 'GDD', coverImageFolder: tx('store.cardImages'), headingTitles: true },
   guest: false,
   sharing: null,
   me: null,
@@ -577,6 +578,15 @@ export const useStore = create<State>((set, get) => ({
       set({ settings: await api.putSettings({ font }) });
     } catch (e) {
       set({ toast: e instanceof Error ? e.message : tx('store.couldNotSetFont') });
+    }
+  },
+
+  setHeadingTitles: async (headingTitles) => {
+    set({ settings: { ...get().settings, headingTitles } });
+    try {
+      set({ settings: await api.putSettings({ headingTitles }) });
+    } catch (e) {
+      set({ toast: e instanceof Error ? e.message : tx('store.couldNotSaveSetting') });
     }
   },
 

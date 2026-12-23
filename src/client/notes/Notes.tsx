@@ -18,7 +18,7 @@ import { copyLink } from '../ui/Share.js';
 import { CHECK_ICON, DOC_ICON, EXPAND_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { PageTasks, TaskItem } from '../ui/PageLinks.js';
-import { noteMenu, noteTitle } from '../ui/NotesNav.js';
+import { noteMenu, noteTitle, pageName } from '../ui/NotesNav.js';
 import '../design/design.css';
 import './notes.css';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
@@ -177,7 +177,7 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
                   return (
                     <button key={n.id} className="log-entry" onClick={() => open(n.id)}>
                       <span className="note-ico">{n.icon || DOC_ICON}</span>
-                      <b className={n.title ? '' : 'muted'} style={n.id === moving ? { viewTransitionName: 'note-title' } : undefined}>
+                      <b className={pageName(n) ? '' : 'muted'} style={n.id === moving ? { viewTransitionName: 'note-title' } : undefined}>
                         {noteTitle(n)}
                       </b>
                       <time dateTime={n.updatedAt}>{time(n.updatedAt)}</time>
@@ -313,7 +313,8 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           className="doc-title"
           value={note.title}
           locked={!canWrite}
-          placeholder={tx('notes.untitled')}
+          // The field stays empty, so that the name goes on following the heading until one is typed.
+          placeholder={noteTitle(note)}
           onSave={(title) => void patch('note', note.id, { title: title.slice(0, 500) })}
         />
       </div>

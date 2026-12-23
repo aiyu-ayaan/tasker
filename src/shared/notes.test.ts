@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mergeText } from './mergeText.js';
 import type { Note } from './model.js';
-import { notePath, notesByDay, notesByRef, noteTree, placeNote } from './notes.js';
+import { headingOf, named, notePath, notesByDay, notesByRef, noteTree, placeNote } from './notes.js';
 import { parseQuery, searchNotes } from './search.js';
 
 const note = (id: string, parentId: string | null, order: number, o: Partial<Note> = {}): Note => ({
@@ -11,6 +11,20 @@ const note = (id: string, parentId: string | null, order: number, o: Partial<Not
 const notes = [note('a', null, 0), note('b', null, 1), note('a1', 'a', 0), note('a2', 'a', 1), note('x', null, 0, { projectId: 'p2' })];
 
 describe('notes', () => {
+  it('reads the first heading without its Markdown', () => {
+    assert.equal(headingOf('intro\n\n## The **plan** for [next](https://x.y) week ##\n# later'), 'The plan for next week');
+    assert.equal(headingOf('```sh\n# only a comment\n```\n# snake_case and `code` \\*kept\\*'), 'snake_case and code *kept*');
+    assert.equal(headingOf('# ![a](/api/bilder/x)\n# [red](color:red) _soon_ ==marked==($4)'), 'red soon marked');
+    assert.equal(headingOf('#no heading\ntext'), '');
+  });
+
+  it('names a page after its heading only while nobody named it', () => {
+    const list = [note('a', null, 0, { title: '', desc: '# Found' }), note('b', null, 1, { desc: '# Other' })];
+    assert.deepEqual(named(list, true).map((n) => n.title), ['Found', 'b']);
+    assert.deepEqual(named(list, false).map((n) => n.title), ['', 'b']);
+    assert.equal(named(list, true)[1], list[1]);
+  });
+
   it('builds the tree in order and keeps orphans visible', () => {
     const tree = noteTree([...notes, note('lost', 'gone', 9)]);
     assert.deepEqual(tree.map((n) => n.note.id), ['a', 'x', 'b', 'lost']);

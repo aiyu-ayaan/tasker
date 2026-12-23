@@ -322,6 +322,8 @@ export type Settings = {
   designImageFolder: string;
   /** Ordner der Galerie (oben im Projekt), in dem hochgeladene Titelbilder landen. */
   coverImageFolder: string;
+  /** A page without a name of its own goes by its first heading. */
+  headingTitles: boolean;
 };
 
 /** Erledigt ist kein eigenes Feld – es ist genau dieser Status. */

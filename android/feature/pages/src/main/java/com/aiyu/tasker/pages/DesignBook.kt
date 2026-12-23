@@ -197,7 +197,7 @@ private fun LazyListScope.readPart(book: Book, state: TaskerState) {
         Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             FilterChip(settled, { settled = !settled }, { Text(stringResource(R.string.only_settled)) })
             TextButton({
-                val text = "# $name\n\n" + book.sections.filter { !settled || it.maturity == Maturity.Settled }.joinToString("\n\n") { "#".repeat(it.level + 1) + " ${it.num} ${it.task.title}\n\n${withCurrentTitles(it.task.desc) { id -> state.boot?.notes?.find { n -> n.id == id }?.title }}".trimEnd() }
+                val text = "# $name\n\n" + book.sections.filter { !settled || it.maturity == Maturity.Settled }.joinToString("\n\n") { "#".repeat(it.level + 1) + " ${it.num} ${it.task.title}\n\n${withCurrentTitles(it.task.desc) { id -> state.pages.find { n -> n.id == id }?.title }}".trimEnd() }
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/markdown").putExtra(Intent.EXTRA_SUBJECT, name).putExtra(Intent.EXTRA_TEXT, text), null))
             }) { Icon(Icons.Rounded.Share, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.export_markdown)) }
         }

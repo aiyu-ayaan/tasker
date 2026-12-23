@@ -64,6 +64,8 @@
     <string name="theme_dark">Dark</string>
     <string name="appearance">Appearance</string>
     <string name="font">Font for texts</string>
+    <string name="heading_titles">Name pages after their first heading</string>
+    <string name="heading_titles_hint">A page without a name of its own goes by its first heading. A typed name is never replaced.</string>
     <string name="avatar">Avatar</string>
     <string name="your_name">Your name</string>
     <string name="guest_name_hint">Others see it when you write on a page together.</string>

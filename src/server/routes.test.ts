@@ -242,8 +242,11 @@ describe('Routen', () => {
       imageMaxEdge: 2560,
       designImageFolder: 'GDD',
       coverImageFolder: 'Cardimages',
+      headingTitles: true,
     };
     assert.deepEqual((await send('GET', '/settings')).body, vorgabe);
+    assert.deepEqual((await send('PATCH', '/settings', { headingTitles: false })).body, { ...vorgabe, headingTitles: false });
+    await send('PATCH', '/settings', { headingTitles: true });
     const set = await send('PATCH', '/settings', { velocity: 12, theme: 'dark', font: 'plex' });
     assert.deepEqual(set.body, { ...vorgabe, velocity: 12, theme: 'dark', font: 'plex' });
     assert.equal((await send('PATCH', '/settings', { font: 'comic' })).status, 400);

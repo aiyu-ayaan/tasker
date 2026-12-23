@@ -245,7 +245,7 @@ const FONT_LABEL: Record<Font, string> = {
 };
 
 function Appearance() {
-  const { settings, setTheme, setFont } = useStore();
+  const { settings, setTheme, setFont, setHeadingTitles } = useStore();
   return (
     <>
       <Row label={tx('settings.theme')} hint={tx('settings.themeHint')}>
@@ -262,6 +262,16 @@ function Appearance() {
             </button>
           ))}
         </div>
+      </Row>
+      <Row label={tx('settings.headingTitles')} hint={tx('settings.headingTitlesHint')}>
+        <input
+          type="checkbox"
+          role="switch"
+          className="set-switch"
+          aria-label={tx('settings.headingTitles')}
+          checked={settings.headingTitles}
+          onChange={(e) => void setHeadingTitles(e.target.checked)}
+        />
       </Row>
       <h3>{tx('dialogs.font')}</h3>
       <div className="font-pick" role="radiogroup" aria-label={tx('dialogs.font')}>

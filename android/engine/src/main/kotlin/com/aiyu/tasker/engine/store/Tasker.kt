@@ -916,7 +916,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             is Item -> it.title
             is Project -> it.name
             is Release -> releaseLabel(it)
-            is Note -> it.title
+            is Note -> named(listOf(it), s.settings.headingTitles)[0].title
             is Group -> it.title
             is Mark -> it.name
             is Pillar -> it.name
