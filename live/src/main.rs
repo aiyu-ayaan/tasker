@@ -31,7 +31,9 @@ use doc::Msg;
 const QUEUE: usize = 1024;
 const MAX_MESSAGE: usize = 4 * 1024 * 1024;
 const MAX_CONTROL: usize = 64 * 1024 * 1024;
-const MAX_DOCS: usize = 16;
+/// Open texts per connection: the design book opens every section at once, and each project is a room too.
+/// shortcut: a longer book leaves the rest unopened; open only the visible sections when that happens.
+const MAX_DOCS: usize = 512;
 const PING: Duration = Duration::from_secs(25);
 const SILENCE: Duration = Duration::from_secs(70);
 
@@ -260,10 +262,11 @@ fn on_binary(app: &Arc<App>, conn: &Arc<Conn>, data: axum::body::Bytes) -> bool 
             let Ok(sv) = StateVector::decode_v1(sv) else { return false };
             {
                 let mut docs = conn.docs.lock().unwrap();
-                docs.insert(id.to_owned());
-                if docs.len() > MAX_DOCS {
-                    return false;
+                // Not the end of the connection: the browser would come back, ask for the same again, and so forever.
+                if docs.len() >= MAX_DOCS && !docs.contains(id) {
+                    return true;
                 }
+                docs.insert(id.to_owned());
             }
             app.to_room(id, Msg::Open { conn: conn.clone(), epoch: u64::from_be_bytes(*epoch), sv }, true);
         }

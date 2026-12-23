@@ -192,6 +192,14 @@ describe('through both servers', { skip: BIN ? false : 'live server not built (c
     await until('where', () => a.others[0]?.cursor === '{"v":"timeline"}');
   });
 
+  it('a design book with many sections opens over one connection, which stays', async () => {
+    let lost = 0;
+    const s = socket(anna, { on: { lost: () => lost++ } });
+    const pages = Array.from({ length: 60 }, (_, i) => s.join(makeNote(ctx, note.projectId, `Section ${i}`).id));
+    await until('all have their text', () => pages.every((p) => p.synced));
+    assert.equal(lost, 0);
+  });
+
   it('one sees who writes, not who only moves the cursor', async () => {
     const [a, b] = [socket(anna).join(note.id), socket(anna).join(note.id)];
     await until('both have it', () => a.synced && b.synced && a.others.length === 1);
