@@ -1,42 +1,222 @@
+<img src="docs/brand/app-icon.svg" alt="Tasker logo" width="72" />
+
 # Tasker
 
-A self-hosted project management tool: tasks, milestones, releases and notes, kept in sync across your devices.
-Several people can use one server, each with their own projects, and share projects or single pages.
+[![Latest release](https://img.shields.io/github/v/release/aiyu-ayaan/tasker?include_prereleases&label=version&logo=github)](https://github.com/aiyu-ayaan/tasker/releases)
+[![Release build](https://img.shields.io/github/actions/workflow/status/aiyu-ayaan/tasker/release.yml?branch=master&label=release&logo=githubactions&logoColor=white)](https://github.com/aiyu-ayaan/tasker/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/github/license/aiyu-ayaan/tasker)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/aiyu-ayaan/tasker/master)](https://github.com/aiyu-ayaan/tasker/commits/master)
 
-![Plan view with a release, a milestone and its tasks](docs/screenshots/plan.png)
+![React](https://img.shields.io/badge/web-React%20%2B%20TypeScript-149ECA?logo=react&logoColor=white)
+![Hono](https://img.shields.io/badge/server-Node%20%2B%20Hono-E36002?logo=hono&logoColor=white)
+![Rust](https://img.shields.io/badge/live%20editing-Rust-000000?logo=rust&logoColor=white)
+![SQLite](https://img.shields.io/badge/database-SQLite-003B57?logo=sqlite&logoColor=white)
+![Electron](https://img.shields.io/badge/desktop-Electron-47848F?logo=electron&logoColor=white)
+![Android](https://img.shields.io/badge/android-Kotlin%20%2B%20Compose-3DDC84?logo=android&logoColor=white)
 
-It is a fork of [tomate_salat's](https://github.com/tomate-salat) Tasker, translated to English, with accounts,
-Docker self-hosting and a desktop client.
+A self-hosted project manager for you and the people you work with: tasks, milestones, releases, a design book and
+notes. One server of your own, with web, desktop and native Android apps that stay in sync.
+
+**Alpha.** It works, but expect rough edges. Back up your data.
+
+![The plan of a project: a release, its milestone and tasks](docs/screenshots/web-plan.png)
+
+## Built on tomate_salat's Tasker
+
+Tasker was created by [**tomate_salat**](https://github.com/tomate-salat). The idea and the heart of the app are
+theirs: the plan with releases and milestones, the skill tree, the timeline with its forecast, the dependency graph,
+the design book, drawings, the MCP endpoint and the [Godot plugin](https://github.com/tomate-salat/godot-tasker).
+They built it as a focused, well-thought-out tool for a solo developer and shared it under the MIT license, which is
+what made this fork possible. Thank you. If you like what you see here, give their work a visit.
+
+### What it was, and what it is now
+
+This fork takes that one-person tool and opens it to several people and more devices.
+
+| | The original | This fork |
+| --- | --- | --- |
+| People | One account, deliberately | Accounts for several people, each with their own projects |
+| Sharing | None | A project or a page, with people, all accounts or anyone with the link; view or edit |
+| Language | German | English, with all web interface text in one file |
+| Clients | Web | Web, desktop (Linux, Windows) and a native Android app |
+| Notes | Task descriptions and the design book | Also nested pages with a `/` menu, columns, callouts, equations and more |
+| Writing together | Tabs and devices kept in sync | Several people in one text, with cursors; edits made offline are merged |
+| Projects | Flat | Sub-projects; for tasks, notes or both |
+| Hosting | `npm`, hosted on Railway | Docker images for amd64 and arm64, `pnpm` |
+| Releases | Run from source | Installers, a signed APK and images from GitHub Actions |
 
 ## Features
 
-- **Projects** with sub-projects under them. Each has its own tasks and notes; whoever may open a project may open
-  its sub-projects.
-- **Milestones and tasks**, nested as deep as you like, with status, priority, labels and marks.
-- **Views:** plan (releases and milestones), skill tree and timeline with forecast.
-- **Design book:** a structured document next to the tasks, with pillars, glossary, open questions,
-  decisions and catalogs. Export as PDF or Markdown.
-- **Dependencies** between tasks and milestones, with a graph.
-- **Notes:** pages with an icon, nested as deep as you like, under their project in the sidebar. Written in Markdown
-  with a `/` menu, checklists, images and links to tasks (`$142`).
-- **Notes and tasks on one screen:** a page opens beside the plan, a task beside the page. A page lists the tasks it
-  names, a task the pages that name it, and a task dragged onto a page becomes a link.
-- **Overview** of a project: work in progress and what comes next, beside the latest pages.
-- **Projects for tasks, notes or both:** chosen when creating a project, changeable in its menu.
-- **Task descriptions** in Markdown with checklists, images, gallery and Excalidraw drawings.
-- **Search** (`/` or Ctrl+K) and a trash instead of instant deletion.
-- **Sharing:** a project or a single page with its subpages, with people by email, with everyone who has an account,
-  or with everyone who has the link, without signing in. Each time either to view or to edit.
-- **Writing together:** up to 200 people in one page at the same time, with cursors and names. Edits made while the
-  connection is gone are kept and merged afterwards.
-- **Live sync:** changes appear on every open device without reloading.
-- **MCP endpoint** with access tokens, so tools such as Claude Code can read and create tasks.
-- **[Godot plugin](https://github.com/tomate-salat/godot-tasker)** by the original author.
-- **Import** from the Codecks CSV export.
+**Planning**
 
-## Run locally
+- Milestones and tasks nested as deep as you like, with status, priority, labels and marks
+- Releases with channels to tick off and a changelog made from finished tasks
+- Plan as a list or cards, skill tree, and a timeline that forecasts from your pace
+- Dependencies between tasks, milestones and releases, shown as a graph
+- Search (`/` or Ctrl+K), and a trash instead of instant deletion
 
-Needs Node 22+ and pnpm (`corepack enable`).
+**Writing**
+
+- A design book beside the tasks: numbered sections, pillars, glossary, open questions, decisions and catalogs;
+  export as PDF or Markdown
+- Nested note pages with links to tasks (`$142`); a page opens beside the plan, a task beside the page
+- Markdown with checklists, images, files and Excalidraw drawings
+
+**Together**
+
+- Share projects or single pages; up to 200 people can write in one page at once
+- Changes show on every open device without reloading
+
+**Connecting**
+
+- MCP endpoint with access tokens, so tools such as Claude Code can read and create tasks
+- Godot plugin by the original author
+- Import from the Codecks CSV export
+
+## Screenshots
+
+All data in the pictures is made up (`pnpm demo`).
+
+**Web and desktop**
+
+<p>
+  <img src="docs/screenshots/web-overview.png" width="49%" alt="Overview: work in progress beside the latest pages" />
+  <img src="docs/screenshots/web-plan-light.png" width="49%" alt="Light theme: the plan with a page beside it" />
+  <img src="docs/screenshots/web-skill-tree.png" width="49%" alt="Skill tree" />
+  <img src="docs/screenshots/web-timeline.png" width="49%" alt="Timeline with forecast" />
+  <img src="docs/screenshots/web-design-book.png" width="49%" alt="Design book: sections by maturity" />
+  <img src="docs/screenshots/web-note.png" width="49%" alt="A note page with checklist and table" />
+</p>
+
+**Android**
+
+<p>
+  <img src="docs/screenshots/android-overview.png" width="19%" alt="Android: overview" />
+  <img src="docs/screenshots/android-plan.png" width="19%" alt="Android: plan" />
+  <img src="docs/screenshots/android-timeline.png" width="19%" alt="Android: timeline" />
+  <img src="docs/screenshots/android-design-book.png" width="19%" alt="Android: design book" />
+  <img src="docs/screenshots/android-projects.png" width="19%" alt="Android: projects" />
+</p>
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    Web["Web app<br/>(React)"] --> Server
+    Desk["Desktop app<br/>(Electron)"] --> Server
+    And["Android app<br/>(Kotlin, Compose)"] --> Server
+    Tools["MCP clients,<br/>Godot plugin"] -->|access token| Server
+    Server["Tasker server<br/>(Node, Hono)"] --> DB[("SQLite and images<br/>(folder or S3)")]
+    Server <-->|WebSocket| Live["Live server<br/>(Rust)"]
+    Live --> LiveDB[("live.db")]
+```
+
+The apps talk only to the Tasker server. It passes live editing on to the Rust server, which browsers never reach
+directly.
+
+## Download
+
+Get the apps from [Releases](https://github.com/aiyu-ayaan/tasker/releases). The desktop and Android apps ask for the
+address of your server on first start.
+
+### Linux desktop (x86_64)
+
+Install or update, without root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/aiyu-ayaan/tasker/master/scripts/install-desktop.sh | sh
+```
+
+It takes the newest stable release, else beta, else alpha.
+
+```bash
+# ... | sh -s -- --channel alpha    every build
+# ... | sh -s -- --check            show the installed and newest version
+# ... | sh -s -- --uninstall        remove it; settings are kept
+```
+
+If it starts slowly, install `fuse3`.
+
+### Windows
+
+Download `Tasker-<version>-Setup.exe` from the release.
+
+### Android (8.0 or newer)
+
+Download `Tasker-<version>.apk` from the release and allow installing it. What works and what is still untried is
+listed in [android/TODO.md](android/TODO.md).
+
+## Run your server
+
+The server comes as two images, for amd64 and arm64 (a Raspberry Pi works):
+`ghcr.io/aiyu-ayaan/tasker` and `ghcr.io/aiyu-ayaan/tasker-live`.
+
+```bash
+git clone https://github.com/aiyu-ayaan/tasker.git && cd tasker
+cp .env.example .env
+```
+
+Set `TASKER_EMAIL`, `TASKER_PASSWORD` and `LIVE_SECRET` (`openssl rand -hex 32`) in `.env`. To use the published
+images, add `docker-compose.override.yml`:
+
+```yaml
+services:
+  tasker:
+    image: ghcr.io/aiyu-ayaan/tasker:alpha
+    pull_policy: always
+  live:
+    image: ghcr.io/aiyu-ayaan/tasker-live:alpha
+    pull_policy: always
+```
+
+```bash
+docker compose up -d            # without the override file: docker compose up -d --build
+```
+
+Open `http://<host>:3000`. The email and password create the administrator's account on the first start and are
+ignored afterwards.
+
+| Variable in `.env` | Default | What it does |
+| --- | --- | --- |
+| `TASKER_PORT` | 3000 | The app, the only port people need |
+| `LIVE_PORT` | 3001 | The live server, reachable from this machine only |
+| `TASKER_SIGNUP` | 1 | `0` stops new people from creating an account |
+| `TASKER_INSECURE_COOKIE` | 0 | `1` allows sign-in over plain http |
+
+**Back up** the `tasker-data` volume. `live-data` holds the last seconds of typing and the merge history of notes.
+Neither Postgres nor Redis is needed.
+
+**Reach it from anywhere** through a reverse proxy with TLS (Caddy, nginx, Cloudflare Tunnel). It has to pass
+WebSockets on for `/live`; nginx needs the `Upgrade` and `Connection` headers. Without a live server, do not buffer
+`/api/events`.
+
+Sign-in cookies require https (localhost is exempt). With `TASKER_INSECURE_COOKIE=1`, passwords and sessions travel
+unencrypted, so use it only on a network you trust.
+
+**Without Docker:** `pnpm build`, then `pnpm start` with `NODE_ENV=production` and `DATABASE_PATH` on a persistent
+disk. For writing together, also run the program from `live/` with the same `LIVE_SECRET`, and point Tasker to it with
+`LIVE_URL` (default `http://127.0.0.1:3001`). Images go next to the database, or to S3-compatible storage through the
+`AWS_*` variables.
+
+## Account and security
+
+- Anyone who can reach the server can create an account, unless `TASKER_SIGNUP=0`.
+- Everyone sees only their own and shared projects. The administrator additionally sees the list of people and the
+  image settings.
+- Passwords are stored as Argon2id hashes, sessions as HttpOnly cookies (90 days with "Keep me signed in").
+- The highest role that applies wins: view, edit (change, add and trash what is inside) or owner (share, trash the
+  project, delete for good). Pages follow their project and the pages above them.
+- People without an account can at most change the text of a shared page, never tasks.
+- An access token has the rights of the person who created it.
+- Sign-in locks for 15 minutes after 10 failed attempts. One address can create 5 accounts per hour.
+- Forgotten password: the administrator creates a one-time link in the profile. For the administrator's own
+  password, set a new `TASKER_PASSWORD` and `TASKER_PASSWORD_RESET=1`, restart once, then remove the variable.
+- **Coming from the version with one account:** your account becomes the administrator and keeps all its projects.
+  Back up the database first; the older version cannot open it afterwards.
+
+## Development
+
+Needs Node 22+, pnpm (`corepack enable`) and, for live editing, Rust.
 
 ```bash
 pnpm install
@@ -44,118 +224,25 @@ cp .env.example .env      # set TASKER_EMAIL and TASKER_PASSWORD
 pnpm dev                  # open http://localhost:5173
 ```
 
-The two variables create the administrator's account on the first start and are ignored afterwards. Without them,
-the first person who signs up becomes the administrator.
-
-To look around with example data (five projects, about 5,000 tasks), run `pnpm demo` instead and sign in with
-`demo@example.com` / `demo-password-1234`. It uses its own database, `data/demo.db`; delete that file to start over.
-
-`pnpm dev` also builds and starts the live server (needs Rust/cargo; the first build takes a minute or two), so notes
-can be written together. If `.env` has no `LIVE_SECRET`, one is made up for that run. Without cargo, run the live
-server in Docker with `pnpm dev:live` (set `LIVE_SECRET` in `.env` first; `pnpm dev:live:stop` stops it, and it never
-starts with the system). Without any live server notes work as everything else.
-
-## Self-host with Docker
-
-```bash
-cp .env.example .env      # set TASKER_EMAIL, TASKER_PASSWORD and LIVE_SECRET (openssl rand -hex 32)
-pnpm docker:up            # or: docker compose up -d --build
-```
-
-This starts two containers: Tasker, and the live server that lets people write in a note together. Open
-`http://<host>:3000`.
-
-| Variable in `.env` | Default | Port on the host |
-|---|---|---|
-| `TASKER_PORT` | 3000 | The app, the only one people need |
-| `LIVE_PORT` | 3001 | The live server, reachable from this machine only; browsers get there through Tasker |
-
-Data lives in the `tasker-data` volume; back up that volume. `live-data` holds the last seconds of typing and the
-merge history of notes. Neither Postgres nor Redis is needed.
-
-To reach it from anywhere, put it behind a reverse proxy with TLS (Caddy, nginx, Cloudflare Tunnel).
-It has to pass WebSockets on for `/live` (Caddy and Cloudflare do; nginx needs the `Upgrade` and `Connection` headers).
-Without a live server, do not buffer `/api/events`, or live sync stalls.
-
-Sign-in cookies require https (localhost is exempt). If you only use plain http on a trusted network, set
-`TASKER_INSECURE_COOKIE=1`. Passwords and sessions then travel unencrypted.
-
-## Desktop app
-
-```bash
-pnpm desktop
-```
-
-On first start, enter your server address (`http://localhost:5173` during development). Change it later in
-the **Server** menu. The app stores no data besides that address.
-
-- `pnpm desktop:dist` builds an installer into `release/` (AppImage, NSIS or DMG, for the OS you run it on).
-- Dictation needs a browser speech service and does not work in Electron.
-- On some Linux systems (Ubuntu 24.04+) Electron aborts with a `chrome-sandbox` error. Fix:
-  `sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox`
-
-Linux (x86_64), install or update without root:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/aiyu-ayaan/tasker/master/scripts/install-desktop.sh | sh
-```
-
-It takes the newest stable release, else beta, else alpha. `sh -s -- --help` lists the options.
-
-
-
-A native client in Kotlin, in `android/`. There is no download yet: build it with `./gradlew :app:assembleDebug`.
-What it needs is in [android/README.md](android/README.md), what works and what is missing in
-[android/TODO.md](android/TODO.md).
-
-## Commands
+`pnpm demo` starts with example data (five projects, about 5,000 tasks) in its own database. Sign in with
+`demo@example.com` / `demo-password-1234`. Without cargo, run the live server in Docker with `pnpm dev:live`.
 
 | Command | Purpose |
-|---|---|
-| `pnpm dev` | Server and client with reload |
+| --- | --- |
 | `pnpm check` | Type check |
 | `pnpm test` | Tests; those of the live server need `cargo build` in `live/`, otherwise they are skipped |
-| `pnpm loadtest` | 200 people in one page for a minute; needs `cargo build --release` in `live/` |
-| `pnpm dev:live` / `dev:live:stop` | Live server for `pnpm dev`, in Docker |
-| `pnpm build` | Build into `dist/` |
-| `pnpm start` | Run the build (set `NODE_ENV=production`) |
+| `pnpm loadtest` | 200 people in one page; needs `cargo build --release` in `live/` |
+| `pnpm build` / `pnpm start` | Production build and run |
 | `pnpm desktop` / `pnpm desktop:dist` | Run / package the desktop app |
 | `pnpm docker:up` / `docker:down` / `docker:logs` | Docker Compose |
 | `pnpm db:generate` / `db:migrate` | Create / apply migrations |
 
-## Account and security
+The Android app is in `android/`; see [android/README.md](android/README.md). How releases are made is in
+[docs/RELEASE.md](docs/RELEASE.md).
 
-- Anyone who can reach the server can create an account. `TASKER_SIGNUP=0` closes sign-up; existing accounts
-  keep working.
-- Everyone sees only their own projects, including the administrator, who additionally sees the list of people
-  and the image settings.
-- Passwords are stored as Argon2id hashes, sessions as HttpOnly cookies (90 days with "Keep me signed in").
-- Shared things follow the highest role that applies: view (read), edit (change, add and trash what is inside) or
-  owner (share, trash the project, delete for good). Pages follow their project and the pages above them.
-- People without an account can at most change the text of a page, never tasks, and only where the owner chose
-  "Everyone, can edit". They do not see email addresses or anything around the shared page.
-- An access token has the rights of the person who created it.
-- Sign-in locks for 15 minutes after 10 failed attempts. One address can create 5 accounts per hour.
-- Forgotten password: the administrator creates a link in the profile (it works once, for 24 hours). For the
-  administrator's own password, set a new `TASKER_PASSWORD` and `TASKER_PASSWORD_RESET=1`, restart once, then
-  remove the variable. Both end all sessions of that person.
-- Without signing in, only `/api/health`, sign-in, sign-up, setting a password with a link and what is shared with
-  everyone are reachable.
-- **Updating from the version with one account:** your account becomes the administrator and keeps all its
-  projects. Back up the database first; the older version cannot open it afterwards.
-
-## Translating
-
-All interface text is in [`src/shared/i18n/en.json`](src/shared/i18n/en.json). To add a language, copy it,
-translate the values (keep `{0}`, `{1}`), and register it in `src/shared/i18n/index.ts`. There is no language
-switch yet; the active locale is set in that file.
-
-## Hosting without Docker
-
-Any Node host works: `pnpm build`, then `pnpm start` with `NODE_ENV=production` and `DATABASE_PATH` on a
-persistent disk. For writing together, also run the program from `live/` with the same `LIVE_SECRET`, and tell Tasker
-where it is with `LIVE_URL` (default `http://127.0.0.1:3001`). Images go next to the database, or to S3-compatible storage via the `AWS_*` variables.
+**Translating:** all web text is in [`src/shared/i18n/en.json`](src/shared/i18n/en.json). Copy it, translate the
+values (keep `{0}`, `{1}`), and register it in `src/shared/i18n/index.ts`. There is no language switch yet.
 
 ## License
 
-[MIT](LICENSE). Original work © 2026 tomate_salat.
+[MIT](LICENSE). Original work © 2026 [tomate_salat](https://github.com/tomate-salat).
