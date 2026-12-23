@@ -67,6 +67,28 @@ describe('mergeText', () => {
     assert.equal(mergeText(base, base, 'new').text, 'new');
     assert.equal(mergeText(base, 'mine', base).text, 'mine');
   });
+  it('keeps what stands between two changes of the other', () => {
+    assert.deepEqual(mergeText('one\ntwo\nthree', 'ONE\ntwo\nTHREE', 'one\nTWO\nthree'), { text: 'ONE\nTWO\nTHREE', lost: false });
+    const long = 'a\n\nb\n\nc\n\nd';
+    assert.deepEqual(mergeText(long, 'A\n\nb\n\nc\n\nD', 'a\n\nb\n\nnew\n\nc\n\nd'), { text: 'A\n\nb\n\nnew\n\nc\n\nD', lost: false });
+    assert.deepEqual(mergeText(long, 'A\n\nb\n\nc\n\nD', 'a\n\nb\n\nd'), { text: 'A\n\nb\n\nD', lost: false });
+  });
+  it('drops only the spot that both changed', () => {
+    assert.deepEqual(mergeText('1\n2\n3\n4\n5', '1a\n2\nX\n4\n5', '1\n2\nY\n4\n5b'), { text: '1a\n2\nX\n4\n5b', lost: true });
+  });
+  it('loses no line that only one of them wrote', () => {
+    // Many small random texts: every letter one side added and the other did not touch has to be there.
+    let seed = 7;
+    const rnd = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
+    for (let run = 0; run < 3000; run++) {
+      const lines = Array.from({ length: 1 + rnd(7) }, (_, i) => `l${i}`);
+      const add = (mark: string): string => lines.flatMap((l, i) => (rnd(3) ? [l] : [l, `${mark}${i}`])).join('\n');
+      const [ours, theirs] = [add('o'), add('t')];
+      const got = mergeText(lines.join('\n'), ours, theirs);
+      if (got.lost) continue;
+      for (const l of [...ours.split('\n'), ...theirs.split('\n')]) assert.ok(got.text.includes(l), JSON.stringify([lines, ours, theirs, got.text]));
+    }
+  });
   it('keeps ours where both changed the same spot', () => {
     assert.deepEqual(mergeText('a cat b', 'a dog b', 'a cow b'), { text: 'a dog b', lost: true });
   });
