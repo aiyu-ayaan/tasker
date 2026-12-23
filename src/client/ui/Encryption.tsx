@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createAccountKey, enterAccountKey, loadKeys, recoveryKey, type KeyState } from '../keyring.js';
 import { readableCopy } from '../encryption.js';
+import { FILE } from '../file.js';
 import { useStore } from '../store.js';
 import { Modal } from './dialogs.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -158,10 +159,10 @@ export function EncryptionDialog({ id, onClose }: { id: string; onClose: () => v
   );
 }
 
-/** In place of what one cannot read yet: how to get the key. */
+/** In place of what one cannot read yet: how to get the key. Only where the locked project itself is open, not over a list that merely contains it. */
 export function LockedNote() {
   const { locked, scope, me } = useStore();
-  if (!locked.some((p) => scope === 'all' || p === scope)) return null;
+  if (!locked.some((p) => p === scope || !!FILE)) return null;
   return (
     <section className="enc-locked" aria-label={tx('sealing.locked')}>
       <p>{tx(!window.isSecureContext ? 'sealing.needsHttps' : me ? 'sealing.lockedHint' : 'sealing.lockedGuest')}</p>
