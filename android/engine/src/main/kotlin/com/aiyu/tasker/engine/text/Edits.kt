@@ -534,6 +534,15 @@ object Edits {
         val new = DocNode("table_row", content = doc.at(row).content.map { c -> cell("table_cell").let { it.copy(attrs = it.attrs + c.attrs.filterKeys { k -> k == "align" }) } })
         return Edited(doc.swap(row) { listOf(it, new) }, Caret(row.moved(1) + 0, 0))
     }
+    /** Tab, as on the web: to the end of the next cell; after the last one comes a new row. */
+    fun nextCell(doc: DocNode, path: List<Int>): Edited {
+        val table = path.dropLast(2)
+        val (row, column) = path.takeLast(2)
+        val across = column + 1 < doc.at(table + row).content.size
+        val grown = if (!across && row == doc.at(table).content.lastIndex) addRow(doc, path).doc else doc
+        val next = table + (if (across) row else row + 1) + (if (across) column + 1 else 0)
+        return Edited(grown, Caret(next, linesOf(grown).first { it.path == next }.text.length))
+    }
     fun addColumn(doc: DocNode, path: List<Int>): Edited {
         val column = path.last()
         val out = doc.map(path.dropLast(2)) { t ->

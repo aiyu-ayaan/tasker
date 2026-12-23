@@ -19,6 +19,15 @@ class EditsTest {
     }
     private fun check(before: String, after: String, edit: (DocNode, Caret) -> Edited) = at(before).let { (d, c) -> assertEquals(after, show(edit(d, c))) }
 
+    @Test fun tabWalksThroughATable() {
+        var doc = Edits.insertTable(DocNode("doc", content = listOf(DocNode("paragraph"))), listOf(0), "A", "B").doc
+        fun tab(row: Int, column: Int) = Edits.nextCell(doc, listOf(0, row, column)).also { doc = it.doc }.caret!!
+        assertEquals(Caret(listOf(0, 0, 1), 1), tab(0, 0))
+        assertEquals(Caret(listOf(0, 1, 0), 0), tab(0, 1))
+        assertEquals(Caret(listOf(0, 2, 0), 0), tab(1, 1))
+        assertEquals(3, doc.content[0].content.size)
+    }
+
     @Test fun `enter splits lines and goes on with lists`() {
         val enter = { d: DocNode, c: Caret -> Edits.enter(d, c) }
         check("one¦two", "one\n\n¦two", enter)
