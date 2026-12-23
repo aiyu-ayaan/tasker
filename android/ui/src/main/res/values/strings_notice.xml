@@ -6,6 +6,7 @@
     <string name="notice_undo_stale">Changed elsewhere in the meantime, so it can no longer be undone.</string>
     <string name="notice_stale">Changed elsewhere in the meantime. Nothing was changed, please try again.</string>
     <string name="notice_stale_reloaded">Changed elsewhere in the meantime. The newer state is shown.</string>
+    <string name="notice_same_spot">The same spot was changed on another device. Your version was kept.</string>
     <string name="notice_project_created">Project “%1$s” created</string>
     <string name="notice_project_renamed">Project is now called “%1$s”</string>
     <string name="notice_last_project">The last project cannot be deleted</string>

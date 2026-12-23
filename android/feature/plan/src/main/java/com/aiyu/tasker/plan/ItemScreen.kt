@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.aiyu.tasker.editor.MarkdownField
+import com.aiyu.tasker.editor.rememberDraft
 import com.aiyu.tasker.editor.rememberEditorServices
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
@@ -227,19 +228,15 @@ private fun ArchiveBanner(state: TaskerState, kind: String, x: Item) {
     }
 }
 
-/** Saved shortly after the last letter, and at once when the task is left. */
 @Composable
-internal fun Description(state: TaskerState, kind: String, x: Item, may: Boolean) = Writing(x.id, x.desc, x.projectId, may, stringResource(R.string.describe)) { tasker, text -> tasker.patch(kind, x.id, mapOf("desc" to JsonPrimitive(text))) }
+internal fun Description(state: TaskerState, kind: String, x: Item, may: Boolean) = Writing(kind, x.id, x.desc, x.projectId, may)
 
 @Composable
-internal fun Writing(key: String, text: String, projectId: String, may: Boolean, placeholder: String, save: (Tasker, String) -> Unit) {
+internal fun Writing(kind: String, id: String, text: String, projectId: String, may: Boolean) {
     val shell = LocalShell.current
-    val services = rememberEditorServices(projectId, key)
-    var draft by remember(key) { mutableStateOf<String?>(null) }
-    val now by rememberUpdatedState(save)
-    LaunchedEffect(draft) { draft?.let { delay(900); now(shell.tasker, it); if (draft == it) draft = null } }
-    DisposableEffect(key) { onDispose { draft?.let { now(shell.tasker, it) } } }
-    key(key) { MarkdownField(draft ?: text, { draft = it }, services, !may, placeholder, Modifier.fillMaxWidth()) }
+    val services = rememberEditorServices(projectId, id)
+    val (shown, write) = rememberDraft(id, text) { base, new -> shell.tasker.saveText(kind, id, base, new) }
+    key(id) { MarkdownField(shown, write, services, !may, stringResource(R.string.describe), Modifier.fillMaxWidth()) }
 }
 
 @Composable

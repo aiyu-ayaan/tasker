@@ -55,7 +55,6 @@ sealed interface Bulk {
 
 private const val UNDO_DEPTH = 25
 private const val RELOAD_MS = 400L
-private const val SAVE_MS = 800L
 
 /** One step for `/api/steps`. */
 private fun step(op: String, vararg more: Pair<String, Any?>): JsonObject = obj("op" to op, *more)
@@ -566,7 +565,8 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /** Shown at once, taken back if the server refuses. `kind` as in `/api/kind/<kind>`. */
     fun patch(kind: String, id: String, changes: Map<String, JsonElement>) { scope.launch(start = CoroutineStart.UNDISPATCHED) { change(kind, id, changes) } }
 
-    private suspend fun change(kindName: String, id: String, changes: Map<String, JsonElement>): Boolean {
+    /** `retries`: the caller tries again when somebody was quicker, so nothing is said about it. */
+    private suspend fun change(kindName: String, id: String, changes: Map<String, JsonElement>, retries: Boolean = false): Boolean {
         val kind = KINDS.getValue(kindName)
         val boot = s.boot ?: return false
         val current = kind.find(boot, id) ?: return changeArchived(kindName, id, changes)
@@ -603,7 +603,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             } catch (e: ApiException) {
                 val theirs = e.current?.takeIf { e.status == 409 }?.let { runCatching { kind.read(it) }.getOrNull() }
                 show(theirs ?: kind.changed(kind.find(s.boot ?: boot, id) ?: current, ahead.mapValues { old[it.key] ?: JsonNull }))
-                fail(e, Notice.Text.StaleReloaded)
+                if (theirs == null || !retries) fail(e, Notice.Text.StaleReloaded)
                 false
             }
         }
@@ -1237,18 +1237,27 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /* ---- Pages */
 
-    /** null without a live server: then [saveNote] does it. */
+    /** null without a live server: then [saveText] does it. */
     fun joinPage(noteId: String): LivePage? = socket?.join(noteId)
 
-    private val saving = HashMap<String, Job>()
-
-    /** Without a live server; waits a moment for more before it sends. */
-    fun saveNote(id: String, desc: String) {
-        saving.remove(id)?.cancel()
-        saving[id] = scope.launch {
-            delay(SAVE_MS)
-            saving.remove(id)
-            change("note", id, mapOf("desc" to JsonPrimitive(desc)))
+    /**
+     * Saves a description that somebody wrote on the basis of `base`. What others changed in it meanwhile stays; where
+     * both changed the same spot ours counts, and a notice says so.
+     */
+    fun saveText(kindName: String, id: String, base: String, desc: String) {
+        val kind = KINDS.getValue(kindName)
+        fun now() = s.boot?.let { kind.find(it, id) }
+        if (now() == null) return patch(kindName, id, mapOf("desc" to JsonPrimitive(desc)))
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            for (retry in listOf(true, true, false)) {
+                val current = now() ?: return@launch
+                val theirs = (kind.fields(current)["desc"] as? JsonPrimitive)?.content.orEmpty()
+                val merged = mergeText(base, desc, theirs)
+                if (merged.lost) say(Notice.Text.SameSpot)
+                if (merged.text == theirs || change(kindName, id, mapOf("desc" to JsonPrimitive(merged.text)), retry)) return@launch
+                // Not a newer version, but no connection or no right: that was said already.
+                if (now()?.version == current.version) return@launch
+            }
         }
     }
 

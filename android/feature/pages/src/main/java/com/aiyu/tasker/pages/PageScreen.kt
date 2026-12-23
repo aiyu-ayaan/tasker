@@ -127,10 +127,8 @@ private fun rememberLivePage(id: String, live: Boolean): LivePage? {
 @Composable
 private fun rememberText(note: Note, canWrite: Boolean): EditorSource {
     val shell = LocalShell.current
-    var draft by remember(note.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(draft) { draft?.let { delay(800); shell.tasker.saveNote(note.id, it); if (draft == it) draft = null } }
-    DisposableEffect(note.id) { onDispose { draft?.let { shell.tasker.saveNote(note.id, it) } } }
-    return EditorSource.Markdown(draft ?: note.desc, { draft = it }, !canWrite)
+    val (shown, write) = rememberDraft(note.id, note.desc) { base, text -> shell.tasker.saveText("note", note.id, base, text) }
+    return EditorSource.Markdown(shown, write, !canWrite)
 }
 
 /** Who else is here. A tap tells what each of them is doing, and leads to where they write. */

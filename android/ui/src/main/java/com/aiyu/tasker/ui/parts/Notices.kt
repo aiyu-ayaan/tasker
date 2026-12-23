@@ -28,6 +28,7 @@ private fun words(text: Notice.Text): Pair<Int, Boolean> = when (text) {
     Notice.Text.UndoStale -> R.string.notice_undo_stale to false
     Notice.Text.Stale -> R.string.notice_stale to false
     Notice.Text.StaleReloaded -> R.string.notice_stale_reloaded to false
+    Notice.Text.SameSpot -> R.string.notice_same_spot to false
     Notice.Text.ProjectCreated -> R.string.notice_project_created to false
     Notice.Text.ProjectRenamed -> R.string.notice_project_renamed to false
     Notice.Text.LastProject -> R.string.notice_last_project to false

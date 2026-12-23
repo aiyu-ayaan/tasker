@@ -109,6 +109,13 @@ class ServerTest {
         val old = b.until("restored there too") { it.ws?.task(third) != null }.ws!!.task(third)!!
         a.patch("task", third, mapOf("title" to JsonPrimitive("New")))
         a.until("changed") { it.ws!!.task(third)!!.version > old.version }
+        // Both wrote in the same description, and neither saw the other's text.
+        a.saveText("task", third, "", "one\n\ntwo")
+        b.until("the description") { it.ws!!.task(third)!!.desc == "one\n\ntwo" }
+        a.saveText("task", third, "one\n\ntwo", "ONE\n\ntwo")
+        b.saveText("task", third, "one\n\ntwo", "one\n\ntwo!")
+        b.until("both kept") { it.ws!!.task(third)!!.desc == "ONE\n\ntwo!" }
+        a.until("both kept there") { it.ws!!.task(third)!!.desc == "ONE\n\ntwo!" }
         a.destroy("project", project)
         a.until("gone") { it.ws?.project(project) == null && it.notice?.text == Notice.Text.ProjectDestroyed }
         a.undo()

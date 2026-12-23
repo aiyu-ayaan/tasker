@@ -52,7 +52,7 @@ internal fun ReleaseBody(state: TaskerState, ws: Workspace, r: Release) {
         LinearWavyProgressIndicator({ if (stats.total == 0) 0f else stats.done.toFloat() / stats.total }, Modifier.weight(1f)); Small("${stats.done}/${stats.total}")
     }
     Small(stringResource(releaseStatus(ws, r).label))
-    Writing(r.id, r.desc, r.projectId, may, stringResource(R.string.describe)) { tasker, text -> tasker.patch("release", r.id, mapOf("desc" to JsonPrimitive(text))) }
+    Writing("release", r.id, r.desc, r.projectId, may)
 
     val assign = stringResource(R.string.assign_milestone)
     val milestones = ws.releaseMilestones(r.id)
