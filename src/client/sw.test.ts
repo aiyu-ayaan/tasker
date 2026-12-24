@@ -52,7 +52,7 @@ test('the app opens without a connection, and nothing the server says about peop
     return said(path(r));
   };
   const self = { addEventListener: (k: string, f: (e: unknown) => void) => (on[k] = f), clients: {}, location: { origin: 'https://t' } };
-  vm.runInNewContext(readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8'), { self, fetch, caches, URL, Response, Promise, setTimeout: (go: (x: unknown) => void, ms: number, x: unknown) => void (hangs && ms === 5000 && go(x)) });
+  vm.runInNewContext(readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8'), { self, fetch, caches, URL, Response, Promise, setTimeout: (go: (x: unknown) => void, ms: number, x: unknown) => void (hangs && ms === 3000 && go(x)) });
   const get = (p: string, mode: string): Promise<Response> | null => {
     let out: Promise<Response> | null = null;
     on['fetch']!({ request: { url: `https://t${p}`, method: 'GET', mode }, respondWith: (r: Promise<Response>) => (out = r) });

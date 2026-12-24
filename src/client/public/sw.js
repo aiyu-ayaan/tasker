@@ -37,7 +37,7 @@ async function page(request) {
   });
   if (!kept) return asked;
   // A server that neither answers nor refuses must not keep the app from opening.
-  return Promise.race([asked.catch(() => kept), new Promise((go) => setTimeout(go, 5000, kept))]);
+  return Promise.race([asked.catch(() => kept), new Promise((go) => setTimeout(go, 3000, kept))]);
 }
 
 async function part(request) {
