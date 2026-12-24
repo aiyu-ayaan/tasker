@@ -39,6 +39,7 @@ class KeptPageTest {
     private class Room(val epoch: Long, val state: ByteArray, val confirms: Boolean) : WebSocketListener() {
         val edits = CopyOnWriteArrayList<ByteArray>()
         override fun onOpen(webSocket: WebSocket, response: Response) { webSocket.send("{\"ready\":1}") }
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
         override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
             val b = bytes.toByteArray()
             val name = b.copyOf(2 + b[1])
@@ -59,7 +60,12 @@ class KeptPageTest {
 
     private fun again(epoch: Long, then: String?): String {
         val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
-        val server = MockWebServer().also { it.start() }
+        var room: Room? = null
+        val server = MockWebServer()
+        server.dispatcher = object : mockwebserver3.Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = room?.let { MockResponse.Builder().webSocketUpgrade(it).build() } ?: MockResponse(502)
+        }
+        server.start()
         val pages = Memory()
         val scope = CoroutineScope(SupervisorJob() + thread)
         fun socket() = LiveSocket(OkHttpClient(), server.url("/live"), scope, Nobody, pages = pages)
@@ -68,13 +74,14 @@ class KeptPageTest {
         try {
             return runBlocking(thread) {
                 val old = made("One\n\nTwo")
-                server.enqueue(MockResponse.Builder().webSocketUpgrade(Room(7, old, false)).build())
+                room = Room(7, old, false)
                 val a = socket()
                 val page = a.join("n")
                 until("arrived") { page.state.value.canWrite }
                 page.state.value.let { s -> assertTrue(page.edit(Edits.replace(s.doc!!, listOf(0), 3, 3, " and mine").doc, s.remote)) }
                 until("kept") { pages.kept["n"]?.second == true }
                 a.stop()
+                room = null
 
                 // Without a connection it opens as it was.
                 val b = socket()
@@ -83,13 +90,13 @@ class KeptPageTest {
                 assertTrue(offline.state.value.canWrite && offline.state.value.pending)
                 b.stop()
 
-                val room = Room(epoch, then?.let(::made) ?: old, true)
-                server.enqueue(MockResponse.Builder().webSocketUpgrade(room).build())
+                val last = Room(epoch, then?.let(::made) ?: old, true)
+                room = last
                 val c = socket()
                 c.deliver(listOf("n"))
                 until("confirmed") { pages.kept["n"]?.second == false }
                 c.stop()
-                room.text
+                last.text
             }
         } finally {
             scope.cancel(); server.close(); thread.close()

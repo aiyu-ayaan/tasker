@@ -27,12 +27,13 @@ class CopyTest {
     /** What stands at the server; `online` false: no answer at all. `deaf`: it does what one wants, but the answer is lost. */
     @Volatile private var online = true
     @Volatile private var deaf = false
+    @Volatile private var hangs = false
     @Volatile private var user: String? = "u"
     private val tasks = CopyOnWriteArrayList<JsonObject>()
     private val answers = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** Changes with their keys, also those that were answered from memory. */
     private val asked = CopyOnWriteArrayList<Pair<String, String?>>()
-    private val sealed = newKey()
+    private val sealed = com.aiyu.tasker.engine.seal.newKey()
     @Volatile private var hidden = false
 
     private fun task(id: String, title: String, version: Int = 1, project: String = "p", desc: String = "") =
@@ -45,8 +46,12 @@ class CopyTest {
                 val gone = MockResponse.Builder().onRequestStart(SocketEffect.ShutdownConnection).build()
                 if (!online) return gone
                 val path = request.url.encodedPath
+                if (hangs) return MockResponse.Builder().headersDelay(60, java.util.concurrent.TimeUnit.SECONDS).build()
+                if (path == "/api/health") return MockResponse(200, body = "{}")
                 if (path == "/api/signup") return MockResponse(200, body = """{"open":false}""")
                 if (path == "/api/login") user = "u".takeIf { "a@b.c" in request.body!!.utf8() } ?: "other"
+                if (path == "/api/bootstrap" && request.url.queryParameter("file") != null)
+                    return MockResponse(200, body = "{\"projects\":[{\"id\":\"g\",\"name\":\"Shared\"}]}")
                 val who = user ?: return MockResponse(401, body = """{"error":"no session"}""")
                 val body = request.body?.utf8().orEmpty()
                 if (request.method != "GET" && path !in setOf("/api/login", "/api/logout")) {
@@ -90,8 +95,8 @@ class CopyTest {
     @After fun end() { scope.cancel(); server.close(); thread.close() }
 
     private fun run(test: suspend () -> Unit) = runBlocking(thread) { test() }
-    private suspend fun until(what: String, t: Tasker? = null, ok: () -> Boolean) = try { withTimeout(10_000) { while (!ok()) delay(5) } } catch (_: TimeoutCancellationException) {
-        fail("$what: $asked ${t?.state?.value?.run { "$phase waiting $waiting signedOut $signedOut tasks ${boot?.tasks?.map { it.title }} $notice" }}")
+    private suspend fun until(what: String, t: Tasker? = null, ms: Long = 10_000, ok: () -> Boolean) = try { withTimeout(ms) { while (!ok()) delay(5) } } catch (_: TimeoutCancellationException) {
+        fail("$what: $asked ${t?.state?.value?.run { "$phase waiting $waiting tasks ${boot?.tasks?.map { it.title }} $notice" }}")
     }
     private fun files(): List<File> = folder.root.walk().filter { it.isFile }.toList()
     private fun kept(name: String) = files().filter { it.name == name }.joinToString { it.readText() }
@@ -194,6 +199,65 @@ class CopyTest {
         assertTrue(files().isNotEmpty())
         a.signOut()
         until("nothing left", a) { files().isEmpty() && storage.get("user") == null }
+        user = null
+        online = false
+        val b = begun()
+        until("no connection, and no data", b) { b.state.value.phase is Phase.Unreachable }
+        assertNull(b.state.value.boot)
+        assertTrue(files().isEmpty())
+    }
+
+    @Test
+    fun `a guest gets no copy, and none of the person who was here`() = run {
+        val a = loaded()
+        a.signOut()
+        until("signed out", a) { files().isEmpty() && storage.get("user") == null }
+        user = null
+        val b = begun()
+        until("sign-in page", b) { b.state.value.phase is Phase.SignedOut }
+        assertTrue(b.openLink(server.url("/s/g").toString()))
+        until("open as a guest", b) { b.state.value.boot?.projects?.singleOrNull()?.name == "Shared" }
+        delay(1_300)
+        assertTrue("${files()}", files().isEmpty())
+    }
+
+    @Test
+    fun `a server that does not answer keeps nobody from the copy`() = run {
+        loaded()
+        hangs = true
+        val from = System.nanoTime()
+        val b = begun()
+        until("shown at once", b) { b.titles == listOf("First") }
+        assertTrue("${(System.nanoTime() - from) / 1_000_000} ms", System.nanoTime() - from < 2_000_000_000)
+        assertFalse(b.state.value.starting || b.state.value.live)
+        rename(b, "t", "Meanwhile")
+        until("written down", b) { "Meanwhile" in kept("queue") }
+        hangs = false
+        until("catches up by itself", b, 30_000) { asked.size == 1 && b.state.value.waiting == 0 }
+    }
+
+    @Test
+    fun `signed in but no copy yet, it says that there is no connection and goes on by itself`() = run {
+        loaded()
+        scope.cancel()
+        delay(200)
+        folder.root.listFiles()!!.forEach { it.deleteRecursively() }
+        online = false
+        val b = begun()
+        until("says so", b) { b.state.value.phase is Phase.Unreachable && !b.state.value.starting }
+        online = true
+        until("goes on", b) { b.titles == listOf("First") }
+    }
+
+    @Test
+    fun `a session that ends while the app is open takes the data out of sight`() = run {
+        val a = loaded()
+        user = null
+        rename(a, "t", "Waits")
+        until("sign-in page", a) { (a.state.value.phase as? Phase.SignedOut)?.ended == true }
+        assertNull(a.state.value.boot)
+        a.signIn("a@b.c", "x", true)
+        until("sent after signing in", a) { tasks[0]["title"]!!.jsonPrimitive.content == "Waits" && a.state.value.waiting == 0 }
     }
 
     @Test
@@ -203,7 +267,7 @@ class CopyTest {
         until("trash", a) { a.state.value.trash != null }
         deaf = true
         a.trash("task", "t")
-        until("on its way", a) { asked.size == 1 }
+        until("on its way", a) { asked.isNotEmpty() }
         a.undo()
         a.restoreTrash("x")
         assertEquals(listOf("First"), a.titles)

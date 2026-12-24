@@ -16,7 +16,8 @@ sealed interface Phase {
     data object Starting : Phase
     /** No server has been chosen yet. */
     data object NoServer : Phase
-    data class SignedOut(val server: String, val signUpOpen: Boolean, val email: String = "") : Phase
+    /** [ended]: not by one's own doing, the session was over. */
+    data class SignedOut(val server: String, val signUpOpen: Boolean, val email: String = "", val ended: Boolean = false) : Phase
     /** Signed in, or looking at something shared by link (`TaskerState.file`). */
     data class Open(val server: String) : Phase
     /** The server does not answer. */
@@ -120,8 +121,6 @@ data class TaskerState(
     val live: Boolean = false,
     /** What the server does not have yet: changes, and pages written in. */
     val waiting: Int = 0,
-    /** The session ended while the app was open. */
-    val signedOut: Boolean = false,
     /** Encrypted projects this device has no key for. */
     val locked: Set<String> = emptySet(),
     /** Tasks being reworked in Godot, with the state (sent, accepted, working, done, failed) and what it says. */
@@ -137,7 +136,7 @@ data class TaskerState(
     /** Whether the phone should ask in the background for copies to be sent. `null`: not known yet, so leave it as it is. */
     val dueWanted: Boolean?
         get() = when {
-            signedOut || phase is Phase.SignedOut || phase is Phase.NoServer -> false
+            phase is Phase.SignedOut || phase is Phase.NoServer -> false
             phase !is Phase.Open -> null
             account == null -> false
             else -> github?.let { g -> g.on && g.syncs.any { it.send.mode != "manual" } }
@@ -152,7 +151,7 @@ data class TaskerState(
 
     /** Nothing to show yet, and an answer is on its way: the time of the splash screen. */
     val starting: Boolean
-        get() = phase is Phase.Starting || phase is Phase.Open && boot == null && error == null && !signedOut
+        get() = phase is Phase.Starting || phase is Phase.Open && boot == null && error == null
 
     fun role(projectId: String?): String = boot?.access?.get(projectId)?.role ?: "view"
     fun mayEdit(projectId: String?): Boolean = role(projectId) != "view"

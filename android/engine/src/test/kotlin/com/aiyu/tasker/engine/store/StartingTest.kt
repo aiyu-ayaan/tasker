@@ -16,6 +16,5 @@ class StartingTest {
         assertFalse(TaskerState(Phase.NoServer).starting)
         assertFalse(TaskerState(Phase.Unreachable("https://tasker.example.com", "")).starting)
         assertFalse(open.copy(error = "no").starting)
-        assertFalse(open.copy(signedOut = true).starting)
     }
 }

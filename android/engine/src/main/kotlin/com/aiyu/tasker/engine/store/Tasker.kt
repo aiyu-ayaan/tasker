@@ -158,7 +158,7 @@ class Tasker(
     }
 
     /** In the scope of the store: the page that asked is gone as soon as the phase changes, and its scope with it. */
-    private suspend fun connect() = scope.launch {
+    private suspend fun connect(ended: Boolean = false) = scope.launch {
         close()
         sealer.clear()
         s = fresh(Phase.Starting).copy(view = s.view, file = s.file, notice = s.notice)
@@ -166,7 +166,9 @@ class Tasker(
         if (s.file == null && net.server?.let(cookies::loadForRequest).orEmpty().isNotEmpty()) storage.get("user")?.let { recall(it) }
         try {
             val account = try {
-                net.send("GET", "/api/me").jsonObject["account"].takeIf { it !is JsonNull }
+                // A server that does not answer at all must not keep one waiting.
+                val me = withTimeoutOrNull(ANSWER_MS) { net.send("GET", "/api/me") } ?: throw ApiException("", 0)
+                me.jsonObject["account"].takeIf { it !is JsonNull }
             } catch (e: ApiException) {
                 if (e.status != 401) throw e
                 null
@@ -176,13 +178,40 @@ class Tasker(
                 close()
                 sealer.clear()
                 // What waits stays on the device, for when the same person signs in again.
-                s = fresh(Phase.SignedOut(address, open, storage.get("email").orEmpty())).copy(notice = s.notice)
+                s = fresh(Phase.SignedOut(address, open, storage.get("email").orEmpty(), ended)).copy(notice = s.notice)
             } else enter(account?.let { json.decodeFromJsonElement(Account.serializer(), it) })
         } catch (e: ApiException) {
             if (s.boot == null) s = s.copy(phase = Phase.Unreachable(address, if (e.status == 0) "" else e.message.orEmpty()))
             else alone()
+            watch()
         }
     }.join()
+
+    private var watching: Job? = null
+
+    /** Asks until the server answers, and then goes on. */
+    private fun watch() {
+        if (watching?.isActive == true) return
+        watching = scope.launch {
+            var wait = 2_000L
+            do {
+                delay(wait)
+                wait = (wait * 2).coerceAtMost(30_000)
+            } while (runCatching { net.send("GET", "/api/health") }.also { ensureActive() }.isFailure)
+            // What follows ends the watching, but not itself.
+            watching = null
+            if (s.boot == null) retry() else if (!outbox.ready) reload()
+        }
+    }
+
+    /** The session is over: nothing of the data stays in sight. What waits stays on the device for the same person. */
+    private fun ended() {
+        if (s.account == null || s.file != null) return
+        cookies.clear()
+        close()
+        s = fresh(Phase.Starting)
+        scope.launch { connect(ended = true) }
+    }
 
     /** There is the copy and nothing else for now. As soon as [listen] gets through, everything is loaded. */
     private fun alone() {
@@ -208,7 +237,7 @@ class Tasker(
             }.getOrNull()
         }
         if (copy.user != user) return
-        val old = queue?.let { q -> runCatching { json.parseToJsonElement(q).jsonArray.map { it.jsonObject } }.getOrNull() }.orEmpty().mapNotNull(::restored)
+        val old = queue?.let { q -> runCatching { json.parseToJsonElement(q).jsonArray.mapNotNull { it as? JsonObject } }.getOrNull() }.orEmpty().mapNotNull(::restored)
         // One that cannot be drawn must not keep the app from starting.
         val fine = old.filter { c -> runCatching { (found?.boot ?: Bootstrap()).let { c.over?.invoke(it) } }.isSuccess }
         undone.clear()
@@ -281,9 +310,9 @@ class Tasker(
             recall(account.id)
             storage.put("user", account.id)
         }
-        s = s.copy(phase = Phase.Open(address), account = account, signedOut = false)
+        s = s.copy(phase = Phase.Open(address), account = account)
         val again = s.boot != null && socket == null && stream == null
-        if (!load() && s.boot != null) alone()
+        if (!load() && s.boot != null && !outbox.ready) alone()
         if (again) listen()
         outbox.hurry()
         if (account != null) scope.launch { runCatching { loadGithub() } }
@@ -325,9 +354,6 @@ class Tasker(
     }
 
     fun retry() { scope.launch { connect() } }
-
-    /** The session has ended: what was not sent stays for when the same person is back. */
-    fun signInAgain() = retry()
 
     /** A link to this app: `/s/<id>`, `/<project>/<task>` or `web+tasker:…`. False if it is none. */
     fun openLink(link: String): Boolean {
@@ -378,6 +404,7 @@ class Tasker(
     fun hurry() {
         socket?.hurry()
         outbox.hurry()
+        if (s.boot != null && !outbox.ready && !s.loading) reload()
         when {
             s.phase is Phase.Unreachable -> retry()
             s.phase is Phase.Open && s.boot == null && !s.loading -> retry()
@@ -400,6 +427,7 @@ class Tasker(
         stream?.cancel()
         stream = null
         reloading?.cancel()
+        watching?.cancel()
         s = s.copy(live = false)
     }
 
@@ -420,7 +448,7 @@ class Tasker(
                 Events(net, s.file).run(
                     ready = { scope.launch { connected(again); again = true } },
                     event = { scope.launch { (it as? JsonObject)?.let(::hear) } },
-                    lost = { status -> scope.launch { s = s.copy(live = false, signedOut = s.signedOut || status == 401 && s.file == null) } },
+                    lost = { status -> scope.launch { s = s.copy(live = false); if (status == 401) ended() } },
                 )
             }
         }
@@ -433,7 +461,7 @@ class Tasker(
     }
 
     private fun connected(missed: Boolean) {
-        s = s.copy(live = true, signedOut = false)
+        s = s.copy(live = true)
         outbox.hurry()
         if (missed || !outbox.ready) reload()
     }
@@ -443,7 +471,7 @@ class Tasker(
         if (s.account == null) return
         scope.launch {
             val status = try { net.send("GET", "/api/settings"); 200 } catch (e: ApiException) { e.status }
-            if (status == 401 && s.account != null) s = s.copy(signedOut = true)
+            if (status == 401) ended()
         }
     }
 
@@ -513,7 +541,7 @@ class Tasker(
             reload()
         },
         held = { e ->
-            if (e.status == 401 && s.account != null) s = s.copy(signedOut = true)
+            if (e.status == 401 && s.account != null) ended()
             else say(Notice.Text.Waiting, undo = s.notice?.undo == true)
         },
         settle = { done ->
@@ -660,8 +688,12 @@ class Tasker(
             if (s.view == View.Images || s.images != null) loadImages()
             return true
         } catch (e: ApiException) {
-            if (e.status == 401) s = s.copy(signedOut = true)
-            else if (s.boot == null) s = s.copy(error = e.message)
+            if (e.status == 401 && s.account != null && s.file == null) {
+                ended()
+                return false
+            }
+            if (s.boot == null) s = if (e.status == 0) s.copy(phase = Phase.Unreachable(address, "")) else s.copy(error = e.message.orEmpty())
+            if (!outbox.ready && (e.status == 0 || e.status >= 500)) watch()
             return false
         } finally {
             if (mine == asked) s = s.copy(loading = false)
@@ -841,7 +873,7 @@ class Tasker(
 
     private fun fail(e: ApiException, stale: Notice.Text = Notice.Text.Stale) = when {
         e.status == 0 -> say(Notice.Text.NoConnection)
-        e.status == 401 && s.account != null -> s = s.copy(signedOut = true)
+        e.status == 401 && s.account != null -> ended()
         e.status == 409 -> say(stale)
         else -> say(Notice.Text.Failed, e.message.orEmpty())
     }
@@ -1813,6 +1845,7 @@ class Tasker(
 
     private companion object {
         const val LATER_MS = 1_000L
+        const val ANSWER_MS = 8_000L
         val FOLDS = MapSerializer(String.serializer(), Boolean.serializer())
         /** Views with room for a page beside them. */
         val PANE_VIEWS = setOf(View.Plan, View.SkillTree, View.Timeline)

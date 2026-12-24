@@ -570,7 +570,6 @@ private fun Dialogs(state: TaskerState) {
     shell.confirm?.let { c ->
         AlertDialog({ shell.confirm = null }, { TextButton({ shell.confirm = null; c.onDone() }) { Text(c.action, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ shell.confirm = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(c.title) }, text = { Text(c.text) })
     }
-    if (state.signedOut) SignInAgain(state)
     Notices(state)
 }
 
@@ -583,12 +582,6 @@ private fun PromptDialog(p: Prompt, onClose: () -> Unit) {
     AlertDialog(onClose, { TextButton(done, enabled = text.text.isNotBlank()) { Text(p.action) } }, dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } }, title = { Text(p.title) }, text = {
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text(p.placeholder) }, shape = MaterialTheme.shapes.medium, maxLines = 5)
     })
-}
-
-@Composable
-private fun SignInAgain(state: TaskerState) {
-    val t = LocalShell.current.tasker
-    AlertDialog({}, { Button({ t.signInAgain() }) { Text(stringResource(R.string.sign_in_again)) } }, title = { Text(stringResource(R.string.session_ended)) }, text = { Text(stringResource(R.string.session_ended_text)) })
 }
 
 @Composable
