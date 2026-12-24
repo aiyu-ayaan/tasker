@@ -8,6 +8,8 @@ import { buildApp } from './app.js';
 import type { DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { startLive } from './live.js';
+import type { Pages } from '../client/liveSocket.js';
+import { LocalCopy } from '../client/localCopy.js';
 
 /** Both servers for tests: this one in the process, the live server as the program that was built. */
 
@@ -20,6 +22,22 @@ export const freePort = async (): Promise<number> => {
   await new Promise((done) => s.close(done));
   return port;
 };
+
+/** The browser of somebody: what it stores outlives its tabs, each of which has `pages` of its own. */
+export function browserOf(user: string) {
+  const all = new Map<string, unknown>();
+  const pages = async (): Promise<Pages> => {
+    const copy = new LocalCopy({
+      get: async (k) => structuredClone(all.get(k)),
+      put: async (k, v) => void all.set(k, structuredClone(v)),
+      list: async (p) => [...all].filter(([k]) => k.startsWith(p)).sort(([a], [b]) => (a < b ? -1 : 1)),
+      remove: async (k) => void all.delete(k),
+    });
+    await copy.signedIn({ id: user, email: '', name: '', avatar: '', admin: false, owner: false });
+    return { read: (id) => copy.readPage(id), keep: (id, page, waits) => copy.keepPage(id, page, waits) };
+  };
+  return { all, pages, waits: () => [...all.keys()].filter((k) => k.startsWith('text/')).length };
+}
 
 export async function startBoth(ctx: DbCtx, bin: string, database: string) {
   const bus = new EventBus();

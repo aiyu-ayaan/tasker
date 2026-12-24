@@ -18,7 +18,11 @@ export type Work =
   /** Several tasks to one place, in this order. */
   | { do: 'place'; ids: string[]; target: Target; seen: Seen }
   /** What the works before it put into the trash goes from there, for good. */
-  | { do: 'purge' };
+  | { do: 'purge' }
+  /** An entry of the trash comes back. */
+  | { do: 'restore'; trashId: string }
+  /** Entries go out of the trash, for good. */
+  | { do: 'empty'; trashIds: string[] };
 
 export type Fields = Record<string, unknown>;
 /** For each step what its fields said when one made it. */
@@ -234,10 +238,16 @@ export function draw(boot: Bootstrap, w: Work): Bootstrap {
       return w.steps.reduce(stepped, boot);
     case 'place':
       return placed(boot, w.ids, w.target);
+    // What was in the trash only the server knows.
     case 'purge':
+    case 'restore':
+    case 'empty':
       return boot;
   }
 }
+
+/** What these take out of the trash. */
+export const fromTrash = (works: Work[]): string[] => works.flatMap((w) => (w.do === 'restore' ? [w.trashId] : w.do === 'empty' ? w.trashIds : []));
 
 /* ---------------------------------------------------------------- Sending */
 
@@ -322,6 +332,7 @@ export type Server = {
   steps: (steps: Step[], key: string) => Promise<Undoable>;
   bulk: (items: BulkItem[], action: { type: 'move'; target: Target }, key: string) => Promise<Undoable>;
   emptyTrash: (ids: string[], key: string) => Promise<Purged>;
+  restoreTrash: (id: string, key: string) => Promise<Restored>;
 };
 
 type Known = {
@@ -331,8 +342,10 @@ type Known = {
   know: (change: (boot: Bootstrap) => Bootstrap) => void;
 };
 
+export type Restored = { kind: string; id: string; label: string };
+
 /** `reload`: the server may have changed more than it said. `lost`: texts somebody else wrote in at the same place. */
-export type Performed = { undo: Step[]; images: number; reload: boolean; lost: { kind: Kind; id: string; base: string; ours: string; theirs: string }[] };
+export type Performed = { undo: Step[]; images: number; reload: boolean; lost: { kind: Kind; id: string; base: string; ours: string; theirs: string }[]; restored?: Restored };
 
 const TRIES = 5;
 
@@ -440,6 +453,18 @@ export async function perform(works: Work[], key: string, { api, base, know }: K
         out.undo = undo.length ? [...undo, ...out.undo] : [];
         out.images += images;
         out.reload = true;
+        break;
+      }
+      case 'restore':
+        out.restored = await api.restoreTrash(w.trashId, part);
+        out.reload = true;
+        break;
+      case 'empty': {
+        const { undo, images } = await api.emptyTrash(w.trashIds, part);
+        out.undo = [...undo, ...out.undo];
+        out.images += images;
+        // Mit einem Bild ändern sich auch Beschreibungen (der Hinweis tritt an seine Stelle).
+        out.reload ||= images > 0;
         break;
       }
     }

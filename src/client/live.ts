@@ -5,10 +5,11 @@ import { LIVE_FIELD } from '@shared/live.js';
 import type { Note } from '@shared/model.js';
 import { FILE } from './file.js';
 import { hearChange } from './events.js';
-import { LiveSocket, type LiveDoc, type Person } from './liveSocket.js';
+import { LiveSocket, type LiveDoc, type Pages, type Person } from './liveSocket.js';
 import { sealingOf } from './sealedLive.js';
 import { sealer } from './sealer.js';
-import { sessionOver, useStore } from './store.js';
+import { localCopy } from './localCopy.js';
+import { mayCopy, sessionOver, useStore } from './store.js';
 
 /** The one connection of this tab to the live server, for pages and changes alike. */
 let socket: LiveSocket | null = null;
@@ -18,6 +19,34 @@ export const guestName = (): string => sessionStorage.getItem(NAME_KEY) ?? '';
 export function setGuestName(name: string): void {
   sessionStorage.setItem(NAME_KEY, name.trim());
   socket?.setName(name.trim());
+}
+
+/** Pages whose text the server may not have, as far as they lie on this device. */
+const waiting = new Set<string>();
+const showWaiting = (id: string, waits: boolean): void => {
+  if (waits) waiting.add(id);
+  else waiting.delete(id);
+  useStore.setState({ waitingTexts: waiting.size });
+};
+const pages: Pages = {
+  read: async (id) => (mayCopy() ? localCopy.readPage(id) : []),
+  keep: async (id, page, waits) => {
+    // The room of a project itself holds no text.
+    if (!mayCopy() || useStore.getState().boot?.projects.some((p) => p.id === id)) return false;
+    // Readable only if it is known to be from a project that is not encrypted.
+    if (!page.project && sealer.any && (sealer.projectOf(id) || !sealer.homeOf(id))) return false;
+    const kept = await localCopy.keepPage(id, page, waits);
+    if (kept) showWaiting(id, waits);
+    return kept;
+  },
+};
+/** What was written before the page was closed goes out also if nobody opens it. */
+async function sendWaiting(): Promise<void> {
+  if (!mayCopy()) return;
+  for (const id of await localCopy.waitingPages()) {
+    showWaiting(id, true);
+    if (socket && !socket.find(id)) socket.leave(socket.join(id));
+  }
 }
 
 /** A page can ask for it before the app has connected. */
@@ -38,7 +67,8 @@ export function liveSocket(): LiveSocket {
       s.setLive(true);
       useStore.setState({ signedOut: false });
       // Between loading and connecting, or while it was away, something may have happened.
-      void s.load();
+      // The keys to encrypted projects come with it.
+      void s.load().then(sendWaiting);
     },
     lost: () => useStore.getState().setLive(false),
     // The browser does not say why. Only an ended session needs the person; everything else passes.
@@ -52,7 +82,8 @@ export function liveSocket(): LiveSocket {
         () => {},
       );
     },
-  });
+  }, undefined, pages);
+  void localCopy.waitingPages().then((ids) => mayCopy() && ids.forEach((id) => showWaiting(id, true)));
   if (guestName()) socket.setName(guestName());
   sealer.onChange = () => socket?.resealed();
   return socket;
@@ -65,7 +96,7 @@ export function connectLive(): () => void {
   };
   // The browser asks before it closes a tab with text that nobody else has yet.
   const leaving = (e: BeforeUnloadEvent): void => {
-    if (s.pending) e.preventDefault();
+    if (s.unsafe) e.preventDefault();
   };
   window.addEventListener('online', hurry);
   document.addEventListener('visibilitychange', hurry);

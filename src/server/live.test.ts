@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import * as Y from 'yjs';
-import { LiveSocket, type LiveDoc } from '../client/liveSocket.js';
+import { LiveSocket, type LiveDoc, type Pages } from '../client/liveSocket.js';
 import { LIVE_FIELD } from '../shared/live.js';
 import type { Note, Task } from '../shared/model.js';
 import { claim } from './access.js';
 import { createSession, SESSION_COOKIE } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
-import { startBoth } from './liveTesting.js';
+import { browserOf, startBoth } from './liveTesting.js';
 import { syncText } from './noteDoc.js';
 import { create, patch, storeText } from './repo.js';
 import { setLink } from './shares.js';
@@ -120,9 +120,9 @@ describe('through both servers', { skip: BIN ? false : 'live server not built (c
     }
   };
   const Ws = WebSocket as unknown as new (url: string, init: { headers: Record<string, string> }) => WebSocket;
-  const socket = (user: string | null, o: { file?: string; on?: ConstructorParameters<typeof LiveSocket>[1] } = {}): LiveSocket => {
+  const socket = (user: string | null, o: { file?: string; on?: ConstructorParameters<typeof LiveSocket>[1]; pages?: Pages; port?: number } = {}): LiveSocket => {
     const headers: Record<string, string> = user ? { cookie: `${SESSION_COOKIE}=${createSession(ctx, user, false).token}` } : {};
-    const s = new LiveSocket(`ws://127.0.0.1:${both.port}/live${o.file ? `?file=${o.file}` : ''}`, o.on ?? {}, (u) => new Ws(u, { headers }));
+    const s = new LiveSocket(`ws://127.0.0.1:${o.port ?? both.port}/live${o.file ? `?file=${o.file}` : ''}`, o.on ?? {}, (u) => new Ws(u, { headers }), o.pages);
     sockets.push(s);
     return s;
   };
@@ -255,6 +255,76 @@ describe('through both servers', { skip: BIN ? false : 'live server not built (c
     await until('the same again', () => !a.pending && !b.pending && textOf(a) === textOf(b) && ['confirmed', 'one', 'two'].every((w) => textOf(a).includes(w)));
     assert.equal(textOf(a).split('Hello').length, 2, 'not doubled');
     await until('stored', () => ['confirmed', 'one', 'two', 'Hello'].every((w) => descOf(ctx, note.id).includes(w)));
+  });
+
+  const browser = async (user: string) => {
+    const { all, pages, waits } = browserOf(user);
+    return { all, waits, tab: async (port?: number): Promise<LiveSocket> => socket(user, { port, pages: await pages() }) };
+  };
+  const typeAt = (d: LiveDoc, i: number, s: string): void =>
+    ((d.doc.getXmlFragment(LIVE_FIELD).get(i) as Y.XmlElement).get(0) as Y.XmlText).insert(0, s);
+  const once = (s: string, ...words: string[]): boolean => words.every((w) => s.split(w).length === 2);
+  /** Anna writes without a connection and closes the tab. */
+  const writtenOffline = async (page: Note) => {
+    const b = await browser(anna);
+    const tab = await b.tab();
+    const a = tab.join(page.id);
+    await until('has it', () => a.synced && !a.pending);
+    await until('kept to be read', () => b.all.size === 1 + 1);
+    await both.kill();
+    await until('no connection', () => !tab.open);
+    typeAt(a, 0, 'offline ');
+    assert.ok(!a.safe);
+    await until('kept', () => a.safe && b.waits() === 1);
+    tab.stop();
+    // Opened again, still without a connection: it can be read and written.
+    const again = await b.tab(1);
+    const r = again.join(page.id);
+    await until('there without a connection', () => r.synced && textOf(r).includes('offline First'));
+    assert.equal(r.role, 'edit');
+    typeAt(r, 0, 'twice ');
+    await until('kept again', () => r.safe && b.waits() === 2);
+    again.stop();
+    return b;
+  };
+  const cameThrough = async (page: Note, b: Awaited<ReturnType<typeof browser>>, others: LiveDoc): Promise<void> => {
+    const tab = await b.tab();
+    const a = tab.join(page.id);
+    const words = ['twice ', 'offline ', 'First', 'bob ', 'Second'];
+    await until('the same on both sides', () => a.synced && !a.pending && once(textOf(a), ...words) && textOf(a) === textOf(others));
+    await until('stored', () => once(descOf(ctx, page.id), ...words));
+    await until('nothing waits', () => b.waits() === 0);
+    assert.equal(descOf(ctx, page.id), 'twice offline First\n\nbob Second');
+    tab.stop();
+    // Nothing comes a second time.
+    const third = (await b.tab()).join(page.id);
+    await until('once more', () => third.synced && !third.pending);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(textOf(third), textOf(others));
+    assert.ok(once(textOf(third), ...words));
+  };
+
+  it('what was written without a connection outlives the tab and comes together with what others wrote', async () => {
+    const page = makeNote(ctx, note.projectId, 'First\n\nSecond');
+    const b = await writtenOffline(page);
+    await both.startChild();
+    const other = socket(anna).join(page.id);
+    await until('has it', () => other.synced);
+    typeAt(other, 1, 'bob ');
+    await until('stored', () => descOf(ctx, page.id).includes('bob'));
+    await cameThrough(page, b, other);
+  });
+
+  it('it also comes in when the live server has made a new document from the page meanwhile', async () => {
+    const page = makeNote(ctx, note.projectId, 'First\n\nSecond');
+    const b = await writtenOffline(page);
+    for (const end of ['', '-wal', '-shm']) rmSync(join(dir, `live.db${end}`), { force: true });
+    await both.startChild();
+    const other = socket(anna).join(page.id);
+    await until('has it', () => other.synced);
+    typeAt(other, 1, 'bob ');
+    await until('stored', () => descOf(ctx, page.id).includes('bob'));
+    await cameThrough(page, b, other);
   });
 
   it('an edit reaches the page after a crash even if nobody comes back', async () => {

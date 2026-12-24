@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path, { join as pathJoin } from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import { LiveSocket, type LiveDoc } from '../client/liveSocket.js';
+import { LiveSocket, type LiveDoc, type Pages } from '../client/liveSocket.js';
 import { sealingOf } from '../client/sealedLive.js';
 import { LIVE_FIELD } from '../shared/live.js';
 import type { Note, Task } from '../shared/model.js';
@@ -15,7 +15,7 @@ import type * as Y from 'yjs';
 import { claim } from './access.js';
 import { createSession, SESSION_COOKIE } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
-import { startBoth } from './liveTesting.js';
+import { browserOf, startBoth } from './liveTesting.js';
 import { create, patch, remove } from './repo.js';
 import { setLink } from './shares.js';
 import { addUser } from './testing.js';
@@ -41,9 +41,9 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
     }
   };
   const Ws = WebSocket as unknown as new (url: string, init: { headers: Record<string, string> }) => WebSocket;
-  const socket = (user: string, o: { on: ConstructorParameters<typeof LiveSocket>[1] }): LiveSocket => {
+  const socket = (user: string, o: { on: ConstructorParameters<typeof LiveSocket>[1]; pages?: Pages }): LiveSocket => {
     const headers = { cookie: `${SESSION_COOKIE}=${createSession(ctx, user, false).token}` };
-    const s = new LiveSocket(`ws://127.0.0.1:${both.port}/live`, o.on, (u) => new Ws(u, { headers }));
+    const s = new LiveSocket(`ws://127.0.0.1:${both.port}/live`, o.on, (u) => new Ws(u, { headers }), o.pages);
     sockets.push(s);
     return s;
   };
@@ -140,6 +140,43 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
     assert.equal(textOf(a).split('Hello').length, 2, 'not doubled');
     await stored('all', (t) => ['confirmed', 'one', 'two', 'Hello'].every((w) => t.includes(w)));
   });
+
+  /** Whether something in the browser can be read. */
+  const readable = (all: Map<string, unknown>, word: string): boolean =>
+    [...all.values()].some((v) => Object.values(v as object).some((x) => x instanceof Uint8Array && Buffer.from(x).includes(word)));
+
+  for (const before of ['encrypted already', 'encrypted only afterwards'] as const) {
+    it(`what was written without a connection outlives the tab, ${before}`, async () => {
+      const late = before === 'encrypted only afterwards';
+      const set = (sealed: number, desc: string): void => {
+        ctx.sqlite.prepare('UPDATE project SET sealed = ? WHERE id = ?').run(sealed, page.projectId);
+        ctx.sqlite.prepare('UPDATE note SET desc = ? WHERE id = ?').run(desc, page.id);
+      };
+      if (late) set(0, 'Hello');
+      const { all, pages, waits } = browserOf(anna);
+      const first = socket(anna, { on: on(late ? null : key), pages: await pages() });
+      const a = first.join(page.id);
+      await until('has it', () => a.synced && !a.pending);
+      await until('kept', () => all.size === 2);
+      await both.kill();
+      await until('no connection', () => !first.open);
+      type(a, 'quinces ');
+      await until('kept', () => a.safe && waits() === 1);
+      assert.equal(readable(all, 'quinces'), late);
+      first.stop();
+      if (late) set(1, await sealText(key, page.projectId, 'Hello'));
+      await both.startChild();
+      const b = join(anna);
+      await until('has it', () => b.synced);
+      type(b, 'B');
+      const second = socket(anna, { on: on(key), pages: await pages() });
+      // As the app does by itself: nobody opens the page.
+      second.leave(second.join(page.id));
+      await stored('both', (t) => /quinces /.test(t) && t.includes('B') && t.split('Hello').length === 2 && t.split('quinces').length === 2);
+      await until('nothing waits', () => waits() === 0 && !second.find(page.id));
+      assert.ok(!readable(all, 'quinces') && !readable(all, 'Hello'), 'nothing readable stays');
+    });
+  }
 
   it('what somebody wrote before leaving is handed in by whoever has the app open', async () => {
     const s = socket(anna, { on: on(key) });

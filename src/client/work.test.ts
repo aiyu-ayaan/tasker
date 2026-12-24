@@ -36,6 +36,7 @@ const api: Server = {
   patch: (kind, id, version, changes, key) => call('PATCH', `/kind/${kind}/${id}`, { version, changes }, key),
   steps: (steps, key) => call('POST', '/steps', { steps }, key),
   bulk: (items, action, key) => call('POST', '/bulk', { items, action }, key),
+  restoreTrash: (id, key) => call('POST', `/trash/${id}/restore`, undefined, key),
   emptyTrash: (ids, key) => call('POST', '/trash/purge', { ids }, key),
 };
 const load = async (): Promise<void> => void (base = await call('GET', '/bootstrap'));
@@ -84,6 +85,22 @@ beforeEach(async () => {
 });
 
 describe('what is drawn ahead is what the server makes of it', () => {
+  it('for the trash: back out of it, and out of it for good', async () => {
+    const [a, b] = [await task('A'), await task('B')];
+    await send([stepsOf(base, [{ op: 'trash', kind: 'task', id: a }, { op: 'trash', kind: 'task', id: b }])]);
+    const { entries } = await call<{ entries: { id: string; title: string }[] }>('GET', '/trash');
+    const of = (title: string): string => entries.find((e) => e.title === title)!.id;
+    const back: Work = { do: 'restore', trashId: of('A') };
+    lose = 'answer';
+    await assert.rejects(send([back], 'key-of-the-trash-0001'));
+    const { restored, reload } = await send([back], 'key-of-the-trash-0001');
+    assert.deepEqual([restored?.id, reload], [a, true]);
+    await send([{ do: 'empty', trashIds: [of('B')] }]);
+    await load();
+    assert.ok(get(a) && !get(b));
+    assert.deepEqual((await call<{ entries: unknown[] }>('GET', '/trash')).entries, []);
+  });
+
   it('for new things', async () => {
     const milestone = create('milestone', { projectId: project, title: 'Spring' });
     const group = create('group', { projectId: project, title: 'Tools' });

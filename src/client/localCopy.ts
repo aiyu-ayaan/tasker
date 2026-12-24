@@ -1,6 +1,9 @@
 import type { Settings } from '@shared/model.js';
 import type { Account, Bootstrap } from './api.js';
 import type { Unsettled } from './clash.js';
+import type { Change } from './outbox.js';
+import type { KeptPage } from './liveSocket.js';
+import { newKey } from './work.js';
 import type { Work } from './work.js';
 
 /**
@@ -19,7 +22,7 @@ export type Storage = {
 
 export type Kept = { boot: Bootstrap; settings: Settings };
 /** A change as plain data. With `ask` it is a question that is still open. */
-export type SavedChange = { key: string; title: string; many?: number; works: Work[]; restores?: boolean; ask?: Unsettled };
+export type SavedChange = { key: string; title: string; many?: number; works: Work[]; restores?: boolean; ask?: Unsettled; undoes?: Change['undoes'] };
 
 const PARTS = ['marks', 'groups', 'milestones', 'releases', 'tasks', 'pillars', 'terms', 'catalogs', 'notes'] as const;
 
@@ -57,12 +60,13 @@ const idsIn = (boot: Bootstrap): string[] =>
   [boot.projects, boot.stages, boot.headings, ...PARTS.map((k) => boot[k])].flatMap((list) => (list as { id: string }[]).map((x) => x.id));
 
 /** Everything a work is about or goes to. */
-const namedIn = (w: Work): unknown[] => {
+export const namedIn = (w: Work): unknown[] => {
   const ends = (o: object): unknown[] => ['projectId', 'parentId', 'milestoneId', 'groupId', 'releaseId'].map((k) => (o as Record<string, unknown>)[k]);
   if (w.do === 'create') return [w.input.id, ...ends(w.input)];
   if (w.do === 'edit') return [w.id, ...ends(w.changes)];
   if (w.do === 'place') return [...w.ids, ...ends(w.target)];
-  if (w.do === 'purge') return [];
+  // Only the trash knows what these are about; they hold no text.
+  if (w.do === 'purge' || w.do === 'restore' || w.do === 'empty') return [];
   return w.steps.flatMap((s) => [
     ...('id' in s ? [s.id] : []),
     ...(s.op === 'outline' ? s.rows.map((r) => r.id) : []),
@@ -91,6 +95,10 @@ export class LocalCopy {
   private places = new Map<string, string>();
   private written = new Set<string>();
   private last = 0;
+  /** Texts that wait lie apart for each tab, so that none writes over another. */
+  private readonly tab = newKey();
+  /** What of a page was read or written as waiting, to remove just that. */
+  private texts = new Map<string, Map<string, string>>();
 
   constructor(
     private readonly storage: Storage | null,
@@ -136,7 +144,7 @@ export class LocalCopy {
     return user ? (((await this.then((s) => s.get(`boot/${user}`))) as Kept | undefined) ?? null) : null;
   }
 
-  async add({ key, title, many, works, restores, ask }: SavedChange): Promise<void> {
+  async add({ key, title, many, works, restores, ask, undoes }: SavedChange): Promise<void> {
     const { user } = this;
     if (!user) return;
     // Each lies by itself, so that two tabs do not overwrite each other. A clock set back must not change the order.
@@ -144,7 +152,7 @@ export class LocalCopy {
     const place = this.places.get(key) ?? `change/${user}/${String(this.last).padStart(16, '0')}/${key}`;
     this.places.set(key, place);
     await this.then(async (s) => {
-      await s.put(place, { key, title, many, works, restores, ask });
+      await s.put(place, { key, title, many, works, restores, ask, undoes });
       this.written.add(key);
     });
   }
@@ -175,17 +183,64 @@ export class LocalCopy {
     }
   }
 
+  /* ------------------------------------------------------------- Pages */
+
+  private text(id: string, place: string, stamp: string): void {
+    this.texts.set(id, (this.texts.get(id) ?? new Map<string, string>()).set(place, stamp));
+  }
+  async readPage(id: string): Promise<{ page: KeptPage; waits: boolean }[]> {
+    const { user } = this;
+    if (!user) return [];
+    const waiting = ((await this.then((s) => s.list(`text/${user}/${id}/`))) ?? []) as [string, KeptPage & { stamp: string }][];
+    for (const [place, { stamp }] of waiting) this.text(id, place, stamp);
+    if (waiting.length) return waiting.map(([, page]) => ({ page, waits: true }));
+    const page = (await this.then((s) => s.get(`page/${user}/${id}`))) as KeptPage | undefined;
+    return page ? [{ page, waits: false }] : [];
+  }
+  async keepPage(id: string, page: KeptPage, waits: boolean): Promise<boolean> {
+    const { user } = this;
+    if (!user) return false;
+    const place = waits ? `text/${user}/${id}/${this.tab}` : `page/${user}/${id}`;
+    const stamp = newKey();
+    if (waits) this.text(id, place, stamp);
+    const old = waits ? undefined : this.texts.get(id);
+    if (old) this.texts.delete(id);
+    let done = false;
+    await this.then(async (s) => {
+      await s.put(place, { ...page, stamp });
+      done = true;
+      // Only once the new one is there, and not what another tab has written since.
+      for (const [at, was] of old ?? []) if (((await s.get(at)) as { stamp?: string } | undefined)?.stamp === was) await s.remove(at);
+    });
+    return done;
+  }
+  /** Pages with something in them the server may not have. */
+  async waitingPages(): Promise<string[]> {
+    const { user } = this;
+    const found = (user && (await this.then((s) => s.list(`text/${user}/`)))) || [];
+    return [...new Set(found.map(([place]) => place.split('/')[2] as string))];
+  }
+  /** Removes readable pages of what is encrypted by now. What waits goes when it is sent. */
+  async dropReadable(sealed: (id: string) => boolean): Promise<void> {
+    const { user } = this;
+    if (!user) return;
+    await this.then(async (s) => {
+      for (const [place, page] of await s.list(`page/${user}/`)) if (!(page as KeptPage).project && sealed(place.split('/')[2] as string)) await s.remove(place);
+    });
+  }
+
   /** Signed out: nothing of this person stays, and nothing comes after it. */
   async forget(): Promise<void> {
     const { user } = this;
     this.user = null;
     this.places.clear();
     this.written.clear();
+    this.texts.clear();
     await this.then(async (s) => {
       await s.remove('last');
       if (!user) return;
       await s.remove(`boot/${user}`);
-      for (const [place] of await s.list(`change/${user}/`)) await s.remove(place);
+      for (const area of ['change', 'page', 'text']) for (const [place] of await s.list(`${area}/${user}/`)) await s.remove(place);
     });
   }
 }

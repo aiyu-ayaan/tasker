@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { Settings } from '@shared/model.js';
 import type { Account, Bootstrap } from './api.js';
 import { LocalCopy, mayKeep, readable, type Storage } from './localCopy.js';
+import type { KeptPage } from './liveSocket.js';
 import { Outbox, type Change } from './outbox.js';
 import type { Work } from './work.js';
 
@@ -151,6 +152,26 @@ describe('the local copy', () => {
     // From an encrypted project into another one: the name is still the secret one's.
     const moved = boot({ ...both, tasks: [{ id: 't2', projectId: 'open', title: SECRET }] });
     assert.ok(!mayKeep([{ do: 'place', ids: ['t2'], target: { projectId: 'open' }, seen: [] }], [both, moved]));
+  });
+
+  it('keeps what waits in two tabs apart, and removes only what was read', async () => {
+    const s = memory();
+    const [one, two, three] = [new LocalCopy(s), new LocalCopy(s), new LocalCopy(s)] as const;
+    for (const c of [one, two, three]) await c.signedIn(person('anna'));
+    const page = (n: number, project: string | null = null): KeptPage => ({ project, epoch: new Uint8Array(8), role: 'edit', state: new Uint8Array([n]), confirmed: null });
+    assert.ok(await one.keepPage('n1', page(1), true));
+    await two.keepPage('n1', page(2), true);
+    assert.deepEqual((await three.readPage('n1')).map((p) => p.waits), [true, true]);
+    assert.deepEqual(await three.waitingPages(), ['n1']);
+    // Written on in the other tab, after it was read here.
+    await one.keepPage('n1', page(3), true);
+    await three.keepPage('n1', page(4), false);
+    assert.deepEqual((await two.readPage('n1')).map((p) => p.page.state[0]), [3]);
+    await two.keepPage('n2', page(5, 'p1'), false);
+    await two.dropReadable(() => true);
+    assert.deepEqual([...s.all.keys()].filter((k) => k.startsWith('page/')), ['page/anna/n2']);
+    await two.forget();
+    assert.deepEqual([...s.all.keys()], []);
   });
 
   it('is gone after signing out, and nothing comes after it', async () => {

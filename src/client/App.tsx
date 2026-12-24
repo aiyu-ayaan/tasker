@@ -205,6 +205,7 @@ function Shell({
     if (account && import.meta.env.PROD) void keepApp().then(() => Promise.all([loadDesign(), loadNotes()])).catch(console.warn);
   }, [account?.id]);
 
+  const waits = state.waiting + (offline ? state.waitingTexts : 0);
   const answered = !!ws || !!error;
   useEffect(() => {
     if (answered) void hideSplash();
@@ -318,7 +319,7 @@ function Shell({
 
   async function logout() {
     await flushed();
-    const waiting = unsent() + state.clashes.length;
+    const waiting = unsent() + state.clashes.length + useStore.getState().waitingTexts;
     if (waiting && !confirm(tx('app.signOutWaiting', waiting))) return;
     await forgetCopy();
     await api.logout().catch(() => undefined);
@@ -485,9 +486,9 @@ function Shell({
             {access?.owner && <span className="by">{tx('share.sharedBy', access.owner.name)}</span>}
             {looking && !pageAlone(state) && <span className="by">{tx('share.viewOnly')}</span>}
 
-            {(offline || state.waiting > 0) && (
-              <span className="offline" title={tx(state.waiting ? 'app.waitingHint' : 'app.changesFromOtherDevicesAre')}>
-                {state.waiting ? tx('app.waiting', state.waiting) : tx('app.offline')}
+            {(offline || waits > 0) && (
+              <span className="offline" title={tx(waits ? 'app.waitingHint' : 'app.changesFromOtherDevicesAre')}>
+                {waits ? tx('app.waiting', waits) : tx('app.offline')}
               </span>
             )}
 

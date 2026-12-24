@@ -43,9 +43,9 @@ import {
 import { inTurn } from './inTurn.js';
 import { added, nameOf, settling, sortOut, textClash, type Unsettled } from './clash.js';
 import { copy } from './copy.js';
-import { localCopy, mayKeep, type Kept } from './localCopy.js';
+import { localCopy, mayKeep, namedIn, type Kept } from './localCopy.js';
 import { lostIn, Outbox, putBack, type Change } from './outbox.js';
-import { draw, drop, editOf, find, newKey, ownId, perform, placeOf, stepsOf, upsert, type Entity, type Fields, type Work } from './work.js';
+import { draw, drop, editOf, find, fromTrash, newKey, ownId, perform, placeOf, stepsOf, upsert, type Entity, type Fields, type Performed, type Work } from './work.js';
 import { MS_STATUS } from './ui/icons.js';
 import { fillPreviews } from './ui/previews.js';
 import { LOCALE, tx } from '../shared/i18n/index.js';
@@ -162,6 +162,8 @@ type State = {
 
   /** How many changes wait for the connection. */
   waiting: number;
+  /** In how many texts there is something the server does not have. */
+  waitingTexts: number;
   /** False if it did not work. */
   load: () => Promise<boolean>;
   setScope: (scope: string) => void;
@@ -536,6 +538,7 @@ export const useStore = create<State>((set, get) => ({
   trashDays: 30,
 
   waiting: 0,
+  waitingTexts: 0,
   load: async () => {
     set({ loading: true, error: null });
     try {
@@ -545,6 +548,7 @@ export const useStore = create<State>((set, get) => ({
       base = came;
       await restore();
       keepCopy(settings);
+      if (sealer.any) void localCopy.dropReadable((id) => !!sealer.projectOf(id));
       // Something may have been sent while the queue was read.
       const boot = overlaid(base);
       const known = (id: string): boolean => boot.projects.some((p) => p.id === id);
@@ -1397,23 +1401,15 @@ export const useStore = create<State>((set, get) => ({
     const title = get().trash?.find((e) => e.id === id)?.title || tx('store.untitled');
     const said = tx('store.restored2', title, '').trim();
     queue(
-      {
-        title,
-        key: newKey(),
-        reload: true,
-        overTrash: (list) => list.filter((e) => e.id !== id),
-        send: async (self) => {
-          const r = await api.restoreTrash(id, self.key);
+      worked(title, [{ do: 'restore', trashId: id }], undefined, undefined, (_self, { restored: r }) => {
           // Only now is it known where it is.
-          if (get().toast === said) {
+          if (r && get().toast === said) {
             if (r.kind === 'project') linked(tx('store.projectRestored', title, r.label), tx('store.open'), () => get().setScope(r.id));
             else if (r.kind === 'task' || r.kind === 'milestone' || r.kind === 'note') {
               linked(tx('store.restored2', title, r.label).trim(), tx('store.show'), () => get().reveal(r.id));
             }
           }
-          return { undo: [] };
-        },
-      },
+      }),
       said,
       false,
     );
@@ -1434,22 +1430,12 @@ export const useStore = create<State>((set, get) => ({
         : tx('store.permanentlyDeleted4', ids.length, tx('store.entries'), bildHinweis(images));
     set({ trashConfirm: false });
     queue(
-      {
-        title: entries[0]?.title || tx('store.untitled'),
-        many: ids.length,
-        key: newKey(),
-        overTrash: (list) => list.filter((e) => !ids.includes(e.id)),
-        send: async (self) => {
-          const { undo, images } = await api.emptyTrash(ids, self.key);
-          // Mit einem Bild ändern sich auch Beschreibungen (der Hinweis tritt an seine Stelle).
-          self.reload = images > 0;
+      worked(entries[0]?.title || tx('store.untitled'), [{ do: 'empty', trashIds: ids }], ids.length, undefined, (self, { undo, images }) => {
           // A project had pictures nobody could see from here.
           const shown = get().toast === said(pictures);
           if (images !== pictures && shown) set({ toast: said(images) });
           if (!undo.length) set({ undoStack: get().undoStack.filter((u) => u.change !== self), ...(shown ? { toastUndo: false } : {}) });
-          return { undo, images };
-        },
-      },
+      }),
       said(pictures),
       pictures < entries.length,
     );
@@ -1740,12 +1726,19 @@ const restore = (): Promise<void> =>
     ? localCopy.changes().then((left) => {
         // The questions first, for the same reason.
         useStore.setState((s) => ({ clashes: [...left.flatMap((c) => c.ask ?? []), ...s.clashes] }));
-        outbox.add(...left.filter((c) => !c.ask).map((c) => ({ ...(c.restores ? bringBack : worked)(c.title, c.works, c.many, c.key), kept: true })));
+        const made = new Map<string, Change>();
+        for (const c of left) {
+          if (c.ask) continue;
+          const first = c.undoes && (made.get(c.undoes.key) ?? { ...worked(c.title, [], c.many), kept: true });
+          const again = c.undoes && first ? undoing(first, c.undoes, c.key, [], c.works.length || !made.has(c.undoes.key) ? c.works : undefined) : (c.restores ? bringBack : worked)(c.title, c.works, c.many, c.key);
+          made.set(c.key, { ...again, kept: true });
+        }
+        outbox.add(...made.values());
       })
     : Promise.resolve());
 
 /** Something opened by its link alone is not all there is. */
-const mayCopy = (): boolean => !FILE && !useStore.getState().guest;
+export const mayCopy = (): boolean => !FILE && !useStore.getState().guest;
 
 /** Nobody is signed in any more: what is here must not stay visible. What waits is kept for the same person. */
 export async function sessionOver(): Promise<void> {
@@ -1796,7 +1789,11 @@ const asking = new Set<string>();
 /** Takes out of the local copy what has arrived or is settled, and what has been encrypted since. */
 const tidyCopy = (): void =>
   localCopy.only(new Set([...asking, ...outbox.changes.map((c) => c.key), ...useStore.getState().clashes.filter((c) => !sealer.projectOf(c.id)).map((c) => c.key)]));
-const keepChange = ({ key, title, many, works, restores, kept }: Change): void => void (kept && works && localCopy.add({ key, title, many, works, restores }));
+function keepChange({ key, title, many, works = [], restores, undoes, kept }: Change): void {
+  if (!kept || (!works.length && !undoes) || works.flatMap(namedIn).some((id) => sealer.projectOf(id))) return;
+  // What lay in the trash may have been encrypted.
+  void localCopy.add({ key, title: sealer.any && fromTrash(works).length ? '' : title, many, works, restores, undoes });
+}
 
 /** How many changes the server does not have yet. */
 export const unsent = (): number => outbox.changes.filter((c) => !c.sent).length;
@@ -1840,7 +1837,7 @@ function ask(more: Unsettled[], kept: boolean): void {
   const before = useStore.getState().clashes;
   useStore.setState({ clashes: more.reduce(added, before), clashLater: false });
   if (!kept) return;
-  for (const c of useStore.getState().clashes) if (!before.includes(c)) void localCopy.add({ key: c.key, title: c.title, works: [], ask: c });
+  for (const c of useStore.getState().clashes) if (!before.includes(c) && !sealer.projectOf(c.id)) void localCopy.add({ key: c.key, title: c.title, works: [], ask: c });
 }
 
 /** Asks about what does not fit with what the server has now; the rest of the change goes out again. */
@@ -1924,7 +1921,7 @@ const outbox = new Outbox({
   },
   refused: (change, message, status) => {
     useStore.setState((s) => ({ undoStack: s.undoStack.filter((u) => u.change !== change) }));
-    if ((status === 409 || status === 404) && change.works) return void clashed(change, message, status);
+    if ((status === 409 || status === 404) && change.works && !change.undoes) return void clashed(change, message, status);
     takenBack(change, message);
     // A part of it may have been done.
     void useStore.getState().load();
@@ -1957,17 +1954,22 @@ if (typeof window !== 'undefined') {
 }
 
 /** A change made of works. */
-function worked(title: string, works: Work[], many?: number, key = newKey()): Change {
+function worked(title: string, works: Work[], many?: number, key = newKey(), then?: (self: Change, done: Performed) => void): Change {
+  const out = fromTrash(works);
   return {
     title,
     many,
     key,
     works,
-    mustExist: !works.every((w) => w.do === 'purge' || (w.do === 'steps' && w.steps.every((s) => s.op === 'trash'))),
-    over: (b) => works.reduce(draw, b),
+    mustExist: !works.every((w) => w.do === 'purge' || w.do === 'restore' || w.do === 'empty' || (w.do === 'steps' && w.steps.every((s) => s.op === 'trash'))),
+    ...(out.length ? { overTrash: (list) => list.filter((e) => !out.includes(e.id)) } : { over: (b) => works.reduce(draw, b) }),
     send: async (self) => {
-      const { undo, images, reload, lost } = await perform(works, self.key, { api, base: () => base, know });
-      self.known = !reload;
+      const done = await perform(works, self.key, { api, base: () => base, know });
+      const { undo, images, reload, lost } = done;
+      // The trash is not part of what the answers tell.
+      self.known = !reload && !out.length;
+      self.reload = reload;
+      then?.(self, done);
       if (lost.length) ask(lost.map((t) => textClash(t, title)), !!self.kept);
       return { undo, images };
     },
@@ -1990,24 +1992,12 @@ function queue(change: Change, message: string | null, undoable: boolean): void 
   keepChange(change);
   const lost = before.boot && after.boot ? lostIn(before.boot, after.boot) : {};
   const entries = (before.trash ?? []).filter((e) => !after.trash?.includes(e));
-  const made = (change.works ?? []).flatMap((w) => (w.do === 'create' ? [w] : []));
   const back = (): void => {
     if (!outbox.cancel(change)) {
-      outbox.add({
-        title: change.title,
-        many: change.many,
-        key: newKey(),
-        mustExist: true,
-        reload: !!change.over || change.reload,
-        ...(change.over ? { over: (b: Bootstrap) => made.reduce((x, w) => drop(x, w.kind, w.input.id), putBack(b, lost)) } : {}),
-        overTrash: (list) => [...list, ...entries.filter((e) => !list.some((x) => x.id === e.id))],
-        send: async (self) => {
-          const undo = change.sent?.undo ?? [];
-          // Only what still is as this change left it may go back.
-          if (undo.length) await perform([after.boot ? stepsOf(after.boot, undo) : { do: 'steps', steps: undo, seen: [] }], self.key, { api, base: () => base, know });
-          return { undo: [] };
-        },
-      });
+      const is = before.boot && after.boot ? lostIn(after.boot, before.boot) : {};
+      const taking = undoing(change, { key: change.key, was: lost, is }, newKey(), entries);
+      outbox.add(taking);
+      keepChange(taking);
     }
     useStore.setState({ toast: tx('store.undone'), toastUndo: false, toastLink: null });
   };
@@ -2015,6 +2005,34 @@ function queue(change: Change, message: string | null, undoable: boolean): void 
     ...(message === null ? {} : { toast: message, toastUndo: undoable, toastLink: null }),
     ...(undoable ? { undoStack: [...s.undoStack, { label: message ?? tx('store.change'), steps: [], change, back }].slice(-UNDO_DEPTH) } : {}),
   }));
+}
+
+/** Takes back what is on its way or done. If it is done, its works say how; if not, that is known once `change` is sent. */
+function undoing(change: Change, undoes: NonNullable<Change['undoes']>, key: string, entries: TrashList['entries'] = [], works?: Work[]): Change {
+  const made = (change.works ?? []).flatMap((w) => (w.do === 'create' ? [w] : []));
+  // Only what still is as this change left it may go back.
+  const steps = (): Work[] => {
+    const undo = change.sent?.undo ?? [];
+    const { boot } = useStore.getState();
+    return undo.length ? [boot ? stepsOf(putBack(boot, undoes.is), undo) : { do: 'steps', steps: undo, seen: [] }] : [];
+  };
+  const known = works ?? (change.sent ? steps() : undefined);
+  return {
+    title: change.title,
+    many: change.many,
+    key,
+    undoes,
+    kept: change.kept,
+    works: known,
+    mustExist: true,
+    reload: !!change.over || change.reload,
+    ...(change.over ? { over: (b: Bootstrap) => made.reduce((x, w) => drop(x, w.kind, w.input.id), putBack(b, undoes.was)) } : {}),
+    overTrash: (list) => [...list, ...entries.filter((e) => !list.some((x) => x.id === e.id))],
+    send: async (self) => {
+      await perform(known ?? steps(), self.key, { api, base: () => base, know });
+      return { undo: [] };
+    },
+  };
 }
 
 /** Moves it to the trash, or with `forGood` through the trash and out of it. */

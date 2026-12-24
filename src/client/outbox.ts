@@ -20,6 +20,8 @@ export type Change = {
   overTrash?: (entries: Entries) => Entries;
   /** "There is no such thing (any more)" counts as a refusal. */
   mustExist?: boolean;
+  /** Takes back what the change with this key did. `was` and `is`: what looked different before and after it. */
+  undoes?: { key: string; was: Lost; is: Lost };
   /** Lies in the local copy too. */
   kept?: boolean;
   /** Brings something back from the trash first. */
@@ -238,7 +240,7 @@ export function without(boot: Bootstrap, kind: Kind, id: string): Bootstrap {
 
 const LISTS = ['tasks', 'milestones', 'releases', 'stages', 'headings', 'projects', 'groups', 'marks', 'pillars', 'terms', 'catalogs', 'notes'] as const;
 type Thing = { id: string };
-type Lost = Partial<Record<(typeof LISTS)[number], { whole: Thing[]; parts: Thing[] }>>;
+export type Lost = Partial<Record<(typeof LISTS)[number], { whole: Thing[]; parts: Thing[] }>>;
 
 /** What is gone in `after`, and of what is different the fields that are. */
 export function lostIn(before: Bootstrap, after: Bootstrap): Lost {
