@@ -191,15 +191,17 @@ because until then anyone who reaches the server can.
 | `TASKER_PORT` | 3000 | The app, the only port people need |
 | `LIVE_PORT` | 3001 | The live server, reachable from this machine only |
 | `TASKER_INSECURE_COOKIE` | 0 | `1` allows sign-in over plain http |
+| `BACKUP_KEY` | none | Encrypts backups. Without it there are none. Keep it in a second place |
 | `SERVER_KEY` | made by the server | Seals the keys of encrypted projects and of AI providers in the database |
 
-**Back up** the `tasker-data` volume. `live-data` holds the last seconds of typing and the merge history of notes.
-Neither Postgres nor Redis is needed.
+**Back up** under `/admin`, Backups: one encrypted zip of everything, on a schedule, to a folder, S3, WebDAV or Google
+Drive, with a message on Telegram, ntfy, Gotify, Discord, Slack or a webhook. It needs `BACKUP_KEY`. How to set it up,
+restore and move to another server: [docs/BACKUP.md](docs/BACKUP.md). Neither Postgres nor Redis is needed.
 
 Encrypted projects open on every device somebody signs in on, because the server keeps their keys. It seals them with
 `SERVER_KEY`, or with the file `server.key` beside the database. Whoever has only the database can read nothing;
-whoever has both, or runs the server, can. If that key is lost, encrypted projects cannot be opened any more, so back
-it up as well, best in another place than the data.
+whoever has both, or runs the server, can. If that key is lost, encrypted projects cannot be opened any more. Backups
+from the admin panel contain it, encrypted with `BACKUP_KEY`.
 
 **AI** is off until an administrator sets it up under `/admin`: choose one of about 290 services (OpenAI, Anthropic,
 Google, NVIDIA, OpenRouter, OpenCode Zen, Ollama and others, or any address that speaks the protocol of OpenAI), enter
@@ -228,6 +230,8 @@ disk. For writing together, also run the program from `live/` with the same `LIV
 - The highest role that applies wins: view, edit (change, add and trash what is inside) or owner (share, trash the
   project, delete for good). Pages follow their project and the pages above them.
 - People without an account can at most change the text of a shared page, never tasks.
+- Google, GitHub or Microsoft can be connected to an account that exists, also with another email: at the first sign-in
+  with its password, or later in the settings. Two accounts are never joined just because the email is the same.
 - An access token has the rights of the person who created it.
 - Sign-in locks for 15 minutes after 10 failed attempts. One address can create 5 accounts per hour.
 - Forgotten password: the administrator creates a one-time link in the settings. For the administrator's own
