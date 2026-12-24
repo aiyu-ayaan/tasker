@@ -55,42 +55,7 @@ export function SignIn({ say }: { say: Say }) {
             </b>
             <span className="muted">{clientId && hasSecret ? tx('settings.on') : tx('settings.off')}</span>
           </summary>
-          <form
-            key={clientId}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              const clientSecret = String(f.get('secret'));
-              save({ provider: { name: p, clientId: String(f.get('id')), ...(clientSecret ? { clientSecret } : {}), origin: location.origin } });
-            }}
-          >
-            <p className="pf-hint">
-              <a href={CONSOLE[p]} target="_blank" rel="noreferrer">
-                {tx('settings.getApp')}
-              </a>
-            </p>
-            <Code lang={tx('settings.redirect')} code={`${location.origin}/api/oauth/${p}/callback`} />
-            <label className="field">
-              <span>{tx('settings.clientId')}</span>
-              <input name="id" required autoComplete="off" defaultValue={clientId} />
-            </label>
-            <label className="field">
-              <span>{tx('settings.clientSecret')}</span>
-              <input
-                name="secret"
-                type="password"
-                autoComplete="new-password"
-                required={!hasSecret}
-                placeholder={hasSecret ? tx('settings.secretKept') : ''}
-              />
-            </label>
-            <button className="btn primary">{tx('settings.save')}</button>{' '}
-            {clientId && (
-              <button type="button" className="btn ghost" onClick={() => save({ provider: { name: p, clientId: '', origin: location.origin } })}>
-                {tx('settings.turnOff')}
-              </button>
-            )}
-          </form>
+          <ProviderForm provider={p} clientId={clientId} hasSecret={hasSecret} save={save} />
           {clientId && hasSecret && mine && (
             <Row
               label={tx('settings.connectMine')}
@@ -106,5 +71,54 @@ export function SignIn({ say }: { say: Say }) {
         </details>
       ))}
     </>
+  );
+}
+
+/** The app made at a provider: where to make it, the address it has to know, and what it gives back. */
+export function ProviderForm({ provider: p, clientId, hasSecret, save, children }: {
+  provider: Provider;
+  clientId: string;
+  hasSecret: boolean;
+  save: (patch: Parameters<typeof api.updateServer>[0]) => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <form
+      key={clientId}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        const clientSecret = String(f.get('secret'));
+        save({ provider: { name: p, clientId: String(f.get('id')), ...(clientSecret ? { clientSecret } : {}), origin: location.origin } });
+      }}
+    >
+      <p className="pf-hint">
+        <a href={CONSOLE[p]} target="_blank" rel="noreferrer">
+          {tx('settings.getApp')}
+        </a>
+      </p>
+      {children}
+      <Code lang={tx('settings.redirect')} code={`${location.origin}/api/oauth/${p}/callback`} />
+      <label className="field">
+        <span>{tx('settings.clientId')}</span>
+        <input name="id" required autoComplete="off" defaultValue={clientId} />
+      </label>
+      <label className="field">
+        <span>{tx('settings.clientSecret')}</span>
+        <input
+          name="secret"
+          type="password"
+          autoComplete="new-password"
+          required={!hasSecret}
+          placeholder={hasSecret ? tx('settings.secretKept') : ''}
+        />
+      </label>
+      <button className="btn primary">{tx('settings.save')}</button>{' '}
+      {clientId && (
+        <button type="button" className="btn ghost" onClick={() => save({ provider: { name: p, clientId: '', origin: location.origin } })}>
+          {tx('settings.turnOff')}
+        </button>
+      )}
+    </form>
   );
 }

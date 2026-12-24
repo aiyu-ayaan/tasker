@@ -18,6 +18,7 @@ import { ModePick } from './ModePick.js';
 import { PageTree } from './NotesNav.js';
 import { projectMenu } from './rowMenu.js';
 import { bookLabels, setCover } from './Cards.js';
+import { ProviderIcon } from '../ProviderIcon.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /**
@@ -222,6 +223,12 @@ export function Sidebar({
 
         {/* Wie im Prototyp gleich ein Feld: Enter legt an, leer passiert nichts. */}
         <NewProject />
+        {state.github?.on && (
+          <button className="nav-i" onClick={() => state.showGithub('restore')}>
+            <ProviderIcon of="github" />
+            <span>{tx('githubUi.restore')}</span>
+          </button>
+        )}
       </div>
 
       {(foreign.length > 0 || !!state.boot?.sharedNotes.length) && (

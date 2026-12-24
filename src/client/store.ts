@@ -1,3 +1,4 @@
+import type { Github } from '@shared/github.js';
 import { decrypt, encrypt } from './encryption.js';
 import { startOpening } from './sealedFiles.js';
 import { checklistToSubtasks, deleteDrawing } from './sealedWork.js';
@@ -377,6 +378,12 @@ type State = {
   leave: (id: string) => Promise<void>;
   setSharing: (id: string | null) => void;
   showEncryption: (id: string | null) => void;
+  /** `null` until asked, and without a session of one's own. */
+  github: Github | null;
+  loadGithub: () => Promise<void>;
+  /** The project whose copy on GitHub is shown, or `'restore'`. */
+  githubDialog: string | null;
+  showGithub: (id: string | null) => void;
   /** Turns encryption of a project on or off. Throws if that did not work; then nothing has changed. */
   setEncryption: (id: string, on: boolean) => Promise<void>;
   /** Je Aufgabe der letzte Auftrag „In Godot verfeinern“ und wie es darum steht. */
@@ -490,6 +497,11 @@ export const useStore = create<State>((set, get) => ({
   },
   setSharing: (sharing) => set({ sharing }),
   showEncryption: (encryption) => set({ encryption }),
+  github: null,
+  // Without an answer the feature just stays away.
+  loadGithub: () => api.github().then((github) => set({ github }), () => undefined),
+  githubDialog: null,
+  showGithub: (githubDialog) => set({ githubDialog }),
   setEncryption: async (id, on) => {
     const projects = get().boot?.projects ?? [];
     // Its sub-projects show up in it, so they go along. It comes last: if one fails, trying again does the rest.

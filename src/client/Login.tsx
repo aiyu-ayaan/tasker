@@ -12,6 +12,7 @@ export const oauthLinked = (): Provider | null => (/^#oauth-linked=(google|githu
 /** What to say to somebody signed in who comes back from there. */
 export function oauthNews(): string | null {
   if (location.hash === '#backup-linked') return tx('backup.driveConnected');
+  if (location.hash === '#github-connected') return tx('githubUi.connected');
   const linked = oauthLinked();
   return linked ? tx('oauth.linked', tx(`settings.provider.${linked}`)) : oauthError();
 }

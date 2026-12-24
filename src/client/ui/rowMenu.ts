@@ -360,6 +360,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
     },
     { label: tx('share.menu'), onSelect: () => store.setSharing(p.id) },
     { label: tx('sealing.menu'), onSelect: () => store.showEncryption(p.id) },
+    ...(store.github?.on ? [{ label: tx('githubUi.menu'), onSelect: () => store.showGithub(p.id) }] : []),
     { label: tx('rowMenu.rename'), kbd: tx('rowMenu.doubleClick'), onSelect: () => store.setEditProject(p.id) },
     // Im selben Dialog steht das Titelbild des Projekts.
     { label: tx('rowMenu.marksCoverImage'), onSelect: () => store.openMarks(p.id) },

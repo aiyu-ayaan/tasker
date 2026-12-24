@@ -19,6 +19,7 @@ import type {
   Undoable,
 } from '@shared/api.js';
 import type { LogEntry } from '@shared/burnup.js';
+import type { Github, GithubAdmin, GithubLinkBody, GithubRepo, GithubRestoreBody, GithubWhen } from '@shared/github.js';
 import type { AddonPresence } from '@shared/events.js';
 import type { ChangelogData } from '@shared/changelog.js';
 import { CLIENT_HEADER } from '@shared/events.js';
@@ -113,6 +114,8 @@ export class ApiError extends Error {
     readonly status: number,
     /** Bei 409: der Stand, den der Server inzwischen hat. */
     readonly current?: unknown,
+    /** What the server says besides the message. */
+    readonly more?: { ask?: string; reconnect?: boolean },
   ) {
     super(message);
   }
@@ -138,7 +141,7 @@ export async function request<T>(path: string, init?: RequestInit, before?: (bod
     },
   });
   const raw = await res.text().catch(() => '');
-  let body: { error?: string; current?: unknown } | null = null;
+  let body: { error?: string; current?: unknown; ask?: string; reconnect?: boolean } | null = null;
   try {
     body = JSON.parse(raw);
   } catch {
@@ -148,7 +151,7 @@ export async function request<T>(path: string, init?: RequestInit, before?: (bod
   if (concerns) sealer.learn(body);
   await before?.(body);
   if (concerns) body = await sealer.open(body);
-  if (!res.ok) throw new ApiError(body?.error ?? `HTTP ${res.status}`, res.status, body?.current);
+  if (!res.ok) throw new ApiError(body?.error ?? `HTTP ${res.status}`, res.status, body?.current, body ?? undefined);
   return body as T;
 }
 
@@ -514,6 +517,21 @@ export const api = {
     if (params.projectId) q.set('projectId', params.projectId);
     return request<ArchivePage>(`/api/archive?${q}`);
   },
+
+  github: () => request<Github>('/api/github'),
+  githubLink: (project: string, body: GithubLinkBody) => request<Github & { key: string | null }>(`/api/github/projects/${project}`, { method: 'PUT', body: JSON.stringify(body) }),
+  githubSend: (project: string, replace = false) => post<Github>(`/api/github/projects/${project}/sync`, { replace }),
+  githubWhen: (project: string, when: GithubWhen) => request<Github>(`/api/github/projects/${project}`, { method: 'PATCH', body: JSON.stringify({ when }) }),
+  githubStop: (project: string) => request<Github>(`/api/github/projects/${project}`, { method: 'DELETE' }),
+  githubKey: (project: string) => request<Github & { key: string | null }>(`/api/github/projects/${project}/key`),
+  /** Now a readable copy may be replaced by the encrypted one. */
+  githubKeySaved: (project: string) => post<Github>(`/api/github/projects/${project}/key-saved`),
+  githubRepos: () => request<Github & { repos: GithubRepo[] }>('/api/github/repos'),
+  githubRestore: (body: GithubRestoreBody) => post<Github>('/api/github/restore', body),
+  githubForgetRestore: () => request<Github>('/api/github/restore', { method: 'DELETE' }),
+  githubDisconnect: () => request<Github>('/api/github/account', { method: 'DELETE' }),
+  githubAdmin: () => request<GithubAdmin>('/api/admin/github'),
+  turnGithub: (on: boolean) => request<GithubAdmin>('/api/admin/github', { method: 'PUT', body: JSON.stringify({ on }) }),
 
   trash: () => request<TrashList>('/api/trash'),
 

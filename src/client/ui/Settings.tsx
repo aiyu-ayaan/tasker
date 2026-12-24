@@ -130,6 +130,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
 /* --------------------------------------------------------------- General */
 
 function AccountPane({ account, onAccount, onLogout }: AccountProps) {
+  const github = useStore((s) => s.github);
   const say = useStore((s) => s.say);
   const [other, setOther] = useState<Connections | null>(null);
   useEffect(() => {
@@ -198,7 +199,7 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
         <span className="muted">{account.email}</span>
       </Row>
 
-      {providers.length > 0 && <h3>{tx('settings.connected')}</h3>}
+      {(providers.length > 0 || !!github?.account) && <h3>{tx('settings.connected')}</h3>}
       {providers.map((p) => {
         const mine = other?.connected.filter((c) => c.provider === p) ?? [];
         return mine.length ? (
@@ -216,6 +217,8 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
         );
       })}
 
+      {github?.account && <GithubCopies login={github.account.login} projects={github.syncs.length} />}
+
       <h3>{tx('dialogs.password')}</h3>
       {other && !other.password ? <p className="pf-hint">{tx('settings.noPassword')}</p> : <PasswordForm />}
 
@@ -226,6 +229,36 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
         </button>
       </Row>
     </>
+  );
+}
+
+/** The connection for copies on GitHub, not the one to sign in with. */
+function GithubCopies({ login, projects }: { login: string; projects: number }) {
+  const say = useStore((s) => s.say);
+  const [sure, setSure] = useState(false);
+  const disconnect = (): void => {
+    void api.githubDisconnect().then(
+      (github) => useStore.setState({ github }),
+      (e: unknown) => say(message(e, tx('dialogs.savingFailed'))),
+    );
+  };
+  return (
+    <Row icon={<ProviderIcon of="github" />} label={tx('githubUi.copies')} hint={sure ? tx('githubUi.disconnectSure') : tx('githubUi.copiesHint', login, projects)}>
+      {sure ? (
+        <>
+          <button className="btn danger-solid" onClick={disconnect}>
+            {tx('settings.disconnect')}
+          </button>
+          <button className="btn ghost" autoFocus onClick={() => setSure(false)}>
+            {tx('githubUi.cancel')}
+          </button>
+        </>
+      ) : (
+        <button className="btn" onClick={() => setSure(true)}>
+          {tx('settings.disconnect')}
+        </button>
+      )}
+    </Row>
   );
 }
 

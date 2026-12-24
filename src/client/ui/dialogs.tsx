@@ -19,6 +19,7 @@ export function Modal({
   children,
   wide = false,
   closeLabel = tx('dialogs.done'),
+  blocked = false,
 }: {
   title: string;
   sub?: string;
@@ -27,21 +28,24 @@ export function Modal({
   wide?: boolean;
   /** Die Hilfe schließt im Prototyp mit „Schließen“, die übrigen Dialoge mit „Fertig“. */
   closeLabel?: string;
+  /** Something has to be done here before it closes. */
+  blocked?: boolean;
 }) {
-  useBackClose(onClose);
+  const close = blocked ? () => undefined : onClose;
+  useBackClose(close);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        close();
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+  }, [close]);
 
   return (
-    <div className="help" onClick={onClose}>
+    <div className="help" onClick={close}>
       <div
         className={`help-card ${wide ? 'wide' : ''}`}
         role="dialog"
@@ -52,7 +56,7 @@ export function Modal({
         {sub && <p className="muted dlg-sub">{sub}</p>}
         {children}
         <p className="dlg-foot">
-          <button className="btn" onClick={onClose}>
+          <button className="btn" disabled={blocked} onClick={close}>
             {closeLabel}
           </button>
         </p>

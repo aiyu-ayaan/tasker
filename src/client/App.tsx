@@ -9,6 +9,7 @@ import { hideSplash } from './splash.js';
 import { Login, oauthNews, resetToken } from './Login.js';
 import { EncryptionDialog, LockedNote } from './ui/Encryption.js';
 import { ShareDialog } from './ui/Share.js';
+import { GITHUB_BACK, GithubDialog } from './ui/Github.js';
 import { doneCandidates } from '@shared/outline.js';
 import { archiveWorkspace, currentProjectId, onlyTasks, pageAlone, partsOf, scopeProjectIds, shownNote, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
@@ -77,6 +78,7 @@ import { LayoutSwitch } from './ui/Cards.js';
 import { ModePick } from './ui/ModePick.js';
 import type { ProjectMode } from '@shared/model.js';
 import { tx } from '../shared/i18n/index.js';
+import { ProviderIcon } from './ProviderIcon.js';
 
 export function App() {
   const [account, setAccount] = useState<Account | null>(null);
@@ -102,9 +104,13 @@ export function App() {
         setAccount(r.account);
         // How connecting an account elsewhere went; without anyone signed in, the sign-in screen says it.
         const news = oauthNews();
+        // The dialog one left for GitHub from. Forgotten if one does not come back from there.
+        const back = sessionStorage.getItem(GITHUB_BACK);
+        sessionStorage.removeItem(GITHUB_BACK);
         if (news) {
           history.replaceState(null, '', location.pathname);
           useStore.getState().say(news);
+          if (back) useStore.getState().showGithub(back);
         }
       })
       .catch(() => setAccount(null))
@@ -166,6 +172,9 @@ function Shell({
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (account && !FILE) void useStore.getState().loadGithub();
+  }, [account?.id]);
 
   const answered = !!ws || !!error;
   useEffect(() => {
@@ -328,11 +337,17 @@ function Shell({
           <h1>{tx('app.noProjectYet')}</h1>
           <p className="muted lead-sm">{tx('app.createOneToGetStarted')}</p>
           <FirstProject />
+          {state.github?.on && (
+            <button className="btn gh-restore" onClick={() => state.showGithub('restore')}>
+              <ProviderIcon of="github" /> {tx('githubUi.restore')}
+            </button>
+          )}
           <p className="login-other">
             {tx('app.signedInAs', account?.email ?? '')}{' '}
             <button onClick={() => void logout()}>{tx('dialogs.signOut')}</button>
           </p>
         </div>
+        <GithubDialog />
       </main>
     );
   }
@@ -518,6 +533,7 @@ function Shell({
         )}
         {state.sharing && <ShareDialog key={state.sharing} id={state.sharing} onClose={() => state.setSharing(null)} />}
         {state.encryption && <EncryptionDialog id={state.encryption} onClose={() => state.showEncryption(null)} />}
+        <GithubDialog />
         {dialog === 'profile' && account && (
           <SettingsDialog
             account={account}
