@@ -8,6 +8,7 @@ const en = require('../src/shared/i18n/en.json');
 const { signInOutside, signInUrl } = require('./signin.cjs');
 const { openWindow, pageInFront } = require('./window.cjs');
 const { installUpdates } = require('./updates.cjs');
+const { refreshIcon } = require('./icon.cjs');
 
 const SETUP_FILE = join(__dirname, 'setup.html');
 const SETUP_URL = pathToFileURL(SETUP_FILE).href;
@@ -140,6 +141,7 @@ ipcMain.handle('connect', async (event, address) => {
 });
 
 void app.whenReady().then(() => {
+  if (process.env.APPIMAGE) refreshIcon(process.env.XDG_DATA_HOME || join(app.getPath('home'), '.local/share'));
   server = readServer();
   const allowed = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write']);
   session.defaultSession.setPermissionRequestHandler((contents, permission, done) =>

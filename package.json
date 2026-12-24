@@ -103,14 +103,13 @@
     },
     "files": [
       "electron/**",
-      "src/client/public/icon-512.png",
       "src/client/public/splash.css",
       "src/shared/i18n/en.json",
       "src/shared/updates.mjs",
       "package.json",
       "!node_modules/**"
     ],
-    "icon": "src/client/public/icon-512.png",
+    "icon": "electron/icon.png",
     "linux": {
       "target": "AppImage",
       "artifactName": "${productName}-${version}.${ext}",

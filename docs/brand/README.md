@@ -8,6 +8,7 @@ A solid T with one task tucked under its arm. The symbol is drawn in a square of
 | `symbol-black.svg`, `symbol-white.svg` | One colour only |
 | `logo.svg`, `logo-on-dark.svg` | Mark and name (Schibsted Grotesk Bold, as outlines) |
 | `app-icon.svg` | Source of `src/client/public/icon-*.png`; the mark stays inside the maskable safe zone |
+| `desktop-icon.svg` | Source of `electron/icon.png`: rounded, because Linux and Windows show an icon as it is |
 
 | | On light | On dark | App icon |
 |---|---|---|---|

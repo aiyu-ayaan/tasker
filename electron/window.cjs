@@ -2,6 +2,7 @@
 // So nothing the server's page draws can cover the bar, and the page needs to know nothing about it.
 const { BrowserWindow, Menu, WebContentsView, ipcMain, nativeTheme } = require('electron');
 const { join } = require('node:path');
+const { ICON } = require('./icon.cjs');
 const en = require('../src/shared/i18n/en.json');
 
 const BAR = 36;
@@ -21,7 +22,7 @@ function openWindow({ width, height, webPreferences, webContents }) {
     minWidth: 360,
     minHeight: 300,
     backgroundColor: systemColor(),
-    icon: join(__dirname, '../src/client/public/icon-512.png'),
+    icon: ICON,
     titleBarStyle: 'hidden',
     // On macOS the system places its own buttons; elsewhere it draws them in these colours.
     ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: systemColor(), height: BAR - 1 } }),
