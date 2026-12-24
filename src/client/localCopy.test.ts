@@ -68,7 +68,7 @@ describe('the local copy', () => {
     const sent: string[] = [];
     const box = new Outbox({
       changed: () => later.only(new Set(box.changes.map((c) => c.key))),
-      refused: assert.fail,
+      refused: () => assert.fail(),
       held: () => {},
       settle: async () => true,
     });

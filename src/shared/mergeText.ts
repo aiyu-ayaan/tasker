@@ -51,9 +51,9 @@ function hunks(base: string[], next: string[]): { from: number; to: number; line
 
 /**
  * Two devices changed the same text. Changes in different places are both kept;
- * where they overlap, `ours` wins and `lost` says that theirs was dropped.
+ * where they overlap, `ours` wins and `lost` says that theirs was dropped. With `both`, theirs then follows ours.
  */
-export function mergeText(base: string, ours: string, theirs: string): { text: string; lost: boolean } {
+export function mergeText(base: string, ours: string, theirs: string, both = false): { text: string; lost: boolean } {
   const whole = mergeSpot(base, ours, theirs);
   if (!whole.lost) return whole;
   // Each may have changed several places: line by line, only where they meet has to be decided.
@@ -89,6 +89,7 @@ export function mergeText(base: string, ours: string, theirs: string): { text: s
     };
     const spot = mergeSpot(lines.slice(from, to).join('\n'), as(mine), as(other));
     lost ||= spot.lost;
+    if (both && spot.lost) spot.text = [as(mine), as(other)].filter(Boolean).join('\n');
     out.push(...lines.slice(at, from));
     // No line at all is something else than an empty one.
     if (spot.text || [...mine, ...other].some((h) => h.lines.length)) out.push(spot.text);

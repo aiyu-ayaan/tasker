@@ -229,6 +229,8 @@ export type TrashEntry = {
   color: string | null;
   /** Nur bei einem Bild: darüber holt die Ansicht die Vorschau. */
   imageId: string | null;
+  /** The ids of what comes back with it. */
+  holds: string[];
 };
 
 export type TrashList = { days: number; entries: TrashEntry[] };

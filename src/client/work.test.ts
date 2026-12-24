@@ -206,6 +206,20 @@ describe('sending', () => {
     await assert.rejects(send([back]), { status: 409 });
   });
 
+  it('says what somebody else wrote in the same place of a text, and what is in the trash names what it holds', async () => {
+    const id = await task('a', { desc: 'old' });
+    const mine = editOf(base, 'task', id, { desc: 'mine' });
+    await api.patch('task', id, get(id).version, { desc: 'theirs' }, 'x'.repeat(20));
+    const { lost } = await send([mine]);
+    assert.deepEqual(lost, [{ kind: 'task', id, base: 'old', ours: 'mine', theirs: 'theirs' }]);
+    assert.equal(get(id).desc, 'mine');
+    await call('DELETE', `/kind/task/${id}`);
+    const { entries } = await call<{ entries: { holds: string[] }[] }>('GET', '/trash');
+    assert.ok(entries.some((e) => e.holds.includes(id)));
+    // Known here still, but no longer there.
+    await assert.rejects(send([editOf(base, 'task', id, { prio: 1 })]), { status: 404 });
+  });
+
   it('moves something although somebody else has renamed it, but not away from a new place', async () => {
     const [a, b, c] = [await task('a'), await task('b'), await task('c')];
     const into = (id: string): Work => stepsOf(base, [{ op: 'move', id, version: get(id).version, target: { parentId: c } }]);

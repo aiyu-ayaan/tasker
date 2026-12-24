@@ -2048,6 +2048,8 @@ export type TrashEntry = {
   color: string | null;
   /** Nur bei einem Bild: darüber holt die Ansicht die Vorschau. */
   imageId: string | null;
+  /** The ids of what comes back with it. */
+  holds: string[];
 };
 
 /** Nach dieser Frist räumt sich der Papierkorb selbst auf. */
@@ -2088,6 +2090,7 @@ export function loadTrash(ctx: DbCtx, scope: Scope): TrashEntry[] {
       milestoneCount: p.milestones?.length ?? 0,
       color: p.kind === 'project' ? ((p.row['color'] as string | undefined) ?? null) : null,
       imageId: p.kind === 'image' ? ((p.row['id'] as string | undefined) ?? null) : null,
+      holds: [p.row, ...(p.tasks ?? []), ...(p.notes ?? []), ...(p.milestones ?? [])].map((x) => String(x['id'])),
     };
   });
 }
