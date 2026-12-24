@@ -42,7 +42,8 @@ fun rememberPresent(state: TaskerState): List<Present> {
     val tasker = LocalShell.current.tasker
     // A page opened by its link has no project around it.
     val alone = state.file != null && state.boot?.projects?.none { it.id == state.file } != false
-    val ids = if (state.boot?.live == true && !alone) state.projectIds.take(MAX_ROOMS) else emptyList()
+    // A project the server does not have yet has no room: it is joined once it is there.
+    val ids = if (state.boot?.live == true && !alone) state.projectIds.take(MAX_ROOMS).filterNot(state::unsent) else emptyList()
     var rooms by remember { mutableStateOf(emptyList<LivePage>()) }
     var present by remember { mutableStateOf(emptyList<Present>()) }
     DisposableEffect(ids) {
