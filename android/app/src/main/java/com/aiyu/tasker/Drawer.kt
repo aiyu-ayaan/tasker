@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aiyu.tasker.engine.logic.*
@@ -26,7 +27,7 @@ import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.*
 import com.aiyu.tasker.ui.theme.hexColor
 
-/** The desktop's sidebar: projects with their pages, then the filters for tasks, the account below. */
+/** The desktop's sidebar: projects with their pages, then the filters for tasks. The account and the settings stay in sight below. */
 @Composable
 fun Drawer(state: TaskerState, onDone: () -> Unit) {
     val shell = LocalShell.current
@@ -56,28 +57,50 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
         node.kids.forEach { project(it, depth + 1) }
         noteTree(pages).forEach { page(it, depth + 1, state, shell, onDone) }
     }
-    LazyColumn(contentPadding = PaddingValues(12.dp)) {
-        item {
-            Row(Modifier.padding(start = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                TaskerMark(Modifier.size(28.dp)); Text(stringResource(R.string.tasker), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                IconButton({ shell.open(Layer.Settings); onDone() }) { if (state.account != null) Avatar(state.account!!.avatar.ifEmpty { state.account!!.name.take(1) }, size = 36.dp) else Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
+    Column(Modifier.fillMaxHeight()) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
+            item {
+                Row(Modifier.padding(start = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    TaskerMark(Modifier.size(28.dp)); Text(stringResource(R.string.tasker), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+            if (state.file == null) {
+                item { SectionTitle(stringResource(R.string.projects), Modifier.padding(start = 12.dp)) { if (state.account != null) IconButton({ shell.open(Layer.NewProject(null)); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_project)) } } }
+                item { Entry(state.scope == TaskerState.ALL, 0, { t.setScope(TaskerState.ALL); onDone() }) { Icon(Icons.Rounded.Workspaces, null, Modifier.size(18.dp)); Text(stringResource(R.string.all_projects), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Small(open.values.sum().toString()) } }
+            }
+            tree.forEach { project(it, 0) }
+            if (foreign.isNotEmpty() || boot.sharedNotes.isNotEmpty()) {
+                if (state.file == null) item { SectionTitle(stringResource(R.string.shared_with_me), Modifier.padding(start = 12.dp)) }
+                shared.forEach { project(it, 0) }
+                for (n in boot.sharedNotes) item("sn-${n.id}") { Entry(false, 0, { t.openLink(t.api.shareLink(n.id)); onDone() }) { Text(n.icon.ifEmpty { "📄" }); Column(Modifier.weight(1f)) { Text(n.title.ifBlank { stringResource(R.string.untitled_page) }); Small(stringResource(R.string.shared_by, n.owner)) } } }
+            }
+            if (state.view != View.Notes) filters(state, ws, shell)
+            if (state.file == null) item {
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                Entry(state.view == View.Trash, 0, { t.setView(View.Trash); onDone() }) { Icon(Icons.Rounded.Delete, null); Text(stringResource(R.string.view_trash), Modifier.weight(1f)); state.trash?.entries?.size?.takeIf { it > 0 }?.let { Small(it.toString()) } }
             }
         }
-        if (state.file == null) {
-            item { SectionTitle(stringResource(R.string.projects), Modifier.padding(start = 12.dp)) { if (state.account != null) IconButton({ shell.open(Layer.NewProject(null)); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_project)) } } }
-            item { Entry(state.scope == TaskerState.ALL, 0, { t.setScope(TaskerState.ALL); onDone() }) { Icon(Icons.Rounded.Workspaces, null, Modifier.size(18.dp)); Text(stringResource(R.string.all_projects), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Small(open.values.sum().toString()) } }
+        HorizontalDivider()
+        Me(state.account) { shell.open(it); onDone() }
+    }
+}
+
+/** Who one is, and the way to the settings: always at the foot of the drawer. */
+@Composable
+private fun Me(account: Account?, open: (Layer) -> Unit) = Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (account == null) Entry(false, 0, { open(Layer.Settings) }) { Icon(Icons.Rounded.Settings, null); Text(stringResource(R.string.settings)) }
+    else {
+        Row(
+            Modifier.weight(1f).clip(MaterialTheme.shapes.extraLarge).clickable(role = Role.Button, onClickLabel = stringResource(R.string.profile)) { open(Layer.SettingsPart(Layer.SettingsPart.Part.Profile)) }.padding(8.dp),
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+            Avatar(account.avatar.ifEmpty { account.name.take(1) })
+            Column(Modifier.weight(1f)) {
+                Text(account.name.ifEmpty { account.email }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Text(account.email, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            }
         }
-        tree.forEach { project(it, 0) }
-        if (foreign.isNotEmpty() || boot.sharedNotes.isNotEmpty()) {
-            if (state.file == null) item { SectionTitle(stringResource(R.string.shared_with_me), Modifier.padding(start = 12.dp)) }
-            shared.forEach { project(it, 0) }
-            for (n in boot.sharedNotes) item("sn-${n.id}") { Entry(false, 0, { t.openLink(t.api.shareLink(n.id)); onDone() }) { Text(n.icon.ifEmpty { "📄" }); Column(Modifier.weight(1f)) { Text(n.title.ifBlank { stringResource(R.string.untitled_page) }); Small(stringResource(R.string.shared_by, n.owner)) } } }
-        }
-        if (state.view != View.Notes) filters(state, ws, shell)
-        if (state.file == null) item {
-            HorizontalDivider(Modifier.padding(vertical = 12.dp))
-            Entry(state.view == View.Trash, 0, { t.setView(View.Trash); onDone() }) { Icon(Icons.Rounded.Delete, null); Text(stringResource(R.string.view_trash), Modifier.weight(1f)); state.trash?.entries?.size?.takeIf { it > 0 }?.let { Small(it.toString()) } }
-        }
+        IconButton({ open(Layer.Settings) }) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
     }
 }
 
