@@ -5,7 +5,15 @@ import { tx } from '../shared/i18n/index.js';
 
 /** Its message is for the person whose repository it is. `reconnect`: GitHub does not take the token any more. */
 export class GithubError extends Error {
-  constructor(message: string, readonly status = 0, readonly reconnect = false) {
+  constructor(
+    message: string,
+    readonly status = 0,
+    readonly reconnect = false,
+    /** GitHub wants to be left alone until then. */
+    readonly until: number | null = null,
+    /** Trying again changes nothing before somebody has done something about it. */
+    readonly stuck = reconnect,
+  ) {
     super(message);
   }
 }
@@ -18,8 +26,18 @@ export type Change = { path: string; text: string } | { path: string; sha: strin
 /** The name git gives to these bytes. */
 export const gitHash = (b: Buffer | string): string => createHash('sha1').update(`blob ${Buffer.byteLength(b)}\0`).update(b).digest('hex');
 
-export function githubApi(token: string, get: typeof fetch) {
+/** When GitHub says to stop. Whoever goes on asking then can lose the account, so rather too long than too short. */
+function breakUntil(h: Headers, now: number): number {
+  const after = Number(h.get('retry-after')) * 1000;
+  const reset = h.get('x-ratelimit-remaining') === '0' ? Number(h.get('x-ratelimit-reset')) * 1000 - now : 0;
+  const wait = Math.max(after || 0, reset || 0, 15 * 60_000);
+  return now + Math.min(wait, 24 * 3600_000);
+}
+
+/** `write`: called before everything that makes something at GitHub; it may wait, or refuse. */
+export function githubApi(token: string, get: typeof fetch, write: () => Promise<void>, now: () => number = Date.now) {
   const call = async (method: string, path: string, body?: unknown, raw = false): Promise<any> => {
+    if (method !== 'GET') await write();
     let res: Response;
     try {
       res = await get(`https://api.github.com${path}`, {
@@ -40,7 +58,9 @@ export function githubApi(token: string, get: typeof fetch) {
     if (res.ok) return raw ? Buffer.from(await res.arrayBuffer()) : res.status === 204 ? null : res.json();
     const said = ((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? '';
     if (res.status === 401) throw new GithubError(tx('github.reconnect'), 401, true);
-    if (res.status === 429 || (res.status === 403 && (res.headers.get('x-ratelimit-remaining') === '0' || res.headers.has('retry-after')))) throw new GithubError(tx('github.busy'), 429);
+    if (res.status === 429 || (res.status === 403 && (res.headers.get('x-ratelimit-remaining') === '0' || res.headers.has('retry-after') || /rate limit|abuse/i.test(said)))) {
+      throw new GithubError(tx('github.busy'), 429, false, breakUntil(res.headers, now()));
+    }
     if (res.status !== 404 && res.status !== 409) console.error(`github: ${method} ${path.split('/').slice(4).join('/')} answered ${res.status}`, said);
     throw new GithubError(tx('github.refused', said || res.status), res.status);
   };

@@ -982,6 +982,8 @@ export const githubAccounts = sqliteTable('github_account', {
   login: text('login').notNull(),
   /** The token, sealed with the key of the server. */
   sealed: text('sealed').notNull(),
+  /** GitHub has asked for a break: until then nothing at all is asked of it for this person. */
+  notBefore: text('not_before'),
 });
 
 /** A project that is kept in a repository. */
@@ -1003,6 +1005,14 @@ export const githubSyncs = sqliteTable(
     hash: text('hash'),
     at: text('at'),
     error: text('error'),
+    /** When it is sent: `manual`, `time` (every `every` hours) or `changes` (after `every` of them, and what is left once a day). */
+    mode: text('mode', { enum: ['manual', 'time', 'changes'] }).notNull().default('time'),
+    every: integer('every').notNull().default(1),
+    /** How many things have changed since. */
+    changes: integer('changes').notNull().default(0),
+    /** When it was tried last, and how often in a row it went wrong. */
+    triedAt: text('tried_at'),
+    failures: integer('failures').notNull().default(0),
     createdAt: text('created_at').notNull().default(now),
   },
   (t) => [index('github_sync_user_idx').on(t.userId), uniqueIndex('github_sync_repo_idx').on(t.repo)],

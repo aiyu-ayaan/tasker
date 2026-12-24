@@ -48,11 +48,36 @@ In the menu of a project choose **Keep on GitHub**. Only the owner of the projec
 can see it and whether the copy is encrypted, then **Start**.
 
 - Sub-projects go along.
-- A change is sent about a minute after the last one, and at the latest after ten minutes of steady work.
 - It goes one way, from Tasker to GitHub. What somebody changes in Tasker's files on GitHub is written over. Other files in
   the repository are left alone.
 - Not sent: the trash, who the project is shared with, accounts and settings.
 - A repository that already has something else in it is refused.
+
+### When it is sent
+
+You choose, and can change it at any time:
+
+| Choice | What happens |
+|---|---|
+| Every hour, 6 hours or day | Everything that changed since goes at once. Every hour is the default |
+| After 10, 25 or 100 changes | Writing in one page for an hour is one change. What is left goes once a day |
+| Only when I press Sync now | Nothing goes by itself |
+
+If nothing has changed, GitHub is not asked at all. The server does this by itself from the moment it starts, also when nobody has
+Tasker open. The Android app reminds it in the background about every half hour.
+
+### So that GitHub does not take you for a spammer
+
+GitHub can lock accounts that write too much. Tasker keeps these limits for each person, over all their projects, whatever
+anybody presses:
+
+- By itself a project is sent at most every 15 minutes, with the button at most every 2 minutes.
+- One thing at a time, with a pause of one and a half seconds, and at most 300 an hour. GitHub allows 500. A project with very many
+  pictures therefore needs some hours the first time and goes on where it stopped.
+- At most 5 new repositories an hour.
+- If GitHub asks for a break, nothing at all is sent for as long as it says, and at least 15 minutes. This also holds after a restart.
+- If something goes wrong, Tasker waits 15 minutes, then 30, then an hour, up to a day. If only you can put it right, for example
+  because the repository was deleted, it stops and says so.
 
 **Stop** ends it. The repository stays on GitHub as it is.
 
@@ -101,14 +126,14 @@ not shown either; only the name of the repository, which you choose, is.
 
 ## When something goes wrong
 
-Tasker shows the reason in **Keep on GitHub** and tries again by itself, at first after five minutes, later less often.
+Tasker shows the reason in **Keep on GitHub**. What may pass by itself it tries again, less and less often.
 
 | Message | What to do |
 |---|---|
 | GitHub no longer accepts the connection | Connect again. The app was removed at GitHub, or its secret was renewed |
 | The repository is public now | It was private when it was set up. Make it private again, or stop and set it up anew |
 | There is no such repository | It was deleted or renamed. Stop and start again with the new name |
-| GitHub asks for a break | Many pictures or files at once. It goes on by itself where it stopped |
+| GitHub asks for a break | Nothing. It goes on by itself where it stopped |
 | The project is too large | One part is larger than 95 MB, which GitHub does not take |
 
 A single picture or file above 95 MB is left out of the copy.

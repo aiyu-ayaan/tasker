@@ -4,6 +4,15 @@ import { z } from 'zod';
 
 export const REPO = /^[\w.-]{1,39}\/[\w.-]{1,100}$/;
 
+/** When a project is sent. By changes, what is left goes once a day. */
+export const githubWhen = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('manual') }),
+  z.object({ mode: z.literal('time'), hours: z.union([z.literal(1), z.literal(6), z.literal(24)]) }),
+  z.object({ mode: z.literal('changes'), count: z.union([z.literal(10), z.literal(25), z.literal(100)]) }),
+]);
+export type GithubWhen = z.infer<typeof githubWhen>;
+export const githubWhenBody = z.object({ when: githubWhen });
+
 export const githubLinkBody = z.object({
   /** Only its name; it belongs to the person. */
   name: z.string().trim().regex(/^[\w.-]{1,100}$/).refine((n) => n !== '.' && n !== '..'),
@@ -11,6 +20,7 @@ export const githubLinkBody = z.object({
   encrypted: z.boolean(),
   /** There is a project of Tasker in it already, and it may be written over. */
   replace: z.boolean().default(false),
+  when: githubWhen.default({ mode: 'time', hours: 1 }),
 });
 export type GithubLinkBody = z.input<typeof githubLinkBody>;
 
@@ -31,6 +41,13 @@ export type GithubSync = {
   at: string | null;
   error: string | null;
   running: boolean;
+  when: GithubWhen;
+  /** How many things have changed since it was sent. */
+  changes: number;
+  /** When it goes by itself the next time. */
+  next: string | null;
+  /** Before then not even the button sends anything, so that GitHub does not take the person for a spammer. */
+  waitUntil: string | null;
 };
 export type GithubRestore = { repo: string; done: number; total: number; projectId: string | null; error: string | null };
 /** `on`: the administrator has set it up. Otherwise clients show nothing of it. */

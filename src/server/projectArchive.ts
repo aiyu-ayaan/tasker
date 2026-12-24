@@ -248,12 +248,33 @@ function checkTrees(rows: Rows): void {
   }
 }
 
+/** Leaves out what belongs to something that is not there, and then what belongs to that. */
+function dropLoose(rows: Rows): void {
+  const at = new Map<string, string>();
+  for (const [part, { prefix }] of Object.entries(PARTS)) if (prefix) for (const r of rows[part]!) at.set(String(r['id']), part);
+  const found = (to: string, id: unknown): boolean => typeof id === 'string' && at.has(id) && (to === '*' || at.get(id) === to);
+  for (let again = true; again; ) {
+    again = false;
+    for (const [part, p] of Object.entries(PARTS)) {
+      const needed = (Object.values(getTableColumns(p.table)) as SQLiteColumn[]).filter((c) => c.notNull && p.refs?.[c.name]).map((c) => c.name);
+      const stays = (r: Row): boolean =>
+        // A drawing has one of two owners.
+        needed.every((c) => found(p.refs![c]!, r[c])) && (part !== 'drawing' || found('task', r['task_id']) !== found('milestone', r['milestone_id']));
+      const gone = new Set(rows[part]!.filter((r) => !stays(r)));
+      if (!gone.size) continue;
+      if (p.prefix) for (const r of gone) at.delete(String(r['id']));
+      rows[part] = rows[part]!.filter((r) => !gone.has(r));
+      again = true;
+    }
+  }
+}
+
 /** Texts in which `$142` is a reference. In a title it could be an amount of money. */
 const WITH_REFS = new Set(['desc', 'changelog', 'before', 'after']);
 /** Texts in which ids stand: links to pages, pictures and files. */
 const WITH_IDS = new Set([...WITH_REFS, 'label_covers', 'rows', 'shapes', 'preview_svg']);
 
-/** Gives everything a new id, wherever it is named, and drops what names something that is not there. */
+/** Gives everything a new id, wherever it is named. */
 function renumber(ctx: DbCtx, rows: Rows): { rows: Rows; ids: Map<string, string> } {
   const ids = new Map<string, string>();
   const at = new Map<string, string>();
@@ -283,8 +304,7 @@ function renumber(ctx: DbCtx, rows: Rows): { rows: Rows; ids: Map<string, string
   };
   const out: Rows = {};
   for (const [part, p] of Object.entries(PARTS)) {
-    const nullable = new Map((Object.values(getTableColumns(p.table)) as SQLiteColumn[]).map((c) => [c.name, !c.notNull]));
-    out[part] = rows[part]!.flatMap((r) => {
+    out[part] = rows[part]!.map((r) => {
       const row: Row = {};
       for (const [c, value] of Object.entries(r)) {
         const to = p.refs?.[c];
@@ -292,12 +312,11 @@ function renumber(ctx: DbCtx, rows: Rows): { rows: Rows; ids: Map<string, string
         else if (to) {
           const kind = at.get(String(value));
           row[c] = value !== null && kind && (to === '*' || to === kind) ? ids.get(String(value))! : null;
-          if (row[c] === null && !nullable.get(c)) return [];
         } else if (typeof value === 'string' && WITH_IDS.has(c)) row[c] = packed.has(`${part}.${c}`) ? pack(moved(c, unpack(value))) : moved(c, value);
         else row[c] = value;
       }
       if ('version' in row) row['version'] = 1;
-      return [row];
+      return row;
     });
   }
   return { rows: out, ids };
@@ -317,6 +336,7 @@ const insertRows = (ctx: DbCtx, part: string, list: Row[]): void => {
 export async function importProject(ctx: DbCtx, userId: string, given: Rows, fetch: (name: string) => Promise<Buffer | null>, step?: (done: number, total: number) => void): Promise<string> {
   checkTrees(given);
   const [first] = given['project']!;
+  dropLoose(given);
   const { rows, ids } = renumber(ctx, given);
   const root = rows['project']!.find((p) => p['id'] === ids.get(String(first!['id'])))!;
   // Everything hangs below the one project, whatever was written there.
@@ -374,6 +394,8 @@ export async function importProject(ctx: DbCtx, userId: string, given: Rows, fet
       there.file.push({ ...row, size: bytes.length, sealed: keys.has(home) ? home : null });
     }
     Object.assign(rows, there);
+    const pictures = new Set(there.image.map((r) => r['id']));
+    for (const [part, p] of Object.entries(PARTS)) if (p.refs?.['cover_image_id']) for (const r of rows[part]!) if (!pictures.has(r['cover_image_id']!)) r['cover_image_id'] = null;
     await turnTexts(rows, keys, (key, home, value, label) => (label ? sealName : sealText)(key, home, asText(value)));
 
     ctx.sqlite.transaction(() => {

@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomInt } from 'node:crypto';
-import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib';
+import { promisify } from 'node:util';
+import { brotliCompress, brotliDecompressSync, constants } from 'node:zlib';
 import { z } from 'zod';
-import type { Github, GithubAdmin, GithubRepo, GithubRestore, githubLinkBody, githubRestoreBody } from '../shared/github.js';
+import type { Github, GithubAdmin, GithubRepo, GithubRestore, GithubWhen, githubLinkBody, githubRestoreBody } from '../shared/github.js';
 import { importKey, openBytes, sealBytes, type Bytes, type Key } from '../shared/sealed.js';
 import { tx } from '../shared/i18n/index.js';
 import { isOwner } from './access.js';
@@ -28,6 +29,8 @@ export class GithubAsk extends Error {
     super(message);
   }
 }
+/** Trying again by itself would only bother GitHub. */
+const stuck = (message: string): GithubError => new GithubError(message, 0, false, null, true);
 const known = (e: unknown): e is Error => e instanceof GithubError || e instanceof ArchiveError || e instanceof GithubAsk;
 
 const MARKER = '.tasker/project.json';
@@ -39,12 +42,29 @@ const OURS = /^(?:\.tasker|files|pages|tasks|design)\//;
 const marker = z.object({ app: z.literal('tasker'), format: z.literal(1), encrypted: z.boolean() });
 const NOTE = 'Synced by Tasker';
 
-/** GitHub allows about 80 new files a minute; each batch is a commit, so that a long first time does not start over. */
+/** Each batch of new files is a commit, so that a long first time does not start over. */
 const BATCH = 40;
+
+/**
+ * GitHub takes somebody who writes too much for a spammer and can lock the account. It allows 80 new things a
+ * minute and 500 an hour (https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api).
+ * Tasker stays well below, for each person and all their projects together, whatever anybody presses.
+ */
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const WRITES_AN_HOUR = 300;
+const NEW_REPOS_AN_HOUR = 5;
+/** Between two times that a project is sent: by itself, and with the button. */
+const APART = 15 * MINUTE;
+const APART_BY_HAND = 2 * MINUTE;
+const LONGEST = 24 * HOUR;
+
+const compress = promisify(brotliCompress);
 const MAX_FILE = 95 * 1024 * 1024;
 const MAX_DATA = 300 * 1024 * 1024;
 
-type Sync = { project_id: string; user_id: string; repo: string; private: number; sealed_key: string | null; hash: string | null; at: string | null; error: string | null };
+type Sync = { project_id: string; user_id: string; repo: string; private: number; sealed_key: string | null; hash: string | null; at: string | null; error: string | null;
+  mode: GithubWhen['mode']; every: number; changes: number; tried_at: string | null; failures: number };
 
 /* --------------------------------------------------------------------- Key */
 
@@ -62,29 +82,51 @@ const keyOf = (project: string): string => `github.sync.${project}`;
 
 export type GithubSyncs = ReturnType<typeof startGithub>;
 
-export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch | undefined; every?: number; pause?: number; quiet?: number } = {}) {
+export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch | undefined; every?: number; pause?: number; now?: () => number } = {}) {
   const get = o.fetch ?? fetch;
-  /** How long nobody has to write until it is sent. */
-  const quiet = o.quiet ?? 60_000;
+  /** Between two things made at GitHub. It asks for one second at least. */
+  const pause = o.pause ?? 1500;
+  const now = o.now ?? Date.now;
   const all = <T>(sql: string, ...p: unknown[]): T[] => ctx.sqlite.prepare(sql).all(...p) as T[];
   const one = <T>(sql: string, ...p: unknown[]): T | undefined => ctx.sqlite.prepare(sql).get(...p) as T | undefined;
 
   const ready = (): boolean => enabledProviders(ctx).includes('github');
   const on = (): boolean => ready() && getSetting(ctx, 'github.sync') === '1';
 
-  const accountOf = (user: string) => one<{ login: string; sealed: string }>('SELECT login, sealed FROM github_account WHERE user_id = ?', user);
+  const accountOf = (user: string) => one<{ login: string; sealed: string; not_before: string | null }>('SELECT login, sealed, not_before FROM github_account WHERE user_id = ?', user);
+
+  /** When this person's projects made something at GitHub in the last hour. */
+  const writes = new Map<string, number[]>();
+  const newRepos = new Map<string, number[]>();
+  const lastHour = (of: Map<string, number[]>, user: string): number[] => {
+    const list = (of.get(user) ?? []).filter((t) => t > now() - HOUR);
+    of.set(user, list);
+    return list;
+  };
+  /** Until when this person is to be left alone. It outlives a restart. */
+  const breakOf = (user: string): number => Date.parse(accountOf(user)?.not_before ?? '') || 0;
+  const takeBreak = (user: string, until: number): void => void ctx.sqlite.prepare('UPDATE github_account SET not_before = ? WHERE user_id = ?').run(new Date(until).toISOString(), user);
+  const write = (user: string) => async (): Promise<void> => {
+    const list = lastHour(writes, user);
+    if (list.length >= WRITES_AN_HOUR) throw new GithubError(tx('github.busy'), 429, false, list.at(-1)! + HOUR);
+    const wait = (list.at(-1) ?? 0) + pause - now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    list.push(now());
+  };
+
   function apiOf(user: string): GithubApi {
+    if (breakOf(user) > now()) throw new GithubError(tx('github.busy'), 429, false, breakOf(user));
     const a = accountOf(user);
     const token = a && openSecret(ctx, tokenOf(user), a.sealed);
     if (!token) throw new GithubError(tx('github.reconnect'), 401, true);
-    return githubApi(token, get);
+    return githubApi(token, get, write(user), now);
   }
   const syncOf = (project: string) => one<Sync>('SELECT * FROM github_sync WHERE project_id = ?', project);
   const openKey = (s: Sync): string | null => {
     if (!s.sealed_key) return null;
     const key = openSecret(ctx, keyOf(s.project_id), s.sealed_key);
     // Never go on readable where it was to be encrypted.
-    if (!key) throw new GithubError(tx('github.keyLost'));
+    if (!key) throw stuck(tx('github.keyLost'));
     return key;
   };
 
@@ -101,7 +143,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     const mark = `${JSON.stringify({ app: 'tasker', format: 1, encrypted: !!key }, null, 2)}\n`;
     if (key) {
       const k = await keyFor(key);
-      const packed = brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } });
+      const packed = await compress(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } });
       const seal = async (about: string, b: Buffer): Promise<Buffer> => Buffer.from(await sealBytes(k, about, new Uint8Array(b)));
       return {
         hash,
@@ -124,18 +166,18 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
 
   /** `again`: also if nothing has changed since. */
   async function push(s: Sync, again: boolean): Promise<void> {
-    if (!isOwner(ctx, s.user_id, s.project_id)) throw new GithubError(tx('github.notYours'));
+    if (!isOwner(ctx, s.user_id, s.project_id)) throw stuck(tx('github.notYours'));
     const key = openKey(s);
-    if (!key && isSealedTree(s.project_id)) throw new GithubError(tx('github.needsEncryption'));
+    if (!key && isSealedTree(s.project_id)) throw stuck(tx('github.needsEncryption'));
     const archive = await exportProject(ctx, s.project_id);
     const { texts, blobs, hash } = await contents(archive, key);
     if (hash !== s.hash || again) {
       const api = apiOf(s.user_id);
       const repo = await api.repo(s.repo);
-      if (!repo) throw new GithubError(tx('github.gone', s.repo));
-      if (repo.permissions?.push === false) throw new GithubError(tx('github.mayNotWrite', s.repo));
+      if (!repo) throw stuck(tx('github.gone', s.repo));
+      if (repo.permissions?.push === false) throw stuck(tx('github.mayNotWrite', s.repo));
       // Somebody opened it on GitHub. What is readable does not go there without being asked again.
-      if (!key && s.private && !repo.private) throw new GithubError(tx('github.nowPublic', s.repo));
+      if (!key && s.private && !repo.private) throw stuck(tx('github.nowPublic', s.repo));
       let head = await api.head(repo);
       if (!head) {
         await api.first(repo, README, texts.get(README)!, tx('github.commit'));
@@ -158,7 +200,6 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
         if (files.get(path)?.sha === gitHash(bytes)) continue;
         if (path === SEALED && hash === s.hash && files.has(path)) continue;
         batch.push({ path, sha: await api.store(repo, bytes) });
-        if (missing.length > 1) await new Promise((r) => setTimeout(r, o.pause ?? 800));
         if (batch.length >= BATCH) {
           at = await api.commit(repo, at, batch, tx('github.commit'));
           batch = [];
@@ -168,7 +209,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
       changes.push(...batch);
       if (changes.length) await api.commit(repo, at, changes, tx('github.commit'));
     }
-    ctx.sqlite.prepare('UPDATE github_sync SET hash = ?, at = ?, error = NULL WHERE project_id = ? AND repo = ?').run(hash, new Date().toISOString(), s.project_id, s.repo);
+    ctx.sqlite.prepare('UPDATE github_sync SET hash = ?, at = ?, error = NULL, failures = 0 WHERE project_id = ? AND repo = ?').run(hash, new Date(now()).toISOString(), s.project_id, s.repo);
   }
 
   /* ------------------------------------------------------------------ When */
@@ -176,32 +217,59 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   /** One at a time: a project is in memory as a whole while it is sent. */
   let line: Promise<unknown> = Promise.resolve();
   const running = new Set<string>();
-  /** Since when a project waits, and when something last happened to it. */
-  const waiting = new Map<string, { since: number; last: number }>();
-  /** Not before then again, after something went wrong. */
-  const later = new Map<string, { until: number; wait: number }>();
+  /** What has changed since: writing in one page for an hour is one change. */
+  const touched = new Map<string, Set<string>>();
+
+  const whenOf = (s: Sync): GithubWhen => (s.mode === 'time' ? { mode: 'time', hours: s.every as 1 } : s.mode === 'changes' ? { mode: 'changes', count: s.every as 10 } : { mode: 'manual' });
+  const timeOf = (iso: string | null): number => (iso ? Date.parse(iso) : 0);
+  /** Something is wrong that only the person can put right. */
+  const isStuck = (s: Sync): boolean => s.failures < 0;
+
+  /** Until when not even the button sends anything. */
+  const waitUntil = (s: Sync): number | null => {
+    const until = Math.max(breakOf(s.user_id), s.tried_at ? timeOf(s.tried_at) + APART_BY_HAND : 0);
+    return until > now() ? until : null;
+  };
+  /** When it goes by itself, `null`: not at all, or there is nothing to send. */
+  function nextOf(s: Sync): number | null {
+    if (s.mode === 'manual' || isStuck(s) || (!s.changes && !s.error)) return null;
+    const last = timeOf(s.at);
+    const due = s.mode === 'time' ? last + s.every * HOUR : s.changes >= s.every ? 0 : last + LONGEST;
+    // After it went wrong, each time twice as long: 15 minutes, 30, an hour, and at last a day.
+    const apart = Math.min(APART * 2 ** Math.max(0, s.failures - 1), LONGEST);
+    return Math.max(due, timeOf(s.tried_at) + apart, breakOf(s.user_id));
+  }
 
   /** Resolves when it is done; what went wrong stands in the row then. */
   function send(project: string, again = false): Promise<void> {
     if (running.has(project)) return line as Promise<void>;
     running.add(project);
-    waiting.delete(project);
     const job = line.then(async () => {
       const s = syncOf(project);
       try {
-        if (s && on()) {
+        if (!s || !on()) return;
+        ctx.sqlite.prepare('UPDATE github_sync SET tried_at = ? WHERE project_id = ?').run(new Date(now()).toISOString(), project);
+        // What changes from here on is for the next time.
+        const had = touched.get(project);
+        touched.delete(project);
+        try {
           await push(s, again).catch((e: unknown) => {
             // Somebody else committed in between: once more, on top of that.
             if (e instanceof GithubError && (e.status === 409 || e.status === 422)) return push(s, again);
             throw e;
           });
-          later.delete(project);
+          ctx.sqlite.prepare('UPDATE github_sync SET changes = max(0, changes - ?) WHERE project_id = ?').run(s.changes, project);
+        } catch (e) {
+          touched.set(project, new Set([...(had ?? []), ...(touched.get(project) ?? [])]));
+          throw e;
         }
       } catch (e) {
         if (!known(e)) console.error('github:', e);
-        ctx.sqlite.prepare('UPDATE github_sync SET error = ? WHERE project_id = ?').run(known(e) ? e.message : tx('github.failed'), project);
-        const wait = Math.min((later.get(project)?.wait ?? 150_000) * 2, 6 * 3600_000);
-        later.set(project, { until: Date.now() + wait, wait });
+        const g = e instanceof GithubError ? e : null;
+        if (g?.until) takeBreak(s!.user_id, g.until);
+        ctx.sqlite
+          .prepare('UPDATE github_sync SET error = ?, failures = CASE WHEN ? THEN -1 ELSE max(failures, 0) + 1 END WHERE project_id = ?')
+          .run(known(e) ? (e as Error).message : tx('github.failed'), g?.stuck ? 1 : 0, project);
       } finally {
         running.delete(project);
       }
@@ -210,32 +278,50 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     return job;
   }
 
-  const syncs = (): Sync[] => all<Sync>('SELECT * FROM github_sync');
-  const wait = (project: string): void => {
-    const now = Date.now();
-    waiting.set(project, { since: waiting.get(project)?.since ?? now, last: now });
-  };
-  const stop = bus.subscribe((_, to) => {
-    if ('user' in to || !to.projects.length) return;
-    for (const { project_id: p } of all<Sync>('SELECT project_id FROM github_sync')) if (treeOf(ctx, p).some((id) => to.projects.includes(id))) wait(p);
-  });
-  // What happened while the server was off, and what no event tells. Unchanged, nothing is sent.
-  for (const s of syncs()) wait(s.project_id);
-  const hourly = setInterval(() => syncs().forEach((s) => wait(s.project_id)), 3600_000).unref();
+  /** The button. Also this way not more often than GitHub likes. */
+  function sendNow(project: string): void {
+    const s = syncOf(project);
+    const until = s && !running.has(project) ? waitUntil(s) : null;
+    if (until) throw new GithubError(tx('github.waitAMoment', Math.ceil((until - now()) / MINUTE)), 429);
+    void send(project, true);
+  }
 
-  const tick = (): void => {
+  const syncs = (): Sync[] => all<Sync>('SELECT * FROM github_sync');
+  const changed = (project: string, what: string): void => {
+    const seen = touched.get(project) ?? new Set();
+    if (seen.has(what)) return;
+    touched.set(project, seen.add(what));
+    ctx.sqlite.prepare('UPDATE github_sync SET changes = changes + 1 WHERE project_id = ?').run(project);
+  };
+  const stop = bus.subscribe(({ event: e }, to) => {
+    if ('user' in to || !to.projects.length || e.type === 'addons' || e.type === 'godot' || e.type === 'settings') return;
+    const what = e.type === 'upsert' ? String((e.object as { id?: unknown }).id) : e.type === 'delete' ? e.id : e.type === 'drawings' ? `drawings ${e.ownerId}` : e.type;
+    for (const { project_id: p } of all<Sync>('SELECT project_id FROM github_sync')) if (treeOf(ctx, p).some((id) => to.projects.includes(id))) changed(p, what);
+  });
+  // What no event has told, for example from while the server was off. Nothing new costs GitHub no request.
+  const lookAgain = (): void => syncs().forEach((s) => s.changes || changed(s.project_id, 'perhaps'));
+  lookAgain();
+  const daily = setInterval(lookAgain, LONGEST).unref();
+
+  /** Sends what is due, of everybody or of one person. One project a round and person, so that many do not go at once. */
+  const tick = (user?: string): void => {
     if (!on()) return;
-    const now = Date.now();
-    for (const [p, w] of waiting) {
-      if ((later.get(p)?.until ?? 0) > now) continue;
-      if (now - w.last >= quiet || now - w.since >= 10 * quiet) void send(p);
+    const busy = new Set(syncs().filter((s) => running.has(s.project_id)).map((s) => s.user_id));
+    for (const s of syncs()) {
+      if ((user && s.user_id !== user) || busy.has(s.user_id)) continue;
+      const next = nextOf(s);
+      if (next === null || next > now()) continue;
+      busy.add(s.user_id);
+      void send(s.project_id);
     }
   };
-  const timer = setInterval(tick, o.every ?? 15_000).unref();
+  // Starts with the server and goes on for as long as it runs, whether anybody has Tasker open or not.
+  const timer = setInterval(tick, o.every ?? MINUTE).unref();
 
   /* ---------------------------------------------------------------- Set-up */
 
   const restores = new Map<string, GithubRestore>();
+  const isoOf = (t: number | null): string | null => (t === null ? null : new Date(Math.max(t, now())).toISOString());
 
   const state = (user: string): Github => {
     if (!on()) return { on: false, account: null, syncs: [], restore: null };
@@ -245,6 +331,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
       account: a ? { login: a.login } : null,
       syncs: all<Sync>('SELECT * FROM github_sync WHERE user_id = ?', user).map((s) => ({
         projectId: s.project_id, repo: s.repo, private: !!s.private, encrypted: !!s.sealed_key, at: s.at, error: s.error, running: running.has(s.project_id),
+        when: whenOf(s), changes: s.changes, next: isoOf(nextOf(s)), waitUntil: isoOf(waitUntil(s)),
       })),
       restore: restores.get(user) ?? null,
     };
@@ -255,12 +342,16 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     ctx.sqlite
       .prepare('INSERT INTO github_account (user_id, login, sealed) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET login = excluded.login, sealed = excluded.sealed')
       .run(user, a.login, sealSecret(ctx, tokenOf(user), a.token));
-    for (const s of syncs()) if (s.user_id === user) (later.delete(s.project_id), wait(s.project_id));
+    // What only failed because of that goes on by itself.
+    ctx.sqlite.prepare('UPDATE github_sync SET failures = 1 WHERE user_id = ? AND failures < 0').run(user);
   };
   const disconnect = (user: string): void => {
     ctx.sqlite.prepare('DELETE FROM github_sync WHERE user_id = ?').run(user);
     ctx.sqlite.prepare('DELETE FROM github_account WHERE user_id = ?').run(user);
   };
+
+  const setWhen = (project: string, w: GithubWhen): void =>
+    void ctx.sqlite.prepare('UPDATE github_sync SET mode = ?, every = ? WHERE project_id = ?').run(w.mode, w.mode === 'time' ? w.hours : w.mode === 'changes' ? w.count : 0, project);
 
   const readMarker = async (api: GithubApi, repo: Repo): Promise<{ files: Map<string, Entry>; encrypted: boolean | null }> => {
     const head = await api.head(repo);
@@ -276,13 +367,13 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     }
   };
 
-  const store = (project: string, user: string, repo: string, priv: boolean, key: string | null): void => {
+  const store = (project: string, user: string, repo: string, priv: boolean, key: string | null, when: GithubWhen): void => {
     const other = one<Sync>('SELECT * FROM github_sync WHERE repo = ? COLLATE NOCASE AND project_id <> ?', repo, project);
     if (other) throw new GithubError(tx('github.repoInUse', repo));
     ctx.sqlite
-      .prepare('INSERT OR REPLACE INTO github_sync (project_id, user_id, repo, private, sealed_key) VALUES (?, ?, ?, ?, ?)')
+      .prepare('INSERT OR REPLACE INTO github_sync (project_id, user_id, repo, private, sealed_key, changes) VALUES (?, ?, ?, ?, ?, 1)')
       .run(project, user, repo, priv ? 1 : 0, key && sealSecret(ctx, keyOf(project), key));
-    later.delete(project);
+    setWhen(project, when);
   };
 
   /** Gives back the key, if it is encrypted. The first sending goes on by itself. */
@@ -301,10 +392,15 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
       if (b.encrypted && encrypted === false) throw new GithubError(tx('github.wasReadable', name));
       if (encrypted !== null && !b.replace) throw new GithubAsk(tx('github.replace', name), 'replace');
     }
+    if (!old) {
+      const made = lastHour(newRepos, user);
+      if (made.length >= NEW_REPOS_AN_HOUR) throw new GithubError(tx('github.tooManyNew'), 429);
+      made.push(now());
+    }
     const repo = old ?? (await api.create(b.name, b.private, NOTE));
     const key = b.encrypted ? newSyncKey() : null;
     // The files there were encrypted with another key, under other names; they go with the first sending.
-    store(project, user, repo.full_name, repo.private, key);
+    store(project, user, repo.full_name, repo.private, key, b.when);
     void send(project, true);
     return { key };
   }
@@ -364,8 +460,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
         try {
           const id = await importProject(ctx, user, rows, fetchOne, (done, total) => Object.assign(mine, { done, total }));
           if (b.keep && repo.permissions?.push !== false && !one('SELECT 1 FROM github_sync WHERE repo = ? COLLATE NOCASE', repo.full_name)) {
-            store(id, user, repo.full_name, repo.private, secret && bare(secret).match(/.{1,4}/g)!.join('-'));
-            wait(id);
+            store(id, user, repo.full_name, repo.private, secret && bare(secret).match(/.{1,4}/g)!.join('-'), { mode: 'time', hours: 1 });
           }
           mine.projectId = id;
           bus.publish({ type: 'access' }, null, { projects: [], people: [user] });
@@ -399,17 +494,17 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   };
   const turn = (to: boolean): void => {
     setSetting(ctx, 'github.sync', to ? '1' : '0');
-    if (to) for (const s of syncs()) wait(s.project_id);
+    if (to) lookAgain();
   };
 
   return {
-    on, state, connect, disconnect, link, unlink, key, repos, restore, forgetRestore, send, admin, turn, tick,
+    on, state, connect, disconnect, link, unlink, key, repos, restore, forgetRestore, send, sendNow, setWhen, admin, turn, tick,
     owns: (user: string, project: string): boolean => !!syncOf(project) && syncOf(project)!.user_id === user,
     idle: (): Promise<unknown> => line,
     stop: (): void => {
       stop();
       clearInterval(timer);
-      clearInterval(hourly);
+      clearInterval(daily);
     },
   };
 }

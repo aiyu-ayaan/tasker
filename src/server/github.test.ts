@@ -130,6 +130,13 @@ let sync: GithubSyncs;
 let app: ReturnType<typeof buildApp>;
 let anna: string;
 let n = 0;
+let clock = Date.now();
+const later = (minutes: number): void => void (clock += minutes * 60_000);
+/** What the server does by itself every minute. */
+const minute = async (): Promise<void> => {
+  sync.tick();
+  await sync.idle();
+};
 
 const send = async (method: string, path: string, body?: unknown, cookie = anna): Promise<{ status: number; body: Any; headers: Headers }> => {
   const res = await app.request(path, { method, headers: { cookie, 'content-type': 'application/json', 'x-forwarded-for': `10.8.0.${n}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -149,6 +156,8 @@ const connect = async (cookie = anna): Promise<string> => {
   return back.headers.get('location')!;
 };
 const state = async (): Promise<Any> => (await send('GET', '/api/github')).body;
+/** Without what depends on the time. */
+const bare = ({ at, when, changes, next, waitUntil, ...s }: Any): Any => s;
 const only = async (): Promise<Any> => (await state()).syncs[0];
 const link = async (id: string, body: Any): Promise<Any> => {
   const r = await send('PUT', `/api/github/projects/${id}`, body);
@@ -194,11 +203,12 @@ const counts = (id: string): Any => {
 
 beforeEach(async () => {
   n++;
+  clock = Date.now();
   ctx = createDbCtx(join(dir, `g${n}`, '..', `g${n}.db`));
   migrate(ctx.db, { migrationsFolder: 'db/migrations' });
   hub = new FakeGithub();
   bus = new EventBus();
-  sync = startGithub(ctx, bus, { fetch: hub.fetch, every: 3600_000, pause: 0, quiet: 0 });
+  sync = startGithub(ctx, bus, { fetch: hub.fetch, every: 3600_000, pause: 0, now: () => clock });
   const [c, s] = [ctx, sync];
   cleanup.push(() => (s.stop(), c.sqlite.close()));
   app = buildApp(ctx, bus, { fetch: hub.fetch, github: sync });
@@ -238,7 +248,7 @@ describe('github sync', () => {
     const { p, image, file, a } = await garden();
     await connect();
     assert.equal((await link(p.id, { name: 'garden', private: true, encrypted: false })).body.key, null);
-    assert.deepEqual({ ...(await only()), at: null }, { projectId: p.id, repo: 'anna-hub/garden', private: true, encrypted: false, at: null, error: null, running: false });
+    assert.deepEqual(bare(await only()), { projectId: p.id, repo: 'anna-hub/garden', private: true, encrypted: false, error: null, running: false });
     const files = hub.files('anna-hub/garden');
     assert.deepEqual([...files.keys()].sort(), [
       '.tasker/data.json', '.tasker/project.json', 'README.md', 'design/Garden/Garden.md', `files/${file.id}.txt`, `files/${image.id}-small.webp`, `files/${image.id}.png`,
@@ -255,8 +265,8 @@ describe('github sync', () => {
 
     hub.write('anna-hub/garden', { 'LICENSE': 'mine', 'pages/old.md': 'gone in Tasker' });
     await send('PATCH', `/api/kind/task/${a.id}`, { version: ctx.sqlite.prepare('SELECT version FROM task WHERE id = ?').pluck().get(a.id), changes: { title: 'Buy boards' } });
-    sync.tick();
-    await sync.idle();
+    later(61);
+    await minute();
     assert.equal((await only()).error, null);
     assert.equal((hub.calls as string[]).filter((c) => c.endsWith('/git/blobs')).length, 1);
     assert.match(hub.read('anna-hub/garden', 'tasks/Garden/Garden.md').toString(), /Buy boards/);
@@ -395,12 +405,12 @@ describe('github sync', () => {
     assert.match((await only()).error, /connect again/);
     bus.publish({ type: 'reload', reason: '' }, null, { projects: [p.id] });
     hub.calls = [];
-    sync.tick();
-    await sync.idle();
+    later(60 * 24 * 30);
+    await minute();
     assert.deepEqual(hub.calls, []);
     await connect();
-    sync.tick();
-    await sync.idle();
+    later(61);
+    await minute();
     assert.equal((await only()).error, null);
   });
 
@@ -429,9 +439,8 @@ describe('github sync', () => {
     const { key } = (await link(p.id, { name: 'vault', private: true, encrypted: true })).body;
     await send('DELETE', `/api/github/projects/${p.id}`);
     const { projectId } = await restore({ repo: 'anna-hub/vault', key, keep: true });
-    sync.tick();
-    await sync.idle();
-    assert.deepEqual({ ...(await only()), at: null }, { projectId, repo: 'anna-hub/vault', private: true, encrypted: true, at: null, error: null, running: false });
+    await minute();
+    assert.deepEqual(bare(await only()), { projectId, repo: 'anna-hub/vault', private: true, encrypted: true, error: null, running: false });
     assert.equal((await send('GET', `/api/github/projects/${projectId}/key`)).body.key, key);
     assert.equal((await restore({ repo: 'anna-hub/vault', key })).error, null);
   });
@@ -464,11 +473,159 @@ describe('github sync', () => {
     // Unknown columns and rows of others do not get in.
     const id = await tried((r) => {
       row(r, 'project')['version"); DROP TABLE task; --'] = 1;
-      row(r, 'task').project_id = p.id === 'x' ? 'x' : 'somebody-elses';
+      // With everything that hangs on it: labels, subtasks, what it waits for.
+      r['task']!.find((t) => t['title'] === 'Costs $1')!['project_id'] = 'somebody-elses';
     });
     assert.equal(counts(id).tasks < counts(p.id).tasks, true);
     // A picture that is none is not taken.
     const html = await importProject(ctx, me, parseRows(good), async (name) => (name.endsWith('.txt') ? Buffer.from('x') : Buffer.from('<script>alert(1)</script> and some more to be long enough')));
     assert.equal(ctx.sqlite.prepare('SELECT count(*) FROM image WHERE project_id = ?').pluck().get(html), 0);
+  });
+
+  const kept = async (when?: Any): Promise<Any> => {
+    const g = await garden();
+    await connect();
+    assert.equal((await link(g.p.id, { name: 'garden', private: true, encrypted: false, ...(when ? { when } : {}) })).status, 200);
+    hub.calls = [];
+    return g;
+  };
+  const task = (projectId: string, title = 'New'): Promise<Any> => make('task', { projectId, title });
+
+  it('goes every hour, however much is written', async () => {
+    const { p } = await kept();
+    assert.deepEqual((await only()).when, { mode: 'time', hours: 1 });
+    assert.equal((await only()).next, null);
+    for (let i = 0; i < 50; i++) {
+      await task(p.id, `Task ${i}`);
+      later(1);
+      await minute();
+      if (i < 57) assert.deepEqual(hub.calls, []);
+    }
+    const s = await only();
+    assert.ok(s.changes >= 50 && Date.parse(s.next) > clock, JSON.stringify(s));
+    later(11);
+    await minute();
+    assert.equal(hub.calls.filter((c) => c.startsWith('PATCH')).length, 1);
+    assert.deepEqual([(await only()).changes, (await only()).next], [0, null]);
+  });
+
+  it('goes after a number of changes, not closer than 15 minutes, and once a day with what is left', async () => {
+    const { p } = await kept({ mode: 'changes', count: 10 });
+    const one = await task(p.id);
+    // Writing in one thing again and again is one change.
+    for (let i = 0; i < 20; i++) bus.publish({ type: 'upsert', kind: 'task', object: { id: one.id } }, null, { projects: [p.id] });
+    later(60);
+    await minute();
+    assert.deepEqual(hub.calls, []);
+    later(24 * 60);
+    await minute();
+    const pushes = (): number => hub.calls.filter((c) => c.startsWith('PATCH')).length;
+    assert.equal(pushes(), 1);
+    for (let i = 0; i < 12; i++) await task(p.id, `T${i}`);
+    later(5);
+    await minute();
+    assert.equal(pushes(), 1);
+    later(11);
+    await minute();
+    assert.equal(pushes(), 2);
+  });
+
+  it('by hand only when somebody presses the button, and not twice in a row', async () => {
+    const { p } = await kept({ mode: 'manual' });
+    await task(p.id);
+    later(60 * 24 * 3);
+    await minute();
+    assert.deepEqual(hub.calls, []);
+    assert.equal((await only()).next, null);
+    const press = async (): Promise<number> => {
+      const r = await send('POST', `/api/github/projects/${p.id}/sync`);
+      await sync.idle();
+      return r.status;
+    };
+    assert.equal(await press(), 200);
+    const used = hub.calls.length;
+    for (let i = 0; i < 5; i++) assert.equal(await press(), 429);
+    assert.equal(hub.calls.length, used);
+    assert.ok((await only()).waitUntil);
+    later(3);
+    assert.equal((await only()).waitUntil, null);
+    assert.equal(await press(), 200);
+    assert.equal((await send('PATCH', `/api/github/projects/${p.id}`, { when: { mode: 'time', hours: 6 } })).body.syncs[0].when.hours, 6);
+    assert.equal((await send('PATCH', `/api/github/projects/${p.id}`, { when: { mode: 'time', hours: 0 } })).status, 400);
+  });
+
+  it('leaves GitHub alone for as long as it asks, all projects and also after a restart', async () => {
+    const { p, shed } = await kept();
+    await link(shed.id, { name: 'shed', private: true, encrypted: false });
+    await task(p.id);
+    await task(shed.id);
+    later(61);
+    hub.instead = (method) => (method === 'POST' ? new Response(JSON.stringify({ message: 'You have exceeded a secondary rate limit' }), { status: 403, headers: { 'retry-after': '7200' } }) : null);
+    await minute();
+    const asked = hub.calls.length;
+    hub.instead = null;
+    const again = startGithub(ctx, new EventBus(), { fetch: hub.fetch, every: 3600_000, pause: 0, now: () => clock });
+    for (const s of [sync, again]) {
+      later(40);
+      s.tick();
+      await s.idle();
+    }
+    assert.equal((await send('POST', `/api/github/projects/${shed.id}/sync`)).status, 429);
+    assert.equal(hub.calls.length, asked);
+    again.stop();
+    later(60);
+    await minute();
+    assert.ok(hub.calls.length > asked);
+  });
+
+  it('waits longer each time something goes wrong, and stops when only the person can help', async () => {
+    const { p } = await kept();
+    await task(p.id);
+    hub.instead = () => new Response('{}', { status: 500 });
+    let tries = 0;
+    for (let i = 0; i < 24 * 60; i += 5) {
+      later(5);
+      const before = hub.calls.length;
+      await minute();
+      if (hub.calls.length > before) tries++;
+    }
+    assert.ok(tries >= 4 && tries <= 8, String(tries));
+    hub.instead = null;
+    hub.repos.delete('anna-hub/garden');
+    later(60 * 24);
+    await minute();
+    assert.match((await only()).error, /no repository/);
+    hub.calls = [];
+    later(60 * 24 * 10);
+    await minute();
+    assert.deepEqual(hub.calls, []);
+  });
+
+  it('never makes more than 300 things an hour, and goes on where it stopped', async () => {
+    const { p } = await kept();
+    for (let i = 0; i < 350; i++) await putFile(ctx, p.id, new File([`file ${i}`], `${i}.txt`));
+    const made = (): number => hub.calls.filter((c) => !c.startsWith('GET')).length;
+    await sync.send(p.id, true);
+    assert.ok(made() <= 300, String(made()));
+    const there = hub.files('anna-hub/garden').size;
+    assert.ok(there > 200, String(there));
+    later(30);
+    await minute();
+    assert.ok(made() <= 300);
+    later(60);
+    await minute();
+    assert.equal((await only()).error, null);
+    assert.ok(hub.files('anna-hub/garden').size > 350);
+  });
+
+  it('does not make one repository after the other', async () => {
+    const { p } = await garden();
+    await connect();
+    const got: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      got.push((await link(p.id, { name: `r${i}`, private: true, encrypted: false })).status);
+      await send('DELETE', `/api/github/projects/${p.id}`);
+    }
+    assert.deepEqual(got, [200, 200, 200, 200, 200, 429, 429]);
   });
 });

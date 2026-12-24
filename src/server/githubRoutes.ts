@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { githubLinkBody, githubRestoreBody } from '../shared/github.js';
+import { githubLinkBody, githubRestoreBody, githubWhenBody } from '../shared/github.js';
 import { tx } from '../shared/i18n/index.js';
 import { isOwner, projectRole, userOf } from './access.js';
 import type { DbCtx } from './db.js';
@@ -24,7 +24,7 @@ export function githubRoutes(ctx: DbCtx, g: GithubSyncs): Hono {
       return c.json({ ...g.state(userOf(c).id), ...(more && typeof more === 'object' ? more : {}) });
     } catch (e) {
       if (e instanceof GithubAsk) return c.json({ error: e.message, ask: e.ask }, 409);
-      if (e instanceof GithubError || e instanceof ArchiveError) return c.json({ error: e.message, ...(e instanceof GithubError && e.reconnect ? { reconnect: true } : {}) }, 400);
+      if (e instanceof GithubError || e instanceof ArchiveError) return c.json({ error: e.message, ...(e instanceof GithubError && e.reconnect ? { reconnect: true } : {}) }, e instanceof GithubError && e.status === 429 ? 429 : 400);
       throw e;
     }
   };
@@ -46,7 +46,14 @@ export function githubRoutes(ctx: DbCtx, g: GithubSyncs): Hono {
   });
   const mine = (c: Context): string | null => (g.owns(userOf(c).id, c.req.param('id') ?? '') ? c.req.param('id')! : null);
   app.delete('/projects/:id', (c) => (mine(c) ? change(c, () => g.unlink(mine(c)!)) : missing(c)));
-  app.post('/projects/:id/sync', (c) => (mine(c) ? change(c, () => void g.send(mine(c)!, true)) : missing(c)));
+  app.post('/projects/:id/sync', (c) => (mine(c) ? change(c, () => g.sendNow(mine(c)!)) : missing(c)));
+  app.patch('/projects/:id', async (c) => {
+    if (!mine(c)) return missing(c);
+    const b = githubWhenBody.safeParse(await c.req.json().catch(() => null));
+    return b.success ? change(c, () => g.setWhen(mine(c)!, b.data.when)) : invalid(c);
+  });
+  /** A device that wakes up now and then asks for what is due; the rules are the same as for the server's own clock. */
+  app.post('/due', (c) => change(c, () => g.tick(userOf(c).id)));
   app.get('/projects/:id/key', (c) => {
     c.header('Cache-Control', 'no-store');
     return mine(c) ? change(c, () => ({ key: g.key(mine(c)!) })) : missing(c);
