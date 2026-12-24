@@ -16,7 +16,8 @@ sealed interface Phase {
     data object Starting : Phase
     /** No server has been chosen yet. */
     data object NoServer : Phase
-    data class SignedOut(val server: String, val signUpOpen: Boolean, val email: String = "") : Phase
+    /** [ended]: not by one's own doing, the session was over. */
+    data class SignedOut(val server: String, val signUpOpen: Boolean, val email: String = "", val ended: Boolean = false) : Phase
     /** Signed in, or looking at something shared by link (`TaskerState.file`). */
     data class Open(val server: String) : Phase
     /** The server does not answer. */
@@ -44,6 +45,8 @@ data class Notice(
     val undo: Boolean = false,
     /** Leads to this task, milestone, release, project or page. */
     val link: String? = null,
+    /** Offers to copy this. */
+    val copy: String? = null,
     /** Two equal messages in a row are still two. */
     val at: Long = System.nanoTime(),
 ) {
@@ -55,7 +58,9 @@ data class Notice(
         Waiting,
         /** The server refused it, so it is as before. args: title or number, what the server said. */
         TakenBack, TakenBackMany,
-        NothingToUndo, Undone, UndoStale, Stale, StaleReloaded, SameSpot,
+        /** A question about two versions is answered. */
+        Decided,
+        NothingToUndo, Undone, UndoStale, Stale, StaleReloaded,
         /** Also as the second arg of [TakenBack]. */
         SameElsewhere,
         ProjectCreated, ProjectRenamed, LastProject, ProjectTrashed, ProjectDestroyed,
@@ -109,6 +114,10 @@ data class TaskerState(
     val multi: Set<String> = emptySet(),
     val canUndo: Boolean = false,
     val notice: Notice? = null,
+    /** Versions that do not fit together, one question after the other. */
+    val clashes: List<Clash> = emptyList(),
+    /** The questions were put off; they stay until they are answered. */
+    val clashesLater: Boolean = false,
     val archive: ArchivePage? = null,
     val archiveQuery: String = "",
     val trash: TrashList? = null,
@@ -118,8 +127,8 @@ data class TaskerState(
     val people: Map<String, List<Member>> = emptyMap(),
     /** Changes of others arrive right now. */
     val live: Boolean = false,
-    /** The session ended while the app was open. */
-    val signedOut: Boolean = false,
+    /** What the server does not have yet: changes, and pages written in. */
+    val waiting: Int = 0,
     /** Encrypted projects this device has no key for. */
     val locked: Set<String> = emptySet(),
     /** Tasks being reworked in Godot, with the state (sent, accepted, working, done, failed) and what it says. */
@@ -135,7 +144,7 @@ data class TaskerState(
     /** Whether the phone should ask in the background for copies to be sent. `null`: not known yet, so leave it as it is. */
     val dueWanted: Boolean?
         get() = when {
-            signedOut || phase is Phase.SignedOut || phase is Phase.NoServer -> false
+            phase is Phase.SignedOut || phase is Phase.NoServer -> false
             phase !is Phase.Open -> null
             account == null -> false
             else -> github?.let { g -> g.on && g.syncs.any { it.send.mode != "manual" } }
@@ -150,7 +159,7 @@ data class TaskerState(
 
     /** Nothing to show yet, and an answer is on its way: the time of the splash screen. */
     val starting: Boolean
-        get() = phase is Phase.Starting || phase is Phase.Open && boot == null && error == null && !signedOut
+        get() = phase is Phase.Starting || phase is Phase.Open && boot == null && error == null
 
     fun role(projectId: String?): String = boot?.access?.get(projectId)?.role ?: "view"
     fun mayEdit(projectId: String?): Boolean = role(projectId) != "view"

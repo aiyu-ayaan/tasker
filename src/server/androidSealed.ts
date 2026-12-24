@@ -44,7 +44,7 @@ async function main(): Promise<void> {
       await encrypt(p.id);
     }
     await api.create('project', { name: 'Open' });
-    const gradle = spawn('./gradlew', [':engine:test', '--tests', '*SealedServerTest', '--console=plain', '-q'], {
+    const gradle = spawn('./gradlew', [':engine:test', '--tests', '*SealedServerTest', '--tests', '*SyncServerTest', '--console=plain', '-q'], {
       cwd: 'android',
       stdio: 'inherit',
       env: { ...process.env, TASKER_TEST_URL: url },

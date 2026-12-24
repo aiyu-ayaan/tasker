@@ -208,6 +208,7 @@ private fun AccountForm(tasker: Tasker, phase: Phase.SignedOut, resetToken: Stri
         Mode.Reset -> stringResource(R.string.reset_lead)
     }
     Form(stringResource(title), lead) {
+        if (phase.ended && mode == Mode.In) Text(stringResource(R.string.session_ended_text), color = MaterialTheme.colorScheme.primary)
         if (saved && mode == Mode.In) Text(stringResource(R.string.reset_saved), color = MaterialTheme.colorScheme.primary)
         if (mode == Mode.Up) OutlinedTextField(
             name, { name = it.take(80) }, Modifier.fillMaxWidth().semantics { contentType = ContentType.PersonFullName },

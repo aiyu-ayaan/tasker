@@ -44,9 +44,15 @@ internal sealed interface Work {
     /** Entries go out of the trash, for good. */
     @Serializable @SerialName("empty")
     data class Empty(val trashIds: List<String>) : Work
+
+    /** Takes back the change `made`, `lost` and `entries` tell of. `trash`: nothing but the trash was touched by it. */
+    @Serializable @SerialName("back")
+    data class Back(val made: List<Pair<String, String>>, val lost: List<Lost>, val entries: List<TrashEntry>, val trash: Boolean) : Work
 }
 
 private fun JsonObject.str(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
+
+internal fun nameOf(fields: JsonObject): String? = fields.str("title") ?: fields.str("name") ?: fields.str("term")
 
 /** These and everything under them. */
 internal fun <T> below(roots: Collection<String>, all: List<T>, idOf: (T) -> String, parentOf: (T) -> String?): Set<String> {
@@ -61,7 +67,7 @@ private fun Bootstrap.tasksBelow(roots: Collection<String>) = below(roots, tasks
 
 private fun find(b: Bootstrap, kind: String, id: String): Entity? = KINDS.getValue(kind).find(b, id)
 
-private fun pick(o: JsonObject, keys: Collection<String>): JsonObject = JsonObject(keys.associateWith { o[it] ?: JsonNull })
+internal fun pick(o: JsonObject, keys: Collection<String>): JsonObject = JsonObject(keys.associateWith { o[it] ?: JsonNull })
 
 /* ---------------------------------------------------------------- Drawing */
 
@@ -213,6 +219,7 @@ internal fun draw(b: Bootstrap, w: Work): Bootstrap = when (w) {
     is Work.Edit -> edited(b, w.kind, w.id, w.changes)
     is Work.Steps -> w.steps.fold(b, ::stepped)
     is Work.Place -> placed(b, w.ids, w.target)
+    is Work.Back -> w.made.fold(b.putBack(w.lost)) { x, (kind, id) -> KINDS.getValue(kind).drop(x, id) }
     // What was in the trash only the server knows.
     Work.Purge, is Work.Restore, is Work.Empty -> b
 }
@@ -230,10 +237,10 @@ internal fun fromTrash(works: List<Work>): Set<String> = works.flatMapTo(HashSet
 
 private val PLACE = listOf("parentId", "milestoneId", "groupId", "projectId")
 /** Where something stands among others: whoever moves last decides. */
-private val ORDERS = setOf("order", "qorder", "playOrder", "changelogOrder")
-private val LISTS = setOf("tags", "deps", "pillars")
+internal val ORDERS = setOf("order", "qorder", "playOrder", "changelogOrder")
+internal val LISTS = setOf("tags", "deps", "pillars")
 
-private fun same(a: JsonElement?, b: JsonElement?): Boolean = (a ?: JsonNull) == (b ?: JsonNull)
+internal fun same(a: JsonElement?, b: JsonElement?): Boolean = (a ?: JsonNull) == (b ?: JsonNull)
 
 private fun fieldsOf(b: Bootstrap, s: JsonObject): JsonObject? {
     val op = s.str("op")
@@ -300,10 +307,10 @@ internal fun rebase(now: JsonObject, was: JsonObject, changes: JsonObject): Reba
 }
 
 /**
- * `reload`: the server may have changed more than it said. `lost`: somebody wrote in the same place of a text.
+ * `reload`: the server may have changed more than it said. `lost`: texts somebody else wrote in at the same place.
  * `restored`: what came out of the trash, with `kind` and `id`.
  */
-internal class Performed(var undo: List<JsonObject> = emptyList(), var reload: Boolean = false, var lost: Boolean = false, var restored: JsonObject? = null)
+internal class Performed(var undo: List<JsonObject> = emptyList(), var reload: Boolean = false, val lost: MutableList<Clash> = ArrayList(), var restored: JsonObject? = null)
 
 private const val TRIES = 5
 
@@ -332,6 +339,14 @@ internal suspend fun perform(works: List<Work>, key: String, net: Http, base: ()
                 i++
             }
         }
+    }
+
+    /** Not in the active stock: archived there, or gone. No thing has this version, so the server answers with what it has. */
+    suspend fun archived(w: Work.Edit): Entity = try {
+        net.send("PATCH", "/api/kind/${w.kind}/${part(w.id)}", obj("version" to Int.MAX_VALUE, "changes" to JsonObject(emptyMap())), queued = true)
+        throw clash()
+    } catch (e: ApiException) {
+        KINDS.getValue(w.kind).read(e.current ?: throw if (e.status == 404) clash() else e)
     }
 
     /** Takes over what several steps did, with the versions the server names. */
@@ -363,16 +378,21 @@ internal suspend fun perform(works: List<Work>, key: String, net: Http, base: ()
             }
             is Work.Edit -> {
                 val k = KINDS.getValue(w.kind)
+                val active = base()?.let { k.find(it, w.id) } != null
                 val (was, now) = insist { boot ->
-                    val was = find(boot, w.kind, w.id) ?: throw clash()
+                    val was = find(boot, w.kind, w.id) ?: archived(w)
                     val mine = rebase(k.fields(was), w.was, w.changes)
                     val now = k.read(net.send("PATCH", "/api/kind/${w.kind}/${part(w.id)}", obj("version" to was.version, "changes" to mine.changes), part))
-                    out.lost = out.lost || mine.lost
+                    if (mine.lost) {
+                        val name = nameOf(k.fields(was)).orEmpty()
+                        out.lost += textClash(w.kind, w.id, name, w.was.str("desc").orEmpty(), w.changes.str("desc").orEmpty(), k.fields(was).str("desc").orEmpty())
+                    }
                     was to now
                 }
-                know { k.put(it, now) }
+                // What lies in the archive does not belong into the active stock.
+                know { if (active) k.put(it, now) else it }
                 val status = "status" in w.changes
-                out.reload = out.reload ||
+                out.reload = out.reload || !active ||
                     // The status of a subtask can take that of the tasks above along.
                     status && (now as? Task)?.parentId != null ||
                     // Release stamps of other tasks can go along.
@@ -409,6 +429,8 @@ internal suspend fun perform(works: List<Work>, key: String, net: Http, base: ()
             }
             is Work.Restore -> {
                 out.restored = net.send("POST", "/api/trash/${part(w.trashId)}/restore", key = part).jsonObject
+                // What follows changes what has come back: only the server knows how that looks.
+                if (i < works.lastIndex) net.get<Bootstrap>("/api/bootstrap").let { b -> know { b } }
                 out.reload = true
             }
             is Work.Empty -> {
@@ -417,6 +439,8 @@ internal suspend fun perform(works: List<Work>, key: String, net: Http, base: ()
                 // Texts lose the pictures that are gone.
                 out.reload = out.reload || (done.jsonObject["images"]?.jsonPrimitive?.intOrNull ?: 0) > 0
             }
+            // The steps for it are only known when its turn comes: it goes as `Steps`.
+            is Work.Back -> error("sent as steps")
         }
     }
     return out

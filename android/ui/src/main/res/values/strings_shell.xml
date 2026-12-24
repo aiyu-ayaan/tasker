@@ -50,6 +50,15 @@
     <string name="more">More actions</string>
     <string name="offline">Offline</string>
     <string name="offline_hint">Changes from other devices are not arriving right now.</string>
+    <plurals name="waiting_n">
+        <item quantity="one">%d change is waiting to be sent.</item>
+        <item quantity="other">%d changes are waiting to be sent.</item>
+    </plurals>
+    <string name="sign_out_waiting">Sign out and lose changes?</string>
+    <plurals name="sign_out_waiting_text">
+        <item quantity="one">%d change has not been sent yet. Signing out removes it from this device for good.</item>
+        <item quantity="other">%d changes have not been sent yet. Signing out removes them from this device for good.</item>
+    </plurals>
     <string name="shared_by">Shared by %1$s</string>
     <string name="view_only">View only</string>
     <string name="remove_filter">Remove filter %1$s</string>

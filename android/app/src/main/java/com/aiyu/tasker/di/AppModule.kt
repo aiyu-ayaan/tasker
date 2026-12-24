@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
+import java.io.File
 import javax.inject.Singleton
 
 @Module
@@ -41,6 +42,8 @@ object AppModule {
                 locked = context.getString(R.string.seal_locked), copy = context.getString(R.string.seal_copy), drawing = context.getString(R.string.seal_drawing),
                 needsKey = context.getString(R.string.seal_needs_key), changed = context.getString(R.string.seal_changed),
             ),
+            // Neither in backups nor taken along to another phone.
+            File(context.noBackupFilesDir, "copy"),
         ).also { it.start() }
 
     @Provides @Singleton

@@ -22,7 +22,6 @@ class GithubTest {
         assertEquals(false, open.copy(github = github("time", on = false)).dueWanted)
         assertEquals(false, open.copy(github = Github(true)).dueWanted)
         assertEquals(false, open.copy(account = null).dueWanted)
-        assertEquals(false, open.copy(signedOut = true).dueWanted)
         assertEquals(false, open.copy(phase = Phase.SignedOut("s", false, "")).dueWanted)
         assertEquals(false, TaskerState(Phase.NoServer).dueWanted)
         assertNull("still loading", open.copy(github = null).dueWanted)

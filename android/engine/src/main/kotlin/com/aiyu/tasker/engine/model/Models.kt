@@ -447,6 +447,8 @@ data class TrashEntry(
     val milestoneCount: Int = 0,
     val color: String? = null,
     val imageId: String? = null,
+    /** The ids of what comes back with it. */
+    val holds: List<String> = emptyList(),
 )
 
 @Serializable

@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -508,7 +509,13 @@ private fun FilterChips(state: TaskerState) {
 private fun Offline(state: TaskerState) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(state.live) { if (state.live) shown = false else { delay(3000); shown = true } }
-    AnimatedVisibility(shown) { Icon(Icons.Rounded.CloudOff, stringResource(R.string.offline_hint), Modifier.padding(8.dp), MaterialTheme.colorScheme.error) }
+    val hint = stringResource(R.string.offline_hint) + if (state.waiting == 0) "" else " " + pluralStringResource(R.plurals.waiting_n, state.waiting, state.waiting)
+    AnimatedVisibility(shown) {
+        Row(Modifier.padding(8.dp).clearAndSetSemantics { contentDescription = hint }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            Icon(Icons.Rounded.CloudOff, null, tint = MaterialTheme.colorScheme.error)
+            if (state.waiting > 0) Text("${state.waiting}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+        }
+    }
 }
 
 /* ------------------------------------------------- Before there is anything */
@@ -521,7 +528,7 @@ private fun Waiting(state: TaskerState) {
             when {
                 state.error == null -> ContainedLoadingIndicator()
                 state.file != null -> EmptyState(Icons.Rounded.Lock, stringResource(R.string.closed_title), state.account?.let { stringResource(R.string.closed_account, it.email) } ?: stringResource(R.string.closed_guest)) { Button({ t.closeFile() }) { Text(stringResource(R.string.to_my_projects)) } }
-                else -> EmptyState(Icons.Rounded.CloudOff, stringResource(R.string.load_failed), state.error) { Button({ t.reload() }) { Text(stringResource(R.string.try_again)) }; TextButton({ t.signOut() }) { Text(stringResource(R.string.sign_out)) } }
+                else -> EmptyState(Icons.Rounded.CloudOff, stringResource(R.string.load_failed), state.error) { Button({ t.reload() }) { Text(stringResource(R.string.try_again)) }; TextButton(rememberSignOut(state)) { Text(stringResource(R.string.sign_out)) } }
             }
         }
     }
@@ -536,7 +543,7 @@ private fun FirstProject(state: TaskerState) = Column(Modifier.fillMaxSize().saf
     NewProjectForm(null, ProjectMode.Both) {}
     GithubRestoreButton(state)
     Small(stringResource(R.string.signed_in_as, state.account?.email.orEmpty()))
-    TextButton({ t.signOut() }) { Text(stringResource(R.string.sign_out)) }
+    TextButton(rememberSignOut(state)) { Text(stringResource(R.string.sign_out)) }
     Dialogs(state)
 }
 
@@ -564,7 +571,7 @@ private fun Dialogs(state: TaskerState) {
     shell.confirm?.let { c ->
         AlertDialog({ shell.confirm = null }, { TextButton({ shell.confirm = null; c.onDone() }) { Text(c.action, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ shell.confirm = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(c.title) }, text = { Text(c.text) })
     }
-    if (state.signedOut) SignInAgain(state)
+    ClashSheet(state)
     Notices(state)
 }
 
@@ -580,23 +587,18 @@ private fun PromptDialog(p: Prompt, onClose: () -> Unit) {
 }
 
 @Composable
-private fun SignInAgain(state: TaskerState) {
-    val t = LocalShell.current.tasker
-    AlertDialog({}, { Button({ t.signOut() }) { Text(stringResource(R.string.sign_in_again)) } }, title = { Text(stringResource(R.string.session_ended)) }, text = { Text(stringResource(R.string.session_ended_text)) })
-}
-
-@Composable
 private fun Notices(state: TaskerState) {
     val shell = LocalShell.current
     val res = LocalResources.current
     val host = remember { SnackbarHostState() }
-    val undo = stringResource(R.string.undo); val show = stringResource(R.string.show)
+    val undo = stringResource(R.string.undo); val show = stringResource(R.string.show); val copyIt = stringResource(R.string.clash_copy_other)
+    val copy = rememberCopy()
     LaunchedEffect(state.notice?.at) {
         val n = state.notice ?: return@LaunchedEffect
-        val r = host.showSnackbar(res.notice(n), if (n.undo) undo else if (n.link != null) show else null, true, SnackbarDuration.Short)
-        if (r == SnackbarResult.ActionPerformed) { if (n.undo) shell.tasker.undo() else n.link?.let(shell.tasker::reveal) }
+        val r = host.showSnackbar(res.notice(n), if (n.undo) undo else if (n.link != null) show else if (n.copy != null) copyIt else null, true, SnackbarDuration.Short)
+        if (r == SnackbarResult.ActionPerformed) { if (n.undo) shell.tasker.undo() else n.copy?.let(copy) ?: n.link?.let(shell.tasker::reveal) }
         shell.tasker.dismissNotice()
     }
     LaunchedEffect(shell.failure) { shell.failure?.let { host.showSnackbar(if (it.status == 0) res.getString(R.string.notice_no_connection) else it.message ?: res.getString(R.string.load_failed)); shell.failed(null) } }
-    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = barRoom(76.dp)), Alignment.BottomCenter) { SnackbarHost(host) }
+    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = barRoom(76.dp)), Alignment.BottomCenter) { Column(horizontalAlignment = Alignment.CenterHorizontally) { ClashReminder(state); SnackbarHost(host) } }
 }
