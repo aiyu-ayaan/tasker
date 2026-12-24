@@ -20,6 +20,18 @@ const markdownOf = (doc: Y.Doc): string =>
 export const write = (doc: Y.Doc, md: string): void =>
   doc.transact(() => updateYFragment(doc, doc.getXmlFragment(LIVE_FIELD), parse(md), { mapping: new Map(), isOMark: new Map() }));
 
+/** Brings in what was written in a document that is no more: `base` is what it began with, `mine` how it ended, both as Yjs states. */
+export function bringIn(doc: Y.Doc, base: Uint8Array, mine: Uint8Array): void {
+  const [before, ours] = [base, mine].map((state) => {
+    const old = new Y.Doc();
+    Y.applyUpdate(old, state);
+    return markdownOf(old);
+  }) as [string, string];
+  const now = markdownOf(doc);
+  const merged = mergeText(before, ours, now).text;
+  if (merged !== now) write(doc, merged);
+}
+
 /** `text`: what the page says from now on. `wrote`: `doc` was changed. `full`: too long to be stored. */
 export type Together = { text: string; wrote: boolean; full: boolean };
 

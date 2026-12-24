@@ -56,6 +56,18 @@ type Said =
   | { help: string }
   | { people: { doc: string; all?: true; set: [number, string, string, boolean][]; at: [number, string | null][]; left: number[] } };
 
+/** A page as it lies on the device. In an encrypted project (`project`) both states are sealed. */
+export type KeptPage = { project: string | null; epoch: Uint8Array; role: 'view' | 'edit'; state: Uint8Array; confirmed: Uint8Array | null };
+/** Keeps opened pages on the device. `waits`: something in it is not confirmed by the server. */
+export type Pages = {
+  /** The last state, or everything that waits, in any number of tabs. */
+  read: (id: string) => Promise<{ page: KeptPage; waits: boolean }[]>;
+  /** True once it is there. Without `waits`, what was read or kept as waiting goes. */
+  keep: (id: string, page: KeptPage, waits: boolean) => Promise<boolean>;
+};
+/** Written down this long after a change. shortcut: the whole page each time; only the updates when pages of megabytes stutter. */
+const KEEP_MS = 400;
+
 const text = new TextEncoder();
 const frame = (kind: number, id: string, ...parts: Uint8Array[]): Uint8Array<ArrayBuffer> => {
   const name = text.encode(id);
@@ -123,17 +135,108 @@ export class LiveDoc {
   private cursor: string | null = null;
   private cursorTimer: ReturnType<typeof setTimeout> | undefined;
   private listeners = new Set<() => void>();
+  /** Until the device has answered, nothing is asked of the server. */
+  looked = false;
+  /** Lies on the device, but the key is missing. */
+  private closed: Awaited<ReturnType<Pages['read']>> = [];
+  /** The kept page holds something the server may not have. */
+  private unsent = false;
+  /** The page at a moment when the server had all of it. */
+  private confirmed: Uint8Array | null = null;
+  /** Written here in a document the server has replaced: what that began with, and how it ended. */
+  private owed: { base: Uint8Array; mine: Uint8Array } | null = null;
+  private keeping: ReturnType<typeof setTimeout> | undefined;
+  private writes = 0;
+  private stored = 0;
 
   constructor(
     readonly id: string,
     private socket: LiveSocket,
   ) {
     this.watch();
+    if (!socket.pages) this.looked = true;
+    else
+      void socket.pages.read(id).then(async (found) => {
+        this.closed = found;
+        await this.recall();
+        this.looked = true;
+        this.tell();
+        if (socket.open) this.hello();
+        socket.settled(this);
+      });
+  }
+
+  /** Shows the page as it was kept, until the server has one. */
+  private async recall(): Promise<void> {
+    const found = this.closed;
+    const sealing = this.socket.sealingFor(this.id);
+    if (!found.length || this.synced) return;
+    const opened = await Promise.all(
+      found.map(async ({ page, waits }) => {
+        if (!page.project) return { ...page, waits };
+        if (sealing === 'locked' || sealing?.project !== page.project) return null;
+        return { ...page, waits, state: await sealing.open(page.state as Bytes), confirmed: page.confirmed && (await sealing.open(page.confirmed as Bytes)) };
+      }),
+    ).catch(() => []);
+    const first = opened.find((p) => !!p);
+    if (!first) return;
+    this.closed = [];
+    this.unsent = first.waits;
+    this.confirmed = first.confirmed;
+    // It has been encrypted since: nothing of that document fits any more, only its text.
+    const same = sealing !== 'locked' && (sealing?.project ?? null) === first.project;
+    this.epoch = same ? first.epoch : new Uint8Array(8);
+    this.role = first.role;
+    if (sealing !== 'locked') this.sealing = sealing;
+    for (const p of opened) if (p && p.epoch.every((b, i) => b === first.epoch[i])) Y.applyUpdate(this.doc, p.state, this);
+    this.synced = true;
+  }
+
+  private keepSoon(): void {
+    this.writes++;
+    if (this.socket.pages) this.keeping ??= setTimeout(() => void this.keep(), KEEP_MS);
+  }
+  /** Writes it down. Not a document made only to be read, and not over one whose text is still to be brought in. */
+  async keep(): Promise<void> {
+    clearTimeout(this.keeping);
+    this.keeping = undefined;
+    const { pages } = this.socket;
+    if (!pages || !this.synced || this.local || this.owed || this.outdated || this.socket.sealingFor(this.id) === 'locked') return;
+    const { sealing, epoch, role, pending, writes } = this;
+    const state = Y.encodeStateAsUpdate(this.doc);
+    if (!pending) this.confirmed = state;
+    const { confirmed } = this;
+    const shut = async (b: Uint8Array): Promise<Uint8Array> => (sealing ? sealing.seal(b as Bytes) : b);
+    const page = { project: sealing?.project ?? null, epoch, role, state: await shut(state), confirmed: confirmed && (await shut(confirmed)) };
+    if (await pages.keep(this.id, page, pending)) this.stored = Math.max(this.stored, writes);
+  }
+  /** Whether closing the page loses nothing. */
+  get safe(): boolean {
+    return !this.pending || (!!this.socket.pages && this.stored === this.writes);
+  }
+
+  /** The document at the server is another one now. */
+  private owe(): void {
+    if (this.owed || !this.pending || !this.confirmed || !this.synced) return;
+    void this.keep();
+    this.owed = { base: this.confirmed, mine: Y.encodeStateAsUpdate(this.doc) };
+  }
+  private async pay(): Promise<void> {
+    const { owed } = this;
+    if (!owed) return;
+    // Loaded when needed: it brings the whole editor along.
+    const { bringIn } = await import('./liveText.js');
+    if (this.owed !== owed || !this.synced || this.role !== 'edit') return;
+    bringIn(this.doc, owed.base, owed.mine);
+    this.owed = null;
+    this.keepSoon();
+    this.tell();
+    this.socket.settled(this);
   }
 
   /** Whether something written here has not been confirmed yet. */
   get pending(): boolean {
-    return this.out.length > 0 || this.acked < this.seq;
+    return this.out.length > 0 || this.acked < this.seq || this.unsent || !!this.owed;
   }
 
   get others(): Person[] {
@@ -150,6 +253,7 @@ export class LiveDoc {
 
   private watch(): void {
     this.doc.on('update', (update: Uint8Array, origin: unknown) => {
+      this.keepSoon();
       // Whoever may only read has nothing to send, even if the editor tidies up.
       if (origin === this || this.role === 'view') return;
       this.out.push(update);
@@ -165,6 +269,8 @@ export class LiveDoc {
     this.acked = this.seq;
     this.full = false;
     this.local = false;
+    this.unsent = false;
+    this.confirmed = null;
     this.watch();
   }
 
@@ -208,11 +314,24 @@ export class LiveDoc {
 
   /** The connection stands. */
   hello(): void {
+    if (!this.looked) return;
     const sealing = this.socket.sealingFor(this.id);
     // Without the key there is nothing to open.
     this.gone = sealing === 'locked';
     if (sealing === 'locked') return this.tell();
-    if (sealing?.project !== this.sealing?.project) this.reset();
+    if (sealing && this.closed.some((p) => p.page.project === sealing.project)) {
+      // The key has come.
+      this.looked = false;
+      return void this.recall().then(() => {
+        this.closed = [];
+        this.looked = true;
+        this.hello();
+      });
+    }
+    if (sealing?.project !== this.sealing?.project) {
+      this.owe();
+      this.reset();
+    }
     this.sealing = sealing;
     if (sealing) return this.socket.send(frame(SEALED_OPEN, this.id, this.epoch));
     this.socket.send(frame(OPEN, this.id, this.epoch, Y.encodeStateVector(this.doc)));
@@ -225,6 +344,7 @@ export class LiveDoc {
 
   close(): void {
     clearTimeout(this.cursorTimer);
+    if (this.keeping) void this.keep();
     this.socket.send(frame(CLOSE, this.id));
     this.doc.destroy();
   }
@@ -268,7 +388,12 @@ export class LiveDoc {
     // From here on without a pause: what is typed meanwhile must be in the difference.
     this.beforeRemote?.();
     const fresh = this.local || local || epoch.some((b, i) => b !== this.epoch[i]);
-    if (fresh) this.reset();
+    if (fresh) {
+      this.owe();
+      this.reset();
+    }
+    // Who may not write just now may be allowed to again.
+    this.unsent = role === 'view' && this.pending && !this.owed;
     this.role = role;
     this.local = local;
     this.epoch = local ? new Uint8Array(8) : epoch;
@@ -277,6 +402,7 @@ export class LiveDoc {
     if (local) Y.applyUpdate(this.doc, Y.encodeStateAsUpdate(copy), this);
     else for (const u of updates) Y.applyUpdate(this.doc, u, this);
     this.synced = local || built;
+    if (fresh && this.synced) this.confirmed = Y.encodeStateAsUpdate(this.doc);
     if (this.synced && role === 'edit' && !fresh) {
       const missing = Y.encodeStateAsUpdate(this.doc, Y.encodeStateVectorFromUpdate(Y.mergeUpdates(updates)));
       if (missing.length > 2) this.sendEdit(missing);
@@ -322,21 +448,28 @@ export class LiveDoc {
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     if (kind === ACK) {
       this.acked = Math.max(this.acked, view.getUint32(0));
+      if (!this.pending) this.keepSoon();
       this.socket.settled(this);
       return;
     }
     if (kind === SYNC) {
       const epoch = data.slice(1, 9);
       const fresh = epoch.some((b, i) => b !== this.epoch[i]);
-      if (fresh) this.reset();
+      if (fresh) {
+        this.owe();
+        this.reset();
+      }
       this.epoch = epoch;
       this.role = data[0] === 2 ? 'edit' : 'view';
+      // Who may not write just now may be allowed to again.
+      this.unsent = this.role === 'view' && this.pending && !this.owed;
       const from = 13 + view.getUint32(9);
       // Everything still on its way is covered by the difference below.
       this.out = [];
       this.acked = this.seq;
       Y.applyUpdate(this.doc, data.subarray(from), this);
       this.synced = true;
+      if (fresh) this.confirmed = Y.encodeStateAsUpdate(this.doc);
       if (this.role === 'edit' && !fresh) {
         const missing = Y.encodeStateAsUpdate(this.doc, data.subarray(13, from));
         // An update without anything in it is two bytes long.
@@ -356,6 +489,7 @@ export class LiveDoc {
       this.role = 'view';
     } else if (kind === GONE) {
       this.gone = true;
+      this.owe();
       this.reset();
       // Encryption was turned on or off, and this side has already heard of it.
       if (this.outdated) return this.hello();
@@ -368,6 +502,8 @@ export class LiveDoc {
     const { cursor } = this;
     this.cursor = null;
     if (cursor) this.setCursor(cursor);
+    this.keepSoon();
+    if (this.owed) void this.pay();
     this.tell();
     this.socket.settled(this);
   }
@@ -415,6 +551,7 @@ export class LiveSocket {
       sealing?: (id: string) => Sealing | 'locked' | null;
     } = {},
     private connect: (url: string) => WebSocket = (u) => new WebSocket(u),
+    readonly pages: Pages | null = null,
   ) {
     this.start();
   }
@@ -496,7 +633,10 @@ export class LiveSocket {
 
   /** Lets go of the connection; it comes back by itself if the page goes on. */
   drop(): void {
-    for (const d of this.docs.values()) d.flush();
+    for (const d of this.docs.values()) {
+      d.flush();
+      if (!d.safe) void d.keep();
+    }
     this.ws?.close();
   }
 
@@ -535,13 +675,19 @@ export class LiveSocket {
 
   /** A page nobody looks at stays until everything written in it is confirmed. */
   settled(d: LiveDoc): void {
-    if (d.users > 0 || d.pending || this.docs.get(d.id) !== d) return;
+    // Of a page that is gone, what was written waits on the device.
+    if (d.users > 0 || !d.looked || (d.pending && !d.gone) || this.docs.get(d.id) !== d) return;
     this.docs.delete(d.id);
     d.close();
   }
 
   get pending(): boolean {
     return [...this.docs.values()].some((d) => d.pending);
+  }
+
+  /** Whether closing the tab loses something. */
+  get unsafe(): boolean {
+    return [...this.docs.values()].some((d) => !d.safe);
   }
 
   stop(): void {
