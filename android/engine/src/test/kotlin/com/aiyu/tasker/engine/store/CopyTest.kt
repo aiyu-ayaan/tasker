@@ -28,6 +28,9 @@ class CopyTest {
     @Volatile private var online = true
     @Volatile private var deaf = false
     @Volatile private var hangs = false
+    /** Changes get through, but nothing can be loaded. */
+    @Volatile private var noData = false
+    private var stale = false
     @Volatile private var user: String? = "u"
     private val tasks = CopyOnWriteArrayList<JsonObject>()
     private val answers = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -58,9 +61,11 @@ class CopyTest {
                     val key = request.headers["idempotency-key"]
                     asked += "${request.method} $path $body" to key
                     val old = key?.let(answers::get)
-                    val answer = old ?: change(request.method, path, Json.parseToJsonElement(body).jsonObject).also { if (key != null) answers[key] = it }
-                    return if (deaf) MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build() else MockResponse(200, body = answer)
+                    stale = false
+                    val answer = old ?: change(request.method, path, Json.parseToJsonElement(body).jsonObject).also { if (key != null && !stale) answers[key] = it }
+                    return if (deaf) MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build() else MockResponse(if (stale) 409 else 200, body = answer)
                 }
+                if (noData && path == "/api/bootstrap") return gone
                 return when (path) {
                     "/api/me", "/api/login" -> MockResponse(200, okhttp3.Headers.headersOf("Set-Cookie", "tasker_session=x; Path=/; Max-Age=3600"), """{"account":{"id":"$who","email":"$who@b.c"}}""")
                     "/api/settings", "/api/logout" -> MockResponse(200, body = "{}")
@@ -85,6 +90,8 @@ class CopyTest {
     private fun change(method: String, path: String, o: JsonObject): String {
         if (path == "/api/kind/task") return JsonObject(task("", "") + o).also { tasks += it }.toString()
         if (method == "PATCH") {
+            stale = tasks.none { path.endsWith("/" + it["id"]!!.jsonPrimitive.content) && it["version"] == o["version"] }
+            if (stale) return JsonObject(mapOf("error" to JsonPrimitive("stale"), "current" to tasks.first { path.endsWith("/" + it["id"]!!.jsonPrimitive.content) })).toString()
             val i = tasks.indexOfFirst { path.endsWith("/" + it["id"]!!.jsonPrimitive.content) }
             return JsonObject(tasks[i] + o.getValue("changes").jsonObject + ("version" to JsonPrimitive(tasks[i]["version"]!!.jsonPrimitive.int + 1))).also { tasks[i] = it }.toString()
         }
@@ -127,14 +134,14 @@ class CopyTest {
         val c = begun()
         until("there again", c) { c.titles == listOf("Second", "New one") }
         assertEquals(3, c.state.value.waiting)
-        val keys = Json.parseToJsonElement(kept("queue")).jsonArray.map { it.jsonObject["key"]!!.jsonPrimitive.content }
+        val keys = Json.parseToJsonElement(kept("queue")).jsonObject.getValue("changes").jsonArray.map { it.jsonObject["key"]!!.jsonPrimitive.content }
         online = true
         c.hurry()
         until("sent", c) { asked.size == 3 && c.state.value.waiting == 0 }
         assertEquals(keys.map { "$it-0" }, asked.map { it.second })
         assertEquals(listOf("PATCH /api/kind/task/t", "POST /api/kind/task", "PATCH /api/kind/task/$made"), asked.map { it.first.substringBefore(" {") })
         assertEquals(listOf("Second", "New one"), tasks.map { it["title"]!!.jsonPrimitive.content })
-        until("nothing is left in the file", c) { kept("queue") == "[]" }
+        until("nothing is left in the file", c) { kept("queue") == """{"changes":[],"clashes":[]}""" }
     }
 
     @Test
@@ -184,7 +191,7 @@ class CopyTest {
         until("written down", a) { "Kept" in kept("queue") }
         files().filter { it.name == "data" }.forEach { it.writeText("{\"boot\":") }
         val queue = files().first { it.name == "queue" }
-        queue.writeText("[{\"works\":[{\"type\":\"unknown\"}]},5," + queue.readText().drop(1))
+        queue.writeText(queue.readText().replace("\"changes\":[", "\"changes\":[{\"works\":[{\"type\":\"unknown\"}]},5,"))
         online = true
         val b = begun()
         until("starts, and what can be read is sent", b) { b.titles == listOf("Kept") || asked.isNotEmpty() }
@@ -301,5 +308,51 @@ class CopyTest {
         until("open again", b) { "Hidden new" in b.titles }
         delay(1_300)
         for (f in files()) f.readText().let { assertFalse(f.name + it, "Hidden" in it) }
+    }
+
+    /** Refused because somebody else wrote there, and the app ends before it knows more. */
+    private suspend fun refused(id: String, there: String): Tasker {
+        val a = loaded()
+        noData = true
+        tasks.replaceAll { if (it["id"]!!.jsonPrimitive.content == id) JsonObject(it + ("title" to JsonPrimitive(there)) + ("version" to JsonPrimitive(2))) else it }
+        rename(a, id, "Hidden or mine")
+        until("refused and written down", a) { "\"refused\"" in kept("queue") }
+        assertEquals(emptyList<Clash>(), a.state.value.clashes)
+        val b = begun()
+        until("opens", b) { b.state.value.boot != null }
+        noData = false
+        until("the question is there", b, 20_000) { b.state.value.clashes.size == 1 && b.state.value.waiting == 0 }
+        until("and written down", b) { "\"refused\"" !in kept("queue") && "\"clashes\":[]" !in kept("queue") }
+        return b
+    }
+
+    @Test
+    fun `a refused change becomes a question even if the app ends in between, and the question stays`() = run {
+        refused("t", "Theirs")
+        online = false
+        val c = begun()
+        until("still there", c) { c.state.value.clashes.size == 1 }
+        val q = c.state.value.clashes.single()
+        assertEquals("Hidden or mine" to "Theirs", q.mineOf("title") to q.theirsOf("title"))
+        c.answer(q, Answer.Mine)
+        online = true
+        c.hurry()
+        until("answered and sent", c) { tasks[0]["title"]!!.jsonPrimitive.content == "Hidden or mine" && c.state.value.waiting == 0 }
+        until("nothing left", c) { kept("queue") == """{"changes":[],"clashes":[]}""" }
+    }
+
+    @Test
+    fun `a question of an encrypted project is not readable in the file and opens with the key`() = run {
+        hidden = true
+        tasks += task("h", sealText(SealKey(sealed), "s", "Hidden title"), project = "s")
+        refused("h", sealText(SealKey(sealed), "s", "Hidden there"))
+        for (f in files()) f.readText().let { assertFalse(f.name + it, "Hidden" in it) }
+        online = false
+        val c = begun()
+        until("opens without the key", c) { c.state.value.boot != null }
+        assertEquals(emptyList<Clash>(), c.state.value.clashes)
+        online = true
+        c.hurry()
+        until("there with the key", c) { c.state.value.clashes.singleOrNull()?.theirsOf("title") == "Hidden there" }
     }
 }

@@ -32,6 +32,8 @@ internal class Change(
     /** What this one takes back, and the steps for that if they were known before the app started. */
     var origin: Change? = null
     var back: List<JsonObject>? = null
+    /** The server did not want it; whether that becomes a question is still open. */
+    var refusal: ApiException? = null
     /** The answer said everything there is to know; nothing has to be loaded. */
     var known = false
     /** Afterwards everything has to be loaded, not only the trash. */
@@ -164,8 +166,9 @@ internal class Outbox(
                     next.reload = true
                     next.sent = emptyList()
                     changes.remove(next)
-                    changed()
+                    // Before the queue is written down without it: it may become a question.
                     refused(next, e)
+                    changed()
                 }
             }
         }

@@ -29,7 +29,7 @@ import kotlinx.serialization.json.*
 internal fun ClashSheet(state: TaskerState) {
     val t = LocalShell.current.tasker
     val c = state.clashes.firstOrNull() ?: return
-    if (state.clashesLater || state.signedOut) return
+    if (state.clashesLater) return
     key(c.key) {
         // Outside the sheet, so that it survives turning the device.
         var anew by rememberSaveable { mutableStateOf<String?>(null) }

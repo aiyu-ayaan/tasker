@@ -15,12 +15,13 @@ import com.aiyu.tasker.ui.R
 @Composable
 fun rememberSignOut(state: TaskerState, before: () -> Unit = {}): () -> Unit {
     val tasker = LocalShell.current.tasker
+    val open = state.waiting + state.clashes.size
     var asking by remember { mutableStateOf(false) }
     val go = { asking = false; before(); tasker.signOut() }
     if (asking) AlertDialog(
         { asking = false }, { TextButton(go) { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.cancel)) } },
-        title = { Text(stringResource(R.string.sign_out_waiting)) }, text = { Text(pluralStringResource(R.plurals.sign_out_waiting_text, state.waiting, state.waiting)) },
+        title = { Text(stringResource(R.string.sign_out_waiting)) }, text = { Text(pluralStringResource(R.plurals.sign_out_waiting_text, open, open)) },
     )
-    return { if (state.waiting > 0) asking = true else go() }
+    return { if (open > 0) asking = true else go() }
 }

@@ -152,6 +152,9 @@ class Tasker(
     private fun fresh(phase: Phase): TaskerState {
         base = null
         copied = null
+        refused.clear()
+        closedClashes = emptyList()
+        queueKnown = false
         trashBase = null
         outbox.clear()
         copy.close()
@@ -240,12 +243,17 @@ class Tasker(
             }.getOrNull()
         }
         if (copy.user != user) return
-        val old = queue?.let { q -> runCatching { json.parseToJsonElement(q).jsonArray.mapNotNull { it as? JsonObject } }.getOrNull() }.orEmpty().mapNotNull(::restored)
+        val waited = queue?.let { q -> runCatching { json.parseToJsonElement(q).jsonObject }.getOrNull() }.orEmpty()
+        val (no, old) = (waited["changes"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::restored) }.partition { it.refusal != null }
+        refused += no
+        closedClashes = (waited["clashes"] as? JsonArray).orEmpty()
         // One that cannot be drawn must not keep the app from starting.
         val fine = old.filter { c -> runCatching { (found?.boot ?: Bootstrap()).let { c.over?.invoke(it) } }.isSuccess }
         undone.clear()
         // Before anything is shown, so that what is done from now on comes after it.
         outbox.restore(fine)
+        queueKnown = true
+        openClashes()
         count()
         if (found == null || s.boot != null) return
         base = found.boot
@@ -267,16 +275,33 @@ class Tasker(
             it.back = raw.undoUnder("back")
             it.sent = raw.undoUnder("sent")
             it.known = it.sent != null
+            it.refusal = (raw["refused"] as? JsonObject)?.let { r -> ApiException(r.text("message"), r.count("status")) }
         }
     }.getOrNull()
 
-    private fun count() { s = s.copy(waiting = outbox.changes.count { it.sent == null } + copy.unsent.size) }
+    private fun count() { s = s.copy(waiting = outbox.changes.count { it.sent == null } + refused.size + copy.unsent.size) }
+
+    /** Refused, and not yet known whether it becomes a question. */
+    private val refused = LinkedHashSet<Change>()
+    /** Questions about encrypted projects, as long as the key is missing. */
+    private var closedClashes: List<JsonElement> = emptyList()
+    /** Before that, writing would wipe out what lies there. */
+    private var queueKnown = false
+
+    private fun openClashes() {
+        val (open, closed) = closedClashes.map { it to sealer.clash(it) }.partition { it.second != null }
+        closedClashes = closed.map { it.first }
+        s = s.copy(clashes = open.mapNotNull { it.second } + s.clashes)
+    }
 
     /** Writes down what is on its way. Called before anything of it leaves. */
     private fun keepQueue(): Job? {
         count()
-        val now = outbox.changes.mapNotNull { it.record() }
-        return copy.write("queue") { JsonArray(now).toString() }
+        if (!queueKnown) return null
+        val now = (refused + outbox.changes).mapNotNull { it.record() }
+        val (closed, clashes) = closedClashes to s.clashes
+        // One file, so that a change is either in the queue or a question at any moment.
+        return copy.write("queue") { obj("changes" to now, "clashes" to closed + clashes.map(sealer::keep)).toString() }
     }
 
     /** What [copy] has of the data, as far as `data` goes, and the name of that. */
@@ -538,7 +563,7 @@ class Tasker(
         scope, { show(); keepQueue() },
         refused = { change, e ->
             undone.removeAll { it is Back.Of && it.change === change }
-            scope.launch(start = CoroutineStart.UNDISPATCHED) { if (!asks(change, e)) takenBack(change, e) }
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { sortOut(change, e) }
         },
         held = { e ->
             if (e.status == 401 && s.account != null) ended()
@@ -555,6 +580,16 @@ class Tasker(
         keep = { keepQueue()?.join() },
     )
 
+    private suspend fun sortOut(change: Change, e: ApiException) {
+        change.refusal = e
+        refused += change
+        val asked = asks(change, e)
+        // Otherwise somebody else is signed in by now, or it was read from the device anew.
+        if (!refused.remove(change)) return
+        if (!asked) takenBack(change, e)
+        keepQueue()
+    }
+
     private fun takenBack(change: Change, e: ApiException) {
         val why: Any = if (e.message == CLASH) Notice.Text.SameElsewhere else e.message.orEmpty()
         if (change.many == 1) say(Notice.Text.TakenBack, change.title, why) else say(Notice.Text.TakenBackMany, change.many, why)
@@ -569,19 +604,20 @@ class Tasker(
 
     /** Asks about what was refused because of what somebody else did. False if that was not the reason. */
     private suspend fun asks(change: Change, e: ApiException): Boolean {
-        if (change.works.isEmpty() || e.status !in setOf(400, 403, 404, 409)) return false
+        if (change.works.isEmpty() || change.works.any { it is Work.Back } || e.status !in setOf(400, 403, 404, 409)) return false
         return sorting.withLock {
             // The change is out of the queue: until the server has said how things are there, it only lives here.
             var trash: List<TrashEntry>? = null
             while (trash == null) {
                 // Whoever may not see the trash cannot bring anything back.
                 trash = try { if (load()) net.get<TrashList>("/api/trash").entries else null } catch (x: ApiException) { if (x.status in 400..499 && x.status != 401 && x.status != 429) emptyList() else null }
-                if (trash == null) { if (s.boot == null) return@withLock true; delay(ASK_AGAIN_MS) }
+                if (change !in refused) return@withLock true
+                if (trash == null) delay(ASK_AGAIN_MS)
             }
             val sorted = sortOut(base ?: return@withLock true, change.works, change.title, trash)
             if (sorted.clashes.isEmpty() && e.message != CLASH) return@withLock false
             // Each for itself: what is refused again does not hold up the others.
-            sorted.rest.forEach { outbox.add(worked(change.title, listOf(it))) }
+            sorted.rest.map { worked(change.title, listOf(it)) }.filter(::keepable).forEach(outbox::add)
             sorted.clashes.forEach(::ask)
             // It could not be restored, for example because its project is in the trash, too.
             if (e.status == 400) say(Notice.Text.Failed, e.message.orEmpty())
@@ -589,7 +625,7 @@ class Tasker(
         }
     }
 
-    private fun ask(clash: Clash) { s = s.copy(clashes = s.clashes.with(clash), clashesLater = false) }
+    private fun ask(clash: Clash) { s = s.copy(clashes = s.clashes.with(clash), clashesLater = false); keepQueue() }
 
     /** Puts the questions off, or takes them up again. */
     fun clashesLater(later: Boolean) { s = s.copy(clashesLater = later) }
@@ -605,6 +641,7 @@ class Tasker(
             clash.gone -> return queue(worked(clash.title, works), false, Notice.Text.TrashRestored, clash.title)
             else -> queue(worked(clash.title, works), true)
         }
+        keepQueue()
         s = s.copy(notice = Notice(Notice.Text.Decided, copy = other.ifEmpty { null }), canUndo = undone.isNotEmpty())
     }
 
@@ -732,7 +769,15 @@ class Tasker(
             )
             // Before anything here waits: the screens join their rooms as soon as there is something to show.
             if (first || live != boot.live) listen()
+            openClashes()
             outbox.go()
+            for (c in refused.toList()) if (c.restored && !c.started) {
+                c.started = true
+                val again = c.record()?.let(::restored) ?: c
+                refused.remove(c)
+                again.started = true
+                this.scope.launch { sortOut(again, again.refusal ?: return@launch) }
+            }
             socket?.deliver(copy.unsent.toList())
             opened?.also { opened = null }?.invoke()
             if (s.view == View.Archive) loadArchive(false)

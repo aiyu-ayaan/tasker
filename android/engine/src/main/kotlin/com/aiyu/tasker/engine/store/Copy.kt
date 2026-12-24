@@ -4,8 +4,7 @@ import com.aiyu.tasker.engine.live.Pages
 import com.aiyu.tasker.engine.model.Bootstrap
 import com.aiyu.tasker.engine.net.json
 import com.aiyu.tasker.engine.net.obj
-import com.aiyu.tasker.engine.seal.Sealer
-import com.aiyu.tasker.engine.seal.sealText
+import com.aiyu.tasker.engine.seal.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -179,8 +178,25 @@ internal fun Sealer.keep(c: Change): JsonObject {
     return json.encodeToJsonElement(Kept.serializer(), Kept(c.key, title, c.many, works)).jsonObject
 }
 
+/** A question holds readable text of all kinds: in an encrypted project it lies here as one sealed text. */
+internal fun Sealer.keep(c: Clash): JsonElement {
+    val plain = json.encodeToJsonElement(Clash.serializer(), c)
+    if (!any) return plain
+    // What was deleted elsewhere may be unknown here by now. Then any key will do: it only has to be unreadable.
+    val ids = listOf(c.id, c.mine.text("projectId")) + c.works.map { (it as? Work.Create)?.id }
+    val project = ids.firstNotNullOfOrNull(::projectOf) ?: if (homeOf(c.id) != null) return plain else projects.first { keyOf(it) != null }
+    return JsonPrimitive(sealText(need(project), project, plain.toString()))
+}
+
+/** `null` as long as the key is missing. */
+internal fun Sealer.clash(kept: JsonElement): Clash? = runCatching {
+    val open = if (kept is JsonObject) kept else kept.jsonPrimitive.content.let { t -> sealedFor(t)!!.let { json.parseToJsonElement(openWhole(need(it), it, t, words.removed)) } }
+    json.decodeFromJsonElement(Clash.serializer(), open)
+}.getOrNull()
+
 /** With how far it has come. The steps to undo something stand under `undo`, which the [Sealer] leaves as it is. */
 internal fun Change.record(): JsonObject? = raw?.let { r ->
-    JsonObject(r + listOfNotNull(sent?.let { "sent" to obj("undo" to it) }, (origin?.sent ?: back)?.let { "back" to obj("undo" to it) }))
+    JsonObject(r + listOfNotNull(sent?.let { "sent" to obj("undo" to it) }, (origin?.sent ?: back)?.let { "back" to obj("undo" to it) },
+        refusal?.let { "refused" to obj("message" to it.message, "status" to it.status) }))
 }
 internal fun JsonObject.undoUnder(key: String): List<JsonObject>? = (get(key) as? JsonObject)?.get("undo")?.jsonArray?.map { it.jsonObject }
