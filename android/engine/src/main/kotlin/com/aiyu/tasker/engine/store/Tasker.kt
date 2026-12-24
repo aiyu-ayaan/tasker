@@ -473,23 +473,32 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         s = s.copy(trail = if (s.spot == from) trail else (trail + from).takeLast(50))
     }
 
-    /** To the place before; what has been deleted since is passed over. False if there is none. */
-    fun back(): Boolean {
-        val boot = s.boot ?: return false
-        val ws = s.ws ?: return false
+    /** Whether a task can stand beside a page. A screen that has no room for both says so: a page then takes the task's place. */
+    var sideBySide = true
+
+    /** Where [back] would lead, without going there; null if there is no place before. What has been deleted since is passed over. */
+    fun peek(): TaskerState? {
+        val boot = s.boot ?: return null
+        val ws = s.ws ?: return null
         val at = s.trail.indexOfLast { p ->
             p != s.spot && (p.scope == TaskerState.ALL || ws.project(p.scope) != null) && (p.note == null || boot.notes.any { it.id == p.note }) &&
                 (p.selected == null || p.view == View.Archive || ws.item(p.selected) != null || ws.release(p.selected) != null)
         }
-        if (at < 0) { s = s.copy(trail = emptyList()); return false }
+        if (at < 0) return null
         val to = s.trail[at]
-        if (s.file == null) storage.put("scope", to.scope)
-        storage.put("view", to.view.name)
-        val moved = to.view != s.view || to.scope != s.scope
-        s = s.copy(
+        return s.copy(
             view = to.view, scope = to.scope, note = to.note, selected = to.selected, trail = s.trail.take(at),
             lastProject = to.scope.takeIf { it != TaskerState.ALL } ?: s.lastProject, archive = s.archive.takeIf { to.scope == s.scope }, multi = emptySet(),
         )
+    }
+
+    /** To the place before. False if there is none. */
+    fun back(): Boolean {
+        val to = peek() ?: run { s = s.copy(trail = emptyList()); return false }
+        if (s.file == null) storage.put("scope", to.scope)
+        storage.put("view", to.view.name)
+        val moved = to.view != s.view || to.scope != s.scope
+        s = to
         if (moved) fill(to.view)
         return true
     }
@@ -508,7 +517,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             fold((path.dropLast(1).map { it.id } + notePath(boot.projects, note.projectId).map { it.id }).associateWith { false })
             // Beside the plan a page opens where it is; elsewhere it leads to the overview.
             val view = if (s.view in PANE_VIEWS) s.view else View.Notes
-            s = s.copy(note = id, view = view, selected = s.selected.takeIf { s.view == View.Notes }, multi = emptySet())
+            s = s.copy(note = id, view = view, selected = s.selected.takeIf { s.view == View.Notes && sideBySide }, multi = emptySet())
             return
         }
         ws.project(id)?.let { return setScope(id) }

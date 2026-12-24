@@ -11,7 +11,7 @@ import java.util.concurrent.Executors
 class BackTest {
     private var boot = """{"projects":[{"id":"p"},{"id":"q"}],"notes":[{"id":"a","projectId":"p"},{"id":"b","projectId":"p"},{"id":"c","projectId":"q"}],"tasks":[{"id":"t","projectId":"p"},{"id":"u","projectId":"p"}]}"""
 
-    private fun opened(test: (Tasker) -> Unit) {
+    private fun opened(test: suspend (Tasker) -> Unit) {
         val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
@@ -67,5 +67,24 @@ class BackTest {
         assertFalse(t.back())
         t.select("t"); t.reveal("a"); t.select("u")
         assertFalse(t.back())
+    }
+
+    @Test
+    fun `where nothing stands beside, a page takes the task's place and back returns to it`() = opened { t ->
+        t.sideBySide = false
+        t.select("t"); t.reveal("a")
+        assertNull("the task would lie over the page", t.state.value.selected)
+        assertEquals("t", t.peek()?.selected)
+        assertTrue(t.back()); assertEquals("t", t.state.value.selected)
+        assertNull(t.state.value.note)
+    }
+
+    @Test
+    fun `a page deleted since is passed over`() = opened { t ->
+        t.openNote("a"); t.reveal("b"); t.reveal("c")
+        boot = boot.replace(""",{"id":"b","projectId":"p"}""", "")
+        t.reload()
+        withTimeout(10_000) { while (t.state.value.boot?.notes?.size != 2) delay(10) }
+        assertTrue(t.back()); assertEquals("a", t.state.value.note)
     }
 }
