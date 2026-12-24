@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" role="img" aria-labelledby="ti de">
 <title id="ti">What runs in the background in Tasker</title>
-<desc id="de">The apps show a deletion at once and send it from a queue: without a connection it is tried again, refused it comes back. The server makes backups on a schedule and sends them to every place. Changed projects wait for their turn and only the server sends them to GitHub. Timers on the server pass on typing, store texts and look after connections.</desc>
+<desc id="de">The apps show a change at once and send it from a queue: without a connection it is tried again, refused it is taken back. The server makes backups on a schedule and sends them to every place. Changed projects wait for their turn and only the server sends them to GitHub. Timers on the server pass on typing, store texts and look after connections.</desc>
 <style>
 text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Ubuntu,sans-serif;fill:#e6eae8}
 .b{font-size:18px;font-weight:650}.m{font-size:16px;font-weight:600}.s{font-size:14px;fill:#a9b3af}.l{font-size:13px;fill:#a9b3af}.n{font-size:20px;font-weight:650;fill:#e6ae58}
@@ -10,10 +10,10 @@ text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto S
 <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4 0 8z" fill="#74c2a8"/></marker><marker id="r" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4 0 8z" fill="#e67e6b"/></marker></defs>
 <rect width="1200" height="860" rx="18" fill="#141817"/>
 <text x="32" y="48" class="b">The queue in the apps</text>
-<text x="32" y="70" class="s">Deleting, emptying the trash, restoring and undoing</text>
+<text x="32" y="70" class="s">What you do shows at once and is sent when its turn comes</text>
 <rect x="32" y="92" width="240" height="84" rx="12" class="box"/>
-<text x="50" y="124" class="m">You delete something</text>
-<text x="50" y="146" class="s">It is gone from the screen</text>
+<text x="50" y="124" class="m">You change something</text>
+<text x="50" y="146" class="s">The screen shows it</text>
 <text x="50" y="164" class="s">at once</text>
 <rect x="330" y="92" width="240" height="84" rx="12" class="main"/>
 <text x="348" y="124" class="m">Queue in the app</text>
@@ -32,7 +32,7 @@ text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto S
 <path d="M690 176V220H450V186" class="ln dash" marker-end="url(#a)"/>
 <text x="570" y="240" class="l" text-anchor="middle">No connection: again after 2, 4, 8 seconds, up to a minute</text>
 <path d="M812 176V262H152V186" class="ln bad" marker-end="url(#r)"/>
-<text x="482" y="282" class="l" text-anchor="middle">Refused: the entry comes back, with the reason</text>
+<text x="482" y="282" class="l" text-anchor="middle">Refused: it is as it was before, with the reason</text>
 <text x="926" y="210" class="s">Undo before it was sent takes it</text>
 <text x="926" y="229" class="s">out of the queue. Undo afterwards</text>
 <text x="926" y="248" class="s">goes through the queue itself.</text>
