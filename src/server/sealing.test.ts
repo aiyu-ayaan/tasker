@@ -86,6 +86,7 @@ describe('an encrypted project', () => {
     await refused(patch('task', task, { changelog: 'readable' }));
     await refused(send(anna, 'POST', '/steps', { steps: [{ op: 'patch', kind: 'task', id: task['id'], version: task['version'], changes: { title: 'readable' } }] }));
     await refused(patch('project', secret, { name: 'readable' }));
+    await refused(patch('project', secret, { icon: '🚀' }));
     await refused(patch('project', secret, { labelCovers: { readable: 'b1' } }));
     const release = await mk('release', { projectId, name: await seal('1.0') });
     await refused(create('stage', { releaseId: release['id'], name: 'readable' }));

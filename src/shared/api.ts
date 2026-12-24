@@ -91,7 +91,7 @@ export const refineStatusBody = z
   .strict();
 
 /** One emoji, or empty. Joined emoji are longer than they look. */
-const noteIcon = text(16);
+const icon = text(16).describe('One emoji, or empty');
 
 const catalogColumns = z
   .array(z.object({ id: z.string().min(1).max(40), name: text(100), type: z.enum(CATALOG_COLUMN_TYPES) }))
@@ -106,7 +106,7 @@ const catalogRows = z
   .max(2000);
 
 export const createSchemas = {
-  project: z.object({ name: title, color: z.string().max(32).optional(), mode: z.enum(PROJECT_MODES).optional(), parentId: id.nullable().optional() }),
+  project: z.object({ name: title, color: z.string().max(32).optional(), icon: icon.optional(), mode: z.enum(PROJECT_MODES).optional(), parentId: id.nullable().optional() }),
   mark: z.object({ projectId: id, emoji: text(8, 1), name: title }),
   group: z.object({ projectId: id, title }),
   // `name` ist die Versionsbezeichnung („0.4.0“). Die Kanäle bringt das neue
@@ -153,7 +153,7 @@ export const createSchemas = {
     projectId: id,
     /** The page it sits under; must belong to the same project. */
     parentId: id.nullable().optional(),
-    icon: noteIcon.optional(),
+    icon: icon.optional(),
     title: title.optional(),
     desc: desc.optional(),
   }),
@@ -165,6 +165,7 @@ export const patchSchemas = {
     .object({
       name: title,
       color: z.string().max(32),
+      icon,
       order: z.number(),
       coverImageId: id.nullable(),
       // Bilder der Labels an Abschnitten des Designbuchs – immer die ganze Zuordnung.
@@ -235,7 +236,7 @@ export const patchSchemas = {
   catalog: z
     .object({ name: title, columns: catalogColumns, rows: catalogRows, view: z.enum(['table', 'cards']) })
     .partial(),
-  note: z.object({ title, desc, icon: noteIcon, parentId: id.nullable(), order: z.number() }).partial(),
+  note: z.object({ title, desc, icon, parentId: id.nullable(), order: z.number() }).partial(),
 } satisfies Record<Kind, z.ZodType>;
 
 /** Jede Änderung nennt die Version, auf der sie beruht – sonst 409. */

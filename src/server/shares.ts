@@ -144,7 +144,7 @@ export function openFile(ctx: DbCtx, who: Viewer, id: string): (Bootstrap & Acce
   const empty = Object.fromEntries(Object.entries(boot).map(([k, v]) => [k, Array.isArray(v) ? [] : {}])) as unknown as Bootstrap;
   return {
     ...empty,
-    projects: boot.projects.map((p) => ({ ...p, name: '', coverImageId: null, labelCovers: {}, parentId: null, mode: 'notes' as const })),
+    projects: boot.projects.map((p) => ({ ...p, name: '', icon: '', coverImageId: null, labelCovers: {}, parentId: null, mode: 'notes' as const })),
     notes: boot.notes.filter((n) => below.has(n.id)).map((n) => asRoot(n, id)),
     ...info,
   };

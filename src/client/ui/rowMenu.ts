@@ -318,6 +318,19 @@ export const PROJECT_COLORS: [string, string][] = [
   ['#8A5A44', tx('rowMenu.brown')],
 ];
 
+const PROJECT_ICONS = ['📁', '🚀', '💻', '📱', '🌐', '🎮', '🎨', '🧪', '🌱', '🏠', '📚', '⭐'];
+
+/** Choosing an emoji for a page or project: twelve at hand, any other by typing, or none. */
+export const iconItems = (icons: string[], current: string, set: (icon: string) => void): MenuItem[] => [
+  ...[icons.slice(0, 6), icons.slice(6)].map((row, i) => ({
+    label: i ? '' : tx('notes.icon'),
+    chips: row.map((e) => ({ label: e, on: current === e, onSelect: () => set(e) })),
+  })),
+  // The server takes 16 characters, enough for joined emoji.
+  { input: tx('notes.otherIcon'), onSubmit: (v) => set(v.trim().slice(0, 16)) },
+  ...(current ? [{ label: tx('notes.removeIcon'), onSelect: () => set('') }] : []),
+];
+
 /** „⋯“ und Rechtsklick an einem Projekt in der Seitenleiste – `projMenu` im Prototyp. */
 export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
   const store = useStore.getState();
@@ -350,6 +363,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
     { label: tx('rowMenu.rename'), kbd: tx('rowMenu.doubleClick'), onSelect: () => store.setEditProject(p.id) },
     // Im selben Dialog steht das Titelbild des Projekts.
     { label: tx('rowMenu.marksCoverImage'), onSelect: () => store.openMarks(p.id) },
+    { label: tx('rowMenu.icon'), sub: iconItems(PROJECT_ICONS, p.icon, (icon) => void store.patch('project', p.id, { icon })) },
     {
       label: tx('rowMenu.colour'),
       sub: PROJECT_COLORS.map(([color, name]) => ({

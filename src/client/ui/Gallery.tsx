@@ -1,3 +1,4 @@
+import { ProjectMark } from './ProjectMark.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ImageEntry, ImageFolder, ImageUse } from '../api.js';
 import { imageUrl } from '../api.js';
@@ -89,7 +90,7 @@ export function Gallery() {
     const p = projectIds.length > 1 && id ? ws?.project(id) : null;
     return p ? (
       <span className="gal-meta">
-        <span className="dot" style={{ background: p.color }} aria-hidden="true" /> {p.name}
+        <ProjectMark of={p} /> {p.name}
       </span>
     ) : null;
   };

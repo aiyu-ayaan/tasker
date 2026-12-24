@@ -1,3 +1,4 @@
+import { ProjectMark } from './ProjectMark.js';
 import { useEffect, useRef, useState } from 'react';
 import { chipRows, outline, type OutlineView } from '@shared/outline.js';
 import { schedule } from '@shared/schedule.js';
@@ -156,7 +157,7 @@ export function Outline({ ws, view }: { ws: Workspace; view: OutlineView }) {
           if (row.type === 'project') {
             return (
               <div key={row.id} className="phead">
-                <span className="dot" style={{ background: row.project.color }} aria-hidden="true" />
+                <ProjectMark of={row.project} />
                 {row.project.name}
               </div>
             );

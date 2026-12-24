@@ -34,30 +34,30 @@ const set = (table: string, id: string, values: Record<string, unknown>): void =
 const make = (kind: Parameters<typeof create>[1], input: Record<string, unknown>): string =>
   (create(ctx, kind, input) as { id: string }).id;
 
-type Spec = { name: string; parent?: string; tasks: number; things: string[]; areas: string[] };
+type Spec = { name: string; icon: string; parent?: string; tasks: number; things: string[]; areas: string[] };
 const PROJECTS: Spec[] = [
   {
-    name: 'Harbour', tasks: 1400,
+    name: 'Harbour', icon: '⚓', tasks: 1400,
     things: ['berth booking', 'tide table', 'crew roster', 'mooring fee', 'arrival alert', 'fuel dock', 'weather panel', 'gate code', 'invoice', 'chart view'],
     areas: ['Booking', 'Payments', 'Notifications', 'Map', 'Admin'],
   },
   {
-    name: 'Harbour mobile', parent: 'Harbour', tasks: 700,
+    name: 'Harbour mobile', icon: '📱', parent: 'Harbour', tasks: 700,
     things: ['login screen', 'offline cache', 'push message', 'QR check-in', 'dark theme', 'photo upload', 'home widget', 'deep link'],
     areas: ['Android', 'iOS', 'Sync', 'Design'],
   },
   {
-    name: 'Lantern (game)', tasks: 1500,
+    name: 'Lantern (game)', icon: '🏮', tasks: 1500,
     things: ['lighthouse level', 'fog shader', 'boat physics', 'inventory', 'dialogue box', 'save slot', 'sound mix', 'seagull AI', 'lamp puzzle', 'storm event'],
     areas: ['Gameplay', 'Art', 'Audio', 'Story', 'Engine'],
   },
   {
-    name: 'Website', tasks: 600,
+    name: 'Website', icon: '🌐', tasks: 600,
     things: ['pricing page', 'blog index', 'sign-up form', 'changelog', 'press kit', 'docs search', 'footer', 'status page'],
     areas: ['Content', 'SEO', 'Design', 'Infra'],
   },
   {
-    name: 'Home lab', tasks: 800,
+    name: 'Home lab', icon: '🧪', tasks: 800,
     things: ['backup job', 'reverse proxy', 'metrics board', 'DNS record', 'container update', 'UPS monitor', 'photo library', 'VPN peer'],
     areas: ['Network', 'Storage', 'Monitoring', 'Security'],
   },
@@ -72,7 +72,7 @@ const ids = new Map<string, string>();
 let total = 0;
 
 function project(spec: Spec): void {
-  const projectId = make('project', { name: spec.name, ...(spec.parent ? { parentId: ids.get(spec.parent) } : {}) });
+  const projectId = make('project', { name: spec.name, icon: spec.icon, ...(spec.parent ? { parentId: ids.get(spec.parent) } : {}) });
   ids.set(spec.name, projectId);
   claim(ctx, projectId, user.id);
   const thing = (): string => pick(spec.things);

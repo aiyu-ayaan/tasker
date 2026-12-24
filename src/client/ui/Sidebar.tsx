@@ -1,3 +1,4 @@
+import { ProjectMark } from './ProjectMark.js';
 import { Face } from '../Face.js';
 import { useEffect, useRef, useState } from 'react';
 import { withSubProjects } from '@shared/projectMode.js';
@@ -412,7 +413,7 @@ function ProjectItem({
         ? { onDoubleClick, title: tx('sidebar.openTasksDragToSort'), ...dragSource('project', project.id), ...dropTarget(target) }
         : { title: tx('share.sharedBy', owner) })}
     >
-      <span className="dot" style={{ background: project.color }} />
+      <ProjectMark of={project} />
       <span>{project.name}</span>
       {shared && SHARED_ICON}
       <span className="n">{open}</span>

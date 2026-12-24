@@ -1,3 +1,4 @@
+import { ProjectMark } from './ProjectMark.js';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { DETACHED, openDetached } from '../detached.js';
 import { ownBlocked, removeBlockNote } from '@shared/blockNotes.js';
@@ -260,7 +261,7 @@ function Crumbs({
     <div className="crumbs">
       {project && (
         <>
-          <span className="dot" style={{ background: project.color }} aria-hidden="true" />
+          <ProjectMark of={project} />
           {project.name}
         </>
       )}

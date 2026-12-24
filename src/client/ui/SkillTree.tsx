@@ -11,6 +11,7 @@
  *
  * Das Modul wird nachgeladen, damit React Flow nicht im Startpaket steckt.
  */
+import { ProjectMark } from './ProjectMark.js';
 import '@xyflow/react/dist/style.css';
 import {
   Background,
@@ -655,7 +656,7 @@ function SkillNodeView({ data }: NodeProps<SkillNode>) {
       <Handle type="target" position={Position.Left} id="in" isConnectable={false} />
       {sub && (
         <div className="skt-from">
-          <span className="dot" style={{ background: sub.color }} aria-hidden="true" /> {sub.name}
+          <ProjectMark of={sub} /> {sub.name}
         </div>
       )}
       {ms ? (

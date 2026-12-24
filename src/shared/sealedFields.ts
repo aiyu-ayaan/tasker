@@ -6,7 +6,7 @@ import type { Kind } from './api.js';
 export type TextKind = Kind | 'drawing' | 'log' | 'trash' | 'folder' | 'image' | 'file';
 
 export const FIELDS: Record<TextKind, readonly string[]> = {
-  project: ['name'],
+  project: ['name', 'icon'],
   mark: ['emoji', 'name'],
   group: ['title'],
   release: ['name', 'title', 'desc'],

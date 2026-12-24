@@ -1,3 +1,5 @@
+import { iconItems } from '../ui/rowMenu.js';
+import { ProjectMark } from '../ui/ProjectMark.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Note, Task } from '@shared/model.js';
@@ -120,7 +122,7 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
     return (
       <TaskItem key={t.id} ws={ws} task={t} menu={menu}>
         {m && <small className="home-ms">{m.title}</small>}
-        {!oneProject && <span className="dot" style={{ background: ws.project(t.projectId)?.color }} title={ws.project(t.projectId)?.name} />}
+        {!oneProject && <ProjectMark of={ws.project(t.projectId)} />}
       </TaskItem>
     );
   };
@@ -186,7 +188,7 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
                         <small>
                           {!oneProject && (
                             <>
-                              <span className="dot" style={{ background: ws.project(n.projectId)?.color }} />
+                              <ProjectMark of={ws.project(n.projectId)} />
                               {ws.project(n.projectId)?.name}
                             </>
                           )}
@@ -233,15 +235,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
   }, []);
 
   const setIcon = (icon: string): void => void patch('note', note.id, { icon });
-  const iconMenu = (): MenuItem[] => [
-    ...[ICONS.slice(0, 6), ICONS.slice(6)].map((row, i) => ({
-      label: i ? '' : tx('notes.icon'),
-      chips: row.map((e) => ({ label: e, on: note.icon === e, onSelect: () => setIcon(e) })),
-    })),
-    // The server takes 16 characters, enough for joined emoji.
-    { input: tx('notes.otherIcon'), onSubmit: (v) => setIcon(v.trim().slice(0, 16)) },
-    ...(note.icon ? [{ label: tx('notes.removeIcon'), onSelect: () => setIcon('') }] : []),
-  ];
+  const iconMenu = (): MenuItem[] => iconItems(ICONS, note.icon, setIcon);
 
   return (
     <article className="doc" ref={root}>
@@ -249,7 +243,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
       <nav className="notes-path" aria-label={tx('notes.path')}>
         {!pageAlone(state) && (
           <button onClick={() => withTransition(() => setView('notes'))}>
-            <span className="dot" style={{ background: project?.color }} /> {project?.name}
+            <ProjectMark of={project} /> {project?.name}
           </button>
         )}
         {notePath(notes, note.id)

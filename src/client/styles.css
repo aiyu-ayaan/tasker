@@ -201,6 +201,12 @@ kbd {
   display: inline-block;
 }
 
+.proj-ico {
+  flex: none;
+  font-size: 1.05em;
+  line-height: 1;
+}
+
 .linkish {
   color: var(--accent);
   text-align: left;

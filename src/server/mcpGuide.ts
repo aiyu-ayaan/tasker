@@ -2,7 +2,7 @@
 export const GUIDE = {
   overview: `# How Tasker is built
 
-Everything belongs to a **project**. Projects nest (\`parentId\`); a project shows only its own content, not that of its sub-projects. Its \`mode\` says what it is for: \`both\`, \`tasks\` or \`notes\`.
+Everything belongs to a **project**. Projects nest (\`parentId\`); a project shows only its own content, not that of its sub-projects. Its \`mode\` says what it is for: \`both\`, \`tasks\` or \`notes\`. Its \`icon\` is one emoji that stands before its name everywhere; give every project and sub-project you create one that fits and that its neighbours do not have.
 
 **Work**
 - **task**: title, Markdown description, status (open, ready, progress, done), priority (0 none, 1 high, 2 medium, 3 low), labels (\`tags\`), one mark, dependencies (\`deps\`). Tasks nest through \`parentId\`. A task sits in exactly one place: under a parent task, in a milestone, in a group, or loose in the backlog.
@@ -52,7 +52,7 @@ The title of a task or page is a field of its own: do not repeat it as a heading
 
 1. Look at the folder first: which directories are projects, which files are documentation, which hold plans or to-dos. Tell the person the structure you intend and ask before creating much.
 2. \`list_projects\`: what is there already is not created again.
-3. One project per real project, sub-projects for parts that live on their own. \`mode\`: \`notes\` for documentation only, otherwise \`both\`.
+3. One project per real project, sub-projects for parts that live on their own. \`mode\`: \`notes\` for documentation only, otherwise \`both\`. Give each an \`icon\`.
 4. Documentation (README, docs/, ADRs) becomes notes: one page per file, folders as parent pages. Take the first heading as the title and leave it out of the text. Keep the text; do not summarise unless asked.
 5. To-dos (TODO files, checklists, roadmaps, issues) become tasks: phases as milestones, sections as parent tasks or groups, lines as tasks, finished ones with status \`done\`. If a version is planned, a release with its milestones.
 6. Create with \`create_many\`: up to 100 at once, and later items refer to earlier ones as \`@key\`, so a whole tree takes one call.

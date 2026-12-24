@@ -41,6 +41,8 @@ export type Project = {
   version: number;
   name: string;
   color: string;
+  /** One emoji, or empty: then the dot in its colour stands for it. */
+  icon: string;
   order: number;
   /** Vorgabe für das Titelbild der Karten – siehe `coverOf` in der Kartenansicht. */
   coverImageId: string | null;

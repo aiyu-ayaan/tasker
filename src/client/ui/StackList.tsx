@@ -1,3 +1,4 @@
+import { ProjectMark } from './ProjectMark.js';
 import { useLayoutEffect, useRef } from 'react';
 import { LazyRows } from './LazyRows.js';
 import { inheritedBlock, ownBlockers } from '@shared/blocking.js';
@@ -240,7 +241,7 @@ export function StackList({
         if (r.type === 'project') {
           return (
             <div key={r.id} className="sec phead">
-              <span className="dot" style={{ background: r.project.color }} aria-hidden="true" />
+              <ProjectMark of={r.project} />
               <span>{r.project.name}</span>
               <i />
             </div>

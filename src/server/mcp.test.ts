@@ -208,6 +208,15 @@ describe('Werkzeuge', () => {
     assert.equal((await call('get_item', { kind: 'note', id: setup })).data.desc, 'Run it.\n\nThen test.');
   });
 
+  it('gives projects an icon, and tells it', async () => {
+    const top = await call('create_item', { kind: 'project', fields: { name: 'Shop', icon: '🛒' } });
+    const sub = await call('create_item', { kind: 'project', fields: { name: 'Till', parentId: top.data.id } });
+    await call('update_item', { kind: 'project', id: sub.data.id, changes: { icon: '🧾' } });
+    const icons = (await call('list_projects')).data.projects.map((p: { name: string; icon: string }) => [p.name, p.icon]);
+    assert.deepEqual(icons.slice(-2), [['Shop', '🛒'], ['Till', '🧾']]);
+    assert.equal((await call('update_item', { kind: 'project', id: sub.data.id, changes: { icon: 'far too long for an icon' } })).error, true);
+  });
+
   it('moves to the trash and back, and archives', async () => {
     const page = await call('create_item', { kind: 'note', fields: { projectId, title: 'Page' } });
     assert.equal((await call('delete_item', { kind: 'note', id: page.data.id })).error, false);
