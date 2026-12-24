@@ -3,7 +3,18 @@
 Self-hosted project manager for several people (tasks, milestones, releases, design book, notes in Markdown).
 Fork of tomate_salat's Tasker (MIT). Goal: self-host with Docker; web, desktop and native Android clients.
 
-## Commands
+## Planning and development docs
+
+In Tasker (MCP server `tasker`), project **Tasker** (`p9ak4KSpBWhCd`, under All Projects). Read with `get_item` and change
+there, not in `docs/`, `PHASE-2.md`, `DESIGNBUCH.md`, `BROWSER-TESTS.md` or `android/TODO.md` (old copies, not deleted yet).
+
+| Page | ID |
+|---|---|
+| Status and now | `nkOsmrMkSAP_P` |
+| Decisions | `nLK1KXrUdlaw7` |
+| Development documents (all design docs below it) | `nmoQn_BOTaUqT` |
+| Handover | `nicjQb9zNxf6v` |
+
 
 pnpm only (hoisted linker, because the repo may sit on NTFS).
 
@@ -24,13 +35,13 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 
 | Path | Contents |
 |---|---|
-| `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `shares.ts` sharing, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3), `files.ts` other uploads (same store), `ai.ts`/`aiLimits.ts`/`aiAdmin.ts` AI |
+| `src/server/` | Hono. `index.ts` boot, `app.ts` sign-in and accounts, `access.ts` who may open what, `shares.ts` sharing, `routes.ts` data API, `repo.ts` SQLite logic, `events.ts` change bus, `mcp.ts` MCP tools, `images.ts`/`imageStore.ts` images (folder or S3), `files.ts` other uploads (same store), `ai.ts`/`aiLimits.ts`/`aiAdmin.ts` AI, `backup*.ts`/`notify.ts`/`restore.ts` backups (`docs/BACKUP.md`) |
 | `src/client/` | React + zustand. `store.ts` state and actions, `api.ts` HTTP, `events.ts` SSE, `ui/` views, `design/` design book and editor, `notes/` note pages (same editor), `admin/` the page `/admin` (an entry of its own, web only) |
 | `live/` | Rust live server: connections, open notes, `live.db`. `doc.rs` one task per note, `wire.rs` protocol (other end: `src/client/liveSocket.ts`) |
 | `src/bridge/` | The MCP tools (`mcpServer.ts`, `mcpTools.ts`) as a local program for encrypted projects; built to `dist/client/tasker-mcp.cjs` |
 | `src/shared/` | Types, zod schemas, pure logic used by both; `i18n/` strings |
 | `db/` | Drizzle schema and migrations |
-| `android/` | Native client (Kotlin, Compose). Modules and build in `android/README.md`, state of the work in `android/TODO.md` |
+| `android/` | Native client (Kotlin, Compose). Modules and build in `android/README.md`, state of the work in Tasker |
 | `electron/` | Thin client: asks for a server URL and loads it. No data, no bundled server |
 
 ## Rules
@@ -38,6 +49,9 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - Every project has an owner (`resource_owner`). `guard` in `src/server/access.ts` refuses requests that name
   things the person has no role for (`view`, `edit`, `owner`; `null` user = guest); a new data route must be added to `ROUTES` there or it answers 404. Whatever lists things
   takes a `Scope`; whatever publishes an event names its `Audience`, and `heard` decides who gets it.
+- An unknown OAuth sign-in never makes an account by itself: `personOf` answers `null` and the sign-in page asks (`pending`).
+- Backups hold the whole database, `projekte/` of the image store and the server keys. Anything stored elsewhere has to be added to
+  `parts` in `backup.ts` and `applyRestore` in `restore.ts`. `restore.ts` runs before the database opens, so it must not import `db.ts`.
 - AI shows nowhere until an administrator has set it up (`ai` in the start data is `null`), and never in encrypted projects.
 - `/s/<id>` shows one shared project or page alone (`FILE` in `src/client/file.ts`). What the client hides for viewers
   is convenience; the server refuses it.
