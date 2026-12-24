@@ -170,6 +170,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         val again = s.boot != null
         load()
         if (again) listen()
+        if (account != null) scope.launch { runCatching { loadGithub() } }
     }.join()
 
     private suspend fun account(path: String, body: JsonObject): Account =
@@ -1374,7 +1375,12 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
      * The page to open in the browser to connect an account elsewhere. It comes back with a code to [openLink], which is
      * worth nothing without the secret kept here: another app that catches it can do nothing with it.
      */
-    fun connectUrl(provider: String): String {
+    fun connectUrl(provider: String): String = oauthUrl(provider).build().toString()
+
+    /** The same for the right to write to repositories, which signing in does not ask for. */
+    fun githubConnectUrl(): String = oauthUrl("github").addQueryParameter("repo", "1").build().toString()
+
+    private fun oauthUrl(provider: String): HttpUrl.Builder {
         val bytes = ByteArray(32).also(SecureRandom()::nextBytes)
         val base = Base64.getUrlEncoder().withoutPadding()
         val verifier = base.encodeToString(bytes)
@@ -1383,7 +1389,6 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         return net.url("/api/oauth/${part(provider)}").newBuilder()
             .addQueryParameter("app", OAUTH_LINK)
             .addQueryParameter("challenge", base.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
-            .build().toString()
     }
 
     private fun connected(code: String) {
@@ -1393,11 +1398,82 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             try {
                 net.send("POST", "/api/oauth/exchange", JsonObject(obj("code" to code, "verifier" to verifier) + obj("link" to true)))
                 loadConnections()
+                runCatching { loadGithub() }
                 say(Notice.Text.AccountConnected)
             } catch (e: ApiException) {
                 fail(e)
             }
         }
+    }
+
+    /* ---- Copies on GitHub */
+
+    private suspend fun github(method: String, path: String = "", body: JsonObject? = null): Github {
+        val answer = json.decodeFromJsonElement(Github.serializer(), net.send(method, "/api/github$path", body))
+        // The key and the list are for whoever asked, not to be kept.
+        s = s.copy(github = answer.copy(key = null, repos = emptyList()))
+        return answer
+    }
+
+    suspend fun loadGithub() {
+        try {
+            github("GET")
+        } catch (e: ApiException) {
+            // A server from before this.
+            if (e.status != 404) throw e
+            s = s.copy(github = null)
+        }
+    }
+
+    /** The key, if the copy is encrypted. Throws with `ask` = `replace` if a project is there already. */
+    suspend fun githubKeep(projectId: String, name: String, private: Boolean, encrypted: Boolean, send: GithubWhen = GithubWhen(), replace: Boolean = false): String? =
+        github("PUT", "/projects/${part(projectId)}", obj("name" to name, "private" to private, "encrypted" to encrypted, "replace" to replace, "when" to body(send))).key
+    suspend fun githubWhen(projectId: String, send: GithubWhen) { github("PATCH", "/projects/${part(projectId)}", obj("when" to body(send))) }
+    private fun body(w: GithubWhen): JsonObject = when (w.mode) {
+        "time" -> obj("mode" to w.mode, "hours" to w.hours)
+        "changes" -> obj("mode" to w.mode, "count" to w.count)
+        else -> obj("mode" to w.mode)
+    }
+
+    /**
+     * Lets the server send what is due by its own rules; for the work in the background, which may run before anything is
+     * loaded. False if it is worth another try later.
+     */
+    suspend fun githubDue(): Boolean = withContext(scope.coroutineContext.minusKey(Job)) {
+        if (net.server == null || s.file != null) return@withContext true
+        try {
+            github("POST", "/due")
+            true
+        } catch (e: ApiException) {
+            e.status != 0 && e.status < 500
+        }
+    }
+    /** `replace` writes over what somebody else changed there: only ever on the person's word. */
+    suspend fun githubSend(projectId: String, replace: Boolean = false) {
+        github("POST", "/projects/${part(projectId)}/sync", if (replace) obj("replace" to true) else null)
+    }
+    /** Only once the person says so: it lets the server delete the readable copy. */
+    suspend fun githubKeySaved(projectId: String) { github("POST", "/projects/${part(projectId)}/key-saved") }
+    suspend fun githubStop(projectId: String) { github("DELETE", "/projects/${part(projectId)}") }
+    suspend fun githubKey(projectId: String): String? = github("GET", "/projects/${part(projectId)}/key").key
+    suspend fun githubRepos(): List<GithubRepo> = github("GET", "/repos").repos
+    /** Throws with `ask` = `key` if the copy is encrypted and the key is missing or wrong. */
+    suspend fun githubRestore(repo: String, key: String?, keep: Boolean) {
+        github("POST", "/restore", JsonObject(obj("repo" to repo, "keep" to keep) + if (key == null) emptyMap() else obj("key" to key)))
+    }
+    suspend fun githubForgetRestore() { github("DELETE", "/restore") }
+    suspend fun githubDisconnect() { github("DELETE", "/account") }
+
+    /** Whether the project or one below it is encrypted here; its copy has to be then, too. */
+    fun sealedTree(projectId: String): Boolean = withSubProjects(s.ws?.projects.orEmpty(), projectId).any(sealer::isSealed)
+
+    /** A project that has just come about on the server. */
+    suspend fun openArrived(projectId: String) {
+        load()
+        setScope(projectId)
+        setView(View.Notes)
+        openNote(null)
+        select(null)
     }
 
     /* ---- Pages */

@@ -70,6 +70,8 @@ data class TaskerState(
     val account: Account? = null,
     /** `null` until somebody asked (`Tasker.loadConnections`), or if the server does not know them. */
     val connections: Connections? = null,
+    /** `null` without an account, or if the server does not know it. */
+    val github: Github? = null,
     /** Opened by its link: the id of the one project or page shown. */
     val file: String? = null,
     val boot: Bootstrap? = null,
@@ -115,6 +117,15 @@ data class TaskerState(
 
     /** The pages under the names they are shown with; `boot.notes` has them as stored. */
     val pages: List<Note> by lazy { named(boot?.notes.orEmpty(), settings.headingTitles) }
+
+    /** Whether the phone should ask in the background for copies to be sent. `null`: not known yet, so leave it as it is. */
+    val dueWanted: Boolean?
+        get() = when {
+            signedOut || phase is Phase.SignedOut || phase is Phase.NoServer -> false
+            phase !is Phase.Open -> null
+            account == null -> false
+            else -> github?.let { g -> g.on && g.syncs.any { it.send.mode != "manual" } }
+        }
 
     fun inView(projectId: String?): Boolean = scope == ALL || projectId in projectIds
 

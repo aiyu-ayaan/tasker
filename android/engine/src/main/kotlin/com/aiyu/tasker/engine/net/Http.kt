@@ -109,6 +109,8 @@ internal class Http(val client: OkHttpClient, val clientId: String, val sealer: 
                 (said?.get("error") as? JsonPrimitive)?.contentOrNull ?: "HTTP $code",
                 code,
                 said?.get("current")?.takeIf { it !is JsonNull },
+                (said?.get("ask") as? JsonPrimitive)?.contentOrNull,
+                (said?.get("reconnect") as? JsonPrimitive)?.booleanOrNull == true,
             )
         }
         // A proxy or a sign-in page in between answers with something else.

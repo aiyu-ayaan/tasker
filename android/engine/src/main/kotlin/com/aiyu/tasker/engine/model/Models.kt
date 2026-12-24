@@ -286,6 +286,48 @@ data class Connection(val provider: String, val email: String = "", val picture:
 @Serializable
 data class Connections(val connected: List<Connection> = emptyList(), val available: List<String> = emptyList(), val password: Boolean = true)
 
+/** `src/shared/github.ts`: copies of projects in repositories. `key` and `repos` only come with the answers that ask for them. */
+@Serializable
+data class Github(
+    /** The administrator has set it up; otherwise nothing of it shows. */
+    val on: Boolean = false,
+    val account: GithubAccount? = null,
+    val syncs: List<GithubSync> = emptyList(),
+    val restore: GithubRestore? = null,
+    val key: String? = null,
+    val repos: List<GithubRepo> = emptyList(),
+)
+
+@Serializable
+data class GithubAccount(val login: String)
+
+@Serializable
+data class GithubSync(
+    val projectId: String, val repo: String, val private: Boolean = true, val encrypted: Boolean = false,
+    val at: String? = null, val error: String? = null, val running: Boolean = false,
+    @SerialName("when") val send: GithubWhen = GithubWhen(),
+    /** Things changed since it was sent. */
+    val changes: Int = 0,
+    /** When it goes by itself the next time. */
+    val next: String? = null,
+    /** Before then not even the button sends anything. */
+    val waitUntil: String? = null,
+    /** A readable copy on its way to an encrypted one: `key` until the key is put away, then `go`. */
+    val turning: String? = null,
+    /** Somebody else changed the copy, so nothing is written there until the person says to. */
+    val changedThere: Boolean = false,
+)
+
+/** `manual`, `time` with [hours] (1, 6, 24) or `changes` with [count] (10, 25, 100). */
+@Serializable
+data class GithubWhen(val mode: String = "time", val hours: Int = 1, val count: Int = 25)
+
+@Serializable
+data class GithubRestore(val repo: String, val done: Int = 0, val total: Int = 0, val projectId: String? = null, val error: String? = null)
+
+@Serializable
+data class GithubRepo(val repo: String, val private: Boolean = true, val tasker: Boolean = false)
+
 /** Somebody who can open a project. */
 @Serializable
 data class Member(val id: String, val name: String = "", val avatar: String = "")

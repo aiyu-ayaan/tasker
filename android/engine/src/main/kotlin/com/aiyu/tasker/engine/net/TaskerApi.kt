@@ -4,7 +4,13 @@ import com.aiyu.tasker.engine.model.*
 import kotlinx.serialization.json.JsonElement
 
 /** What the server said, or `status` 0 if it could not be reached. */
-class ApiException(message: String, val status: Int, val current: JsonElement? = null) : Exception(message)
+class ApiException(
+    message: String, val status: Int, val current: JsonElement? = null,
+    /** The answer is a question: `replace` or `key`. */
+    val ask: String? = null,
+    /** The account elsewhere has to be connected again. */
+    val reconnect: Boolean = false,
+) : Exception(message)
 
 /** The routes only one dialog needs. The rest is behind `Tasker`. */
 interface TaskerApi {
