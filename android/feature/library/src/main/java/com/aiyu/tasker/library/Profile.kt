@@ -34,6 +34,7 @@ private enum class Provider(val id: String, val label: String, val icon: Int) {
     @Composable fun Mark(modifier: Modifier = Modifier) = Icon(painterResource(icon), null, modifier, if (this == GitHub) LocalContentColor.current else Color.Unspecified)
 }
 
+internal fun providerNames(c: Connections): String = Provider.entries.filter { p -> p.id in c.available || c.connected.any { it.provider == p.id } }.joinToString { it.label }
 internal fun hasConnections(c: Connections): Boolean = c.available.isNotEmpty() || c.connected.isNotEmpty()
 
 @Composable
@@ -44,17 +45,19 @@ internal fun Profile(a: Account, connections: Connections?) {
     var emoji by remember(a.avatar) { mutableStateOf(a.avatar) }
     val d = rememberDoing()
     val saved = stringResource(R.string.saved)
-    val pick = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) d.run { t.setPicture(avatarOf(context, uri)); saved } }
+    val pictured = stringResource(R.string.picture_saved)
+    val removed = stringResource(R.string.picture_removed)
+    val pick = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) d.run { t.setPicture(avatarOf(context, uri)); pictured } }
     LaunchedEffect(Unit) { try { t.loadConnections() } catch (_: ApiException) { /* Then there is no picture to take over. */ } }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         Avatar(a.avatar.ifEmpty { a.name.take(1) }, size = 112.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton({ pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }, enabled = !d.busy) { Icon(Icons.Rounded.AddAPhoto, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.picture_choose)) }
-            if (isPicture(a.avatar)) OutlinedButton({ d.run { t.updateAccount(a.name, ""); saved } }, enabled = !d.busy) { Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.picture_remove)) }
+            if (isPicture(a.avatar)) OutlinedButton({ d.run { t.updateAccount(a.name, ""); removed } }, enabled = !d.busy) { Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.picture_remove)) }
         }
         for (c in connections?.connected.orEmpty()) {
             val p = Provider.entries.find { it.id == c.provider }
-            if (p != null && c.picture) OutlinedButton({ d.run { t.takePicture(c.provider); saved } }, enabled = !d.busy) { p.Mark(Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.picture_from, p.label)) }
+            if (p != null && c.picture) OutlinedButton({ d.run { t.takePicture(c.provider); pictured } }, enabled = !d.busy) { p.Mark(Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.picture_from, p.label)) }
         }
         d.Say()
     }
@@ -72,6 +75,7 @@ internal fun Connected(c: Connections?) {
     val t = LocalShell.current.tasker
     val uris = LocalUriHandler.current
     val d = rememberDoing()
+    val pictured = stringResource(R.string.picture_saved)
     val noBrowser = stringResource(R.string.no_browser)
     LaunchedEffect(Unit) { d.run { t.loadConnections(); null } }
     Text(stringResource(R.string.connected_lead), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -87,7 +91,7 @@ internal fun Connected(c: Connections?) {
                 if (mine.isEmpty()) FilledTonalButton({ d.run { runCatching { uris.openUri(t.connectUrl(p.id)) }.fold({ null }) { throw ApiException(noBrowser, 0) } } }, enabled = !d.busy) { Text(stringResource(R.string.connect)) }
                 else OutlinedButton({ d.run { t.disconnect(p.id); null } }, enabled = !d.busy) { Text(stringResource(R.string.disconnect)) }
             }
-            if (mine.any { it.picture }) TextButton({ d.run { t.takePicture(p.id); null } }, enabled = !d.busy) { Text(stringResource(R.string.picture_use)) }
+            if (mine.any { it.picture }) TextButton({ d.run { t.takePicture(p.id); pictured } }, enabled = !d.busy) { Text(stringResource(R.string.picture_use)) }
         }
     }
 }

@@ -3,6 +3,8 @@ package com.aiyu.tasker.library
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -54,7 +56,7 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
             else Entry(stringResource(R.string.your_name), stringResource(R.string.guest_name_hint), Icons.Rounded.Person, to(Part.Profile))
         }
         if (account != null && (known == null || known.password || hasConnections(known))) Group {
-            if (known != null && hasConnections(known)) Entry(stringResource(R.string.connected), stringResource(R.string.connected_hint), Icons.Rounded.Link, to(Part.Connected))
+            if (known != null && hasConnections(known)) Entry(stringResource(R.string.connected), providerNames(known), Icons.Rounded.Link, to(Part.Connected))
             if (known?.password != false) Entry(stringResource(R.string.password), stringResource(R.string.password_hint), Icons.Rounded.Lock, to(Part.Password))
         }
         Group {
@@ -82,7 +84,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: () -> Unit) {
         Part.Appearance -> R.string.appearance
         Part.Tokens -> R.string.tokens
         Part.Import -> R.string.codecks
-        Part.Server -> R.string.server
+        Part.Server -> if (account != null) R.string.server_sign_out else R.string.server
     }
     SettingsPage(stringResource(title), onBack, {
         when (part) {
@@ -134,7 +136,14 @@ private fun Server(state: TaskerState) {
 private fun Appearance(settings: Settings) {
     val t = LocalShell.current.tasker
     Block(stringResource(R.string.theme)) { Choice(Themes.map { it.first to stringResource(it.second) }, settings.theme) { t.setSettings(mapOf("theme" to JsonPrimitive(it))) } }
-    Block(stringResource(R.string.font)) { Choice(Fonts + ("system" to stringResource(R.string.theme_system)), settings.font) { t.setSettings(mapOf("font" to JsonPrimitive(it))) } }
+    Block(stringResource(R.string.font)) {
+        Column(Modifier.selectableGroup()) {
+            for ((id, name) in Fonts + ("system" to stringResource(R.string.theme_system))) Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(id == settings.font, role = Role.RadioButton) { t.setSettings(mapOf("font" to JsonPrimitive(id))) },
+                Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+            ) { RadioButton(id == settings.font, null); Text(name) }
+        }
+    }
     Group {
         ListItem(
             { Text(stringResource(R.string.heading_titles)) }, Modifier.toggleable(settings.headingTitles, role = Role.Switch) { t.setSettings(mapOf("headingTitles" to JsonPrimitive(it))) },

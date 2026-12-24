@@ -72,10 +72,11 @@
     <string name="avatar_hint">An emoji or two letters, as long as there is no picture.</string>
     <string name="picture_choose">Choose a picture</string>
     <string name="picture_remove">Remove</string>
+    <string name="picture_saved">Your picture is saved</string>
+    <string name="picture_removed">Picture removed</string>
     <string name="picture_from">Use the one from %1$s</string>
     <string name="picture_use">Use its picture as my profile picture</string>
     <string name="connected">Connected accounts</string>
-    <string name="connected_hint">Google, GitHub, Microsoft</string>
     <string name="connected_lead">Connect an account to sign in with it. Its email may be another one.</string>
     <string name="not_connected">Not connected</string>
     <string name="connect">Connect</string>
@@ -93,7 +94,7 @@
     <string name="password_changed">Password changed</string>
     <string name="tokens">Access for tools</string>
     <string name="tokens_hint">A token lets the MCP server or an add-on work in your name.</string>
-    <string name="tokens_short">Tokens for the MCP server and add-ons</string>
+    <string name="tokens_short">For the MCP server and add-ons</string>
     <string name="token_name">What is it for?</string>
     <string name="token_once">Copy it now. It is shown only once.</string>
     <string name="last_used">last used %1$s</string>
@@ -101,7 +102,7 @@
     <string name="copy">Copy</string>
     <string name="codecks">Import from Codecks</string>
     <string name="codecks_hint">Choose the CSV export. You see what is in it before anything is imported.</string>
-    <string name="codecks_short">Bring your cards over from a CSV file</string>
+    <string name="codecks_short">Cards from a CSV file</string>
     <string name="choose_csv">Choose CSV file</string>
     <string name="codecks_found">Projects: %1$s. %2$d tasks, %3$d subtasks, %4$d documents.</string>
     <string name="import_now">Import</string>
