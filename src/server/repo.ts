@@ -30,6 +30,7 @@ import type {
   TrashRow as TrashRowData,
   Undoable,
 } from '../shared/api.js';
+import { ID_PREFIX } from '../shared/api.js';
 import type { ChangelogData } from '../shared/changelog.js';
 import { convertibleParts, replaceItems } from '../shared/checklist.js';
 import { parentStatusAfter } from '../shared/parentStatus.js';
@@ -660,20 +661,7 @@ const TABLE: Record<Kind, string> = {
   note: 'note',
 };
 
-export const PREFIX: Record<Kind, IdPrefix> = {
-  project: 'p',
-  mark: 'k',
-  group: 'g',
-  release: 'r',
-  stage: 's',
-  heading: 'h',
-  milestone: 'm',
-  task: 't',
-  pillar: 'v',
-  term: 'w',
-  catalog: 'y',
-  note: 'n',
-};
+export const PREFIX: Record<Kind, IdPrefix> = ID_PREFIX;
 
 /** Spaltennamen zu den Feldern des Datenmodells. */
 const COLUMN: Record<string, string> = {
@@ -1863,15 +1851,18 @@ function patchBack(
 
 /** Verschiebt und liefert den Schritt zurück an die alte Stelle. */
 function moveBack(ctx: DbCtx, id: string, version: number, target: MoveTarget): Step {
+  const row = readRow(ctx, 'task', id);
   const before = read(ctx, 'task', id) as Task | null;
-  if (!before) throw new NotFound();
+  if (!row || !before) throw new NotFound();
+  const isActive = ctx.sqlite.prepare('SELECT 1 FROM task WHERE id = ? AND archived_at IS NULL');
+  const index = containerIds(ctx, containerOf(row)).filter((x) => isActive.get(x)).indexOf(id);
   move(ctx, id, version, target);
   return {
     op: 'move',
     id,
     version: versionOf(ctx, 'task', id),
-    // Der alte Ordnungswert stellt die Reihenfolge wieder her: die Lücke, die
-    // der Weggang gelassen hat, wird beim Zurückschieben wieder gefüllt.
+    // Zurück an den alten Platz unter den Geschwistern. Der alte Ordnungswert reicht
+    // nicht: beim Verschieben können sie neu nummeriert worden sein.
     target: {
       parentId: before.parentId,
       milestoneId: before.milestoneId,
@@ -1879,7 +1870,7 @@ function moveBack(ctx: DbCtx, id: string, version: number, target: MoveTarget): 
       projectId: before.projectId,
       doc: before.doc,
       releaseId: before.releaseId,
-      order: before.order,
+      ...(index < 0 ? { order: before.order } : { index }),
     },
   };
 }

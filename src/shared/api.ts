@@ -40,6 +40,22 @@ export const KINDS = [
 export type Kind = (typeof KINDS)[number];
 export const kindSchema = z.enum(KINDS);
 
+/** What the ids of a kind start with. */
+export const ID_PREFIX = {
+  project: 'p',
+  mark: 'k',
+  group: 'g',
+  release: 'r',
+  stage: 's',
+  heading: 'h',
+  milestone: 'm',
+  task: 't',
+  pillar: 'v',
+  term: 'w',
+  catalog: 'y',
+  note: 'n',
+} as const satisfies Record<Kind, string>;
+
 /**
  * Eine Aufgabe von außen hereinreichen (`POST /api/intake/task`, etwa aus dem
  * Godot-Addon). Bewusst eng und `strict`: wohin die Aufgabe kommt, legt der
