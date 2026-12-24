@@ -71,7 +71,8 @@ import {
   untrashImage,
   usage,
 } from './images.js';
-import { newId } from './ids.js';
+import { isIdOf, newId } from './ids.js';
+import { forgetAnswers, onlyOnce } from './answers.js';
 import { changesSince, flattenSections, sectionLog, setOutline } from './design.js';
 import {
   Conflict,
@@ -99,6 +100,8 @@ import {
   purgeTrash,
   TRASH_DAYS,
   textOf,
+  idTaken,
+  PREFIX,
 } from './repo.js';
 import { getGraph, getSettings, putGraph, putSettings, SERVER_SETTINGS } from './settings.js';
 import { checkBytes, checkReplacement, strayFiles } from './sealedFiles.js';
@@ -170,6 +173,7 @@ export function dataRoutes(
   const live = !!o.live;
 
   app.use('*', guard(ctx) as MiddlewareHandler);
+  app.use('*', onlyOnce(ctx));
 
   /* Moving between projects with different keys: the client gets the texts, and brings them along sealed for the other project. */
 
@@ -215,6 +219,7 @@ export function dataRoutes(
       bus,
       () => {
         trashed = setSealed(ctx, c.req.param('projectId'), key, texts);
+        if (key) forgetAnswers(ctx);
         return { ok: true };
       },
       { event: () => ({ type: 'reload', reason: tx(key ? 'routes.encrypted' : 'routes.decrypted') }) },
@@ -1074,10 +1079,15 @@ export function dataRoutes(
     const kind = parseKind(c.req.param('kind'));
     if (!kind) return c.json({ error: tx('routes.unknownType') }, 404);
 
-    const body = createSchemas[kind].safeParse(await json(c));
+    const raw = await json(c);
+    const body = createSchemas[kind].safeParse(raw);
     if (!body.success) return fail(c, body.error);
+    // Made on the device, so that it can show and change the new thing before the server knows it.
+    const own = ownId(kind, raw);
+    if (own === false) return c.json({ error: tx('index.invalidRequest') }, 400);
+    if (own && idTaken(ctx, kind, own)) return c.json({ error: tx('routes.existsAlready') }, 409);
     // Eine neue Aufgabe in Arbeit stempelt auch ihre Vorfahren, ein laufender Milestone holt Vorgemerktes nach.
-    const input = body.data as Record<string, unknown>;
+    const input = { ...(body.data as Record<string, unknown>), ...(own ? { id: own } : {}) } as Record<string, unknown>;
     const stamped = (kind === 'task' || kind === 'milestone') && typeof input['projectId'] === 'string' ? input['projectId'] : null;
     const stampsBefore = stamped ? stampSignature(ctx, stamped) : null;
     const make = ctx.sqlite.transaction(() => {
@@ -1182,6 +1192,13 @@ export function dataRoutes(
 const SESSION_ONLY = new Set<string>(['pillar', 'term', 'catalog', 'note']);
 
 const json = (c: Context): Promise<unknown> => c.req.json().catch(() => null);
+
+/** The id a client brings along; `null` without one, `false` if it is none of ours. */
+function ownId(kind: Kind, raw: unknown): string | null | false {
+  const own = (raw as { id?: unknown }).id;
+  if (own === undefined) return null;
+  return typeof own === 'string' && isIdOf(PREFIX[kind], own) && own;
+}
 
 /**
  * Angenommen wird nur, was der Browser selbst erzeugt hat. WebP ist der

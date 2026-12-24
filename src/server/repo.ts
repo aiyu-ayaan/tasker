@@ -660,7 +660,7 @@ const TABLE: Record<Kind, string> = {
   note: 'note',
 };
 
-const PREFIX: Record<Kind, IdPrefix> = {
+export const PREFIX: Record<Kind, IdPrefix> = {
   project: 'p',
   mark: 'k',
   group: 'g',
@@ -751,11 +751,15 @@ function checkProjectParent(ctx: DbCtx, id: string | null, parentId: string): vo
   if (!path.length || (id && path.includes(id))) throw new Error(tx('repo.projectPlace'));
 }
 
+/** Also in the trash: what lies there must be able to come back. */
+export const idTaken = (ctx: DbCtx, kind: Kind, id: string): boolean =>
+  !!readRow(ctx, kind, id) || !!ctx.sqlite.prepare('SELECT 1 FROM trash WHERE instr(payload, ?) > 0').get(id);
+
 export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): unknown {
   return ctx.sqlite.transaction(() => {
     const home = input['releaseId'] && (kind === 'stage' || kind === 'heading') ? projectOf(ctx, 'release', String(input['releaseId'])) : input['projectId'];
     checkSealed(ctx, (home as string | undefined) ?? null, kind, input);
-    const id = newId(PREFIX[kind]);
+    const id = typeof input['id'] === 'string' ? input['id'] : newId(PREFIX[kind]);
     // Labels, Abhängigkeiten und Säulen sind keine Spalten, sondern eigene Tabellen.
     const { tags, deps, pillars, ...rest } = input;
     const values: Record<string, unknown> = { id, ...rest };

@@ -1021,3 +1021,23 @@ export const githubSyncs = sqliteTable(
   },
   (t) => [index('github_sync_user_idx').on(t.userId), uniqueIndex('github_sync_repo_idx').on(t.repo)],
 );
+
+/**
+ * What the server answered to a change that came with an `Idempotency-Key`. A client whose connection broke does not
+ * know whether its change arrived; when it asks again, it gets this answer and nothing happens twice.
+ */
+export const answers = sqliteTable(
+  'answer',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    /** Method and path: the same key for something else is a mistake. */
+    route: text('route').notNull(),
+    status: integer('status').notNull(),
+    body: text('body').notNull(),
+    at: text('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] }), index('answer_at_idx').on(t.at)],
+);
