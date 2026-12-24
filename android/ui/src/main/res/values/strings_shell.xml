@@ -10,9 +10,6 @@
     <string name="menu_open">Open menu</string>
     <string name="search">Search</string>
     <string name="settings">Settings</string>
-    <string name="settings_account">Account</string>
-    <string name="settings_general">General</string>
-    <string name="settings_workspace">Workspace</string>
     <string name="updates">Updates</string>
     <string name="update_auto">Check automatically</string>
     <string name="update_auto_hint">Ask GitHub for a new version at start.</string>

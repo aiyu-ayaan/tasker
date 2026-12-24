@@ -2,13 +2,19 @@ package com.aiyu.tasker.library
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +29,7 @@ import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.net.ApiException
 import com.aiyu.tasker.engine.store.*
 import com.aiyu.tasker.ui.*
+import com.aiyu.tasker.ui.Layer.SettingsPart.Part
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.*
 import kotlinx.coroutines.Dispatchers
@@ -33,47 +40,112 @@ import kotlinx.serialization.json.JsonPrimitive
 private val Fonts = listOf("jetbrains" to "JetBrains Mono", "plex" to "IBM Plex Sans", "grotesk" to "Space Grotesk", "literata" to "Literata")
 private val Themes = listOf("system" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark)
 
+/** The list of the settings, as the system has it: every entry leads to a screen with its options. */
 @Composable
 fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
     val shell = LocalShell.current
-    val t = shell.tasker
     val account = state.account
-    val guest: @Composable () -> Unit = {
-        var name by remember { mutableStateOf(t.guestName) }
-        Block(stringResource(R.string.your_name)) { OutlinedTextField(name, { name = it; t.setGuestName(it) }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.medium, supportingText = { Text(stringResource(R.string.guest_name_hint)) }) }
-    }
-    val own: @Composable ColumnScope.() -> Unit = {
-        SectionTitle(stringResource(R.string.settings_account))
-        if (account != null) { Profile(account); Password() } else guest()
-        Block((state.phase as? Phase.Open)?.server.orEmpty()) {
-            if (account != null) FilledTonalButton({ onBack(); t.signOut() }) { Icon(Icons.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.sign_out)) }
-            TextButton({ onBack(); t.forgetServer() }) { Text(stringResource(R.string.other_server)) }
+    val known = state.connections
+    fun to(part: Part): () -> Unit = { shell.open(Layer.SettingsPart(part)) }
+    LaunchedEffect(account?.id) { if (account != null) try { shell.tasker.loadConnections() } catch (_: ApiException) { /* An older server, or no connection: the entry stays away. */ } }
+    SettingsPage(stringResource(R.string.settings), onBack, {
+        Group {
+            if (account != null) Entry(account.name.ifEmpty { account.email }, account.email, { Avatar(account.avatar.ifEmpty { account.name.take(1) }, size = 48.dp) }, to(Part.Profile))
+            else Entry(stringResource(R.string.your_name), stringResource(R.string.guest_name_hint), Icons.Rounded.Person, to(Part.Profile))
         }
-        SectionTitle(stringResource(R.string.settings_general))
-        Block(stringResource(R.string.appearance)) {
-            Choice(Themes.map { it.first to stringResource(it.second) }, state.settings.theme) { t.setSettings(mapOf("theme" to JsonPrimitive(it))) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(stringResource(R.string.heading_titles)); Small(stringResource(R.string.heading_titles_hint)) }
-                Switch(state.settings.headingTitles, { t.setSettings(mapOf("headingTitles" to JsonPrimitive(it))) })
+        if (account != null && (known == null || known.password || hasConnections(known))) Group {
+            if (known != null && hasConnections(known)) Entry(stringResource(R.string.connected), stringResource(R.string.connected_hint), Icons.Rounded.Link, to(Part.Connected))
+            if (known?.password != false) Entry(stringResource(R.string.password), stringResource(R.string.password_hint), Icons.Rounded.Lock, to(Part.Password))
+        }
+        Group {
+            Entry(stringResource(R.string.appearance), stringResource(R.string.appearance_hint), Icons.Rounded.Palette, to(Part.Appearance))
+            if (account != null) {
+                Entry(stringResource(R.string.tokens), stringResource(R.string.tokens_short), Icons.Rounded.Key, to(Part.Tokens))
+                Entry(stringResource(R.string.codecks), stringResource(R.string.codecks_short), Icons.Rounded.FileUpload, to(Part.Import))
             }
-            Text(stringResource(R.string.font))
-            Choice(Fonts + ("system" to stringResource(R.string.theme_system)), state.settings.font) { t.setSettings(mapOf("font" to JsonPrimitive(it))) }
         }
-        Surface({ shell.open(Layer.About) }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            ListItem({ Text(stringResource(R.string.about)) }, supportingContent = { Text(stringResource(R.string.about_hint)) }, leadingContent = { Icon(Icons.Rounded.Info, null) }, colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow))
+        Group {
+            Entry(stringResource(if (account != null) R.string.server_sign_out else R.string.server), (state.phase as? Phase.Open)?.server.orEmpty(), Icons.Rounded.Dns, to(Part.Server))
+            Entry(stringResource(R.string.about), stringResource(R.string.about_hint), Icons.Rounded.Info) { shell.open(Layer.About) }
         }
+    })
+}
+
+/** One entry of the list. */
+@Composable
+fun SettingsPartScreen(state: TaskerState, part: Part, onBack: () -> Unit) {
+    val account = state.account
+    val title = when (part) {
+        Part.Profile -> R.string.profile
+        Part.Connected -> R.string.connected
+        Part.Password -> R.string.password
+        Part.Appearance -> R.string.appearance
+        Part.Tokens -> R.string.tokens
+        Part.Import -> R.string.codecks
+        Part.Server -> R.string.server
     }
-    val workspace: (@Composable ColumnScope.() -> Unit)? = if (account == null) null else { {
-        SectionTitle(stringResource(R.string.settings_workspace))
-        Tokens()
-        Codecks()
-    } }
-    SettingsPage(stringResource(R.string.settings), onBack, own, workspace)
+    SettingsPage(stringResource(title), onBack, {
+        when (part) {
+            Part.Profile -> if (account != null) Profile(account, state.connections) else GuestName()
+            Part.Connected -> Connected(state.connections)
+            Part.Password -> Password()
+            Part.Appearance -> Appearance(state.settings)
+            Part.Tokens -> Tokens()
+            Part.Import -> Codecks()
+            Part.Server -> Server(state)
+        }
+    })
+}
+
+/** Entries that belong together, on one surface. */
+@Composable
+private fun Group(content: @Composable ColumnScope.() -> Unit) = Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(content = content) }
+
+@Composable
+private fun Entry(title: String, hint: String, icon: ImageVector, onClick: () -> Unit) = Entry(title, hint, { Icon(icon, null) }, onClick)
+
+@Composable
+private fun Entry(title: String, hint: String, leading: @Composable () -> Unit, onClick: () -> Unit) = ListItem(
+    { Text(title) }, Modifier.clickable(role = Role.Button, onClick = onClick), supportingContent = { Text(hint) }, leadingContent = leading,
+    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+)
+
+@Composable
+private fun GuestName() {
+    val t = LocalShell.current.tasker
+    var name by remember { mutableStateOf(t.guestName) }
+    OutlinedTextField(name, { name = it; t.setGuestName(it) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.your_name)) }, singleLine = true, shape = MaterialTheme.shapes.medium, supportingText = { Text(stringResource(R.string.guest_name_hint)) })
 }
 
 @Composable
-internal fun Block(title: String, content: @Composable ColumnScope.() -> Unit) = Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(10.dp)) { Text(title, style = MaterialTheme.typography.titleMedium); content() }
+private fun Server(state: TaskerState) {
+    val shell = LocalShell.current
+    val t = shell.tasker
+    Block((state.phase as? Phase.Open)?.server.orEmpty()) {
+        state.account?.let { a ->
+            Text(stringResource(R.string.signed_in_as, a.email), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FilledTonalButton({ shell.layers.clear(); t.signOut() }) { Icon(Icons.AutoMirrored.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.sign_out)) }
+        }
+        TextButton({ shell.layers.clear(); t.forgetServer() }) { Text(stringResource(R.string.other_server)) }
+    }
+}
+
+@Composable
+private fun Appearance(settings: Settings) {
+    val t = LocalShell.current.tasker
+    Block(stringResource(R.string.theme)) { Choice(Themes.map { it.first to stringResource(it.second) }, settings.theme) { t.setSettings(mapOf("theme" to JsonPrimitive(it))) } }
+    Block(stringResource(R.string.font)) { Choice(Fonts + ("system" to stringResource(R.string.theme_system)), settings.font) { t.setSettings(mapOf("font" to JsonPrimitive(it))) } }
+    Group {
+        ListItem(
+            { Text(stringResource(R.string.heading_titles)) }, Modifier.toggleable(settings.headingTitles, role = Role.Switch) { t.setSettings(mapOf("headingTitles" to JsonPrimitive(it))) },
+            supportingContent = { Text(stringResource(R.string.heading_titles_hint)) }, trailingContent = { Switch(settings.headingTitles, null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+}
+
+@Composable
+internal fun Block(title: String?, content: @Composable ColumnScope.() -> Unit) = Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(10.dp)) { if (title != null) Text(title, style = MaterialTheme.typography.titleMedium); content() }
 }
 
 @Composable
@@ -84,12 +156,12 @@ private fun Choice(all: List<Pair<String, String>>, value: String, set: (String)
 }
 
 /** Runs [what] and keeps what it says or what went wrong. */
-private class Doing(val run: (suspend () -> String?) -> Unit, val busy: Boolean, val said: String?, val failed: Boolean) {
+internal class Doing(val run: (suspend () -> String?) -> Unit, val busy: Boolean, val said: String?, val failed: Boolean) {
     @Composable fun Say() { if (said != null) Text(said, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
 }
 
 @Composable
-private fun rememberDoing(): Doing {
+internal fun rememberDoing(): Doing {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf<String?>(null) }
@@ -98,39 +170,16 @@ private fun rememberDoing(): Doing {
 }
 
 @Composable
-private fun Profile(a: Account) {
-    val t = LocalShell.current.tasker
-    var name by remember(a.name) { mutableStateOf(a.name) }
-    var avatar by remember(a.avatar) { mutableStateOf(a.avatar) }
-    val d = rememberDoing()
-    val saved = stringResource(R.string.saved)
-    Block(stringResource(R.string.profile)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(avatar, { avatar = it.take(16) }, Modifier.width(104.dp), label = { Text(stringResource(R.string.avatar), maxLines = 1) }, singleLine = true, shape = MaterialTheme.shapes.medium)
-            OutlinedTextField(name, { name = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.your_name)) }, singleLine = true, shape = MaterialTheme.shapes.medium)
-        }
-        Small(a.email)
-        d.Say()
-        if (name != a.name || avatar != a.avatar) Button({ d.run { t.updateAccount(name.trim(), avatar.trim()); saved } }, enabled = !d.busy) { Text(stringResource(R.string.save)) }
-    }
-}
-
-@Composable
 private fun Password() {
     val t = LocalShell.current.tasker
-    var open by remember { mutableStateOf(false) }
     var old by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     val d = rememberDoing()
     val done = stringResource(R.string.password_changed)
-    Block(stringResource(R.string.password)) {
-        d.Say()
-        if (!open) TextButton({ open = true }) { Text(stringResource(R.string.change_password)) } else {
-            Secret(old, stringResource(R.string.password_now)) { old = it }
-            Secret(new, stringResource(R.string.password_new)) { new = it }
-            Button({ d.run { t.api.changePassword(old, new); old = ""; new = ""; open = false; done } }, enabled = !d.busy && old.isNotEmpty() && new.length >= 8) { Text(stringResource(R.string.change_password)) }
-        }
-    }
+    Secret(old, stringResource(R.string.password_now)) { old = it }
+    Secret(new, stringResource(R.string.password_new)) { new = it }
+    d.Say()
+    Button({ d.run { t.api.changePassword(old, new); old = ""; new = ""; done } }, enabled = !d.busy && old.isNotEmpty() && new.length >= 8) { Text(stringResource(R.string.change_password)) }
 }
 
 @Composable
@@ -145,7 +194,7 @@ private fun Tokens() {
     val d = rememberDoing()
     val copy = rememberCopy()
     LaunchedEffect(Unit) { d.run { list = api.tokens(); null } }
-    Block(stringResource(R.string.tokens)) {
+    Block(null) {
         Text(stringResource(R.string.tokens_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         for (k in list) Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text(k.name); Small(k.hint + (k.lastUsedAt?.let { ", " + stringResource(R.string.last_used, dateOf(it)) } ?: "")) }
@@ -178,7 +227,7 @@ private fun Codecks() {
             found = shell.tasker.api.importCodecks(csv.first(), true); refs = null; null
         }
     }
-    Block(stringResource(R.string.codecks)) {
+    Block(null) {
         Text(stringResource(R.string.codecks_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         TextButton({ pick.launch(arrayOf("text/*", "application/csv", "application/octet-stream")) }) { Text(stringResource(R.string.choose_csv)) }
         found?.let { f ->

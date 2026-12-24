@@ -16,7 +16,7 @@ import com.aiyu.tasker.ui.parts.windowWidth
 
 /** A screen of the settings: one column, or two where there is room and something for the second. */
 @Composable
-internal fun SettingsPage(title: String, onBack: () -> Unit, first: @Composable ColumnScope.() -> Unit, second: (@Composable ColumnScope.() -> Unit)?) {
+internal fun SettingsPage(title: String, onBack: () -> Unit, first: @Composable ColumnScope.() -> Unit, second: (@Composable ColumnScope.() -> Unit)? = null) {
     Scaffold(topBar = { TopAppBar({ Text(title) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } }) }) { padding ->
         val two = second != null && windowWidth() >= 840.dp
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {

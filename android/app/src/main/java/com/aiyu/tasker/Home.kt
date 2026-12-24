@@ -167,6 +167,7 @@ fun Home(state: TaskerState) {
 private fun Over(state: TaskerState, layer: Layer, back: () -> Unit) = when (layer) {
     Layer.Search -> SearchScreen(state, back)
     Layer.Settings -> SettingsScreen(state, back)
+    is Layer.SettingsPart -> SettingsPartScreen(state, layer.part, back)
     Layer.About -> AboutScreen(back)
     is Layer.Graph -> GraphScreen(state, layer.projectId, layer.focusId, back)
     is Layer.DrawingEditor -> DrawingEditor(layer.ownerId, back)
