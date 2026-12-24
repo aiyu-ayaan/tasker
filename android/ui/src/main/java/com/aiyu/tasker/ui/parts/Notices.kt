@@ -23,6 +23,9 @@ fun Resources.notice(n: Notice): String {
 private fun words(text: Notice.Text): Pair<Int, Boolean> = when (text) {
     Notice.Text.Failed -> R.string.notice_failed to false
     Notice.Text.NoConnection -> R.string.notice_no_connection to false
+    Notice.Text.Waiting -> R.string.notice_waiting to false
+    Notice.Text.TakenBack -> R.string.notice_taken_back to false
+    Notice.Text.TakenBackMany -> R.string.notice_taken_back_many to false
     Notice.Text.NothingToUndo -> R.string.notice_nothing_to_undo to false
     Notice.Text.Undone -> R.string.notice_undone to false
     Notice.Text.UndoStale -> R.string.notice_undo_stale to false

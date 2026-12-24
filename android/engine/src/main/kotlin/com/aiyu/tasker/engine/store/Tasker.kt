@@ -141,9 +141,15 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
 
     /** Nothing of what was open; how it was arranged stays. */
-    private fun fresh(phase: Phase) = TaskerState(
-        phase, scope = s.scope, view = View.Notes, planLayout = s.planLayout, hideDone = s.hideDone, projectsFolded = s.projectsFolded, collapsed = folds,
-    )
+    private fun fresh(phase: Phase): TaskerState {
+        base = null
+        trashBase = null
+        outbox.clear()
+        pending.clear()
+        return TaskerState(
+            phase, scope = s.scope, view = View.Notes, planLayout = s.planLayout, hideDone = s.hideDone, projectsFolded = s.projectsFolded, collapsed = folds,
+        )
+    }
 
     /** In the scope of the store: the page that asked is gone as soon as the phase changes, and its scope with it. */
     private suspend fun connect() = scope.launch {
@@ -171,6 +177,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         val again = s.boot != null
         load()
         if (again) listen()
+        outbox.hurry()
         if (account != null) scope.launch { runCatching { loadGithub() } }
     }.join()
 
@@ -254,6 +261,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /** The app came back to the front, or the network did. */
     fun hurry() {
         socket?.hurry()
+        outbox.hurry()
         when {
             s.phase is Phase.Unreachable -> retry()
             s.phase is Phase.Open && s.boot == null && !s.loading -> retry()
@@ -310,6 +318,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     private fun connected(missed: Boolean) {
         s = s.copy(live = true, signedOut = false)
+        outbox.hurry()
         if (missed) reload()
     }
 
@@ -327,17 +336,18 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         val came = envelope["event"] as? JsonObject ?: return
         sealer.learn(came)
         val e = if (sealer.any) sealer.open(came).jsonObject else came
-        val boot = s.boot ?: return
+        val boot = base ?: return
         fun text(key: String) = (e[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
         val kind = KINDS[text("kind")]
         when (text("type")) {
-            "upsert" -> if (kind != null) s = s.withBoot(kind.put(boot, kind.read(e.getValue("object"))))
+            "upsert" -> if (kind != null) know(kind.put(boot, kind.read(e.getValue("object"))))
             "delete" -> if (kind != null) {
                 val id = text("id")
-                s = s.withBoot(kind.drop(boot, id)).let { if (it.note == id) it.copy(note = null) else it }
+                know(kind.drop(boot, id))
+                if (s.note == id) s = s.copy(note = null)
             }
             "settings" -> s = s.copy(settings = json.decodeFromJsonElement(Settings.serializer(), e.getValue("settings")))
-            "addons" -> s = s.copy(boot = boot.copy(addons = e["addons"]!!.jsonArray.map { json.decodeFromJsonElement(AddonPresence.serializer(), it) }))
+            "addons" -> know(boot.copy(addons = e["addons"]!!.jsonArray.map { json.decodeFromJsonElement(AddonPresence.serializer(), it) }))
             "godot" -> s = s.copy(refines = s.refines + (text("taskId") to (text("state") to text("message").ifEmpty { null })))
             "access", "reload", "drawings" -> {
                 peopleAsked.clear()
@@ -360,25 +370,91 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     private class Pending(val kind: String, val id: String, val changes: Map<String, JsonElement>)
     private val pending = ArrayList<Pending>()
 
-    private fun Bootstrap.withPending(): Bootstrap = pending.fold(this) { b, p ->
-        val kind = KINDS.getValue(p.kind)
-        kind.find(b, p.id)?.let { kind.put(b, kind.changed(it, p.changes)) } ?: b
+    /** What the server last said. What one sees is this with everything laid over it that is still on its way. */
+    private var base: Bootstrap? = null
+    private var trashBase: TrashList? = null
+    /** Counts what [overlaid] depends on. */
+    private var laid = 0
+
+    private fun Bootstrap.overlaid(): Bootstrap {
+        val patched = pending.fold(this) { b, p ->
+            val kind = KINDS.getValue(p.kind)
+            kind.find(b, p.id)?.let { kind.put(b, kind.changed(it, p.changes)) } ?: b
+        }
+        return outbox.changes.fold(patched) { b, c -> c.over?.invoke(b) ?: b }
     }
 
-    private suspend fun load() {
+    private fun know(now: Bootstrap) {
+        base = now
+        show()
+    }
+
+    private fun show() {
+        laid++
+        base?.overlaid()?.let { if (it !== s.boot) s = s.withBoot(it) }
+        s = s.copy(trash = trashBase?.let { outbox.changes.fold(it) { l, c -> c.overTrash?.invoke(l) ?: l } })
+    }
+
+    /** One after the other: each needs the version the one before it made. */
+    private val writing = Mutex()
+    private val outbox = Outbox(
+        scope, writing, ::show,
+        refused = { change, e ->
+            undone.removeAll { it is Back.Of && it.change === change }
+            if (change.many == 1) say(Notice.Text.TakenBack, change.title, e.message.orEmpty()) else say(Notice.Text.TakenBackMany, change.many, e.message.orEmpty())
+        },
+        held = { e ->
+            if (e.status == 401 && s.account != null) s = s.copy(signedOut = true)
+            else say(Notice.Text.Waiting, undo = s.notice?.undo == true)
+        },
+        settle = { done -> if (done.any { it.reload }) load() else try { loadTrash(); true } catch (_: ApiException) { false } },
+    )
+
+    /** Shows it at once and sends it when its turn comes. [undoable]: "Undo" takes it back. */
+    private fun send(change: Change, undoable: Boolean, text: Notice.Text, vararg args: Any) {
+        val before = base?.overlaid()
+        val trash = s.trash
+        outbox.add(change)
+        if (undoable) remember(Back.Of(change, if (change.over == null) emptyList() else before?.lostIn(s.boot!!).orEmpty(), trash?.entries.orEmpty() - s.trash?.entries.orEmpty().toSet()))
+        say(text, *args, undo = undoable)
+    }
+
+    private fun takeBack(back: Back.Of) {
+        if (!outbox.cancel(back.change)) outbox.add(Change(
+            back.change.title, back.change.many,
+            over = if (back.lost.isEmpty()) null else { b -> b.putBack(back.lost) },
+            overTrash = { l -> l.copy(entries = (l.entries + back.entries).distinctBy { it.id }.sortedByDescending { it.deletedAt }) },
+            fineIfGone = false,
+        ) {
+            val steps = back.change.undo.await()
+            if (steps.isNotEmpty()) takeBack(Back.Steps(steps))
+            emptyList()
+        })
+        say(Notice.Text.Undone)
+    }
+
+    /** False if it did not work; that has been said then. */
+    private suspend fun load(): Boolean {
         val mine = ++asked
         s = s.copy(loading = true)
         try {
             val file = s.file
-            val (boot, settings) = coroutineScope {
+            val (came, settings) = coroutineScope {
                 val b = async { net.get<Bootstrap>("/api/bootstrap${file?.let { "?file=${part(it)}" }.orEmpty()}") }
                 val g = async { if (s.account == null) s.settings else net.get<Settings>("/api/settings") }
-                b.await().withPending() to g.await()
+                b.await() to g.await()
             }
             // An answer to a later question is already there.
-            if (mine < shown) return
+            if (mine < shown) return true
             shown = mine
-            val ws = withContext(Dispatchers.Default) { Workspace(boot) }
+            base = came
+            var boot: Bootstrap
+            var ws: Workspace
+            do {
+                val at = laid
+                boot = (base ?: return false).overlaid()
+                ws = withContext(Dispatchers.Default) { Workspace(boot) }
+            } while (laid != at)
             fun known(id: String?) = boot.projects.any { it.id == id }
             val scope = if (file != null) boot.projects.firstOrNull()?.id ?: TaskerState.ALL else s.scope.takeIf(::known) ?: TaskerState.ALL
             val first = s.boot == null
@@ -394,9 +470,11 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             if (s.view == View.Archive) loadArchive(false)
             if (s.view == View.Trash || s.trash != null) loadTrash()
             if (s.view == View.Images || s.images != null) loadImages()
+            return true
         } catch (e: ApiException) {
             if (e.status == 401) s = s.copy(signedOut = true)
             else if (s.boot == null) s = s.copy(error = e.message)
+            return false
         } finally {
             if (mine == asked) s = s.copy(loading = false)
         }
@@ -564,6 +642,8 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             val before: Map<JsonElement?, Int> = steps.filter { "version" in it }.groupBy { it["id"] }.mapValues { (_, list) -> list.minOf { it["version"]!!.jsonPrimitive.int } - 1 }
         }
         class Run(val run: suspend () -> Unit) : Back
+        /** Went through the queue; [lost] and [entries] are what it took out of sight. */
+        class Of(val change: Change, val lost: List<Pair<String, Entity>>, val entries: List<TrashEntry>) : Back
     }
     private val undone = ArrayDeque<Back>()
 
@@ -618,11 +698,13 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     fun undo() {
         val back = undone.removeLastOrNull() ?: return say(Notice.Text.NothingToUndo)
+        if (back is Back.Of) return takeBack(back)
         scope.launch {
             try {
                 when (back) {
                     is Back.Steps -> takeBack(back)
                     is Back.Run -> back.run()
+                    is Back.Of -> {}
                 }
                 load()
                 say(Notice.Text.Undone)
@@ -644,9 +726,6 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /* ---- Changing things */
 
-    /** One after the other: each needs the version the one before it made. */
-    private val writing = Mutex()
-
     /** Shown at once, taken back if the server refuses. `kind` as in `/api/kind/<kind>`. */
     fun patch(kind: String, id: String, changes: Map<String, JsonElement>) { scope.launch(start = CoroutineStart.UNDISPATCHED) { change(kind, id, changes) } }
 
@@ -667,12 +746,12 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         }
         val mine = Pending(kindName, id, ahead)
         pending.add(mine)
-        s = s.withBoot(kind.put(boot, kind.changed(current, ahead)))
+        show()
         val old = kind.fields(current)
         /** The object as the server knows it, with what is still on its way. */
         fun show(x: Entity) {
             pending.remove(mine)
-            s = s.withBoot(kind.put(s.boot ?: return, x).withPending())
+            know(kind.put(base ?: return, x))
         }
         return writing.withLock {
             val version = kind.find(s.boot ?: boot, id)?.version ?: current.version
@@ -687,7 +766,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
                 true
             } catch (e: ApiException) {
                 val theirs = e.current?.takeIf { e.status == 409 }?.let { runCatching { kind.read(it) }.getOrNull() }
-                show(theirs ?: kind.changed(kind.find(s.boot ?: boot, id) ?: current, ahead.mapValues { old[it.key] ?: JsonNull }))
+                show(theirs ?: base?.let { kind.find(it, id) } ?: current)
                 if (theirs == null || !retries) fail(e, Notice.Text.StaleReloaded)
                 false
             }
@@ -759,7 +838,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     suspend fun addNote(projectId: String, parentId: String? = null, title: String = "", desc: String = "", open: Boolean = true): String {
         val note = net.send("POST", "/api/kind/note", obj("projectId" to projectId, "parentId" to parentId, "title" to title, "desc" to desc))
-        s.boot?.let { b -> KINDS.getValue("note").let { s = s.withBoot(it.put(b, it.read(note))) } }
+        base?.let { b -> KINDS.getValue("note").let { know(it.put(b, it.read(note))) } }
         if (open) reveal(note.text("id"))
         return note.text("id")
     }
@@ -1040,33 +1119,31 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /** It is no longer there to be looked at. */
     private fun gone(id: String) { s = s.copy(selected = s.selected.takeIf { it != id }, note = s.note.takeIf { it != id }, multi = s.multi - id) }
 
-    private suspend fun remove(kind: String, id: String): String? {
+    /** Moves it to the trash, or with [forGood] through the trash and out of it. */
+    private fun remove(kind: String, id: String, forGood: Boolean, text: Notice.Text) {
         val projects = s.ws?.projects.orEmpty()
-        if (kind == "project" && projects.count { s.owns(it.id) } <= 1) {
-            say(Notice.Text.LastProject)
-            return null
-        }
-        val trashId = net.send("DELETE", "/api/kind/$kind/${part(id)}").text("trashId")
+        if (kind == "project" && projects.count { s.owns(it.id) } <= 1) return say(Notice.Text.LastProject)
+        val title = title(kind, id)
+        var trashId: String? = null
         gone(id)
         if (s.scope == id) setScope(projects.firstOrNull { it.id != id }?.id ?: TaskerState.ALL)
         if (s.lastProject == id) s = s.copy(lastProject = null)
-        return trashId
+        s.archive?.let { a -> if (a.entries.any { it.id == id }) s = s.copy(archive = a.copy(total = a.total - 1, entries = a.entries.filter { it.id != id })) }
+        send(Change(title, over = { it.without(kind, id) }) {
+            // Asked again after a lost connection, the first half may be done.
+            val trash = trashId ?: net.send("DELETE", "/api/kind/$kind/${part(id)}").text("trashId").also { trashId = it }
+            val back = step("untrash", "trashId" to trash)
+            if (!forGood) listOf(back) else net.send("POST", "/api/trash/purge", obj("ids" to listOf(trash))).undoSteps().map { it.jsonObject }.let { if (it.isEmpty()) it else it + back }
+        }, true, text, title)
     }
 
-    fun trash(kind: String, id: String) = act {
-        val title = title(kind, id)
-        val trashId = remove(kind, id) ?: return@act
-        load()
-        remember(listOf(step("untrash", "trashId" to trashId)))
-        val text = when (kind) {
-            "milestone" -> Notice.Text.TrashedMilestone
-            "release" -> Notice.Text.TrashedRelease
-            "group" -> Notice.Text.GroupDeleted
-            "project" -> Notice.Text.ProjectTrashed
-            else -> Notice.Text.Trashed
-        }
-        say(text, title, undo = true)
-    }
+    fun trash(kind: String, id: String) = remove(kind, id, false, when (kind) {
+        "milestone" -> Notice.Text.TrashedMilestone
+        "release" -> Notice.Text.TrashedRelease
+        "group" -> Notice.Text.GroupDeleted
+        "project" -> Notice.Text.ProjectTrashed
+        else -> Notice.Text.Trashed
+    })
 
     /** Out of the trash for good; can be undone as long as the app runs. */
     private suspend fun purge(trashIds: List<String>, back: List<JsonElement>, text: Notice.Text, vararg args: Any) {
@@ -1077,16 +1154,22 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         say(text, *args, undo = undo.isNotEmpty())
     }
 
-    fun destroy(kind: String, id: String) = act {
-        val title = title(kind, id)
-        val trashId = remove(kind, id) ?: return@act
-        purge(listOf(trashId), listOf(step("untrash", "trashId" to trashId)), if (kind == "project") Notice.Text.ProjectDestroyed else Notice.Text.Destroyed, title)
+    fun destroy(kind: String, id: String) = remove(kind, id, true, if (kind == "project") Notice.Text.ProjectDestroyed else Notice.Text.Destroyed)
+
+    private fun trashMany(ws: Workspace, tasks: List<Task>) {
+        val ids = inOrder(ws, tasks).map { it.id }
+        s = s.copy(multi = emptySet(), selected = null)
+        send(Change(tasks[0].title, ids.size, over = { b -> ids.fold(b) { x, id -> x.without("task", id) } }) {
+            val items = ids.mapNotNull { id -> base?.let { KINDS.getValue("task").find(it, id) } }.map { obj("id" to it.id, "version" to it.version) }
+            if (items.isEmpty()) emptyList() else net.send("POST", "/api/bulk", obj("items" to items, "action" to obj("type" to "trash"))).undoSteps().map { it.jsonObject }
+        }, true, Notice.Text.TrashedMany, ids.size)
     }
 
     fun bulk(action: Bulk) = act {
         val ws = s.ws ?: return@act
         val tasks = s.multi.mapNotNull(ws::task)
         if (tasks.isEmpty()) return@act
+        if (action == Bulk.Trash) return@act trashMany(ws, tasks)
         val body = when (action) {
             is Bulk.SetStatus -> obj("type" to "patch", "changes" to obj("status" to action.status.name.lowercase()))
             is Bulk.Prio -> obj("type" to "patch", "changes" to obj("prio" to action.prio))
@@ -1094,13 +1177,13 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             is Bulk.Tag -> obj("type" to "tag", "tag" to action.tag, "add" to action.add)
             is Bulk.Move -> obj("type" to "move", "target" to action.place.fields())
             Bulk.Archive -> obj("type" to "archive")
-            Bulk.Trash -> obj("type" to "trash")
+            Bulk.Trash -> return@act
         }
         // Every encrypted project seals a label with its own key, so each needs its own request.
         val done = inOrder(ws, tasks).groupBy { if (action is Bulk.Tag) sealer.projectOf(it.id) else null }.values.map { some ->
             net.send("POST", "/api/bulk", obj("items" to some.map { obj("id" to it.id, "version" to it.version) }, "action" to body))
         }
-        if (action == Bulk.Archive || action == Bulk.Trash) s = s.copy(multi = emptySet(), selected = null)
+        if (action == Bulk.Archive) s = s.copy(multi = emptySet(), selected = null)
         load()
         remember(done.flatMap { it.undoSteps() })
         val n = done.sumOf { it.count() }
@@ -1111,7 +1194,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             is Bulk.Tag -> say(if (action.add) Notice.Text.BulkTagAdded else Notice.Text.BulkTagRemoved, action.tag, undo = true)
             is Bulk.Move -> say(Notice.Text.Moved, undo = true)
             Bulk.Archive -> say(Notice.Text.ArchivedMany, n, undo = true)
-            Bulk.Trash -> say(Notice.Text.TrashedMany, n, undo = true)
+            Bulk.Trash -> {}
         }
     }
 
@@ -1181,16 +1264,39 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
     fun moreArchive() = quietly { loadArchive(true) }
 
-    private suspend fun loadTrash() { s = s.copy(trash = net.get("/api/trash")) }
-
-    fun restoreTrash(id: String) = act {
-        val title = s.trash?.entries?.find { it.id == id }?.title.orEmpty()
-        val back = net.send("POST", "/api/trash/${part(id)}/restore")
-        load()
-        say(Notice.Text.TrashRestored, title, link = back.text("id").takeIf { back.text("kind") in setOf("project", "task", "milestone", "note", "release") })
+    private suspend fun loadTrash() {
+        trashBase = net.get("/api/trash")
+        show()
     }
 
-    fun purgeTrash(ids: List<String>) = act { if (ids.isNotEmpty()) purge(ids, emptyList(), Notice.Text.DestroyedMany, ids.size) }
+    fun restoreTrash(id: String) {
+        val title = s.trash?.entries?.find { it.id == id }?.title.orEmpty()
+        var said: Notice? = null
+        send(Change(title, overTrash = { l -> l.copy(entries = l.entries.filter { it.id != id }) }) {
+            reload = true
+            val back = net.send("POST", "/api/trash/${part(id)}/restore")
+            // Only now is it known where it is.
+            val link = back.text("id").takeIf { back.text("kind") in setOf("project", "task", "milestone", "note", "release") }
+            if (s.notice === said) s = s.copy(notice = said?.copy(link = link))
+            emptyList()
+        }, false, Notice.Text.TrashRestored, title)
+        said = s.notice
+    }
+
+    fun purgeTrash(ids: List<String>) {
+        if (ids.isEmpty()) return
+        val gone = ids.toSet()
+        val entries = s.trash?.entries.orEmpty().filter { it.id in gone }
+        send(Change(entries.firstOrNull()?.title.orEmpty(), ids.size, overTrash = { l -> l.copy(entries = l.entries.filter { it.id !in gone }) }) {
+            val done = net.send("POST", "/api/trash/purge", obj("ids" to ids))
+            // Texts lose the pictures that are gone.
+            if (done.count("images") > 0) reload = true
+            done.undoSteps().map { it.jsonObject }.also { steps ->
+                if (steps.isEmpty()) undone.removeAll { it is Back.Of && it.change === this }
+            }
+        // The bytes of a picture do not come back.
+        }, entries.any { it.kind != "image" }, Notice.Text.DestroyedMany, ids.size)
+    }
 
     private suspend fun loadImages() {
         val list = net.get<ImageList>("/api/bilder")
@@ -1342,7 +1448,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     fun canAskAi(projectId: String): Boolean = s.boot?.ai != null && !sealer.isSealed(projectId)
     /** Asks the AI about a text in this page or item. `onText` gets each piece, not on the thread of the surface. Answers whether it was cut. */
     suspend fun askAi(id: String, action: String, text: String, more: String, onText: (String) -> Unit): Boolean {
-        fun left(n: Int?) { s = s.copy(boot = s.boot?.let { b -> b.copy(ai = b.ai?.copy(left = n)) }) }
+        fun left(n: Int?) { base?.let { b -> know(b.copy(ai = b.ai?.copy(left = n))) } }
         return try {
             net.askAi(id, action, text, more, onText).also { left(it.left) }.cut
         } catch (e: ApiException) {

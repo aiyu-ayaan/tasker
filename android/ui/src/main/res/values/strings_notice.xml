@@ -1,6 +1,9 @@
 <resources>
     <string name="notice_failed">%1$s</string>
     <string name="notice_no_connection">No connection. The change was not saved.</string>
+    <string name="notice_waiting">No connection. This is sent as soon as you are online again.</string>
+    <string name="notice_taken_back">“%1$s” is back. The server did not accept the change: %2$s</string>
+    <string name="notice_taken_back_many">%1$d entries are back. The server did not accept the change: %2$s</string>
     <string name="notice_nothing_to_undo">Nothing to undo</string>
     <string name="notice_undone">Undone</string>
     <string name="notice_undo_stale">Changed elsewhere in the meantime, so it can no longer be undone.</string>
