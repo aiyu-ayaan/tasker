@@ -393,6 +393,14 @@ dd {
   color: var(--ink);
 }
 
+.provider-icon {
+  flex: none;
+  vertical-align: -0.22em;
+}
+h1 > .provider-icon,
+b > .provider-icon {
+  margin-right: 8px;
+}
 .login-with {
   display: grid;
   gap: 8px;

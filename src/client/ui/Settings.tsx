@@ -7,6 +7,7 @@ import { About } from './About.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
+import { ProviderIcon } from '../ProviderIcon.js';
 import { tx } from '../../shared/i18n/index.js';
 import { Code, message, Row } from './setParts.js';
 
@@ -157,13 +158,13 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
       {providers.map((p) => {
         const mine = other?.connected.filter((c) => c.provider === p) ?? [];
         return mine.length ? (
-          <Row key={p} label={tx(`settings.provider.${p}`)} hint={tx('settings.connectedAs', mine.map((c) => c.email).join(', '))}>
+          <Row key={p} icon={<ProviderIcon of={p} />} label={tx(`settings.provider.${p}`)} hint={tx('settings.connectedAs', mine.map((c) => c.email).join(', '))}>
             <button className="btn" onClick={() => void api.disconnect(p).then(setOther, (e: unknown) => say(message(e, tx('dialogs.savingFailed'))))}>
               {tx('settings.disconnect')}
             </button>
           </Row>
         ) : (
-          <Row key={p} label={tx(`settings.provider.${p}`)} hint={tx('settings.connectHint')}>
+          <Row key={p} icon={<ProviderIcon of={p} />} label={tx(`settings.provider.${p}`)} hint={tx('settings.connectHint')}>
             <a className="btn" href={`/api/oauth/${p}?link=1`}>
               {tx('settings.connect')}
             </a>

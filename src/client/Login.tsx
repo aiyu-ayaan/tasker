@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, type Account, type PendingSignIn, type Provider } from './api.js';
+import { ProviderIcon } from './ProviderIcon.js';
 import { tx } from '../shared/i18n/index.js';
 
 /** The token from a link for a new password. After `#`, so it never reaches the server's log. */
@@ -131,7 +132,10 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
           <span className="mark" aria-hidden="true" />
           {tx('login.tasker')}
         </div>
-        <h1>{text.title}</h1>
+        <h1>
+          {mode === 'link' && pending && <ProviderIcon of={pending.provider} />}
+          {text.title}
+        </h1>
         <p className="muted lead-sm">{text.lead}</p>
 
         {saved && (
@@ -211,6 +215,7 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
             <span>{tx('login.or')}</span>
             {providers.map((p) => (
               <a key={p} className="btn" href={`/api/oauth/${p}`}>
+                <ProviderIcon of={p} />
                 {tx(`login.with.${p}`)}
               </a>
             ))}

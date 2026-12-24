@@ -7,11 +7,14 @@ import './settings.css';
 
 export const message = (e: unknown, otherwise: string): string => (e instanceof Error ? e.message : otherwise);
 /** One setting: what it is on the left, the control on the right. */
-export function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+export function Row({ icon, label, hint, children }: { icon?: React.ReactNode; label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="set-row">
       <div>
-        <b>{label}</b>
+        <b>
+          {icon}
+          {label}
+        </b>
         {hint && <p>{hint}</p>}
       </div>
       <div className="set-ctl">{children}</div>

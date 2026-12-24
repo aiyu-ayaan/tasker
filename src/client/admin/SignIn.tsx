@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type Connections, type Provider, type ServerInfo } from '../api.js';
 import { Code, message, Row } from '../ui/setParts.js';
+import { ProviderIcon } from '../ProviderIcon.js';
 import { tx } from '../../shared/i18n/index.js';
 import type { Say } from './Admin.js';
 
@@ -48,7 +49,10 @@ export function SignIn({ say }: { say: Say }) {
       {info.providers.map(({ provider: p, clientId, hasSecret }) => (
         <details key={p} className="set-provider">
           <summary>
-            <b>{tx(`settings.provider.${p}`)}</b>
+            <b>
+              <ProviderIcon of={p} />
+              {tx(`settings.provider.${p}`)}
+            </b>
             <span className="muted">{clientId && hasSecret ? tx('settings.on') : tx('settings.off')}</span>
           </summary>
           <form
