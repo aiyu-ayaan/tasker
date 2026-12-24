@@ -14,6 +14,7 @@ import { doneCandidates } from '@shared/outline.js';
 import { archiveWorkspace, currentProjectId, onlyTasks, pageAlone, partsOf, scopeProjectIds, shownNote, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
+import { ClashDialog } from './ui/ClashDialog.js';
 import { HelpDialog, MarksDialog } from './ui/dialogs.js';
 import { SettingsDialog } from './ui/Settings.js';
 import { UpdatePrompt } from './ui/Updates.js';
@@ -398,6 +399,7 @@ function Shell({
           <main className="boot muted">{tx('app.nothingSelected')}</main>
         )}
         <BadgeDrawingEditor />
+        <ClashDialog />
         {state.graphOpen && (
           <Suspense fallback={null}>
             <DepGraph />
@@ -559,6 +561,8 @@ function Shell({
         {dialog === 'help' && <HelpDialog onClose={() => setDialog('none')} />}
         {dialog === 'search' && <SearchPalette ws={ws} onClose={() => setDialog('none')} />}
         {dialog === 'quick' && <QuickAdd ws={ws} onClose={() => setDialog('none')} />}
+
+        <ClashDialog />
 
         {account && <UpdatePrompt admin={account.admin} />}
 

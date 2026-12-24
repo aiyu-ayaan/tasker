@@ -40,6 +40,8 @@ import {
   type TrashList,
 } from './api.js';
 import { inTurn } from './inTurn.js';
+import { added, nameOf, settling, sortOut, textClash, type Unsettled } from './clash.js';
+import { copy } from './copy.js';
 import { lostIn, Outbox, putBack, type Change } from './outbox.js';
 import { draw, drop, editOf, find, newKey, ownId, perform, placeOf, stepsOf, upsert, type Entity, type Fields, type Work } from './work.js';
 import { MS_STATUS } from './ui/icons.js';
@@ -231,6 +233,9 @@ type State = {
    */
   drawingOpen: { owner: DrawingOwner; id: string } | null;
   openDrawing: (open: { owner: DrawingOwner; id: string } | null) => void;
+  /** Versions that do not fit together, the oldest first. `clashLater`: one does not want to decide now. */
+  clashes: Unsettled[];
+  clashLater: boolean;
   /** Das Abhängigkeits-Board um einen Task oder Milestone, geöffnet aus dem Inspektor. */
   graphOpen: { projectId: string; focusId: string } | null;
   openGraph: (open: { projectId: string; focusId: string } | null) => void;
@@ -810,6 +815,8 @@ export const useStore = create<State>((set, get) => ({
   sayUndo: (message, steps) => remember(message, steps),
   drawingOpen: null,
   openDrawing: (drawingOpen) => set({ drawingOpen }),
+  clashes: [],
+  clashLater: false,
   graphOpen: null,
   openGraph: (graphOpen) => set({ graphOpen }),
 
@@ -992,7 +999,7 @@ export const useStore = create<State>((set, get) => ({
       };
       if (!Object.keys(changes).length) return;
       if (await get().patch(kind, id, changes)) {
-        if (lost) get().say(tx('sectionEditor.sameSpotChanged'));
+        if (lost && current) ask([textClash({ kind, id, base: plain(base.desc), ours: desc, theirs: plain(current.desc) }, nameOf(current))]);
         // A first try that came too late has said so.
         else if (i) get().say(null);
         return;
@@ -1730,15 +1737,80 @@ function know(change: (boot: Bootstrap) => Bootstrap): void {
   show();
 }
 
+function takenBack(change: Change, message: string): void {
+  useStore.setState({
+    toast: (change.many ?? 1) > 1 ? tx('store.takenBackMany', change.many, message) : tx('store.takenBack', change.title || tx('store.untitled'), message),
+    toastUndo: false,
+    toastLink: null,
+  });
+}
+
+const ask = (more: Unsettled[]): void => useStore.setState((s) => ({ clashes: more.reduce(added, s.clashes), clashLater: false }));
+
+/** Asks about what does not fit with what the server has now; the rest of the change goes out again. */
+async function clashed(change: Change, message: string, status: number): Promise<void> {
+  const works = change.works ?? [];
+  const [w] = works;
+  // Kept here until it is loaded, or there would be nothing to ask about without a connection.
+  if (status === 404 && works.length === 1 && w?.do === 'edit') know((b) => drop(b, w.kind, w.id));
+  await useStore.getState().load();
+  const { ask: open, again } = base ? sortOut(works, base, change.title, status === 404 && change.restores ? message : undefined) : { ask: [], again: [] };
+  if (!open.length) return takenBack(change, message);
+  ask(open);
+  if (again.length) queue(worked(change.title, again, change.many), null, true);
+}
+
+/** Takes the question off the list. What was not kept (`other`) can still be copied from the message. */
+function settled(c: Unsettled, other: string | null): void {
+  useStore.setState((s) => ({ clashes: s.clashes.filter((x) => x.key !== c.key) }));
+  if (other) {
+    linked(tx('clash.settled'), tx('clash.copyOther'), () => {
+      const { say } = useStore.getState();
+      void copy(other).then(() => say(tx('dialogs.copied')), () => say(tx('code.copyFailed')));
+    });
+  }
+}
+
+/** `value` it shall be. If somebody has changed it again meanwhile, that is asked too. */
+export function settle(c: Unsettled, value: unknown, other: string | null): void {
+  const w = settling(c, value);
+  if (w) queue(worked(c.title, [w]), null, true);
+  settled(c, other);
+}
+
+/** Brings back what was deleted elsewhere, with one's own change. */
+export function keepGone(c: Unsettled & { field: null }): void {
+  const change = worked(c.title, [{ do: 'edit', kind: c.kind, id: c.id, changes: c.changes, was: c.was }]);
+  queue(
+    {
+      ...change,
+      restores: true,
+      send: async (self) => {
+        let came = await api.bootstrap();
+        if (!find(came, c.kind, c.id)) {
+          const entry = (await api.trash()).entries.find((e) => e.holds.includes(c.id));
+          if (!entry) throw new ApiError(tx('clash.notInTrash'), 404);
+          await api.restoreTrash(entry.id, `${self.key}-r`);
+          came = await api.bootstrap();
+        }
+        know(() => came);
+        const sent = await change.send(self);
+        self.known = false;
+        return sent;
+      },
+    },
+    null,
+    false,
+  );
+  settled(c, null);
+}
+
 const outbox = new Outbox({
   changed: () => show(),
-  refused: (change, message) => {
-    useStore.setState((s) => ({
-      undoStack: s.undoStack.filter((u) => u.change !== change),
-      toast: (change.many ?? 1) > 1 ? tx('store.takenBackMany', change.many, message) : tx('store.takenBack', change.title || tx('store.untitled'), message),
-      toastUndo: false,
-      toastLink: null,
-    }));
+  refused: (change, message, status) => {
+    useStore.setState((s) => ({ undoStack: s.undoStack.filter((u) => u.change !== change) }));
+    if ((status === 409 || status === 404) && change.works) return void clashed(change, message, status);
+    takenBack(change, message);
     // A part of it may have been done.
     void useStore.getState().load();
   },
@@ -1761,14 +1833,9 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', () => outbox.hurry());
   // The browser asks before it closes a tab with changes that nobody else has yet.
   window.addEventListener('beforeunload', (e) => {
-    if (outbox.changes.some((c) => !c.sent)) e.preventDefault();
+    if (outbox.changes.some((c) => !c.sent) || useStore.getState().clashes.length) e.preventDefault();
   });
 }
-
-const nameOf = (o: unknown): string => {
-  const x = o as { title?: string; name?: string; term?: string } | undefined;
-  return x?.title || x?.name || x?.term || '';
-};
 
 /** A change made of works. */
 function worked(title: string, works: Work[], many?: number): Change {
@@ -1782,7 +1849,7 @@ function worked(title: string, works: Work[], many?: number): Change {
     send: async (self) => {
       const { undo, images, reload, lost } = await perform(works, self.key, { api, base: () => base, know });
       self.known = !reload;
-      if (lost) useStore.getState().say(tx('sectionEditor.sameSpotChanged'));
+      if (lost.length) ask(lost.map((t) => textClash(t, title)));
       return { undo, images };
     },
   };

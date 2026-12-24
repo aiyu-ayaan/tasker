@@ -245,7 +245,7 @@ const PLACE = ['parentId', 'milestoneId', 'groupId', 'projectId'];
 /** Where something stands among others: whoever moves last decides. */
 const ORDERS = ['order', 'qorder', 'playOrder', 'changelogOrder'];
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+export const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 const fieldsOf = (boot: Bootstrap, s: Step): Fields | null => {
   if (s.op !== 'patch' && s.op !== 'move') return null;
@@ -331,8 +331,8 @@ type Known = {
   know: (change: (boot: Bootstrap) => Bootstrap) => void;
 };
 
-/** `reload`: the server may have changed more than it said. `lost`: somebody wrote in the same place of a text. */
-export type Performed = { undo: Step[]; images: number; reload: boolean; lost: boolean };
+/** `reload`: the server may have changed more than it said. `lost`: texts somebody else wrote in at the same place. */
+export type Performed = { undo: Step[]; images: number; reload: boolean; lost: { kind: Kind; id: string; base: string; ours: string; theirs: string }[] };
 
 const TRIES = 5;
 
@@ -341,7 +341,7 @@ const TRIES = 5;
  * the server only answers for what it has done already.
  */
 export async function perform(works: Work[], key: string, { api, base, know }: Known): Promise<Performed> {
-  const out: Performed = { undo: [], images: 0, reload: false, lost: false };
+  const out: Performed = { undo: [], images: 0, reload: false, lost: [] };
 
   /** Takes over what somebody else changed in between, and tries again on top of it. */
   const insist = async <T>(send: (boot: Bootstrap) => Promise<T>): Promise<T> => {
@@ -390,7 +390,10 @@ export async function perform(works: Work[], key: string, { api, base, know }: K
           if (!was) throw new Clash();
           const mine = rebase(was as unknown as Fields, w.was, w.changes);
           const now = await api.patch<Entity>(w.kind, w.id, was.version, mine.changes, part);
-          out.lost ||= mine.lost;
+          if (mine.lost) {
+            const [base, ours, theirs] = [w.was, w.changes, was as unknown as Fields].map((x) => String(x['desc'] ?? '')) as [string, string, string];
+            out.lost.push({ kind: w.kind, id: w.id, base, ours, theirs });
+          }
           return { was, now };
         });
         know((b) => replace(b, w.kind, now));

@@ -20,6 +20,8 @@ export type Change = {
   overTrash?: (entries: Entries) => Entries;
   /** "There is no such thing (any more)" counts as a refusal. */
   mustExist?: boolean;
+  /** Brings something back from the trash first. */
+  restores?: boolean;
   /** Afterwards everything has to be loaded, not only the trash. With `over` it is anyway. */
   reload?: boolean;
   /** The answer said everything there is to know; nothing has to be loaded. */
@@ -48,7 +50,7 @@ export class Outbox {
       /** What is laid over the data is different now. */
       changed: () => void;
       /** The server does not want it: it has been taken out. */
-      refused: (change: Change, message: string) => void;
+      refused: (change: Change, message: string, status: number) => void;
       /** It has to wait. */
       held: (status: number) => void;
       /** Loads what the server has now, once everything is sent. True if that worked. */
@@ -129,7 +131,7 @@ export class Outbox {
           else {
             next.sent = { undo: [] };
             this.drop([next]);
-            this.on.refused(next, e instanceof Error ? e.message : '');
+            this.on.refused(next, e instanceof Error ? e.message : '', status);
           }
         }
       }
