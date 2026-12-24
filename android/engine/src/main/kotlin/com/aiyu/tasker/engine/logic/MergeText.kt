@@ -42,8 +42,8 @@ private fun hunks(base: List<String>, next: List<String>): ArrayDeque<Hunk> {
     return out
 }
 
-/** As `src/shared/mergeText.ts`: changes in different places are both kept; where they overlap `ours` wins and `lost` says so. */
-fun mergeText(base: String, ours: String, theirs: String): Merged {
+/** As `src/shared/mergeText.ts`: changes in different places are both kept; where they overlap `ours` wins and `lost` says so. With `both`, theirs then follows ours. */
+fun mergeText(base: String, ours: String, theirs: String, both: Boolean = false): Merged {
     val whole = mergeSpot(base, ours, theirs)
     if (!whole.lost) return whole
     // Each may have changed several places: line by line, only where they meet has to be decided.
@@ -76,9 +76,10 @@ fun mergeText(base: String, ours: String, theirs: String): Merged {
         }
         val spot = mergeSpot(lines.subList(from, to).joinToString("\n"), with(mine), with(other))
         lost = lost || spot.lost
+        val text = if (both && spot.lost) listOf(with(mine), with(other)).filter { it.isNotEmpty() }.joinToString("\n") else spot.text
         out += lines.subList(at, from)
         // No line at all is something else than an empty one.
-        if (spot.text.isNotEmpty() || (mine + other).any { it.lines.isNotEmpty() }) out += spot.text
+        if (text.isNotEmpty() || (mine + other).any { it.lines.isNotEmpty() }) out += text
         at = to
     }
     return Merged((out + lines.subList(at, lines.size)).joinToString("\n"), lost)

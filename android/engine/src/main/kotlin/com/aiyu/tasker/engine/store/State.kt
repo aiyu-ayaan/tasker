@@ -44,6 +44,8 @@ data class Notice(
     val undo: Boolean = false,
     /** Leads to this task, milestone, release, project or page. */
     val link: String? = null,
+    /** Offers to copy this. */
+    val copy: String? = null,
     /** Two equal messages in a row are still two. */
     val at: Long = System.nanoTime(),
 ) {
@@ -55,7 +57,9 @@ data class Notice(
         Waiting,
         /** The server refused it, so it is as before. args: title or number, what the server said. */
         TakenBack, TakenBackMany,
-        NothingToUndo, Undone, UndoStale, Stale, StaleReloaded, SameSpot,
+        /** A question about two versions is answered. */
+        Decided,
+        NothingToUndo, Undone, UndoStale, Stale, StaleReloaded,
         /** Also as the second arg of [TakenBack]. */
         SameElsewhere,
         ProjectCreated, ProjectRenamed, LastProject, ProjectTrashed, ProjectDestroyed,
@@ -109,6 +113,10 @@ data class TaskerState(
     val multi: Set<String> = emptySet(),
     val canUndo: Boolean = false,
     val notice: Notice? = null,
+    /** Versions that do not fit together, one question after the other. */
+    val clashes: List<Clash> = emptyList(),
+    /** The questions were put off; they stay until they are answered. */
+    val clashesLater: Boolean = false,
     val archive: ArchivePage? = null,
     val archiveQuery: String = "",
     val trash: TrashList? = null,

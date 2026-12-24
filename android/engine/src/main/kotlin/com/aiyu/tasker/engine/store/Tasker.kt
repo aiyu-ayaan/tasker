@@ -13,6 +13,8 @@ import com.aiyu.tasker.engine.text.FileLink
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -61,6 +63,7 @@ private const val UNDO_DEPTH = 25
 /** Where the server sends the browser after signing in elsewhere; `isAppRedirect` in `src/server/oauth.ts` knows it. */
 private const val OAUTH_LINK = "web+tasker:oauth"
 private const val RELOAD_MS = 400L
+private const val ASK_AGAIN_MS = 5_000L
 
 /** One step for `/api/steps`. */
 private fun step(op: String, vararg more: Pair<String, Any?>): JsonObject = obj("op" to op, *more)
@@ -387,10 +390,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         scope, ::show,
         refused = { change, e ->
             undone.removeAll { it is Back.Of && it.change === change }
-            val why: Any = if (e.message == CLASH) Notice.Text.SameElsewhere else e.message.orEmpty()
-            if (change.many == 1) say(Notice.Text.TakenBack, change.title, why) else say(Notice.Text.TakenBackMany, change.many, why)
-            // A part of it may have been done.
-            reload()
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { if (!asks(change, e)) takenBack(change, e) }
         },
         held = { e ->
             if (e.status == 401 && s.account != null) s = s.copy(signedOut = true)
@@ -406,8 +406,61 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         },
     )
 
+    private fun takenBack(change: Change, e: ApiException) {
+        val why: Any = if (e.message == CLASH) Notice.Text.SameElsewhere else e.message.orEmpty()
+        if (change.many == 1) say(Notice.Text.TakenBack, change.title, why) else say(Notice.Text.TakenBackMany, change.many, why)
+        // A part of it may have been done.
+        reload()
+    }
+
+    /* ---- Two versions that do not fit together */
+
+    /** One after another, so that what builds on a refused change finds its question. */
+    private val sorting = Mutex()
+
+    /** Asks about what was refused because of what somebody else did. False if that was not the reason. */
+    private suspend fun asks(change: Change, e: ApiException): Boolean {
+        if (change.works.isEmpty() || e.status !in setOf(400, 403, 404, 409)) return false
+        return sorting.withLock {
+            // The change is out of the queue: until the server has said how things are there, it only lives here.
+            var trash: List<TrashEntry>? = null
+            while (trash == null) {
+                // Whoever may not see the trash cannot bring anything back.
+                trash = try { if (load()) net.get<TrashList>("/api/trash").entries else null } catch (x: ApiException) { if (x.status in 400..499 && x.status != 401 && x.status != 429) emptyList() else null }
+                if (trash == null) { if (s.boot == null) return@withLock true; delay(ASK_AGAIN_MS) }
+            }
+            val sorted = sortOut(base ?: return@withLock true, change.works, change.title, trash)
+            if (sorted.clashes.isEmpty() && e.message != CLASH) return@withLock false
+            // Each for itself: what is refused again does not hold up the others.
+            sorted.rest.forEach { outbox.add(worked(change.title, listOf(it))) }
+            sorted.clashes.forEach(::ask)
+            // It could not be restored, for example because its project is in the trash, too.
+            if (e.status == 400) say(Notice.Text.Failed, e.message.orEmpty())
+            true
+        }
+    }
+
+    private fun ask(clash: Clash) { s = s.copy(clashes = s.clashes.with(clash), clashesLater = false) }
+
+    /** Puts the questions off, or takes them up again. */
+    fun clashesLater(later: Boolean) { s = s.copy(clashesLater = later) }
+
+    /** Goes through the queue like any other change. [other]: what was not kept, in words; it can still be copied. */
+    fun answer(clash: Clash, answer: Answer, other: String = "") {
+        val boot = s.boot ?: return
+        if (clash !in s.clashes) return
+        s = s.copy(clashes = s.clashes - clash)
+        val works = answered(boot, clash, answer)
+        when {
+            works.isEmpty() -> remember { ask(clash) }
+            clash.gone -> return queue(worked(clash.title, works), false, Notice.Text.TrashRestored, clash.title)
+            else -> queue(worked(clash.title, works), true)
+        }
+        s = s.copy(notice = Notice(Notice.Text.Decided, copy = other.ifEmpty { null }), canUndo = undone.isNotEmpty())
+    }
+
     private suspend fun performed(works: List<Work>, key: String): Performed =
-        perform(works, key, net, { base }) { change -> base?.let { know(change(it)) } }
+        perform(works, key, net, { base }) { change -> base?.let { know(change(it)) } }.also { it.lost.forEach(::ask) }
 
     /** Shows it at once and sends it when its turn comes. [undoable]: "Undo" takes it back. */
     private fun queue(change: Change, undoable: Boolean) {
@@ -437,7 +490,6 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             // The trash is not part of what the answers tell.
             known = !done.reload && over != null
             reload = reload || done.reload
-            if (done.lost) say(Notice.Text.SameSpot)
             then(done)
             done.undo
         }
@@ -1629,16 +1681,17 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /**
      * Saves a description that somebody wrote on the basis of `base`. What others changed in it meanwhile stays; where
-     * both changed the same spot ours counts, and a notice says so.
+     * both changed the same spot ours counts for now, and a question says so.
      */
     fun saveText(kindName: String, id: String, base: String, desc: String) {
         val kind = KINDS.getValue(kindName)
         fun now() = s.boot?.let { kind.find(it, id) }
-        if (now() == null) return patch(kindName, id, mapOf("desc" to JsonPrimitive(desc)))
-        val current = now() ?: return
+        val current = now() ?: return if (s.archive?.run { tasks.any { it.id == id } || milestones.any { it.id == id } } == true) patch(kindName, id, mapOf("desc" to JsonPrimitive(desc)))
+            // Deleted elsewhere while somebody wrote here: the server says so, and it is asked about.
+            else queue(worked("", listOf(Work.Edit(kindName, id, obj("desc" to desc), obj("desc" to base)))), false)
         val theirs = (kind.fields(current)["desc"] as? JsonPrimitive)?.content.orEmpty()
         val merged = mergeText(base, desc, theirs)
-        if (merged.lost) say(Notice.Text.SameSpot)
+        if (merged.lost) ask(textClash(kindName, id, nameOf(kind.fields(current)), base, desc, theirs))
         // What somebody else writes until it is sent is merged in then.
         if (merged.text != theirs) patch(kindName, id, mapOf("desc" to JsonPrimitive(merged.text)))
     }

@@ -32,12 +32,12 @@ private fun words(text: Notice.Text): Pair<Int, Boolean> = when (text) {
     Notice.Text.Waiting -> R.string.notice_waiting to false
     Notice.Text.TakenBack -> R.string.notice_taken_back to false
     Notice.Text.TakenBackMany -> R.string.notice_taken_back_many to false
+    Notice.Text.Decided -> R.string.notice_decided to false
     Notice.Text.NothingToUndo -> R.string.notice_nothing_to_undo to false
     Notice.Text.Undone -> R.string.notice_undone to false
     Notice.Text.UndoStale -> R.string.notice_undo_stale to false
     Notice.Text.Stale -> R.string.notice_stale to false
     Notice.Text.StaleReloaded -> R.string.notice_stale_reloaded to false
-    Notice.Text.SameSpot -> R.string.notice_same_spot to false
     Notice.Text.SameElsewhere -> R.string.notice_same_elsewhere to false
     Notice.Text.ProjectCreated -> R.string.notice_project_created to false
     Notice.Text.ProjectRenamed -> R.string.notice_project_renamed to false
