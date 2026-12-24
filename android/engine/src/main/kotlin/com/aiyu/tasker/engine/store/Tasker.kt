@@ -243,7 +243,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /** Back from something shared by link to one's own projects. */
     fun closeFile() {
-        s = s.copy(file = null, view = View.Notes, note = null, selected = null, scope = storage.get("scope") ?: TaskerState.ALL)
+        s = s.copy(file = null, view = View.Notes, note = null, selected = null, trail = emptyList(), scope = storage.get("scope") ?: TaskerState.ALL)
         net.server = storage.get("server")?.toHttpUrlOrNull()
         if (net.server == null) {
             close()
@@ -411,14 +411,18 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         val stays = s.view != View.Notes && s.copy(scope = projectId).inView(s.boot?.notes?.find { it.id == s.note }?.projectId)
         s = s.copy(
             scope = projectId, lastProject = projectId.takeIf { it != TaskerState.ALL } ?: s.lastProject,
-            note = s.note.takeIf { stays }, selected = null, multi = emptySet(), archive = null,
+            note = s.note.takeIf { stays }, selected = null, multi = emptySet(), archive = null, trail = emptyList(),
         )
         if (s.view == View.Archive) quietly { loadArchive(false) }
     }
 
     fun setView(view: View) {
         storage.put("view", view.name)
-        s = s.copy(view = view, note = s.note.takeIf { view != View.Notes }, multi = emptySet())
+        s = s.copy(view = view, note = s.note.takeIf { view != View.Notes }, multi = emptySet(), trail = emptyList())
+        fill(view)
+    }
+
+    private fun fill(view: View) {
         quietly {
             when (view) {
                 View.Archive -> loadArchive(false)
@@ -457,11 +461,43 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         s = s.copy(collapsed = s.collapsed + changes)
     }
 
-    fun select(id: String?) { s = s.copy(selected = id) }
-    fun openNote(id: String?) { if (id == null) s = s.copy(note = null) else reveal(id) }
+    /** Chosen from a list, or closed: a new beginning. What leads on from something open goes through [step]. */
+    fun select(id: String?) { s = s.copy(selected = id, trail = emptyList()) }
+    fun openNote(id: String?) { if (id == null) s = s.copy(note = null, trail = emptyList()) else reveal(id) }
+
+    /** Goes on from where one is, so that [back] returns to it. */
+    fun step(go: () -> Unit) {
+        val from = s.spot
+        val trail = s.trail
+        go()
+        s = s.copy(trail = if (s.spot == from) trail else (trail + from).takeLast(50))
+    }
+
+    /** To the place before; what has been deleted since is passed over. False if there is none. */
+    fun back(): Boolean {
+        val boot = s.boot ?: return false
+        val ws = s.ws ?: return false
+        val at = s.trail.indexOfLast { p ->
+            p != s.spot && (p.scope == TaskerState.ALL || ws.project(p.scope) != null) && (p.note == null || boot.notes.any { it.id == p.note }) &&
+                (p.selected == null || p.view == View.Archive || ws.item(p.selected) != null || ws.release(p.selected) != null)
+        }
+        if (at < 0) { s = s.copy(trail = emptyList()); return false }
+        val to = s.trail[at]
+        if (s.file == null) storage.put("scope", to.scope)
+        storage.put("view", to.view.name)
+        val moved = to.view != s.view || to.scope != s.scope
+        s = s.copy(
+            view = to.view, scope = to.scope, note = to.note, selected = to.selected, trail = s.trail.take(at),
+            lastProject = to.scope.takeIf { it != TaskerState.ALL } ?: s.lastProject, archive = s.archive.takeIf { to.scope == s.scope }, multi = emptySet(),
+        )
+        if (moved) fill(to.view)
+        return true
+    }
 
     /** Goes to where a task, milestone, release or page stands, as `reveal` in the store. */
-    fun reveal(id: String) {
+    fun reveal(id: String) = step { show(id) }
+
+    private fun show(id: String) {
         val boot = s.boot ?: return
         val ws = s.ws ?: return
         fun into(projectId: String) { if (!s.inView(projectId)) setScope(projectId) }

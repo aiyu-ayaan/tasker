@@ -65,6 +65,9 @@ data class Notice(
     }
 }
 
+/** Where one was: what `Tasker.back` leads to again. */
+data class Spot(val view: View, val scope: String, val note: String?, val selected: String?)
+
 data class TaskerState(
     val phase: Phase = Phase.Starting,
     val account: Account? = null,
@@ -89,6 +92,8 @@ data class TaskerState(
     val selected: String? = null,
     /** The open page. */
     val note: String? = null,
+    /** The places one came through by following links, the last one at the end. */
+    val trail: List<Spot> = emptyList(),
     val planLayout: Layout = Layout.List,
     val hideDone: Boolean = false,
     /** On a wide screen: the projects were folded away. */
@@ -128,6 +133,8 @@ data class TaskerState(
             account == null -> false
             else -> github?.let { g -> g.on && g.syncs.any { it.send.mode != "manual" } }
         }
+
+    val spot: Spot get() = Spot(view, scope, note, selected)
 
     fun inView(projectId: String?): Boolean = scope == ALL || projectId in projectIds
 
