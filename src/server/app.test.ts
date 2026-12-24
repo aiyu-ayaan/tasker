@@ -258,6 +258,40 @@ describe('the owner of the server', () => {
   });
 });
 
+describe('profile picture', () => {
+  const webp = Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBP'), Buffer.alloc(20, 7)]);
+  const put = async (bytes: Buffer, auth: Auth): Promise<{ status: number; avatar: string }> => {
+    const res = await app.request('/api/account/picture', { method: 'PUT', body: new Uint8Array(bytes), headers: { cookie: auth.cookie ?? '', 'x-forwarded-for': address } });
+    return { status: res.status, avatar: ((await res.json().catch(() => null)) as Any)?.['account']?.avatar ?? '' };
+  };
+
+  it('is set, seen by its address, replaced and taken away', async () => {
+    const anna = await signUp('anna');
+    const first = await put(webp, anna);
+    assert.match(first.avatar, /^\/api\/avatars\/[\w-]{24}$/);
+    const seen = await app.request(first.avatar);
+    assert.deepEqual([seen.status, seen.headers.get('content-type')], [200, 'image/webp']);
+    assert.ok(Buffer.from(await seen.arrayBuffer()).equals(webp));
+    // An older app sends the avatar back when only the name changes.
+    assert.equal((await send('PATCH', '/api/account', { name: 'Anna B', avatar: first.avatar }, anna)).body['account'].avatar, first.avatar);
+    const second = await put(webp, anna);
+    assert.notEqual(second.avatar, first.avatar);
+    assert.equal((await app.request(first.avatar)).status, 404);
+    assert.equal((await send('PATCH', '/api/account', { avatar: '🦊' }, anna)).body['account'].avatar, '🦊');
+    assert.equal((await app.request(second.avatar)).status, 404);
+  });
+
+  it('is a picture of one\'s own, not anything', async () => {
+    const [anna, bob] = [await signUp('anna'), await signUp('bob')];
+    assert.equal((await put(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), anna)).status, 400);
+    assert.equal((await put(Buffer.concat([webp, Buffer.alloc(1024 * 1024)]), anna)).status, 413);
+    assert.equal((await put(webp, {})).status, 401);
+    const { avatar } = await put(webp, anna);
+    assert.equal((await send('PATCH', '/api/account', { avatar }, bob)).status, 400);
+    assert.equal((await send('PATCH', '/api/account', { avatar: 'https://evil.example/x.png' }, bob)).status, 400);
+  });
+});
+
 describe('signing in with an account elsewhere', () => {
   let who: Any;
   const provider = (async (input: unknown) =>
@@ -315,7 +349,7 @@ describe('signing in with an account elsewhere', () => {
     assert.equal((await send('POST', '/api/oauth/create', undefined, { cookie: refused.pending })).status, 409);
     assert.equal((await through('?link=1', anna.cookie)).to, '/#oauth-linked=google');
     assert.equal((await me((await through()).session))['email'], 'anna@example.com');
-    assert.deepEqual((await send('GET', '/api/connections', undefined, anna)).body['connected'], [{ provider: 'google', email: 'anna@example.com' }]);
+    assert.deepEqual((await send('GET', '/api/connections', undefined, anna)).body['connected'], [{ provider: 'google', email: 'anna@example.com', picture: false }]);
   });
 
   it('connects an account with another email from the sign-in page, with its password', async () => {
@@ -353,6 +387,30 @@ describe('signing in with an account elsewhere', () => {
     await through('?link=1', anna.cookie);
     assert.deepEqual((await send('DELETE', '/api/connections/google', undefined, anna)).body['connected'], []);
     assert.equal((await through()).session, '');
+  });
+
+  it('lends its picture, but only from where the provider keeps them', async () => {
+    const anna = await setUp();
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 1]);
+    const asked: string[] = [];
+    app = buildApp(ctx, new EventBus(), {
+      fetch: (async (input: unknown, init?: RequestInit) => {
+        if (!String(input).includes('usercontent')) return provider(String(input), init);
+        asked.push(String(input));
+        return new Response(jpeg);
+      }) as typeof fetch,
+    });
+    const take = () => send('POST', '/api/account/picture/google', undefined, anna);
+    assert.equal((await take()).status, 400, 'not connected');
+    who = { sub: '9', email: 'x@example.com', email_verified: true, picture: 'https://lh3.googleusercontent.com/a/abc=s96-c' };
+    await through('?link=1', anna.cookie);
+    assert.equal((await send('GET', '/api/connections', undefined, anna)).body['connected'][0].picture, true);
+    assert.match((await take()).body['account'].avatar, /^\/api\/avatars\//);
+    assert.deepEqual(asked, ['https://lh3.googleusercontent.com/a/abc=s256-c']);
+    who = { ...who, picture: 'https://169.254.169.254/latest' };
+    await through();
+    assert.equal((await take()).status, 400);
+    assert.equal(asked.length, 1);
   });
 
   it('needs a confirmed email, open sign-up and the browser it began in', async () => {

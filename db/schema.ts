@@ -710,6 +710,16 @@ export const users = sqliteTable(
   (t) => [uniqueIndex('user_owner_idx').on(t.owner).where(sql`${t.owner} = 1`)],
 );
 
+/** The picture somebody has instead of an emoji; `user.avatar` is its address. */
+export const userAvatars = sqliteTable('user_avatar', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  id: text('id').notNull().unique(),
+  mime: text('mime').notNull(),
+  bytes: blob('bytes', { mode: 'buffer' }).notNull(),
+});
+
 /**
  * Who owns a project, or a gallery folder that belongs to no project. No foreign key to
  * the project: the row stays when the project is deleted, so that its trash and images
@@ -770,6 +780,8 @@ export const oauthIdentities = sqliteTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     /** As it was when they were connected, only to show it. */
     email: text('email').notNull(),
+    /** Where their picture was when they last signed in there; only Google has to tell. */
+    picture: text('picture'),
   },
   (t) => [primaryKey({ columns: [t.provider, t.subject] }), index('oauth_identity_user_idx').on(t.userId)],
 );

@@ -55,7 +55,9 @@ import {
   remembered,
   setProvider,
   type Identity,
+  pictureOf,
 } from './oauth.js';
+import { AvatarError, MAX_AVATAR, avatarBytes, fetchAvatar, setAvatar } from './avatars.js';
 import { dataRoutes } from './routes.js';
 import { aiAdminRoutes } from './aiAdmin.js';
 import type { Backups } from './backup.js';
@@ -233,6 +235,13 @@ export function buildApp(
     return (await resetPassword(ctx, parsed.data.token, parsed.data.password))
       ? c.json({ ok: true })
       : c.json({ error: tx('index.resetLinkInvalid') }, 400);
+  });
+
+  /** Whoever knows the address may see the picture: guests of a shared page see who else is there. */
+  app.get('/api/avatars/:id', (c) => {
+    const p = avatarBytes(ctx, c.req.param('id'));
+    if (!p) return c.json({ error: tx('index.notFound') }, 404);
+    return c.body(new Uint8Array(p.bytes), 200, { 'Content-Type': p.mime, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
   });
 
   /* ------------------------------------------- Signing in with an account elsewhere */
@@ -484,18 +493,41 @@ export function buildApp(
 
   const accountBody = z.object({
     name: z.string().max(80).optional(),
-    avatar: z.string().max(8).optional(),
+    avatar: z.string().max(200).optional(),
   });
 
   app.patch('/api/account', async (c) => {
     const parsed = accountBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
+    // A picture comes by the routes below; sending back the one that is there changes nothing.
+    if (parsed.data.avatar === c.get('user').avatar) delete parsed.data.avatar;
+    if (parsed.data.avatar && parsed.data.avatar.length > 8) return c.json({ error: tx('index.invalidRequest') }, 400);
     const user = updateUser(ctx, c.get('user').id, {
       ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
       ...(parsed.data.avatar !== undefined ? { avatar: parsed.data.avatar } : {}),
     });
     return c.json({ account: user && account(user) });
   });
+
+  const pictured = async (c: Context, bytes: () => Promise<Buffer>): Promise<Response> => {
+    try {
+      const user = setAvatar(ctx, c.get('user').id, await bytes());
+      return c.json({ account: user && account(user) });
+    } catch (e) {
+      if (e instanceof AvatarError) return c.json({ error: e.message }, 400);
+      throw e;
+    }
+  };
+  app.put('/api/account/picture', bodyLimit({ maxSize: MAX_AVATAR }), (c) => pictured(c, async () => Buffer.from(await c.req.arrayBuffer())));
+  /** Takes over the picture somebody has at a provider they are connected with. */
+  app.post('/api/account/picture/:provider', (c) =>
+    pictured(c, async () => {
+      const p = c.req.param('provider');
+      const at = isProvider(p) ? pictureOf(ctx, c.get('user').id, p) : null;
+      if (!at) throw new AvatarError(tx('avatar.notThere'));
+      return fetchAvatar(at, o.fetch);
+    }),
+  );
 
   const passwordBody = z.object({
     current: z.string().min(1).max(200),

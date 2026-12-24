@@ -1,7 +1,7 @@
 import { hash, verify } from '@node-rs/argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, lt, ne, sql } from 'drizzle-orm';
-import { apiTokens, oauthIdentities, passwordResets, resourceOwners, sessions, settings, users } from '../../db/schema.js';
+import { apiTokens, oauthIdentities, passwordResets, resourceOwners, sessions, settings, users, userAvatars } from '../../db/schema.js';
 import type { DbCtx } from './db.js';
 import { newId } from './ids.js';
 import { tx } from '../shared/i18n/index.js';
@@ -99,6 +99,7 @@ export function updateUser(ctx: DbCtx, id: string, patch: { name?: string; avata
   }
   if (patch.avatar !== undefined) {
     ctx.db.update(users).set({ avatar: patch.avatar.trim() || '🙂' }).where(eq(users.id, id)).run();
+    ctx.db.delete(userAvatars).where(eq(userAvatars.userId, id)).run();
   }
   return userById(ctx, id);
 }

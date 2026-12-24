@@ -64,7 +64,7 @@ const redirectUri = (ctx: DbCtx, p: Provider): string => `${getSetting(ctx, 'ser
 /** Its message is for the person signing in. */
 export class OAuthError extends Error {}
 
-export type Identity = { provider: Provider; subject: string; email: string; name: string };
+export type Identity = { provider: Provider; subject: string; email: string; name: string; picture?: string | null };
 const random = (): string => randomBytes(32).toString('base64url');
 export const challengeOf = (verifier: string): string => createHash('sha256').update(verifier).digest('base64url');
 
@@ -126,7 +126,7 @@ export async function identify(ctx: DbCtx, p: Provider, code: string, verifier: 
   const token = await redeemCode(ctx, p, code, verifier, get);
   const headers = { accept: 'application/json', authorization: `Bearer ${token.access_token}`, 'user-agent': 'Tasker' };
 
-  let who: { subject: unknown; email: unknown; name: unknown };
+  let who: { subject: unknown; email: unknown; name: unknown; picture?: unknown };
   if (p === 'github') {
     const [me, emails] = await Promise.all([
       ask(p, get, 'https://api.github.com/user', { headers }),
@@ -136,14 +136,14 @@ export async function identify(ctx: DbCtx, p: Provider, code: string, verifier: 
     who = { subject: me.id, email: primary?.email, name: me.name || me.login };
   } else if (p === 'google') {
     const me = await ask(p, get, 'https://openidconnect.googleapis.com/v1/userinfo', { headers });
-    who = { subject: me.sub, email: me.email_verified === true ? me.email : null, name: me.name };
+    who = { subject: me.sub, email: me.email_verified === true ? me.email : null, name: me.name, picture: me.picture };
   } else {
     const me = await ask(p, get, 'https://graph.microsoft.com/oidc/userinfo', { headers });
     who = { subject: me.sub, email: me.email, name: me.name };
   }
   if (!who.subject) throw new OAuthError(tx('oauth.failed'));
   if (typeof who.email !== 'string' || !who.email.includes('@')) throw new OAuthError(tx('oauth.noEmail'));
-  return { provider: p, subject: String(who.subject), email: who.email, name: typeof who.name === 'string' ? who.name.slice(0, 80) : '' };
+  return { provider: p, subject: String(who.subject), email: who.email, name: typeof who.name === 'string' ? who.name.slice(0, 80) : '', picture: typeof who.picture === 'string' ? who.picture.slice(0, 1000) : null };
 }
 
 /**
@@ -158,6 +158,13 @@ export function personOf(ctx: DbCtx, who: Identity, me: User | null): User | nul
       .from(oauthIdentities)
       .where(and(eq(oauthIdentities.provider, who.provider), eq(oauthIdentities.subject, who.subject)))
       .get();
+    if (row && who.picture) {
+      ctx.db
+        .update(oauthIdentities)
+        .set({ picture: who.picture })
+        .where(and(eq(oauthIdentities.provider, who.provider), eq(oauthIdentities.subject, who.subject)))
+        .run();
+    }
     if (!me) return row ? userById(ctx, row.userId) : null;
     if (row?.userId === me.id) return me;
     if (row) {
@@ -170,7 +177,7 @@ export function personOf(ctx: DbCtx, who: Identity, me: User | null): User | nul
 }
 
 const connect = (ctx: DbCtx, who: Identity, user: User): void =>
-  void ctx.db.insert(oauthIdentities).values({ provider: who.provider, subject: who.subject, email: who.email, userId: user.id }).run();
+  void ctx.db.insert(oauthIdentities).values({ provider: who.provider, subject: who.subject, email: who.email, picture: who.picture ?? null, userId: user.id }).run();
 
 /** Makes an account that is signed in to with this identity. */
 export async function createWith(ctx: DbCtx, who: Identity): Promise<User> {
@@ -190,8 +197,22 @@ const madeByAccident = (ctx: DbCtx, id: string): boolean =>
   !['resource_owner', 'share_member', 'api_token', 'password_reset'].some((t) => ctx.sqlite.prepare(`SELECT 1 FROM ${t} WHERE user_id = ?`).get(id));
 
 /** What somebody is connected with, by the address it had then. */
-export const connectionsOf = (ctx: DbCtx, userId: string): { provider: string; email: string }[] =>
-  ctx.db.select({ provider: oauthIdentities.provider, email: oauthIdentities.email }).from(oauthIdentities).where(eq(oauthIdentities.userId, userId)).all();
+export const connectionsOf = (ctx: DbCtx, userId: string): { provider: string; email: string; picture: boolean }[] =>
+  ctx.db
+    .select()
+    .from(oauthIdentities)
+    .where(eq(oauthIdentities.userId, userId))
+    .all()
+    .map((r) => ({ provider: r.provider, email: r.email, picture: !!pictureAt(r) }));
+
+/** The address of the picture somebody has there. shortcut: none from Microsoft, which hands it out only to apps that may read the whole profile. */
+const pictureAt = (r: { provider: string; subject: string; picture: string | null }): string | null =>
+  r.provider === 'github' && /^\d+$/.test(r.subject) ? `https://avatars.githubusercontent.com/u/${r.subject}?s=256` : (r.picture?.replace(/=s\d+-c$/, '=s256-c') ?? null);
+
+export function pictureOf(ctx: DbCtx, userId: string, p: Provider): string | null {
+  const rows = ctx.db.select().from(oauthIdentities).where(and(eq(oauthIdentities.userId, userId), eq(oauthIdentities.provider, p))).all();
+  return rows.map(pictureAt).find((x) => x) ?? null;
+}
 
 /** `false`: it is the only way into this account. */
 export function disconnect(ctx: DbCtx, userId: string, p: Provider): boolean {

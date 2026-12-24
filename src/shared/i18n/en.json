@@ -2440,6 +2440,8 @@
   "admin.aiUnknown": "Answers without numbers, because they were stopped or the service gives none: {0}",
   "settings.backup": "Backups",
   "settings.backupSub": "Everything on this server in one encrypted zip file, kept somewhere safe.",
+  "avatar.notAPicture": "This is not a picture Tasker can use. Choose a PNG, JPEG or WebP of at most 1 MB.",
+  "avatar.notThere": "There is no picture to take over. Connect that account once more, then try again.",
   "backup.unknownError": "Something went wrong.",
   "backup.secretLost": "What was stored for this cannot be opened any more, because the server has another key now. Enter it again.",
   "backup.unreachable": "The address cannot be reached ({0}).",
