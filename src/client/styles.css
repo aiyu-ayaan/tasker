@@ -401,6 +401,9 @@ h1 > .provider-icon,
 b > .provider-icon {
   margin-right: 8px;
 }
+h1 > .provider-icon {
+  vertical-align: -0.08em;
+}
 .login-with {
   display: grid;
   gap: 8px;
