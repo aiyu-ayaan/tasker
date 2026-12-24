@@ -1,6 +1,8 @@
 import Database from 'better-sqlite3';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { DATABASE_PATH, ensureDataDir } from './env.js';
+import { bucketConfig } from './imageStore.js';
+import { applyRestore } from './restore.js';
 
 export type DbCtx = {
   sqlite: Database.Database;
@@ -22,6 +24,8 @@ export function createDbCtx(path: string): DbCtx {
 }
 
 ensureDataDir();
+/** Whether this start has put a backup in place. */
+export const restored = applyRestore(DATABASE_PATH, !!bucketConfig());
 export const appDb = createDbCtx(DATABASE_PATH);
 export const sqlite = appDb.sqlite;
 export const db = appDb.db;

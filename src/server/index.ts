@@ -3,7 +3,9 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { readFileSync } from 'node:fs';
 import { DATABASE_PATH, HOST, LIVE_SECRET, LIVE_URL, PORT, PRODUCTION, warnIfNotPersistent } from './env.js';
-import { appDb, getMeta, recordBoot, setMeta } from './db.js';
+import { appDb, getMeta, recordBoot, restored, setMeta } from './db.js';
+import { forgetLive, uploadRestored } from './afterRestore.js';
+import { startBackups } from './backup.js';
 import { buildApp } from './app.js';
 import { claimUnowned } from './access.js';
 import { packStoredDrawings } from './drawings.js';
@@ -82,6 +84,8 @@ const boot = recordBoot();
   if (adopted) console.log(tx('index.imagesOfOtherProjectsAdopted', adopted));
 }
 const store = imageStore(appDb);
+if (restored) console.log(tx('backup.restored'));
+await uploadRestored(DATABASE_PATH, store);
 if (PRODUCTION && store.kind !== 'bucket') {
   console.warn(
     tx('index.warningNoImageStoreBucket') +
@@ -112,10 +116,15 @@ setInterval(() => kickSync(appDb, 0), 5 * 60_000).unref();
 
 const live = LIVE_SECRET ? startLive(appDb, appEvents, { url: new URL(LIVE_URL), secret: LIVE_SECRET }) : null;
 if (!live) console.warn(tx('index.noLiveServer'));
+else if (restored) void forgetLive(appDb, live.live);
+
+// Whatever started the server (Docker, for instance) starts it again, and that puts the backup in place.
+const backups = startBackups(appDb, { restart: () => setTimeout(() => process.exit(0), 1000) });
 
 const app = buildApp(appDb, appEvents, {
   ...(live ? { live: live.live } : {}),
   signup: process.env['TASKER_SIGNUP'] !== '0',
+  backups,
   address: (c) => getConnInfo(c).remote.address,
   status: { database: DATABASE_PATH, imageStore: store.kind, boots: boot.boots, firstBootAt: boot.firstBootAt },
 });

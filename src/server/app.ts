@@ -40,6 +40,7 @@ import {
   connectionsOf,
   createWith,
   disconnect,
+  driveGrant,
   enabledProviders,
   forget,
   grant,
@@ -56,6 +57,8 @@ import {
 } from './oauth.js';
 import { dataRoutes } from './routes.js';
 import { aiAdminRoutes } from './aiAdmin.js';
+import type { Backups } from './backup.js';
+import { backupRoutes } from './backupAdmin.js';
 import { getSetting, getSettings, setSetting } from './settings.js';
 import { createToken, listTokens, revokeToken, tokenUser } from './tokens.js';
 import { tx } from '../shared/i18n/index.js';
@@ -93,6 +96,7 @@ export function buildApp(
     address?: (c: Context) => string | undefined;
     status?: Record<string, unknown>;
     live?: Live;
+    backups?: Backups;
   } = {},
 ) {
   /** The first person always may: somebody has to set the server up. */
@@ -139,7 +143,9 @@ export function buildApp(
     c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() || (o.address?.(c) ?? '?');
 
   // Imports and drawings may be large, but nobody needs to send more than this at once.
-  app.use('/api/*', bodyLimit({ maxSize: 64 * 1024 * 1024 }));
+  const large = bodyLimit({ maxSize: 64 * 1024 * 1024 });
+  // A backup that the owner brings back has no limit; it goes straight to the disk.
+  app.use('/api/*', (c, next) => (c.req.path === '/api/admin/backup/upload' ? next() : large(c, next)));
   const small = bodyLimit({ maxSize: 64 * 1024 });
 
   /* ------------------------------------------------------------ Öffentliches */
@@ -238,6 +244,8 @@ export function buildApp(
     verifier: z.string(),
     link: z.boolean(),
     admin: z.boolean(),
+    /** The place for backups that is being connected. */
+    drive: z.string().nullable(),
     app: z.object({ to: z.string(), challenge: z.string() }).nullable(),
   });
   const oauthCookieOptions = {
@@ -258,13 +266,13 @@ export function buildApp(
   /** `link`: connect it to whoever is signed in, and `admin`: go back to the admin panel then. `app` and `challenge`: an app waits for the answer. */
   app.get('/api/oauth/:provider', (c) => {
     const p = c.req.param('provider');
-    const { link, admin, app: to, challenge = '' } = c.req.query();
-    if (!isProvider(p) || (to !== undefined && !(isAppRedirect(to) && /^[\w-]{43}$/.test(challenge)))) {
+    const { link, admin, drive, app: to, challenge = '' } = c.req.query();
+    if (!isProvider(p) || (drive && p !== 'google') || (to !== undefined && !(isAppRedirect(to) && /^[\w-]{43}$/.test(challenge)))) {
       return c.json({ error: tx('index.notFound') }, 404);
     }
     try {
-      const { url, state, verifier } = begin(ctx, p);
-      const kept: z.infer<typeof oauthCookie> = { provider: p, state, verifier, link: link === '1', admin: admin === '1', app: to ? { to, challenge } : null };
+      const { url, state, verifier } = begin(ctx, p, !!drive);
+      const kept: z.infer<typeof oauthCookie> = { provider: p, state, verifier, link: link === '1', admin: admin === '1', drive: drive ?? null, app: to ? { to, challenge } : null };
       setCookie(c, OAUTH_COOKIE, Buffer.from(JSON.stringify(kept)).toString('base64url'), { ...oauthCookieOptions, maxAge: 600 });
       return c.redirect(url);
     } catch (e) {
@@ -285,6 +293,11 @@ export function buildApp(
       const p = c.req.param('provider');
       const { code, state } = c.req.query();
       if (!isProvider(p) || !kept || kept.provider !== p || state !== kept.state || !code) throw new OAuthError(tx('oauth.failed'));
+      if (kept.drive) {
+        if (!sessionUser(ctx, getCookie(c, SESSION_COOKIE))?.admin) throw new OAuthError(tx('routes.onlyTheAdministrator'));
+        o.backups?.connectDrive(kept.drive, await driveGrant(ctx, code, kept.verifier, o.fetch));
+        return c.redirect('/admin#backup');
+      }
       const who = await identify(ctx, p, code, kept.verifier, o.fetch);
       if (kept.app) return c.redirect(`${kept.app.to}?code=${grant(who, kept.app.challenge)}`);
       const me = kept.link ? sessionUser(ctx, getCookie(c, SESSION_COOKIE)) : null;
@@ -612,6 +625,18 @@ export function buildApp(
 
   app.use('/api/admin/*', adminOnly);
   app.route('/api/admin/ai', aiAdminRoutes(ctx, bus, { fetch: o.fetch }));
+  if (o.backups) {
+    const owner = async (c: Context, password: string | null): Promise<Response | null> => {
+      const me = c.get('user') as User;
+      if (!me.owner) return c.json({ error: tx('users.onlyTheOwner') }, 403);
+      if (password === null) return null;
+      const client = clientOf(c);
+      const locked = loginLocked(client);
+      if (locked) return c.json({ error: tx('index.tooManyAttemptsPleaseTry', Math.ceil(locked / 60)) }, 429);
+      return (await checkPassword(ctx, me.email, password, client)) ? null : c.json({ error: tx('index.currentPasswordIsWrong') }, 403);
+    };
+    app.route('/api/admin/backup', backupRoutes(o.backups, owner));
+  }
 
   app.route('/api', data);
 
