@@ -57,8 +57,9 @@ export class Outbox {
     private readonly pause = PAUSE_MS,
   ) {}
 
-  add(change: Change): void {
-    this.changes = [...this.changes, change];
+  add(...changes: Change[]): void {
+    if (!changes.length) return;
+    this.changes = [...this.changes, ...changes];
     this.on.changed();
     if (!this.busy) void this.run();
   }

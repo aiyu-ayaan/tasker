@@ -1,0 +1,226 @@
+import type { Settings } from '@shared/model.js';
+import type { Account, Bootstrap } from './api.js';
+import type { Change } from './outbox.js';
+import type { Work } from './work.js';
+
+/**
+ * What the server last said and what it does not know yet, kept in the browser. The browser itself keeps every server
+ * (origin) apart, the keys in here every person. Encrypted projects are left out: once opened they are readable, and
+ * their keys must not lie on the device. Nothing in here may stop the app, so whatever fails counts as "nothing there".
+ */
+
+export type Storage = {
+  get: (key: string) => Promise<unknown>;
+  put: (key: string, value: unknown) => Promise<void>;
+  /** Everything whose key begins like that, in the order of the keys. */
+  list: (prefix: string) => Promise<[string, unknown][]>;
+  remove: (key: string) => Promise<void>;
+};
+
+export type Kept = { boot: Bootstrap; settings: Settings };
+/** A change as plain data. */
+export type SavedChange = { key: string; title: string; many?: number; works: Work[] };
+
+const PARTS = ['marks', 'groups', 'milestones', 'releases', 'tasks', 'pillars', 'terms', 'catalogs', 'notes'] as const;
+
+/** Only what lies in projects known not to be encrypted. Names every part, so that a new one is not kept by accident. */
+export function readable(boot: Bootstrap): Bootstrap {
+  const projects = boot.projects.filter((p) => p.sealed === false);
+  const open = new Set(projects.map((p) => p.id));
+  const inside = <T extends { projectId: string }>(list: T[]): T[] => list.filter((x) => open.has(x.projectId));
+  const parts = Object.fromEntries(PARTS.map((k) => [k, inside(boot[k] as { projectId: string }[])])) as unknown as Pick<Bootstrap, (typeof PARTS)[number]>;
+  const releases = new Set(parts.releases.map((r) => r.id));
+  const archivedTasks = inside(boot.archivedTasks ?? []);
+  const owners = new Set([...parts.tasks, ...parts.milestones, ...archivedTasks].map((x) => x.id));
+  // These do not say which project they are from.
+  const unsure = <T>(list: T[]): T[] => (projects.length === boot.projects.length ? list : []);
+  return {
+    ...parts,
+    projects,
+    archivedTasks,
+    stages: boot.stages.filter((s) => releases.has(s.releaseId)),
+    headings: boot.headings.filter((h) => releases.has(h.releaseId)),
+    drawings: boot.drawings.filter((d) => owners.has(d.taskId ?? d.milestoneId ?? '')),
+    milestoneLog: Object.fromEntries(Object.entries(boot.milestoneLog).filter(([id]) => owners.has(id))),
+    stubs: unsure(boot.stubs),
+    refStubs: unsure(boot.refStubs),
+    sharedNotes: unsure(boot.sharedNotes),
+    archiveCounts: boot.archiveCounts,
+    ai: boot.ai,
+    live: boot.live,
+    access: Object.fromEntries(Object.entries(boot.access).filter(([id]) => open.has(id))),
+    shared: boot.shared,
+  };
+}
+
+const idsIn = (boot: Bootstrap): string[] =>
+  [boot.projects, boot.stages, boot.headings, ...PARTS.map((k) => boot[k])].flatMap((list) => (list as { id: string }[]).map((x) => x.id));
+
+/** Everything a work is about or goes to. */
+const namedIn = (w: Work): unknown[] => {
+  const ends = (o: object): unknown[] => ['projectId', 'parentId', 'milestoneId', 'groupId', 'releaseId'].map((k) => (o as Record<string, unknown>)[k]);
+  if (w.do === 'create') return [w.input.id, ...ends(w.input)];
+  if (w.do === 'edit') return [w.id, ...ends(w.changes)];
+  if (w.do === 'place') return [...w.ids, ...ends(w.target)];
+  if (w.do === 'purge') return [];
+  return w.steps.flatMap((s) => [
+    ...('id' in s ? [s.id] : []),
+    ...(s.op === 'outline' ? s.rows.map((r) => r.id) : []),
+    ...(s.op === 'move' ? ends(s.target) : s.op === 'patch' ? ends(s.changes) : []),
+  ]);
+};
+
+/** Whether nothing in it is from an encrypted project. `boots`: before and after it. What is unknown counts as encrypted. */
+export function mayKeep(works: Work[], boots: Bootstrap[]): boolean {
+  if (boots.every((b) => b.projects.every((p) => p.sealed === false))) return true;
+  const open = new Set(boots.flatMap((b) => idsIn(readable(b))));
+  for (const b of boots) {
+    const here = new Set(idsIn(readable(b)));
+    for (const id of idsIn(b)) if (!here.has(id)) open.delete(id);
+  }
+  return works.flatMap(namedIn).every((id) => id === null || id === undefined || open.has(id as string));
+}
+
+const SLOW_MS = 3000;
+
+export class LocalCopy {
+  private user: string | null = null;
+  /** One after the other, so that something is not removed before it is there. */
+  private line: Promise<unknown> = Promise.resolve();
+  /** Where each change lies. */
+  private places = new Map<string, string>();
+  private written = new Set<string>();
+  private last = 0;
+
+  constructor(
+    private readonly storage: Storage | null,
+    private readonly slow = SLOW_MS,
+  ) {}
+
+  private then<T>(fn: (s: Storage) => Promise<T>): Promise<T | undefined> {
+    const { storage } = this;
+    if (!storage) return Promise.resolve(undefined);
+    // Browsers may never answer, for example with a damaged profile.
+    const run = this.line.then(() => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<undefined>((go) => void (timer = setTimeout(go, this.slow, undefined)));
+      return Promise.race([fn(storage), late]).finally(() => clearTimeout(timer));
+    });
+    const safe = run.catch((e: unknown) => void console.warn('Local copy:', e));
+    this.line = safe;
+    return safe as Promise<T | undefined>;
+  }
+
+  /** Who is signed in as far as the server says; `null`: nobody, so nobody gets in without it either. */
+  async signedIn(account: Account | null): Promise<void> {
+    this.user = account?.id ?? null;
+    await this.then((s) => (account ? s.put('last', account) : s.remove('last')));
+  }
+  /** Who was signed in last, for when the server does not answer. */
+  async lastAccount(): Promise<Account | null> {
+    const account = ((await this.then((s) => s.get('last'))) as Account | undefined) ?? null;
+    this.user = account?.id ?? null;
+    return account;
+  }
+
+  async keep(boot: Bootstrap, settings: Settings): Promise<void> {
+    const { user } = this;
+    if (user) await this.then((s) => s.put(`boot/${user}`, { boot: readable(boot), settings } satisfies Kept));
+  }
+  async kept(): Promise<Kept | null> {
+    const { user } = this;
+    return user ? (((await this.then((s) => s.get(`boot/${user}`))) as Kept | undefined) ?? null) : null;
+  }
+
+  async add({ key, title, many, works }: SavedChange): Promise<void> {
+    const { user } = this;
+    if (!user) return;
+    // Each lies by itself, so that two tabs do not overwrite each other. A clock set back must not change the order.
+    this.last = Math.max(this.last + 1, Date.now());
+    const place = `change/${user}/${String(this.last).padStart(16, '0')}/${key}`;
+    this.places.set(key, place);
+    await this.then(async (s) => {
+      await s.put(place, { key, title, many, works });
+      this.written.add(key);
+    });
+  }
+  /** Whether it is safe to close the page. */
+  has(key: string): boolean {
+    return this.written.has(key);
+  }
+  /** What the last time left, in the order it was made. */
+  async changes(): Promise<SavedChange[]> {
+    const { user } = this;
+    if (!user) return [];
+    const found = (await this.then((s) => s.list(`change/${user}/`))) ?? [];
+    for (const [place, value] of found) {
+      const { key } = value as SavedChange;
+      this.places.set(key, place);
+      this.written.add(key);
+      this.last = Math.max(this.last, Number(place.split('/')[2]));
+    }
+    return found.map(([, value]) => value as SavedChange);
+  }
+  /** Forgets those that are not on their way any more. */
+  only(keys: Set<string>): void {
+    for (const [key, place] of this.places) {
+      if (keys.has(key)) continue;
+      this.places.delete(key);
+      this.written.delete(key);
+      void this.then((s) => s.remove(place));
+    }
+  }
+
+  /** Signed out: nothing of this person stays, and nothing comes after it. */
+  async forget(): Promise<void> {
+    const { user } = this;
+    this.user = null;
+    this.places.clear();
+    this.written.clear();
+    await this.then(async (s) => {
+      await s.remove('last');
+      if (!user) return;
+      await s.remove(`boot/${user}`);
+      for (const [place] of await s.list(`change/${user}/`)) await s.remove(place);
+    });
+  }
+}
+
+const answer = <T>(r: IDBRequest<T>): Promise<T> =>
+  new Promise((go, fail) => {
+    r.onsuccess = () => go(r.result);
+    r.onerror = () => fail(r.error);
+  });
+
+function browserStorage(): Storage | null {
+  if (typeof indexedDB === 'undefined') return null;
+  let db: Promise<IDBDatabase> | null = null;
+  const open = (): Promise<IDBDatabase> => {
+    const r = indexedDB.open('tasker', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('copy');
+    return answer(r);
+  };
+  const at = async (mode: IDBTransactionMode): Promise<IDBObjectStore> => (await (db ??= open())).transaction('copy', mode).objectStore('copy');
+  /** Only when the transaction is through is it really there. */
+  const write = async (fn: (s: IDBObjectStore) => void): Promise<void> => {
+    const store = await at('readwrite');
+    fn(store);
+    await new Promise<void>((go, fail) => {
+      store.transaction.oncomplete = () => go();
+      store.transaction.onabort = () => fail(store.transaction.error);
+    });
+  };
+  return {
+    get: async (key) => answer((await at('readonly')).get(key)),
+    put: (key, value) => write((s) => s.put(value, key)),
+    list: async (prefix) => {
+      const store = await at('readonly');
+      const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+      const [keys, values] = await Promise.all([answer(store.getAllKeys(range)), answer(store.getAll(range))]);
+      return keys.map((k, i) => [String(k), values[i]]);
+    },
+    remove: (key) => write((s) => s.delete(key)),
+  };
+}
+
+export const localCopy = new LocalCopy(browserStorage());
