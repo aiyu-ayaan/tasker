@@ -42,10 +42,10 @@ This fork takes that one-person tool and opens it to several people and more dev
 | People | One account, deliberately | Accounts for several people, each with their own projects |
 | Sharing | None | A project or a page, with people, all accounts or anyone with the link; view or edit |
 | Language | German | English, with all web interface text in one file |
-| Clients | Web | Web, desktop (Linux, Windows) and a native Android app |
+| Clients | Web | Web, desktop (Linux, Windows) and a native Android app for phones and tablets |
 | Notes | Task descriptions and the design book | Also nested pages with a `/` menu, columns, callouts, equations and more |
 | Writing together | Tabs and devices kept in sync | Several people in one text, with cursors; edits made offline are merged |
-| Projects | Flat | Sub-projects; for tasks, notes or both |
+| Projects | Flat | Sub-projects, each with its own icon; for tasks, notes or both; encrypted if you like |
 | Hosting | `npm`, hosted on Railway | Docker images for amd64 and arm64, `pnpm` |
 | Releases | Run from source | Installers, a signed APK and images from GitHub Actions |
 
@@ -57,7 +57,7 @@ This fork takes that one-person tool and opens it to several people and more dev
 - Releases with channels to tick off and a changelog made from finished tasks
 - Plan as a list or cards, skill tree, and a timeline that forecasts from your pace
 - Dependencies between tasks, milestones and releases, shown as a graph
-- Search (`/` or Ctrl+K), and a trash instead of instant deletion
+- Search (`/` or Ctrl+K), undo, and a trash that keeps deleted things for 30 days unless you empty it
 
 **Writing**
 
@@ -70,6 +70,14 @@ This fork takes that one-person tool and opens it to several people and more dev
 
 - Share projects or single pages; up to 200 people can write in one page at once
 - Changes show on every open device without reloading
+- Sign in with email and password, Google, GitHub or Microsoft, and connect them to one account
+
+**Keeping it safe**
+
+- Encrypted projects: texts, pictures and files are stored sealed. Everything works in them except "Ask AI"
+- Backups of the whole server on a schedule, with a message when one fails ([docs/BACKUP.md](docs/BACKUP.md))
+- A project in your own GitHub repository, private or public, readable or encrypted, and back from there
+  ([docs/GITHUB.md](docs/GITHUB.md))
 
 **Connecting**
 
@@ -77,6 +85,7 @@ This fork takes that one-person tool and opens it to several people and more dev
   pages, tasks, releases, the design book, files and a guide for moving a whole folder in. Ready commands are in
   Settings, AI agents
 - Godot plugin by the original author
+- "Ask AI" in the editor, with the service your administrator chooses
 - Import from the Codecks CSV export
 
 ## Screenshots
@@ -106,19 +115,15 @@ All data in the pictures is made up (`pnpm demo`).
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-    Web["Web app<br/>(React)"] --> Server
-    Desk["Desktop app<br/>(Electron)"] --> Server
-    And["Android app<br/>(Kotlin, Compose)"] --> Server
-    Tools["MCP clients,<br/>Godot plugin"] -->|access token| Server
-    Server["Tasker server<br/>(Node, Hono)"] --> DB[("SQLite and images<br/>(folder or S3)")]
-    Server <-->|WebSocket| Live["Live server<br/>(Rust)"]
-    Live --> LiveDB[("live.db")]
-```
+![Web, desktop and Android apps and tools talk to the Tasker server, which keeps its data in SQLite and a folder or S3, passes live writing on to a Rust server, and reaches other services only if you set them up](docs/architecture.svg)
 
-The apps talk only to the Tasker server. It passes live editing on to the Rust server, which browsers never reach
-directly.
+- **One address.** Apps and tools talk only to the Tasker server. It passes live writing on to the Rust server, which
+  browsers never reach directly.
+- **Little to run.** Two containers and two SQLite files. Everything in the dashed box is optional.
+- **At once on the screen.** Deleting, emptying the trash, restoring and undoing show immediately. The app keeps them in
+  a queue and sends them one after another. Without a connection they wait; if the server refuses one, the entry comes
+  back with a message. The queue lives as long as the app is open: close it before the connection is back, and what
+  was still waiting is not carried out.
 
 ## Download
 
