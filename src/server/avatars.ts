@@ -46,6 +46,8 @@ export async function fetchAvatar(address: string, get: typeof fetch = fetch): P
   const url = new URL(address);
   if (url.protocol !== 'https:' || !HOSTS.test(url.hostname)) throw new AvatarError(tx('avatar.notThere'));
   const res = await get(url.href, { redirect: 'error', signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  if (!res?.ok) throw new AvatarError(tx('avatar.notThere'));
-  return Buffer.from(await res.arrayBuffer());
+  if (res && !res.ok) throw new AvatarError(tx('avatar.notThere'));
+  const bytes = await res?.arrayBuffer().catch(() => null);
+  if (!bytes) throw new AvatarError(tx('avatar.unreachable'));
+  return Buffer.from(bytes);
 }

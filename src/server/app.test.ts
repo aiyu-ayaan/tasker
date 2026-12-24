@@ -393,10 +393,12 @@ describe('signing in with an account elsewhere', () => {
     const anna = await setUp();
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 1]);
     const asked: string[] = [];
+    let down = false;
     app = buildApp(ctx, new EventBus(), {
       fetch: (async (input: unknown, init?: RequestInit) => {
         if (!String(input).includes('usercontent')) return provider(String(input), init);
         asked.push(String(input));
+        if (down) throw new TypeError('fetch failed');
         return new Response(jpeg);
       }) as typeof fetch,
     });
@@ -407,10 +409,13 @@ describe('signing in with an account elsewhere', () => {
     assert.equal((await send('GET', '/api/connections', undefined, anna)).body['connected'][0].picture, true);
     assert.match((await take()).body['account'].avatar, /^\/api\/avatars\//);
     assert.deepEqual(asked, ['https://lh3.googleusercontent.com/a/abc=s256-c']);
+    down = true;
+    assert.match((await take()).body['error'], /try again/);
+    down = false;
     who = { ...who, picture: 'https://169.254.169.254/latest' };
     await through();
     assert.equal((await take()).status, 400);
-    assert.equal(asked.length, 1);
+    assert.equal(asked.length, 2);
   });
 
   it('needs a confirmed email, open sign-up and the browser it began in', async () => {
