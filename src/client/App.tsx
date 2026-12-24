@@ -310,7 +310,7 @@ function Shell({
 
   async function logout() {
     await flushed();
-    const waiting = unsent();
+    const waiting = unsent() + state.clashes.length;
     if (waiting && !confirm(tx('app.signOutWaiting', waiting))) return;
     await forgetCopy();
     await api.logout().catch(() => undefined);

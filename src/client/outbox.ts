@@ -20,6 +20,8 @@ export type Change = {
   overTrash?: (entries: Entries) => Entries;
   /** "There is no such thing (any more)" counts as a refusal. */
   mustExist?: boolean;
+  /** Lies in the local copy too. */
+  kept?: boolean;
   /** Brings something back from the trash first. */
   restores?: boolean;
   /** Afterwards everything has to be loaded, not only the trash. With `over` it is anyway. */

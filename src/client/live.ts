@@ -8,7 +8,7 @@ import { hearChange } from './events.js';
 import { LiveSocket, type LiveDoc, type Person } from './liveSocket.js';
 import { sealingOf } from './sealedLive.js';
 import { sealer } from './sealer.js';
-import { useStore } from './store.js';
+import { sessionOver, useStore } from './store.js';
 
 /** The one connection of this tab to the live server, for pages and changes alike. */
 let socket: LiveSocket | null = null;
@@ -45,7 +45,10 @@ export function liveSocket(): LiveSocket {
     refused: () => {
       if (useStore.getState().guest) return;
       void fetch('/api/settings').then(
-        (r) => useStore.setState({ signedOut: r.status === 401 }),
+        (r) => {
+          useStore.setState({ signedOut: r.status === 401 });
+          if (r.status === 401) void sessionOver();
+        },
         () => {},
       );
     },

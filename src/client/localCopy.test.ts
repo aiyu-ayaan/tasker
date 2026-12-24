@@ -88,6 +88,22 @@ describe('the local copy', () => {
     assert.deepEqual(await later.changes(), [], 'what has arrived is not kept');
   });
 
+  it('keeps a question that is still open until it is settled, in its newest form', async () => {
+    const s = memory();
+    const before = new LocalCopy(s);
+    await before.signedIn(person('anna'));
+    const ask = { key: 'q', kind: 'task', id: 't1', title: '', field: 'title', mine: 'a', theirs: 'b', now: 'b' } as const;
+    void before.add({ key: 'q', title: '', works: [], ask });
+    void before.add({ key: 'k', title: '', works: [edit('t1', 'x')], restores: true });
+    await before.add({ key: 'q', title: '', works: [], ask: { ...ask, mine: 'c' } });
+    const later = new LocalCopy(s);
+    await later.lastAccount();
+    const left = await later.changes();
+    assert.deepEqual(left.map((c) => [c.key, c.ask && 'mine' in c.ask && c.ask.mine, c.restores]), [['q', 'c', undefined], ['k', undefined, true]]);
+    later.only(new Set(['k']));
+    assert.deepEqual((await later.changes()).map((c) => c.key), ['k']);
+  });
+
   it('shows nobody what belongs to somebody else', async () => {
     const s = memory();
     const copy = new LocalCopy(s);
@@ -146,6 +162,26 @@ describe('the local copy', () => {
     await copy.forget();
     await copy.keep(boot({}), settings);
     assert.equal(s.all.size, 0);
+    // Started without a connection after that.
+    const later = new LocalCopy(s);
+    assert.equal(await later.lastAccount(), null);
+    assert.equal(await later.kept(), null);
+    assert.deepEqual(await later.changes(), []);
+  });
+
+  it('writes and reads nothing while nobody is signed in, as for a guest', async () => {
+    const s = memory();
+    const anna = new LocalCopy(s);
+    await anna.signedIn(person('anna'));
+    await anna.keep(boot({}), settings);
+    const guest = new LocalCopy(s);
+    await guest.signedIn(null);
+    const before = s.all.size;
+    await guest.keep(boot({}), settings);
+    await guest.add({ key: 'k', title: '', works: [] });
+    assert.equal(s.all.size, before);
+    assert.equal(await guest.kept(), null);
+    assert.deepEqual(await guest.changes(), []);
   });
 
   it('stops nothing if the browser stores nothing, refuses or never answers', async () => {

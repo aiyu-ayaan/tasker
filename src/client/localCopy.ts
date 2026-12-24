@@ -1,6 +1,6 @@
 import type { Settings } from '@shared/model.js';
 import type { Account, Bootstrap } from './api.js';
-import type { Change } from './outbox.js';
+import type { Unsettled } from './clash.js';
 import type { Work } from './work.js';
 
 /**
@@ -18,8 +18,8 @@ export type Storage = {
 };
 
 export type Kept = { boot: Bootstrap; settings: Settings };
-/** A change as plain data. */
-export type SavedChange = { key: string; title: string; many?: number; works: Work[] };
+/** A change as plain data. With `ask` it is a question that is still open. */
+export type SavedChange = { key: string; title: string; many?: number; works: Work[]; restores?: boolean; ask?: Unsettled };
 
 const PARTS = ['marks', 'groups', 'milestones', 'releases', 'tasks', 'pillars', 'terms', 'catalogs', 'notes'] as const;
 
@@ -136,15 +136,15 @@ export class LocalCopy {
     return user ? (((await this.then((s) => s.get(`boot/${user}`))) as Kept | undefined) ?? null) : null;
   }
 
-  async add({ key, title, many, works }: SavedChange): Promise<void> {
+  async add({ key, title, many, works, restores, ask }: SavedChange): Promise<void> {
     const { user } = this;
     if (!user) return;
     // Each lies by itself, so that two tabs do not overwrite each other. A clock set back must not change the order.
     this.last = Math.max(this.last + 1, Date.now());
-    const place = `change/${user}/${String(this.last).padStart(16, '0')}/${key}`;
+    const place = this.places.get(key) ?? `change/${user}/${String(this.last).padStart(16, '0')}/${key}`;
     this.places.set(key, place);
     await this.then(async (s) => {
-      await s.put(place, { key, title, many, works });
+      await s.put(place, { key, title, many, works, restores, ask });
       this.written.add(key);
     });
   }

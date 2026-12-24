@@ -1,7 +1,7 @@
 import type { Kind } from '@shared/api.js';
 import { mergeText } from '@shared/mergeText.js';
 import type { Bootstrap } from './api.js';
-import { Clash, find, rebase, same, type Fields, type Work } from './work.js';
+import { Clash, find, newKey, rebase, same, type Fields, type Work } from './work.js';
 
 /** Two versions that do not fit together: a person has to say which one it is to be. */
 export type Unsettled = { key: string; kind: Kind; id: string; title: string } & (
@@ -25,9 +25,6 @@ const nameIn = (x: object): string => {
   return title || name || term || '';
 };
 export const nameOf = (x: object | undefined): string => (x ? nameIn(x) : '');
-
-let made = 0;
-const newKey = (): string => String(++made);
 
 /** Null if there is something among them that is no plain edit: that can only be refused as a whole. */
 function editsOf(works: Work[]): Edit[] | null {

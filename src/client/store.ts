@@ -582,8 +582,7 @@ export const useStore = create<State>((set, get) => ({
       return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : tx('store.loadingFailed');
-      // Started from the local copy, and the session is over: a fresh page asks who is there.
-      if (outdated && (e as Partial<ApiError>).status === 401) location.reload();
+      if ((e as Partial<ApiError>).status === 401) void sessionOver();
       // What is there already stays on the screen.
       if (!get().boot) set({ error: message, loading: false });
       else set({ loading: false });
@@ -1009,7 +1008,9 @@ export const useStore = create<State>((set, get) => ({
       };
       if (!Object.keys(changes).length) return;
       if (await get().patch(kind, id, changes)) {
-        if (lost && current) ask([textClash({ kind, id, base: plain(base.desc), ours: desc, theirs: plain(current.desc) }, nameOf(current))]);
+        const { boot } = get();
+        const kept = !!boot && mayCopy() && mayKeep([editOf(boot, kind, id, changes)], [boot]);
+        if (lost && current) ask([textClash({ kind, id, base: plain(base.desc), ours: desc, theirs: plain(current.desc) }, nameOf(current))], kept);
         // A first try that came too late has said so.
         else if (i) get().say(null);
         return;
@@ -1736,11 +1737,24 @@ let restored: Promise<void> | null = null;
 /** Lays what the last time left over the data and sends it, before anything new. All at once: what is not in the queue is forgotten. */
 const restore = (): Promise<void> =>
   (restored ??= mayCopy()
-    ? localCopy.changes().then((left) => outbox.add(...left.map((c) => worked(c.title, c.works, c.many, c.key))))
+    ? localCopy.changes().then((left) => {
+        // The questions first, for the same reason.
+        useStore.setState((s) => ({ clashes: [...left.flatMap((c) => c.ask ?? []), ...s.clashes] }));
+        outbox.add(...left.filter((c) => !c.ask).map((c) => ({ ...(c.restores ? bringBack : worked)(c.title, c.works, c.many, c.key), kept: true })));
+      })
     : Promise.resolve());
 
 /** Something opened by its link alone is not all there is. */
 const mayCopy = (): boolean => !FILE && !useStore.getState().guest;
+
+/** Nobody is signed in any more: what is here must not stay visible. What waits is kept for the same person. */
+export async function sessionOver(): Promise<void> {
+  const { me, boot } = useStore.getState();
+  if (!me || !boot) return;
+  // Or the fresh page would show it again if the connection goes just now.
+  await localCopy.signedIn(null);
+  location.reload();
+}
 
 /** What is there is the local copy; the server has not answered yet. */
 let outdated = false;
@@ -1777,6 +1791,13 @@ function keepCopy(settings = useStore.getState().settings): void {
   copyTimer = setTimeout(() => base && void localCopy.keep(base, settings), 1000);
 }
 
+/** Refused, and it is not clear yet what to ask about them. */
+const asking = new Set<string>();
+/** Takes out of the local copy what has arrived or is settled, and what has been encrypted since. */
+const tidyCopy = (): void =>
+  localCopy.only(new Set([...asking, ...outbox.changes.map((c) => c.key), ...useStore.getState().clashes.filter((c) => !sealer.projectOf(c.id)).map((c) => c.key)]));
+const keepChange = ({ key, title, many, works, restores, kept }: Change): void => void (kept && works && localCopy.add({ key, title, many, works, restores }));
+
 /** How many changes the server does not have yet. */
 export const unsent = (): number => outbox.changes.filter((c) => !c.sent).length;
 
@@ -1784,6 +1805,7 @@ export const unsent = (): number => outbox.changes.filter((c) => !c.sent).length
 export async function forgetCopy(): Promise<void> {
   if (copyTimer) clearTimeout(copyTimer);
   outbox.changes = [];
+  useStore.setState({ clashes: [] });
   await localCopy.forget();
 }
 /** Before that: gives what is on its way the time to arrive. */
@@ -1813,10 +1835,27 @@ function takenBack(change: Change, message: string): void {
   });
 }
 
-const ask = (more: Unsettled[]): void => useStore.setState((s) => ({ clashes: more.reduce(added, s.clashes), clashLater: false }));
+/** `kept`: it may lie in the local copy. */
+function ask(more: Unsettled[], kept: boolean): void {
+  const before = useStore.getState().clashes;
+  useStore.setState({ clashes: more.reduce(added, before), clashLater: false });
+  if (!kept) return;
+  for (const c of useStore.getState().clashes) if (!before.includes(c)) void localCopy.add({ key: c.key, title: c.title, works: [], ask: c });
+}
 
 /** Asks about what does not fit with what the server has now; the rest of the change goes out again. */
 async function clashed(change: Change, message: string, status: number): Promise<void> {
+  // Until it is clear what to ask, closing the page must not lose it.
+  asking.add(change.key);
+  keepChange(change);
+  try {
+    await sortedOut(change, message, status);
+  } finally {
+    asking.delete(change.key);
+    tidyCopy();
+  }
+}
+async function sortedOut(change: Change, message: string, status: number): Promise<void> {
   const works = change.works ?? [];
   const [w] = works;
   // Kept here until it is loaded, or there would be nothing to ask about without a connection.
@@ -1824,13 +1863,14 @@ async function clashed(change: Change, message: string, status: number): Promise
   await useStore.getState().load();
   const { ask: open, again } = base ? sortOut(works, base, change.title, status === 404 && change.restores ? message : undefined) : { ask: [], again: [] };
   if (!open.length) return takenBack(change, message);
-  ask(open);
+  ask(open, !!change.kept);
   if (again.length) queue(worked(change.title, again, change.many), null, true);
 }
 
 /** Takes the question off the list. What was not kept (`other`) can still be copied from the message. */
 function settled(c: Unsettled, other: string | null): void {
   useStore.setState((s) => ({ clashes: s.clashes.filter((x) => x.key !== c.key) }));
+  tidyCopy();
   if (other) {
     linked(tx('clash.settled'), tx('clash.copyOther'), () => {
       const { say } = useStore.getState();
@@ -1848,34 +1888,37 @@ export function settle(c: Unsettled, value: unknown, other: string | null): void
 
 /** Brings back what was deleted elsewhere, with one's own change. */
 export function keepGone(c: Unsettled & { field: null }): void {
-  const change = worked(c.title, [{ do: 'edit', kind: c.kind, id: c.id, changes: c.changes, was: c.was }]);
-  queue(
-    {
-      ...change,
-      restores: true,
-      send: async (self) => {
-        let came = await api.bootstrap();
-        if (!find(came, c.kind, c.id)) {
-          const entry = (await api.trash()).entries.find((e) => e.holds.includes(c.id));
-          if (!entry) throw new ApiError(tx('clash.notInTrash'), 404);
-          await api.restoreTrash(entry.id, `${self.key}-r`);
-          came = await api.bootstrap();
-        }
-        know(() => came);
-        const sent = await change.send(self);
-        self.known = false;
-        return sent;
-      },
-    },
-    null,
-    false,
-  );
+  const change = bringBack(c.title, [{ do: 'edit', kind: c.kind, id: c.id, changes: c.changes, was: c.was }]);
+  queue({ ...change, kept: localCopy.has(c.key) }, null, false);
   settled(c, null);
+}
+
+/** Edits of things that lie in the trash: they come back first. */
+function bringBack(title: string, works: Work[], many?: number, key?: string): Change {
+  const change = worked(title, works, many, key);
+  return {
+    ...change,
+    restores: true,
+    send: async (self) => {
+      let came = await api.bootstrap();
+      for (const w of works) {
+        if (w.do !== 'edit' || find(came, w.kind, w.id)) continue;
+        const entry = (await api.trash()).entries.find((e) => e.holds.includes(w.id));
+        if (!entry) throw new ApiError(tx('clash.notInTrash'), 404);
+        await api.restoreTrash(entry.id, `${self.key}-r`);
+        came = await api.bootstrap();
+      }
+      know(() => came);
+      const sent = await change.send(self);
+      self.known = false;
+      return sent;
+    },
+  };
 }
 
 const outbox = new Outbox({
   changed: () => {
-    localCopy.only(new Set(outbox.changes.map((c) => c.key)));
+    tidyCopy();
     show();
     if (useStore.getState().waiting) useStore.setState({ waiting: unsent() });
   },
@@ -1887,7 +1930,10 @@ const outbox = new Outbox({
     void useStore.getState().load();
   },
   // "Undo" stays with the message.
-  held: () => useStore.setState({ waiting: unsent(), toast: tx('store.waiting'), toastLink: null }),
+  held: (status) => {
+    useStore.setState({ waiting: unsent(), toast: tx('store.waiting'), toastLink: null });
+    if (status === 401) void sessionOver();
+  },
   settle: async (done) => {
     useStore.setState({ waiting: 0 });
     if (done.every((c) => c.known)) return true;
@@ -1906,7 +1952,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', () => outbox.hurry());
   // The browser asks before it closes a tab with changes that nobody else has yet.
   window.addEventListener('beforeunload', (e) => {
-    if (outbox.changes.some((c) => !c.sent && !localCopy.has(c.key)) || useStore.getState().clashes.length) e.preventDefault();
+    if (outbox.changes.some((c) => !c.sent && !localCopy.has(c.key)) || useStore.getState().clashes.some((c) => !localCopy.has(c.key))) e.preventDefault();
   });
 }
 
@@ -1922,7 +1968,7 @@ function worked(title: string, works: Work[], many?: number, key = newKey()): Ch
     send: async (self) => {
       const { undo, images, reload, lost } = await perform(works, self.key, { api, base: () => base, know });
       self.known = !reload;
-      if (lost.length) ask(lost.map((t) => textClash(t, title)));
+      if (lost.length) ask(lost.map((t) => textClash(t, title)), !!self.kept);
       return { undo, images };
     },
   };
@@ -1940,8 +1986,8 @@ function queue(change: Change, message: string | null, undoable: boolean): void 
   const before = useStore.getState();
   outbox.add(change);
   const after = useStore.getState();
-  const { key, title, many, works } = change;
-  if (works && before.boot && after.boot && mayCopy() && mayKeep(works, [before.boot, after.boot])) void localCopy.add({ key, title, many, works });
+  change.kept ??= !!change.works && !!before.boot && !!after.boot && mayCopy() && mayKeep(change.works, [before.boot, after.boot]);
+  keepChange(change);
   const lost = before.boot && after.boot ? lostIn(before.boot, after.boot) : {};
   const entries = (before.trash ?? []).filter((e) => !after.trash?.includes(e));
   const made = (change.works ?? []).flatMap((w) => (w.do === 'create' ? [w] : []));
