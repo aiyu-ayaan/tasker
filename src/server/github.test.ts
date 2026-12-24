@@ -472,6 +472,18 @@ describe('github sync', () => {
     assert.equal((await restore({ repo: 'anna-hub/vault', key })).error, null);
   });
 
+  it('says so if it cannot go on there, instead of only bringing back', async () => {
+    const { p } = await garden();
+    await connect();
+    await link(p.id, { name: 'garden', private: true, encrypted: false });
+    const count = (): unknown => ctx.sqlite.prepare('SELECT count(*) FROM project').pluck().get();
+    const before = count();
+    const r = await send('POST', '/api/github/restore', { repo: 'anna-hub/garden', keep: true });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /already kept in anna-hub\/garden/);
+    assert.equal(count(), before);
+  });
+
   it('believes nothing that stands in a repository', async () => {
     const { p } = await garden();
     const me = ctx.sqlite.prepare('SELECT id FROM user').pluck().get() as string;

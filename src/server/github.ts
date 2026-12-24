@@ -563,6 +563,10 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
       const api = apiOf(user);
       const repo = await api.repo(b.repo);
       if (!repo) throw new GithubError(tx('github.gone', b.repo));
+      const used = (): boolean => !!one('SELECT 1 FROM github_sync WHERE repo = ? COLLATE NOCASE', repo.full_name);
+      // Said before anything is made: afterwards it would only look as if it went on.
+      if (b.keep && repo.permissions?.push === false) throw new GithubError(tx('github.keepReadOnly', repo.full_name));
+      if (b.keep && used()) throw new GithubError(tx('github.keepInUse', repo.full_name));
       const { head, files, encrypted } = await readMarker(api, repo);
       const data = files.get(encrypted ? SEALED : DATA);
       if (encrypted === null || !data) throw new GithubError(tx('github.noProject', b.repo));
@@ -594,7 +598,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
       const job = async (): Promise<void> => {
         try {
           const id = await importProject(ctx, user, rows, fetchOne, (done, total) => Object.assign(mine, { done, total }));
-          if (b.keep && repo.permissions?.push !== false && !one('SELECT 1 FROM github_sync WHERE repo = ? COLLATE NOCASE', repo.full_name)) {
+          if (b.keep && !used()) {
             store(id, user, repo.full_name, repo.private, secret && bare(secret).match(/.{1,4}/g)!.join('-'), { mode: 'time', hours: 1 });
             // Whoever else still sends there shows with the first sending.
             ctx.sqlite.prepare('UPDATE github_sync SET tip = ? WHERE project_id = ?').run(head, id);

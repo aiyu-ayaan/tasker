@@ -2618,6 +2618,8 @@
   "github.nowPublic": "{0} is public now, but was private when you set it up. Nothing more is sent. Make it private again, or turn the sync off and set it up anew.",
   "github.failed": "It could not be sent to GitHub. Tasker tries again by itself.",
   "github.repoInUse": "Another project is already kept in {0}.",
+  "github.keepInUse": "Another project is already kept in {0}, and two cannot share it. Turn off \"Keep this copy up to date from now on\" and restore again.",
+  "github.keepReadOnly": "You cannot write to {0}. Turn off \"Keep this copy up to date from now on\" and restore again.",
   "github.isPrivate": "{0} exists already and is private. Choose \"Private\" or another name.",
   "github.isPublic": "{0} exists already and is public. Choose \"Public\" or another name.",
   "github.otherContent": "{0} exists already and has other files in it. Choose another name.",
