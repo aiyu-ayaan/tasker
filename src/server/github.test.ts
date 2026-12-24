@@ -774,6 +774,25 @@ describe('github sync', () => {
       nothingReadable();
     });
 
+    it('asks again if a page was changed after the yes', async () => {
+      const { p } = await turn();
+      hub.write(REPO, { 'pages/theirs.md': 'later' });
+      const theirs = hub.heads.get(REPO);
+      await saved(p.id);
+      assert.deepEqual([(await only()).changedThere, (await only()).turning], [true, 'go']);
+      assert.equal(hub.heads.get(REPO), theirs);
+      // Also the answer is only for what was there when it was asked.
+      hub.write(REPO, { 'pages/theirs.md': 'later still' });
+      const newer = hub.heads.get(REPO);
+      await send('POST', `/api/github/projects/${p.id}/sync`, { replace: true });
+      await sync.idle();
+      assert.deepEqual([(await only()).changedThere, hub.heads.get(REPO)], [true, newer]);
+      await send('POST', `/api/github/projects/${p.id}/sync`, { replace: true });
+      await sync.idle();
+      assert.deepEqual([(await only()).error, (await only()).turning], [null, null]);
+      nothingReadable();
+    });
+
     it('stops if the sync is turned off meanwhile', async () => {
       const { p } = await turn();
       const before = hub.heads.get(REPO);

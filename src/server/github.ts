@@ -166,6 +166,9 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     };
   }
 
+  /** The foreign commit somebody was asked about. Their yes is for this one, not for what comes after it. */
+  const asked = new Map<string, string>();
+
   /** The repository, and what is in its main branch. */
   async function visit(s: Sync, key: string | null) {
     const api = apiOf(s.user_id);
@@ -195,7 +198,10 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
         });
         if (was && mine(was.files) === now) same = true;
       }
-      if (!same) throw stuck(tx('github.changedThere', s.repo));
+      if (!same) {
+        asked.set(s.project_id, head);
+        throw stuck(tx('github.changedThere', s.repo));
+      }
     }
     return { api, repo, head, ...there };
   }
@@ -398,7 +404,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     const until = !s || running.has(project) ? null : answer ? (breakOf(s.user_id) > now() ? breakOf(s.user_id) : null) : waitUntil(s);
     if (until) throw new GithubError(tx('github.waitAMoment', Math.ceil((until - now()) / MINUTE)), 429);
     if (s?.turning === 'key') throw new GithubError(tx('github.saveKeyFirst'));
-    if (answer) ctx.sqlite.prepare('UPDATE github_sync SET tip = NULL WHERE project_id = ?').run(project);
+    if (answer) ctx.sqlite.prepare('UPDATE github_sync SET tip = ? WHERE project_id = ?').run(asked.get(project) ?? null, project);
     void send(project, true);
   }
   /** The person has the key. Now what can be read without it may go. */
@@ -505,9 +511,11 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     const name = `${account.login}/${b.name}`;
     const old = await api.repo(name);
     let turning = false;
+    let seen: string | null = null;
     if (old) {
       if (old.private !== b.private) throw new GithubError(tx(old.private ? 'github.isPrivate' : 'github.isPublic', name));
-      const { files, encrypted } = await readMarker(api, old);
+      const { head, files, encrypted } = await readMarker(api, old);
+      seen = head;
       if (encrypted === null && [...files.keys()].some((f) => !/^(README\.md|LICENSE|\.gitignore)$/i.test(f))) throw new GithubError(tx('github.otherContent', name));
       // Its history would still show everything, so that has to go too.
       turning = b.encrypted && encrypted === false;
@@ -525,6 +533,8 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     // It would go on with the key from before, which nobody would have any more.
     if (running.has(project)) throw new GithubError(tx('github.sendingNow'));
     store(project, user, repo.full_name, repo.private, key, b.when);
+    // Replacing was agreed to for what is there now.
+    ctx.sqlite.prepare('UPDATE github_sync SET tip = ? WHERE project_id = ?').run(seen, project);
     if (turning) ctx.sqlite.prepare("UPDATE github_sync SET turning = 'key' WHERE project_id = ?").run(project);
     else void send(project, true);
     return { key };
