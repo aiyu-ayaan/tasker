@@ -778,10 +778,12 @@
   cursor: default;
 }
 
-/* Close to the menu button and the title it belongs to. */
-.back-btn,
-.mhead > .menu-btn {
-  margin-right: -8px;
+/* Close to the menu button and the title it belongs to; narrow title bars have a smaller gap already. */
+@media (min-width: 901px) {
+  .back-btn,
+  .mhead > .menu-btn {
+    margin-right: -8px;
+  }
 }
 
 /* Eingeschaltet, etwa „Erledigte ausblenden“. */
