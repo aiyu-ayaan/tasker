@@ -17,7 +17,8 @@ import { DropPanel } from './ui/DropPanel.js';
 import { HelpDialog, MarksDialog } from './ui/dialogs.js';
 import { SettingsDialog } from './ui/Settings.js';
 import { UpdatePrompt } from './ui/Updates.js';
-import { ARCHIVE_ICON, SIDE_ICON, STATUS_LABEL } from './ui/icons.js';
+import { useCanGoBack } from './back.js';
+import { ARCHIVE_ICON, BACK_ICON, SIDE_ICON, STATUS_LABEL } from './ui/icons.js';
 import { tagStyle } from './ui/rows.js';
 import { Inspector } from './ui/Inspector.js';
 import { NewThing } from './ui/NewThing.js';
@@ -79,6 +80,16 @@ import { ModePick } from './ui/ModePick.js';
 import type { ProjectMode } from '@shared/model.js';
 import { tx } from '../shared/i18n/index.js';
 import { ProviderIcon } from './ProviderIcon.js';
+
+/** To the place before, as the browser's own arrow; the desktop window has none. */
+function BackButton() {
+  const can = useCanGoBack();
+  return (
+    <button className="head-icon back-btn" disabled={!can} onClick={() => history.back()} title={tx('back.back')} aria-label={tx('back.back')}>
+      {BACK_ICON}
+    </button>
+  );
+}
 
 export function App() {
   const [account, setAccount] = useState<Account | null>(null);
@@ -434,6 +445,8 @@ function Shell({
             >
               {SIDE_ICON}
             </button>}
+
+            {!pageAlone(state) && <BackButton />}
 
             {FILE && (
               <a className="mark" href="/" aria-label={tx('login.tasker')} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useStore } from './store.js';
 import { tx } from '../shared/i18n/index.js';
 
@@ -25,6 +25,20 @@ const open: { id: number; close: () => void }[] = [];
 let nextId = Date.now();
 /** Stelle des aktuellen Eintrags im Verlauf. */
 let idx = 0;
+const watching = new Set<() => void>();
+const moveTo = (n: number): void => {
+  idx = n;
+  for (const f of watching) f();
+};
+/** Whether there is a place before this one, for the arrow in the title bar. */
+export const useCanGoBack = (): boolean =>
+  useSyncExternalStore(
+    (f) => {
+      watching.add(f);
+      return () => watching.delete(f);
+    },
+    () => idx > 0,
+  );
 /** Rücksprünge, die wir selbst ausgelöst haben, um eine Wache herauszunehmen. */
 let ownPops = 0;
 
@@ -44,7 +58,7 @@ export function pushEntry(url: string): void {
     history.replaceState({ idx, depth: top() } satisfies Entry, '', url);
     return;
   }
-  idx += 1;
+  moveTo(idx + 1);
   history.pushState({ idx, depth: top() } satisfies Entry, '', url);
 }
 
@@ -60,7 +74,7 @@ export function replaceEntry(url: string): void {
 export function holdBack(close: () => void): () => void {
   const id = ++nextId;
   open.push({ id, close });
-  idx += 1;
+  moveTo(idx + 1);
   history.pushState({ idx, depth: id, guard: true } satisfies Entry, '', location.href);
   return () => {
     const i = open.findIndex((o) => o.id === id);
@@ -92,7 +106,7 @@ export function useBackClose(close: () => void, active = true): void {
  */
 export function installBack(): void {
   const start = entry();
-  idx = start.idx ?? 0;
+  moveTo(start.idx ?? 0);
   // Nach dem Neuladen ist nichts mehr offen – der Eintrag ist ein gewöhnlicher Ort.
   history.replaceState({ idx, depth: 0 } satisfies Entry, '', location.href);
 
@@ -100,7 +114,7 @@ export function installBack(): void {
     const to = entry();
     const toIdx = to.idx ?? 0;
     const forward = toIdx > idx;
-    idx = toIdx;
+    moveTo(toIdx);
     if (ownPops > 0) {
       ownPops -= 1;
       e.stopImmediatePropagation();
@@ -155,7 +169,7 @@ export function installBack(): void {
   // den Eintrag.
   const spare = (): void => {
     if (idx !== 0 || !touch()) return;
-    idx = 1;
+    moveTo(1);
     history.pushState({ idx, depth: top() } satisfies Entry, '', location.href);
   };
   window.addEventListener('click', spare, true);

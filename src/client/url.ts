@@ -222,6 +222,7 @@ export function syncUrl(): void {
   /**
    * Schnelles Durchblättern (Pfeiltasten, rasche Klicks) ist ein Schritt:
    * folgt ein Auswahlwechsel binnen `BROWSE_MS` auf den vorigen, ersetzt er ihn.
+   * Pages are not browsed through: each one is a step, however fast one follows the links.
    */
   const BROWSE_MS = 1000;
   let lastSelectAt = 0;
@@ -256,12 +257,10 @@ export function syncUrl(): void {
     let merge = false;
     if (moved) {
       // Von einer Auswahl zur nächsten – Öffnen und Schließen bleiben eigene Schritte.
-      const next = (key: 'selected' | 'note'): boolean =>
-        !!s[key] && !!prev[key] && intent({ ...s, [key]: null }) === intent({ ...prev, [key]: null });
-      const browsing = next('selected') || next('note');
+      const browsing = !!s.selected && !!prev.selected && intent({ ...s, selected: null }) === intent({ ...prev, selected: null });
       const now = Date.now();
       merge = browsing && now - lastSelectAt < BROWSE_MS;
-      lastSelectAt = browsing || (s.selected && !prev.selected) || (s.note && !prev.note) ? now : 0;
+      lastSelectAt = browsing || (s.selected && !prev.selected) ? now : 0;
     }
     write(!moved || merge || quiet || prev.loading || !prev.ws);
   });
