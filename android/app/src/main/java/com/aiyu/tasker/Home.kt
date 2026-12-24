@@ -76,7 +76,13 @@ fun Home(state: TaskerState) {
     val shell = LocalShell.current
     val ws = state.ws
     if (ws == null || state.boot == null) return Waiting(state)
-    if (ws.projects.isEmpty() && state.boot!!.notes.isEmpty() && state.boot!!.sharedNotes.isEmpty()) return Surface { FirstProject(state) }
+    if (ws.projects.isEmpty() && state.boot!!.notes.isEmpty() && state.boot!!.sharedNotes.isEmpty()) return Surface {
+        // Somebody new on this server may want to bring a project along instead of making one.
+        if (Layer.GithubRestore in shell.layers) {
+            BackHandler { shell.close(Layer.GithubRestore) }
+            GithubRestoreScreen(state) { shell.close(Layer.GithubRestore) }
+        } else FirstProject(state)
+    }
     val side = hasSidePane()
     val alone = state.file != null && state.ws?.project(state.file) == null
     // A picture in full lies over the screen it was opened from, which stays as it is underneath.
@@ -171,6 +177,8 @@ private fun Over(state: TaskerState, layer: Layer, back: () -> Unit) = when (lay
     Layer.About -> AboutScreen(back)
     is Layer.Graph -> GraphScreen(state, layer.projectId, layer.focusId, back)
     is Layer.DrawingEditor -> DrawingEditor(layer.ownerId, back)
+    is Layer.GithubKeep -> GithubKeepScreen(state, layer.projectId, back)
+    Layer.GithubRestore -> GithubRestoreScreen(state, back)
     else -> {}
 }
 
@@ -367,6 +375,7 @@ private fun FirstProject(state: TaskerState) = Column(Modifier.fillMaxSize().saf
     Text(stringResource(R.string.first_project), style = MaterialTheme.typography.displaySmall)
     Text(stringResource(R.string.first_project_lead), color = MaterialTheme.colorScheme.onSurfaceVariant)
     NewProjectForm(null, ProjectMode.Both) {}
+    GithubRestoreButton(state)
     Small(stringResource(R.string.signed_in_as, state.account?.email.orEmpty()))
     TextButton({ t.signOut() }) { Text(stringResource(R.string.sign_out)) }
     Dialogs(state)

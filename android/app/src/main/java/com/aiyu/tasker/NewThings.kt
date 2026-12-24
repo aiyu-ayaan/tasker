@@ -67,7 +67,10 @@ fun QuickAdd(state: TaskerState, onClose: () -> Unit) {
 @Composable
 fun NewProject(state: TaskerState, parentId: String?, onClose: () -> Unit) {
     val parent = state.ws?.project(parentId)
-    Sheet(if (parent == null) stringResource(R.string.new_project) else stringResource(R.string.new_project_in, parent.name), onClose) { NewProjectForm(parentId, parent?.mode ?: ProjectMode.Both, onClose) }
+    Sheet(if (parent == null) stringResource(R.string.new_project) else stringResource(R.string.new_project_in, parent.name), onClose) {
+        NewProjectForm(parentId, parent?.mode ?: ProjectMode.Both, onClose)
+        if (parent == null) GithubRestoreButton(state, onClose)
+    }
 }
 
 @Composable
@@ -81,6 +84,13 @@ fun NewProjectForm(parentId: String?, first: ProjectMode, onDone: () -> Unit) {
     }
     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.project_name)) }, singleLine = true, shape = MaterialTheme.shapes.medium)
     Button({ shell.scope.attempt(shell) { shell.tasker.addProject(name.trim(), mode, parentId) }; onDone() }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) }
+}
+
+/** The other way to a new project; also for the first one. */
+@Composable
+fun GithubRestoreButton(state: TaskerState, onOpen: () -> Unit = {}) {
+    val shell = LocalShell.current
+    if (state.github?.on == true) TextButton({ onOpen(); shell.open(Layer.GithubRestore) }) { Text(stringResource(R.string.github_restore)) }
 }
 
 /** What can be done with several tasks at once. */

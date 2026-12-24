@@ -55,8 +55,9 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
             if (account != null) Entry(account.name.ifEmpty { account.email }, account.email, { Avatar(account.avatar.ifEmpty { account.name.take(1) }, size = 48.dp) }, to(Part.Profile))
             else Entry(stringResource(R.string.your_name), stringResource(R.string.guest_name_hint), Icons.Rounded.Person, to(Part.Profile))
         }
-        if (account != null && (known == null || known.password || hasConnections(known))) Group {
-            if (known != null && hasConnections(known)) Entry(stringResource(R.string.connected), providerNames(known), Icons.Rounded.Link, to(Part.Connected))
+        val copies = state.github?.account != null
+        if (account != null && (known == null || known.password || hasConnections(known) || copies)) Group {
+            if (known != null && (hasConnections(known) || copies)) Entry(stringResource(R.string.connected), providerNames(known), Icons.Rounded.Link, to(Part.Connected))
             if (known?.password != false) Entry(stringResource(R.string.password), stringResource(R.string.password_hint), Icons.Rounded.Lock, to(Part.Password))
         }
         Group {
@@ -91,7 +92,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: () -> Unit) {
     SettingsPage(stringResource(title), onBack, {
         when (part) {
             Part.Profile -> if (account != null) Profile(account, state.connections) else GuestName()
-            Part.Connected -> Connected(state.connections)
+            Part.Connected -> { Connected(state.connections); GithubConnection(state.github) }
             Part.Password -> Password()
             Part.Appearance -> Appearance(state.settings)
             Part.Tokens -> Tokens()

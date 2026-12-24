@@ -67,6 +67,9 @@ fun projectMenu(shell: Shell, id: String): List<MenuItem> {
         open,
         MenuItem.Entry(stringResource(R.string.new_subproject)) { shell.open(Layer.NewProject(id)) },
         MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) },
+    ) + listOfNotNull(
+        MenuItem.Entry(stringResource(R.string.github_keep)) { shell.open(Layer.GithubKeep(id)) }.takeIf { state.github?.on == true },
+    ) + listOf(
         MenuItem.Entry(rename) { shell.prompt = Prompt(rename, p.name, action = save) { t.patch("project", id, mapOf("name" to JsonPrimitive(it))) } },
         MenuItem.Entry(stringResource(R.string.marks_cover)) { shell.open(Layer.Marks(id)) },
         MenuItem.Entry(stringResource(R.string.page_icon), sub = { iconItems(ProjectIcons, p.icon) { t.patch("project", id, mapOf("icon" to JsonPrimitive(it))) } }),
