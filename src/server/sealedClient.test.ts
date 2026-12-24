@@ -282,7 +282,7 @@ describe('the client in an encrypted project', () => {
 
   it('searches in the archive, page by page', async () => {
     for (let i = 0; i < 53; i++) {
-      const t = await api.create<Task>('task', { projectId: project.id, title: i % 26 ? `xNeedle ${i}` : 'xHay' });
+      const t = await api.create<Task>('task', { projectId: project.id, title: i % 26 ? `xNeedle ${i}` : 'xHaystack' });
       await api.archive('task', t.id);
     }
     const first = await api.archivePage({ q: 'xneedle', projectId: project.id });
@@ -290,7 +290,7 @@ describe('the client in an encrypted project', () => {
     const rest = await api.archivePage({ q: 'xneedle', projectId: project.id, offset: 45 });
     assert.equal(rest.entries.length, 5);
     assert.ok(rest.entries.every((e) => rest.tasks.some((t) => t.id === e.id)));
-    hidden('xNeedle', 'xneedle', 'xHay');
+    hidden('xNeedle', 'xneedle', 'xHaystack');
   });
 
   it('labels tasks of several projects at once, each with its own key', async () => {
