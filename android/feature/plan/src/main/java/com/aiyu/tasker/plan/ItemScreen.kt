@@ -49,7 +49,7 @@ fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: (() -> U
         topBar = {
             TopAppBar(
                 title = {
-                    if (item != null) TextButton({ copy("$${item.ref}") }) { Text("$${item.ref}") }
+                    if (item != null) TextButton({ copy("$${item.ref}") }, enabled = item.ref != 0) { Text(refText(item.ref)) }
                     else Text(stringResource(R.string.release))
                 },
                 navigationIcon = {
@@ -298,7 +298,7 @@ private fun Dependencies(state: TaskerState, ws: Workspace, x: Item, may: Boolea
 private fun needMenu(shell: Shell, ws: Workspace, x: Item): List<MenuItem> = listOf(MenuItem.Filter(stringResource(R.string.search))) +
     (ws.milestones.filter { it.projectId == x.projectId && !it.isArchived() } + ws.tasks.filter { it.projectId == x.projectId && ws.isActive(it) && !ws.isDoc(it) && !it.isDone() })
         .filter { it.id != x.id && it.id !in x.deps && !dependsOn(ws, it, x.id) }
-        .map { n -> MenuItem.Entry("$${n.ref} ${titleOf(n.title)}", { StatusMark(ownStatus(n)) }) { shell.tasker.addDependency(x.id, n.id) } }
+        .map { n -> MenuItem.Entry("${refText(n.ref)} ${titleOf(n.title)}", { StatusMark(ownStatus(n)) }) { shell.tasker.addDependency(x.id, n.id) } }
 
 @Composable
 internal fun ItemLine(ws: Workspace, x: Item, end: @Composable RowScope.() -> Unit) {

@@ -61,8 +61,9 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
             override fun openRef(ref: Int) { refTitle(ref)?.let { shell.tasker.reveal(it.id) } }
             override fun searchRefs(query: String): List<RefInfo> {
                 val ws = state.ws ?: return emptyList()
-                if (query.isBlank()) return ws.tasks.filter { it.projectId == projectId && ws.isActive(it) }.sortedByDescending { it.ref }.take(20).map(::info)
-                return searchWorkspace(ws, parseQuery(query), projectId, true).take(20).map { info(it.item) }
+                // Without a number it cannot be referred to yet.
+                if (query.isBlank()) return ws.tasks.filter { it.ref != 0 && it.projectId == projectId && ws.isActive(it) }.sortedByDescending { it.ref }.take(20).map(::info)
+                return searchWorkspace(ws, parseQuery(query), projectId, true).filter { it.item.ref != 0 }.take(20).map { info(it.item) }
             }
             private fun info(n: Note) = PageInfo(n.id, n.title.ifBlank { untitled }, n.icon, if (n.projectId == projectId) "" else state.boot?.projects?.find { it.id == n.projectId }?.name.orEmpty())
             override fun page(id: String) = state.pages.find { it.id == id }?.let(::info)
@@ -74,7 +75,8 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
             override fun createTask(title: String, onRef: (Int) -> Unit) {
                 shell.scope.attempt(shell) {
                     val id = shell.tasker.addTask(title, Place(projectId = projectId))
-                    state.ws?.task(id)?.let { onRef(it.ref) }
+                    // The number is the server's to give: without a connection this waits.
+                    shell.tasker.numbered(id)?.let { onRef(it.ref) }
                 }
             }
             override fun pickImage(onPicked: (String, String) -> Unit) { picked = onPicked; pick() }

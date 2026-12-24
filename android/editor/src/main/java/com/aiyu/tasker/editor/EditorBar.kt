@@ -183,7 +183,7 @@ private fun commands(state: EditorState, line: Line, typed: String, services: Ed
         Insert(stringResource(R.string.editor_line_to_task), Icons.Rounded.AddTask, "create", group = block) {
             val at = path
             val text = this.line?.text?.trimEnd().orEmpty()
-            if (at != null && text.isNotEmpty()) services.createTask(text) { ref -> linkTask(at, 0, text.length, ref) }
+            if (at != null && text.isNotEmpty()) services.createTask(text) { ref -> linkTask(at, 0, text.length, ref, text) }
         }.takeIf { services.canCreateTask && line.text.trim() != typed },
         Insert(stringResource(R.string.editor_duplicate), Icons.Rounded.ContentCopy, "copy", group = block) { act(op = Edits::duplicateBlock) },
         Insert(stringResource(R.string.editor_up), Icons.Rounded.ArrowUpward, "", group = block) { act { d, c -> Edits.moveBlock(d, c.path, -1) } },
@@ -272,7 +272,8 @@ private fun Tools(state: EditorState, line: Line, services: EditorServices) {
         Tool(R.string.editor_reference, Icons.Rounded.AlternateEmail) { state.act { d, c -> Edits.replace(d, c.path, c.offset, c.offset, "$") } }
         if (services.canCreateTask && !state.selection.collapsed) Tool(R.string.editor_make_task, Icons.Rounded.AddTask) {
             val s = state.selection
-            services.createTask(line.text.substring(s.start, s.end)) { ref -> state.linkTask(line.path, s.start, s.end, ref) }
+            val text = line.text.substring(s.start, s.end)
+            services.createTask(text) { ref -> state.linkTask(line.path, s.start, s.end, ref, text) }
         }
     }
     if (!plain) {

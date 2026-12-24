@@ -167,9 +167,11 @@ fun MarkdownField(
 @Composable
 fun rememberLivePage(id: String, live: Boolean): LivePage? {
     val tasker = LocalShell.current.tasker
-    var page by remember(id, live) { mutableStateOf<LivePage?>(null) }
-    DisposableEffect(id, live) {
-        page = if (live) tasker.joinPage(id) else null
+    // What the server does not have yet has no room: it is joined once it is there.
+    val join = live && !tasker.state.collectAsStateWithLifecycle().value.unsent(id)
+    var page by remember(id, join) { mutableStateOf<LivePage?>(null) }
+    DisposableEffect(id, join) {
+        page = if (join) tasker.joinPage(id) else null
         onDispose { page?.leave() }
     }
     return page
@@ -180,6 +182,8 @@ fun rememberLivePage(id: String, live: Boolean): LivePage? {
 fun DescriptionField(id: String, text: String, live: Boolean, services: EditorServices, readOnly: Boolean, placeholder: String, modifier: Modifier = Modifier, save: (base: String, text: String) -> Unit) {
     val page = rememberLivePage(id, live)
     if (page == null) {
+        // With the live server the text is its own to keep: nobody writes before it has the thing.
+        if (live && LocalShell.current.tasker.state.collectAsStateWithLifecycle().value.unsent(id)) return MarkdownField(text, {}, services, true, placeholder, modifier)
         val (shown, write) = rememberDraft(id, text, save)
         return key(id) { MarkdownField(shown, write, services, readOnly, placeholder, modifier) }
     }

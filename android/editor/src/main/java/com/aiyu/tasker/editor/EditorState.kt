@@ -331,8 +331,9 @@ internal class EditorState {
     }
 
     /** The place a task was made of refers to it from now on. */
-    fun linkTask(at: List<Int>, from: Int, to: Int, ref: Int) = act { doc, _ ->
-        if (linesOf(doc).any { it.path == at && it.text.length >= to }) Edits.link(doc, at, from, to, ref) else Edited(doc, null)
+    /** [was]: what stood there; the number may have been long in coming. */
+    fun linkTask(at: List<Int>, from: Int, to: Int, ref: Int, was: String) = act { doc, _ ->
+        if (linesOf(doc).any { it.path == at && it.text.length >= to && it.text.substring(from, to) == was }) Edits.link(doc, at, from, to, ref) else Edited(doc, null)
     }
 
     private fun keepingSelection(op: (DocNode, Caret) -> Edited) {

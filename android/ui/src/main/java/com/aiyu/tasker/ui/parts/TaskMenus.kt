@@ -110,8 +110,8 @@ fun taskMenu(shell: Shell, id: String): List<MenuItem> {
     val scope = shell.scope
     val copy = rememberCopy()
     val open = MenuItem.Entry(stringResource(R.string.open_details)) { tasker.goOn(id) }
-    val copyRef = MenuItem.Entry(stringResource(R.string.copy_ref, t.ref)) { copy("$${t.ref}") }
-    if (!state.mayEdit(t.projectId)) return listOf(open, copyRef)
+    val copyRef = MenuItem.Entry(stringResource(R.string.copy_ref, t.ref)) { copy("$${t.ref}") }.takeIf { t.ref != 0 }
+    if (!state.mayEdit(t.projectId)) return listOfNotNull(open, copyRef)
     val doc = ws.isDoc(t)
     val beside = container(t)
     val rename = stringResource(R.string.rename)
@@ -123,7 +123,7 @@ fun taskMenu(shell: Shell, id: String): List<MenuItem> {
         add(MenuItem.Entry(stringResource(R.string.select)) { tasker.toggleMulti(id) })
         if (!doc) add(MenuItem.Entry(stringResource(R.string.show_graph)) { shell.open(Layer.Graph(t.projectId, id)) })
         add(MenuItem.Entry(rename) { shell.prompt = Prompt(rename, t.title, action = save) { tasker.patch("task", id, mapOf("title" to JsonPrimitive(it))) } })
-        add(copyRef)
+        copyRef?.let(::add)
         if (!doc) {
             add(MenuItem.Line)
             add(MenuItem.Entry(stringResource(R.string.status), sub = { statusMenu(shell, id) }))

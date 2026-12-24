@@ -58,7 +58,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     val live = rememberLivePage(id, state.boot?.live == true)
     val people = live?.state?.collectAsState()?.value
     val services = rememberEditorServices(note.projectId, pageId = id)
-    val source = if (live != null) EditorSource.Live(live) else rememberText(note, canWrite)
+    val source = if (live != null) EditorSource.Live(live) else rememberText(note, canWrite && !(state.boot?.live == true && state.unsent(id)))
     val copy = rememberCopy()
     val jumps = remember(id) { MutableSharedFlow<List<Int>>(extraBufferCapacity = 1) }
     val kids = remember(notes, id) { notes.filter { it.parentId == id }.sortedBy { it.order } }

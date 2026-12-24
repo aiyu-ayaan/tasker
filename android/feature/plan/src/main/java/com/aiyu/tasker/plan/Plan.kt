@@ -254,7 +254,7 @@ private fun TaskCard(state: TaskerState, ws: Workspace, t: Task, modifier: Modif
             if (cover != null) AsyncImage(shell.tasker.imageUrl(cover.imageId, small = true), null, Modifier.fillMaxWidth().height(96.dp), contentScale = ContentScale.Crop)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusButton(ws, t, state.mayEdit(t.projectId))
-                Small("$${t.ref}", Modifier.weight(1f))
+                Small(refText(t.ref), Modifier.weight(1f))
                 if (t.prio != 0) PrioMark(t.prio, Modifier.padding(end = 12.dp))
             }
             Text(titleOf(t.title), Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.titleMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)

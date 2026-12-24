@@ -104,7 +104,7 @@ private fun Node(ws: Workspace, x: Item, picked: Boolean, color: Color, faded: B
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusMark(if (x is Task) shownStatus(ws, x) else ownStatus(x), size = 16.dp, faded = faded)
                 sub?.let { ProjectMark(it, 8.dp) }
-                Small(listOfNotNull(if (x is Milestone) stringResource(R.string.milestone) else "$${x.ref}", sub?.name).joinToString(", "), Modifier.weight(1f))
+                Small(listOfNotNull(if (x is Milestone) stringResource(R.string.milestone) else refText(x.ref), sub?.name).joinToString(", "), Modifier.weight(1f))
                 if (x is Task && x.prio != 0) PrioMark(x.prio, size = 14.dp)
             }
             Text(titleOf(x.title), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)

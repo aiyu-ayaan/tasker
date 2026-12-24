@@ -53,7 +53,7 @@ fun SearchScreen(state: TaskerState, onBack: () -> Unit) {
             else if (hits.isEmpty() && pages.isEmpty()) item { EmptyState(Icons.Rounded.SearchOff, stringResource(R.string.nothing_found)) }
             items(hits, { it.item.id }) { h ->
                 val x = h.item
-                Hit({ StatusMark(if (x is Task) shownStatus(ws, x) else ownStatus(x)) }, titleOf(x.title), listOfNotNull("$${x.ref}", ws.project(x.projectId)?.name, if (x is Milestone) stringResource(R.string.milestone) else null).joinToString(", "), h.snippet, q.words) { go(x.id) }
+                Hit({ StatusMark(if (x is Task) shownStatus(ws, x) else ownStatus(x)) }, titleOf(x.title), listOfNotNull(refText(x.ref), ws.project(x.projectId)?.name, if (x is Milestone) stringResource(R.string.milestone) else null).joinToString(", "), h.snippet, q.words) { go(x.id) }
             }
             if (pages.isNotEmpty()) item { SectionTitle(stringResource(R.string.pages), Modifier.padding(horizontal = 12.dp)) }
             items(pages, { it.note.id }) { h -> Hit({ Text(h.note.icon.ifEmpty { "📄" }) }, h.note.title.ifBlank { stringResource(R.string.untitled_page) }, ws.project(h.note.projectId)?.name.orEmpty(), h.snippet, q.words) { go(h.note.id) } }

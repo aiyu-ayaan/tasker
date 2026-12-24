@@ -72,7 +72,7 @@ fun CatalogBox(c: Catalog, may: Boolean) {
             val old = row.cells[col.id]?.contentOrNull.orEmpty()
             when (col.type) {
                 "image" -> { target = row to col; pick() }
-                "task" -> shell.menu(col.name) { val ws = t.state.value.ws; listOf(MenuItem.Filter(stringResource(R.string.search)), MenuItem.Entry(stringResource(R.string.none)) { cell(row, col, JsonPrimitive("")) }) + ws?.tasks.orEmpty().filter { it.projectId == c.projectId && !ws!!.isDoc(it) && ws.isActive(it) }.map { x -> MenuItem.Entry("$${x.ref} ${titleOf(x.title)}", check = x.id == old) { cell(row, col, JsonPrimitive(x.id)) } } }
+                "task" -> shell.menu(col.name) { val ws = t.state.value.ws; listOf(MenuItem.Filter(stringResource(R.string.search)), MenuItem.Entry(stringResource(R.string.none)) { cell(row, col, JsonPrimitive("")) }) + ws?.tasks.orEmpty().filter { it.projectId == c.projectId && !ws!!.isDoc(it) && ws.isActive(it) }.map { x -> MenuItem.Entry("${refText(x.ref)} ${titleOf(x.title)}", check = x.id == old) { cell(row, col, JsonPrimitive(x.id)) } } }
                 else -> shell.prompt = Prompt(col.name, old, action = save) { v -> cell(row, col, if (col.type == "number") v.replace(',', '.').toDoubleOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(v) else JsonPrimitive(v)) }
             }
         }),
