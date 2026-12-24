@@ -23,18 +23,20 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** A title that is written where it stands. It is saved when one leaves it; what others write shows until then. */
+/** A title that is written where it stands. It is saved when one leaves it; what others write shows until then. [startEmpty]: one that says nothing yet has the cursor at once. */
 @Composable
-fun TitleField(value: String, placeholder: String, enabled: Boolean, key: Any, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.headlineMedium, single: Boolean = false, onSave: (String) -> Unit) {
+fun TitleField(value: String, placeholder: String, enabled: Boolean, key: Any, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.headlineMedium, single: Boolean = false, startEmpty: Boolean = false, onSave: (String) -> Unit) {
     var draft by remember(key) { mutableStateOf<String?>(null) }
     val save by rememberUpdatedState(onSave)
     val now by rememberUpdatedState(value)
     val focus = LocalFocusManager.current
     fun commit() { draft?.trim()?.let { if (it != now) save(it) }; draft = null }
     DisposableEffect(key) { onDispose { commit() } }
+    val here = remember { FocusRequester() }
+    LaunchedEffect(key) { if (startEmpty && enabled && value.isEmpty()) here.requestFocus() }
     BasicTextField(
         draft ?: value, { draft = it.replace("\n", " ") },
-        modifier.fillMaxWidth().semantics { heading() }.onFocusChanged { if (!it.isFocused) commit() },
+        modifier.fillMaxWidth().focusRequester(here).semantics { heading() }.onFocusChanged { if (!it.isFocused) commit() },
         enabled = enabled, singleLine = single, textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { focus.clearFocus() },
         decorationBox = { inner -> Box { if ((draft ?: value).isEmpty()) Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f), style = style); inner() } },

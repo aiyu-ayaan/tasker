@@ -93,7 +93,7 @@ private fun TaskBody(state: TaskerState, ws: Workspace, task: Task) {
     CoverPicture(ws, task)
     Crumbs(ws, task)
     ArchiveBanner(state, "task", task)
-    TitleField(task.title, stringResource(R.string.untitled), may, task.id) { set("title" to JsonPrimitive(it)) }
+    TitleField(task.title, stringResource(R.string.untitled), may, task.id, startEmpty = true) { set("title" to JsonPrimitive(it)) }
     if (doc) SectionExtras(state, ws, task, may)
     if (!doc) {
         val refused = if (task.isDone()) null else doneRefusal(ws, task)
