@@ -57,7 +57,7 @@ This fork takes that one-person tool and opens it to several people and more dev
 - Releases with channels to tick off and a changelog made from finished tasks
 - Plan as a list or cards, skill tree, and a timeline that forecasts from your pace
 - Dependencies between tasks, milestones and releases, shown as a graph
-- Search (`/` or Ctrl+K), undo, and a trash that keeps deleted things for 30 days unless you empty it
+- Search (`/` or Ctrl+K), undo, and a trash to restore from or to empty with one button
 
 **Writing**
 
@@ -120,10 +120,61 @@ All data in the pictures is made up (`pnpm demo`).
 - **One address.** Apps and tools talk only to the Tasker server. It passes live writing on to the Rust server, which
   browsers never reach directly.
 - **Little to run.** Two containers and two SQLite files. Everything in the dashed box is optional.
-- **At once on the screen.** Deleting, emptying the trash, restoring and undoing show immediately. The app keeps them in
-  a queue and sends them one after another. Without a connection they wait; if the server refuses one, the entry comes
-  back with a message. The queue lives as long as the app is open: close it before the connection is back, and what
-  was still waiting is not carried out.
+
+## What runs in the background
+
+Nobody has to start or watch any of this. It begins with the server or the app and picks up again after a restart or a
+lost connection, except where the text says otherwise.
+
+### The queue in the apps
+
+Deleting, emptying the trash, restoring and undoing show on the screen immediately. The web, desktop and Android apps
+put the request in a queue and send one after another, in the order you did them.
+
+| What happens | What the app does |
+| --- | --- |
+| The server accepts it | Nothing more to see. Once the queue is empty, the app loads the current state once |
+| No connection, or the server is starting | It says so, keeps the request and tries again after 2 seconds, then 4, 8 and so on up to a minute; at once when the connection is back |
+| The server refuses it | The entry comes back, with a message that says why |
+| You press Undo before it was sent | It is taken out of the queue; the server never hears of it |
+| You press Undo afterwards | The way back goes through the queue as well |
+
+Not there yet: creating, editing and moving still go to the server directly, and the queue is kept only while the app
+is open. Close it without a connection, and what was still waiting is not carried out.
+
+### Backups of the server
+
+The server looks at the schedule every 30 seconds. One backup or restore runs at a time. If the server was off at the
+planned time, it makes one backup when it is back. Every place you added gets a copy, old ones are deleted by the
+number you chose, and your channels get a message. More in [docs/BACKUP.md](docs/BACKUP.md).
+
+### Projects on GitHub
+
+The server alone sends to GitHub, never the apps, so two devices do not make the same commit twice. It checks once a
+minute what is due and sends one project at a time.
+
+- **When:** every hour, 6 hours or day, after 10, 25 or 100 changes, or only when you press Sync now.
+- **Never too often:** a project goes by itself at most every 15 minutes, with the button at most every 2 minutes, and
+  each person writes at most 300 things an hour. This keeps GitHub from taking you for a spammer.
+- **After an error:** it waits 15 minutes, then 30, then an hour, up to a day.
+
+More in [docs/GITHUB.md](docs/GITHUB.md).
+
+### Live timers on the server
+
+| What | How often |
+| --- | --- |
+| Typing goes to everybody in the same text | collected for 50 ms |
+| Cursors of the others | collected for 100 ms |
+| A text that is being written is stored in the main database | 2 seconds after the last key, at the latest after 10 |
+| Sign of life on open connections | every 25 seconds |
+| Connections of people who were signed out are closed | every 15 seconds |
+| Pictures are matched with their folder or S3 | shortly after a change, and every 5 minutes for what failed |
+| Backup schedule | every 30 seconds |
+| GitHub: what is due | every minute |
+
+To watch a server from outside, ask `/api/health` on Tasker; the live server answers on `/health`, from the same
+machine only.
 
 ## Download
 
