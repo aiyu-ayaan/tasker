@@ -95,11 +95,11 @@ class ClashTest {
 
     @Test
     fun `a text both wrote in at the same place`() {
-        val (old, ours, theirs) = listOf("one\ntwo\nthree", "one\nMINE\nthree", "ONE\nTHEIRS\nthree")
+        val (old, ours, theirs) = listOf("one\ntwo\nthree", "one\ntwo\nMINE", "ONE\ntwo\nTHEIRS")
         val c = textClash("note", "a", "a", old, ours, theirs)
         fun text(a: Answer) = (answered(before, c, a).single() as Work.Edit).let { assertEquals(mergeText(old, ours, theirs).text, it.was["desc"]!!.jsonPrimitive.content); it.changes["desc"]!!.jsonPrimitive.content }
         assertEquals(emptyList<Work>(), answered(before, c, Answer.Mine))
-        assertEquals("what does not meet is in both versions", "ONE\nMINE\nthree" to "ONE\nTHEIRS\nthree", c.mineOf("desc") to text(Answer.Theirs))
+        assertEquals("what does not meet is in both versions", "ONE\ntwo\nMINE" to "ONE\ntwo\nTHEIRS", c.mineOf("desc") to text(Answer.Theirs))
         assertEquals("a second one is a question of its own", 2, listOf(c).with(c).size)
         assertTrue("THEIRS" in text(Answer.Both) && "MINE" in text(Answer.Both))
         assertEquals("new", text(Answer.New("new")))
@@ -196,8 +196,11 @@ class ClashTest {
     fun `deleted there, brought back with the change`() = with(gone = true) { sent, until ->
         patch("task", "t", obj("title" to "mine"))
         until("asked") { it.clashes.singleOrNull()?.trashId == "x" }
+        saveText("task", "t", "", "still written")
+        until("a text that was open belongs to it") { it.clashes.singleOrNull()?.mineOf("desc") == "still written" }
         answer(state.value.clashes.single(), Answer.Mine)
         until("back") { it.title == "mine" }
+        until("the text, too") { sent.any { "PATCH" in it && "still written" in it && "\"version\":2" in it } }
         assertEquals(1, sent.count { "/restore" in it })
         delay(300)
         assertTrue("no further question", state.value.clashes.isEmpty() && state.value.title == "mine")
