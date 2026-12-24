@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type Account, type ApiError } from './api.js';
 import { keepApp } from './sealedFiles.js';
 import { localCopy } from './localCopy.js';
@@ -24,6 +24,7 @@ import { useCanGoBack } from './back.js';
 import { ARCHIVE_ICON, BACK_ICON, BIN_ICON, SIDE_ICON, STATUS_LABEL } from './ui/icons.js';
 import { tagStyle } from './ui/rows.js';
 import { Inspector } from './ui/Inspector.js';
+import { Part } from './ui/Part.js';
 import { NewThing } from './ui/NewThing.js';
 import { BulkBar } from './ui/BulkBar.js';
 import { BadgeDrawingEditor } from './ui/Drawings.js';
@@ -72,9 +73,11 @@ function useDetailMotion(
 }
 
 /** Das Abhängigkeits-Board bringt React Flow mit – erst laden, wenn es aufgeht. */
-const DepGraph = lazy(() => import('./ui/DepGraph.js'));
+const loadGraph = () => import('./ui/DepGraph.js');
+const DepGraph = lazy(loadGraph);
 /** Der Skill Tree ebenso. */
-const SkillTree = lazy(() => import('./ui/SkillTree.js'));
+const loadTree = () => import('./ui/SkillTree.js');
+const SkillTree = lazy(loadTree);
 // Das Designbuch bringt seinen eigenen Editor (ProseMirror) mit – erst laden, wenn es gebraucht wird.
 const loadDesign = () => import('./design/DesignBook.js');
 const loadNotes = () => import('./notes/Notes.js');
@@ -202,7 +205,7 @@ function Shell({
 
   // While developing the parts have other names. Loaded once, the big views are there without a connection too.
   useEffect(() => {
-    if (account && import.meta.env.PROD) void keepApp().then(() => Promise.all([loadDesign(), loadNotes()])).catch(console.warn);
+    if (account && import.meta.env.PROD) void keepApp().then(() => Promise.all([loadDesign(), loadNotes(), loadGraph(), loadTree(), import('./design/LiveText.js')])).catch(console.warn);
   }, [account?.id]);
 
   const waits = state.waiting + (offline ? state.waitingTexts : 0);
@@ -429,9 +432,9 @@ function Shell({
         <BadgeDrawingEditor />
         <ClashDialog />
         {state.graphOpen && (
-          <Suspense fallback={null}>
+          <Part>
             <DepGraph />
-          </Suspense>
+          </Part>
         )}
         {dialog === 'search' && <SearchPalette ws={ws} onClose={() => setDialog('none')} />}
         {dialog === 'quick' && <QuickAdd ws={ws} onClose={() => setDialog('none')} />}
@@ -521,19 +524,19 @@ function Shell({
           {!pageAlone(state) && <FilterBar ws={ws} />}
 
           {view === 'skilltree' && (
-            <Suspense fallback={null}>
+            <Part>
               <SkillTree ws={ws} />
-            </Suspense>
+            </Part>
           )}
           {view === 'design' && (
-            <Suspense fallback={null}>
+            <Part>
               <DesignBook ws={ws} />
-            </Suspense>
+            </Part>
           )}
           {view === 'notes' && (
-            <Suspense fallback={null}>
+            <Part>
               <Notes ws={ws} />
-            </Suspense>
+            </Part>
           )}
           {view === 'plan' && <Outline ws={ws} view="plan" />}
           {view === 'timeline' && <Timeline ws={ws} />}
@@ -549,9 +552,9 @@ function Shell({
           detail.id &&
           (state.boot?.notes.some((n) => n.id === detail.id) ? (
             <aside className="detail page-pane" aria-label={tx('notes.title')}>
-              <Suspense fallback={null}>
+              <Part>
                 <Notes ws={ws} beside={detail.id} />
-              </Suspense>
+              </Part>
             </aside>
           ) : (
             // Im Archiv sieht der Inspektor auch das Archivierte.
@@ -563,9 +566,9 @@ function Shell({
         <BulkBar ws={ws} />
         <BadgeDrawingEditor />
         {state.graphOpen && (
-          <Suspense fallback={null}>
+          <Part>
             <DepGraph />
-          </Suspense>
+          </Part>
         )}
 
         {dialog === 'marks' && (

@@ -12,7 +12,8 @@
  * Changelog gehören auch archivierte Aufgaben, und die fehlen im aktiven Bestand. Geändert wird es deshalb
  * über Schritte (`runSteps`), die auch archivierte Aufgaben erreichen.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Part } from './Part.js';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Step } from '@shared/api.js';
 import {
   buildChangelog,
@@ -432,13 +433,13 @@ function ChangelogBlock({
       </summary>
 
       {live ? (
-        <Suspense fallback={null}>
+        <Part>
           <LiveText
             key={release.id}
             page={{ kind: 'release', id: release.id, projectId: release.projectId, title: release.name, desc: release.desc, version: release.version }}
             live={live}
           />
-        </Suspense>
+        </Part>
       ) : (
         <CommitArea
           value={release.desc}

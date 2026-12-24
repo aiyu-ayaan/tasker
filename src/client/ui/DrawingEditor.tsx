@@ -1,8 +1,9 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { uniqueName } from '@shared/drawingName.js';
 import { ApiError, api, drawingsOf, type Drawing, type Scene } from '../api.js';
 import { useBackClose } from '../back.js';
+import { Part } from './Part.js';
 import { useStore } from '../store.js';
 import { imageOf } from './previews.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -137,7 +138,7 @@ export function DrawingEditor({ drawing, onClose }: { drawing: Drawing; onClose:
       </header>
 
       <div className="draw-canvas">
-        <Suspense fallback={<p className="muted pad">{tx('drawingEditor.loadingEditor')}</p>}>
+        <Part fallback={<p className="muted pad">{tx('drawingEditor.loadingEditor')}</p>}>
           <Excalidraw
             initialData={{
               elements: drawing.scene.elements as never,
@@ -155,7 +156,7 @@ export function DrawingEditor({ drawing, onClose }: { drawing: Drawing; onClose:
               timer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
             }}
           />
-        </Suspense>
+        </Part>
       </div>
     </div>,
     document.body,

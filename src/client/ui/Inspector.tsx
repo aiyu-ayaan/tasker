@@ -1,5 +1,6 @@
 import { ProjectMark } from './ProjectMark.js';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Part } from './Part.js';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { DETACHED, openDetached } from '../detached.js';
 import { ownBlocked, removeBlockNote } from '@shared/blockNotes.js';
 import { dependsOn, inheritedBlock } from '@shared/blocking.js';
@@ -1084,7 +1085,7 @@ function Content({
             }
           }}
         >
-          <Suspense fallback={null}>
+          <Part>
             <LiveText
               key={item.id}
               page={{ kind, id: item.id, projectId: item.projectId, title: item.title, desc: item.desc, version: item.version }}
@@ -1092,7 +1093,7 @@ function Content({
               focus={!!editing}
               {...(typeof editing === 'string' ? { start: editing === 'question' ? '- ? ' : '!> ' } : {})}
             />
-          </Suspense>
+          </Part>
         </div>
         {editing && (
           <div className="d-editbar">
