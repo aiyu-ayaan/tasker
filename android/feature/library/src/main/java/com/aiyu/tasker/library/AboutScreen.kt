@@ -26,7 +26,7 @@ import com.aiyu.tasker.ui.R
 private const val SOURCE = "https://github.com/$REPOSITORY"
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: (() -> Unit)?) {
     val context = LocalContext.current
     val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
     SettingsPage(stringResource(R.string.about), onBack, {

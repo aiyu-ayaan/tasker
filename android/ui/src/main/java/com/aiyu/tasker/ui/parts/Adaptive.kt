@@ -1,6 +1,16 @@
 package com.aiyu.tasker.ui.parts
 
+import com.aiyu.tasker.engine.store.View
+import com.aiyu.tasker.engine.store.TaskerState
+import com.aiyu.tasker.ui.LocalShell
+import com.aiyu.tasker.ui.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -47,4 +57,22 @@ fun barRoom(room: Dp = 104.dp): Dp = if (LocalRail.current) 24.dp else room
 fun Centred(max: Dp, side: Dp = 12.dp, modifier: Modifier = Modifier, content: @Composable (Dp) -> Unit) {
     val compact = isCompact()
     BoxWithConstraints(modifier.fillMaxSize(), Alignment.TopCenter) { content(if (compact) side else maxOf(side, (maxWidth - max) / 2)) }
+}
+
+/** A column of choices or a field on a wide screen: at most [max] wide, centred. A phone keeps the whole width. */
+@Composable
+fun Modifier.atMost(max: Dp): Modifier = if (isCompact()) this else fillMaxWidth().wrapContentWidth().widthIn(max = max).fillMaxWidth()
+
+/** For a screen whose content scrolls: with a rail it runs to the lower edge and takes that inset at its end itself. */
+@Composable
+fun runsToTheEdge(): WindowInsets = if (isCompact()) ScaffoldDefaults.contentWindowInsets else ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+
+/** Whether what stood at the side before can be gone back to, one step at a time. */
+fun TaskerState.sideBefore(): Boolean = trail.lastOrNull()?.let { it.selected != null || it.note != null && it.view != View.Notes } == true
+
+/** One step back, at the side: beside it the button that closes. */
+@Composable
+fun PreviousButton() {
+    val t = LocalShell.current.tasker
+    IconButton({ t.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
 }

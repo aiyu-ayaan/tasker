@@ -1,5 +1,8 @@
 package com.aiyu.tasker.pages
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
@@ -42,13 +45,16 @@ private val Chapter.title get() = when (this) {
     Chapter.Content -> R.string.ch_content; Chapter.World -> R.string.ch_world; Chapter.Ui -> R.string.ch_ui; Chapter.Scope -> R.string.ch_scope; Chapter.Unknown -> R.string.ch_unknown; Chapter.New -> R.string.ch_new
 }
 
-/** What the game is to become: sections with a maturity, pillars, glossary and catalogs. */
+/**
+ * What the game is to become: sections with a maturity, pillars, glossary and catalogs.
+ * From 840 dp of its own width the contents stand on the left and [section] shows the chosen one beside them.
+ */
 @Composable
-fun DesignBook(state: TaskerState, padding: PaddingValues) {
+fun DesignBook(state: TaskerState, padding: PaddingValues, section: @Composable (String) -> Unit) {
     val shell = LocalShell.current
     val ws = state.ws ?: return
     val boot = state.boot ?: return
-    if (state.scope == TaskerState.ALL) return LazyColumn(contentPadding = padding) {
+    if (state.scope == TaskerState.ALL) return LazyColumn(Modifier.atMost(480.dp), contentPadding = padding) {
         item { EmptyState(Icons.Rounded.AutoStories, stringResource(R.string.dbook_one_project), stringResource(R.string.tree_one_project_hint)) }
         items(ws.projects) { p -> ListItem({ Text(p.name) }, Modifier.padding(horizontal = 12.dp).clip(MaterialTheme.shapes.medium).combinedClickable { shell.tasker.setScope(p.id) }, leadingContent = { ProjectMark(p) }) }
     }
@@ -56,7 +62,16 @@ fun DesignBook(state: TaskerState, padding: PaddingValues) {
     val may = state.mayEdit(state.scope)
     var part by rememberSaveable { mutableStateOf(Part.Outline) }
     var filter by rememberSaveable { mutableStateOf(TocFilter.All) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom())) {
+    val list = rememberLazyListState()
+    var chosen by rememberSaveable(state.scope) { mutableStateOf<String?>(null) }
+    state.selected?.takeIf { id -> book.sections.any { it.id == id } }?.let { chosen = it }
+    BoxWithConstraints {
+    // The whole book as one text has no contents to stand beside it.
+    val two = maxWidth >= 840.dp && part != Part.Read && book.sections.isNotEmpty()
+    val shown = if (!two) null else chosen?.takeIf { id -> book.sections.any { it.id == id } } ?: book.sections.first().id
+    val side = if (part == Part.Read) ((maxWidth - 720.dp) / 2).coerceAtLeast(12.dp) else 12.dp
+    Row {
+    LazyColumn((if (two) Modifier.width(320.dp) else Modifier.weight(1f)).fillMaxHeight(), list, PaddingValues(start = side, end = side, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom())) {
         item("parts") {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                 Part.entries.forEachIndexed { i, p ->
@@ -65,15 +80,22 @@ fun DesignBook(state: TaskerState, padding: PaddingValues) {
             }
         }
         when (part) {
-            Part.Outline -> outlinePart(shell, state, book, may, filter) { filter = it }
+            Part.Outline -> outlinePart(shell, state, book, may, filter, shown) { filter = it }
             Part.Read -> readPart(book, state)
             Part.Overview -> overviewPart(shell, ws, book, state.multi, may)
             Part.Log -> logPart(shell, book)
         }
     }
+    if (shown != null) {
+        val top = PaddingValues(top = padding.calculateTopPadding())
+        Box(Modifier.weight(1f).padding(top).consumeWindowInsets(top)) { key(shown) { section(shown) } }
+    }
+    }
+    }
 }
 
-private fun LazyListScope.outlinePart(shell: Shell, state: TaskerState, book: Book, may: Boolean, filter: TocFilter, setFilter: (TocFilter) -> Unit) {
+/** [shown]: the section whose page stands beside the contents. */
+private fun LazyListScope.outlinePart(shell: Shell, state: TaskerState, book: Book, may: Boolean, filter: TocFilter, shown: String?, setFilter: (TocFilter) -> Unit) {
     val t = shell.tasker
     item("pillars") { Pillars(book, may) }
     if (book.sections.isEmpty() && may) item("start") { Templates(book.projectId) }
@@ -84,7 +106,7 @@ private fun LazyListScope.outlinePart(shell: Shell, state: TaskerState, book: Bo
     }
     items(book.sections.filter { matchesFilter(filter, it) }, { it.id }) { s ->
         Row(
-            Modifier.animateItem().fillMaxWidth().sharedSurface("task-${s.id}").clip(MaterialTheme.shapes.medium).background(if (isBeside(state.selected, s.id)) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).combinedClickable(onLongClick = { shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s) else taskMenu(shell, s.id) } }) { t.select(s.id) }
+            Modifier.animateItem().fillMaxWidth().then(if (shown != null) Modifier.semantics { selected = s.id == shown } else Modifier.sharedSurface("task-${s.id}")).clip(MaterialTheme.shapes.medium).background(if (s.id == shown || isBeside(state.selected, s.id)) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).combinedClickable(onLongClick = { shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s) else taskMenu(shell, s.id) } }) { t.select(s.id) }
                 .heightIn(min = 52.dp).padding(start = 12.dp + 20.dp * (s.level - 1), end = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Dot(maturityColor(s.maturity)); Small(s.num)

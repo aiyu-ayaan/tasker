@@ -73,10 +73,16 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     Scaffold(
         Modifier.fillMaxSize().sharedSurface("page-$id"),
         containerColor = if (beside) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = runsToTheEdge(),
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = { if (!alone) IconButton(onBack) { Icon(if (beside) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(if (beside) R.string.close else R.string.back)) } },
+                navigationIcon = {
+                    if (!alone) Row {
+                        if (beside && state.sideBefore()) PreviousButton()
+                        IconButton(onBack) { Icon(if (beside) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(if (beside) R.string.close else R.string.back)) }
+                    }
+                },
                 actions = {
                     if (alone) {
                         val here = people?.people.orEmpty()
@@ -84,7 +90,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                         Faces(here.map { p -> PersonRow(p, p.id in busy, jump = p.caret?.let { c -> { jumps.tryEmit(c.path) } }) })
                     } else PeopleHere(state)
                     if (!canWrite) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
-                    if (beside) IconButton({ shell.tasker.setView(View.Notes); shell.tasker.openNote(id) }) { Icon(Icons.Rounded.OpenInFull, stringResource(R.string.full_size)) }
+                    if (beside) IconButton({ shell.tasker.step { shell.tasker.setView(View.Notes); shell.tasker.openNote(id) } }) { Icon(Icons.Rounded.OpenInFull, stringResource(R.string.full_size)) }
                     IconButton({ if (owns) shell.open(Layer.Share(id)) else copy(shell.tasker.api.shareLink(id)) }) { Icon(Icons.Rounded.Share, stringResource(if (owns) R.string.share_menu else R.string.copy_link)) }
                     IconButton({ shell.menu(menuTitle) { noteMenu(shell, id) { p, n -> addPage(shell, p?.id ?: n!!.projectId, n?.id) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                 },
@@ -92,9 +98,11 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
             )
         },
     ) { padding ->
+        // The inset the content was not given: after the text, so that it can scroll clear of the gesture bar.
+        val below = if (isCompact()) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Centred(720.dp, edge, Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) { x -> PageEditor(
             source, services, Modifier.fillMaxSize(),
-            PaddingValues(start = x, end = x, bottom = 120.dp),
+            PaddingValues(start = x, end = x, bottom = 120.dp + below),
             jumps = jumps, list = list,
             header = {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
@@ -132,7 +140,7 @@ private fun Path(state: TaskerState, notes: List<Note>, note: Note) {
     val shell = LocalShell.current
     val p = state.ws?.project(note.projectId)
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-        if (p != null) Crumb(p.name, { ProjectMark(p) }) { shell.tasker.setView(View.Notes); shell.tasker.setScope(p.id) }
+        if (p != null) Crumb(p.name, { ProjectMark(p) }) { shell.tasker.step { shell.tasker.setView(View.Notes); shell.tasker.setScope(p.id) } }
         for (n in notePath(notes, note.id).dropLast(1)) { Small("/"); Crumb(n.title.ifBlank { stringResource(R.string.untitled_page) }, { Text(n.icon) }) { shell.tasker.openNote(n.id) } }
     }
 }

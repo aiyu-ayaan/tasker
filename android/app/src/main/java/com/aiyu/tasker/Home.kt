@@ -47,6 +47,8 @@ private sealed interface Scene {
     data class Item(val id: String) : Scene
     data class Page(val id: String) : Scene
     data class Over(val layer: Layer) : Scene
+    /** One for all settings pages beside their list, so that the list is not made anew with each. */
+    data object Settings : Scene
 }
 
 internal val View.icon: ImageVector get() = when (this) {
@@ -99,34 +101,75 @@ fun Home(state: TaskerState) {
     // A picture in full lies over the screen it was opened from, which stays as it is underneath.
     val viewer = shell.layers.lastOrNull { !it.sheet } as? Layer.Viewer
     val over = shell.layers.lastOrNull { !it.sheet && it !is Layer.Viewer }
-    val itemOpen = state.selected
+    // A section of the design book, chosen where the book has room for its page, is not a task open beside.
+    val still = windowPanes(false, state.projectsFolded)
+    val room = windowWidth() - (if (still.projects) 380 else 80).dp >= 840.dp && still.widths != Widths.Compact && !alone
+    fun bookShows(s: TaskerState) = room && s.view == View.Design && s.selected?.let(ws::task)?.let { ws.isDoc(it) && it.projectId == s.scope } == true
+    val reading = bookShows(state)
+    var read by rememberSaveable { mutableStateOf<String?>(null) }
+    if (reading) read = state.selected
+    // Elsewhere it would turn up at the side: leaving the book closes it.
+    LaunchedEffect(state.view, state.scope) { if (!reading && read != null && state.selected == read) shell.tasker.select(null) }
+    val itemOpen = state.selected.takeUnless { reading }
     val open = over == null && (itemOpen != null || state.note != null && state.view != View.Notes)
     val panes = windowPanes(open, state.projectsFolded)
     val compact = panes.widths == Widths.Compact
     val rail = !compact && !alone && over !is Layer.DrawingEditor
     val fixed = rail && panes.projects
-    // Beside the overview a page is the main thing and a task lies next to it; elsewhere both stand at the side.
-    val main: Scene = when {
-        over != null -> Scene.Over(over)
-        !side && itemOpen != null -> Scene.Item(itemOpen)
-        state.note != null && (!side || state.view == View.Notes) -> Scene.Page(state.note!!)
-        else -> Scene.Main
+    val page = over?.takeIf { it.ofSettings }
+    val two = page != null && panes.widths >= Widths.Expanded
+    // The list lies under its page, so that a narrower window leads back to it.
+    LaunchedEffect(two, page) { if (two && Layer.Settings !in shell.layers) shell.layers.add(shell.layers.indexOfFirst { it.ofSettings }.coerceAtLeast(0), Layer.Settings) }
+    // A page opened from a task takes its place where the two cannot stand side by side.
+    SideEffect { shell.tasker.sideBySide = side }
+    // What stands in the middle and at the side: of now, and of the place back would lead to.
+    fun scenes(s: TaskerState, layers: List<Layer>): Pair<Scene, Scene?> {
+        val top = layers.lastOrNull { !it.sheet && it !is Layer.Viewer }
+        val item = s.selected.takeUnless { bookShows(s) }
+        // Beside the overview a page is the main thing and a task lies next to it; elsewhere both stand at the side.
+        val main = when {
+            // Settings from 840 dp: the list and the chosen page side by side.
+            top != null && top.ofSettings && panes.widths >= Widths.Expanded -> Scene.Settings
+            top != null -> Scene.Over(top)
+            !side && item != null -> Scene.Item(item)
+            s.note != null && (!side || s.view == View.Notes) -> Scene.Page(s.note!!)
+            else -> Scene.Main
+        }
+        val beside = if (!side || top != null) null else when {
+            item != null -> Scene.Item(item)
+            s.note != null && s.view != View.Notes -> Scene.Page(s.note!!)
+            else -> null
+        }
+        return main to beside
     }
-    val beside: Scene? = if (!side || over != null) null else when {
-        itemOpen != null -> Scene.Item(itemOpen)
-        state.note != null && state.view != View.Notes -> Scene.Page(state.note!!)
-        else -> null
-    }
+    val (main, beside) = scenes(state, shell.layers)
     val back: () -> Unit = {
         when {
+            two && shell.layers.lastOrNull() == over -> shell.layers.removeAll { it.ofSettings }
             shell.layers.isNotEmpty() -> shell.close()
-            state.selected != null -> shell.tasker.select(null)
+            state.trail.isNotEmpty() && shell.tasker.back() -> {}
+            itemOpen != null -> shell.tasker.select(null)
             state.note != null -> shell.tasker.openNote(null)
             state.multi.isNotEmpty() -> shell.tasker.setMulti(emptySet())
             else -> shell.tasker.setView(View.Notes)
         }
     }
-    BackHandler(shell.layers.isNotEmpty() || state.selected != null || state.note != null && !alone || state.multi.isNotEmpty() || state.view != View.Notes, back)
+    // As [back], without going there.
+    fun before(): Pair<Scene, Scene?> {
+        val layers = shell.layers.toList()
+        return when {
+            two && layers.lastOrNull() == over -> scenes(state, layers.filterNot { it.ofSettings })
+            layers.isNotEmpty() -> scenes(state, layers.dropLast(1))
+            else -> scenes(shell.tasker.peek() ?: when {
+                itemOpen != null -> state.copy(selected = null)
+                state.note != null -> state.copy(note = null)
+                state.multi.isNotEmpty() -> state
+                else -> state.copy(view = View.Notes, note = null)
+            }, layers)
+        }
+    }
+    // Off where there is nothing to go back to: the system then shows its own way out.
+    val swipe = rememberBackSwipe(main, shell.layers.isNotEmpty() || state.trail.isNotEmpty() || state.selected != null || state.note != null && !alone || state.multi.isNotEmpty() || state.view != View.Notes, { before() }, { beside }, back)
     val kept = rememberSaveableStateHolder()
     val focus = LocalFocusManager.current
     LaunchedEffect(viewer != null) { if (viewer != null) focus.clearFocus() }
@@ -149,35 +192,39 @@ fun Home(state: TaskerState) {
                         if (panes.widths == Widths.Large) shell.tasker.setProjectsFolded(!state.projectsFolded) else scope.launch { drawer.open() }
                     }
                     AnimatedVisibility(fixed, enter = expandHorizontally(), exit = shrinkHorizontally()) {
-                        PermanentDrawerSheet(Modifier.width(300.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Vertical)) { Drawer(state, chosen) }
+                        PermanentDrawerSheet(Modifier.width(300.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Top)) { Drawer(state, chosen) }
                     }
                     // The rail has taken the inset at the start already.
                     Row(Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)) else Modifier)) {
-                        AnimatedContent(main, Modifier.weight(1f), transitionSpec = { (fadeIn() togetherWith fadeOut()) }, label = "scene") { scene ->
-                            CompositionLocalProvider(LocalShared provides shared, LocalScene provides this@AnimatedContent) {
-                                kept.SaveableStateProvider(scene.toString()) {
-                                    when (scene) {
-                                        Scene.Main -> Main(state, compact, add) { scope.launch { drawer.open() } }
-                                        is Scene.Item -> ItemScreen(state, scene.id, false, back)
-                                        is Scene.Page -> PageScreen(state, scene.id, false, back)
-                                        is Scene.Over -> Over(state, scene.layer, back)
+                        swipe.scenes.AnimatedContent(Modifier.weight(1f), transitionSpec = { swipeSpec(swipe.held) }) { scene ->
+                            // While a finger holds the page, nothing grows out of a row: the page goes back as a whole.
+                            Box(swipe.look(scene)) {
+                                CompositionLocalProvider(LocalShared provides shared.takeUnless { swipe.held }, LocalScene provides this@AnimatedContent) {
+                                    kept.SaveableStateProvider(scene.toString()) {
+                                        when (scene) {
+                                            Scene.Main -> Main(state, compact, add) { scope.launch { drawer.open() } }
+                                            is Scene.Item -> ItemScreen(state, scene.id, false, back)
+                                            is Scene.Page -> PageScreen(state, scene.id, false, back)
+                                            is Scene.Over -> Over(state, scene.layer, back)
+                                            Scene.Settings -> SettingsPanes(state, page, back)
+                                        }
                                     }
                                 }
                             }
-                    }
-                    AnimatedVisibility(beside != null, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
-                        var last by remember { mutableStateOf(beside) }
-                        if (beside != null) last = beside
-                        Surface(Modifier.width(wide.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                            AnimatedContent(last, label = "side") { s ->
-                                when (s) {
-                                    is Scene.Item -> ItemScreen(state, s.id, true) { shell.tasker.select(null) }
-                                    is Scene.Page -> PageScreen(state, s.id, true) { shell.tasker.openNote(null) }
-                                    else -> {}
+                        }
+                        AnimatedVisibility(beside != null, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                            var last by remember { mutableStateOf(beside) }
+                            if (beside != null) last = beside
+                            Surface(Modifier.width(wide.dp).fillMaxHeight().then(swipe.side), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                                AnimatedContent(last, label = "side") { s ->
+                                    when (s) {
+                                        is Scene.Item -> ItemScreen(state, s.id, true) { shell.tasker.select(null) }
+                                        is Scene.Page -> PageScreen(state, s.id, true) { shell.tasker.openNote(null) }
+                                        else -> {}
+                                    }
                                 }
                             }
                         }
-                    }
                     }
                 }
             }
@@ -195,11 +242,25 @@ fun Home(state: TaskerState) {
     CompositionLocalProvider(LocalRail provides rail) {
         // One drawer for every width, so that nothing below starts over when the window changes.
         ModalNavigationDrawer(
-            { ModalDrawerSheet { if (!fixed && !alone) Drawer(state, chosen) } }, drawerState = drawer,
+            { ModalDrawerSheet(drawer, windowInsets = if (rail) DrawerDefaults.windowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Start) else DrawerDefaults.windowInsets) { if (!fixed && !alone) Drawer(state, chosen) } }, drawerState = drawer,
             gesturesEnabled = drawer.isOpen || !alone && panes.widths != Widths.Large && main == Scene.Main && viewer == null && state.view != View.SkillTree, content = content,
         )
-        if (drawer.isOpen) BackHandler { scope.launch { drawer.close() } }
         Dialogs(state)
+    }
+}
+
+private val Layer.ofSettings get() = this == Layer.Settings || this == Layer.About || this is Layer.SettingsPart
+
+/** [page]: what is on top of the layers; null while the screen leaves. Nothing chosen: the profile. */
+@Composable
+private fun SettingsPanes(state: TaskerState, page: Layer?, back: () -> Unit) {
+    var last by remember { mutableStateOf(page) }
+    if (page != null) last = page
+    val shown = last?.takeIf { it != Layer.Settings } ?: Layer.SettingsPart(Layer.SettingsPart.Part.Profile)
+    Row {
+        Box(Modifier.width(320.dp)) { SettingsScreen(state, back, shown) }
+        // The page starts at its top; the list keeps its place.
+        Box(Modifier.weight(1f)) { key(shown) { if (shown is Layer.SettingsPart) SettingsPartScreen(state, shown.part, null) else AboutScreen(null) } }
     }
 }
 
@@ -278,7 +339,7 @@ private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, openDraw
                     View.SkillTree -> SkillTreeView(state, padding)
                     View.Plan -> Plan(state, padding)
                     View.Timeline -> TimelineView(state, padding)
-                    View.Design -> DesignBook(state, padding)
+                    View.Design -> DesignBook(state, padding) { id -> ItemScreen(state, id, false, null) }
                     View.Images -> Images(state, padding, folder) { folder = it }
                     View.Archive -> Archive(state, padding)
                     View.Trash -> Trash(state, padding)

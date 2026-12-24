@@ -100,7 +100,7 @@ fun CatalogTable(c: Catalog, modifier: Modifier = Modifier, onCell: ((CatalogRow
                                 v.isEmpty() -> {}
                                 col.type == "image" -> AsyncImage(shell.tasker.imageUrl(v.substringAfterLast('/'), small = true), null, Modifier.size(56.dp).clip(MaterialTheme.shapes.small), contentScale = ContentScale.Crop)
                                 col.type == "task" -> (ws?.task(v) ?: v.removePrefix("$").toIntOrNull()?.let { r -> ws?.tasks?.find { it.ref == r } }).let { t ->
-                                    Text(t?.let { titleOf(it.title) } ?: v, if (t != null && onCell == null) Modifier.clickable { shell.tasker.select(t.id) } else Modifier, MaterialTheme.colorScheme.primary)
+                                    Text(t?.let { titleOf(it.title) } ?: v, if (t != null && onCell == null) Modifier.clickable { shell.tasker.goOn(t.id) } else Modifier, MaterialTheme.colorScheme.primary)
                                 }
                                 else -> Text(v, style = MaterialTheme.typography.bodyMedium)
                             }

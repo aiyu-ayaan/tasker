@@ -46,12 +46,18 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
         // Until somebody folds it, a project shows its pages while it is the one at hand.
         val closed = state.collapsed[p.id] ?: !(current || node.kids.isNotEmpty() || pages.any { it.id == state.note })
         item(p.id) {
-            Entry(current, depth, { t.setScope(p.id); onDone() }, { shell.menu(p.name) { projectMenu(shell, p.id) } }) {
+            // With a rail the panel is narrow for its names: only the chosen project has the button, the others in their menu.
+            val adds = (!rail || current) && state.mayEdit(p.id) && (pages.isNotEmpty() || p.mode != ProjectMode.Tasks)
+            Entry(current, depth, { t.setScope(p.id); onDone() }, { shell.menu(p.name) { projectMenu(shell, p.id, onDone) } }, tight = rail) {
                 ProjectMark(p, 14.dp)
                 Column(Modifier.weight(1f)) { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall); boot.access[p.id]?.owner?.let { Small(stringResource(R.string.shared_by, it.name)) } }
-                withSubProjects(ws.projects, p.id).sumOf { open[it] ?: 0 }.takeIf { it > 0 }?.let { Small(it.toString()) }
-                if (state.mayEdit(p.id) && (pages.isNotEmpty() || p.mode != ProjectMode.Tasks)) IconButton({ addPage(shell, p.id, null); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_page_in, p.name)) }
-                if (pages.isNotEmpty() || node.kids.isNotEmpty()) FoldButton(closed, p.name) { t.setCollapsed(p.id, it) }
+                withSubProjects(ws.projects, p.id).sumOf { open[it] ?: 0 }.takeIf { it > 0 && !(rail && adds) }?.let { Small(it.toString()) }
+                // Beside a rail the two buttons stand without a gap between them.
+                val folds = pages.isNotEmpty() || node.kids.isNotEmpty()
+                if (adds || folds) Row(horizontalArrangement = Arrangement.spacedBy(if (rail) 0.dp else 12.dp)) {
+                    if (adds) IconButton({ addPage(shell, p.id, null); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_page_in, p.name)) }
+                    if (folds) FoldButton(closed, p.name) { t.setCollapsed(p.id, it) }
+                }
             }
         }
         if (closed) return
@@ -59,7 +65,9 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
         noteTree(pages).forEach { page(it, depth + 1, state, shell, onDone) }
     }
     Column(Modifier.fillMaxHeight()) {
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
+        // With a rail nothing stands below the list: it runs to the lower edge.
+        val below = if (rail) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = if (rail) 8.dp else 12.dp, top = 12.dp, end = if (rail) 8.dp else 12.dp, bottom = 12.dp + below)) {
             item {
                 Row(Modifier.padding(start = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     TaskerMark(Modifier.size(28.dp)); Text(stringResource(R.string.tasker), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
@@ -137,7 +145,7 @@ private fun LazyListScope.filters(state: TaskerState, ws: Workspace, shell: Shel
 }
 
 @Composable
-private fun Entry(on: Boolean, depth: Int, onClick: () -> Unit, onMenu: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) = Row(
+private fun Entry(on: Boolean, depth: Int, onClick: () -> Unit, onMenu: (() -> Unit)? = null, tight: Boolean = false, content: @Composable RowScope.() -> Unit) = Row(
     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-        .combinedClickable(onLongClick = onMenu, onClick = onClick).heightIn(min = 48.dp).padding(start = 16.dp + 16.dp * depth, end = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically, content = content,
+        .combinedClickable(onLongClick = onMenu, onClick = onClick).heightIn(min = 48.dp).padding(start = (if (tight) 12.dp else 16.dp) + 16.dp * depth, end = if (tight) 4.dp else 12.dp), Arrangement.spacedBy(if (tight) 8.dp else 12.dp), Alignment.CenterVertically, content = content,
 )

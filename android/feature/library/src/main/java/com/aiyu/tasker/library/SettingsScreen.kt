@@ -27,6 +27,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.net.ApiException
 import com.aiyu.tasker.engine.store.*
@@ -42,13 +44,23 @@ import kotlinx.serialization.json.JsonPrimitive
 private val Fonts = listOf("jetbrains" to "JetBrains Mono", "plex" to "IBM Plex Sans", "grotesk" to "Space Grotesk", "literata" to "Literata")
 private val Themes = listOf("system" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark)
 
-/** The list of the settings, as the system has it: every entry leads to a screen with its options. */
+/** Where an entry leads, and whether that is the page beside the list. */
+private class Goes(val on: Boolean, val go: () -> Unit)
+
+/**
+ * The list of the settings, as the system has it: every entry leads to a screen with its options.
+ * [marked]: the page that stands beside the list on a wide screen; choosing another one takes its place.
+ */
 @Composable
-fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
+fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null) {
     val shell = LocalShell.current
     val account = state.account
     val known = state.connections
-    fun to(part: Part): () -> Unit = { shell.open(Layer.SettingsPart(part)) }
+    fun to(layer: Layer) = Goes(marked == layer) {
+        if (marked != null) shell.layers.removeAll { it is Layer.SettingsPart || it == Layer.About }
+        shell.open(layer)
+    }
+    fun to(part: Part) = to(Layer.SettingsPart(part))
     LaunchedEffect(account?.id) { if (account != null) try { shell.tasker.loadConnections() } catch (_: ApiException) { /* An older server, or no connection: the entry stays away. */ } }
     SettingsPage(stringResource(R.string.settings), onBack, {
         Group {
@@ -70,14 +82,14 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
         Group {
             Entry(stringResource(if (account != null) R.string.server_sign_out else R.string.server), (state.phase as? Phase.Open)?.server.orEmpty(), Icons.Rounded.Dns, to(Part.Server))
             Entry(stringResource(R.string.updates), stringResource(R.string.updates_hint), Icons.Rounded.SystemUpdate, to(Part.Updates))
-            Entry(stringResource(R.string.about), stringResource(R.string.about_hint), Icons.Rounded.Info) { shell.open(Layer.About) }
+            Entry(stringResource(R.string.about), stringResource(R.string.about_hint), Icons.Rounded.Info, to(Layer.About))
         }
     })
 }
 
 /** One entry of the list. */
 @Composable
-fun SettingsPartScreen(state: TaskerState, part: Part, onBack: () -> Unit) {
+fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
     val account = state.account
     val title = when (part) {
         Part.Profile -> R.string.profile
@@ -108,12 +120,12 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: () -> Unit) {
 private fun Group(content: @Composable ColumnScope.() -> Unit) = Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(content = content) }
 
 @Composable
-private fun Entry(title: String, hint: String, icon: ImageVector, onClick: () -> Unit) = Entry(title, hint, { Icon(icon, null) }, onClick)
+private fun Entry(title: String, hint: String, icon: ImageVector, to: Goes) = Entry(title, hint, { Icon(icon, null) }, to)
 
 @Composable
-private fun Entry(title: String, hint: String, leading: @Composable () -> Unit, onClick: () -> Unit) = ListItem(
-    { Text(title) }, Modifier.clickable(role = Role.Button, onClick = onClick), supportingContent = { Text(hint) }, leadingContent = leading,
-    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+private fun Entry(title: String, hint: String, leading: @Composable () -> Unit, to: Goes) = ListItem(
+    { Text(title) }, Modifier.semantics { selected = to.on }.clickable(role = Role.Button, onClick = to.go), supportingContent = { Text(hint) }, leadingContent = leading,
+    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }, colors = ListItemDefaults.colors(containerColor = if (to.on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
 )
 
 @Composable

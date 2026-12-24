@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
@@ -76,8 +77,9 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
         if (work.next.isNotEmpty()) item(key = "next") { SectionTitle(stringResource(R.string.up_next), Modifier.padding(horizontal = 12.dp).padding(top = 8.dp)) }
         items(work.next, { "t-${it.id}" }) { t -> Line(ws, t, state, many, Modifier.animateItem()) }
     }
-    val log: LazyListScope.() -> Unit = {
-        if (parts.tasks) item(key = "pages") { SectionTitle(stringResource(R.string.pages), Modifier.padding(horizontal = 12.dp).padding(top = 8.dp)) }
+    // Under the tasks the heading keeps its distance; beside them it stands on one line with theirs.
+    fun LazyListScope.log(above: Dp) {
+        if (parts.tasks) item(key = "pages") { SectionTitle(stringResource(R.string.pages), Modifier.padding(horizontal = 12.dp).padding(top = above)) }
         if (notes.isEmpty()) item(key = "nopages") { EmptyState(Icons.Rounded.Description, stringResource(R.string.no_pages), stringResource(R.string.no_pages_hint)) }
         for (d in days) {
             item(key = "d-${d.day}") { Text(dayLabel(d.day, d.ago), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
@@ -91,10 +93,10 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= 760.dp && parts.tasks && pages) Row(Modifier.widthIn(max = 1200.dp).align(Alignment.TopCenter)) {
             LazyColumn(Modifier.weight(1f), left, inset, content = tasks)
-            LazyColumn(Modifier.weight(1f), right, inset, content = log)
+            LazyColumn(Modifier.weight(1f), right, inset) { log(0.dp) }
         } else LazyColumn(Modifier.fillMaxSize(), left, inset) {
             if (parts.tasks) tasks()
-            if (pages) log()
+            if (pages) log(8.dp)
         }
     }
 }

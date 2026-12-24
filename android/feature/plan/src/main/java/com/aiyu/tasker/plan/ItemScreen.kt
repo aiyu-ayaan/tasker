@@ -31,7 +31,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** What the desktop shows beside the list: a task, milestone or release with everything about it. */
 @Composable
-fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Unit) {
+fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: (() -> Unit)?) {
     val shell = LocalShell.current
     val ws = state.ws ?: return
     // An archived task or milestone comes with the archive.
@@ -42,15 +42,22 @@ fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     val scroll = remember(id) { shell.scrolls.getOrPut(id) { ScrollState(0) } }
     val side = if (isCompact()) 16.dp else 24.dp
     Scaffold(
-        Modifier.fillMaxSize().sharedSurface(if (item is Task) "task-$id" else "item-$id"),
+        // Without [onBack] it is a part of the design book, where its row already has the same key.
+        Modifier.fillMaxSize().then(if (onBack == null) Modifier else Modifier.sharedSurface(if (item is Task) "task-$id" else "item-$id")),
         containerColor = if (beside) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = runsToTheEdge(),
         topBar = {
             TopAppBar(
                 title = {
                     if (item != null) TextButton({ copy("$${item.ref}") }) { Text("$${item.ref}") }
                     else Text(stringResource(R.string.release))
                 },
-                navigationIcon = { IconButton(onBack) { Icon(if (beside) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(if (beside) R.string.close else R.string.back)) } },
+                navigationIcon = {
+                    if (onBack != null) Row {
+                        if (beside && state.sideBefore()) PreviousButton()
+                        IconButton(onBack) { Icon(if (beside) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(if (beside) R.string.close else R.string.back)) }
+                    }
+                },
                 actions = {
                     PeopleHere(state)
                     if (item != null) IconButton({ shell.open(Layer.Graph(item.projectId, id)) }) { Icon(Icons.Rounded.AccountTree, stringResource(R.string.show_graph)) }
@@ -61,7 +68,7 @@ fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(scroll).padding(horizontal = side).padding(bottom = 48.dp),
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(scroll).navigationBarsPadding().padding(horizontal = side).padding(bottom = 48.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp), Arrangement.spacedBy(12.dp)) {
@@ -121,7 +128,7 @@ private fun TaskBody(state: TaskerState, ws: Workspace, task: Task) {
                         secs.map { s -> MenuItem.Entry("§${s.num} ${titleOf(s.task.title)}", check = s == cur) { set("sectionId" to js(s.task.id)) } }
                 }
             }, { Text(cur?.let { "§${it.num} ${titleOf(it.task.title)}" } ?: design, maxLines = 1, overflow = TextOverflow.Ellipsis) }, enabled = may)
-            if (cur != null) IconButton({ t.setView(View.Design); t.select(cur.task.id) }) { Icon(Icons.Rounded.OpenInNew, stringResource(R.string.open_in_design)) }
+            if (cur != null) IconButton({ t.step { t.setView(View.Design); t.select(cur.task.id) } }) { Icon(Icons.Rounded.OpenInNew, stringResource(R.string.open_in_design)) }
         }
         val tags = effectiveTags(ws, task)
         for (g in tags.own) Tag(g)
@@ -169,7 +176,7 @@ private fun MilestoneBody(state: TaskerState, ws: Workspace, m: Milestone) {
     PagesOf(ws, m)
     Burnup(state, ws, m)
     SectionTitle(stringResource(R.string.tasks), count = stats.count.toString()) {
-        if (may) TextButton({ shell.scope.attempt(shell) { t.select(t.addTask("", Place(m.projectId, milestoneId = m.id))) } }) { Icon(Icons.Rounded.Add, null); Text(stringResource(R.string.new_task)) }
+        if (may) TextButton({ shell.scope.attempt(shell) { t.goOn(t.addTask("", Place(m.projectId, milestoneId = m.id))) } }) { Icon(Icons.Rounded.Add, null); Text(stringResource(R.string.new_task)) }
     }
     Column { for (k in if (m.isArchived()) ws.msAllRoots(m) else ws.msRoots(m)) TreeRow(state, ws, k, 0) }
     Dependencies(state, ws, m, may)
@@ -205,7 +212,7 @@ private fun CoverPicture(ws: Workspace, task: Task) {
 private fun Crumbs(ws: Workspace, task: Task) {
     val shell = LocalShell.current
     val p = ws.project(task.projectId)
-    @Composable fun step(text: String, id: String? = null) { Small("/"); Small(text, if (id != null) Modifier.clip(MaterialTheme.shapes.small).clickable { shell.tasker.select(id) }.padding(horizontal = 4.dp, vertical = 8.dp) else Modifier) }
+    @Composable fun step(text: String, id: String? = null) { Small("/"); Small(text, if (id != null) Modifier.clip(MaterialTheme.shapes.small).clickable { shell.tasker.goOn(id) }.padding(horizontal = 4.dp, vertical = 8.dp) else Modifier) }
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         if (p != null) { ProjectMark(p); Small(p.name) }
         when (val place = placeLabel(ws, task)) {
@@ -296,7 +303,7 @@ private fun needMenu(shell: Shell, ws: Workspace, x: Item): List<MenuItem> = lis
 @Composable
 internal fun ItemLine(ws: Workspace, x: Item, end: @Composable RowScope.() -> Unit) {
     val shell = LocalShell.current
-    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { shell.tasker.select(x.id) }.heightIn(min = 48.dp).padding(start = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { shell.tasker.goOn(x.id) }.heightIn(min = 48.dp).padding(start = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         StatusMark(if (x is Task) shownStatus(ws, x) else ownStatus(x))
         Text(titleOf(x.title), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         end()
@@ -309,7 +316,7 @@ private fun Subtasks(state: TaskerState, ws: Workspace, task: Task, may: Boolean
     val shell = LocalShell.current
     val root = ws.root(task)
     SectionTitle(stringResource(if (ws.isDoc(task)) R.string.subsections else R.string.subtasks), count = ws.countedKids(task.id).size.takeIf { it > 0 }?.toString()) {
-        if (may) TextButton({ shell.scope.attempt(shell) { shell.tasker.select(shell.tasker.addTask("", Place(task.projectId, parentId = task.id))) } }) { Icon(Icons.Rounded.Add, null); Text(stringResource(R.string.add)) }
+        if (may) TextButton({ shell.scope.attempt(shell) { shell.tasker.goOn(shell.tasker.addTask("", Place(task.projectId, parentId = task.id))) } }) { Icon(Icons.Rounded.Add, null); Text(stringResource(R.string.add)) }
     }
     if (root.id != task.id || ws.kids(root.id).isNotEmpty()) Column { TreeRow(state, ws, root, 0, task.id) }
 }
@@ -322,7 +329,7 @@ internal fun TreeRow(state: TaskerState, ws: Workspace, t: Task, depth: Int, at:
     Column {
         // Its row in the list already carries the surface that grows; here it would be there twice.
         CompositionLocalProvider(LocalShared provides null) {
-            TaskRow(ws, t, depth = depth, picked = t.id == at, canEdit = state.mayEdit(t.projectId), fold = if (kids.isEmpty()) null else ({ FoldButton(closed, t.title) { closed = it } }), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.select(t.id) }
+            TaskRow(ws, t, depth = depth, picked = t.id == at, canEdit = state.mayEdit(t.projectId), fold = if (kids.isEmpty()) null else ({ FoldButton(closed, t.title) { closed = it } }), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.goOn(t.id) }
         }
         if (!closed) for (k in kids) TreeRow(state, ws, k, depth + 1, at)
     }

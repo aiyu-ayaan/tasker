@@ -56,7 +56,7 @@ internal fun SectionWork(state: TaskerState, ws: Workspace, s: Task, may: Boolea
     SectionTitle(stringResource(R.string.implementation), count = tasks.size.takeIf { it > 0 }?.let { "${tasks.count { x -> x.isDone() }}/$it" }) {
         if (may) {
             TextButton({ shell.menu(link) { listOf(MenuItem.Filter(stringResource(R.string.search))) + ws.tasks.filter { it.projectId == s.projectId && ws.isActive(it) && !ws.isDoc(it) && it.sectionId != s.id }.map { x -> MenuItem.Entry("$${x.ref} ${titleOf(x.title)}", { StatusMark(shownStatus(ws, x)) }) { t.patch("task", x.id, mapOf("sectionId" to js(s.id))) } } } }) { Text(link) }
-            TextButton({ shell.scope.attempt(shell) { t.select(t.addTask("", Place(s.projectId), fields("sectionId" to js(s.id)))) } }) { Text(stringResource(R.string.new_task)) }
+            TextButton({ shell.scope.attempt(shell) { t.goOn(t.addTask("", Place(s.projectId), fields("sectionId" to js(s.id)))) } }) { Text(stringResource(R.string.new_task)) }
         }
     }
     if (tasks.isEmpty() && s.maturity == Maturity.Settled) Hint(stringResource(R.string.settled_no_task))

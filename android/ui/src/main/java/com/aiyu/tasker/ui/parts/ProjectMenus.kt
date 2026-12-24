@@ -44,7 +44,7 @@ fun iconItems(icons: List<String>, current: String, set: (String) -> Unit): List
 
 /** `projectMenu` in `src/client/ui/rowMenu.ts`. */
 @Composable
-fun projectMenu(shell: Shell, id: String): List<MenuItem> {
+fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuItem> {
     val state by shell.tasker.state.collectAsState()
     val ws = state.ws ?: return emptyList()
     val p = ws.project(id) ?: return emptyList()
@@ -52,8 +52,11 @@ fun projectMenu(shell: Shell, id: String): List<MenuItem> {
     val copy = rememberCopy()
     val open = MenuItem.Entry(stringResource(R.string.open)) { t.setScope(id) }
     val copyLink = MenuItem.Entry(stringResource(R.string.copy_link)) { copy(t.api.shareLink(id)) }
-    if (!state.owns(id)) return listOf(
-        open, copyLink, MenuItem.Line,
+    // As `addPage`, which lives with the pages.
+    val newPage = MenuItem.Entry(stringResource(R.string.new_page)) { shell.scope.attempt(shell) { t.openNote(t.addNote(id, null)) }; onPage() }
+        .takeIf { state.mayEdit(id) && (p.mode != ProjectMode.Tasks || state.pages.any { it.projectId == id }) }
+    if (!state.owns(id)) return listOfNotNull(
+        open, newPage, copyLink, MenuItem.Line,
         MenuItem.Entry(stringResource(R.string.leave), danger = true, enabled = state.account != null && ws.project(p.parentId) == null) { t.leaveShared(id) },
     )
     val has = state.boot?.let { projectContent(it, id) }
@@ -96,6 +99,7 @@ fun projectMenu(shell: Shell, id: String): List<MenuItem> {
         }),
         MenuItem.Line,
         MenuItem.Entry(stringResource(R.string.new_task)) { t.setScope(id); t.setView(View.Plan); shell.open(Layer.QuickAdd) },
+    ) + listOfNotNull(newPage) + listOf(
         MenuItem.Line,
         MenuItem.Entry(stringResource(R.string.to_trash), danger = true, enabled = ws.projects.size > 1) { t.trash("project", id) },
         MenuItem.Entry(forever, danger = true, enabled = ws.projects.size > 1) { shell.confirm = Confirm(forever, foreverText, forever) { t.destroy("project", id) } },

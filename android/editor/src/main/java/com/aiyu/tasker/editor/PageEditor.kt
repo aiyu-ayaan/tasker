@@ -137,7 +137,7 @@ fun PageEditor(
         }
         Transfer(services, Modifier.align(Alignment.TopCenter))
         state.asking?.let { AskAi(state, it, services) }
-        if (state.writable && state.path != null) EditorBar(state, services, Modifier.align(Alignment.BottomCenter).padding(8.dp))
+        if (state.writable && state.path != null) EditorBar(state, services, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp))
     }
 }
 

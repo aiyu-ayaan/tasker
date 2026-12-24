@@ -76,7 +76,7 @@ fun GraphScreen(state: TaskerState, projectId: String, focusId: String?, onBack:
                 if (linking != null) Text(stringResource(R.string.link_pick, titleOf(x.title))) else Text(titleOf(x.title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                     if (linking != null) TextButton({ linking = null }) { Text(stringResource(R.string.cancel)) } else {
-                        Button({ onBack(); shell.tasker.select(x.id) }) { Text(stringResource(R.string.open_details)) }
+                        Button({ onBack(); shell.tasker.goOn(x.id) }) { Text(stringResource(R.string.open_details)) }
                         if (may) FilledTonalButton({ linking = x.id }) { Text(stringResource(R.string.link_from)) }
                         for (d in x.deps.mapNotNull(all::get)) if (may) OutlinedButton({ shell.tasker.removeDependency(x.id, d.id) }) { Icon(Icons.Rounded.LinkOff, null); Spacer(Modifier.width(6.dp)); Text(titleOf(d.title), Modifier.widthIn(max = 180.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
@@ -117,7 +117,7 @@ private fun Node(ws: Workspace, x: Item, picked: Boolean, color: Color, faded: B
 fun SkillTreeView(state: TaskerState, padding: PaddingValues) {
     val shell = LocalShell.current
     val ws = state.ws ?: return
-    if (state.scope == TaskerState.ALL) return Column(Modifier.padding(padding).padding(16.dp)) {
+    if (state.scope == TaskerState.ALL) return Column(Modifier.padding(padding).padding(16.dp).atMost(480.dp)) {
         EmptyState(Icons.Rounded.AccountTree, stringResource(R.string.tree_one_project), stringResource(R.string.tree_one_project_hint))
         for (p in ws.projects) ListItem({ Text(p.name) }, Modifier.clip(MaterialTheme.shapes.medium).combinedClickable { shell.tasker.setScope(p.id) }, leadingContent = { ProjectMark(p) })
     }

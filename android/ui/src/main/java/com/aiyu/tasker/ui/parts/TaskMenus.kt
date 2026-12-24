@@ -1,5 +1,6 @@
 package com.aiyu.tasker.ui.parts
 
+import com.aiyu.tasker.engine.store.Tasker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,6 +28,9 @@ import kotlinx.serialization.json.buildJsonObject
 
 fun js(v: String?): JsonElement = if (v == null) JsonNull else JsonPrimitive(v)
 fun js(v: List<String>): JsonElement = JsonArray(v.map(::JsonPrimitive))
+
+/** Opens [id] from something that is open, so that back returns to it. */
+fun Tasker.goOn(id: String?) = step { select(id) }
 
 /** Asks the server for something new; what goes wrong is said at the bottom of the screen. */
 fun CoroutineScope.attempt(shell: Shell, what: suspend () -> Unit) {
@@ -105,7 +109,7 @@ fun taskMenu(shell: Shell, id: String): List<MenuItem> {
     val tasker = shell.tasker
     val scope = shell.scope
     val copy = rememberCopy()
-    val open = MenuItem.Entry(stringResource(R.string.open_details)) { tasker.select(id) }
+    val open = MenuItem.Entry(stringResource(R.string.open_details)) { tasker.goOn(id) }
     val copyRef = MenuItem.Entry(stringResource(R.string.copy_ref, t.ref)) { copy("$${t.ref}") }
     if (!state.mayEdit(t.projectId)) return listOf(open, copyRef)
     val doc = ws.isDoc(t)
@@ -133,9 +137,9 @@ fun taskMenu(shell: Shell, id: String): List<MenuItem> {
         }))
         add(MenuItem.Line)
         add(MenuItem.Entry(stringResource(if (doc) R.string.new_section_below else R.string.new_task_below)) {
-            scope.attempt(shell) { tasker.select(tasker.addTask("", Place(t.projectId, t.parentId, beside.milestoneId, beside.groupId, doc = t.doc && t.parentId == null, index = siblings(ws, t).indexOf(t) + 1))) }
+            scope.attempt(shell) { tasker.goOn(tasker.addTask("", Place(t.projectId, t.parentId, beside.milestoneId, beside.groupId, doc = t.doc && t.parentId == null, index = siblings(ws, t).indexOf(t) + 1))) }
         })
-        add(MenuItem.Entry(stringResource(if (doc) R.string.new_subsection else R.string.new_subtask)) { scope.attempt(shell) { tasker.select(tasker.addTask("", Place(t.projectId, parentId = id))) } })
+        add(MenuItem.Entry(stringResource(if (doc) R.string.new_subsection else R.string.new_subtask)) { scope.attempt(shell) { tasker.goOn(tasker.addTask("", Place(t.projectId, parentId = id))) } })
         add(MenuItem.Line)
         if (!doc) add(MenuItem.Entry(stringResource(R.string.move_to), sub = { placeMenu(shell, ws, t.projectId, t) { tasker.move(id, it) } }))
         add(MenuItem.Entry(stringResource(R.string.move_to_project), sub = { projectsMenu(ws, state::mayEdit, t.projectId) { tasker.move(id, Place(projectId = it, doc = doc)) } }))
@@ -176,7 +180,7 @@ fun milestoneMenu(shell: Shell, id: String): List<MenuItem> {
     val ws = state.ws ?: return emptyList()
     val m = ws.milestone(id) ?: return emptyList()
     val tasker = shell.tasker
-    val open = MenuItem.Entry(stringResource(R.string.open_details)) { tasker.select(id) }
+    val open = MenuItem.Entry(stringResource(R.string.open_details)) { tasker.goOn(id) }
     if (!state.mayEdit(m.projectId)) return listOf(open)
     val rename = stringResource(R.string.rename)
     val save = stringResource(R.string.save)
@@ -187,7 +191,7 @@ fun milestoneMenu(shell: Shell, id: String): List<MenuItem> {
         open,
         MenuItem.Entry(stringResource(R.string.show_graph)) { shell.open(Layer.Graph(m.projectId, id)) },
         MenuItem.Entry(rename) { shell.prompt = Prompt(rename, m.title, action = save) { tasker.patch("milestone", id, mapOf("title" to JsonPrimitive(it))) } },
-        MenuItem.Entry(stringResource(R.string.new_task_inside)) { shell.scope.attempt(shell) { tasker.select(tasker.addTask("", Place(m.projectId, milestoneId = id))) } },
+        MenuItem.Entry(stringResource(R.string.new_task_inside)) { shell.scope.attempt(shell) { tasker.goOn(tasker.addTask("", Place(m.projectId, milestoneId = id))) } },
         MenuItem.Line,
         MenuItem.Entry(stringResource(R.string.status), sub = { milestoneStatusMenu(shell, m) }),
         MenuItem.Entry(stringResource(R.string.move_up), enabled = tasker.canMoveBy(id, -1)) { tasker.moveBy(id, -1) },
@@ -222,7 +226,7 @@ fun groupMenu(shell: Shell, projectId: String, group: Group?): List<MenuItem> {
     val rename = stringResource(R.string.rename)
     val save = stringResource(R.string.save)
     return buildList {
-        add(MenuItem.Entry(stringResource(R.string.new_task_here)) { shell.scope.attempt(shell) { tasker.select(tasker.addTask("", Place(projectId, groupId = group?.id))) } })
+        add(MenuItem.Entry(stringResource(R.string.new_task_here)) { shell.scope.attempt(shell) { tasker.goOn(tasker.addTask("", Place(projectId, groupId = group?.id))) } })
         if (group != null) {
             add(MenuItem.Entry(rename) { shell.prompt = Prompt(rename, group.title, action = save) { tasker.patch("group", group.id, mapOf("title" to JsonPrimitive(it))) } })
             add(MenuItem.Entry(stringResource(R.string.move_up), enabled = tasker.canMoveBy(group.id, -1)) { tasker.moveBy(group.id, -1) })

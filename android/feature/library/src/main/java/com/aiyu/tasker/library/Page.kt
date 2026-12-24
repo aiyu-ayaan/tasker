@@ -12,20 +12,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aiyu.tasker.ui.R
-import com.aiyu.tasker.ui.parts.windowWidth
 
-/** A screen of the settings: one column, or two where there is room and something for the second. */
+/** A screen of the settings: one column, or two where there is room and something for the second. No [onBack] beside the list. */
 @Composable
-internal fun SettingsPage(title: String, onBack: () -> Unit, first: @Composable ColumnScope.() -> Unit, second: (@Composable ColumnScope.() -> Unit)? = null) {
-    Scaffold(topBar = { TopAppBar({ Text(title) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } }) }) { padding ->
-        val two = second != null && windowWidth() >= 840.dp
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (two) Row(Modifier.widthIn(max = 1100.dp), Arrangement.spacedBy(24.dp)) {
-                Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp), content = first)
-                Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp), content = second!!)
-            } else Column(Modifier.widthIn(max = 640.dp), Arrangement.spacedBy(12.dp)) {
-                first()
-                second?.invoke(this)
+internal fun SettingsPage(title: String, onBack: (() -> Unit)?, first: @Composable ColumnScope.() -> Unit, second: (@Composable ColumnScope.() -> Unit)? = null) {
+    Scaffold(topBar = { TopAppBar({ Text(title) }, navigationIcon = { if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } }) }) { padding ->
+        // By the width this screen has, which beside the list is not the window's.
+        BoxWithConstraints {
+            val two = second != null && maxWidth >= 840.dp
+            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (two) Row(Modifier.widthIn(max = 1100.dp), Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp), content = first)
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp), content = second!!)
+                } else Column(Modifier.widthIn(max = 640.dp), Arrangement.spacedBy(12.dp)) {
+                    first()
+                    second?.invoke(this)
+                }
             }
         }
     }

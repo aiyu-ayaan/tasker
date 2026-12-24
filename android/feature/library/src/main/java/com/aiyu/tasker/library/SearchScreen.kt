@@ -42,8 +42,7 @@ fun SearchScreen(state: TaskerState, onBack: () -> Unit) {
     val pages = remember(q, ws, state.pages, all, within) { if (q.isEmpty) emptyList() else searchNotes(state.pages, q, project, all, within).take(30) }
     fun go(id: String) { onBack(); shell.tasker.reveal(id) }
     Scaffold(Modifier.sharedSurface("search"), topBar = {
-        val column = if (isCompact()) Modifier else Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = 720.dp)
-        Row(Modifier.statusBarsPadding().then(column).padding(end = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Row(Modifier.statusBarsPadding().atMost(720.dp).padding(end = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
             SearchField(text, stringResource(R.string.search_hint), Modifier.focusRequester(focus)) { text = it }
         }
