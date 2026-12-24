@@ -163,8 +163,16 @@ class Tasker(
         )
     }
 
+    private var connecting: Job? = null
+
     /** In the scope of the store: the page that asked is gone as soon as the phase changes, and its scope with it. */
-    private suspend fun connect(ended: Boolean = false) = scope.launch {
+    private suspend fun connect(ended: Boolean = false) {
+        // An earlier one that is late must not sign out whoever has signed in meanwhile.
+        connecting?.cancel()
+        scope.launch { connecting(ended) }.also { connecting = it }.join()
+    }
+
+    private suspend fun connecting(ended: Boolean) {
         close()
         sealer.clear()
         s = fresh(Phase.Starting).copy(view = s.view, file = s.file, notice = s.notice)
@@ -191,7 +199,7 @@ class Tasker(
             else alone()
             watch()
         }
-    }.join()
+    }
 
     private var watching: Job? = null
 
@@ -776,6 +784,7 @@ class Tasker(
                 val again = c.record()?.let(::restored) ?: c
                 refused.remove(c)
                 again.started = true
+                refused += again
                 this.scope.launch { sortOut(again, again.refusal ?: return@launch) }
             }
             socket?.deliver(copy.unsent.toList())
@@ -790,7 +799,8 @@ class Tasker(
                 return false
             }
             if (s.boot == null) s = if (e.status == 0) s.copy(phase = Phase.Unreachable(address, "")) else s.copy(error = e.message.orEmpty())
-            if (!outbox.ready && (e.status == 0 || e.status >= 500)) watch()
+            // Below 300: something in between has answered, such as the sign-in page of a public network.
+            if (!outbox.ready && (e.status < 300 || e.status >= 500)) watch()
             return false
         } finally {
             if (mine == asked) s = s.copy(loading = false)

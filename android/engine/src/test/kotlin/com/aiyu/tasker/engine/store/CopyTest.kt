@@ -320,6 +320,8 @@ class CopyTest {
         assertEquals(emptyList<Clash>(), a.state.value.clashes)
         val b = begun()
         until("opens", b) { b.state.value.boot != null }
+        // The first try to load fails.
+        delay(500)
         noData = false
         until("the question is there", b, 20_000) { b.state.value.clashes.size == 1 && b.state.value.waiting == 0 }
         until("and written down", b) { "\"refused\"" !in kept("queue") && "\"clashes\":[]" !in kept("queue") }
