@@ -47,7 +47,7 @@ class OutboxTest {
                         trash.removeAll(ids)
                         ok("""{"count":1,"images":0,"undo":[{"op":"unpurge","rows":["${ids.joinToString()}"]}]}""")
                     }
-                    path == "/api/kind/task/t" -> { tasks.removeAll(listOf("t", "kid")); ok("""{"trashId":"new"}""") }
+                    path == "/api/steps" && "\"op\":\"trash\"" in body -> { tasks.removeAll(listOf("t", "kid")); ok("""{"count":1,"undo":[{"op":"untrash","trashId":"new"}]}""") }
                     path == "/api/steps" -> {
                         if ("unpurge" in body) trash.add(0, body.substringAfter("[\"").substringBefore("\"")) else tasks.addAll(listOf("t", "kid"))
                         ok("""{"count":1,"undo":[]}""")
@@ -104,7 +104,7 @@ class OutboxTest {
         until("back") { notice == Notice.Text.TakenBack }
         assertEquals(listOf("T keep", "Not this one"), t.state.value.notice!!.args)
         assertEquals(listOf("x3", "x2", "keep"), trash)
-        until("the other one") { asked.size == 2 }
+        until("the other one") { asked.count { it != "load" } == 2 }
         t.undo()
         assertEquals("only the one that was done can be undone", listOf("x3", "x2", "x1", "keep"), trash)
     }

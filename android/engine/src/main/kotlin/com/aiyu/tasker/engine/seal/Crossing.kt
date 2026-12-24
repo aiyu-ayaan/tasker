@@ -46,10 +46,10 @@ private fun Sealer.reseal(value: JsonPrimitive, label: Boolean, to: String?): Js
 }
 
 /** What the request has to bring along (`moving`). */
-internal suspend fun Sealer.bringTexts(moves: Map<String, String>, http: Http): JsonObject {
+internal suspend fun Sealer.bringTexts(moves: Map<String, String>, http: Http, queued: Boolean): JsonObject {
     // Before anything else: from the next request on nobody can write in these texts for a while.
     for ((id, to) in moves) for (p in listOf(homeOf(id), to)) if (p != null && isSealed(p)) need(p)
-    val got = http.send("POST", "/api/texts", obj("ids" to moves.keys, "to" to moves.values.distinct())).jsonObject
+    val got = http.send("POST", "/api/texts", obj("ids" to moves.keys, "to" to moves.values.distinct()), queued = queued).jsonObject
     val texts = got.getValue("texts").jsonArray.map { it.jsonObject }
     val up = texts.associate { it["id"].string() to it["up"].string() }
     fun goal(t: JsonObject): String {
@@ -73,7 +73,7 @@ internal suspend fun Sealer.bringTexts(moves: Map<String, String>, http: Http): 
         val to = goal(t)
         val name = mark["name"].string().orEmpty()
         val there = marks.find { it["projectId"].string() == to && it["name"].string().equals(name, ignoreCase = true) }
-            ?: http.send("POST", "/api/kind/mark", obj("projectId" to to, "emoji" to mark["emoji"], "name" to name)).jsonObject
+            ?: http.send("POST", "/api/kind/mark", obj("projectId" to to, "emoji" to mark["emoji"], "name" to name), queued = queued).jsonObject
         same[id] = there.getValue("id")
     }
     return obj("hold" to got["hold"], "texts" to swapped, "marks" to JsonObject(same))

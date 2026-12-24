@@ -572,6 +572,9 @@ data class GraphPoint(val x: Double, val y: Double)
 @Serializable
 data class GraphLayout(val nodes: Map<String, GraphPoint> = emptyMap(), val edges: Map<String, List<GraphPoint>> = emptyMap())
 
+/** The number as it is shown; what the server does not have yet has none. */
+fun refText(ref: Int): String = if (ref == 0) "$…" else "$$ref"
+
 fun Item.isArchived(): Boolean = archivedAt != null
 fun Release.isArchived(): Boolean = archivedAt != null
 fun Item.isDone(): Boolean = status == SetStatus.Done

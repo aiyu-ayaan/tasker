@@ -103,6 +103,8 @@ class SealedServerTest {
 
         // Together in one page, which nobody but these two could have made.
         val id = a.addNote(one, title = "Hidden page", desc = "Hello")
+        a.until("sent") { !it.unsent(id) }
+        b.until("arrived") { s -> s.boot!!.notes.any { it.id == id } }
         val pa = a.joinPage(id)!!
         val pb = b.joinPage(id)!!
         pa.until("a") { it.startsWith("Hello") }

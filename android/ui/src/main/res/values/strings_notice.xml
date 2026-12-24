@@ -2,13 +2,14 @@
     <string name="notice_failed">%1$s</string>
     <string name="notice_no_connection">No connection. The change was not saved.</string>
     <string name="notice_waiting">No connection. This is sent as soon as you are online again.</string>
-    <string name="notice_taken_back">“%1$s” is back. The server did not accept the change: %2$s</string>
-    <string name="notice_taken_back_many">%1$d entries are back. The server did not accept the change: %2$s</string>
+    <string name="notice_taken_back">“%1$s” is as it was before. %2$s</string>
+    <string name="notice_taken_back_many">%1$d entries are as they were before. %2$s</string>
     <string name="notice_nothing_to_undo">Nothing to undo</string>
     <string name="notice_undone">Undone</string>
     <string name="notice_undo_stale">Changed elsewhere in the meantime, so it can no longer be undone.</string>
     <string name="notice_stale">Changed elsewhere in the meantime. Nothing was changed, please try again.</string>
     <string name="notice_stale_reloaded">Changed elsewhere in the meantime. The newer state is shown.</string>
+    <string name="notice_same_elsewhere">Somebody else changed the same thing in the meantime.</string>
     <string name="notice_same_spot">The same spot was changed on another device. Your version was kept.</string>
     <string name="notice_project_created">Project “%1$s” created</string>
     <string name="notice_project_renamed">Project is now called “%1$s”</string>

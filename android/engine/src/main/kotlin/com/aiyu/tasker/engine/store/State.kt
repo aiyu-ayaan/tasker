@@ -56,6 +56,8 @@ data class Notice(
         /** The server refused it, so it is as before. args: title or number, what the server said. */
         TakenBack, TakenBackMany,
         NothingToUndo, Undone, UndoStale, Stale, StaleReloaded, SameSpot,
+        /** Also as the second arg of [TakenBack]. */
+        SameElsewhere,
         ProjectCreated, ProjectRenamed, LastProject, ProjectTrashed, ProjectDestroyed,
         TaskCreated, SubtasksCreated, Moved, MovedTo, NowUnsorted, NoTaskAbove, AlreadyTop, AlreadyUnsorted, OtherProject,
         Archived, ArchivedMany, NothingToArchive, Restored, Duplicated, NowMilestone, NowTask, ReleaseCreated,
@@ -140,6 +142,9 @@ data class TaskerState(
         }
 
     val spot: Spot get() = Spot(view, scope, note, selected)
+
+    /** Made here and not at the server yet: it has no number and no room to write in together. */
+    fun unsent(id: String): Boolean = boot?.let { b -> KINDS.values.any { it.find(b, id)?.version == 0 } } == true
 
     fun inView(projectId: String?): Boolean = scope == ALL || projectId in projectIds
 

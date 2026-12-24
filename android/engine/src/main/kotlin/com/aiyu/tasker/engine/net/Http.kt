@@ -82,14 +82,23 @@ internal class Http(val client: OkHttpClient, val clientId: String, val sealer: 
 
     fun request(path: String): Request.Builder = Request.Builder().url(url(path)).header(CLIENT_HEADER, clientId)
 
-    /** What belongs to an encrypted project leaves sealed and comes back opened. */
-    suspend fun send(method: String, path: String, given: JsonElement? = null): JsonElement {
+    /** What a direct change waits for, so that what is still on its way goes first. */
+    var ahead: suspend () -> Unit = {}
+
+    /**
+     * What belongs to an encrypted project leaves sealed and comes back opened. `key`: the server does a change with the
+     * same one only once. `queued`: it is part of what [ahead] waits for.
+     */
+    suspend fun send(method: String, path: String, given: JsonElement? = null, key: String? = null, queued: Boolean = key != null): JsonElement {
+        if (method != "GET" && !queued) ahead()
         val body = if (given is JsonObject && sealer.any) {
             val moves = sealer.crossings(path, given)
-            val whole = if (moves.isEmpty()) given else JsonObject(given + ("moving" to sealer.bringTexts(moves, this)))
+            val whole = if (moves.isEmpty()) given else JsonObject(given + ("moving" to sealer.bringTexts(moves, this, queued)))
             withContext(Dispatchers.Default) { sealer.seal(path, whole) }
         } else given
-        return call(request(path).method(method, body?.toString()?.toRequestBody(JSON_TYPE) ?: if (method in NEED_BODY) EMPTY else null).build())
+        val request = request(path).method(method, body?.toString()?.toRequestBody(JSON_TYPE) ?: if (method in NEED_BODY) EMPTY else null)
+        key?.let { request.header("idempotency-key", it) }
+        return call(request.build())
     }
 
     suspend fun call(request: Request): JsonElement {

@@ -4,8 +4,6 @@ import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.net.ApiException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -20,18 +18,23 @@ internal class Change(
     val overTrash: ((TrashList) -> TrashList)? = null,
     /** The server says that there is no such thing (any more): then it is done all the same. */
     val fineIfGone: Boolean = true,
+    val works: List<Work> = emptyList(),
     val send: suspend Change.() -> List<JsonObject>,
 ) {
+    /** The same each time it is sent: the server does it only once. */
+    val key = newKey()
+    /** The answer said everything there is to know; nothing has to be loaded. */
+    var known = false
     /** Afterwards everything has to be loaded, not only the trash. */
     var reload = over != null
     var started = false
-    val undo = CompletableDeferred<List<JsonObject>>()
+    /** The steps that undo it, once it is done. */
+    var sent: List<JsonObject>? = null
 }
 
 /** Sends the changes one after another. Everything here runs on the thread of [scope]. */
 internal class Outbox(
     private val scope: CoroutineScope,
-    private val writing: Mutex,
     /** What is laid over the data is different now. */
     private val changed: () -> Unit,
     /** The server does not want it: it is taken out. */
@@ -45,6 +48,25 @@ internal class Outbox(
     val changes = ArrayList<Change>()
     private val hurry = Channel<Unit>(Channel.CONFLATED)
     private var sending: Job? = null
+    /** Waiting to try again. */
+    private var stuck = false
+    private class Waiter(val patient: Boolean) { val go = CompletableDeferred<Unit>() }
+    private val waiting = ArrayList<Waiter>()
+
+    /**
+     * Returns when everything is sent, or when it is stuck: what then goes out by itself fails by itself.
+     * [patient]: only when everything is sent, however long that takes.
+     */
+    suspend fun flushed(patient: Boolean = false) {
+        if (stuck && !patient || changes.all { it.sent != null }) return
+        Waiter(patient).also(waiting::add).go.await()
+    }
+
+    private fun free(onlyImpatient: Boolean = false) {
+        val now = waiting.filter { !onlyImpatient || !it.patient }
+        waiting.removeAll(now.toSet())
+        now.forEach { it.go.complete(Unit) }
+    }
 
     fun add(change: Change) {
         changes.add(change)
@@ -66,13 +88,16 @@ internal class Outbox(
     fun clear() {
         sending?.cancel()
         changes.clear()
+        stuck = false
+        free()
     }
 
     private suspend fun run() {
         var pause = PAUSE_MS
         while (true) {
-            val next = changes.find { !it.undo.isCompleted }
+            val next = changes.find { it.sent == null }
             if (next == null) {
+                free()
                 val done = changes.toList()
                 if (done.isEmpty()) return
                 if (settle(done)) {
@@ -80,23 +105,26 @@ internal class Outbox(
                     changed()
                 }
                 // What could not be loaded stays laid over until the next time.
-                if (changes.all { it.undo.isCompleted }) return
+                if (changes.all { it.sent != null }) return
                 continue
             }
             next.started = true
             try {
-                next.undo.complete(writing.withLock { next.run { send() } })
+                next.sent = next.run { send() }
                 pause = PAUSE_MS
             } catch (e: ApiException) {
                 // Below 300: something in between has answered, such as the sign-in page of a public network.
                 if (e.status < 300 || e.status == 401 || e.status == 429 || e.status >= 502) {
                     if (pause == PAUSE_MS) held(e)
+                    stuck = true
+                    free(true)
                     withTimeoutOrNull(pause) { hurry.receive() }
+                    stuck = false
                     pause = (pause * 2).coerceAtMost(60_000)
-                } else if (e.status == 404 && next.fineIfGone) next.undo.complete(emptyList())
+                } else if (e.status == 404 && next.fineIfGone) next.sent = emptyList()
                 else {
                     next.reload = true
-                    next.undo.complete(emptyList())
+                    next.sent = emptyList()
                     changes.remove(next)
                     changed()
                     refused(next, e)
@@ -116,13 +144,6 @@ internal fun Bootstrap.without(kind: String, id: String): Bootstrap {
         },
         milestones = milestones.filter { it.id !in ids }.map { m -> if (m.deps.any { it in ids }) m.copy(deps = m.deps - ids) else m },
     )
-    fun <T> below(roots: Set<String>, all: List<T>, idOf: (T) -> String, parentOf: (T) -> String?): Set<String> {
-        val kids = all.groupBy(parentOf)
-        val found = LinkedHashSet<String>()
-        fun add(x: String) { if (found.add(x)) kids[x]?.forEach { add(idOf(it)) } }
-        roots.forEach(::add)
-        return found
-    }
     fun tasksBelow(roots: Set<String>) = below(roots, tasks, { it.id }, { it.parentId })
     fun Bootstrap.withoutReleases(ids: Set<String>) = copy(
         releases = releases.filter { it.id !in ids }, stages = stages.filter { it.releaseId !in ids }, headings = headings.filter { it.releaseId !in ids },
@@ -151,10 +172,28 @@ internal fun Bootstrap.without(kind: String, id: String): Bootstrap {
     }
 }
 
-/** What is gone or different in [after]. */
-internal fun Bootstrap.lostIn(after: Bootstrap): List<Pair<String, Entity>> = KINDS.flatMap { (name, kind) ->
+/** What is gone in [after] (`whole`), or of what is different the fields that are (`parts`). */
+internal class Lost(val kind: String, val id: String, val whole: Entity?, val parts: JsonObject)
+
+internal fun Bootstrap.lostIn(after: Bootstrap): List<Lost> = KINDS.flatMap { (name, kind) ->
+    val old = kind.of(this)
+    if (old === kind.of(after)) return@flatMap emptyList()
     val now = kind.of(after).associateBy { it.id }
-    kind.of(this).filter { now[it.id] !== it }.map { name to it }
+    old.mapNotNull { x ->
+        val y = now[x.id] ?: return@mapNotNull Lost(name, x.id, x, JsonObject(emptyMap()))
+        if (y === x) return@mapNotNull null
+        val other = kind.fields(y)
+        val parts = kind.fields(x).filter { (k, v) -> k != "version" && other[k] != v }
+        if (parts.isEmpty()) null else Lost(name, x.id, null, JsonObject(parts))
+    }
 }
 
-internal fun Bootstrap.putBack(lost: List<Pair<String, Entity>>): Bootstrap = lost.fold(this) { b, (name, x) -> KINDS.getValue(name).put(b, x) }
+internal fun Bootstrap.putBack(lost: List<Lost>): Bootstrap = lost.fold(this) { b, l ->
+    val kind = KINDS.getValue(l.kind)
+    val there = kind.find(b, l.id)
+    when {
+        there != null -> if (l.parts.isEmpty()) b else kind.put(b, kind.changed(there, l.parts))
+        l.whole != null -> kind.put(b, l.whole)
+        else -> b
+    }
+}

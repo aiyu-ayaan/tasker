@@ -13,10 +13,16 @@ fun Resources.notice(n: Notice): String {
         if (plural) {
             val count = n.args.firstNotNullOfOrNull { it as? Int } ?: 1
             getQuantityString(id, count, count)
-        } else getString(id, *n.args.map { if (it == "") getString(R.string.untitled) else it }.toTypedArray())
+        } else getString(id, *n.args.map { word(it) }.toTypedArray())
     } catch (_: IllegalFormatException) {
         if (plural) getQuantityText(id, 1).toString() else getString(id)
     }
+}
+
+private fun Resources.word(arg: Any): Any = when (arg) {
+    "" -> getString(R.string.untitled)
+    is Notice.Text -> getString(words(arg).first)
+    else -> arg
 }
 
 /** To true: a plural. */
@@ -32,6 +38,7 @@ private fun words(text: Notice.Text): Pair<Int, Boolean> = when (text) {
     Notice.Text.Stale -> R.string.notice_stale to false
     Notice.Text.StaleReloaded -> R.string.notice_stale_reloaded to false
     Notice.Text.SameSpot -> R.string.notice_same_spot to false
+    Notice.Text.SameElsewhere -> R.string.notice_same_elsewhere to false
     Notice.Text.ProjectCreated -> R.string.notice_project_created to false
     Notice.Text.ProjectRenamed -> R.string.notice_project_renamed to false
     Notice.Text.LastProject -> R.string.notice_last_project to false

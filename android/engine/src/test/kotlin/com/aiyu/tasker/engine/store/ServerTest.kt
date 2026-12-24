@@ -3,13 +3,13 @@ package com.aiyu.tasker.engine.store
 import com.aiyu.tasker.engine.live.LivePage
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
-import com.aiyu.tasker.engine.net.ApiException
-import com.aiyu.tasker.engine.net.MemoryStorage
+import com.aiyu.tasker.engine.net.*
 import com.aiyu.tasker.engine.text.Edits
 import com.aiyu.tasker.engine.text.linesOf
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
-import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.*
@@ -125,6 +125,94 @@ class ServerTest {
         b.until("gone there too") { it.ws?.project(project) == null }
     }
 
+    /** What is drawn ahead must be what comes out; as `work.test.ts`. */
+    @Test
+    fun whatIsDrawnAheadIsWhatTheServerMakesOfIt() = test {
+        var lose = false
+        val http = OkHttpClient.Builder().cookieJar(SessionCookies(MemoryStorage())).addInterceptor { chain ->
+            val answer = chain.proceed(chain.request())
+            if (lose && chain.request().method != "GET") {
+                lose = false
+                answer.close()
+                throw java.io.IOException("lost on the way")
+            }
+            answer
+        }.build()
+        val net = Http(http, "parity").apply { server = "$url/".toHttpUrl() }
+        net.send("POST", "/api/login", obj("email" to "demo@example.com", "password" to "demo-password-1234", "keepSignedIn" to false))
+        lateinit var base: Bootstrap
+        suspend fun load() { base = net.get("/api/bootstrap") }
+        load()
+
+        fun make(kind: String, vararg input: Pair<String, Any?>) = Work.Create(kind, JsonObject(obj(*input) + ("id" to JsonPrimitive(ownId(kind)))))
+        suspend fun send(works: List<Work>, key: String = newKey()) = perform(works, key, net, { base }) { base = it(base) }
+        val project = make("project", "name" to "Parity")
+        send(listOf(project))
+        load()
+        val p = project.id
+        /** Without what only the server knows; the release a finished task is stamped with is its business. */
+        fun plain(b: Bootstrap) = KINDS.mapValues { (name, kind) ->
+            kind.of(b).map { kind.fields(it) }
+                .filter { it["projectId"]?.jsonPrimitive?.content.let { of -> of == null || of == p } }
+                // shortcut: a heading is drawn behind those of all projects, the server counts per project (as `work.ts`).
+                .map { x -> JsonObject(x - setOf("version", "ref", "updatedAt", "createdAt", "color", "doneAt", "releasedIn") - (if (name == "heading") setOf("order") else emptySet<String>()) + ("done" to JsonPrimitive(x["doneAt"].let { it != null && it !is JsonNull }))) }
+                .sortedBy { it["id"]!!.jsonPrimitive.content }
+        }
+        /** Draws, sends, loads and compares. */
+        suspend fun check(vararg works: Work): List<JsonObject> {
+            val ahead = works.fold(base, ::draw)
+            val done = send(works.toList())
+            load()
+            plain(base).forEach { (kind, list) -> assertEquals(kind, plain(ahead)[kind], list) }
+            assertEquals("drawn once more it must not change anything", plain(base), plain(works.fold(base, ::draw)))
+            return done.undo
+        }
+        fun task(vararg more: Pair<String, Any?>) = make("task", "projectId" to p, *more)
+
+        val milestone = make("milestone", "projectId" to p, "title" to "Spring")
+        val group = make("group", "projectId" to p, "title" to "Tools")
+        check(milestone, group)
+        val parent = task("title" to "Beds", "milestoneId" to milestone.id, "tags" to listOf("soil"))
+        check(parent, task("title" to "Dig", "parentId" to parent.id), task("groupId" to group.id))
+        val section = task("title" to "Plan", "doc" to true)
+        check(section, task("title" to "Paths", "parentId" to section.id))
+        val note = make("note", "projectId" to p, "parentId" to null, "title" to "Ideas", "desc" to "")
+        check(note, make("note", "projectId" to p, "parentId" to note.id, "desc" to "x"))
+        check(make("term", "projectId" to p, "term" to "Loam"), make("pillar", "projectId" to p, "name" to "Calm"), make("mark", "projectId" to p, "emoji" to "🌱", "name" to "Seed"))
+        val release = make("release", "projectId" to p, "title" to "One")
+        check(make("catalog", "projectId" to p, "name" to "Seeds", "columns" to emptyList<String>(), "rows" to emptyList<String>()), release)
+        check(make("stage", "releaseId" to release.id, "name" to "Shop"), make("heading", "releaseId" to release.id, "title" to "New"))
+
+        val (a, b, c, d) = listOf("a", "b", "c", "d").map { task("title" to it, "groupId" to group.id).also { w -> check(w) }.id }
+        val first = plain(base)
+        val w1 = editOf(base, "task", a, obj("status" to "progress"))
+        val w2 = editOf(draw(base, w1), "task", a, obj("title" to "A", "tags" to listOf("x")))
+        val back = check(w1, w2, editOf(draw(draw(base, w1), w2), "task", b, obj("status" to "done")))
+        check(stepsOf(base, back))
+        assertEquals("undone", first, plain(base))
+        fun move(id: String, vararg target: Pair<String, Any?>) =
+            stepsOf(base, listOf(obj("op" to "move", "id" to id, "version" to 1, "target" to obj(*target))))
+        check(move(d, "groupId" to group.id, "index" to 1))
+        check(move(b, "parentId" to a, "index" to 0))
+        check(placeOf(base, listOf(d, c), obj("groupId" to group.id, "index" to 0)))
+        check(placeOf(base, listOf(d, c), obj("parentId" to a)))
+        check(stepsOf(base, listOf(obj("op" to "archive", "kind" to "task", "id" to c))))
+        check(stepsOf(base, listOf(obj("op" to "trash", "kind" to "task", "id" to d))), Work.Purge)
+        val (x, y) = listOf("x", "y").map { task("title" to it, "doc" to true).also { w -> check(w) }.id }
+        check(stepsOf(base, listOf(obj("op" to "outline", "projectId" to p, "rows" to listOf(obj("id" to section.id, "level" to 1), base.tasks.first { it.parentId == section.id }.let { obj("id" to it.id, "level" to 2) }, obj("id" to y, "level" to 1), obj("id" to x, "level" to 2))))))
+
+        val once = task("title" to "once")
+        val edit = editOf(draw(base, once), "task", once.id, obj("title" to "once!"))
+        val key = newKey()
+        lose = true
+        assertEquals(0, (runCatching { send(listOf(once, edit), key) }.exceptionOrNull() as ApiException).status)
+        send(listOf(once, edit), key)
+        load()
+        assertEquals(listOf("once!"), base.tasks.filter { it.projectId == p && it.title.startsWith("once") }.map { it.title })
+
+        check(stepsOf(base, listOf(obj("op" to "trash", "kind" to "project", "id" to p))), Work.Purge)
+    }
+
     @Test
     fun aPictureAndAFolder() = test {
         val t = signedIn()
@@ -170,6 +258,7 @@ class ServerTest {
         assumeTrue(a.state.value.boot!!.live)
         val project = a.state.value.boot!!.projects.first { it.mode != ProjectMode.Notes }.id
         val id = a.addTask("Described together", Place(projectId = project))
+        a.numbered(id)
         b.until("the task is there") { it.ws!!.item(id) != null }
         val pa = a.joinPage(id)!!
         val pb = b.joinPage(id)!!
@@ -189,7 +278,7 @@ class ServerTest {
         assertNotNull("and that b left", withTimeoutOrNull(8_000) { ra.state.first { s -> presentIn(listOf(s.people)).none { it.where == at } } })
         withTimeout(5_000) { pa.state.first { !it.pending } }
         pa.leave(); pb.leave(); ra.leave()
-        b.until("the text is stored") { it.ws!!.item(id)!!.desc == "From A" }
+        b.until("the text is stored") { it.ws?.item(id)?.desc == "From A" }
         a.destroy("task", id)
     }
 
@@ -199,6 +288,9 @@ class ServerTest {
         assumeTrue(a.state.value.boot!!.live)
         val project = a.state.value.boot!!.projects.first { it.mode != ProjectMode.Tasks }.id
         val id = a.addNote(project, title = "Together", desc = "Hello world\n\n- one\n- two")
+        assertNull("no room before the server has it", a.joinPage(id))
+        a.until("sent") { !it.unsent(id) }
+        b.until("arrived") { s -> s.boot!!.notes.any { it.id == id } }
         val pa = a.joinPage(id)!!
         val pb = b.joinPage(id)!!
         suspend fun LivePage.until(what: String, test: (String) -> Boolean): String =
