@@ -13,6 +13,7 @@ import {
   createUser,
   destroySession,
   emailInUse,
+  hasPassword,
   handOver,
   listUsers,
   loginLocked,
@@ -254,7 +255,7 @@ export function buildApp(
     secure: PRODUCTION && process.env.TASKER_INSECURE_COOKIE !== '1',
     path: '/api/oauth',
   } as const;
-  const oauthFailed = (c: Context, message: string) => c.redirect(`/#oauth-error=${encodeURIComponent(message)}`);
+  const oauthFailed = (c: Context, message: string, inPanel = false) => c.redirect(`/${inPanel ? 'admin' : ''}#oauth-error=${encodeURIComponent(message)}`);
   const pendingCookieOptions = { ...oauthCookieOptions, path: '/api' } as const;
   /** Nobody here has this identity: the sign-in page asks whose it is. */
   const askWhose = (c: Context, who: Identity): void => setCookie(c, PENDING_COOKIE, remember(who), { ...pendingCookieOptions, maxAge: 600 });
@@ -276,7 +277,7 @@ export function buildApp(
       setCookie(c, OAUTH_COOKIE, Buffer.from(JSON.stringify(kept)).toString('base64url'), { ...oauthCookieOptions, maxAge: 600 });
       return c.redirect(url);
     } catch (e) {
-      if (e instanceof OAuthError) return oauthFailed(c, e.message);
+      if (e instanceof OAuthError) return oauthFailed(c, e.message, admin === '1' || !!drive);
       throw e;
     }
   });
@@ -305,11 +306,11 @@ export function buildApp(
       const user = personOf(ctx, who, me);
       if (!user) askWhose(c, who);
       else if (!me) signIn(c, user, true);
-      return c.redirect(kept.admin ? '/admin#signIn' : me ? `/#oauth-linked=${p}` : '/');
+      return c.redirect(me ? `/${kept.admin ? 'admin' : ''}#oauth-linked=${p}` : '/');
     } catch (e) {
       const known = e instanceof OAuthError;
       if (!known) console.error('oauth:', e);
-      return oauthFailed(c, known ? e.message : tx('oauth.failed'));
+      return oauthFailed(c, known ? e.message : tx('oauth.failed'), !!(kept?.admin || kept?.drive));
     }
   });
 
@@ -465,7 +466,7 @@ export function buildApp(
 
   app.get('/api/me', (c) => c.json({ account: account(c.get('user')) }));
 
-  const connections = (user: User) => ({ connected: connectionsOf(ctx, user.id), available: enabledProviders(ctx) });
+  const connections = (user: User) => ({ connected: connectionsOf(ctx, user.id), available: enabledProviders(ctx), password: hasPassword(ctx, user.id) });
   app.get('/api/connections', (c) => c.json(connections(c.get('user'))));
   app.delete('/api/connections/:provider', (c) => {
     const p = c.req.param('provider');

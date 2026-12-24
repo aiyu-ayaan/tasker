@@ -8,6 +8,12 @@ export const resetToken = (): string | null => /^#reset=([\w-]+)$/.exec(location
 /** The provider that was just connected to the account, if one comes back from there. */
 export const oauthLinked = (): Provider | null => (/^#oauth-linked=(google|github|microsoft)$/.exec(location.hash)?.[1] as Provider | undefined) ?? null;
 
+/** What to say to somebody signed in who comes back from there. */
+export function oauthNews(): string | null {
+  const linked = oauthLinked();
+  return linked ? tx('oauth.linked', tx(`settings.provider.${linked}`)) : oauthError();
+}
+
 /** What went wrong at the other end, if one comes back from there. */
 export function oauthError(): string | null {
   const found = /^#oauth-error=(.+)$/.exec(location.hash)?.[1];
@@ -156,7 +162,7 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
               placeholder={tx('login.youExampleCom')}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              autoFocus={mode === 'in' || mode === 'link'}
+              autoFocus={mode === 'in' || (mode === 'link' && !pending?.taken)}
             />
           </label>
         )}
@@ -169,7 +175,7 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
             placeholder={mode === 'in' || mode === 'link' ? '••••••••' : tx('login.atLeast8Characters')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            autoFocus={mode === 'reset'}
+            autoFocus={mode === 'reset' || (mode === 'link' && !!pending?.taken)}
           />
         </label>
 

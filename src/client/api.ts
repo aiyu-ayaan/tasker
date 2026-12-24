@@ -46,7 +46,7 @@ export type Provider = 'google' | 'github' | 'microsoft';
 export type ServerInfo = { signup: boolean; providers: { provider: Provider; clientId: string; hasSecret: boolean }[] };
 
 /** Where else one can sign in from, with the address there. */
-export type Connections = { connected: { provider: Provider; email: string }[]; available: Provider[] };
+export type Connections = { connected: { provider: Provider; email: string }[]; available: Provider[]; password: boolean };
 
 /** Signed in there, but not connected to an account here yet. `taken`: one here has the same email. */
 export type PendingSignIn = { provider: Provider; email: string; taken: boolean };

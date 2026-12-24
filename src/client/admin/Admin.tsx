@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type Account } from '../api.js';
-import { Login } from '../Login.js';
+import { Login, oauthNews } from '../Login.js';
 import { applyFont, applyTheme } from '../theme.js';
 import { tx } from '../../shared/i18n/index.js';
 import { Ai } from './Ai.js';
@@ -17,7 +17,7 @@ const SECTIONS = ['people', 'signIn', 'ai', 'images', 'backup'] as const;
 type Section = (typeof SECTIONS)[number];
 
 /** The open section stands in the address, so that a reload and going back keep it. */
-const opened = (): Section => SECTIONS.find((s) => location.hash === `#${s}`) ?? SECTIONS[0];
+const opened = (): Section => SECTIONS.find((s) => location.hash === `#${s}`) ?? (location.hash.startsWith('#oauth-') ? 'signIn' : SECTIONS[0]);
 
 /** The administration of the server: a page of its own, with the same accounts and sessions as the app. */
 export function Admin() {
@@ -36,6 +36,12 @@ export function Admin() {
       }, () => undefined);
     }
   }, [account?.id]);
+  useEffect(() => {
+    const news = account && oauthNews();
+    if (!news) return;
+    history.replaceState(null, '', '#signIn');
+    say(news);
+  }, [account, say]);
   useEffect(() => {
     const onHash = (): void => setSection(opened());
     window.addEventListener('hashchange', onHash);

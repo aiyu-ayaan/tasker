@@ -149,7 +149,7 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
       <Row label={tx('dialogs.name')}>
         <NameInput value={account.name} onCommit={(name) => save({ name })} />
       </Row>
-      <Row label={tx('dialogs.email')} hint={tx('dialogs.theEmailIsYourSign')}>
+      <Row label={tx('dialogs.email')} hint={other && !other.password ? '' : tx('dialogs.theEmailIsYourSign')}>
         <span className="muted">{account.email}</span>
       </Row>
 
@@ -172,7 +172,7 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
       })}
 
       <h3>{tx('dialogs.password')}</h3>
-      <PasswordForm />
+      {other && !other.password ? <p className="pf-hint">{tx('settings.noPassword')}</p> : <PasswordForm />}
 
       <h3>{tx('dialogs.session')}</h3>
       <Row label={tx('dialogs.signOut')} hint={tx('settings.signOutHint')}>

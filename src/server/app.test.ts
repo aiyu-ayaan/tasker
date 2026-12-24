@@ -336,9 +336,10 @@ describe('signing in with an account elsewhere', () => {
     const second = await newHere();
     const id = (await me(second))['id'] as string;
     ctx.sqlite.prepare('INSERT INTO resource_owner (id, user_id) VALUES (?, ?)').run('p1', id);
-    assert.match((await through('?link=1', anna.cookie)).to, /oauth-error=.*in use/);
+    assert.match((await through('?link=1', anna.cookie)).to, /^\/#oauth-error=.*in use/);
+    assert.match((await through('?link=1&admin=1', anna.cookie)).to, /^\/admin#oauth-error=.*in use/);
     ctx.sqlite.prepare('DELETE FROM resource_owner').run();
-    assert.equal((await through('?link=1&admin=1', anna.cookie)).to, '/admin#signIn');
+    assert.equal((await through('?link=1&admin=1', anna.cookie)).to, '/admin#oauth-linked=google');
     assert.equal((await me((await through()).session))['email'], 'anna@example.com');
     assert.equal((await send('GET', '/api/me', undefined, { cookie: second })).status, 401);
   });
