@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" role="img" aria-labelledby="ti de">
+<title id="ti">What runs in the background in Tasker</title>
+<desc id="de">The apps show a deletion at once and send it from a queue: without a connection it is tried again, refused it comes back. The server makes backups on a schedule and sends them to every place. Changed projects wait for their turn and only the server sends them to GitHub. Timers on the server pass on typing, store texts and look after connections.</desc>
+<style>
+text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Ubuntu,sans-serif;fill:#e6eae8}
+.b{font-size:18px;font-weight:650}.m{font-size:16px;font-weight:600}.s{font-size:14px;fill:#a9b3af}.l{font-size:13px;fill:#a9b3af}.n{font-size:20px;font-weight:650;fill:#e6ae58}
+.box{fill:#1e2322;stroke:#36403d}.main{fill:#17312a;stroke:#4d907c}.sep{stroke:#2a3230}
+.ln{stroke:#74c2a8;stroke-width:1.75;fill:none;stroke-linejoin:round}.dash{stroke-dasharray:6 5}.bad{stroke:#e67e6b}
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4 0 8z" fill="#74c2a8"/></marker><marker id="r" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4 0 8z" fill="#e67e6b"/></marker></defs>
+<rect width="1200" height="860" rx="18" fill="#141817"/>
+<text x="32" y="48" class="b">The queue in the apps</text>
+<text x="32" y="70" class="s">Deleting, emptying the trash, restoring and undoing</text>
+<rect x="32" y="92" width="240" height="84" rx="12" class="box"/>
+<text x="50" y="124" class="m">You delete something</text>
+<text x="50" y="146" class="s">It is gone from the screen</text>
+<text x="50" y="164" class="s">at once</text>
+<rect x="330" y="92" width="240" height="84" rx="12" class="main"/>
+<text x="348" y="124" class="m">Queue in the app</text>
+<text x="348" y="146" class="s">One after another,</text>
+<text x="348" y="164" class="s">in your order</text>
+<rect x="628" y="92" width="240" height="84" rx="12" class="box"/>
+<text x="646" y="130" class="m">Tasker server</text>
+<text x="646" y="152" class="s">Says yes or no</text>
+<rect x="926" y="92" width="242" height="84" rx="12" class="main"/>
+<text x="944" y="124" class="m">Done</text>
+<text x="944" y="146" class="s">The app loads the</text>
+<text x="944" y="164" class="s">new state once</text>
+<path d="M278 134H320" class="ln" marker-end="url(#a)"/>
+<path d="M576 134H618" class="ln" marker-end="url(#a)"/>
+<path d="M874 134H916" class="ln" marker-end="url(#a)"/>
+<path d="M690 176V220H450V186" class="ln dash" marker-end="url(#a)"/>
+<text x="570" y="240" class="l" text-anchor="middle">No connection: again after 2, 4, 8 seconds, up to a minute</text>
+<path d="M812 176V262H152V186" class="ln bad" marker-end="url(#r)"/>
+<text x="482" y="282" class="l" text-anchor="middle">Refused: the entry comes back, with the reason</text>
+<text x="926" y="210" class="s">Undo before it was sent takes it</text>
+<text x="926" y="229" class="s">out of the queue. Undo afterwards</text>
+<text x="926" y="248" class="s">goes through the queue itself.</text>
+<path d="M32 312H1168" class="sep"/>
+<text x="32" y="348" class="b">Backups of the server</text>
+<text x="32" y="370" class="s">Looks at the schedule every 30 seconds</text>
+<rect x="32" y="390" width="240" height="84" rx="12" class="box"/>
+<text x="50" y="422" class="m">It is time</text>
+<text x="50" y="444" class="s">Or you press the button.</text>
+<text x="50" y="462" class="s">Missed while off: once, later</text>
+<rect x="330" y="390" width="240" height="84" rx="12" class="main"/>
+<text x="348" y="422" class="m">One encrypted file</text>
+<text x="348" y="444" class="s">Everything on the server,</text>
+<text x="348" y="462" class="s">one backup at a time</text>
+<rect x="628" y="390" width="240" height="84" rx="12" class="box"/>
+<text x="646" y="422" class="m">Every place you added</text>
+<text x="646" y="444" class="s">Folder, S3, WebDAV,</text>
+<text x="646" y="462" class="s">Google Drive</text>
+<rect x="926" y="390" width="242" height="84" rx="12" class="box"/>
+<text x="944" y="422" class="m">Old ones go, you hear</text>
+<text x="944" y="444" class="s">Telegram, ntfy, Gotify, Discord,</text>
+<text x="944" y="462" class="s">Slack or a webhook</text>
+<path d="M278 432H320" class="ln" marker-end="url(#a)"/>
+<path d="M576 432H618" class="ln" marker-end="url(#a)"/>
+<path d="M874 432H916" class="ln" marker-end="url(#a)"/>
+<path d="M32 504H1168" class="sep"/>
+<text x="32" y="540" class="b">Projects on GitHub</text>
+<text x="32" y="562" class="s">Looks every minute what is due</text>
+<rect x="32" y="582" width="240" height="84" rx="12" class="box"/>
+<text x="50" y="614" class="m">Something has changed</text>
+<text x="50" y="636" class="s">On any device: all of them</text>
+<text x="50" y="654" class="s">save to your server</text>
+<rect x="330" y="582" width="240" height="84" rx="12" class="main"/>
+<text x="348" y="614" class="m">Waits for its turn</text>
+<text x="348" y="636" class="s">Every hour or as you choose,</text>
+<text x="348" y="654" class="s">at most every 15 minutes</text>
+<rect x="628" y="582" width="240" height="84" rx="12" class="box"/>
+<text x="646" y="614" class="m">Only the server sends</text>
+<text x="646" y="636" class="s">One project at a time, at most</text>
+<text x="646" y="654" class="s">300 things an hour a person</text>
+<rect x="926" y="582" width="242" height="84" rx="12" class="box"/>
+<text x="944" y="620" class="m">Your repository</text>
+<text x="944" y="642" class="s">Readable or encrypted</text>
+<path d="M278 624H320" class="ln" marker-end="url(#a)"/>
+<path d="M576 624H618" class="ln" marker-end="url(#a)"/>
+<path d="M874 624H916" class="ln" marker-end="url(#a)"/>
+<path d="M32 696H1168" class="sep"/>
+<text x="32" y="732" class="b">Live timers on the server</text>
+<text x="32" y="776" class="n">50 ms</text>
+<text x="32" y="801" class="s">Typing goes to</text>
+<text x="32" y="819" class="s">everybody</text>
+<text x="224" y="776" class="n">100 ms</text>
+<text x="224" y="801" class="s">Cursors of</text>
+<text x="224" y="819" class="s">the others</text>
+<path d="M206 756V824" class="sep"/>
+<text x="416" y="776" class="n">2 to 10 s</text>
+<text x="416" y="801" class="s">Text is stored</text>
+<text x="416" y="819" class="s">for good</text>
+<path d="M398 756V824" class="sep"/>
+<text x="608" y="776" class="n">15 s</text>
+<text x="608" y="801" class="s">Signed out?</text>
+<text x="608" y="819" class="s">Then closed</text>
+<path d="M590 756V824" class="sep"/>
+<text x="800" y="776" class="n">25 s</text>
+<text x="800" y="801" class="s">Sign of life on</text>
+<text x="800" y="819" class="s">connections</text>
+<path d="M782 756V824" class="sep"/>
+<text x="992" y="776" class="n">5 min</text>
+<text x="992" y="801" class="s">Pictures that failed</text>
+<text x="992" y="819" class="s">are tried again</text>
+<path d="M974 756V824" class="sep"/>
+</svg>

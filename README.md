@@ -126,6 +126,8 @@ All data in the pictures is made up (`pnpm demo`).
 Nobody has to start or watch any of this. It begins with the server or the app and picks up again after a restart or a
 lost connection, except where the text says otherwise.
 
+![Four rows: the queue in the apps from the tap to the server and back, backups from the schedule to every place, changed projects waiting for their turn and going to GitHub, and the timers of the server](docs/background.svg)
+
 ### The queue in the apps
 
 Deleting, emptying the trash, restoring and undoing show on the screen immediately. The web, desktop and Android apps
