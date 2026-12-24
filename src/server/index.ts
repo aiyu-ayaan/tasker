@@ -140,8 +140,15 @@ const app = buildApp(appDb, appEvents, {
 if (PRODUCTION) {
   const indexHtml = readFileSync('dist/client/index.html', 'utf8');
   const adminHtml = readFileSync('dist/client/admin/index.html', 'utf8');
+  // Names in `assets` carry a hash and never change; everything else is asked for again, so that an update arrives.
+  app.use('/*', async (c, next) => {
+    await next();
+    if (!c.res.headers.has('cache-control')) c.header('cache-control', c.req.path.startsWith('/assets/') && c.res.ok ? 'public, max-age=31536000, immutable' : 'no-cache');
+  });
   app.get('/admin', (c) => c.html(adminHtml));
   app.use('/*', serveStatic({ root: './dist/client' }));
+  // One of an older version must not get the page: the browser would remember that as the file.
+  app.get('/assets/*', (c) => c.notFound());
   app.get('/*', (c) => c.html(indexHtml)); // SPA-Fallback
 }
 
