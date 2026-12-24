@@ -1,3 +1,4 @@
+import type { BackupAdmin, BackupChannel, BackupFiles, BackupTarget, Schedule } from '@shared/backup.js';
 import type { z } from 'zod';
 import type { AiAdmin, aiGroupBody, aiPersonPatch, aiProviderBody, aiProviderPatch, AiBody, AiLine, AiModel, aiModelsBody, AiState, AiUsage } from '@shared/ai.js';
 import { FILE } from './file.js';
@@ -330,6 +331,18 @@ export const api = {
   server: () => request<ServerInfo>('/api/server'),
   updateServer: (patch: { signup?: boolean; provider?: { name: Provider; clientId: string; clientSecret?: string; origin: string } }) =>
     request<ServerInfo>('/api/server', { method: 'PATCH', body: JSON.stringify(patch) }),
+  /* Backups, for administrators. */
+  backup: () => request<BackupAdmin>('/api/admin/backup'),
+  setBackupSchedule: (s: Schedule) => request<BackupAdmin>('/api/admin/backup/schedule', { method: 'PUT', body: JSON.stringify(s) }),
+  /** Adds one without an `id`. A secret that is left out stays. */
+  saveBackupItem: (list: 'targets' | 'channels', id: string | null, x: Omit<BackupTarget | BackupChannel, 'id' | 'secrets' | 'error'>) =>
+    request<BackupAdmin>(`/api/admin/backup/${list}${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(x) }),
+  removeBackupItem: (list: 'targets' | 'channels', id: string) => request<BackupAdmin>(`/api/admin/backup/${list}/${id}`, { method: 'DELETE' }),
+  testBackupItem: (list: 'targets' | 'channels', id: string) => post<{ error: string | null; overview: BackupAdmin }>(`/api/admin/backup/${list}/${id}/test`, {}),
+  runBackup: () => post<BackupAdmin>('/api/admin/backup/run', {}),
+  backupFiles: () => request<{ places: BackupFiles }>('/api/admin/backup/files'),
+  uploadBackup: (file: File) => request<{ size: number }>('/api/admin/backup/upload', { method: 'POST', body: file, headers: { 'content-type': 'application/zip' } }),
+  restoreBackup: (target: string, name: string, password: string) => post<BackupAdmin>('/api/admin/backup/restore', { target, name, password }),
   /* The AI, for administrators. */
   ai: () => request<AiAdmin>('/api/admin/ai'),
   setAi: (on: boolean) => request<AiAdmin>('/api/admin/ai', { method: 'PATCH', body: JSON.stringify({ on }) }),

@@ -578,3 +578,95 @@
     row-gap: 8px;
   }
 }
+
+/* ---- Backups */
+.ai-card .backup-item {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.backup-item .ai-do {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.backup-item .ai-do .btn {
+  text-decoration: none;
+}
+
+.backup-item > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.backup-item > p.ok {
+  color: var(--ok);
+}
+
+.backup-files {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.backup-key {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--bad);
+  border-radius: 12px;
+}
+
+.backup-key p,
+.backup-help {
+  max-width: 62ch;
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.backup-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+
+.backup-when form {
+  display: flex;
+  gap: 8px;
+}
+
+.backup-when small {
+  flex-basis: 100%;
+}
+
+.backup-when select,
+.backup-when input,
+.admin-modal .field select {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px var(--body);
+}
+
+/* The button of the browser is hidden, not gone: the keyboard still reaches it. */
+.backup-file {
+  position: relative;
+  overflow: hidden;
+}
+
+.backup-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.backup-file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

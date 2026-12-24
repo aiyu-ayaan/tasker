@@ -2531,6 +2531,8 @@
   "backup.channelsHint": "Who hears how a backup went.",
   "backup.addChannel": "Add a channel",
   "backup.noChannels": "No channel yet. Without one, a failed backup shows only here.",
+  "backup.what": "Kind",
+  "backup.optional": "optional",
   "backup.keep": "How many to keep",
   "backup.keepShort": "keeps {0}",
   "backup.when": "When",

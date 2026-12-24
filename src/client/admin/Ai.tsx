@@ -47,7 +47,7 @@ export function Ai({ say }: { say: Say }) {
   );
 }
 
-function Switch({ label, on, set }: { label: string; on: boolean; set: (on: boolean) => void }) {
+export function Switch({ label, on, set }: { label: string; on: boolean; set: (on: boolean) => void }) {
   return <input type="checkbox" role="switch" className="set-switch" aria-label={label} checked={on} onChange={(e) => set(e.target.checked)} />;
 }
 
