@@ -43,7 +43,7 @@ import {
 import { inTurn } from './inTurn.js';
 import { added, nameOf, settling, sortOut, textClash, type Unsettled } from './clash.js';
 import { copy } from './copy.js';
-import { localCopy, mayKeep, namedIn, type Kept } from './localCopy.js';
+import { localCopy, mayKeep, namedIn, soon, type Kept } from './localCopy.js';
 import { lostIn, Outbox, putBack, type Change } from './outbox.js';
 import { draw, drop, editOf, find, fromTrash, newKey, ownId, perform, placeOf, stepsOf, upsert, type Entity, type Fields, type Performed, type Work } from './work.js';
 import { MS_STATUS } from './ui/icons.js';
@@ -1758,7 +1758,9 @@ let retry: ReturnType<typeof setTimeout> | null = null;
 async function fromServer(): Promise<Kept> {
   const { guest, settings, boot } = useStore.getState();
   try {
-    const [came, now] = await Promise.all([api.bootstrap(), guest ? settings : api.settings()]);
+    const asked = Promise.all([api.bootstrap(), guest ? settings : api.settings()]);
+    // Later on it may take as long as it needs: something is shown already.
+    const [came, now] = await (!boot && mayCopy() && (await localCopy.kept()) ? soon(asked) : asked);
     outdated = false;
     return { boot: came, settings: now };
   } catch (e) {

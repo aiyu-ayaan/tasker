@@ -21,21 +21,23 @@ const PARTS = /^\/(assets\/.+|splash\.css|favicon\.svg)$/;
 async function page(request) {
   const cache = await caches.open(APP);
   const kept = await cache.match('/');
-  const res = await fetch(request).catch((e) => {
-    if (kept) return kept;
-    throw e;
-  });
-  if (res === kept || (kept && res.status >= 502)) return kept;
-  if (res.ok && res.headers.get('content-type')?.startsWith('text/html')) {
-    const text = await res.clone().text();
-    // Not the sign-in page of a public network.
-    if (text.includes('id="root"')) {
-      // The parts of an older version are of no use any more.
-      if (kept && (await kept.clone().text()) !== text) await caches.delete(APP);
-      await (await caches.open(APP)).put('/', res.clone()).catch(() => {});
+  const before = kept && (await kept.clone().text());
+  const asked = fetch(request).then(async (res) => {
+    if (kept && res.status >= 502) return kept;
+    if (res.ok && res.headers.get('content-type')?.startsWith('text/html')) {
+      const text = await res.clone().text();
+      // Not the sign-in page of a public network.
+      if (text.includes('id="root"')) {
+        // The parts of an older version are of no use any more.
+        if (kept && before !== text) await caches.delete(APP);
+        await (await caches.open(APP)).put('/', res.clone()).catch(() => {});
+      }
     }
-  }
-  return res;
+    return res;
+  });
+  if (!kept) return asked;
+  // A server that neither answers nor refuses must not keep the app from opening.
+  return Promise.race([asked.catch(() => kept), new Promise((go) => setTimeout(go, 5000, kept))]);
 }
 
 async function part(request) {

@@ -44,13 +44,15 @@ test('the app opens without a connection, and nothing the server says about peop
   const cache = { match: async (r: string) => kept.get(path(r))?.clone(), put: async (r: string, res: Response) => void kept.set(path(r), res) };
   const caches = { open: async () => cache, delete: async () => kept.clear() };
   let online = true;
+  let hangs = false;
   const said = (p: string): Response => (p.startsWith('/assets/') ? new Response('code') : new Response('<div id="root">', { headers: { 'content-type': 'text/html' } }));
   const fetch = async (r: { url: string }): Promise<Response> => {
+    if (hangs) return new Promise(() => {});
     if (!online) throw new TypeError('Failed to fetch');
     return said(path(r));
   };
   const self = { addEventListener: (k: string, f: (e: unknown) => void) => (on[k] = f), clients: {}, location: { origin: 'https://t' } };
-  vm.runInNewContext(readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8'), { self, fetch, caches, URL, Response, Promise });
+  vm.runInNewContext(readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8'), { self, fetch, caches, URL, Response, Promise, setTimeout: (go: (x: unknown) => void, ms: number, x: unknown) => void (hangs && ms === 5000 && go(x)) });
   const get = (p: string, mode: string): Promise<Response> | null => {
     let out: Promise<Response> | null = null;
     on['fetch']!({ request: { url: `https://t${p}`, method: 'GET', mode }, respondWith: (r: Promise<Response>) => (out = r) });
@@ -63,6 +65,8 @@ test('the app opens without a connection, and nothing the server says about peop
   online = false;
   assert.equal(await (await get('/p2/notes', 'navigate'))?.text(), '<div id="root">');
   assert.equal(await (await get('/assets/a-1.js', 'cors'))?.text(), 'code');
+  hangs = true;
+  assert.equal(await (await get('/p2/notes', 'navigate'))?.text(), '<div id="root">', 'a server that does not answer');
   assert.deepEqual([...kept.keys()].sort(), ['/', '/assets/a-1.js']);
 });
 const upper = (s: string): string => s.toUpperCase();

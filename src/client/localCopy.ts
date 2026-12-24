@@ -87,6 +87,14 @@ export function mayKeep(works: Work[], boots: Bootstrap[]): boolean {
 
 const SLOW_MS = 3000;
 
+const PATIENCE_MS = 5000;
+/** For when there is a copy to show: a server that neither answers nor refuses counts as no connection. */
+export const soon = <T>(asked: Promise<T>, ms = PATIENCE_MS): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => void (timer = setTimeout(fail, ms, new Error('No answer'))));
+  return Promise.race([asked, late]).finally(() => clearTimeout(timer));
+};
+
 export class LocalCopy {
   private user: string | null = null;
   /** One after the other, so that something is not removed before it is there. */

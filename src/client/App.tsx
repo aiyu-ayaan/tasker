@@ -1,7 +1,7 @@
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type Account, type ApiError } from './api.js';
 import { keepApp } from './sealedFiles.js';
-import { localCopy } from './localCopy.js';
+import { localCopy, soon } from './localCopy.js';
 import { connectEvents } from './events.js';
 import { connectLive } from './live.js';
 import { DETACHED } from './detached.js';
@@ -108,8 +108,8 @@ export function App() {
   useLayoutEffect(() => useStore.setState({ me, guest: !me }), [me]);
 
   useEffect(() => {
-    api
-      .me()
+    void (FILE ? Promise.resolve(null) : localCopy.lastAccount())
+      .then((last) => (last ? soon(api.me()) : api.me()))
       .then(async (r) => {
         // A link to something that is in one's own lists leads there.
         if (FILE) {

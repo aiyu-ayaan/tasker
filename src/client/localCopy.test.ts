@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Settings } from '@shared/model.js';
 import type { Account, Bootstrap } from './api.js';
-import { LocalCopy, mayKeep, readable, type Storage } from './localCopy.js';
+import { LocalCopy, mayKeep, readable, soon, type Storage } from './localCopy.js';
 import type { KeptPage } from './liveSocket.js';
 import { Outbox, type Change } from './outbox.js';
 import type { Work } from './work.js';
@@ -223,4 +223,11 @@ describe('the local copy', () => {
     }
     console.warn = warn;
   });
+});
+
+it('a server that does not answer in time counts as no connection', async () => {
+  // Without a status, as when there is no connection.
+  await assert.rejects(soon(new Promise(() => {}), 5), (e: { status?: number }) => e.status === undefined);
+  assert.equal(await soon(Promise.resolve(1), 5), 1);
+  await assert.rejects(soon(Promise.reject({ status: 401 }), 5), { status: 401 });
 });
