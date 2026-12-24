@@ -54,7 +54,7 @@ class SyncServerTest {
     @After fun end() { scope.cancel(); others.cancel(); thread.close() }
 
     private fun test(block: suspend () -> Unit) = runBlocking(thread) { block() }
-    private suspend fun Tasker.until(what: String, ms: Long = 40_000, ok: (TaskerState) -> Boolean): TaskerState = withTimeoutOrNull(ms) { state.first(ok) }
+    private suspend fun Tasker.until(what: String, ms: Long = 40_000, ok: (TaskerState) -> Boolean): TaskerState = withTimeoutOrNull(ms) { while (!ok(state.value)) delay(10); state.value }
         ?: throw AssertionError("$what: ${state.value.run { "$phase waiting $waiting live $live $notice clashes $clashes" }} ${folder.root.walk().filter { it.name == "queue" }.map { it.readText() }.toList()}")
 
     /** Ends the app at once, and starts it on the same files. */
@@ -120,7 +120,7 @@ class SyncServerTest {
         assertEquals(listOf("label"), tasks.first { it.title == "Six" }.tags)
         assertEquals(2, tasks.first { it.title == "Six" }.prio)
         assertNotNull(tasks.first { it.title == "Five" }.milestoneId)
-        assertEquals(Status.Progress, tasks.first { it.title == "Four" }.status)
+        assertEquals(SetStatus.Progress, tasks.first { it.title == "Four" }.status)
         assertEquals("Text of the page", a.state.value.boot!!.notes.single { it.projectId == made.first }.desc)
     }
 
