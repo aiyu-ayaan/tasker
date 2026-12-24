@@ -160,7 +160,7 @@ internal class Outbox(
                     free(true)
                     withTimeoutOrNull(pause) { hurry.receive() }
                     stuck = false
-                    pause = (pause * 2).coerceAtMost(60_000)
+                    pause = (pause * 2).coerceAtMost(15_000)
                 } else if (e.status == 404 && next.fineIfGone) next.sent = emptyList()
                 else {
                     next.reload = true

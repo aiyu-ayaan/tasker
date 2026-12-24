@@ -504,12 +504,16 @@ private fun FilterChips(state: TaskerState) {
     }
 }
 
-/** Only after three seconds: a short gap is nothing one needs to know about. */
+/** Only after three seconds: a short gap is nothing one needs to know about. What waits shows even if changes of others still arrive. */
 @Composable
 private fun Offline(state: TaskerState) {
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(state.live) { if (state.live) shown = false else { delay(3000); shown = true } }
-    val hint = stringResource(R.string.offline_hint) + if (state.waiting == 0) "" else " " + pluralStringResource(R.plurals.waiting_n, state.waiting, state.waiting)
+    val fine = state.live && state.waiting == 0
+    LaunchedEffect(fine) { if (fine) shown = false else { delay(3000); shown = true } }
+    val hint = listOfNotNull(
+        if (state.live) null else stringResource(R.string.offline_hint),
+        if (state.waiting == 0) null else pluralStringResource(R.plurals.waiting_n, state.waiting, state.waiting),
+    ).joinToString(" ")
     AnimatedVisibility(shown) {
         Row(Modifier.padding(8.dp).clearAndSetSemantics { contentDescription = hint }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Icon(Icons.Rounded.CloudOff, null, tint = MaterialTheme.colorScheme.error)

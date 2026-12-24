@@ -131,7 +131,7 @@ export class Outbox {
               this.free(true);
             });
             this.wake = null;
-            pause = Math.min(pause * 2, 60_000);
+            pause = Math.min(pause * 2, 15_000);
           } else if (status === 404 && !next.mustExist) next.sent = { undo: [] };
           else {
             next.sent = { undo: [] };
