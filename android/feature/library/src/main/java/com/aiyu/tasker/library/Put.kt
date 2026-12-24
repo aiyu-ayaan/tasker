@@ -1,5 +1,6 @@
 package com.aiyu.tasker.library
 
+import com.aiyu.tasker.ui.parts.marked
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,7 +36,7 @@ fun Archive(state: TaskerState, padding: PaddingValues) {
         else if (page.entries.isEmpty()) item { EmptyState(Icons.Rounded.Inventory2, stringResource(if (query.isBlank()) R.string.archive_empty else R.string.nothing_found), if (query.isBlank()) stringResource(R.string.archive_hint) else null) }
         items(page?.entries.orEmpty(), { it.id }) { e ->
             ListItem(
-                { Text(titleOf(e.title)) }, Modifier.animateItem().clip(MaterialTheme.shapes.medium).clickable { t.select(e.id) },
+                { Text(titleOf(e.title)) }, Modifier.animateItem().clip(MaterialTheme.shapes.medium).marked(isBeside(state.selected, e.id)).clickable { t.select(e.id) },
                 supportingContent = { Text(listOfNotNull(state.ws?.project(e.projectId)?.name, e.milestoneTitle, e.parentTitle, dateOf(e.archivedAt)).joinToString(", ")) },
                 leadingContent = { Icon(if (e.kind == "milestone") Icons.Rounded.Flag else Icons.Rounded.TaskAlt, null) },
                 trailingContent = { if (state.mayEdit(e.projectId)) IconButton({ t.unarchive(e.kind, e.id) }) { Icon(Icons.Rounded.Unarchive, stringResource(R.string.restore)) } },
@@ -51,18 +52,10 @@ fun Trash(state: TaskerState, padding: PaddingValues) {
     val shell = LocalShell.current
     val t = shell.tasker
     val list = state.trash
-    val empty = stringResource(R.string.empty_trash)
     val forever = stringResource(R.string.delete_forever)
-    val text = stringResource(R.string.empty_trash_text)
     Centred(720.dp) { x -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = x, end = x, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom())) {
         if (list == null) item { Loading() }
         else if (list.entries.isEmpty()) item { EmptyState(Icons.Rounded.Delete, stringResource(R.string.trash_empty), pluralStringResource(R.plurals.trash_days, list.days, list.days)) }
-        else item {
-            Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(pluralStringResource(R.plurals.trash_days, list.days, list.days), Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton({ shell.confirm = Confirm(empty, text, empty) { t.purgeTrash(list.entries.map { it.id }) } }) { Text(empty) }
-            }
-        }
         items(list?.entries.orEmpty(), { it.id }) { e ->
             val foreverText = stringResource(R.string.delete_forever_task, titleOf(e.title))
             ListItem(
@@ -72,13 +65,30 @@ fun Trash(state: TaskerState, padding: PaddingValues) {
                 trailingContent = {
                     Row {
                         IconButton({ t.restoreTrash(e.id) }) { Icon(Icons.Rounded.RestoreFromTrash, stringResource(R.string.restore)) }
-                        IconButton({ shell.confirm = Confirm(forever, foreverText, forever) { t.purgeTrash(listOf(e.id)) } }) { Icon(Icons.Rounded.DeleteForever, forever) }
+                        // A picture or a project cannot always be brought back: those ask first, the rest has its undo.
+                        IconButton({ if (e.kind == "image" || e.kind == "project") shell.confirm = Confirm(forever, foreverText, forever) { t.purgeTrash(listOf(e.id)) } else t.purgeTrash(listOf(e.id)) }) { Icon(Icons.Rounded.DeleteForever, forever) }
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         }
     } }
+}
+
+/** The one way to clear the whole trash; asks once, with the number of entries. */
+@Composable
+fun EmptyTrashButton(list: TrashList, modifier: Modifier = Modifier) {
+    val shell = LocalShell.current
+    val name = stringResource(R.string.empty_trash)
+    val ask = pluralStringResource(R.plurals.empty_trash_ask, list.entries.size, list.entries.size)
+    FilledTonalButton(
+        { shell.confirm = Confirm(name, ask, name) { shell.tasker.purgeTrash(list.entries.map { it.id }) } }, modifier.heightIn(min = 48.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
+    ) {
+        Icon(Icons.Rounded.DeleteSweep, null)
+        Spacer(Modifier.width(8.dp))
+        Text(name)
+    }
 }
 
 @Composable

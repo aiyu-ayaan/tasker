@@ -33,7 +33,7 @@ internal fun Rail(state: TaskerState, views: List<View>, add: (() -> Unit)?, ful
     val settings = over == Layer.Settings || over is Layer.SettingsPart && over.part != Layer.SettingsPart.Part.Profile || over == Layer.About
     val profile = over is Layer.SettingsPart && over.part == Layer.SettingsPart.Part.Profile
     // 80 dp is what `panes` counts with.
-    NavigationRail(Modifier.width(80.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    NavigationRail(Modifier.width(80.dp).pane(stringResource(R.string.pane_rail)), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         BoxWithConstraints(Modifier.weight(1f)) {
             Column(Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

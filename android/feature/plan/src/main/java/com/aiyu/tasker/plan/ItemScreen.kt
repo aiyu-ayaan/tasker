@@ -341,7 +341,7 @@ private fun Godot(state: TaskerState, task: Task, may: Boolean) {
     val editor = state.boot?.addons?.find { it.projectId == task.projectId }
     val run = state.refines[task.id]
     if (editor == null && run == null) return
-    var text by remember(task.id) { mutableStateOf("") }
+    var text by remember(task.id) { shell.draft(task.id, "refine", "") }
     val busy = run != null && run.first in setOf("sent", "accepted", "working")
     val dictate = rememberDictation { text = listOf(text, it).filter(String::isNotBlank).joinToString(" ") }
     SectionTitle(stringResource(R.string.refine_godot))

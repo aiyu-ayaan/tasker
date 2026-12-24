@@ -106,7 +106,7 @@ private fun LazyListScope.outlinePart(shell: Shell, state: TaskerState, book: Bo
     }
     items(book.sections.filter { matchesFilter(filter, it) }, { it.id }) { s ->
         Row(
-            Modifier.animateItem().fillMaxWidth().then(if (shown != null) Modifier.semantics { selected = s.id == shown } else Modifier.sharedSurface("task-${s.id}")).clip(MaterialTheme.shapes.medium).background(if (s.id == shown || isBeside(state.selected, s.id)) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).combinedClickable(onLongClick = { shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s) else taskMenu(shell, s.id) } }) { t.select(s.id) }
+            Modifier.animateItem().fillMaxWidth().then(if (shown != null) Modifier.semantics { selected = s.id == shown } else Modifier.sharedSurface("task-${s.id}")).clip(MaterialTheme.shapes.medium).background(if (s.id == shown || isBeside(state.selected, s.id)) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).rightClick({ shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s) else taskMenu(shell, s.id) } }).combinedClickable(onLongClick = { shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s) else taskMenu(shell, s.id) } }) { t.select(s.id) }
                 .heightIn(min = 52.dp).padding(start = 12.dp + 20.dp * (s.level - 1), end = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Dot(maturityColor(s.maturity)); Small(s.num)

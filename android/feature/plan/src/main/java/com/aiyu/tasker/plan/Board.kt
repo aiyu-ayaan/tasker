@@ -1,5 +1,8 @@
 package com.aiyu.tasker.plan
 
+import androidx.compose.ui.unit.dp
+import com.aiyu.tasker.ui.parts.wheel
+import kotlin.math.pow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -74,6 +77,9 @@ internal fun Board(at: Map<String, Offset>, edges: List<Pair<Edge, Wire>>, modif
     }
     Box(modifier.fillMaxSize().clipToBounds().onSizeChanged { size = it }.pointerInput(Unit) {
         detectTransformGestures { c, move, z, _ -> val next = (zoom * z).coerceIn(.15f, 1.8f); pan = c - (c - pan) * (next / zoom) + move; zoom = next }
+    }.wheel { c, by, ctrl ->
+        if (!ctrl) pan -= by * 64.dp.toPx()
+        else { val next = (zoom * 1.1f.pow(-by.y)).coerceIn(.15f, 1.8f); pan = c - (c - pan) * (next / zoom); zoom = next }
     }) {
         Box(Modifier.graphicsLayer { transformOrigin = TransformOrigin(0f, 0f); scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }) {
             Canvas(Modifier.size(1.dp)) {

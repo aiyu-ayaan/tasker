@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 
 @Composable
-fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(onClose, Modifier.clickHaptics(), rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = FormSheet(onClose) {
     Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp), Arrangement.spacedBy(12.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall); content()
     }

@@ -76,8 +76,8 @@ fun NewProject(state: TaskerState, parentId: String?, onClose: () -> Unit) {
 @Composable
 fun NewProjectForm(parentId: String?, first: ProjectMode, onDone: () -> Unit) {
     val shell = LocalShell.current
-    var name by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf(first) }
+    var name by shell.draft(Layer.NewProject(parentId), "name", "")
+    var mode by shell.draft(Layer.NewProject(parentId), "mode", first)
     Text(stringResource(R.string.project_for), style = MaterialTheme.typography.titleSmall)
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         ProjectMode.entries.forEachIndexed { i, m -> ToggleButton(m == mode, { mode = m }, shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); 2 -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() }) { Text(stringResource(m.label)) } }

@@ -1,5 +1,6 @@
 package com.aiyu.tasker.plan
 
+import com.aiyu.tasker.ui.parts.marked
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -147,7 +148,7 @@ fun FoldButton(closed: Boolean, name: String, set: (Boolean) -> Unit) {
 
 @Composable
 private fun Head(title: String, count: Int, closed: Boolean, modifier: Modifier, fold: (Boolean) -> Unit, onMenu: (() -> Unit)? = null) = Row(
-    modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).combinedClickable(onLongClick = onMenu) { fold(!closed) }.padding(start = 12.dp).heightIn(min = 52.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).rightClick { onMenu?.invoke() }.combinedClickable(onLongClick = onMenu) { fold(!closed) }.padding(start = 12.dp).heightIn(min = 52.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) {
     Text(title, Modifier.weight(1f, false), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Small(count.toString())
@@ -163,7 +164,7 @@ private fun ReleaseHead(state: TaskerState, ws: Workspace, r: Release, plan: Sch
     val status = remember(ws, r) { releaseStatus(ws, r) }
     val lines = ws.releaseMilestones(r.id).mapNotNull { plan.byId[it.id] }.filter { !it.isDone }
     val end = lines.maxOfOrNull { if (it.late) maxOf(it.end, it.forecastEnd) else it.end }
-    Surface({ shell.tasker.select(r.id) }, modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp).sharedSurface("item-${r.id}"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, border = if (isBeside(state.selected, r.id)) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
+    Surface({ shell.tasker.select(r.id) }, modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp).sharedSurface("item-${r.id}").marked(isBeside(state.selected, r.id)), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, border = if (isBeside(state.selected, r.id)) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
         Column(Modifier.padding(start = 16.dp, top = 6.dp, bottom = 14.dp, end = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -198,8 +199,8 @@ private fun MilestoneHead(state: TaskerState, ws: Workspace, m: Milestone, line:
     val shell = LocalShell.current
     val stats = remember(ws, m) { milestoneStats(ws, m) }
     Row(
-        modifier.fillMaxWidth().padding(top = 8.dp).sharedSurface("item-${m.id}").clip(MaterialTheme.shapes.medium).background(if (isBeside(state.selected, m.id)) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
-            .combinedClickable(onLongClick = { shell.menu(m.title) { milestoneMenu(shell, m.id) } }) { shell.tasker.select(m.id) }.padding(start = 12.dp),
+        modifier.fillMaxWidth().padding(top = 8.dp).sharedSurface("item-${m.id}").marked(isBeside(state.selected, m.id)).clip(MaterialTheme.shapes.medium).background(if (isBeside(state.selected, m.id)) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+            .rightClick({ shell.menu(m.title) { milestoneMenu(shell, m.id) } }).combinedClickable(onLongClick = { shell.menu(m.title) { milestoneMenu(shell, m.id) } }) { shell.tasker.select(m.id) }.padding(start = 12.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         StatusMark(if (stats.isDone) Status.Done else ownStatus(m), size = 20.dp)
@@ -246,7 +247,7 @@ private fun TaskCard(state: TaskerState, ws: Workspace, t: Task, modifier: Modif
     val picked = t.id in state.multi
     val open = isBeside(state.selected, t.id)
     Surface(
-        modifier.sharedSurface("task-${t.id}").clip(MaterialTheme.shapes.large).combinedClickable(onLongClick = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { if (state.multi.isNotEmpty()) shell.tasker.toggleMulti(t.id) else shell.tasker.select(t.id) },
+        modifier.sharedSurface("task-${t.id}").marked(picked || open).clip(MaterialTheme.shapes.large).rightClick({ shell.menu(t.title) { taskMenu(shell, t.id) } }).combinedClickable(onLongClick = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { if (state.multi.isNotEmpty()) shell.tasker.toggleMulti(t.id) else shell.tasker.select(t.id) },
         color = if (picked) MaterialTheme.colorScheme.primaryContainer else if (open) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column {

@@ -115,4 +115,8 @@
     <string name="add_subpage">Add subpage</string>
     <string name="page_in">Move under the page above</string>
     <string name="page_out">Move one level up</string>
+    <!-- Names of the parts of a wide window, for TalkBack. -->
+    <string name="pane_rail">Views</string>
+    <string name="pane_main">Main part</string>
+    <string name="pane_side">Opened beside</string>
 </resources>

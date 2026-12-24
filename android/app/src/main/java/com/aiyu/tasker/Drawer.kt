@@ -1,5 +1,6 @@
 package com.aiyu.tasker
 
+import com.aiyu.tasker.ui.parts.marked
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
@@ -146,6 +147,6 @@ private fun LazyListScope.filters(state: TaskerState, ws: Workspace, shell: Shel
 
 @Composable
 private fun Entry(on: Boolean, depth: Int, onClick: () -> Unit, onMenu: (() -> Unit)? = null, tight: Boolean = false, content: @Composable RowScope.() -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-        .combinedClickable(onLongClick = onMenu, onClick = onClick).heightIn(min = 48.dp).padding(start = (if (tight) 12.dp else 16.dp) + 16.dp * depth, end = if (tight) 4.dp else 12.dp), Arrangement.spacedBy(if (tight) 8.dp else 12.dp), Alignment.CenterVertically, content = content,
+    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent).marked(on)
+        .rightClick({ onMenu?.invoke() }).combinedClickable(onLongClick = onMenu, onClick = onClick).heightIn(min = 48.dp).padding(start = (if (tight) 12.dp else 16.dp) + 16.dp * depth, end = if (tight) 4.dp else 12.dp), Arrangement.spacedBy(if (tight) 8.dp else 12.dp), Alignment.CenterVertically, content = content,
 )

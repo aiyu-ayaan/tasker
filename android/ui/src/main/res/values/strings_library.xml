@@ -31,7 +31,14 @@
         <item quantity="other">Deleted for good after %d days.</item>
     </plurals>
     <string name="empty_trash">Empty trash</string>
-    <string name="empty_trash_text">Everything in the trash is deleted for good.</string>
+    <plurals name="trash_summary">
+        <item quantity="one">%1$d entry, deleted for good after %2$d days</item>
+        <item quantity="other">%1$d entries, deleted for good after %2$d days</item>
+    </plurals>
+    <plurals name="empty_trash_ask">
+        <item quantity="one">%d entry is deleted for good. Pictures cannot be brought back.</item>
+        <item quantity="other">%d entries are deleted for good. Pictures cannot be brought back.</item>
+    </plurals>
     <string name="search_hint">Search</string>
     <string name="search_title">Find tasks, milestones and pages</string>
     <string name="search_how">Words, #labels or a number like $42.</string>

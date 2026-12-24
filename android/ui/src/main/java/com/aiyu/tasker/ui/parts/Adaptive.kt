@@ -1,5 +1,9 @@
 package com.aiyu.tasker.ui.parts
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.foundation.focusGroup
 import com.aiyu.tasker.engine.store.View
 import com.aiyu.tasker.engine.store.TaskerState
 import com.aiyu.tasker.ui.LocalShell
@@ -76,3 +80,9 @@ fun PreviousButton() {
     val t = LocalShell.current.tasker
     IconButton({ t.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
 }
+
+/** One part of the window: Tab goes through it before the next one, and TalkBack names it. */
+fun Modifier.pane(name: String): Modifier = semantics { paneTitle = name }.focusGroup()
+
+/** The row that is tinted as chosen or open is also said to be it. */
+fun Modifier.marked(on: Boolean): Modifier = if (on) semantics { selected = true } else this

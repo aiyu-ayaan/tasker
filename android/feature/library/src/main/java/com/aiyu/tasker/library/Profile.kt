@@ -41,8 +41,8 @@ internal fun hasConnections(c: Connections): Boolean = c.available.isNotEmpty() 
 internal fun Profile(a: Account, connections: Connections?) {
     val t = LocalShell.current.tasker
     val context = LocalContext.current.applicationContext
-    var name by remember(a.name) { mutableStateOf(a.name) }
-    var emoji by remember(a.avatar) { mutableStateOf(a.avatar) }
+    var name by kept(Layer.SettingsPart.Part.Profile, "name ${a.name}", a.name)
+    var emoji by kept(Layer.SettingsPart.Part.Profile, "avatar ${a.avatar}", a.avatar)
     val d = rememberDoing()
     val saved = stringResource(R.string.saved)
     val pictured = stringResource(R.string.picture_saved)

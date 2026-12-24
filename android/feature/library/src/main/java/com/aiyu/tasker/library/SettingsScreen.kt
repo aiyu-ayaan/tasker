@@ -128,6 +128,10 @@ private fun Entry(title: String, hint: String, leading: @Composable () -> Unit, 
     trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }, colors = ListItemDefaults.colors(containerColor = if (to.on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
 )
 
+/** Typed or fetched in a part of the settings: it stays when the part moves between one screen and two. */
+@Composable
+internal fun <T> kept(part: Part, name: String, first: T): MutableState<T> = LocalShell.current.draft(Layer.SettingsPart(part), name, first)
+
 @Composable
 private fun GuestName() {
     val t = LocalShell.current.tasker
@@ -197,8 +201,8 @@ internal fun rememberDoing(): Doing {
 @Composable
 private fun Password() {
     val t = LocalShell.current.tasker
-    var old by remember { mutableStateOf("") }
-    var new by remember { mutableStateOf("") }
+    var old by kept(Part.Password, "old", "")
+    var new by kept(Part.Password, "new", "")
     val d = rememberDoing()
     val done = stringResource(R.string.password_changed)
     Secret(old, stringResource(R.string.password_now)) { old = it }
@@ -214,8 +218,8 @@ private fun Secret(value: String, label: String, set: (String) -> Unit) = Outlin
 private fun Tokens() {
     val api = LocalShell.current.tasker.api
     var list by remember { mutableStateOf<List<ApiToken>>(emptyList()) }
-    var name by remember { mutableStateOf("") }
-    var fresh by remember { mutableStateOf<String?>(null) }
+    var name by kept(Part.Tokens, "name", "")
+    var fresh by kept<String?>(Part.Tokens, "fresh", null)
     val d = rememberDoing()
     val copy = rememberCopy()
     LaunchedEffect(Unit) { d.run { list = api.tokens(); null } }
@@ -241,9 +245,9 @@ private fun Tokens() {
 private fun Codecks() {
     val shell = LocalShell.current
     val context = LocalContext.current
-    var csv by remember { mutableStateOf<List<String>>(emptyList()) }
-    var found by remember { mutableStateOf<CodecksSummary?>(null) }
-    var refs by remember { mutableStateOf<CodecksRefsResult?>(null) }
+    var csv by kept(Part.Import, "csv", emptyList<String>())
+    var found by kept<CodecksSummary?>(Part.Import, "found", null)
+    var refs by kept<CodecksRefsResult?>(Part.Import, "refs", null)
     val d = rememberDoing()
     val imported = stringResource(R.string.imported)
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->

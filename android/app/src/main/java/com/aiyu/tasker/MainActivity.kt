@@ -3,6 +3,8 @@ package com.aiyu.tasker
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
+import com.aiyu.tasker.engine.logic.shortcut
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -75,6 +77,27 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         open(intent)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        shell.byKey = true
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** Escape does what back does. The system's own stand-in for it does not reach the back callbacks everywhere. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_ESCAPE) return super.onKeyDown(keyCode, event)
+        onBackPressedDispatcher.onBackPressed()
+        return true
+    }
+
+    /** Only what no view has taken: Ctrl+Z in a text field stays the field's. */
+    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        val run = shell.shortcuts
+        val key = shortcut(event.getUnicodeChar(0).toChar())
+        if (!event.isCtrlPressed || run == null || key == null) return super.onKeyShortcut(keyCode, event)
+        run(key)
+        return true
     }
 
     private fun open(intent: Intent) {

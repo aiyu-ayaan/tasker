@@ -6,6 +6,9 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.ui.geometry.Offset
+import com.aiyu.tasker.engine.logic.Shortcut
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -70,6 +73,15 @@ class Shell(val tasker: Tasker) {
     val scrolls = mutableMapOf<String, ScrollState>()
     val lists = mutableMapOf<String, LazyListState>()
     var menu by mutableStateOf<MenuSpec?>(null)
+    /** Where the screen was last touched or clicked, and whether a key came after it: a menu opens there. */
+    var point = Offset.Unspecified
+    var byKey = false
+    /** What Ctrl and a key do; set by the screen that is up. */
+    var shortcuts: ((Shortcut) -> Unit)? = null
+    /** What is half written in a form that moves between layouts; [owner] is the layer the form belongs to. */
+    val drafts = mutableMapOf<Pair<Any, String>, MutableState<Any?>>()
+    @Suppress("UNCHECKED_CAST")
+    fun <T> draft(owner: Any, name: String, first: T): MutableState<T> = drafts.getOrPut(owner to name) { mutableStateOf(first) } as MutableState<T>
     var prompt by mutableStateOf<Prompt?>(null)
     var confirm by mutableStateOf<Confirm?>(null)
     /** The person whose place in the open text is to come into view, by `Person.id`. */

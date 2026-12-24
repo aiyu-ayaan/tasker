@@ -99,7 +99,7 @@ fun GraphScreen(state: TaskerState, projectId: String, focusId: String?, onBack:
 private fun Node(ws: Workspace, x: Item, picked: Boolean, color: Color, faded: Boolean = false, sub: Project? = null, onMenu: (() -> Unit)? = null, onClick: () -> Unit) {
     val border by animateColorAsState(if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, label = "picked")
     val shape = if (x is Milestone) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.medium
-    Surface(Modifier.fillMaxSize().clip(shape).combinedClickable(onLongClick = onMenu, onClick = onClick), shape, color, border = BorderStroke(if (picked) 3.dp else 1.dp, border)) {
+    Surface(Modifier.fillMaxSize().clip(shape).rightClick { onMenu?.invoke() }.combinedClickable(onLongClick = onMenu, onClick = onClick), shape, color, border = BorderStroke(if (picked) 3.dp else 1.dp, border)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusMark(if (x is Task) shownStatus(ws, x) else ownStatus(x), size = 16.dp, faded = faded)

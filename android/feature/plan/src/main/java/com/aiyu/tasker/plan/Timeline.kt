@@ -1,5 +1,6 @@
 package com.aiyu.tasker.plan
 
+import com.aiyu.tasker.ui.parts.marked
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
@@ -226,7 +227,7 @@ private fun Line(ws: Workspace, x: ScheduledMilestone, from: Double, to: Double,
     // One sentence for TalkBack: name, state, dates.
     val said = listOf(titleOf(m.title), project?.name.orEmpty(), stringResource(status.label), dates, note).filter { it.isNotEmpty() }.distinct().joinToString()
     Row(
-        modifier.fillMaxWidth().sharedSurface("item-${m.id}").background(if (open) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = .6f) else Color.Transparent)
+        modifier.fillMaxWidth().sharedSurface("item-${m.id}").marked(open).background(if (open) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = .6f) else Color.Transparent)
             .clickable { shell.tasker.select(m.id) }.semantics { contentDescription = said }.heightIn(min = 56.dp).padding(start = 16.dp, end = AxisEnd, top = 8.dp, bottom = 8.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
@@ -279,7 +280,7 @@ private fun Bar(ws: Workspace, x: ScheduledMilestone, from: Double, to: Double, 
     val late = MaterialTheme.colorScheme.error
     val grid = MaterialTheme.colorScheme.outlineVariant
     val now = MaterialTheme.colorScheme.primary
-    Column(modifier.fillMaxWidth().sharedSurface("item-${m.id}").clip(MaterialTheme.shapes.medium).background(if (open) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).clickable { shell.tasker.select(m.id) }.padding(vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth().sharedSurface("item-${m.id}").marked(open).clip(MaterialTheme.shapes.medium).background(if (open) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).clickable { shell.tasker.select(m.id) }.padding(vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             StatusMark(if (x.isDone) Status.Done else ownStatus(m), size = 18.dp)
             Text(titleOf(m.title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

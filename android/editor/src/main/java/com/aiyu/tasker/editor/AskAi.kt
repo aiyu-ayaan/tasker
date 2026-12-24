@@ -1,5 +1,6 @@
 package com.aiyu.tasker.editor
 
+import com.aiyu.tasker.ui.parts.FormSheet
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -60,6 +61,7 @@ internal fun AskAi(state: EditorState, spot: AiSpot, services: EditorServices) {
     var job by remember { mutableStateOf<Job?>(null) }
     var asked by remember { mutableStateOf<Asked?>(null) }
     var wants by remember { mutableStateOf<String?>(null) }
+    val typed = remember { mutableStateOf("") }
     var long by remember { mutableStateOf(false) }
     val left = services.aiLeft
     val close = { state.asking = null }
@@ -77,10 +79,10 @@ internal fun AskAi(state: EditorState, spot: AiSpot, services: EditorServices) {
         }
     }
 
-    ModalBottomSheet(close, Modifier.clickHaptics(), rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FormSheet(close) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
             val a = asked
-            if (a == null) Choose(spot, wants, left != 0, { wants = it }, ::ask)
+            if (a == null) Choose(spot, typed, wants, left != 0, { wants = it }, ::ask)
             else {
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     if (a.answer.isNotEmpty()) MarkdownField(a.answer, {}, services, true, "", Modifier.fillMaxWidth())
@@ -117,8 +119,8 @@ private fun Note(text: String, bad: Boolean) =
     Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
 
 @Composable
-private fun ColumnScope.Choose(spot: AiSpot, wants: String?, enabled: Boolean, want: (String?) -> Unit, ask: (String, String) -> Unit) {
-    var typed by remember { mutableStateOf("") }
+private fun ColumnScope.Choose(spot: AiSpot, draft: MutableState<String>, wants: String?, enabled: Boolean, want: (String?) -> Unit, ask: (String, String) -> Unit) {
+    var typed by draft
     if (wants == null) {
         val free = { if (typed.isNotBlank() && enabled) ask("ask", typed.trim()) }
         OutlinedTextField(

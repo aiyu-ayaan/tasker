@@ -1,5 +1,13 @@
 package com.aiyu.tasker.ui.parts
 
+import com.aiyu.tasker.engine.logic.menuAt
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,14 +69,20 @@ data class Chip(val label: String, val on: Boolean = false, val icon: (@Composab
 /** [items] is composed, so ticks follow the state while the menu stays open. */
 data class MenuSpec(val title: String, val items: @Composable () -> List<MenuItem>)
 
-/** Long menus do not fit beside a finger, so every menu is a sheet; a submenu slides in from the side. */
+/**
+ * On a phone a sheet: long menus do not fit beside a finger. With more room it opens where one tapped, at [at] on the
+ * screen. A submenu slides in from the side, in the same place.
+ */
 @Composable
-fun MenuSheet(spec: MenuSpec, onClose: () -> Unit) {
+fun MenuSheet(spec: MenuSpec, at: Offset, onClose: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val stack = remember(spec) { mutableStateListOf(spec) }
-    val close: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { onClose() } }
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, modifier = Modifier.clickHaptics()) {
+    // What is typed in the menu, so that it stays when the window changes between the two shapes.
+    val typed = remember(spec) { mutableStateMapOf<String, String>() }
+    val compact = isCompact()
+    val close: () -> Unit = { if (compact) scope.launch { sheet.hide() }.invokeOnCompletion { onClose() } else onClose() }
+    val pages: @Composable () -> Unit = {
         AnimatedContent(
             stack.toList(),
             transitionSpec = {
@@ -85,15 +99,41 @@ fun MenuSheet(spec: MenuSpec, onClose: () -> Unit) {
                     }
                     Text(page.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                MenuList(page.items(), { stack.add(it) }, close)
+                MenuList(page.items(), typed, { stack.add(it) }, close)
+            }
+        }
+    }
+    if (compact) ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, modifier = Modifier.clickHaptics()) { pages() }
+    else Above(onClose, dim = false, onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) else onClose() }) { shrink ->
+        var area by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        // A submenu starts where the menu did, however tall it is.
+        val top = remember { IntArray(1) }
+        Layout(
+            {
+                Surface(shrink.semantics { paneTitle = spec.title }, MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp) {
+                    Box(Modifier.padding(top = 12.dp)) { pages() }
+                }
+            },
+            Modifier.fillMaxSize().safeDrawingPadding().onGloballyPositioned { area = it },
+        ) { measurables, constraints ->
+            val edge = 8.dp.roundToPx()
+            val width = minOf(320.dp.roundToPx(), constraints.maxWidth - 2 * edge)
+            val menu = measurables.first().measure(Constraints(width, width, 0, (constraints.maxHeight - 2 * edge).coerceAtLeast(0)))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                val point = area?.takeIf { at.isSpecified }?.screenToLocal(at)
+                // Asked for from nowhere (a shortcut): the middle.
+                val x = point?.let { menuAt(it.x.toInt(), menu.width, constraints.maxWidth, edge) } ?: (constraints.maxWidth - menu.width) / 2
+                if (stack.size == 1) top[0] = point?.let { menuAt(it.y.toInt(), menu.height, constraints.maxHeight, edge) } ?: ((constraints.maxHeight - menu.height) / 2)
+                val y = top[0].coerceAtMost(constraints.maxHeight - edge - menu.height).coerceAtLeast(edge)
+                menu.place(x, y)
             }
         }
     }
 }
 
 @Composable
-private fun MenuList(items: List<MenuItem>, open: (MenuSpec) -> Unit, close: () -> Unit) {
-    var filter by remember { mutableStateOf("") }
+private fun MenuList(items: List<MenuItem>, typed: MutableMap<String, String>, open: (MenuSpec) -> Unit, close: () -> Unit) {
+    val filter = typed["filter"].orEmpty()
     val shown = if (filter.isBlank()) items else items.filter { it !is MenuItem.Entry || it.label.contains(filter.trim(), ignoreCase = true) }
     val indent = items.any { it is MenuItem.Entry && it.check }
     LazyColumn(Modifier.heightIn(max = 560.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -105,9 +145,9 @@ private fun MenuList(items: List<MenuItem>, open: (MenuSpec) -> Unit, close: () 
                     MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium,
                 )
                 is MenuItem.Chips -> ChipRow(item, close)
-                is MenuItem.Input -> MenuInput(item, close)
+                is MenuItem.Input -> MenuInput(item, typed, close)
                 is MenuItem.Filter -> OutlinedTextField(
-                    filter, { filter = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+                    filter, { typed["filter"] = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
                     placeholder = { Text(item.placeholder) }, singleLine = true, shape = MaterialTheme.shapes.medium,
                 )
                 is MenuItem.Entry -> EntryRow(item, indent, open, close)
@@ -152,11 +192,11 @@ private fun ChipRow(item: MenuItem.Chips, close: () -> Unit) = Column(Modifier.p
 }
 
 @Composable
-private fun MenuInput(item: MenuItem.Input, close: () -> Unit) {
-    var text by remember(item.value) { mutableStateOf(item.value) }
+private fun MenuInput(item: MenuItem.Input, typed: MutableMap<String, String>, close: () -> Unit) {
+    val text = typed[item.placeholder] ?: item.value
     val submit = { if (text.isNotBlank()) { item.onSubmit(text.trim()); close() } }
     OutlinedTextField(
-        text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+        text, { typed[item.placeholder] = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
         placeholder = { Text(item.placeholder) }, singleLine = true, shape = MaterialTheme.shapes.medium,
         trailingIcon = { IconButton({ submit() }, enabled = text.isNotBlank()) { Icon(Icons.Rounded.Check, stringResource(R.string.apply)) } },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions { submit() },

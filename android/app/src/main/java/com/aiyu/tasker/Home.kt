@@ -1,5 +1,12 @@
 package com.aiyu.tasker
 
+import com.aiyu.tasker.library.EmptyTrashButton
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.aiyu.tasker.ui.parts.atMost
+import com.aiyu.tasker.engine.logic.Shortcut
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.geometry.Offset
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -118,6 +125,15 @@ fun Home(state: TaskerState) {
     val fixed = rail && panes.projects
     val page = over?.takeIf { it.ofSettings }
     val two = page != null && panes.widths >= Widths.Expanded
+    // What was half written ends with the layer it was written in; settings that close take all their parts along.
+    var were by remember { mutableStateOf(shell.layers.toList()) }
+    LaunchedEffect(shell.layers.toList()) {
+        val now = shell.layers.toList()
+        val gone = (were - now.toSet()).toSet()
+        val closed = now.none { it.ofSettings }
+        shell.drafts.keys.removeAll { (owner, _) -> owner in gone || closed && owner is Layer.SettingsPart }
+        were = now
+    }
     // The list lies under its page, so that a narrower window leads back to it.
     LaunchedEffect(two, page) { if (two && Layer.Settings !in shell.layers) shell.layers.add(shell.layers.indexOfFirst { it.ofSettings }.coerceAtLeast(0), Layer.Settings) }
     // A page opened from a task takes its place where the two cannot stand side by side.
@@ -180,6 +196,23 @@ fun Home(state: TaskerState) {
     val chosen: () -> Unit = { if (rail) shell.layers.removeAll { !it.sheet }; scope.launch { drawer.close() } }
     val views = viewsOf(state)
     val add = addAction(state, state.view.shownIn(views))
+    SideEffect {
+        shell.shortcuts = { key ->
+            fun only(layer: Layer) { shell.layers.removeAll { !it.sheet }; shell.open(layer) }
+            when (key) {
+                Shortcut.Search -> only(Layer.Search)
+                Shortcut.Settings -> only(Layer.Settings)
+                Shortcut.NewTask -> if (shell.tasker.projectFor(true)?.let(state::mayEdit) == true) shell.open(Layer.QuickAdd)
+                Shortcut.Undo -> shell.tasker.undo()
+                is Shortcut.View -> views.getOrNull(key.at)?.let {
+                    shell.layers.removeAll { l -> !l.sheet }
+                    if (!side) { shell.tasker.select(null); shell.tasker.openNote(null) }
+                    shell.tasker.setView(it)
+                }
+            }
+        }
+    }
+    DisposableEffect(Unit) { onDispose { shell.shortcuts = null } }
     // Turned or resized, the width of the part at the side stays while it leaves.
     var wide by remember { mutableIntStateOf(panes.beside) }
     if (panes.beside > 0) wide = panes.beside
@@ -192,17 +225,17 @@ fun Home(state: TaskerState) {
                         if (panes.widths == Widths.Large) shell.tasker.setProjectsFolded(!state.projectsFolded) else scope.launch { drawer.open() }
                     }
                     AnimatedVisibility(fixed, enter = expandHorizontally(), exit = shrinkHorizontally()) {
-                        PermanentDrawerSheet(Modifier.width(300.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Top)) { Drawer(state, chosen) }
+                        PermanentDrawerSheet(Modifier.width(300.dp).pane(stringResource(R.string.projects)), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Top)) { Drawer(state, chosen) }
                     }
                     // The rail has taken the inset at the start already.
                     Row(Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)) else Modifier)) {
-                        swipe.scenes.AnimatedContent(Modifier.weight(1f), transitionSpec = { swipeSpec(swipe.held) }) { scene ->
+                        swipe.scenes.AnimatedContent(Modifier.weight(1f).then(if (rail) Modifier.pane(stringResource(R.string.pane_main)) else Modifier), transitionSpec = { swipeSpec(swipe.held) }) { scene ->
                             // While a finger holds the page, nothing grows out of a row: the page goes back as a whole.
                             Box(swipe.look(scene)) {
                                 CompositionLocalProvider(LocalShared provides shared.takeUnless { swipe.held }, LocalScene provides this@AnimatedContent) {
                                     kept.SaveableStateProvider(scene.toString()) {
                                         when (scene) {
-                                            Scene.Main -> Main(state, compact, add) { scope.launch { drawer.open() } }
+                                            Scene.Main -> Main(state, compact, add, back) { scope.launch { drawer.open() } }
                                             is Scene.Item -> ItemScreen(state, scene.id, false, back)
                                             is Scene.Page -> PageScreen(state, scene.id, false, back)
                                             is Scene.Over -> Over(state, scene.layer, back)
@@ -215,7 +248,7 @@ fun Home(state: TaskerState) {
                         AnimatedVisibility(beside != null, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
                             var last by remember { mutableStateOf(beside) }
                             if (beside != null) last = beside
-                            Surface(Modifier.width(wide.dp).fillMaxHeight().then(swipe.side), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            Surface(Modifier.width(wide.dp).fillMaxHeight().then(swipe.side).pane(stringResource(R.string.pane_side)), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                                 AnimatedContent(last, label = "side") { s ->
                                     when (s) {
                                         is Scene.Item -> ItemScreen(state, s.id, true) { shell.tasker.select(null) }
@@ -244,9 +277,18 @@ fun Home(state: TaskerState) {
         ModalNavigationDrawer(
             { ModalDrawerSheet(drawer, windowInsets = if (rail) DrawerDefaults.windowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Start) else DrawerDefaults.windowInsets) { if (!fixed && !alone) Drawer(state, chosen) } }, drawerState = drawer,
             gesturesEnabled = drawer.isOpen || !alone && panes.widths != Widths.Large && main == Scene.Main && viewer == null && state.view != View.SkillTree, content = content,
+            modifier = Modifier.notesPointer(shell),
         )
         Dialogs(state)
     }
+}
+
+private fun focusedAt(view: android.view.View): Offset {
+    val rect = android.graphics.Rect()
+    view.rootView.findFocus()?.getFocusedRect(rect) ?: return Offset.Unspecified
+    val here = IntArray(2)
+    view.rootView.findFocus().getLocationOnScreen(here)
+    return Offset((here[0] + rect.left).toFloat(), (here[1] + rect.bottom).toFloat())
 }
 
 private val Layer.ofSettings get() = this == Layer.Settings || this == Layer.About || this is Layer.SettingsPart
@@ -280,7 +322,7 @@ private fun Over(state: TaskerState, layer: Layer, back: () -> Unit) = when (lay
 /* --------------------------------------------------------------- The view */
 
 @Composable
-private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, openDrawer: () -> Unit) {
+private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, back: () -> Unit, openDrawer: () -> Unit) {
     val shell = LocalShell.current
     val t = shell.tasker
     val ws = state.ws ?: return
@@ -296,32 +338,47 @@ private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, openDraw
     var folder by rememberSaveable(state.scope, key = "folder:${state.scope}") { mutableStateOf<String?>(null) }
     // A short view could not scroll the hidden top bar back in.
     LaunchedEffect(view, state.scope) { small.away = false; scroll.state.heightOffset = 0f }
+    // The trash is a place of its own, not one more view of the project: its bar says so and leads out of it.
+    val bin = view == View.Trash
+    val trash = state.trash?.takeIf { bin && it.entries.isNotEmpty() }
     Scaffold(
         topBar = {
             Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
                 TopAppBar(
                     title = {
-                        Row(Modifier.clip(MaterialTheme.shapes.medium).clickable(menu, onClick = openDrawer), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        if (bin) Row(Modifier.semantics { heading() }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                            Icon(view.icon, null)
+                            Text(stringResource(view.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        else Row(Modifier.clip(MaterialTheme.shapes.medium).clickable(menu, onClick = openDrawer), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                             if (project != null) ProjectMark(project, 14.dp)
                             Text(project?.name ?: stringResource(R.string.all_projects), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
-                    subtitle = { Text(stringResource(view.label)) },
+                    subtitle = {
+                        if (!bin) Text(stringResource(view.label))
+                        else state.trash?.let { Text(if (it.entries.isEmpty()) pluralStringResource(R.plurals.trash_days, it.days, it.days) else pluralStringResource(R.plurals.trash_summary, it.entries.size, it.entries.size, it.days), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    },
+                    // The summary of the trash takes two lines on a narrow screen, more with large text.
+                    expandedHeight = if (bin && menu) 88.dp * LocalDensity.current.fontScale.coerceAtLeast(1f) else TopAppBarDefaults.TopAppBarExpandedHeight,
                     navigationIcon = {
-                        if (view == View.Images && folder != null) IconButton({ folder = state.folders.find { it.id == folder }?.parentId }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+                        if (bin) IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+                        else if (view == View.Images && folder != null) IconButton({ folder = state.folders.find { it.id == folder }?.parentId }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
                         else if (menu) IconButton(openDrawer) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) }
                     },
                     actions = {
                         Offline(state)
-                        PeopleHere(state)
-                        if (state.scope != TaskerState.ALL && !state.mayEdit(state.scope)) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
+                        if (!bin) PeopleHere(state)
+                        if (!bin && state.scope != TaskerState.ALL && !state.mayEdit(state.scope)) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
                         if (state.canUndo) IconButton({ t.undo() }) { Icon(Icons.Rounded.Undo, stringResource(R.string.undo)) }
-                        if (!rail) IconButton({ shell.open(Layer.Search) }, Modifier.sharedSurface("search")) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
-                        IconButton({ shell.menu(more) { viewMenu(shell) } }) { Icon(Icons.Rounded.MoreVert, more) }
+                        if (trash != null && !menu) EmptyTrashButton(trash, Modifier.padding(horizontal = 8.dp))
+                        if (!rail && !bin) IconButton({ shell.open(Layer.Search) }, Modifier.sharedSurface("search")) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
+                        if (!bin) IconButton({ shell.menu(more) { viewMenu(shell) } }) { Icon(Icons.Rounded.MoreVert, more) }
                     },
-                    scrollBehavior = scroll,
+                    // In the trash the bar stays: emptying it has to be at hand however far one is down the list.
+                    scrollBehavior = scroll.takeUnless { bin },
                 )
-                FilterChips(state)
+                if (!bin) FilterChips(state)
             }
         },
         floatingActionButton = {},
@@ -346,7 +403,7 @@ private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, openDraw
                 }
             }
             val low = Modifier.align(Alignment.BottomCenter)
-            AnimatedContent(state.multi.isNotEmpty(), low, label = "bar") { bulk -> if (bulk) Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), Alignment.Center) { BulkBar(state) } else if (!rail) ViewBar(state, view, views, add, small) }
+            AnimatedContent(state.multi.isNotEmpty(), low, label = "bar") { bulk -> if (bulk) Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), Alignment.Center) { BulkBar(state) } else if (bin && menu) { if (trash != null) EmptyTrashButton(trash, Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) } else if (!rail) ViewBar(state, view, views, add, small) }
         }
     }
 }
@@ -471,7 +528,7 @@ private fun Waiting(state: TaskerState) {
 }
 
 @Composable
-private fun FirstProject(state: TaskerState) = Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).widthIn(max = 480.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+private fun FirstProject(state: TaskerState) = Column(Modifier.fillMaxSize().safeDrawingPadding().atMost(480.dp).padding(24.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
     val t = LocalShell.current.tasker
     TaskerMark(Modifier.size(56.dp))
     Text(stringResource(R.string.first_project), style = MaterialTheme.typography.displaySmall)
@@ -495,7 +552,14 @@ private fun Dialogs(state: TaskerState) {
         is Layer.NewProject -> NewProject(state, l.parentId) { shell.close(l) }
         else -> {}
     }
-    shell.menu?.let { spec -> key(spec) { MenuSheet(spec) { if (shell.menu == spec) shell.menu = null } } }
+    val view = LocalView.current
+    shell.menu?.let { spec ->
+        key(spec) {
+            // Asked for with a key, it opens at what has the focus.
+            val at = remember { if (shell.byKey) focusedAt(view) else shell.point }
+            MenuSheet(spec, at) { if (shell.menu == spec) shell.menu = null }
+        }
+    }
     shell.prompt?.let { PromptDialog(it) { shell.prompt = null } }
     shell.confirm?.let { c ->
         AlertDialog({ shell.confirm = null }, { TextButton({ shell.confirm = null; c.onDone() }) { Text(c.action, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ shell.confirm = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(c.title) }, text = { Text(c.text) })

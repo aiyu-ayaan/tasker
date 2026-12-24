@@ -1,5 +1,7 @@
 package com.aiyu.tasker.library
 
+import com.aiyu.tasker.ui.parts.wheel
+import kotlin.math.pow
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -44,7 +46,7 @@ fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder
     val shell = LocalShell.current
     val t = shell.tasker
     val ids = state.projectIds
-    var picked by remember(state.scope) { mutableStateOf(emptySet<String>()) }
+    var picked by rememberSaveable(state.scope) { mutableStateOf(emptySet<String>()) }
     var allFolders by rememberSaveable(folder) { mutableStateOf(false) }
     var allImages by rememberSaveable(folder) { mutableStateOf(false) }
     val project = if (state.scope != TaskerState.ALL) state.scope else state.lastProject ?: ids.firstOrNull()
@@ -75,7 +77,7 @@ fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder
         if (folders.isNotEmpty()) item("h-folders", { GridItemSpan(maxLineSpan) }) { Part(stringResource(R.string.folders), folders.size, FOLDERS_SHOWN, allFolders) { allFolders = !allFolders } }
         // A phone has three columns: two of them would leave a hole beside each folder.
         items(if (allFolders) folders else folders.take(FOLDERS_SHOWN), { it.id }, { GridItemSpan(if (maxLineSpan < 4) maxLineSpan else 2) }) { f ->
-            Surface(Modifier.animateItem().clip(MaterialTheme.shapes.large).combinedClickable(onLongClick = { if (may) shell.menu(f.name) { folderMenu(shell, f) } }) { onFolder(f.id) }, color = MaterialTheme.colorScheme.secondaryContainer) {
+            Surface(Modifier.animateItem().clip(MaterialTheme.shapes.large).rightClick({ if (may) shell.menu(f.name) { folderMenu(shell, f) } }).combinedClickable(onLongClick = { if (may) shell.menu(f.name) { folderMenu(shell, f) } }) { onFolder(f.id) }, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Folder, null)
                     Column(Modifier.weight(1f)) {
@@ -97,7 +99,7 @@ fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder
                 AsyncImage(
                     t.imageUrl(img.id, small = true), img.name,
                     Modifier.fillMaxSize().padding(if (on) 8.dp else 0.dp).sharedPicture("pic-$url").clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
-                        .combinedClickable(onLongClick = { picked = picked + img.id }) {
+                        .rightClick({ picked = picked + img.id }).combinedClickable(onLongClick = { picked = picked + img.id }) {
                             if (picked.isEmpty()) shell.open(Layer.Viewer(images.orEmpty().map { x -> t.imageUrl(x.id).let { Picture(it, x.name, "pic-$it", x.id) } }, i)) else picked = if (on) picked - img.id else picked + img.id
                         }, contentScale = ContentScale.Crop,
                 )
@@ -177,6 +179,11 @@ private fun Zoomable(pic: Picture, current: Boolean, onZoom: (Boolean) -> Unit) 
         pic.url, pic.title,
         Modifier.fillMaxSize().then(if (current) Modifier.sharedThing(pic.key) else Modifier)
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoom = if (zoom > 1f) 1f else 2.5f; pan = Offset.Zero }) }
+            .wheel { _, by, _ ->
+                zoom = (zoom * 1.2f.pow(-by.y)).coerceIn(1f, 6f)
+                val max = Offset(size.width * (zoom - 1) / 2, size.height * (zoom - 1) / 2)
+                pan = Offset(pan.x.coerceIn(-max.x, max.x), pan.y.coerceIn(-max.y, max.y))
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
