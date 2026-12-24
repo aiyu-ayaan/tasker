@@ -102,6 +102,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             view = View.entries.find { it.name == storage.get("view") } ?: View.Notes,
             planLayout = if (storage.get("layout") == Layout.Cards.name) Layout.Cards else Layout.List,
             hideDone = storage.get("hideDone") != null,
+            projectsFolded = storage.get("projectsFolded") != null,
             collapsed = folds,
         )
         net.server = storage.get("server")?.toHttpUrlOrNull()
@@ -141,7 +142,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /** Nothing of what was open; how it was arranged stays. */
     private fun fresh(phase: Phase) = TaskerState(
-        phase, scope = s.scope, view = View.Notes, planLayout = s.planLayout, hideDone = s.hideDone, collapsed = folds,
+        phase, scope = s.scope, view = View.Notes, planLayout = s.planLayout, hideDone = s.hideDone, projectsFolded = s.projectsFolded, collapsed = folds,
     )
 
     /** In the scope of the store: the page that asked is gone as soon as the phase changes, and its scope with it. */
@@ -439,6 +440,11 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     fun setHideDone(hide: Boolean) {
         storage.put("hideDone", "1".takeIf { hide })
         s = s.copy(hideDone = hide)
+    }
+
+    fun setProjectsFolded(folded: Boolean) {
+        storage.put("projectsFolded", "1".takeIf { folded })
+        s = s.copy(projectsFolded = folded)
     }
 
     fun setCollapsed(id: String, collapsed: Boolean) = fold(mapOf(id to collapsed))

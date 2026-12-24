@@ -91,6 +91,8 @@ data class TaskerState(
     val note: String? = null,
     val planLayout: Layout = Layout.List,
     val hideDone: Boolean = false,
+    /** On a wide screen: the projects were folded away. */
+    val projectsFolded: Boolean = false,
     val collapsed: Map<String, Boolean> = emptyMap(),
     val multi: Set<String> = emptySet(),
     val canUndo: Boolean = false,
