@@ -12,11 +12,11 @@ import {
   createSession,
   createUser,
   destroySession,
+  emailInUse,
   handOver,
   listUsers,
   loginLocked,
   mayManage,
-  providersOf,
   removeUser,
   resetPassword,
   serverOwner,
@@ -37,7 +37,11 @@ import {
   OAuthError,
   PROVIDERS,
   begin,
+  connectionsOf,
+  createWith,
+  disconnect,
   enabledProviders,
+  forget,
   grant,
   identify,
   isAppRedirect,
@@ -45,7 +49,10 @@ import {
   listProviders,
   personOf,
   redeem,
+  remember,
+  remembered,
   setProvider,
+  type Identity,
 } from './oauth.js';
 import { dataRoutes } from './routes.js';
 import { aiAdminRoutes } from './aiAdmin.js';
@@ -178,7 +185,15 @@ export function buildApp(
   const password = z.string().min(8, tx('index.atLeast8Characters')).max(200);
   const first = (e: z.ZodError): string => e.issues[0]?.message ?? tx('index.invalidRequest');
 
-  app.get('/api/signup', (c) => c.json({ open: signupOpen(), setup: !serverOwner(ctx), providers: enabledProviders(ctx) }));
+  app.get('/api/signup', (c) => {
+    const who = remembered(getCookie(c, PENDING_COOKIE));
+    return c.json({
+      open: signupOpen(),
+      setup: !serverOwner(ctx),
+      providers: enabledProviders(ctx),
+      pending: who && { provider: who.provider, email: who.email, taken: emailInUse(ctx, who.email) },
+    });
+  });
 
   const signupBody = z.object({
     email: z.string().trim().max(200).pipe(z.email(tx('index.notAnEmail'))),
@@ -216,11 +231,13 @@ export function buildApp(
   /* ------------------------------------------- Signing in with an account elsewhere */
 
   const OAUTH_COOKIE = 'tasker_oauth';
+  const PENDING_COOKIE = 'tasker_oauth_pending';
   const oauthCookie = z.object({
     provider: z.string(),
     state: z.string(),
     verifier: z.string(),
     link: z.boolean(),
+    admin: z.boolean(),
     app: z.object({ to: z.string(), challenge: z.string() }).nullable(),
   });
   const oauthCookieOptions = {
@@ -230,17 +247,24 @@ export function buildApp(
     path: '/api/oauth',
   } as const;
   const oauthFailed = (c: Context, message: string) => c.redirect(`/#oauth-error=${encodeURIComponent(message)}`);
+  const pendingCookieOptions = { ...oauthCookieOptions, path: '/api' } as const;
+  /** Nobody here has this identity: the sign-in page asks whose it is. */
+  const askWhose = (c: Context, who: Identity): void => setCookie(c, PENDING_COOKIE, remember(who), { ...pendingCookieOptions, maxAge: 600 });
+  const answered = (c: Context): void => {
+    forget(getCookie(c, PENDING_COOKIE));
+    deleteCookie(c, PENDING_COOKIE, pendingCookieOptions);
+  };
 
-  /** `link`: connect it to whoever is signed in. `app` and `challenge`: an app waits for the answer. */
+  /** `link`: connect it to whoever is signed in, and `admin`: go back to the admin panel then. `app` and `challenge`: an app waits for the answer. */
   app.get('/api/oauth/:provider', (c) => {
     const p = c.req.param('provider');
-    const { link, app: to, challenge = '' } = c.req.query();
+    const { link, admin, app: to, challenge = '' } = c.req.query();
     if (!isProvider(p) || (to !== undefined && !(isAppRedirect(to) && /^[\w-]{43}$/.test(challenge)))) {
       return c.json({ error: tx('index.notFound') }, 404);
     }
     try {
       const { url, state, verifier } = begin(ctx, p);
-      const kept: z.infer<typeof oauthCookie> = { provider: p, state, verifier, link: link === '1', app: to ? { to, challenge } : null };
+      const kept: z.infer<typeof oauthCookie> = { provider: p, state, verifier, link: link === '1', admin: admin === '1', app: to ? { to, challenge } : null };
       setCookie(c, OAUTH_COOKIE, Buffer.from(JSON.stringify(kept)).toString('base64url'), { ...oauthCookieOptions, maxAge: 600 });
       return c.redirect(url);
     } catch (e) {
@@ -265,11 +289,12 @@ export function buildApp(
       if (kept.app) return c.redirect(`${kept.app.to}?code=${grant(who, kept.app.challenge)}`);
       const me = kept.link ? sessionUser(ctx, getCookie(c, SESSION_COOKIE)) : null;
       if (kept.link && !me) throw new OAuthError(tx('index.notSignedIn'));
-      const user = await personOf(ctx, who, me, signupOpen());
-      if (!me) signIn(c, user, true);
-      return c.redirect('/');
+      const user = personOf(ctx, who, me);
+      if (!user) askWhose(c, who);
+      else if (!me) signIn(c, user, true);
+      return c.redirect(kept.admin ? '/admin#signIn' : me ? `/#oauth-linked=${p}` : '/');
     } catch (e) {
-      const known = e instanceof OAuthError || e instanceof EmailTaken;
+      const known = e instanceof OAuthError;
       if (!known) console.error('oauth:', e);
       return oauthFailed(c, known ? e.message : tx('oauth.failed'));
     }
@@ -284,13 +309,59 @@ export function buildApp(
     const me = body.data.link ? sessionUser(ctx, getCookie(c, SESSION_COOKIE)) : null;
     if (body.data.link && !me) return c.json({ error: tx('index.notSignedIn') }, 401);
     try {
-      const user = await personOf(ctx, who, me, signupOpen());
-      if (!me) signIn(c, user, true);
-      return c.json({ account: account(user) });
+      const user = personOf(ctx, who, me);
+      if (!user) askWhose(c, who);
+      else if (!me) signIn(c, user, true);
+      return c.json({ account: user && account(user) });
     } catch (e) {
-      if (e instanceof OAuthError || e instanceof EmailTaken) return c.json({ error: e.message }, 400);
+      if (e instanceof OAuthError) return c.json({ error: e.message }, 400);
       throw e;
     }
+  });
+
+  /** Whoever just signed in elsewhere has an account here: its password proves it, whatever its email is. */
+  app.post('/api/oauth/connect', small, async (c) => {
+    const client = clientOf(c);
+    const locked = loginLocked(client);
+    if (locked) return c.json({ error: tx('index.tooManyAttemptsPleaseTry', Math.ceil(locked / 60)) }, 429);
+    const body = loginBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: tx('index.invalidRequest') }, 400);
+    const token = getCookie(c, PENDING_COOKIE);
+    if (!remembered(token)) return c.json({ error: tx('oauth.tooLate') }, 410);
+    const user = await checkPassword(ctx, body.data.email, body.data.password, client);
+    if (!user) return c.json({ error: tx('index.wrongEmailOrPassword') }, 401);
+    const who = remembered(token);
+    if (!who) return c.json({ error: tx('oauth.tooLate') }, 410);
+    try {
+      personOf(ctx, who, user);
+    } catch (e) {
+      if (e instanceof OAuthError) return c.json({ error: e.message }, 409);
+      throw e;
+    }
+    answered(c);
+    signIn(c, user, body.data.keepSignedIn);
+    return c.json({ account: account(user) });
+  });
+
+  app.post('/api/oauth/create', small, async (c) => {
+    const who = remembered(getCookie(c, PENDING_COOKIE));
+    if (!who) return c.json({ error: tx('oauth.tooLate') }, 410);
+    if (!signupOpen()) return c.json({ error: tx('index.signupClosed') }, 403);
+    // Used up before anything is awaited, so that two clicks do not make two accounts.
+    answered(c);
+    try {
+      const user = personOf(ctx, who, null) ?? (await createWith(ctx, who));
+      signIn(c, user, true);
+      return c.json({ account: account(user) }, 201);
+    } catch (e) {
+      if (e instanceof EmailTaken) return c.json({ error: e.message }, 409);
+      throw e;
+    }
+  });
+
+  app.post('/api/oauth/cancel', small, (c) => {
+    answered(c);
+    return c.json({ ok: true });
   });
 
   /* ------------------------------------------------------------------- MCP */
@@ -381,7 +452,14 @@ export function buildApp(
 
   app.get('/api/me', (c) => c.json({ account: account(c.get('user')) }));
 
-  app.get('/api/connections', (c) => c.json({ connected: providersOf(ctx, c.get('user').id), available: enabledProviders(ctx) }));
+  const connections = (user: User) => ({ connected: connectionsOf(ctx, user.id), available: enabledProviders(ctx) });
+  app.get('/api/connections', (c) => c.json(connections(c.get('user'))));
+  app.delete('/api/connections/:provider', (c) => {
+    const p = c.req.param('provider');
+    if (!isProvider(p)) return c.json({ error: tx('index.notFound') }, 404);
+    if (!disconnect(ctx, c.get('user').id, p)) return c.json({ error: tx('oauth.lastWayIn') }, 409);
+    return c.json(connections(c.get('user')));
+  });
 
   app.post('/api/logout', (c) => {
     destroySession(ctx, getCookie(c, SESSION_COOKIE));

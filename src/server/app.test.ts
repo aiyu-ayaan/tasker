@@ -64,7 +64,7 @@ const signUp = async (name: string): Promise<Auth> => {
 
 describe('accounts', () => {
   it('signs up, in and out; only the first person is the administrator', async () => {
-    assert.deepEqual((await send('GET', '/api/signup')).body, { open: true, setup: true, providers: [] });
+    assert.deepEqual((await send('GET', '/api/signup')).body, { open: true, setup: true, providers: [], pending: null });
     const anna = await signUp('anna');
     const bob = await signUp('bob');
     const me = (await send('GET', '/api/me', undefined, anna)).body;
@@ -91,9 +91,9 @@ describe('accounts', () => {
   it('can be closed, and limits how often one address signs up', async () => {
     const closed = buildApp(ctx, new EventBus(), { signup: false });
     // The first person sets the server up, closed or not.
-    assert.deepEqual((await send('GET', '/api/signup', undefined, {}, closed)).body, { open: true, setup: true, providers: [] });
+    assert.deepEqual((await send('GET', '/api/signup', undefined, {}, closed)).body, { open: true, setup: true, providers: [], pending: null });
     assert.equal((await send('POST', '/api/signup', { email: 'p0@example.com', password: 'p0-password' }, {}, closed)).status, 201);
-    assert.deepEqual((await send('GET', '/api/signup', undefined, {}, closed)).body, { open: false, setup: false, providers: [] });
+    assert.deepEqual((await send('GET', '/api/signup', undefined, {}, closed)).body, { open: false, setup: false, providers: [], pending: null });
     assert.equal((await send('POST', '/api/signup', { email: 'x@example.com', password: 'long-enough' }, {}, closed)).status, 403);
 
     for (let i = 1; i < 5; i++) await signUp(`p${i}`);
@@ -272,7 +272,7 @@ describe('signing in with an account elsewhere', () => {
     return anna;
   };
   /** To the provider and back: where the browser is sent then, and its session. */
-  const through = async (query = '', cookie = ''): Promise<{ to: string; session: string }> => {
+  const through = async (query = '', cookie = ''): Promise<{ to: string; session: string; pending: string }> => {
     const start = await app.request(`/api/oauth/google${query}`);
     const url = new URL(start.headers.get('location') ?? '');
     assert.equal(url.searchParams.get('redirect_uri'), 'https://tasker.example.com/api/oauth/google/callback');
@@ -280,32 +280,78 @@ describe('signing in with an account elsewhere', () => {
     const back = await app.request(`/api/oauth/google/callback?code=c&state=${url.searchParams.get('state')}`, {
       headers: { cookie: [kept, cookie].filter(Boolean).join('; ') },
     });
-    const session = back.headers.getSetCookie().find((c) => c.startsWith('tasker_session=')) ?? '';
-    return { to: decodeURIComponent(back.headers.get('location') ?? ''), session: session.split(';')[0] ?? '' };
+    const set = (name: string) => back.headers.getSetCookie().find((c) => c.startsWith(`${name}=`))?.split(';')[0] ?? '';
+    return { to: decodeURIComponent(back.headers.get('location') ?? ''), session: set('tasker_session'), pending: set('tasker_oauth_pending') };
+  };
+  /** The first time, by somebody who is new here. */
+  const newHere = async (): Promise<string> => {
+    const res = await send('POST', '/api/oauth/create', undefined, { cookie: (await through()).pending });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    return res.headers.getSetCookie().find((c) => c.startsWith('tasker_session='))?.split(';')[0] ?? '';
   };
   const me = async (cookie: string) => (await send('GET', '/api/me', undefined, { cookie })).body['account'] as Any;
 
-  it('creates an account the first time and signs in to the same one after', async () => {
+  it('asks before it creates an account, and signs in to the same one after', async () => {
     await setUp();
     who = { sub: '1', email: 'gina@example.com', email_verified: true, name: 'Gina' };
-    const a = await through();
-    assert.equal(a.to, '/');
+    const first = await through();
+    assert.deepEqual([first.to, first.session], ['/', '']);
+    const asked = (await send('GET', '/api/signup', undefined, { cookie: first.pending })).body['pending'];
+    assert.deepEqual(asked, { provider: 'google', email: 'gina@example.com', taken: false });
+    const a = await newHere();
     who = { ...who, email: 'changed@example.com' };
     const b = await through();
-    assert.equal((await me(a.session))['email'], 'gina@example.com');
-    assert.equal((await me(a.session))['admin'], false);
-    assert.equal((await me(b.session))['id'], (await me(a.session))['id']);
+    assert.equal((await me(a))['email'], 'gina@example.com');
+    assert.equal((await me(a))['admin'], false);
+    assert.equal((await me(b.session))['id'], (await me(a))['id']);
   });
 
   it('does not take over an account with the same email, but can be connected to it', async () => {
     const anna = await setUp();
     who = { sub: '2', email: 'anna@example.com', email_verified: true, name: 'Anna' };
     const refused = await through();
-    assert.match(refused.to, /^\/#oauth-error=There is already an account/);
     assert.equal(refused.session, '');
-    assert.equal((await through('?link=1', anna.cookie)).to, '/');
+    assert.equal((await send('GET', '/api/signup', undefined, { cookie: refused.pending })).body['pending'].taken, true);
+    assert.equal((await send('POST', '/api/oauth/create', undefined, { cookie: refused.pending })).status, 409);
+    assert.equal((await through('?link=1', anna.cookie)).to, '/#oauth-linked=google');
     assert.equal((await me((await through()).session))['email'], 'anna@example.com');
-    assert.deepEqual((await send('GET', '/api/connections', undefined, anna)).body['connected'], ['google']);
+    assert.deepEqual((await send('GET', '/api/connections', undefined, anna)).body['connected'], [{ provider: 'google', email: 'anna@example.com' }]);
+  });
+
+  it('connects an account with another email from the sign-in page, with its password', async () => {
+    await setUp();
+    who = { sub: '5', email: 'anna@elsewhere.example', email_verified: true, name: 'A' };
+    const { pending } = await through();
+    const connect = (password: string, cookie = pending) => send('POST', '/api/oauth/connect', { email: 'anna@example.com', password }, { cookie });
+    assert.equal((await connect('wrong')).status, 401);
+    assert.equal((await connect('anna-password', '')).status, 410);
+    assert.equal((await connect('anna-password')).body['account'].email, 'anna@example.com');
+    assert.equal((await connect('anna-password')).status, 410, 'only once');
+    assert.equal((await me((await through()).session))['email'], 'anna@example.com');
+  });
+
+  it('moves over from an account made by accident, but not from one in use', async () => {
+    const anna = await setUp();
+    who = { sub: '6', email: 'second@example.com', email_verified: true, name: 'Second' };
+    const second = await newHere();
+    const id = (await me(second))['id'] as string;
+    ctx.sqlite.prepare('INSERT INTO resource_owner (id, user_id) VALUES (?, ?)').run('p1', id);
+    assert.match((await through('?link=1', anna.cookie)).to, /oauth-error=.*in use/);
+    ctx.sqlite.prepare('DELETE FROM resource_owner').run();
+    assert.equal((await through('?link=1&admin=1', anna.cookie)).to, '/admin#signIn');
+    assert.equal((await me((await through()).session))['email'], 'anna@example.com');
+    assert.equal((await send('GET', '/api/me', undefined, { cookie: second })).status, 401);
+  });
+
+  it('can be disconnected, unless it is the only way in', async () => {
+    const anna = await setUp();
+    who = { sub: '7', email: 'gina@example.com', email_verified: true, name: 'Gina' };
+    const gina = await newHere();
+    assert.equal((await send('DELETE', '/api/connections/google', undefined, { cookie: gina })).status, 409);
+    who = { sub: '8', email: 'x@example.com', email_verified: true };
+    await through('?link=1', anna.cookie);
+    assert.deepEqual((await send('DELETE', '/api/connections/google', undefined, anna)).body['connected'], []);
+    assert.equal((await through()).session, '');
   });
 
   it('needs a confirmed email, open sign-up and the browser it began in', async () => {
@@ -314,7 +360,7 @@ describe('signing in with an account elsewhere', () => {
     assert.match((await through()).to, /no confirmed email/);
     who['email_verified'] = true;
     await send('PATCH', '/api/server', { signup: false }, anna);
-    assert.equal((await through()).session, '');
+    assert.equal((await send('POST', '/api/oauth/create', undefined, { cookie: (await through()).pending })).status, 403);
     const forged = await app.request('/api/oauth/google/callback?code=c&state=s');
     assert.match(forged.headers.get('location') ?? '', /oauth-error/);
     assert.match((await app.request('/api/oauth/github')).headers.get('location') ?? '', /oauth-error/);
@@ -329,7 +375,11 @@ describe('signing in with an account elsewhere', () => {
     const exchange = (c: unknown, verifier: string) => send('POST', '/api/oauth/exchange', { code: c, verifier });
     assert.equal((await exchange(await code(), 'wrong')).status, 400);
     const good = await code();
-    const res = await exchange(good, 'app-secret');
+    const asked = await exchange(good, 'app-secret');
+    assert.equal(asked.body['account'], null);
+    assert.equal((await send('POST', '/api/oauth/create', undefined, { cookie: asked.cookie })).status, 201);
+    const again = await code();
+    const res = await exchange(again, 'app-secret');
     assert.equal(res.body['account']['email'], 'app@example.com');
     assert.match(res.cookie, /tasker_session=/);
     assert.equal((await exchange(good, 'app-secret')).status, 400);

@@ -64,6 +64,12 @@ export class EmailTaken extends Error {
 /** Stands where the hash would be if somebody has no password; no password matches it. */
 const NO_PASSWORD = '!';
 
+export const hasPassword = (ctx: DbCtx, id: string): boolean =>
+  (ctx.db.select({ h: users.passwordHash }).from(users).where(eq(users.id, id)).get()?.h ?? NO_PASSWORD) !== NO_PASSWORD;
+
+export const emailInUse = (ctx: DbCtx, email: string): boolean =>
+  !!ctx.db.select({ id: users.id }).from(users).where(eq(users.email, normal(email))).get();
+
 /** Creates an account, without a password for somebody who signs in elsewhere. The first one on a server owns it. */
 export async function createUser(ctx: DbCtx, input: { email: string; name: string; password: string | null }): Promise<User> {
   const passwordHash = input.password === null ? NO_PASSWORD : await hash(input.password);

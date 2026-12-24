@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { oauthIdentities, users } from '../../db/schema.js';
-import { createUser, userById, type User } from './auth.js';
+import { oauthIdentities } from '../../db/schema.js';
+import { createUser, hasPassword, providersOf, removeUser, userById, type User } from './auth.js';
 import type { DbCtx } from './db.js';
 import { getSetting, setSetting } from './settings.js';
 import { tx } from '../shared/i18n/index.js';
@@ -135,28 +135,79 @@ export async function identify(ctx: DbCtx, p: Provider, code: string, verifier: 
 }
 
 /**
- * The person behind an identity. With `me`, somebody signed in, it is connected to them;
- * otherwise it signs in, or creates an account where that is allowed.
+ * The person behind an identity. With `me`, somebody signed in, it is connected to them.
+ * `null`: nobody here has it. Only the person knows whether they have an account already, perhaps
+ * with another email, so none is made without asking (`remember`).
  */
-export async function personOf(ctx: DbCtx, who: Identity, me: User | null, mayCreate: boolean): Promise<User> {
-  const row = ctx.db
-    .select()
-    .from(oauthIdentities)
-    .where(and(eq(oauthIdentities.provider, who.provider), eq(oauthIdentities.subject, who.subject)))
-    .get();
-  if (row) {
-    if (me && row.userId !== me.id) throw new OAuthError(tx('oauth.usedByOther'));
-    return userById(ctx, row.userId) as User;
-  }
-  if (!me) {
-    const email = who.email.trim().toLowerCase();
-    if (ctx.db.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) throw new OAuthError(tx('oauth.emailHasAccount'));
-    if (!mayCreate) throw new OAuthError(tx('index.signupClosed'));
-  }
-  const user = me ?? (await createUser(ctx, { email: who.email, name: who.name, password: null }));
-  ctx.db.insert(oauthIdentities).values({ provider: who.provider, subject: who.subject, email: who.email, userId: user.id }).run();
+export function personOf(ctx: DbCtx, who: Identity, me: User | null): User | null {
+  return ctx.sqlite.transaction(() => {
+    const row = ctx.db
+      .select()
+      .from(oauthIdentities)
+      .where(and(eq(oauthIdentities.provider, who.provider), eq(oauthIdentities.subject, who.subject)))
+      .get();
+    if (!me) return row ? userById(ctx, row.userId) : null;
+    if (row?.userId === me.id) return me;
+    if (row) {
+      if (!madeByAccident(ctx, row.userId)) throw new OAuthError(tx('oauth.usedByOther'));
+      removeUser(ctx, row.userId, me.id);
+    }
+    connect(ctx, who, me);
+    return me;
+  })();
+}
+
+const connect = (ctx: DbCtx, who: Identity, user: User): void =>
+  void ctx.db.insert(oauthIdentities).values({ provider: who.provider, subject: who.subject, email: who.email, userId: user.id }).run();
+
+/** Makes an account that is signed in to with this identity. */
+export async function createWith(ctx: DbCtx, who: Identity): Promise<User> {
+  const user = await createUser(ctx, { email: who.email, name: who.name, password: null });
+  connect(ctx, who, user);
   return user;
 }
+
+/**
+ * An account that came to be because somebody signed in elsewhere with another email than here:
+ * nothing is in it, nothing is shared with it, and this identity is the only way into it.
+ */
+const madeByAccident = (ctx: DbCtx, id: string): boolean =>
+  !hasPassword(ctx, id) &&
+  !userById(ctx, id)?.admin &&
+  providersOf(ctx, id).length === 1 &&
+  !['resource_owner', 'share_member', 'api_token', 'password_reset'].some((t) => ctx.sqlite.prepare(`SELECT 1 FROM ${t} WHERE user_id = ?`).get(id));
+
+/** What somebody is connected with, by the address it had then. */
+export const connectionsOf = (ctx: DbCtx, userId: string): { provider: string; email: string }[] =>
+  ctx.db.select({ provider: oauthIdentities.provider, email: oauthIdentities.email }).from(oauthIdentities).where(eq(oauthIdentities.userId, userId)).all();
+
+/** `false`: it is the only way into this account. */
+export function disconnect(ctx: DbCtx, userId: string, p: Provider): boolean {
+  if (!hasPassword(ctx, userId) && providersOf(ctx, userId).every((other) => other === p)) return false;
+  ctx.db.delete(oauthIdentities).where(and(eq(oauthIdentities.userId, userId), eq(oauthIdentities.provider, p))).run();
+  return true;
+}
+
+/* ----------------------------------------------- Known there, but not here */
+
+/** Whoever signed in there and has yet to say to which account here that belongs. */
+const PENDING_MS = 10 * 60_000;
+const pending = new Map<string, { who: Identity; until: number }>();
+
+export function remember(who: Identity): string {
+  const now = Date.now();
+  for (const [k, p] of pending) if (p.until < now) pending.delete(k);
+  const token = random();
+  pending.set(token, { who, until: now + PENDING_MS });
+  return token;
+}
+
+export const remembered = (token: string | undefined): Identity | null => {
+  const p = token ? pending.get(token) : undefined;
+  return p && p.until >= Date.now() ? p.who : null;
+};
+
+export const forget = (token: string | undefined): void => void (token && pending.delete(token));
 
 /* -------------------------------------------------------------------- Apps */
 
