@@ -34,6 +34,8 @@ Object.assign(globalThis, {
 });
 const { api } = await import('../client/api.js');
 const { sealer, Sealer } = await import('../client/sealer.js');
+const { settling, sortOut, textClash } = await import('../client/clash.js');
+const { editOf, perform } = await import('../client/work.js');
 const { openBytesOf } = await import('../client/sealedFiles.js');
 const { encrypt, decrypt, readableCopy } = await import('../client/encryption.js');
 const { checklistToSubtasks, deleteDrawing } = await import('../client/sealedWork.js');
@@ -135,6 +137,27 @@ describe('the client in an encrypted project', () => {
   });
 
   const taskNow = async (id: string): Promise<Task> => (await api.bootstrap()).tasks.find((t) => t.id === id) as Task;
+
+  it('compares two versions as readable text, and sends what was chosen sealed', async () => {
+    const t = await api.create<Task>('task', { projectId: project.id, title: 'xOld', desc: 'xBefore' });
+    let base = await api.bootstrap();
+    const send = (w: ReturnType<typeof editOf>, key: string) => perform([w], key.repeat(20), { api, base: () => base, know: (change) => void (base = change(base)) });
+    const [title, desc] = [editOf(base, 'task', t.id, { title: 'xMine' }), editOf(base, 'task', t.id, { desc: 'xOurs' })];
+    await api.patch('task', t.id, t.version, { title: 'xTheirs', desc: 'xYours' });
+
+    await assert.rejects(send(title, 'a'), { status: 409 });
+    const c = sortOut([title], base, '').ask[0]!;
+    assert.deepEqual(c.field && [c.mine, c.theirs], ['xMine', 'xTheirs']);
+    await send(settling(c, 'xMine')!, 'b');
+
+    const [lost] = (await send(desc, 'c')).lost;
+    const both = textClash(lost!, '');
+    assert.deepEqual(both.field && [both.mine, both.theirs, both.both], ['xOurs', 'xYours', 'xOurs\nxYours']);
+    await send(settling(both, 'xOurs\nxYours')!, 'd');
+    const now = (await api.bootstrap()).tasks.find((x) => x.id === t.id);
+    assert.deepEqual([now?.title, now?.desc], ['xMine', 'xOurs\nxYours']);
+    hidden('xOld', 'xBefore', 'xMine', 'xTheirs', 'xOurs', 'xYours');
+  });
 
   it('makes subtasks of a checklist, and one undo brings the text back', async () => {
     const desc = '- [ ] xOne\n  - xDetail\n- [x] xDone\n- [ ] xTwo';
