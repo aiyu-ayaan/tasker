@@ -7,6 +7,7 @@ import androidx.core.content.getSystemService
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -14,6 +15,10 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.aiyu.tasker.engine.store.Tasker
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class TaskerApp : Application(), SingletonImageLoader.Factory {
@@ -24,6 +29,9 @@ class TaskerApp : Application(), SingletonImageLoader.Factory {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = tasker.hurry()
         })
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            tasker.state.map { it.dueWanted }.filterNotNull().distinctUntilChanged().collect { scheduleGithubDue(this@TaskerApp, it) }
+        }
         getSystemService<ConnectivityManager>()?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { mainExecutor().execute(tasker::hurry) }
         })
