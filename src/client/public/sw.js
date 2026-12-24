@@ -45,12 +45,14 @@ async function part(request) {
   const kept = await cache.match(request);
   // Names in `assets` carry a hash and never change.
   if (kept && new URL(request.url).pathname.startsWith('/assets/')) return kept;
-  const res = await fetch(request).catch((e) => {
-    if (kept) return kept;
-    throw e;
+  const asked = fetch(request).then(async (res) => {
+    if (res.ok) await cache.put(request, res.clone()).catch(() => {});
+    return res;
   });
-  if (res !== kept && res.ok) await cache.put(request, res.clone()).catch(() => {});
-  return res;
+  if (!kept) return asked;
+  // The page waits for these, so a server that does not answer must not hold them up. A new one shows the next time.
+  asked.catch(() => {});
+  return kept;
 }
 
 self.addEventListener('fetch', (e) => {

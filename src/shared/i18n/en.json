@@ -18,6 +18,7 @@
   "app.changesFromOtherDevicesAre": "Changes from other devices are not arriving right now.",
   "app.offline": "offline",
   "app.signOutWaiting": "Changes the server does not have yet: {0}. Signing out removes them for good. Sign out anyway?",
+  "app.noConnection": "No connection to the server.",
   "app.partMissing": "This part could not be loaded. It may need a connection.",
   "app.reloadPage": "Reload the page",
   "app.waiting": "offline · waiting: {0}",

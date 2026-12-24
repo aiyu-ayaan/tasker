@@ -151,6 +151,9 @@ export async function request<T>(path: string, init?: RequestInit, before?: (bod
       [CLIENT_HEADER]: CLIENT_ID,
       ...init?.headers,
     },
+  }).catch((e: unknown) => {
+    // The browser's own words ("Failed to fetch") say nothing to people.
+    throw e instanceof TypeError ? new ApiError(tx('app.noConnection'), 0) : e;
   });
   const raw = await res.text().catch(() => '');
   let body: { error?: string; current?: unknown; ask?: string; reconnect?: boolean } | null = null;
