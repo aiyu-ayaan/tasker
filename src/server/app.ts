@@ -1,5 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { compress } from 'hono/compress';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
@@ -112,6 +113,10 @@ export function buildApp(
     return !serverOwner(ctx) || (chosen === null ? (o.signup ?? true) : chosen === '1');
   };
   const app = new Hono<{ Variables: { viaToken: boolean; user: User } }>();
+
+  // Only text that is sent whole: it leaves the event stream, the answers of the AI, parts of a video, pictures and
+  // downloads as they are. A stream would be held back, and the others are packed already.
+  app.use('*', compress());
 
   /**
    * Sicherheits-Header für alles. Die CSP ist das Netz unter der Beschreibung:

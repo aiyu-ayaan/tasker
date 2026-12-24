@@ -4,6 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { hash } from '@node-rs/argon2';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { claimUnowned, ownedBy } from './access.js';
@@ -496,5 +497,27 @@ describe('the one account from before', () => {
     assert.deepEqual([settings.theme, settings.velocity, settings.imageMaxKb], ['dark', 21, 700]);
     assert.deepEqual(c.sqlite.prepare("SELECT key FROM setting WHERE key LIKE 'account.%' OR key LIKE 'ui.%'").all(), []);
     assert.equal(c.sqlite.prepare('SELECT count(*) FROM note').pluck().get(), 1);
+  });
+});
+
+describe('gzip', () => {
+  it('packs what is sent whole, only for those who ask for it, and holds back no stream', async () => {
+    const { cookie } = (await signUp('anna')) as { cookie: string };
+    const get = (path: string, encoding?: string) => app.request(path, { headers: { cookie, 'x-forwarded-for': address, ...(encoding ? { 'accept-encoding': encoding } : {}) } });
+    // More than the limit under which packing is not worth it.
+    for (let i = 0; i < 10; i++) await send('POST', '/api/kind/project', { name: `Project ${i}` }, { cookie });
+    const plain = await get('/api/bootstrap');
+    const packed = await get('/api/bootstrap', 'gzip, br');
+    assert.equal(plain.headers.get('content-encoding'), null);
+    assert.equal(packed.headers.get('content-encoding'), 'gzip');
+    assert.match(packed.headers.get('vary') ?? '', /accept-encoding/i);
+    const [a, b] = [Buffer.from(await plain.arrayBuffer()), Buffer.from(await packed.arrayBuffer())];
+    assert.ok(b.length < a.length / 2);
+    assert.deepEqual(JSON.parse(gunzipSync(b).toString('utf8')), JSON.parse(a.toString('utf8')));
+
+    const events = await get('/api/events', 'gzip');
+    assert.match(events.headers.get('content-type') ?? '', /event-stream/);
+    assert.equal(events.headers.get('content-encoding'), null);
+    await events.body?.cancel();
   });
 });
