@@ -29,7 +29,7 @@ fun Archive(state: TaskerState, padding: PaddingValues) {
     var query by remember { mutableStateOf(state.archiveQuery) }
     LaunchedEffect(query) { if (query != state.archiveQuery) { delay(300); t.searchArchive(query) } }
     val page = state.archive
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 104.dp)) {
+    Centred(720.dp) { x -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = x, end = x, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom())) {
         item { SearchField(query, stringResource(R.string.search_archive)) { query = it } }
         if (page == null) item { Loading() }
         else if (page.entries.isEmpty()) item { EmptyState(Icons.Rounded.Inventory2, stringResource(if (query.isBlank()) R.string.archive_empty else R.string.nothing_found), if (query.isBlank()) stringResource(R.string.archive_hint) else null) }
@@ -39,11 +39,11 @@ fun Archive(state: TaskerState, padding: PaddingValues) {
                 supportingContent = { Text(listOfNotNull(state.ws?.project(e.projectId)?.name, e.milestoneTitle, e.parentTitle, dateOf(e.archivedAt)).joinToString(", ")) },
                 leadingContent = { Icon(if (e.kind == "milestone") Icons.Rounded.Flag else Icons.Rounded.TaskAlt, null) },
                 trailingContent = { if (state.mayEdit(e.projectId)) IconButton({ t.unarchive(e.kind, e.id) }) { Icon(Icons.Rounded.Unarchive, stringResource(R.string.restore)) } },
-                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                colors = ListItemDefaults.colors(containerColor = if (isBeside(state.selected, e.id)) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent),
             )
         }
         if (page != null && page.entries.size < page.total) item { TextButton({ t.moreArchive() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.more_entries, page.total - page.entries.size)) } }
-    }
+    } }
 }
 
 @Composable
@@ -54,7 +54,7 @@ fun Trash(state: TaskerState, padding: PaddingValues) {
     val empty = stringResource(R.string.empty_trash)
     val forever = stringResource(R.string.delete_forever)
     val text = stringResource(R.string.empty_trash_text)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 104.dp)) {
+    Centred(720.dp) { x -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = x, end = x, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom())) {
         if (list == null) item { Loading() }
         else if (list.entries.isEmpty()) item { EmptyState(Icons.Rounded.Delete, stringResource(R.string.trash_empty), pluralStringResource(R.plurals.trash_days, list.days, list.days)) }
         else item {
@@ -78,7 +78,7 @@ fun Trash(state: TaskerState, padding: PaddingValues) {
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         }
-    }
+    } }
 }
 
 @Composable

@@ -3,6 +3,8 @@ package com.aiyu.tasker.ui
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -64,6 +66,9 @@ class Shell(val tasker: Tasker) {
     fun failed(e: ApiException?) { failure = e }
 
     val layers = mutableStateListOf<Layer>()
+    /** Where one had scrolled to in a task or page: it stays when that moves between the side and the whole screen. */
+    val scrolls = mutableMapOf<String, ScrollState>()
+    val lists = mutableMapOf<String, LazyListState>()
     var menu by mutableStateOf<MenuSpec?>(null)
     var prompt by mutableStateOf<Prompt?>(null)
     var confirm by mutableStateOf<Confirm?>(null)

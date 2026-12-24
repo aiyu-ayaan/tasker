@@ -1,5 +1,8 @@
 package com.aiyu.tasker.pages
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import android.content.Intent
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -51,9 +54,9 @@ fun DesignBook(state: TaskerState, padding: PaddingValues) {
     }
     val book = remember(ws, boot, state.scope) { buildBook(ws, boot, state.scope) }
     val may = state.mayEdit(state.scope)
-    var part by remember { mutableStateOf(Part.Outline) }
-    var filter by remember { mutableStateOf(TocFilter.All) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 104.dp)) {
+    var part by rememberSaveable { mutableStateOf(Part.Outline) }
+    var filter by rememberSaveable { mutableStateOf(TocFilter.All) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom())) {
         item("parts") {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                 Part.entries.forEachIndexed { i, p ->
@@ -81,7 +84,7 @@ private fun LazyListScope.outlinePart(shell: Shell, state: TaskerState, book: Bo
     }
     items(book.sections.filter { matchesFilter(filter, it) }, { it.id }) { s ->
         Row(
-            Modifier.animateItem().fillMaxWidth().sharedSurface("task-${s.id}").clip(MaterialTheme.shapes.medium).combinedClickable(onLongClick = { shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s) else taskMenu(shell, s.id) } }) { t.select(s.id) }
+            Modifier.animateItem().fillMaxWidth().sharedSurface("task-${s.id}").clip(MaterialTheme.shapes.medium).background(if (isBeside(state.selected, s.id)) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).combinedClickable(onLongClick = { shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s) else taskMenu(shell, s.id) } }) { t.select(s.id) }
                 .heightIn(min = 52.dp).padding(start = 12.dp + 20.dp * (s.level - 1), end = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Dot(maturityColor(s.maturity)); Small(s.num)

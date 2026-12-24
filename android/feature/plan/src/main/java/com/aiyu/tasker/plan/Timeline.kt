@@ -1,5 +1,6 @@
 package com.aiyu.tasker.plan
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -39,7 +40,7 @@ fun TimelineView(state: TaskerState, padding: PaddingValues) {
     val rows = groups.flatMap { it.rows }
     val from = minOf(0.0, floor(rows.minOfOrNull { it.start } ?: 0.0)).coerceAtLeast(-12.0)
     val to = maxOf(from + 4, ceil(rows.maxOfOrNull { maxOf(it.end, it.forecastEnd) } ?: 4.0) + 1)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 104.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             var pace by remember(velocity) { mutableFloatStateOf(velocity.toFloat()) }
             Column {
@@ -54,20 +55,20 @@ fun TimelineView(state: TaskerState, padding: PaddingValues) {
                     if (!g.done) Small(stringResource(R.string.until, dateOf(dateFromWeeks(g.end).toString())))
                 }
             }
-            items(g.rows, { it.milestone.id }) { x -> Bar(ws, x, from, to, Modifier.animateItem()) }
+            items(g.rows, { it.milestone.id }) { x -> Bar(ws, x, from, to, isBeside(state.selected, x.milestone.id), Modifier.animateItem()) }
         }
     }
 }
 
 @Composable
-private fun Bar(ws: Workspace, x: ScheduledMilestone, from: Double, to: Double, modifier: Modifier) {
+private fun Bar(ws: Workspace, x: ScheduledMilestone, from: Double, to: Double, open: Boolean, modifier: Modifier) {
     val shell = LocalShell.current
     val m = x.milestone
     val color = hexColor(ws.project(m.projectId)?.color)
     val late = MaterialTheme.colorScheme.error
     val grid = MaterialTheme.colorScheme.outlineVariant
     val now = MaterialTheme.colorScheme.primary
-    Column(modifier.fillMaxWidth().sharedSurface("item-${m.id}").clip(MaterialTheme.shapes.medium).clickable { shell.tasker.select(m.id) }.padding(vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth().sharedSurface("item-${m.id}").clip(MaterialTheme.shapes.medium).background(if (open) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).clickable { shell.tasker.select(m.id) }.padding(vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             StatusMark(if (x.isDone) Status.Done else ownStatus(m), size = 18.dp)
             Text(titleOf(m.title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

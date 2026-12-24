@@ -42,12 +42,13 @@ fun SearchScreen(state: TaskerState, onBack: () -> Unit) {
     val pages = remember(q, ws, state.pages, all, within) { if (q.isEmpty) emptyList() else searchNotes(state.pages, q, project, all, within).take(30) }
     fun go(id: String) { onBack(); shell.tasker.reveal(id) }
     Scaffold(Modifier.sharedSurface("search"), topBar = {
-        Row(Modifier.statusBarsPadding().padding(end = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        val column = if (isCompact()) Modifier else Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = 720.dp)
+        Row(Modifier.statusBarsPadding().then(column).padding(end = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
             SearchField(text, stringResource(R.string.search_hint), Modifier.focusRequester(focus)) { text = it }
         }
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp)) {
+        Centred(720.dp) { x -> LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = x, end = x, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp)) {
             if (project != null) item { FilterChip(all, { all = !all }, { Text(stringResource(R.string.all_projects)) }) }
             if (q.isEmpty) item { EmptyState(Icons.Rounded.Search, stringResource(R.string.search_title), stringResource(R.string.search_how)) }
             else if (hits.isEmpty() && pages.isEmpty()) item { EmptyState(Icons.Rounded.SearchOff, stringResource(R.string.nothing_found)) }
@@ -57,7 +58,7 @@ fun SearchScreen(state: TaskerState, onBack: () -> Unit) {
             }
             if (pages.isNotEmpty()) item { SectionTitle(stringResource(R.string.pages), Modifier.padding(horizontal = 12.dp)) }
             items(pages, { it.note.id }) { h -> Hit({ Text(h.note.icon.ifEmpty { "📄" }) }, h.note.title.ifBlank { stringResource(R.string.untitled_page) }, ws.project(h.note.projectId)?.name.orEmpty(), h.snippet, q.words) { go(h.note.id) } }
-        }
+        } }
     }
 }
 

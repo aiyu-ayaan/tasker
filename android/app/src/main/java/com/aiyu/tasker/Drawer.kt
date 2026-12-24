@@ -34,6 +34,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
     val t = shell.tasker
     val ws = state.ws ?: return
     val boot = state.boot ?: return
+    val rail = LocalRail.current
     val open = remember(ws) { ws.tasks.filter { !it.isDone() && ws.kids(it.id).isEmpty() && ws.isActive(it) && !ws.isDoc(it) }.groupingBy { it.projectId }.eachCount() }
     val (mine, foreign) = remember(ws, boot) { ws.projects.partition { boot.access[it.id]?.owner == null } }
     val tree = remember(mine) { noteTree(mine) }
@@ -75,13 +76,16 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
                 for (n in boot.sharedNotes) item("sn-${n.id}") { Entry(false, 0, { t.openLink(t.api.shareLink(n.id)); onDone() }) { Text(n.icon.ifEmpty { "📄" }); Column(Modifier.weight(1f)) { Text(n.title.ifBlank { stringResource(R.string.untitled_page) }); Small(stringResource(R.string.shared_by, n.owner)) } } }
             }
             if (state.view != View.Notes) filters(state, ws, shell)
-            if (state.file == null) item {
+            // The rail holds the trash, the settings and oneself.
+            if (state.file == null && !rail) item {
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
                 Entry(state.view == View.Trash, 0, { t.setView(View.Trash); onDone() }) { Icon(Icons.Rounded.Delete, null); Text(stringResource(R.string.view_trash), Modifier.weight(1f)); state.trash?.entries?.size?.takeIf { it > 0 }?.let { Small(it.toString()) } }
             }
         }
-        HorizontalDivider()
-        Me(state.account) { shell.open(it); onDone() }
+        if (!rail) {
+            HorizontalDivider()
+            Me(state.account) { shell.open(it); onDone() }
+        }
     }
 }
 

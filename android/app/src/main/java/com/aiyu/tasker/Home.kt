@@ -49,7 +49,7 @@ private sealed interface Scene {
     data class Over(val layer: Layer) : Scene
 }
 
-private val View.icon: ImageVector get() = when (this) {
+internal val View.icon: ImageVector get() = when (this) {
     View.Notes -> Icons.Rounded.Home
     View.SkillTree -> Icons.Rounded.AccountTree
     View.Plan -> Icons.Rounded.Checklist
@@ -59,7 +59,7 @@ private val View.icon: ImageVector get() = when (this) {
     View.Archive -> Icons.Rounded.Inventory2
     View.Trash -> Icons.Rounded.Delete
 }
-private val View.label: Int get() = when (this) {
+internal val View.label: Int get() = when (this) {
     View.Notes -> R.string.view_overview
     View.SkillTree -> R.string.view_skilltree
     View.Plan -> R.string.view_plan
@@ -68,6 +68,17 @@ private val View.label: Int get() = when (this) {
     View.Images -> R.string.view_images
     View.Archive -> R.string.view_archive
     View.Trash -> R.string.view_trash
+}
+
+/** The view that shows: one the project no longer has gives way to the overview. */
+internal fun View.shownIn(views: List<View>) = takeIf { it in views || it == View.Trash } ?: View.Notes
+
+@Composable
+private fun viewsOf(state: TaskerState): List<View> {
+    val ws = state.ws ?: return emptyList()
+    val boot = state.boot ?: return emptyList()
+    val parts = remember(boot, state.projectIds) { shownParts(boot, ws.projects.filter { it.id in state.projectIds }) }
+    return remember(parts, state.file) { listOfNotNull(View.Notes, View.SkillTree.takeIf { parts.tasks }, View.Plan.takeIf { parts.tasks }, View.Timeline.takeIf { parts.tasks }, View.Design.takeIf { parts.tasks }, View.Images, View.Archive.takeIf { parts.tasks }) }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -89,6 +100,11 @@ fun Home(state: TaskerState) {
     val viewer = shell.layers.lastOrNull { !it.sheet } as? Layer.Viewer
     val over = shell.layers.lastOrNull { !it.sheet && it !is Layer.Viewer }
     val itemOpen = state.selected
+    val open = over == null && (itemOpen != null || state.note != null && state.view != View.Notes)
+    val panes = windowPanes(open, state.projectsFolded)
+    val compact = panes.widths == Widths.Compact
+    val rail = !compact && !alone && over !is Layer.DrawingEditor
+    val fixed = rail && panes.projects
     // Beside the overview a page is the main thing and a task lies next to it; elsewhere both stand at the side.
     val main: Scene = when {
         over != null -> Scene.Over(over)
@@ -116,28 +132,43 @@ fun Home(state: TaskerState) {
     LaunchedEffect(viewer != null) { if (viewer != null) focus.clearFocus() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val fixed = hasFixedDrawer()
+    LaunchedEffect(fixed) { if (fixed) drawer.snapTo(DrawerValue.Closed) }
+    // Projects chosen while settings or search are open close them: what was chosen is to be seen.
+    val chosen: () -> Unit = { if (rail) shell.layers.removeAll { !it.sheet }; scope.launch { drawer.close() } }
+    val views = viewsOf(state)
+    val add = addAction(state, state.view.shownIn(views))
+    // Turned or resized, the width of the part at the side stays while it leaves.
+    var wide by remember { mutableIntStateOf(panes.beside) }
+    if (panes.beside > 0) wide = panes.beside
     val content: @Composable () -> Unit = {
         SharedTransitionLayout {
             val shared = this
             CompositionLocalProvider(LocalViewed provides viewer?.let { it.images[it.index].key }) {
                 Row(Modifier.background(MaterialTheme.colorScheme.surface).then(if (viewer != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-                    AnimatedContent(main, Modifier.weight(1f), transitionSpec = { (fadeIn() togetherWith fadeOut()) }, label = "scene") { scene ->
-                        CompositionLocalProvider(LocalShared provides shared, LocalScene provides this@AnimatedContent) {
-                            kept.SaveableStateProvider(scene.toString()) {
-                                when (scene) {
-                                    Scene.Main -> Main(state, !fixed) { scope.launch { drawer.open() } }
-                                    is Scene.Item -> ItemScreen(state, scene.id, false, back)
-                                    is Scene.Page -> PageScreen(state, scene.id, false, back)
-                                    is Scene.Over -> Over(state, scene.layer, back)
+                    if (rail) Rail(state, views, add, !side && (itemOpen != null || state.note != null)) {
+                        if (panes.widths == Widths.Large) shell.tasker.setProjectsFolded(!state.projectsFolded) else scope.launch { drawer.open() }
+                    }
+                    AnimatedVisibility(fixed, enter = expandHorizontally(), exit = shrinkHorizontally()) {
+                        PermanentDrawerSheet(Modifier.width(300.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Vertical)) { Drawer(state, chosen) }
+                    }
+                    // The rail has taken the inset at the start already.
+                    Row(Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)) else Modifier)) {
+                        AnimatedContent(main, Modifier.weight(1f), transitionSpec = { (fadeIn() togetherWith fadeOut()) }, label = "scene") { scene ->
+                            CompositionLocalProvider(LocalShared provides shared, LocalScene provides this@AnimatedContent) {
+                                kept.SaveableStateProvider(scene.toString()) {
+                                    when (scene) {
+                                        Scene.Main -> Main(state, compact, add) { scope.launch { drawer.open() } }
+                                        is Scene.Item -> ItemScreen(state, scene.id, false, back)
+                                        is Scene.Page -> PageScreen(state, scene.id, false, back)
+                                        is Scene.Over -> Over(state, scene.layer, back)
+                                    }
                                 }
                             }
-                        }
                     }
                     AnimatedVisibility(beside != null, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
                         var last by remember { mutableStateOf(beside) }
                         if (beside != null) last = beside
-                        Surface(Modifier.width(if (windowWidth() >= 1100.dp) 440.dp else windowWidth() * .46f).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Surface(Modifier.width(wide.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                             AnimatedContent(last, label = "side") { s ->
                                 when (s) {
                                     is Scene.Item -> ItemScreen(state, s.id, true) { shell.tasker.select(null) }
@@ -146,6 +177,7 @@ fun Home(state: TaskerState) {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -160,13 +192,15 @@ fun Home(state: TaskerState) {
             }
         }
     }
-    when {
-        alone -> content()
-        fixed -> PermanentNavigationDrawer({ PermanentDrawerSheet(Modifier.width(300.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) { Drawer(state) {} } }, content = content)
-        else -> ModalNavigationDrawer({ ModalDrawerSheet { Drawer(state) { scope.launch { drawer.close() } } } }, drawerState = drawer, gesturesEnabled = main == Scene.Main && viewer == null && state.view != View.SkillTree || drawer.isOpen, content = content)
+    CompositionLocalProvider(LocalRail provides rail) {
+        // One drawer for every width, so that nothing below starts over when the window changes.
+        ModalNavigationDrawer(
+            { ModalDrawerSheet { if (!fixed && !alone) Drawer(state, chosen) } }, drawerState = drawer,
+            gesturesEnabled = drawer.isOpen || !alone && panes.widths != Widths.Large && main == Scene.Main && viewer == null && state.view != View.SkillTree, content = content,
+        )
+        if (drawer.isOpen) BackHandler { scope.launch { drawer.close() } }
+        Dialogs(state)
     }
-    if (drawer.isOpen) BackHandler { scope.launch { drawer.close() } }
-    Dialogs(state)
 }
 
 @Composable
@@ -185,14 +219,13 @@ private fun Over(state: TaskerState, layer: Layer, back: () -> Unit) = when (lay
 /* --------------------------------------------------------------- The view */
 
 @Composable
-private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
+private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, openDrawer: () -> Unit) {
     val shell = LocalShell.current
     val t = shell.tasker
     val ws = state.ws ?: return
-    val boot = state.boot ?: return
-    val parts = remember(boot, state.projectIds) { shownParts(boot, ws.projects.filter { it.id in state.projectIds }) }
-    val views = remember(parts, state.file) { listOfNotNull(View.Notes, View.SkillTree.takeIf { parts.tasks }, View.Plan.takeIf { parts.tasks }, View.Timeline.takeIf { parts.tasks }, View.Design.takeIf { parts.tasks }, View.Images, View.Archive.takeIf { parts.tasks }) }
-    val view = state.view.takeIf { it in views || it == View.Trash } ?: View.Notes
+    val views = viewsOf(state)
+    val view = state.view.shownIn(views)
+    val rail = LocalRail.current
     val project = ws.project(state.scope)
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val more = stringResource(R.string.more)
@@ -222,7 +255,7 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
                         PeopleHere(state)
                         if (state.scope != TaskerState.ALL && !state.mayEdit(state.scope)) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
                         if (state.canUndo) IconButton({ t.undo() }) { Icon(Icons.Rounded.Undo, stringResource(R.string.undo)) }
-                        IconButton({ shell.open(Layer.Search) }, Modifier.sharedSurface("search")) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
+                        if (!rail) IconButton({ shell.open(Layer.Search) }, Modifier.sharedSurface("search")) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
                         IconButton({ shell.menu(more) { viewMenu(shell) } }) { Icon(Icons.Rounded.MoreVert, more) }
                     },
                     scrollBehavior = scroll,
@@ -234,7 +267,7 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection).nestedScroll(small),
     ) { inner ->
         // The button may stand above the bar: the end of a list has to clear it.
-        val padding = PaddingValues(top = inner.calculateTopPadding(), bottom = inner.calculateBottomPadding() + 56.dp)
+        val padding = PaddingValues(top = inner.calculateTopPadding(), bottom = inner.calculateBottomPadding() + if (rail && state.multi.isEmpty()) 0.dp else 56.dp)
         Box(Modifier.fillMaxSize()) {
             AnimatedContent(view, transitionSpec = {
                 val way = if (views.indexOf(targetState) >= views.indexOf(initialState)) 1 else -1
@@ -252,7 +285,29 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
                 }
             }
             val low = Modifier.align(Alignment.BottomCenter)
-            AnimatedContent(state.multi.isNotEmpty(), low, label = "bar") { bulk -> if (bulk) Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), Alignment.Center) { BulkBar(state) } else ViewBar(state, view, views, small) }
+            AnimatedContent(state.multi.isNotEmpty(), low, label = "bar") { bulk -> if (bulk) Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), Alignment.Center) { BulkBar(state) } else if (!rail) ViewBar(state, view, views, add, small) }
+        }
+    }
+}
+
+/** What the button for new things does, the same in the bar and in the rail; null where nothing can be added. */
+@Composable
+private fun addAction(state: TaskerState, view: View): (() -> Unit)? {
+    val shell = LocalShell.current
+    val t = shell.tasker
+    val task = t.projectFor(true)?.takeIf(state::mayEdit)
+    val page = t.projectFor(false)?.takeIf(state::mayEdit)
+    val title = stringResource(R.string.create)
+    val newTask = stringResource(R.string.new_task); val newPage = stringResource(R.string.new_page); val newProject = stringResource(R.string.new_project)
+    if (task == null && page == null) return null
+    return {
+        // In the plan it is always a task; elsewhere one chooses.
+        if (view == View.Plan && task != null || page == null) shell.open(Layer.QuickAdd) else shell.menu(title) {
+            listOfNotNull(
+                MenuItem.Entry(newTask, { Icon(Icons.Rounded.TaskAlt, null) }) { shell.open(Layer.QuickAdd) }.takeIf { task != null },
+                MenuItem.Entry(newPage, { Icon(Icons.Rounded.Description, null) }) { addPage(shell, page!!, null) },
+                MenuItem.Entry(newProject, { Icon(Icons.Rounded.CreateNewFolder, null) }) { shell.open(Layer.NewProject(null)) }.takeIf { state.account != null },
+            )
         }
     }
 }
@@ -264,26 +319,12 @@ private val MAIN_VIEWS = setOf(View.Notes, View.Plan, View.Timeline, View.Design
  * small, drops to the level of the bar and is then pulled in beside it, the two centred together.
  */
 @Composable
-private fun ViewBar(state: TaskerState, view: View, views: List<View>, small: ScrolledAway) {
+private fun ViewBar(state: TaskerState, view: View, views: List<View>, onAdd: (() -> Unit)?, small: ScrolledAway) {
     val shell = LocalShell.current
     val t = shell.tasker
-    val task = t.projectFor(true)?.takeIf(state::mayEdit)
-    val page = t.projectFor(false)?.takeIf(state::mayEdit)
     val title = stringResource(R.string.create)
-    val newTask = stringResource(R.string.new_task); val newPage = stringResource(R.string.new_page); val newProject = stringResource(R.string.new_project)
-    val adds = task != null || page != null
-    val add: @Composable (Modifier) -> Unit = { at ->
-        FloatingActionButton({
-            // In the plan it is always a task; elsewhere one chooses.
-            if (view == View.Plan && task != null || page == null) shell.open(Layer.QuickAdd) else shell.menu(title) {
-                listOfNotNull(
-                    MenuItem.Entry(newTask, { Icon(Icons.Rounded.TaskAlt, null) }) { shell.open(Layer.QuickAdd) }.takeIf { task != null },
-                    MenuItem.Entry(newPage, { Icon(Icons.Rounded.Description, null) }) { addPage(shell, page!!, null) },
-                    MenuItem.Entry(newProject, { Icon(Icons.Rounded.CreateNewFolder, null) }) { shell.open(Layer.NewProject(null)) }.takeIf { state.account != null },
-                )
-            }
-        }, at) { Icon(Icons.Rounded.Add, title) }
-    }
+    val adds = onAdd != null
+    val add: @Composable (Modifier) -> Unit = { at -> FloatingActionButton({ onAdd?.invoke() }, at) { Icon(Icons.Rounded.Add, title) } }
     // One clock for both moves, so that scrolling back halfway through runs the same way back. The bar widens only once the button is out of its way.
     val way by animateFloatAsState(if (small.away) 1f else 0f, if (rememberReducedMotion()) snap() else tween(480, easing = LinearEasing), label = "add")
     val drop = FastOutSlowInEasing.transform((way / .55f).coerceAtMost(1f))
@@ -432,5 +473,5 @@ private fun Notices(state: TaskerState) {
         shell.tasker.dismissNotice()
     }
     LaunchedEffect(shell.failure) { shell.failure?.let { host.showSnackbar(if (it.status == 0) res.getString(R.string.notice_no_connection) else it.message ?: res.getString(R.string.load_failed)); shell.failed(null) } }
-    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = 76.dp), Alignment.BottomCenter) { SnackbarHost(host) }
+    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = barRoom(76.dp)), Alignment.BottomCenter) { SnackbarHost(host) }
 }

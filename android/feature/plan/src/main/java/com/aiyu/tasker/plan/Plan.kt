@@ -1,6 +1,7 @@
 package com.aiyu.tasker.plan
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +40,7 @@ import com.aiyu.tasker.ui.theme.taskColors
 fun Plan(state: TaskerState, padding: PaddingValues) {
     val ws = state.ws ?: return
     val ids = state.projectIds
-    var archived by remember { mutableStateOf(false) }
+    var archived by rememberSaveable { mutableStateOf(false) }
     val folds = remember(ws, state.collapsed, state.hideDone) { if (state.hideDone) withFolds(ws, state.collapsed) else state.collapsed }
     val rows = remember(ws, ids, folds, state.filter, archived, state.hideDone) {
         outline(ws, ids, folds, state.filter, OutlineView.Plan, archived).filterNot { r ->
@@ -53,13 +55,13 @@ fun Plan(state: TaskerState, padding: PaddingValues) {
         val at = rows.indexOfFirst { it.id == state.selected }
         if (at >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == at }) list.animateScrollToItem(at)
     }
-    LazyColumn(
+    Centred(960.dp) { x -> LazyColumn(
         Modifier.fillMaxSize(), list,
-        PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 104.dp),
+        PaddingValues(start = x, end = x, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom()),
     ) {
         items(rows, { it.id }, { it::class }) { r -> Row(state, ws, r, plan, families, folds, archived, Modifier.animateItem()) { archived = !archived } }
         if (rows.isEmpty()) item { EmptyState(Icons.Rounded.Checklist, stringResource(R.string.plan_empty), stringResource(R.string.no_tasks_hint)) }
-    }
+    } }
 }
 
 @Composable
@@ -161,7 +163,7 @@ private fun ReleaseHead(state: TaskerState, ws: Workspace, r: Release, plan: Sch
     val status = remember(ws, r) { releaseStatus(ws, r) }
     val lines = ws.releaseMilestones(r.id).mapNotNull { plan.byId[it.id] }.filter { !it.isDone }
     val end = lines.maxOfOrNull { if (it.late) maxOf(it.end, it.forecastEnd) else it.end }
-    Surface({ shell.tasker.select(r.id) }, modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp).sharedSurface("item-${r.id}"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+    Surface({ shell.tasker.select(r.id) }, modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp).sharedSurface("item-${r.id}"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, border = if (isBeside(state.selected, r.id)) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
         Column(Modifier.padding(start = 16.dp, top = 6.dp, bottom = 14.dp, end = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -196,7 +198,7 @@ private fun MilestoneHead(state: TaskerState, ws: Workspace, m: Milestone, line:
     val shell = LocalShell.current
     val stats = remember(ws, m) { milestoneStats(ws, m) }
     Row(
-        modifier.fillMaxWidth().padding(top = 8.dp).sharedSurface("item-${m.id}").clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
+        modifier.fillMaxWidth().padding(top = 8.dp).sharedSurface("item-${m.id}").clip(MaterialTheme.shapes.medium).background(if (isBeside(state.selected, m.id)) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
             .combinedClickable(onLongClick = { shell.menu(m.title) { milestoneMenu(shell, m.id) } }) { shell.tasker.select(m.id) }.padding(start = 12.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
@@ -225,8 +227,8 @@ internal fun Segments(ws: Workspace, x: Item, modifier: Modifier) {
 @Composable
 private fun PlanCards(state: TaskerState, ws: Workspace, rows: List<OutlineRow>, plan: Schedule, folds: Map<String, Boolean>, archived: Boolean, toggleArchived: () -> Unit, padding: PaddingValues) {
     LazyVerticalStaggeredGrid(
-        StaggeredGridCells.Adaptive(168.dp), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 104.dp),
+        StaggeredGridCells.Adaptive(if (isCompact()) 168.dp else 320.dp), Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom()),
         verticalItemSpacing = 8.dp, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (r in rows) when {
@@ -242,9 +244,10 @@ private fun TaskCard(state: TaskerState, ws: Workspace, t: Task, modifier: Modif
     val shell = LocalShell.current
     val cover = remember(ws, t) { effectiveCover(ws, t) }
     val picked = t.id in state.multi
+    val open = isBeside(state.selected, t.id)
     Surface(
         modifier.sharedSurface("task-${t.id}").clip(MaterialTheme.shapes.large).combinedClickable(onLongClick = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { if (state.multi.isNotEmpty()) shell.tasker.toggleMulti(t.id) else shell.tasker.select(t.id) },
-        color = if (picked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (picked) MaterialTheme.colorScheme.primaryContainer else if (open) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column {
             if (cover != null) AsyncImage(shell.tasker.imageUrl(cover.imageId, small = true), null, Modifier.fillMaxWidth().height(96.dp), contentScale = ContentScale.Crop)

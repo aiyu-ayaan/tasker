@@ -62,7 +62,10 @@ fun TaskRow(
     val shell = LocalShell.current
     val chosen = t.id in multi
     val onTap = { if (multi.isEmpty()) onOpen() else shell.tasker.toggleMulti(t.id) }
-    val back by androidx.compose.animation.animateColorAsState(if (picked || chosen) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, label = "picked")
+    val back by androidx.compose.animation.animateColorAsState(
+        // Beside the list it is the one being looked at, not one of several chosen.
+        if (chosen || picked && !hasSidePane()) MaterialTheme.colorScheme.primaryContainer else if (picked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, label = "picked",
+    )
     Row(
         modifier.fillMaxWidth().sharedSurface("task-${t.id}").clip(MaterialTheme.shapes.medium).background(back)
             .combinedClickable(onLongClick = onMenu, onClick = onTap)

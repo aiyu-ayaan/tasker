@@ -39,6 +39,8 @@ fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     val release = ws.release(id)
     val menuTitle = titleOf(item?.title ?: release?.let(::releaseLabel).orEmpty())
     val copy = rememberCopy()
+    val scroll = remember(id) { shell.scrolls.getOrPut(id) { ScrollState(0) } }
+    val side = if (isCompact()) 16.dp else 24.dp
     Scaffold(
         Modifier.fillMaxSize().sharedSurface(if (item is Task) "task-$id" else "item-$id"),
         containerColor = if (beside) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface,
@@ -59,7 +61,7 @@ fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 48.dp),
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(scroll).padding(horizontal = side).padding(bottom = 48.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp), Arrangement.spacedBy(12.dp)) {

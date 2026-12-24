@@ -84,12 +84,15 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
             items(d.notes, { "n-${it.id}" }) { n -> PageEntry(ws, n, many, Modifier.animateItem()) }
         }
     }
-    val inset = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 96.dp)
+    val inset = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom(96.dp))
+    // Held here: between one column and two the places stay.
+    val left = rememberLazyListState()
+    val right = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= 760.dp && parts.tasks && pages) Row(Modifier.widthIn(max = 1200.dp).align(Alignment.TopCenter)) {
-            LazyColumn(Modifier.weight(1f), contentPadding = inset, content = tasks)
-            LazyColumn(Modifier.weight(1f), contentPadding = inset, content = log)
-        } else LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), inset) {
+            LazyColumn(Modifier.weight(1f), left, inset, content = tasks)
+            LazyColumn(Modifier.weight(1f), right, inset, content = log)
+        } else LazyColumn(Modifier.fillMaxSize(), left, inset) {
             if (parts.tasks) tasks()
             if (pages) log()
         }
@@ -99,7 +102,7 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
 @Composable
 private fun Line(ws: Workspace, t: Task, state: TaskerState, project: Boolean, modifier: Modifier) {
     val shell = LocalShell.current
-    TaskRow(ws, t, modifier, project = project, milestone = true, multi = state.multi, canEdit = state.mayEdit(t.projectId), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.select(t.id) }
+    TaskRow(ws, t, modifier, project = project, milestone = true, picked = isBeside(state.selected, t.id), multi = state.multi, canEdit = state.mayEdit(t.projectId), onMenu = { shell.menu(t.title) { taskMenu(shell, t.id) } }) { shell.tasker.select(t.id) }
 }
 
 @Composable

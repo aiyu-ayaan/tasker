@@ -3,12 +3,14 @@ package com.aiyu.tasker.pages
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Share
@@ -18,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -65,13 +68,15 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     LaunchedEffect(target) { if (target != null) { jumps.emit(target); shell.jump = null } }
     LaunchedEffect(shell.jump) { if (shell.jump != null) { delay(4000); shell.jump = null } }
 
+    val list = remember(id) { shell.lists.getOrPut(id) { LazyListState() } }
+    val edge = if (isCompact()) 20.dp else 24.dp
     Scaffold(
         Modifier.fillMaxSize().sharedSurface("page-$id"),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = if (beside) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = { if (!alone) IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
+                navigationIcon = { if (!alone) IconButton(onBack) { Icon(if (beside) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(if (beside) R.string.close else R.string.back)) } },
                 actions = {
                     if (alone) {
                         val here = people?.people.orEmpty()
@@ -83,13 +88,14 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                     IconButton({ if (owns) shell.open(Layer.Share(id)) else copy(shell.tasker.api.shareLink(id)) }) { Icon(Icons.Rounded.Share, stringResource(if (owns) R.string.share_menu else R.string.copy_link)) }
                     IconButton({ shell.menu(menuTitle) { noteMenu(shell, id) { p, n -> addPage(shell, p?.id ?: n!!.projectId, n?.id) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                 },
+                colors = if (beside) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors(),
             )
         },
     ) { padding ->
-        PageEditor(
-            source, services, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
-            PaddingValues(start = 20.dp, end = 20.dp, bottom = 120.dp),
-            jumps = jumps,
+        Centred(720.dp, edge, Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) { x -> PageEditor(
+            source, services, Modifier.fillMaxSize(),
+            PaddingValues(start = x, end = x, bottom = 120.dp),
+            jumps = jumps, list = list,
             header = {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
                     if (!alone) Path(state, notes, note)
@@ -109,7 +115,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                     if (canWrite) TextButton({ addPage(shell, note.projectId, id) }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_subpage)) }
                 }
             },
-        )
+        ) }
     }
 }
 

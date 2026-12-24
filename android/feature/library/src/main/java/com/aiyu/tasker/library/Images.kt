@@ -57,8 +57,8 @@ fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder
     val create = stringResource(R.string.create)
     androidx.activity.compose.BackHandler(folder != null || picked.isNotEmpty()) { if (picked.isNotEmpty()) picked = emptySet() else onFolder(path.lastOrNull()?.parentId) }
     LazyVerticalGrid(
-        GridCells.Adaptive(112.dp), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 104.dp),
+        GridCells.Adaptive(if (isCompact()) 112.dp else 160.dp), Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom()),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item("bar", { GridItemSpan(maxLineSpan) }) {

@@ -2,6 +2,7 @@ package com.aiyu.tasker.editor
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -107,9 +108,9 @@ fun PageEditor(
     footer: (@Composable () -> Unit)? = null,
     /** Lines to bring into view, as paths. */
     jumps: Flow<List<Int>> = emptyFlow(),
+    list: LazyListState = rememberLazyListState(),
 ) {
     val state = rememberEditor(source)
-    val list = rememberLazyListState()
     val blocks = rememberBlocks(state)
     val before = if (header != null) 1 else 0
     val scope = rememberCoroutineScope()
