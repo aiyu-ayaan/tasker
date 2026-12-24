@@ -1,5 +1,60 @@
 # Handover
 
+## State on 2026-12-24, 19:10: work paused
+
+Paused by the owner so that another session has the tokens. No agent is running.
+
+### Where the work is
+
+- `origin/master` is at `f67bf6b`. The commits after it are local: the push was asked for and not answered yet.
+- **Not committed, unfinished:** the Android queue (`android/`, 24 changed files, new `Work.kt` and `WorkTest.kt`). The
+  agent writing it was stopped in the middle. Whether it compiles is not known, nothing of it was tested or reviewed.
+  Copy: `~/tasker-wip/android-queue-unfinished.patch`; its brief: `~/tasker-wip/ANDROID-QUEUE.md`.
+- `CLAUDE.md` has changes of the owner. Do not commit them.
+
+### Everything at once, and offline (#34)
+
+| Step | State |
+|---|---|
+| 1. Deleting, restoring, undo, empty trash (#35) | Done on web, desktop and Android |
+| 2. All other changes through the queue (#36) | Server and web done. Android unfinished, see above |
+| 3. Copy on the device, start and write offline (#37) | Not started |
+| 4. Merging with a choice: mine, theirs, both, write anew (#38) | Not started |
+
+How step 2 works:
+
+- `src/client/work.ts`: what one does, as plain data (`create`, `edit`, `steps`, `place`, `purge`). `draw` lays it over
+  the data, `perform` sends it. Plain data so that step 3 can store the queue. `outbox.ts` holds the order and the retries.
+- `src/server/answers.ts`: a request with an `Idempotency-Key` happens once; its answer is kept for 30 days and removed
+  when a project is encrypted. `POST /kind/:kind` takes an `id` made on the device.
+- Edits are compared field by field. Texts and labels are merged; the same field changed twice is refused with a message,
+  until step 4.
+- A thing the server does not have yet has `version` 0 and `ref` 0. `numbered` waits for its `$142`.
+- Not in the queue, they wait for it and need a connection: pictures and folders, drawings, duplicating, converting,
+  restoring from the archive.
+- The queue lives in memory. Closing the app loses what waits; the browser is set to ask first (not seen by hand).
+
+Tested on 2026-12-24: `pnpm check`, 890 tests, `cargo test`, and the web by hand: offline, undo, grouping, a clash.
+Not tried by hand: the web queue with the live server, in an encrypted project, in the desktop app.
+
+### Next steps
+
+1. Android queue: read the diff against the brief, make it compile, run the tests, try it on the tablet, commit with `(#36)`.
+2. The rest of step 2, then steps 3 and 4. After each: README ("The queue in the apps"), Tasker, `docs/background.svg`.
+3. Hand test of every feature on tablet, phone and desktop (#32), fix, test again, list what passed and what could not be tried.
+4. The settings screen on Android once stopped answering: measure it in a release build.
+
+### Waiting for the owner
+
+- Push the local commits?
+- The apps say the trash empties after 30 days, but it never does (#39). Turn it on, which deletes older things for good,
+  or change the text?
+- GitHub sync asks for access to all repositories of a person. Keep it, or a separate GitHub App with less access?
+
+---
+
+# Before: encryption, administration and AI
+
 State on 2026-12-23, late evening.
 
 ## Where the work is
@@ -100,4 +155,4 @@ Design: [admin-ai-backup-design.md](superpowers/specs/2026-12-23-admin-ai-backup
 - Not tried by hand: on Android the viewer role, Stop, Translate and AI in task descriptions; on the web a person's own
   number, editing the default group and the usage periods of 7, 30 and 365 days.
 
-Backups (#24) have no code yet.
+Backups (#24) are built since: see `BACKUP.md`.
