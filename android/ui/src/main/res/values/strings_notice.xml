@@ -105,4 +105,5 @@
     <string name="notice_godot_sent">Sent to Godot</string>
     <string name="notice_left">You left “%1$s”</string>
     <string name="notice_settings_failed">The setting could not be saved</string>
+    <string name="notice_account_connected">Your account is connected</string>
 </resources>

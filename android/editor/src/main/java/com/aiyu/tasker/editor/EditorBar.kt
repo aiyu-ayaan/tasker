@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.aiyu.tasker.engine.model.isPicture
 import com.aiyu.tasker.engine.text.*
 import com.aiyu.tasker.ui.theme.noteColour
 import java.time.LocalDate
@@ -105,7 +106,7 @@ private fun Suggestions(state: EditorState, line: Line, services: EditorServices
         val days = listOf(stringResource(R.string.editor_day_today) to day(0), stringResource(R.string.editor_day_tomorrow) to day(1)).filter { it.first.contains(word.trim(), ignoreCase = true) }
         fun cut() = state.act { d, c -> Edits.replace(d, c.path, c.offset - word.length - 1, c.offset, "") }
         if (people.isNotEmpty() || pages.isNotEmpty() || days.isNotEmpty()) Choices {
-            for (p in people) Choice("${p.avatar.ifEmpty { "🙂" }} ${p.name}", null, "") { cut(); state.act { d, c -> Edits.insertLink(d, c, personHref(p.id), "@" + linkText(p.name)) } }
+            for (p in people) Choice("${p.avatar.takeUnless(::isPicture)?.ifEmpty { null } ?: "🙂"} ${p.name}", null, "") { cut(); state.act { d, c -> Edits.insertLink(d, c, personHref(p.id), "@" + linkText(p.name)) } }
             for ((name, date) in days) Choice(name, Icons.Rounded.Today, date) { cut(); state.put("$date ") }
             for (p in pages) Choice("${p.icon.ifEmpty { "📄" }} ${p.title}", null, p.where) { cut(); state.linkPage(p.id, p.title) }
         }

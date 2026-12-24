@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.heading
@@ -21,6 +22,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
+import coil3.compose.AsyncImage
+import com.aiyu.tasker.engine.model.isPicture
+import com.aiyu.tasker.ui.LocalShell
 import com.aiyu.tasker.ui.theme.tagColors
 import kotlinx.coroutines.launch
 
@@ -61,11 +65,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, count: String? = n
     action?.invoke()
 }
 
-/** The person's emoji or letters. */
+/** The person's picture, emoji or letters. */
 @Composable
 fun Avatar(text: String, modifier: Modifier = Modifier, size: Dp = 40.dp) = Box(
     modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), Alignment.Center,
-) { Text(text.ifEmpty { "🙂" }, color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
+) {
+    if (isPicture(text)) AsyncImage(LocalShell.current.tasker.absolute(text), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    else Text(text.ifEmpty { "🙂" }, color = MaterialTheme.colorScheme.onPrimaryContainer, style = if (size > 64.dp) MaterialTheme.typography.displayMedium else MaterialTheme.typography.titleMedium, maxLines = 1)
+}
 
 @Composable
 fun rememberCopy(): (String) -> Unit {

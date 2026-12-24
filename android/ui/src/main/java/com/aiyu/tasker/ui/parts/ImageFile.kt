@@ -27,22 +27,37 @@ import kotlin.math.roundToInt
 
 private class Ready(val name: String, val bytes: ByteArray, val thumb: ByteArray, val width: Int, val height: Int)
 
+/** [scale] says by how much to make it smaller, from its width and height. */
+private fun decode(context: Context, uri: Uri, scale: (Int, Int) -> Float): Bitmap =
+    if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { d, info, _ ->
+        d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val f = scale(info.size.width, info.size.height)
+        if (f < 1) d.setTargetSize((info.size.width * f).roundToInt().coerceAtLeast(1), (info.size.height * f).roundToInt().coerceAtLeast(1))
+    } else {
+        // shortcut: before Android 9 the turn stored in a photo is not applied, read EXIF if that matters.
+        @Suppress("DEPRECATION") android.provider.MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+    }
+
+private fun webp(b: Bitmap, quality: Int): ByteArray = ByteArrayOutputStream().also {
+    @Suppress("DEPRECATION") b.compress(if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP, quality, it)
+}.toByteArray()
+
+private const val FACE = 256
+
+/** The middle of a picture as a small square, for a profile. */
+suspend fun avatarOf(context: Context, uri: Uri): ByteArray = withContext(Dispatchers.Default) {
+    val b = try { decode(context, uri) { w, h -> FACE.toFloat() / minOf(w, h) } } catch (e: java.io.IOException) { throw ApiException(context.getString(R.string.image_unreadable), 415) }
+    val edge = minOf(b.width, b.height)
+    val square = Bitmap.createBitmap(b, (b.width - edge) / 2, (b.height - edge) / 2, edge, edge)
+    webp(if (edge > FACE) square.scale(FACE, FACE) else square, 85)
+}
+
 /** Pictures are made small here, as in `src/client/ui/imageFile.ts`; the server only stores them. */
 private fun prepare(context: Context, uri: Uri, settings: Settings): Ready {
     val mime = context.contentResolver.getType(uri).orEmpty()
     if (mime == "image/gif" || mime == "image/svg+xml") throw ApiException(context.getString(R.string.image_kind), 415)
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "image"
-    val whole = if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { d, info, _ ->
-        d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        val big = maxOf(info.size.width, info.size.height)
-        if (big > settings.imageMaxEdge) { val f = settings.imageMaxEdge.toFloat() / big; d.setTargetSize((info.size.width * f).roundToInt().coerceAtLeast(1), (info.size.height * f).roundToInt().coerceAtLeast(1)) }
-    } else {
-        // shortcut: before Android 9 the turn stored in a photo is not applied, read EXIF if that matters.
-        @Suppress("DEPRECATION") android.provider.MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-    }
-    fun webp(b: Bitmap, quality: Int): ByteArray = ByteArrayOutputStream().also {
-        @Suppress("DEPRECATION") b.compress(if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP, quality, it)
-    }.toByteArray()
+    val whole = decode(context, uri) { w, h -> settings.imageMaxEdge.toFloat() / maxOf(w, h) }
     fun fit(b: Bitmap, edge: Int): Bitmap { val f = edge.toFloat() / maxOf(b.width, b.height); return if (f >= 1) b else b.scale((b.width * f).roundToInt().coerceAtLeast(1), (b.height * f).roundToInt().coerceAtLeast(1)) }
     var picture = fit(whole, settings.imageMaxEdge)
     val limit = settings.imageMaxKb * 1024

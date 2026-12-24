@@ -272,6 +272,18 @@ data class Settings(
 @Serializable
 data class Account(val id: String, val email: String, val name: String = "", val avatar: String = "", val admin: Boolean = false)
 
+/** An avatar that begins like this is the address of a picture, anything else is an emoji. As in `src/shared/avatar.ts`. */
+const val AVATARS = "/api/avatars/"
+fun isPicture(avatar: String): Boolean = avatar.startsWith(AVATARS)
+
+/** An account elsewhere one can sign in with. [picture]: it has one to take over. */
+@Serializable
+data class Connection(val provider: String, val email: String = "", val picture: Boolean = false)
+
+/** [available]: the providers the administrator has set up. */
+@Serializable
+data class Connections(val connected: List<Connection> = emptyList(), val available: List<String> = emptyList(), val password: Boolean = true)
+
 /** Somebody who can open a project. */
 @Serializable
 data class Member(val id: String, val name: String = "", val avatar: String = "")

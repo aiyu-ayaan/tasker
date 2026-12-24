@@ -61,13 +61,15 @@ data class Notice(
         ImageAdded, ImagesTrashed, ImagesRestored, ImagesDestroyed, FolderCreated, FolderDeleted, ImagesMoved, ImagesCopied,
         CoverSet, CoverRemoved,
         SectionsCreated, SectionMoved, TermAdded, TermExists,
-        DrawingDeleted, GodotSent, Left, SettingsFailed,
+        DrawingDeleted, GodotSent, Left, SettingsFailed, AccountConnected,
     }
 }
 
 data class TaskerState(
     val phase: Phase = Phase.Starting,
     val account: Account? = null,
+    /** `null` until somebody asked (`Tasker.loadConnections`), or if the server does not know them. */
+    val connections: Connections? = null,
     /** Opened by its link: the id of the one project or page shown. */
     val file: String? = null,
     val boot: Bootstrap? = null,

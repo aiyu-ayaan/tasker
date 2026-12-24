@@ -29,8 +29,11 @@ import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Base64
 import java.util.UUID
 import kotlin.math.max
 
@@ -57,6 +60,8 @@ sealed interface Bulk {
 }
 
 private const val UNDO_DEPTH = 25
+/** Where the server sends the browser after signing in elsewhere; `isAppRedirect` in `src/server/oauth.ts` knows it. */
+private const val OAUTH_LINK = "web+tasker:oauth"
 private const val RELOAD_MS = 400L
 
 /** One step for `/api/steps`. */
@@ -201,6 +206,10 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /** A link to this app: `/s/<id>`, `/<project>/<task>` or `web+tasker:…`. False if it is none. */
     fun openLink(link: String): Boolean {
+        if (link.startsWith("$OAUTH_LINK?code=")) {
+            connected(link.substringAfter("?code="))
+            return true
+        }
         deepLinkPath(link)?.let { (_, id) ->
             whenOpen { reveal(id) }
             return true
@@ -1345,8 +1354,50 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
 
     suspend fun updateAccount(name: String, avatar: String) {
-        val new = net.send("PATCH", "/api/account", obj("name" to name, "avatar" to avatar)).jsonObject.getValue("account")
-        s = s.copy(account = json.decodeFromJsonElement(Account.serializer(), new))
+        setAccount(net.send("PATCH", "/api/account", obj("name" to name, "avatar" to avatar)))
+    }
+    private fun setAccount(answer: JsonElement) {
+        s = s.copy(account = json.decodeFromJsonElement(Account.serializer(), answer.jsonObject.getValue("account")))
+    }
+    suspend fun setPicture(webp: ByteArray) =
+        setAccount(net.call(net.request("/api/account/picture").put(webp.toRequestBody("image/webp".toMediaType())).build()))
+    /** Takes over the picture one has at a connected provider. */
+    suspend fun takePicture(provider: String) = setAccount(net.send("POST", "/api/account/picture/${part(provider)}"))
+
+    suspend fun loadConnections() = setConnections(net.send("GET", "/api/connections"))
+    suspend fun disconnect(provider: String) = setConnections(net.send("DELETE", "/api/connections/${part(provider)}"))
+    private fun setConnections(answer: JsonElement) {
+        s = s.copy(connections = json.decodeFromJsonElement(Connections.serializer(), answer))
+    }
+
+    /**
+     * The page to open in the browser to connect an account elsewhere. It comes back with a code to [openLink], which is
+     * worth nothing without the secret kept here: another app that catches it can do nothing with it.
+     */
+    fun connectUrl(provider: String): String {
+        val bytes = ByteArray(32).also(SecureRandom()::nextBytes)
+        val base = Base64.getUrlEncoder().withoutPadding()
+        val verifier = base.encodeToString(bytes)
+        // Android may end the app while the browser is in front.
+        storage.put("oauth", verifier)
+        return net.url("/api/oauth/${part(provider)}").newBuilder()
+            .addQueryParameter("app", OAUTH_LINK)
+            .addQueryParameter("challenge", base.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
+            .build().toString()
+    }
+
+    private fun connected(code: String) {
+        val verifier = storage.get("oauth") ?: return
+        storage.put("oauth", null)
+        scope.launch {
+            try {
+                net.send("POST", "/api/oauth/exchange", JsonObject(obj("code" to code, "verifier" to verifier) + obj("link" to true)))
+                loadConnections()
+                say(Notice.Text.AccountConnected)
+            } catch (e: ApiException) {
+                fail(e)
+            }
+        }
     }
 
     /* ---- Pages */

@@ -91,4 +91,5 @@ private fun words(text: Notice.Text): Pair<Int, Boolean> = when (text) {
     Notice.Text.GodotSent -> R.string.notice_godot_sent to false
     Notice.Text.Left -> R.string.notice_left to false
     Notice.Text.SettingsFailed -> R.string.notice_settings_failed to false
+    Notice.Text.AccountConnected -> R.string.notice_account_connected to false
 }
