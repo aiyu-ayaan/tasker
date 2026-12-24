@@ -73,6 +73,7 @@ class WorkTest {
         val works = listOf(
             make("task", "projectId" to "p"), editOf(boot, "task", "a", obj("prio" to 1)),
             stepsOf(boot, listOf(obj("op" to "trash", "kind" to "task", "id" to "a"))), placeOf(boot, listOf("a"), obj("parentId" to "b")), Work.Purge,
+            Work.Restore("x"), Work.Empty(listOf("x", "y")),
         )
         val type = ListSerializer(Work.serializer())
         assertEquals(works, json.decodeFromString(type, json.encodeToString(type, works)))

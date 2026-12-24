@@ -18,11 +18,12 @@ internal class Change(
     val overTrash: ((TrashList) -> TrashList)? = null,
     /** The server says that there is no such thing (any more): then it is done all the same. */
     val fineIfGone: Boolean = true,
+    /** With [title], [many] and [key] all it takes to make the change once more. */
     val works: List<Work> = emptyList(),
+    /** The same each time it is sent: the server does it only once. */
+    val key: String = newKey(),
     val send: suspend Change.() -> List<JsonObject>,
 ) {
-    /** The same each time it is sent: the server does it only once. */
-    val key = newKey()
     /** The answer said everything there is to know; nothing has to be loaded. */
     var known = false
     /** Afterwards everything has to be loaded, not only the trash. */

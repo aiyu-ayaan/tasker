@@ -36,6 +36,14 @@ internal sealed interface Work {
     /** What the works before it put into the trash goes from there, for good. */
     @Serializable @SerialName("purge")
     data object Purge : Work
+
+    /** An entry of the trash comes back. */
+    @Serializable @SerialName("restore")
+    data class Restore(val trashId: String) : Work
+
+    /** Entries go out of the trash, for good. */
+    @Serializable @SerialName("empty")
+    data class Empty(val trashIds: List<String>) : Work
 }
 
 private fun JsonObject.str(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
@@ -205,7 +213,17 @@ internal fun draw(b: Bootstrap, w: Work): Bootstrap = when (w) {
     is Work.Edit -> edited(b, w.kind, w.id, w.changes)
     is Work.Steps -> w.steps.fold(b, ::stepped)
     is Work.Place -> placed(b, w.ids, w.target)
-    Work.Purge -> b
+    // What was in the trash only the server knows.
+    Work.Purge, is Work.Restore, is Work.Empty -> b
+}
+
+/** What these take out of the trash. */
+internal fun fromTrash(works: List<Work>): Set<String> = works.flatMapTo(HashSet()) {
+    when (it) {
+        is Work.Restore -> listOf(it.trashId)
+        is Work.Empty -> it.trashIds
+        else -> emptyList()
+    }
 }
 
 /* ---------------------------------------------------------------- Sending */
@@ -281,8 +299,11 @@ internal fun rebase(now: JsonObject, was: JsonObject, changes: JsonObject): Reba
     return Rebased(JsonObject(next), lost)
 }
 
-/** `reload`: the server may have changed more than it said. `lost`: somebody wrote in the same place of a text. */
-internal class Performed(var undo: List<JsonObject> = emptyList(), var reload: Boolean = false, var lost: Boolean = false)
+/**
+ * `reload`: the server may have changed more than it said. `lost`: somebody wrote in the same place of a text.
+ * `restored`: what came out of the trash, with `kind` and `id`.
+ */
+internal class Performed(var undo: List<JsonObject> = emptyList(), var reload: Boolean = false, var lost: Boolean = false, var restored: JsonObject? = null)
 
 private const val TRIES = 5
 
@@ -385,6 +406,16 @@ internal suspend fun perform(works: List<Work>, key: String, net: Http, base: ()
                 val undo = net.send("POST", "/api/trash/purge", obj("ids" to ids), part).undoSteps()
                 out.undo = if (undo.isEmpty()) emptyList() else undo + out.undo
                 out.reload = true
+            }
+            is Work.Restore -> {
+                out.restored = net.send("POST", "/api/trash/${part(w.trashId)}/restore", key = part).jsonObject
+                out.reload = true
+            }
+            is Work.Empty -> {
+                val done = net.send("POST", "/api/trash/purge", obj("ids" to w.trashIds), part)
+                out.undo = done.undoSteps() + out.undo
+                // Texts lose the pictures that are gone.
+                out.reload = out.reload || (done.jsonObject["images"]?.jsonPrimitive?.intOrNull ?: 0) > 0
             }
         }
     }

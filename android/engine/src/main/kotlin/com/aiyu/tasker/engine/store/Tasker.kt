@@ -423,17 +423,24 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         say(text, *args, undo = undoable)
     }
 
-    /** A change made of works. */
-    private fun worked(title: String, works: List<Work>, many: Int = 1): Change = Change(
-        title, many,
-        over = { b -> works.fold(b, ::draw) },
-        fineIfGone = works.all { w -> w == Work.Purge || w is Work.Steps && w.steps.all { it["op"]?.jsonPrimitive?.content == "trash" } },
-        works = works,
-    ) {
-        val done = performed(works, key)
-        known = !done.reload
-        if (done.lost) say(Notice.Text.SameSpot)
-        done.undo
+    /** A change made of works; [then] hears how it went. */
+    private fun worked(title: String, works: List<Work>, many: Int = 1, key: String = newKey(), then: Change.(Performed) -> Unit = {}): Change {
+        val out = fromTrash(works)
+        return Change(
+            title, many,
+            over = if (works.all { it is Work.Restore || it is Work.Empty }) null else { b -> works.fold(b, ::draw) },
+            overTrash = if (out.isEmpty()) null else { l -> l.copy(entries = l.entries.filter { it.id !in out }) },
+            fineIfGone = works.all { w -> w !is Work.Create && w !is Work.Edit && w !is Work.Place && (w !is Work.Steps || w.steps.all { it["op"]?.jsonPrimitive?.content == "trash" }) },
+            works = works, key = key,
+        ) {
+            val done = performed(works, key)
+            // The trash is not part of what the answers tell.
+            known = !done.reload && over != null
+            reload = reload || done.reload
+            if (done.lost) say(Notice.Text.SameSpot)
+            then(done)
+            done.undo
+        }
     }
 
     /** Creates something and answers with its id at once. */
@@ -1254,28 +1261,19 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     fun restoreTrash(id: String) {
         val title = s.trash?.entries?.find { it.id == id }?.title.orEmpty()
         var said: Notice? = null
-        queue(Change(title, overTrash = { l -> l.copy(entries = l.entries.filter { it.id != id }) }) {
-            reload = true
-            val back = net.send("POST", "/api/trash/${part(id)}/restore", key = key)
+        queue(worked(title, listOf(Work.Restore(id))) { done ->
             // Only now is it known where it is.
-            val link = back.text("id").takeIf { back.text("kind") in setOf("project", "task", "milestone", "note", "release") }
+            val link = done.restored?.takeIf { it.text("kind") in setOf("project", "task", "milestone", "note", "release") }?.text("id")
             if (s.notice === said) s = s.copy(notice = said?.copy(link = link))
-            emptyList()
         }, false, Notice.Text.TrashRestored, title)
         said = s.notice
     }
 
     fun purgeTrash(ids: List<String>) {
         if (ids.isEmpty()) return
-        val gone = ids.toSet()
-        val entries = s.trash?.entries.orEmpty().filter { it.id in gone }
-        queue(Change(entries.firstOrNull()?.title.orEmpty(), ids.size, overTrash = { l -> l.copy(entries = l.entries.filter { it.id !in gone }) }) {
-            val done = net.send("POST", "/api/trash/purge", obj("ids" to ids), key)
-            // Texts lose the pictures that are gone.
-            if (done.count("images") > 0) reload = true
-            done.undoSteps().map { it.jsonObject }.also { steps ->
-                if (steps.isEmpty()) undone.removeAll { it is Back.Of && it.change === this }
-            }
+        val entries = s.trash?.entries.orEmpty().filter { it.id in ids }
+        queue(worked(entries.firstOrNull()?.title.orEmpty(), listOf(Work.Empty(ids)), ids.size) { done ->
+            if (done.undo.isEmpty()) undone.removeAll { it is Back.Of && it.change === this }
         // The bytes of a picture do not come back.
         }, entries.any { it.kind != "image" }, Notice.Text.DestroyedMany, ids.size)
     }
