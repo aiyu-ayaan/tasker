@@ -93,10 +93,10 @@ export const refineStatusBody = z
 /** One emoji, or empty. Joined emoji are longer than they look. */
 const icon = text(16).describe('One emoji, or empty');
 
-const catalogColumns = z
+export const catalogColumns = z
   .array(z.object({ id: z.string().min(1).max(40), name: text(100), type: z.enum(CATALOG_COLUMN_TYPES) }))
   .max(40);
-const catalogRows = z
+export const catalogRows = z
   .array(
     z.object({
       id: z.string().min(1).max(40),

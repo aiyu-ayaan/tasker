@@ -26,7 +26,7 @@ const MEDIA: Record<string, string> = {
 };
 const DOWNLOAD = 'application/octet-stream';
 
-const storageKey = (projectId: string, id: string): string => `projekte/${projectId}/dateien/${id}`;
+export const fileKey = (projectId: string, id: string): string => `projekte/${projectId}/dateien/${id}`;
 
 /** The id in the last part of an address, with or without an extension; '' for anything else. */
 export const fileIdIn = (part: string): string => /^([\w-]{2,64})(\.[a-z0-9]{1,8})?$/.exec(part)?.[1] ?? '';
@@ -46,7 +46,7 @@ export async function putFile(ctx: DbCtx, projectId: string, file: File, sealed?
   const name = sealed?.name ?? cleanName(file.name);
   const ext = sealed ? extOf(`.${sealed.ext}`) : extOf(name);
   const bytes = Buffer.from(await file.arrayBuffer());
-  const key = storageKey(projectId, id);
+  const key = fileKey(projectId, id);
   const store = imageStore(ctx);
   await store.put(key, bytes, DOWNLOAD);
   // The project can have been deleted while the bytes were on their way.
@@ -63,7 +63,7 @@ export async function replaceFile(ctx: DbCtx, id: string, name: string, bytes: B
   const row = ctx.sqlite.prepare('SELECT project_id FROM file WHERE id = ?').get(id) as { project_id: string } | undefined;
   if (!row) return false;
   const sealed = bytesSealedFor(bytes);
-  await imageStore(ctx).put(storageKey(row.project_id, id), bytes, DOWNLOAD);
+  await imageStore(ctx).put(fileKey(row.project_id, id), bytes, DOWNLOAD);
   ctx.sqlite.prepare('UPDATE file SET name = ?, size = ?, sealed = ? WHERE id = ?').run(sealed ? name : cleanName(name), bytes.length, sealed, id);
   return true;
 }
@@ -110,7 +110,7 @@ export async function serveFile(
   if (range) headers['Content-Range'] = `bytes ${range.start}-${range.end}/${row.size}`;
   headers['Content-Length'] = String(range ? range.end - range.start + 1 : row.size);
   // Nobody would read, and so close, the stream of a HEAD request.
-  const body = o.head ? null : await imageStore(ctx).stream(storageKey(row.project_id, id), range ?? undefined);
+  const body = o.head ? null : await imageStore(ctx).stream(fileKey(row.project_id, id), range ?? undefined);
   if (!body && !o.head) return null;
   return new Response(body, { status: range ? 206 : 200, headers });
 }

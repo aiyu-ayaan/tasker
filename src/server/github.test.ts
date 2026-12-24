@@ -1,0 +1,474 @@
+/** Keeping projects on GitHub and bringing them back, against a GitHub that is only in memory. */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, beforeEach, describe, it } from 'node:test';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { buildApp } from './app.js';
+import { createDbCtx, type DbCtx } from './db.js';
+import { EventBus } from './events.js';
+import { startGithub, type GithubSyncs } from './github.js';
+import { putFile } from './files.js';
+import { imageBytes, putImage } from './images.js';
+import { exportProject, importProject, parseRows, rowsToJson, treeOf, type Rows } from './projectArchive.js';
+import { loadBootstrap } from './repo.js';
+
+type Any = any;
+const dir = mkdtempSync(join(tmpdir(), 'tasker-github-'));
+const cleanup: (() => void)[] = [];
+after(() => {
+  for (const c of cleanup) c();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const sha = (kind: string, b: Buffer | string): string => createHash('sha1').update(`${kind} ${Buffer.byteLength(b)}\0`).update(b).digest('hex');
+type Repo = { full_name: string; private: boolean; default_branch: string; description: string | null; permissions: { push: boolean }; size: number };
+
+/** As much of GitHub as Tasker uses. */
+class FakeGithub {
+  repos = new Map<string, Repo>();
+  blobs = new Map<string, Buffer>();
+  trees = new Map<string, Map<string, string>>();
+  commits = new Map<string, { tree: string; parents: string[]; message: string }>();
+  heads = new Map<string, string>();
+  scope = 'repo';
+  token = 'gho_secret';
+  calls: string[] = [];
+  /** Answers in place of GitHub, when it gives something. */
+  instead: ((method: string, path: string) => Response | null) | null = null;
+
+  add(name: string, priv: boolean, files: Record<string, string> = {}): Repo {
+    const r: Repo = { full_name: name, private: priv, default_branch: 'main', description: null, permissions: { push: true }, size: 0 };
+    this.repos.set(name, r);
+    if (Object.keys(files).length) this.write(name, files);
+    return r;
+  }
+  blob(b: Buffer): string {
+    const id = sha('blob', b);
+    this.blobs.set(id, b);
+    return id;
+  }
+  write(name: string, files: Record<string, string>): void {
+    const tree = new Map(this.files(name));
+    for (const [path, text] of Object.entries(files)) tree.set(path, this.blob(Buffer.from(text)));
+    this.heads.set(name, this.commit(this.tree(tree), [], 'by hand'));
+  }
+  tree(t: Map<string, string>): string {
+    const id = sha('tree', JSON.stringify([...t].sort()));
+    this.trees.set(id, t);
+    return id;
+  }
+  commit(tree: string, parents: string[], message: string): string {
+    const id = sha('commit', `${tree}${parents.join()}${message}${this.commits.size}`);
+    this.commits.set(id, { tree, parents, message });
+    return id;
+  }
+  files(name: string): Map<string, string> {
+    return this.trees.get(this.commits.get(this.heads.get(name) ?? '')?.tree ?? '') ?? new Map();
+  }
+  read(name: string, path: string): Buffer {
+    return this.blobs.get(this.files(name).get(path)!)!;
+  }
+  /** Everything that ever got there, also what was replaced since. */
+  everything(): string {
+    return [...this.blobs.values()].map((b) => b.toString('latin1')).join('\n') + JSON.stringify([...this.trees.values()].map((t) => [...t])) + JSON.stringify([...this.commits.values(), ...this.repos.values()]);
+  }
+
+  fetch = (async (input: string, init: RequestInit = {}) => {
+    const url = new URL(String(input));
+    const method = init.method ?? 'GET';
+    const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    if (url.href === 'https://github.com/login/oauth/access_token') return json({ access_token: this.token, scope: this.scope });
+    assert.equal(url.host, 'api.github.com');
+    this.calls.push(`${method} ${url.pathname}`);
+    if (new Headers(init.headers).get('authorization') !== `Bearer ${this.token}`) return json({ message: 'Bad credentials' }, 401);
+    const other = this.instead?.(method, url.pathname);
+    if (other) return other;
+    const body = init.body ? (JSON.parse(String(init.body)) as Any) : null;
+    if (url.pathname === '/user') return json({ login: 'anna-hub' });
+    if (url.pathname === '/user/repos' && method === 'GET') return json(url.searchParams.get('page') === '1' ? [...this.repos.values()] : []);
+    if (url.pathname === '/user/repos') {
+      const r = this.add(`anna-hub/${body.name}`, body.private, { 'README.md': `# ${body.name}` });
+      r.description = body.description;
+      return json(r, 201);
+    }
+    const m = /^\/repos\/([^/]+\/[^/]+)(\/.*)?$/.exec(url.pathname)!;
+    const [name, rest = ''] = [m[1]!, m[2]];
+    const repo = this.repos.get(name);
+    if (!repo) return json({ message: 'Not Found' }, 404);
+    if (!rest) return json(repo);
+    if (rest === '/git/ref/heads/main') return this.heads.has(name) ? json({ object: { sha: this.heads.get(name) } }) : json({ message: 'Git Repository is empty.' }, 409);
+    if (rest.startsWith('/contents/')) return this.write(name, { [rest.slice(10)]: Buffer.from(body.content, 'base64').toString() }), json({}, 201);
+    if (rest.startsWith('/git/commits/')) return json({ tree: { sha: this.commits.get(rest.slice(13))!.tree } });
+    if (rest.startsWith('/git/trees/')) return json({ truncated: false, tree: [...this.trees.get(rest.slice(11))!].map(([path, s]) => ({ path, sha: s, type: 'blob', size: this.blobs.get(s)!.length })) });
+    if (rest.startsWith('/git/blobs/')) return new Response(new Uint8Array(this.blobs.get(rest.slice(11))!));
+    if (rest === '/git/blobs') return json({ sha: this.blob(Buffer.from(body.content, 'base64')) }, 201);
+    if (rest === '/git/trees') {
+      const t = new Map(this.trees.get(body.base_tree));
+      for (const e of body.tree as Any[]) {
+        if (e.sha === null) assert.ok(t.delete(e.path), `${e.path} was not there`);
+        else t.set(e.path, e.sha ?? this.blob(Buffer.from(e.content)));
+      }
+      return json({ sha: this.tree(t) }, 201);
+    }
+    if (rest === '/git/commits') return json({ sha: this.commit(body.tree, body.parents, body.message) }, 201);
+    if (rest === '/git/refs/heads/main') {
+      if (!this.commits.get(body.sha)!.parents.includes(this.heads.get(name)!)) return json({ message: 'Update is not a fast forward' }, 422);
+      this.heads.set(name, body.sha);
+      return json({});
+    }
+    throw new Error(`${method} ${url.pathname}`);
+  }) as typeof fetch;
+}
+
+let ctx: DbCtx;
+let bus: EventBus;
+let hub: FakeGithub;
+let sync: GithubSyncs;
+let app: ReturnType<typeof buildApp>;
+let anna: string;
+let n = 0;
+
+const send = async (method: string, path: string, body?: unknown, cookie = anna): Promise<{ status: number; body: Any; headers: Headers }> => {
+  const res = await app.request(path, { method, headers: { cookie, 'content-type': 'application/json', 'x-forwarded-for': `10.8.0.${n}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return { status: res.status, body: await res.json().catch(() => null), headers: res.headers };
+};
+const signUp = async (name: string): Promise<string> => (await send('POST', '/api/signup', { email: `${name}@example.com`, name, password: `${name}-password` }, '')).headers.get('set-cookie')!.split(';')[0]!;
+const make = async (kind: string, body: Any): Promise<Any> => {
+  const r = await send('POST', `/api/kind/${kind}`, body);
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  return r.body;
+};
+const connect = async (cookie = anna): Promise<string> => {
+  const go = await app.request('/api/oauth/github?repo=1', { headers: { cookie } });
+  const to = new URL(go.headers.get('location')!);
+  assert.equal(to.searchParams.get('scope'), 'repo');
+  const back = await app.request(`/api/oauth/github/callback?code=c&state=${to.searchParams.get('state')}`, { headers: { cookie: `${cookie}; ${go.headers.get('set-cookie')!.split(';')[0]}` } });
+  return back.headers.get('location')!;
+};
+const state = async (): Promise<Any> => (await send('GET', '/api/github')).body;
+const only = async (): Promise<Any> => (await state()).syncs[0];
+const link = async (id: string, body: Any): Promise<Any> => {
+  const r = await send('PUT', `/api/github/projects/${id}`, body);
+  await sync.idle();
+  return r;
+};
+const restore = async (body: Any): Promise<Any> => {
+  const r = await send('POST', '/api/github/restore', body);
+  if (r.status !== 200) return r;
+  for (;;) {
+    const { restore: now } = await state();
+    if (now.projectId || now.error) return now;
+    await new Promise((done) => setTimeout(done, 5));
+  }
+};
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+/** A project with one of everything. */
+async function garden(): Promise<Any> {
+  const p = await make('project', { name: 'Garden', icon: '🌱' });
+  const shed = await make('project', { name: 'Shed', parentId: p.id });
+  const image = await putImage(ctx, { projectId: p.id, name: 'Rose', mime: 'image/png', width: 1, height: 1, bytes: PNG, thumb: PNG });
+  const file = (await putFile(ctx, p.id, new File(['seeds and soil'], 'list.txt')))!;
+  const r = await make('release', { projectId: p.id, name: '1.0', title: 'Spring' });
+  const m = await make('milestone', { projectId: p.id, title: 'Beds', desc: 'Raised beds', releaseId: r.id });
+  const a = await make('task', { projectId: p.id, title: 'Costs $1', milestoneId: m.id, tags: ['wood'], desc: 'secret-text about boards' });
+  const b = await make('task', { projectId: p.id, title: 'Plant roses', parentId: a.id, desc: `After $${a.ref}, see ![Rose](/api/bilder/${image.id})` });
+  await send('PATCH', `/api/kind/task/${b.id}`, { version: b.version, changes: { deps: [a.id] } });
+  const page = await make('note', { projectId: p.id, title: 'Notes: a/b', desc: `The [list](${file.url})` });
+  await make('note', { projectId: p.id, parentId: page.id, title: 'Below', desc: `Back to [it](/n/${page.id})` });
+  const pillar = await make('pillar', { projectId: p.id, name: 'Calm' });
+  await make('task', { projectId: p.id, title: 'What it is', doc: true, desc: 'A garden', pillars: [pillar.id] });
+  await make('catalog', { projectId: p.id, name: 'Plants', columns: [{ id: 'c1', name: 'Name', type: 'text' }], rows: [{ id: 'r1', cells: { c1: 'Rose' } }] });
+  await make('term', { projectId: p.id, term: 'Compost', desc: 'Old leaves' });
+  await make('task', { projectId: shed.id, title: 'Paint it' });
+  return { p, shed, image, file, a, b, page };
+}
+const counts = (id: string): Any => {
+  const b = loadBootstrap(ctx, treeOf(ctx, id)) as Any;
+  return Object.fromEntries(['projects', 'marks', 'groups', 'milestones', 'releases', 'stages', 'pillars', 'terms', 'catalogs', 'notes', 'tasks'].map((k) => [k, b[k].length]));
+};
+
+beforeEach(async () => {
+  n++;
+  ctx = createDbCtx(join(dir, `g${n}`, '..', `g${n}.db`));
+  migrate(ctx.db, { migrationsFolder: 'db/migrations' });
+  hub = new FakeGithub();
+  bus = new EventBus();
+  sync = startGithub(ctx, bus, { fetch: hub.fetch, every: 3600_000, pause: 0, quiet: 0 });
+  const [c, s] = [ctx, sync];
+  cleanup.push(() => (s.stop(), c.sqlite.close()));
+  app = buildApp(ctx, bus, { fetch: hub.fetch, github: sync });
+  anna = await signUp('anna');
+  await send('PATCH', '/api/server', { provider: { name: 'github', clientId: 'id', clientSecret: 'secret', origin: 'http://localhost' } });
+  await send('PUT', '/api/admin/github', { on: true });
+});
+
+describe('github sync', () => {
+  it('is there only when an administrator has turned it on', async () => {
+    const bob = await signUp('bob');
+    assert.equal((await send('PUT', '/api/admin/github', { on: false }, bob)).status, 403);
+    assert.equal((await send('GET', '/api/github', undefined, bob)).body.on, true);
+    await send('PUT', '/api/admin/github', { on: false });
+    assert.deepEqual((await send('GET', '/api/github', undefined, bob)).body, { on: false, account: null, syncs: [], restore: null });
+    assert.equal((await send('GET', '/api/github/repos', undefined, bob)).status, 404);
+    assert.equal((await app.request('/api/oauth/github?repo=1', { headers: { cookie: bob } })).status, 404);
+    await send('PUT', '/api/admin/github', { on: true });
+    await send('PATCH', '/api/server', { provider: { name: 'github', clientId: '', origin: 'http://localhost' } });
+    assert.equal((await state()).on, false);
+    assert.equal((await send('GET', '/api/admin/github')).body.ready, false);
+  });
+
+  it('keeps the token to itself, and takes none without the right to write', async () => {
+    hub.scope = 'read:user';
+    assert.match(await connect(), /oauth-error/);
+    assert.equal((await state()).account, null);
+    hub.scope = 'repo,user';
+    assert.equal(await connect(), '/#github-connected');
+    const s = await send('GET', '/api/github');
+    assert.deepEqual(s.body.account, { login: 'anna-hub' });
+    assert.ok(!JSON.stringify(s.body).includes(hub.token));
+    assert.ok(!JSON.stringify(ctx.sqlite.prepare('SELECT * FROM github_account').all()).includes(hub.token));
+  });
+
+  it('sends a project in readable form, with only what changed the next time', async () => {
+    const { p, image, file, a } = await garden();
+    await connect();
+    assert.equal((await link(p.id, { name: 'garden', private: true, encrypted: false })).body.key, null);
+    assert.deepEqual({ ...(await only()), at: null }, { projectId: p.id, repo: 'anna-hub/garden', private: true, encrypted: false, at: null, error: null, running: false });
+    const files = hub.files('anna-hub/garden');
+    assert.deepEqual([...files.keys()].sort(), [
+      '.tasker/data.json', '.tasker/project.json', 'README.md', 'design/Garden/Garden.md', `files/${file.id}.txt`, `files/${image.id}-small.webp`, `files/${image.id}.png`,
+      'pages/Garden/Notes a b.md', 'pages/Garden/Notes a b/Below.md', 'tasks/Garden/Garden.md', 'tasks/Shed/Shed.md',
+    ].sort());
+    assert.match(hub.read('anna-hub/garden', 'pages/Garden/Notes a b.md').toString(), new RegExp(`\\(\\.\\./\\.\\./files/${file.id}\\.txt\\)`));
+    assert.deepEqual(hub.read('anna-hub/garden', `files/${image.id}.png`), PNG);
+    assert.equal(hub.repos.get('anna-hub/garden')!.private, true);
+
+    // Nothing has changed: GitHub is not even asked.
+    hub.calls = [];
+    await sync.send(p.id);
+    assert.deepEqual(hub.calls, []);
+
+    hub.write('anna-hub/garden', { 'LICENSE': 'mine', 'pages/old.md': 'gone in Tasker' });
+    await send('PATCH', `/api/kind/task/${a.id}`, { version: ctx.sqlite.prepare('SELECT version FROM task WHERE id = ?').pluck().get(a.id), changes: { title: 'Buy boards' } });
+    sync.tick();
+    await sync.idle();
+    assert.equal((await only()).error, null);
+    assert.equal((hub.calls as string[]).filter((c) => c.endsWith('/git/blobs')).length, 1);
+    assert.match(hub.read('anna-hub/garden', 'tasks/Garden/Garden.md').toString(), /Buy boards/);
+    assert.ok(hub.files('anna-hub/garden').has('LICENSE'));
+    assert.ok(!hub.files('anna-hub/garden').has('pages/old.md'));
+  });
+
+  it('brings everything back as a new project, with numbers and links of its own', async () => {
+    const { p, image, page, a } = await garden();
+    await connect();
+    await link(p.id, { name: 'garden', private: false, encrypted: false });
+    const done = await restore({ repo: 'anna-hub/garden' });
+    assert.equal(done.error, null);
+    assert.notEqual(done.projectId, p.id);
+    assert.deepEqual(counts(done.projectId), counts(p.id));
+    const b = loadBootstrap(ctx, treeOf(ctx, done.projectId)) as Any;
+    assert.deepEqual(b.projects.map((x: Any) => [x.name, x.icon]).sort(), [['Garden', '🌱'], ['Shed', '']]);
+    const task = (title: string): Any => b.tasks.find((t: Any) => t.title === title);
+    const [boards, roses] = [task('Costs $1'), task('Plant roses')];
+    assert.notEqual(boards.ref, a.ref);
+    assert.equal(roses.parentId, boards.id);
+    assert.deepEqual(roses.deps, [boards.id]);
+    assert.deepEqual(boards.tags, ['wood']);
+    assert.ok(roses.desc.startsWith(`After $${boards.ref}, see ![Rose](/api/bilder/`), roses.desc);
+    const picture = /bilder\/([\w-]+)/.exec(roses.desc)![1]!;
+    assert.notEqual(picture, image.id);
+    assert.deepEqual((await imageBytes(ctx, picture, 'gross'))!.bytes, PNG);
+    const below = b.notes.find((x: Any) => x.title === 'Below');
+    assert.equal(below.desc, `Back to [it](/n/${below.parentId})`);
+    assert.notEqual(below.parentId, page.id);
+    const url = /\((\/api\/files\/[^)]+)\)/.exec(b.notes.find((x: Any) => x.id === below.parentId).desc)![1]!;
+    assert.equal(await (await app.request(url, { headers: { cookie: anna } })).text(), 'seeds and soil');
+    // The original is as it was, and nobody else sees the new one.
+    assert.equal(loadBootstrap(ctx, [p.id]).tasks.find((t) => t.id === a.id)!.ref, a.ref);
+    assert.equal((await send('GET', '/api/bootstrap', undefined, await signUp('bob'))).body.projects.length, 0);
+  });
+
+  it('encrypted, nothing readable ever gets there, and only the key opens it', async () => {
+    const { p, image } = await garden();
+    await connect();
+    const { key } = (await link(p.id, { name: 'vault', private: false, encrypted: true })).body;
+    assert.match(key, /^([A-Z2-9]{4}-){7}[A-Z2-9]{4}$/);
+    assert.equal((await only()).error, null);
+    const seen = hub.everything();
+    for (const word of ['Garden', 'secret-text', 'roses', 'Compost', 'seeds and soil', image.id, 'IHDR', 'list.txt', key]) assert.ok(!seen.includes(word), word);
+    assert.equal((await send('GET', `/api/github/projects/${p.id}/key`)).body.key, key);
+    assert.ok(!JSON.stringify(ctx.sqlite.prepare('SELECT * FROM github_sync').all()).includes(key));
+
+    assert.equal((await restore({ repo: 'anna-hub/vault' })).body.ask, 'key');
+    assert.equal((await restore({ repo: 'anna-hub/vault', key: 'ABCD-EFGH' })).body.ask, 'key');
+    const done = await restore({ repo: 'anna-hub/vault', key: key.toLowerCase().replaceAll('-', ' ') });
+    assert.equal(done.error, null);
+    assert.deepEqual(counts(done.projectId), counts(p.id));
+    assert.equal(ctx.sqlite.prepare('SELECT count(*) FROM image WHERE project_id = ?').pluck().get(done.projectId), 1);
+  });
+
+  it('does not send an encrypted project readable, and brings it back encrypted', async () => {
+    const { p } = await garden();
+    const plain = await exportProject(ctx, p.id);
+    const rows = parseRows(rowsToJson(plain.rows));
+    for (const r of rows['project']!) r['sealed'] = 1;
+    const me = ctx.sqlite.prepare('SELECT id FROM user').pluck().get() as string;
+    const bytes = new Map(plain.assets.map((x) => [x.name, x.read]));
+    const sealed = await importProject(ctx, me, rows, async (name) => bytes.get(name)!());
+    const stored = JSON.stringify(loadBootstrap(ctx, treeOf(ctx, sealed)));
+    for (const word of ['Garden', 'secret-text', 'Compost', 'wood', 'Raised']) assert.ok(!stored.includes(word), word);
+
+    // Opened again it is the same, but for ids and numbers.
+    const again = await exportProject(ctx, sealed);
+    assert.deepEqual(again.rows['task']!.map((t) => t['title']).sort(), plain.rows['task']!.map((t) => t['title']).sort());
+    assert.deepEqual(again.rows['task_tag']!.map((t) => t['tag']), ['wood']);
+    assert.deepEqual(await again.assets[0]!.read(), PNG);
+
+    await connect();
+    const no = await link(sealed, { name: 'open', private: true, encrypted: false });
+    assert.equal(no.status, 400);
+    assert.equal(hub.repos.size, 0);
+    const { key } = (await link(sealed, { name: 'closed', private: true, encrypted: true })).body;
+    const back = await restore({ repo: 'anna-hub/closed', key });
+    assert.equal(back.error, null);
+    assert.equal(ctx.sqlite.prepare('SELECT sealed FROM project WHERE id = ?').pluck().get(back.projectId), 1);
+  });
+
+  it('stops when a readable project gets encrypted, or its private repository public', async () => {
+    const { p, shed } = await garden();
+    await connect();
+    await link(p.id, { name: 'garden', private: true, encrypted: false });
+    const head = hub.heads.get('anna-hub/garden');
+    hub.repos.get('anna-hub/garden')!.private = false;
+    await sync.send(p.id, true);
+    assert.match((await only()).error, /public now/);
+    hub.repos.get('anna-hub/garden')!.private = true;
+    ctx.sqlite.prepare('UPDATE project SET sealed = 1 WHERE id = ?').run(shed.id);
+    await sync.send(p.id, true);
+    assert.match((await only()).error, /encrypted/);
+    assert.equal(hub.heads.get('anna-hub/garden'), head);
+  });
+
+  it('does not write over what is not its own', async () => {
+    const { p, shed } = await garden();
+    await connect();
+    hub.add('anna-hub/code', true, { 'main.c': 'int main;' });
+    assert.match((await link(p.id, { name: 'code', private: true, encrypted: false })).body.error, /other files/);
+    assert.match((await link(p.id, { name: 'code', private: false, encrypted: false })).body.error, /is private/);
+    await link(p.id, { name: 'garden', private: true, encrypted: false });
+    assert.match((await link(shed.id, { name: 'garden', private: true, encrypted: false, replace: true })).body.error, /Another project/);
+    await send('DELETE', `/api/github/projects/${p.id}`);
+    assert.equal((await link(shed.id, { name: 'garden', private: true, encrypted: false })).body.ask, 'replace');
+    // Its history can be read by anybody who sees the repository.
+    assert.match((await link(shed.id, { name: 'garden', private: true, encrypted: true, replace: true })).body.error, /history/);
+    assert.equal((await link(shed.id, { name: 'garden', private: true, encrypted: false, replace: true })).status, 200);
+    assert.ok(!hub.read('anna-hub/garden', '.tasker/data.json').toString().includes('roses'));
+  });
+
+  it('is the business of the owner alone', async () => {
+    const { p } = await garden();
+    await connect();
+    await link(p.id, { name: 'garden', private: true, encrypted: true });
+    const bob = await signUp('bob');
+    const me = (await send('GET', '/api/me', undefined, bob)).body.account.id;
+    ctx.sqlite.prepare("INSERT INTO share_member (id, user_id, role) VALUES (?, ?, 'edit')").run(p.id, me);
+    for (const [method, path, body] of [
+      ['PUT', '', { name: 'x', private: true, encrypted: true }], ['DELETE', ''], ['POST', '/sync'], ['GET', '/key'],
+    ] as const) assert.equal((await send(method, `/api/github/projects/${p.id}${path}`, body, bob)).status, 404, `${method} ${path}`);
+    assert.deepEqual((await send('GET', '/api/github', undefined, bob)).body.syncs, []);
+    const { token } = (await send('POST', '/api/tokens', { name: 't' })).body;
+    assert.equal((await app.request('/api/github', { headers: { authorization: `Bearer ${token}` } })).status, 401);
+  });
+
+  it('says what went wrong, waits, and goes on after connecting again', async () => {
+    const { p } = await garden();
+    await connect();
+    await link(p.id, { name: 'garden', private: true, encrypted: false });
+    hub.token = 'gho_new';
+    await sync.send(p.id, true);
+    assert.match((await only()).error, /connect again/);
+    bus.publish({ type: 'reload', reason: '' }, null, { projects: [p.id] });
+    hub.calls = [];
+    sync.tick();
+    await sync.idle();
+    assert.deepEqual(hub.calls, []);
+    await connect();
+    sync.tick();
+    await sync.idle();
+    assert.equal((await only()).error, null);
+  });
+
+  it('takes a commit in between as it comes', async () => {
+    const { p } = await garden();
+    await connect();
+    await link(p.id, { name: 'garden', private: true, encrypted: false });
+    let once = true;
+    hub.instead = (method) => {
+      if (method === 'PATCH' && once) {
+        once = false;
+        hub.write('anna-hub/garden', { 'mine.txt': 'hello' });
+      }
+      return null;
+    };
+    await make('task', { projectId: p.id, title: 'One more' });
+    await sync.send(p.id);
+    assert.equal((await only()).error, null);
+    assert.ok(hub.files('anna-hub/garden').has('mine.txt'));
+    assert.match(hub.read('anna-hub/garden', '.tasker/data.json').toString(), /One more/);
+  });
+
+  it('goes on in the same repository after bringing back, if asked', async () => {
+    const { p } = await garden();
+    await connect();
+    const { key } = (await link(p.id, { name: 'vault', private: true, encrypted: true })).body;
+    await send('DELETE', `/api/github/projects/${p.id}`);
+    const { projectId } = await restore({ repo: 'anna-hub/vault', key, keep: true });
+    sync.tick();
+    await sync.idle();
+    assert.deepEqual({ ...(await only()), at: null }, { projectId, repo: 'anna-hub/vault', private: true, encrypted: true, at: null, error: null, running: false });
+    assert.equal((await send('GET', `/api/github/projects/${projectId}/key`)).body.key, key);
+    assert.equal((await restore({ repo: 'anna-hub/vault', key })).error, null);
+  });
+
+  it('believes nothing that stands in a repository', async () => {
+    const { p } = await garden();
+    const me = ctx.sqlite.prepare('SELECT id FROM user').pluck().get() as string;
+    const good = rowsToJson((await exportProject(ctx, p.id)).rows);
+    const before = ctx.sqlite.prepare('SELECT (SELECT count(*) FROM project) + (SELECT count(*) FROM task) + (SELECT count(*) FROM image)').pluck().get();
+    const tried = async (spoil: (r: Rows) => void): Promise<string> => {
+      const rows = JSON.parse(good) as Rows;
+      spoil(rows);
+      return importProject(ctx, me, parseRows(JSON.stringify(rows)), async () => null);
+    };
+    const row = (r: Rows, part: string): Any => r[part]![0];
+    for (const [what, spoil] of Object.entries<(r: Rows) => void>({
+      status: (r) => (row(r, 'task').status = 'boom'),
+      number: (r) => (row(r, 'task').sort_order = '1; DROP TABLE task'),
+      json: (r) => (row(r, 'catalog').columns = '{'),
+      covers: (r) => (row(r, 'project').label_covers = '[1'),
+      colour: (r) => (row(r, 'project').color = 'url(https://example.com)'),
+      date: (r) => (row(r, 'milestone').start_date = 'soon'),
+      id: (r) => (row(r, 'task').id = '../../etc'),
+      twice: (r) => r['task']!.push({ ...row(r, 'task') }),
+      circle: (r) => (row(r, 'project').parent_id = r['project']![1]!['id']) && (r['project']![1]!['parent_id'] = row(r, 'project').id),
+      nothing: (r) => (r['project'] = []),
+    })) await assert.rejects(tried(spoil), { name: 'Error' }, what);
+    assert.equal(ctx.sqlite.prepare('SELECT (SELECT count(*) FROM project) + (SELECT count(*) FROM task) + (SELECT count(*) FROM image)').pluck().get(), before);
+
+    // Unknown columns and rows of others do not get in.
+    const id = await tried((r) => {
+      row(r, 'project')['version"); DROP TABLE task; --'] = 1;
+      row(r, 'task').project_id = p.id === 'x' ? 'x' : 'somebody-elses';
+    });
+    assert.equal(counts(id).tasks < counts(p.id).tasks, true);
+    // A picture that is none is not taken.
+    const html = await importProject(ctx, me, parseRows(good), async (name) => (name.endsWith('.txt') ? Buffer.from('x') : Buffer.from('<script>alert(1)</script> and some more to be long enough')));
+    assert.equal(ctx.sqlite.prepare('SELECT count(*) FROM image WHERE project_id = ?').pluck().get(html), 0);
+  });
+});

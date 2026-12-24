@@ -51,6 +51,7 @@ import {
   listProviders,
   personOf,
   redeem,
+  repoGrant,
   remember,
   remembered,
   setProvider,
@@ -62,6 +63,8 @@ import { dataRoutes } from './routes.js';
 import { aiAdminRoutes } from './aiAdmin.js';
 import type { Backups } from './backup.js';
 import { backupRoutes } from './backupAdmin.js';
+import type { GithubSyncs } from './github.js';
+import { githubAdminRoutes, githubRoutes } from './githubRoutes.js';
 import { getSetting, getSettings, setSetting } from './settings.js';
 import { createToken, listTokens, revokeToken, tokenUser } from './tokens.js';
 import { tx } from '../shared/i18n/index.js';
@@ -100,6 +103,7 @@ export function buildApp(
     status?: Record<string, unknown>;
     live?: Live;
     backups?: Backups;
+    github?: GithubSyncs;
   } = {},
 ) {
   /** The first person always may: somebody has to set the server up. */
@@ -256,6 +260,8 @@ export function buildApp(
     admin: z.boolean(),
     /** The place for backups that is being connected. */
     drive: z.string().nullable(),
+    /** Allowing Tasker to write to repositories. */
+    repo: z.boolean(),
     app: z.object({ to: z.string(), challenge: z.string() }).nullable(),
   });
   const oauthCookieOptions = {
@@ -276,13 +282,13 @@ export function buildApp(
   /** `link`: connect it to whoever is signed in, and `admin`: go back to the admin panel then. `app` and `challenge`: an app waits for the answer. */
   app.get('/api/oauth/:provider', (c) => {
     const p = c.req.param('provider');
-    const { link, admin, drive, app: to, challenge = '' } = c.req.query();
-    if (!isProvider(p) || (drive && p !== 'google') || (to !== undefined && !(isAppRedirect(to) && /^[\w-]{43}$/.test(challenge)))) {
+    const { link, admin, drive, repo, app: to, challenge = '' } = c.req.query();
+    if (!isProvider(p) || (drive && p !== 'google') || (repo && (p !== 'github' || !o.github?.on())) || (to !== undefined && !(isAppRedirect(to) && /^[\w-]{43}$/.test(challenge)))) {
       return c.json({ error: tx('index.notFound') }, 404);
     }
     try {
-      const { url, state, verifier } = begin(ctx, p, !!drive);
-      const kept: z.infer<typeof oauthCookie> = { provider: p, state, verifier, link: link === '1', admin: admin === '1', drive: drive ?? null, app: to ? { to, challenge } : null };
+      const { url, state, verifier } = begin(ctx, p, drive ? 'drive' : repo ? 'repo' : null);
+      const kept: z.infer<typeof oauthCookie> = { provider: p, state, verifier, link: link === '1', admin: admin === '1', drive: drive ?? null, repo: !!repo, app: to ? { to, challenge } : null };
       setCookie(c, OAUTH_COOKIE, Buffer.from(JSON.stringify(kept)).toString('base64url'), { ...oauthCookieOptions, maxAge: 600 });
       return c.redirect(url);
     } catch (e) {
@@ -308,8 +314,16 @@ export function buildApp(
         o.backups?.connectDrive(kept.drive, await driveGrant(ctx, code, kept.verifier, o.fetch));
         return c.redirect('/admin#backup-linked');
       }
+      if (kept.repo) {
+        const github = await repoGrant(ctx, code, kept.verifier, o.fetch);
+        if (kept.app) return c.redirect(`${kept.app.to}?code=${grant({ github }, kept.app.challenge)}`);
+        const me = sessionUser(ctx, getCookie(c, SESSION_COOKIE));
+        if (!me || !o.github?.on()) throw new OAuthError(tx('index.notSignedIn'));
+        o.github.connect(me.id, github);
+        return c.redirect('/#github-connected');
+      }
       const who = await identify(ctx, p, code, kept.verifier, o.fetch);
-      if (kept.app) return c.redirect(`${kept.app.to}?code=${grant(who, kept.app.challenge)}`);
+      if (kept.app) return c.redirect(`${kept.app.to}?code=${grant({ who }, kept.app.challenge)}`);
       const me = kept.link ? sessionUser(ctx, getCookie(c, SESSION_COOKIE)) : null;
       if (kept.link && !me) throw new OAuthError(tx('index.notSignedIn'));
       const user = personOf(ctx, who, me);
@@ -328,10 +342,16 @@ export function buildApp(
   const exchangeBody = z.object({ code: z.string().max(100), verifier: z.string().max(200), link: z.boolean().default(false) });
   app.post('/api/oauth/exchange', small, async (c) => {
     const body = exchangeBody.safeParse(await c.req.json().catch(() => null));
-    const who = body.success ? redeem(body.data.code, body.data.verifier) : null;
-    if (!body.success || !who) return c.json({ error: tx('oauth.failed') }, 400);
+    const what = body.success ? redeem(body.data.code, body.data.verifier) : null;
+    if (!body.success || !what) return c.json({ error: tx('oauth.failed') }, 400);
     const me = body.data.link ? sessionUser(ctx, getCookie(c, SESSION_COOKIE)) : null;
     if (body.data.link && !me) return c.json({ error: tx('index.notSignedIn') }, 401);
+    if ('github' in what) {
+      if (!me || !o.github?.on()) return c.json({ error: tx('oauth.failed') }, 400);
+      o.github.connect(me.id, what.github);
+      return c.json({ account: account(me) });
+    }
+    const { who } = what;
     try {
       const user = personOf(ctx, who, me);
       if (!user) askWhose(c, who);
@@ -559,6 +579,8 @@ export function buildApp(
     revokeToken(ctx, c.get('user').id, c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: tx('index.notFound') }, 404),
   );
 
+  if (o.github) app.route('/api/github', githubRoutes(ctx, o.github));
+
   /* ----------------------------------------------------------- Verwaltung */
 
   const adminOnly: MiddlewareHandler<{ Variables: { user: User } }> = async (c, next) =>
@@ -658,6 +680,7 @@ export function buildApp(
   });
 
   app.use('/api/admin/*', adminOnly);
+  if (o.github) app.route('/api/admin/github', githubAdminRoutes(o.github));
   app.route('/api/admin/ai', aiAdminRoutes(ctx, bus, { fetch: o.fetch }));
   if (o.backups) {
     const owner = async (c: Context, password: string | null): Promise<Response | null> => {

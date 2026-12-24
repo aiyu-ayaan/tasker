@@ -6,6 +6,7 @@ import { DATABASE_PATH, HOST, LIVE_SECRET, LIVE_URL, PORT, PRODUCTION, warnIfNot
 import { appDb, getMeta, recordBoot, restored, setMeta } from './db.js';
 import { forgetLive, uploadRestored } from './afterRestore.js';
 import { startBackups } from './backup.js';
+import { startGithub } from './github.js';
 import { buildApp } from './app.js';
 import { claimUnowned } from './access.js';
 import { packStoredDrawings } from './drawings.js';
@@ -121,10 +122,13 @@ else if (restored) void forgetLive(appDb, live.live);
 // Whatever started the server (Docker, for instance) starts it again, and that puts the backup in place.
 const backups = startBackups(appDb, { restart: () => setTimeout(() => process.exit(0), 1000) });
 
+const github = startGithub(appDb, appEvents);
+
 const app = buildApp(appDb, appEvents, {
   ...(live ? { live: live.live } : {}),
   signup: process.env['TASKER_SIGNUP'] !== '0',
   backups,
+  github,
   address: (c) => getConnInfo(c).remote.address,
   status: { database: DATABASE_PATH, imageStore: store.kind, boots: boot.boots, firstBootAt: boot.firstBootAt },
 });

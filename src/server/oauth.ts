@@ -68,8 +68,12 @@ export type Identity = { provider: Provider; subject: string; email: string; nam
 const random = (): string => randomBytes(32).toString('base64url');
 export const challengeOf = (verifier: string): string => createHash('sha256').update(verifier).digest('base64url');
 
-/** `drive`: also asks for a place for backups in Google Drive. Where the browser goes, and what has to be remembered until it is back. */
-export function begin(ctx: DbCtx, p: Provider, drive = false): { url: string; state: string; verifier: string } {
+/** What is asked for besides signing in, or instead: a place for backups in Google Drive, or writing to repositories. GitHub has no smaller right for private ones. */
+export type Extra = 'drive' | 'repo';
+const EXTRA: Record<Extra, string> = { drive: 'https://www.googleapis.com/auth/drive.file', repo: 'repo' };
+
+/** Where the browser goes, and what has to be remembered until it is back. */
+export function begin(ctx: DbCtx, p: Provider, extra: Extra | null = null): { url: string; state: string; verifier: string } {
   const c = config(ctx, p);
   if (!c) throw new OAuthError(tx('oauth.notSetUp'));
   const [state, verifier] = [random(), random()];
@@ -78,12 +82,12 @@ export function begin(ctx: DbCtx, p: Provider, drive = false): { url: string; st
     client_id: c.id,
     redirect_uri: redirectUri(ctx, p),
     response_type: 'code',
-    scope: drive ? 'https://www.googleapis.com/auth/drive.file' : ENDPOINTS[p].scope,
+    scope: extra ? EXTRA[extra] : ENDPOINTS[p].scope,
     state,
     code_challenge: challengeOf(verifier),
     code_challenge_method: 'S256',
     // Only when somebody agrees anew does Google hand out a token that lasts.
-    ...(drive ? { prompt: 'consent', access_type: 'offline' } : { prompt: 'select_account' }),
+    ...(extra === 'drive' ? { prompt: 'consent', access_type: 'offline' } : { prompt: 'select_account' }),
   }).toString();
   return { url: url.href, state, verifier };
 }
@@ -120,6 +124,18 @@ export async function driveGrant(ctx: DbCtx, code: string, verifier: string, get
 /** One for the next hour. */
 export const driveToken = async (ctx: DbCtx, refresh: string, get: typeof fetch): Promise<string> =>
   (await tokens(ctx, 'google', get, { grant_type: 'refresh_token', refresh_token: refresh })).access_token as string;
+
+export type GithubGrant = { login: string; token: string };
+/** The token for somebody's repositories, after they have agreed. It lasts until they take it back. */
+export async function repoGrant(ctx: DbCtx, code: string, verifier: string, get: typeof fetch = fetch): Promise<GithubGrant> {
+  const { access_token: token, scope } = await redeemCode(ctx, 'github', code, verifier, get);
+  if (typeof token !== 'string') throw new OAuthError(tx('oauth.failed'));
+  // On the page of GitHub people can take away what was asked for.
+  if (!String(scope ?? '').split(/[\s,]+/).includes('repo')) throw new OAuthError(tx('github.notAllowed'));
+  const me = await ask('github', get, 'https://api.github.com/user', { headers: { accept: 'application/json', authorization: `Bearer ${token}`, 'user-agent': 'Tasker' } });
+  if (typeof me.login !== 'string') throw new OAuthError(tx('oauth.failed'));
+  return { login: me.login, token };
+}
 
 /** Who came back. Asked over TLS directly from the provider, so no signature has to be checked. */
 export async function identify(ctx: DbCtx, p: Provider, code: string, verifier: string, get: typeof fetch = fetch): Promise<Identity> {
@@ -249,20 +265,22 @@ export const forget = (token: string | undefined): void => void (token && pendin
  * a code to the app on the same device, and only who began with the matching secret can use it.
  */
 const GRANT_MS = 2 * 60_000;
-const grants = new Map<string, { who: Identity; challenge: string; until: number }>();
+/** Who somebody is, or what they allow. */
+type Granted = { who: Identity } | { github: GithubGrant };
+const grants = new Map<string, { what: Granted; challenge: string; until: number }>();
 
 export const isAppRedirect = (to: string): boolean => /^http:\/\/127\.0\.0\.1:\d{2,5}\/$/.test(to) || to === 'web+tasker:oauth';
 
-export function grant(who: Identity, challenge: string): string {
+export function grant(what: Granted, challenge: string): string {
   const now = Date.now();
   for (const [k, g] of grants) if (g.until < now) grants.delete(k);
   const code = random();
-  grants.set(code, { who, challenge, until: now + GRANT_MS });
+  grants.set(code, { what, challenge, until: now + GRANT_MS });
   return code;
 }
 
-export function redeem(code: string, verifier: string): Identity | null {
+export function redeem(code: string, verifier: string): Granted | null {
   const g = grants.get(code);
   grants.delete(code);
-  return g && g.until >= Date.now() && challengeOf(verifier) === g.challenge ? g.who : null;
+  return g && g.until >= Date.now() && challengeOf(verifier) === g.challenge ? g.what : null;
 }

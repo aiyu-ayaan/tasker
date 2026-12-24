@@ -32,7 +32,7 @@ const IN_TRASH = {
 } as const;
 
 /** The texts of a row, shaped as in requests. */
-function fieldsOf(kind: TextKind, row: Row): Row {
+export function fieldsOf(kind: TextKind, row: Row): Row {
   const fields = Object.fromEntries(FIELDS[kind].filter((c) => typeof row[c] === 'string').map((c) => [c, row[c]]));
   if (kind === 'project') return { ...fields, labelCovers: JSON.parse(String(row['label_covers'] ?? '{}')) as unknown };
   if (kind === 'catalog') return { ...fields, columns: JSON.parse(String(row['columns'])) as unknown, rows: JSON.parse(String(row['rows'])) as unknown };
@@ -43,7 +43,7 @@ function fieldsOf(kind: TextKind, row: Row): Row {
 }
 
 /** The other way round. */
-function columnsOf(kind: TextKind, { labelCovers, columns, rows, scene, svg, ...fields }: Row): Row {
+export function columnsOf(kind: TextKind, { labelCovers, columns, rows, scene, svg, ...fields }: Row): Row {
   if (kind === 'project') return { ...fields, label_covers: JSON.stringify(labelCovers) };
   if (kind === 'catalog') return { ...fields, columns: JSON.stringify(columns), rows: JSON.stringify(rows) };
   if (kind !== 'drawing') return fields;

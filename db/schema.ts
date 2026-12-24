@@ -971,3 +971,39 @@ export const aiTokens = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.day, t.provider, t.model] })],
 );
+
+/* ------------------------------------------------------------------- GitHub */
+
+/** What somebody lets the server do at GitHub: keep projects in repositories of theirs. Has nothing to do with how they sign in. */
+export const githubAccounts = sqliteTable('github_account', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  login: text('login').notNull(),
+  /** The token, sealed with the key of the server. */
+  sealed: text('sealed').notNull(),
+});
+
+/** A project that is kept in a repository. */
+export const githubSyncs = sqliteTable(
+  'github_sync',
+  {
+    projectId: text('project_id')
+      .primaryKey()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    /** Whose repository and whose token. */
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    repo: text('repo').notNull(),
+    private: integer('private', { mode: 'boolean' }).notNull(),
+    /** The key the files are encrypted with, sealed with that of the server. `null`: anybody who may see the repository can read them. */
+    sealedKey: text('sealed_key'),
+    /** Of what was sent last. */
+    hash: text('hash'),
+    at: text('at'),
+    error: text('error'),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (t) => [index('github_sync_user_idx').on(t.userId), uniqueIndex('github_sync_repo_idx').on(t.repo)],
+);
