@@ -46,7 +46,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
         val closed = state.collapsed[p.id] ?: !(current || node.kids.isNotEmpty() || pages.any { it.id == state.note })
         item(p.id) {
             Entry(current, depth, { t.setScope(p.id); onDone() }, { shell.menu(p.name) { projectMenu(shell, p.id) } }) {
-                Dot(hexColor(p.color), size = 14.dp)
+                ProjectMark(p, 14.dp)
                 Column(Modifier.weight(1f)) { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall); boot.access[p.id]?.owner?.let { Small(stringResource(R.string.shared_by, it.name)) } }
                 withSubProjects(ws.projects, p.id).sumOf { open[it] ?: 0 }.takeIf { it > 0 }?.let { Small(it.toString()) }
                 if (state.mayEdit(p.id) && (pages.isNotEmpty() || p.mode != ProjectMode.Tasks)) IconButton({ addPage(shell, p.id, null); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_page_in, p.name)) }

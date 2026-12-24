@@ -81,7 +81,7 @@ fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder
                     Column(Modifier.weight(1f)) {
                         Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // With several projects in view, a folder says whose it is.
-                        if (ids.size > 1) state.ws?.project(f.projectId)?.let { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Dot(hexColor(it.color), size = 8.dp); Small(it.name, color = MaterialTheme.colorScheme.onSecondaryContainer) } }
+                        if (ids.size > 1) state.ws?.project(f.projectId)?.let { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { ProjectMark(it, 8.dp); Small(it.name, color = MaterialTheme.colorScheme.onSecondaryContainer) } }
                     }
                     Small(state.images.orEmpty().count { it.folderId == f.id && it.deletedAt == null }.toString(), color = MaterialTheme.colorScheme.onSecondaryContainer)
                 }

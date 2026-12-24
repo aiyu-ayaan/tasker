@@ -116,7 +116,7 @@ private fun PageEntry(ws: Workspace, n: Note, project: Boolean, modifier: Modifi
             }
             if (text.isNotEmpty()) Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             if (project || tasks.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (project) ws.project(n.projectId)?.let { Dot(hexColor(it.color)); Small(it.name) }
+                if (project) ws.project(n.projectId)?.let { ProjectMark(it); Small(it.name) }
                 if (tasks.isNotEmpty()) Small(stringResource(R.string.tasks_done, tasks.count { it.isDone() }, tasks.size))
             }
         }

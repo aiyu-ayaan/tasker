@@ -47,7 +47,7 @@ fun DesignBook(state: TaskerState, padding: PaddingValues) {
     val boot = state.boot ?: return
     if (state.scope == TaskerState.ALL) return LazyColumn(contentPadding = padding) {
         item { EmptyState(Icons.Rounded.AutoStories, stringResource(R.string.dbook_one_project), stringResource(R.string.tree_one_project_hint)) }
-        items(ws.projects) { p -> ListItem({ Text(p.name) }, Modifier.padding(horizontal = 12.dp).clip(MaterialTheme.shapes.medium).combinedClickable { shell.tasker.setScope(p.id) }, leadingContent = { Dot(hexColor(p.color)) }) }
+        items(ws.projects) { p -> ListItem({ Text(p.name) }, Modifier.padding(horizontal = 12.dp).clip(MaterialTheme.shapes.medium).combinedClickable { shell.tasker.setScope(p.id) }, leadingContent = { ProjectMark(p) }) }
     }
     val book = remember(ws, boot, state.scope) { buildBook(ws, boot, state.scope) }
     val may = state.mayEdit(state.scope)

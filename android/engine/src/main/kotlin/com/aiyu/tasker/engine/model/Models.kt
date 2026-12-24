@@ -63,6 +63,8 @@ data class Project(
     override val version: Int = 1,
     val name: String = "",
     val color: String = "#2f7d4f",
+    /** One emoji, or empty: then the dot in its colour stands for it. */
+    val icon: String = "",
     val order: Double = 0.0,
     val coverImageId: String? = null,
     val labelCovers: Map<String, String> = emptyMap(),

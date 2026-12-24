@@ -68,7 +68,7 @@ private fun Row(state: TaskerState, ws: Workspace, r: OutlineRow, plan: Schedule
     val t = shell.tasker
     when (r) {
         is OutlineRow.OfProject -> Row(modifier.fillMaxWidth().padding(start = 8.dp, top = 28.dp, bottom = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Dot(hexColor(r.project.color), size = 14.dp); Text(r.project.name, style = MaterialTheme.typography.headlineSmall)
+            ProjectMark(r.project, 14.dp); Text(r.project.name, style = MaterialTheme.typography.headlineSmall)
         }
         is OutlineRow.Section -> {
             val gone = if (r.action == SectionAction.AddRelease) ws.releases.count { it.projectId == r.projectId && it.isArchived() } else 0

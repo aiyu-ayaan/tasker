@@ -17,7 +17,7 @@ data class SealWords(
 
 /** Which fields hold text, as `FIELDS` in `src/shared/sealedFields.ts`. */
 private val FIELDS = mapOf(
-    "project" to listOf("name"),
+    "project" to listOf("name", "icon"),
     "mark" to listOf("emoji", "name"),
     "group" to listOf("title"),
     "release" to listOf("name", "title", "desc"),

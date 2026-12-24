@@ -37,8 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.serialization.json.JsonPrimitive
 
-private val Icons1 = listOf("📄", "📝", "💡", "📌", "📚", "🎯")
-private val Icons2 = listOf("🗓️", "🧠", "🛒", "🏠", "💼", "⭐")
+private val PageIcons = listOf("📄", "📝", "💡", "📌", "📚", "🎯", "🗓️", "🧠", "🛒", "🏠", "💼", "⭐")
 
 fun addPage(shell: Shell, projectId: String, parentId: String?) = shell.scope.attempt(shell) { shell.tasker.openNote(shell.tasker.addNote(projectId, parentId)) }
 
@@ -127,7 +126,7 @@ private fun Path(state: TaskerState, notes: List<Note>, note: Note) {
     val shell = LocalShell.current
     val p = state.ws?.project(note.projectId)
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-        if (p != null) Crumb(p.name, { Dot(hexColor(p.color)) }) { shell.tasker.setView(View.Notes); shell.tasker.setScope(p.id) }
+        if (p != null) Crumb(p.name, { ProjectMark(p) }) { shell.tasker.setView(View.Notes); shell.tasker.setScope(p.id) }
         for (n in notePath(notes, note.id).dropLast(1)) { Small("/"); Crumb(n.title.ifBlank { stringResource(R.string.untitled_page) }, { Text(n.icon) }) { shell.tasker.openNote(n.id) } }
     }
 }
@@ -145,10 +144,7 @@ private fun PageIcon(note: Note, canWrite: Boolean) {
     val title = stringResource(R.string.page_icon)
     val open = {
         shell.menu(title) {
-            listOf(
-                MenuItem.Chips("", Icons1.map { e -> Chip(e, note.icon == e) { set(e) } }), MenuItem.Chips("", Icons2.map { e -> Chip(e, note.icon == e) { set(e) } }),
-                MenuItem.Input(stringResource(R.string.other_icon)) { set(it.take(16)) },
-            ) + if (note.icon.isEmpty()) emptyList() else listOf(MenuItem.Entry(stringResource(R.string.remove_icon)) { set("") })
+            iconItems(PageIcons, note.icon, set)
         }
     }
     if (note.icon.isEmpty()) TextButton(open) { Text(stringResource(R.string.add_icon)) }

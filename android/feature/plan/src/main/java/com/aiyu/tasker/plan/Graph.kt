@@ -103,7 +103,7 @@ private fun Node(ws: Workspace, x: Item, picked: Boolean, color: Color, faded: B
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusMark(if (x is Task) shownStatus(ws, x) else ownStatus(x), size = 16.dp, faded = faded)
-                sub?.let { Dot(hexColor(it.color), size = 8.dp) }
+                sub?.let { ProjectMark(it, 8.dp) }
                 Small(listOfNotNull(if (x is Milestone) stringResource(R.string.milestone) else "$${x.ref}", sub?.name).joinToString(", "), Modifier.weight(1f))
                 if (x is Task && x.prio != 0) PrioMark(x.prio, size = 14.dp)
             }
@@ -119,7 +119,7 @@ fun SkillTreeView(state: TaskerState, padding: PaddingValues) {
     val ws = state.ws ?: return
     if (state.scope == TaskerState.ALL) return Column(Modifier.padding(padding).padding(16.dp)) {
         EmptyState(Icons.Rounded.AccountTree, stringResource(R.string.tree_one_project), stringResource(R.string.tree_one_project_hint))
-        for (p in ws.projects) ListItem({ Text(p.name) }, Modifier.clip(MaterialTheme.shapes.medium).combinedClickable { shell.tasker.setScope(p.id) }, leadingContent = { Dot(com.aiyu.tasker.ui.theme.hexColor(p.color)) })
+        for (p in ws.projects) ListItem({ Text(p.name) }, Modifier.clip(MaterialTheme.shapes.medium).combinedClickable { shell.tasker.setScope(p.id) }, leadingContent = { ProjectMark(p) })
     }
     var archived by remember { mutableStateOf(false) }
     val ids = state.projectIds

@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -23,13 +24,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import coil3.compose.AsyncImage
+import com.aiyu.tasker.engine.model.Project
 import com.aiyu.tasker.engine.model.isPicture
 import com.aiyu.tasker.ui.LocalShell
+import com.aiyu.tasker.ui.theme.hexColor
 import com.aiyu.tasker.ui.theme.tagColors
 import kotlinx.coroutines.launch
 
 @Composable
 fun Dot(color: Color, modifier: Modifier = Modifier, size: Dp = 10.dp) = Box(modifier.size(size).background(color, CircleShape))
+
+/** Stands before a project's name: its icon, or the dot in its colour. */
+@Composable
+fun ProjectMark(p: Project?, size: Dp = 10.dp) = if (p?.icon.isNullOrEmpty()) Dot(hexColor(p?.color), size = size)
+else Text(p!!.icon, Modifier.clearAndSetSemantics {}, style = if (size > 12.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, maxLines = 1)
 
 /** A label in the hue of its name; [faded] if it is inherited. */
 @Composable

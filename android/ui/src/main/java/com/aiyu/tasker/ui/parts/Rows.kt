@@ -96,7 +96,7 @@ private fun TaskFacts(ws: Workspace, t: Task, project: Boolean, milestone: Boole
     val ms = if (milestone) ws.milestoneOf(t) else null
     if (total == 0 && mark == null && tags.tags.isEmpty() && ms == null && !project) return
     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        if (project) ws.project(t.projectId)?.let { Dot(hexColor(it.color)) }
+        if (project) ws.project(t.projectId)?.let { ProjectMark(it) }
         if (ms != null) Small(titleOf(ms.title))
         if (total > 0) Small("${kids.count { it.isDone() } + list.done}/$total")
         if (mark != null) Small("${mark.emoji} ${mark.name}")

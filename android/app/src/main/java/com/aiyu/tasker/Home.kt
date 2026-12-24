@@ -200,7 +200,7 @@ private fun Main(state: TaskerState, menu: Boolean, openDrawer: () -> Unit) {
                 TopAppBar(
                     title = {
                         Row(Modifier.clip(MaterialTheme.shapes.medium).clickable(menu, onClick = openDrawer), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                            if (project != null) Dot(hexColor(project.color), size = 14.dp)
+                            if (project != null) ProjectMark(project, 14.dp)
                             Text(project?.name ?: stringResource(R.string.all_projects), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
@@ -316,7 +316,7 @@ private fun viewMenu(shell: Shell): List<MenuItem> {
         MenuItem.Entry(stringResource(if (state.hideDone) R.string.show_finished else R.string.hide_finished), { Icon(if (state.hideDone) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, null) }) { t.setHideDone(!state.hideDone) }.takeIf { state.view == View.Plan },
         MenuItem.Entry(text, { Icon(Icons.Rounded.Inventory2, null) }) { t.archiveDone() }.takeIf { done > 0 },
         state.scope.takeIf { it != TaskerState.ALL }?.let { id -> MenuItem.Entry(stringResource(R.string.dependencies), { Icon(Icons.Rounded.AccountTree, null) }) { shell.open(Layer.Graph(id, null)) } },
-        state.ws?.project(state.scope)?.let { p -> MenuItem.Entry(p.name, { Dot(hexColor(p.color), size = 24.dp) }, sub = { projectMenu(shell, p.id) }) },
+        state.ws?.project(state.scope)?.let { p -> MenuItem.Entry(p.name, { ProjectMark(p, 24.dp) }, sub = { projectMenu(shell, p.id) }) },
         MenuItem.Entry(stringResource(R.string.settings), { Icon(Icons.Rounded.Settings, null) }) { shell.open(Layer.Settings) },
         MenuItem.Entry(stringResource(R.string.to_my_projects), { Icon(Icons.Rounded.Home, null) }) { t.closeFile() }.takeIf { state.file != null },
     )

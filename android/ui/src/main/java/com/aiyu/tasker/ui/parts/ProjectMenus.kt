@@ -31,6 +31,17 @@ private val ProjectColors = listOf(
     "#B04A6A" to R.string.color_berry, "#3E8A8A" to R.string.color_teal, "#6B7A2A" to R.string.color_olive, "#8A5A44" to R.string.color_brown,
 )
 
+private val ProjectIcons = listOf("📁", "🚀", "💻", "📱", "🌐", "🎮", "🎨", "🧪", "🌱", "🏠", "📚", "⭐")
+
+/** `iconItems` in `src/client/ui/rowMenu.ts`. */
+@Composable
+fun iconItems(icons: List<String>, current: String, set: (String) -> Unit): List<MenuItem> =
+    icons.chunked(6).map { row -> MenuItem.Chips("", row.map { e -> Chip(e, current == e) { set(e) } }) } +
+        listOfNotNull(
+            MenuItem.Input(stringResource(R.string.other_icon)) { set(it.trim().take(16)) },
+            if (current.isEmpty()) null else MenuItem.Entry(stringResource(R.string.remove_icon)) { set("") },
+        )
+
 /** `projectMenu` in `src/client/ui/rowMenu.ts`. */
 @Composable
 fun projectMenu(shell: Shell, id: String): List<MenuItem> {
@@ -58,6 +69,7 @@ fun projectMenu(shell: Shell, id: String): List<MenuItem> {
         MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) },
         MenuItem.Entry(rename) { shell.prompt = Prompt(rename, p.name, action = save) { t.patch("project", id, mapOf("name" to JsonPrimitive(it))) } },
         MenuItem.Entry(stringResource(R.string.marks_cover)) { shell.open(Layer.Marks(id)) },
+        MenuItem.Entry(stringResource(R.string.page_icon), sub = { iconItems(ProjectIcons, p.icon) { t.patch("project", id, mapOf("icon" to JsonPrimitive(it))) } }),
         MenuItem.Entry(stringResource(R.string.colour), sub = {
             ProjectColors.map { (hex, name) ->
                 MenuItem.Entry(stringResource(name), { Dot(hexColor(hex), size = 18.dp) }, p.color.equals(hex, ignoreCase = true)) {

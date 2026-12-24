@@ -205,7 +205,7 @@ private fun Crumbs(ws: Workspace, task: Task) {
     val p = ws.project(task.projectId)
     @Composable fun step(text: String, id: String? = null) { Small("/"); Small(text, if (id != null) Modifier.clip(MaterialTheme.shapes.small).clickable { shell.tasker.select(id) }.padding(horizontal = 4.dp, vertical = 8.dp) else Modifier) }
     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        if (p != null) { Dot(hexColor(p.color)); Small(p.name) }
+        if (p != null) { ProjectMark(p); Small(p.name) }
         when (val place = placeLabel(ws, task)) {
             PlaceLabel.Documentation -> step(stringResource(R.string.view_design))
             PlaceLabel.Unsorted -> step(stringResource(R.string.unsorted))
