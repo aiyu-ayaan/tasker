@@ -146,7 +146,7 @@ internal fun UpdateBlock() {
     var auto by remember { mutableStateOf(Updates.auto(context)) }
     var channel by remember { mutableStateOf(Updates.channel(context)) }
     LaunchedEffect(Unit) { if (auto) Updates.check(context) }
-    Block(stringResource(R.string.updates)) {
+    Block(null) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text(stringResource(R.string.update_auto)); Small(stringResource(R.string.update_auto_hint)) }
             Switch(auto, { auto = it; Updates.setAuto(context, it) })

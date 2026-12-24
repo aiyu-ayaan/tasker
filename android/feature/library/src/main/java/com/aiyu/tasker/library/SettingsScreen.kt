@@ -68,6 +68,7 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit) {
         }
         Group {
             Entry(stringResource(if (account != null) R.string.server_sign_out else R.string.server), (state.phase as? Phase.Open)?.server.orEmpty(), Icons.Rounded.Dns, to(Part.Server))
+            Entry(stringResource(R.string.updates), stringResource(R.string.updates_hint), Icons.Rounded.SystemUpdate, to(Part.Updates))
             Entry(stringResource(R.string.about), stringResource(R.string.about_hint), Icons.Rounded.Info) { shell.open(Layer.About) }
         }
     })
@@ -84,6 +85,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: () -> Unit) {
         Part.Appearance -> R.string.appearance
         Part.Tokens -> R.string.tokens
         Part.Import -> R.string.codecks
+        Part.Updates -> R.string.updates
         Part.Server -> if (account != null) R.string.server_sign_out else R.string.server
     }
     SettingsPage(stringResource(title), onBack, {
@@ -94,6 +96,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: () -> Unit) {
             Part.Appearance -> Appearance(state.settings)
             Part.Tokens -> Tokens()
             Part.Import -> Codecks()
+            Part.Updates -> UpdateBlock()
             Part.Server -> Server(state)
         }
     })

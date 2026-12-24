@@ -31,7 +31,6 @@ fun AboutScreen(onBack: () -> Unit) {
     val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
     SettingsPage(stringResource(R.string.about), onBack, {
         Block("Tasker") { Text(stringResource(R.string.about_version, info.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(info).toInt())) }
-        UpdateBlock()
     }, {
         SectionTitle(stringResource(R.string.about_developer))
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {

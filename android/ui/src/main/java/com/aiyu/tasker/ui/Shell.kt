@@ -26,7 +26,7 @@ sealed interface Layer {
     data object Settings : Layer
     data object About : Layer
     /** One entry of the settings, with its options. */
-    data class SettingsPart(val part: Part) : Layer { enum class Part { Profile, Connected, Password, Appearance, Tokens, Import, Server } }
+    data class SettingsPart(val part: Part) : Layer { enum class Part { Profile, Connected, Password, Appearance, Tokens, Import, Server, Updates } }
     /** The dependency board of a project, showing what hangs together with [focusId]. */
     data class Graph(val projectId: String, val focusId: String?) : Layer
     data class Viewer(val images: List<Picture>, val index: Int) : Layer
