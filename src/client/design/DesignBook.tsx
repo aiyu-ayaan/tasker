@@ -318,21 +318,11 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
     const tpl = TEMPLATES[key];
     const parents: string[] = [];
     let first: string | null = null;
-    try {
-      for (const [level, title] of tpl.secs) {
-        const parentId = level > 1 ? (parents[level - 2] ?? null) : null;
-        const created = await api.create<{ id: string }>('task', {
-          projectId: book.projectId,
-          title,
-          doc: true,
-          maturity: 'idee',
-          ...(parentId ? { parentId } : {}),
-        });
-        parents[level - 1] = created.id;
-        first ??= created.id;
-      }
-    } finally {
-      await useStore.getState().load();
+    for (const [level, title] of tpl.secs) {
+      const id = await addSection(book.projectId, title, level > 1 ? (parents[level - 2] ?? null) : null);
+      if (!id) return;
+      parents[level - 1] = id;
+      first ??= id;
     }
     if (first) setCur(first);
     say(tx('designBook.sectionsCreatedAllIdeaWith', tpl.secs.length));
@@ -347,11 +337,11 @@ function Book({ ws, book }: { ws: Workspace; book: Book }) {
       say(tx('designBook.isAlreadyInTheGlossary', word));
       return;
     }
-    const created = await createDesign<Term>('term', { projectId: book.projectId, term: word, desc: '' });
+    const created = await createDesign('term', { projectId: book.projectId, term: word, desc: '' });
     if (!created) return;
     go(GLOSSARY);
     requestAnimationFrame(() =>
-      focusEnd(document.querySelector<HTMLElement>(`[data-field="${word ? 'gdesc' : 'gterm'}-${created.id}"]`)),
+      focusEnd(document.querySelector<HTMLElement>(`[data-field="${word ? 'gdesc' : 'gterm'}-${created}"]`)),
     );
     if (word) say(tx('designBook.isInTheGlossaryNow', word));
   };
@@ -665,8 +655,8 @@ function Toc({
 function Pillars({ book }: { book: Book }) {
   const patch = useStore((s) => s.patch);
   const add = async (): Promise<void> => {
-    const p = await createDesign<Pillar>('pillar', { projectId: book.projectId, name: '', desc: '' });
-    if (p) requestAnimationFrame(() => focusEnd(document.querySelector<HTMLElement>(`[data-field="pname-${p.id}"]`)));
+    const p = await createDesign('pillar', { projectId: book.projectId, name: '', desc: '' });
+    if (p) requestAnimationFrame(() => focusEnd(document.querySelector<HTMLElement>(`[data-field="pname-${p}"]`)));
   };
   return (
     <div className="pillars-wrap" id="pillars" data-sec={PILLARS}>
@@ -769,7 +759,7 @@ function Section({
 }) {
   const patch = useStore((x) => x.patch);
   const together = useStore((x) => !!x.boot?.live);
-  const live = useLivePage(together ? s.id : null);
+  const live = useLivePage(together && s.task.version ? s.id : null);
   const menu = useMenu();
   const H = (['h2', 'h3', 'h4'] as const)[s.level - 1] ?? 'h4';
   const pillarIdx = new Map(book.pillars.map((p, i) => [p.id, i]));
@@ -1107,7 +1097,7 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
             <li key={t.id} className={fresh(t.id) ? 'new' : ''} onClick={() => useStore.getState().select(t.id)}>
               <span className={`dot ${statusOf(t.id)}`} />
               <span className="tt">{t.title || tx('designBook.untitled')}</span>
-              <span className="r">${t.ref}</span>
+              <span className="r">${t.ref || '…'}</span>
               <button
                 type="button"
                 className="x"
@@ -1130,7 +1120,7 @@ function SectionContext({ book, s, onGo }: { book: Book; s: SectionInfo; onGo: (
         className="linkbtn"
         onClick={async () => {
           const id = await useStore.getState().addTask({ projectId: book.projectId, title: tx('designBook.newTask'), sectionId: s.id });
-          const t = id ? useStore.getState().ws?.task(id) : null;
+          const t = await useStore.getState().numbered(id);
           if (!t) return;
           freshTasks.set(t.id, Date.now());
           useStore.getState().say(tx('designBook.createdGoesToTheBacklog', t.ref, s.num));

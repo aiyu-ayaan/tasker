@@ -3,7 +3,7 @@ import { marksOf } from '@shared/outline.js';
 import type { Workspace } from '@shared/workspace.js';
 import { api } from '../api.js';
 import { useBackClose } from '../back.js';
-import { useStore } from '../store.js';
+import { make, useStore } from '../store.js';
 import { CoverSlot } from './Cards.js';
 import { tx } from '../../shared/i18n/index.js';
 
@@ -89,12 +89,9 @@ export function MarksDialog({
       say(tx('dialogs.enterEmojiAndName'));
       return;
     }
-    await api.create('mark', { projectId, emoji: emoji.trim(), name: name.trim() }).catch((e: unknown) => {
-      say(e instanceof Error ? e.message : tx('dialogs.couldNotCreate'));
-    });
+    make('mark', { projectId, emoji: emoji.trim(), name: name.trim() });
     setEmoji('');
     setName('');
-    await load();
   }
 
   return (

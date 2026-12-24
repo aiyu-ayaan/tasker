@@ -130,19 +130,26 @@ lost connection, except where the text says otherwise.
 
 ### The queue in the apps
 
-Deleting, emptying the trash, restoring and undoing show on the screen immediately. The web, desktop and Android apps
-put the request in a queue and send one after another, in the order you did them.
+What you do shows on the screen immediately; the app sends it from a queue, one after another, in the order you did it.
+On the web and desktop that is creating, editing, moving, sorting, grouping, archiving, deleting and undoing. On Android
+it is deleting, emptying the trash, restoring and undoing so far.
 
 | What happens | What the app does |
 | --- | --- |
 | The server accepts it | Nothing more to see. Once the queue is empty, the app loads the current state once |
 | No connection, or the server is starting | It says so, keeps the request and tries again after 2 seconds, then 4, 8 and so on up to a minute; at once when the connection is back |
 | The server refuses it | The entry comes back, with a message that says why |
+| The answer gets lost on the way | The app asks again with the same key, and the server answers without doing it twice |
+| Somebody else changed something else on the same task | Both changes stay. In texts and labels they are merged |
+| Somebody else changed the same thing | Theirs stays, and a message says so |
 | You press Undo before it was sent | It is taken out of the queue; the server never hears of it |
 | You press Undo afterwards | The way back goes through the queue as well |
 
-Not there yet: creating, editing and moving still go to the server directly, and the queue is kept only while the app
-is open. Close it without a connection, and what was still waiting is not carried out.
+Not in the queue: pictures and their folders, drawings, duplicating, converting, and restoring from the archive. They
+wait until the queue is empty and need a connection.
+
+Not there yet: the queue is kept only while the app is open. The browser warns before it closes a tab with something
+still waiting; on Android it is lost.
 
 ### Backups of the server
 

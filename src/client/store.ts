@@ -27,6 +27,7 @@ import {
 } from '@shared/outline.js';
 import { Workspace } from '@shared/workspace.js';
 import {
+  goesFirst,
   onAiLeft,
   ApiError,
   api,
@@ -38,8 +39,9 @@ import {
   type Settings,
   type TrashList,
 } from './api.js';
-import { inTurn, waiting } from './inTurn.js';
-import { lostIn, Outbox, putBack, without, type Change } from './outbox.js';
+import { inTurn } from './inTurn.js';
+import { lostIn, Outbox, putBack, type Change } from './outbox.js';
+import { draw, drop, editOf, find, newKey, ownId, perform, placeOf, stepsOf, upsert, type Entity, type Fields, type Work } from './work.js';
 import { MS_STATUS } from './ui/icons.js';
 import { fillPreviews } from './ui/previews.js';
 import { LOCALE, tx } from '../shared/i18n/index.js';
@@ -296,6 +298,8 @@ type State = {
   addNote: (input?: { projectId?: string; parentId?: string | null; title?: string; desc?: string }, open?: boolean) => Promise<string | null>;
   /** Legt eine Aufgabe an und gibt ihre ID zurück – für „danach gleich umbenennen“. */
   addTask: (input: Record<string, unknown>) => Promise<string | null>;
+  /** A new task has its number (`$142`) only from the server: resolves when that has it. */
+  numbered: (id: string | null) => Promise<Task | null>;
   addProject: (name: string, mode?: ProjectMode, parentId?: string | null) => Promise<string | null>;
   /** Projekt, dessen Name gerade in der Seitenleiste bearbeitet wird. */
   editProject: string | null;
@@ -676,16 +680,12 @@ export const useStore = create<State>((set, get) => ({
     }),
 
   discard: async (kind, id) => {
-    const parent = get().boot?.tasks.find((t) => t.id === id)?.parentId ?? null;
-    try {
-      // Papierkorb und gleich wieder hinaus: so bleibt keine Spur und kein Rückgängig.
-      const { trashId } = await api.remove(kind, id);
-      await api.purgeTrash(trashId);
-      if (get().selected === id) set({ selected: parent });
-      await get().load();
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.removingFailed') });
-    }
+    const { boot, selected } = get();
+    if (!boot) return;
+    const parent = boot.tasks.find((t) => t.id === id)?.parentId ?? null;
+    if (selected === id) set({ selected: parent });
+    // Papierkorb und gleich wieder hinaus: so bleibt keine Spur und kein Rückgängig.
+    queue(worked('', [stepsOf(boot, [{ op: 'trash', kind, id }]), { do: 'purge' }]), null, false);
   },
 
   /* ------------------------------------------------------ Mehrfachauswahl */
@@ -787,32 +787,18 @@ export const useStore = create<State>((set, get) => ({
     const place = { ...container(first), ...(first.doc && !first.parentId ? { doc: true } : {}) };
     const index = siblings(ws, first).indexOf(first);
 
-    let id: string | null = null;
-    let moved = false;
-    try {
-      const created = await api.create<Task>('task', { title: tx('store.newTask'), projectId: first.projectId, ...place });
-      id = created.id;
-      await api.move<Task>(id, created.version, { ...place, index: Math.max(0, index) });
-      const { undo } = await api.bulk(
-        top.map((t) => ({ id: t.id, version: t.version })),
-        { type: 'move', target: { parentId: id } },
-      );
-      moved = true;
-      await get().load();
-      get().setCollapsed(id, false);
-      set({ multi: new Set(), anchor: null });
-      const n = top.length;
-      remember(
-        tx('store.combinedUnderANewTask', n, n === 1 ? tx('store.task') : tx('store.tasks')),
-        [...undo, { op: 'purge', kind: 'task', id }],
-      );
-      get().edit(id);
-    } catch (e) {
-      // Ging das Umhängen schief, soll keine leere neue Aufgabe übrig bleiben.
-      if (id && !moved) await get().discard('task', id);
-      else await get().load();
-      set({ toast: e instanceof Error ? e.message : tx('store.combiningFailed'), toastUndo: false });
-    }
+    const boot = get().boot as Bootstrap;
+    const id = ownId('task');
+    const title = tx('store.newTask');
+    const made: Work = { do: 'create', kind: 'task', input: { id, title, projectId: first.projectId, ...place } };
+    const there = draw(boot, made);
+    const put = stepsOf(there, [{ op: 'move', id, version: 1, target: { ...place, index: Math.max(0, index) } }]);
+    const works = [made, put, placeOf(draw(there, put), top.map((t) => t.id), { parentId: id })];
+    const n = top.length;
+    queue(worked(title, works), tx('store.combinedUnderANewTask', n, n === 1 ? tx('store.task') : tx('store.tasks')), true);
+    get().setCollapsed(id, false);
+    set({ multi: new Set(), anchor: null });
+    get().edit(id);
   },
 
   /* ------------------------------------------------------------ Rücknahme */
@@ -953,24 +939,12 @@ export const useStore = create<State>((set, get) => ({
   },
 
   runSteps: async (steps, message) => {
-    if (!steps.length) return;
-    try {
-      const { count, undo } = await api.steps(steps);
-      await get().load();
-      if (message) remember(message(count), undo);
-      else pushUndo(undo);
-    } catch (e) {
-      const stale = e instanceof ApiError && e.status === 409;
-      if (stale) await get().load();
-      set({
-        toast: stale
-          ? tx('store.changedElsewhereInTheMeantime2')
-          : e instanceof Error
-            ? e.message
-            : tx('store.changeFailed'),
-        toastUndo: false,
-      });
-    }
+    const { boot } = get();
+    if (!boot || !steps.length) return;
+    const first = steps[0] as Step;
+    const kind = 'kind' in first ? first.kind : 'task';
+    const title = 'id' in first ? nameOf(find(boot, kind, first.id)) : '';
+    queue(worked(title, [stepsOf(boot, steps)]), message ? message(steps.length) : null, true);
   },
 
   archiveDone: async () => {
@@ -1028,9 +1002,8 @@ export const useStore = create<State>((set, get) => ({
   },
 
   /**
-   * Ändern mit Vorgriff: die Zeile ändert sich sofort, die Antwort des Servers
-   * ersetzt sie gleich darauf. Geht etwas schief, gilt wieder der alte Stand –
-   * so bleibt Tippen flüssig, ohne dass etwas Erfundenes stehen bleibt.
+   * Die Zeile ändert sich sofort; zum Server geht es durch die Warteschlange. Lehnt er
+   * es ab, gilt wieder der alte Stand, und die Meldung sagt es.
    */
   patch: async (kind, id, changes) => {
     const boot = get().boot;
@@ -1041,101 +1014,32 @@ export const useStore = create<State>((set, get) => ({
       return patchArchived(kind, id, changes);
     }
 
-    // Wer in Arbeit kommt, reiht sich in „Jetzt“ hinten ein – so setzt es gleich auch der Server.
-    const was = current as Task;
-    const played =
-      kind === 'task' && changes['status'] === 'progress' && was.status !== 'progress' && !('playOrder' in changes);
-    const ahead = {
-      ...(played
-        ? { playOrder: Math.max(0, ...boot.tasks.filter((t) => t.projectId === was.projectId).map((t) => t.playOrder)) + 1 }
-        : {}),
-      // Aus „Als Nächstes“ geht es, wer in Arbeit kommt oder fertig ist – wie auf dem Server.
-      ...(kind === 'task' && (changes['status'] === 'progress' || changes['status'] === 'done') && !('upNext' in changes)
-        ? { upNext: false }
-        : {}),
-    };
-    know((b) => replace(b, kind, { ...current, ...changes, ...ahead } as Entity), kind);
-
-    try {
-      const updated = await inTurn(id, current.version, (v) => api.patch<Task | Milestone>(kind, id, v, changes));
-      // With more to come, what is shown is ahead of this answer; only the version is taken over.
-      const shown = waiting(id) ? find(base ?? boot, kind, id) : undefined;
-      know((b) => replace(b, kind, shown ? ({ ...shown, version: updated.version } as Entity) : updated), kind);
-      // Der Status einer Unteraufgabe kann den der Eltern-Aufgaben mitziehen (Server).
-      if (kind === 'task' && 'status' in changes && (updated as Task).parentId) await get().load();
-      // Release-Stempel anderer Aufgaben können mitgehen: Veröffentlichen, Nachstempeln (Server, Nebenquests).
-      else if (kind === 'stage' || kind === 'release' || (kind === 'milestone' && ('status' in changes || 'releaseId' in changes))) {
-        await get().load();
-      }
-      // Die Gegen-Schritte kennt hier der Client selbst: die alten Werte plus
-      // die Version, die dabei herauskam.
-      pushUndo([
-        {
-          op: 'patch',
-          kind,
-          id,
-          version: updated.version,
-          changes: Object.fromEntries(
-            // Mit dem Status kommt auch der Platz im Spiel zurück.
-            [...Object.keys(changes), ...(kind === 'task' && 'status' in changes ? ['playOrder', 'upNext'] : [])].map((k) => [
-              k,
-              (current as Record<string, unknown>)[k],
-            ]),
-          ),
-        },
-      ]);
-      return true;
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409 && e.current) {
-        // Woanders geändert: den neuen Stand übernehmen und sagen, was los war.
-        const theirs = e.current as Task | Milestone;
-        know((b) => replace(b, kind, theirs), kind);
-        set({ toast: tx('store.changedElsewhereInTheMeantime3') });
-        return false;
-      }
-      know((b) => replace(b, kind, current), kind);
-      set({ toast: e instanceof Error ? e.message : tx('store.changeFailed') });
-      return false;
-    }
+    queue(worked(nameOf(current), [editOf(boot, kind, id, changes)]), null, true);
+    return true;
   },
 
   addNote: async (input = {}, open = true) => {
     const projectId = input.projectId ?? projectFor(get(), 'notes');
     if (!projectId) return null;
-    try {
-      const note = await api.create<Note>('note', { ...input, projectId, parentId: input.parentId ?? null });
-      know((b) => upsert(b, 'note', note), 'note');
-      if (open) get().reveal(note.id);
-      return note.id;
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
-      return null;
-    }
+    const id = make('note', { ...input, projectId, parentId: input.parentId ?? null });
+    if (open) get().reveal(id);
+    return id;
   },
 
-  addTask: async (input) => {
-    try {
-      const created = await api.create<Task>('task', input);
-      await get().load();
-      return created.id;
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
-      return null;
-    }
+  addTask: async (input) => make('task', input),
+
+  numbered: async (id) => {
+    await outbox.flushed(true);
+    const t = id ? get().ws?.task(id) : null;
+    return t?.ref ? t : null;
   },
 
   addProject: async (name, mode = 'both', parentId = null) => {
-    try {
-      const p = await api.create<{ id: string }>('project', { name, mode, parentId });
-      await get().load();
-      if (parentId) get().setCollapsed(parentId, false);
-      get().setScope(p.id);
-      set({ view: mode === 'notes' ? 'notes' : 'plan', toast: tx('store.projectCreated', name) });
-      return p.id;
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
-      return null;
-    }
+    const id = make('project', { name, mode, parentId });
+    if (parentId) get().setCollapsed(parentId, false);
+    get().setScope(id);
+    set({ view: mode === 'notes' ? 'notes' : 'plan', toast: tx('store.projectCreated', name) });
+    return id;
   },
 
   editProject: null,
@@ -1174,73 +1078,36 @@ export const useStore = create<State>((set, get) => ({
 
   addMilestone: async (title, o) => {
     const projectId = o?.projectId ?? currentProjectId(get());
-    if (!projectId) return null;
-    try {
-      const created = await api.create<{ id: string }>('milestone', {
-        projectId,
-        title,
-        ...(o?.releaseId ? { releaseId: o.releaseId } : {}),
-      });
-      await get().load();
-      return created.id;
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
-      return null;
-    }
+    return projectId ? make('milestone', { projectId, title, ...(o?.releaseId ? { releaseId: o.releaseId } : {}) }) : null;
   },
 
   addGroup: async (title, projectIdArg) => {
     const projectId = projectIdArg ?? currentProjectId(get());
-    if (!projectId) return null;
-    try {
-      const created = await api.create<{ id: string }>('group', { projectId, title });
-      await get().load();
-      return created.id;
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
-      return null;
-    }
+    return projectId ? make('group', { projectId, title }) : null;
   },
 
-  addRelease: async (projectId) => {
-    try {
-      const created = await api.create<{ id: string }>('release', { projectId });
-      await get().load();
-      return created.id;
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
-      return null;
-    }
-  },
+  addRelease: async (projectId) => make('release', { projectId }),
 
-  addStage: async (releaseId, name) => {
-    try {
-      await api.create('stage', { releaseId, name });
-      await get().load();
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
-    }
-  },
+  addStage: async (releaseId, name) => void make('stage', { releaseId, name }),
 
   releaseFromMilestone: async (milestoneId) => {
-    const m = get().ws?.milestone(milestoneId);
-    if (!m) return;
-    try {
-      const release = await api.create<{ id: string }>('release', { projectId: m.projectId, title: m.title });
-      await api.patch('milestone', m.id, m.version, { releaseId: release.id });
-      await get().load();
-      set({
-        toast: tx('store.releaseCreatedTheVersionIs'),
-        toastUndo: false,
-        toastLink: { toast: tx('store.releaseCreatedTheVersionIs'), label: tx('store.goToRelease'), run: () => { get().setView('plan'); get().select(release.id); } },
-      });
-    } catch (e) {
-      await get().load();
-      set({ toast: e instanceof Error ? e.message : tx('store.couldNotCreate') });
-    }
+    const { boot, ws } = get();
+    const m = ws?.milestone(milestoneId);
+    if (!boot || !m) return;
+    const id = ownId('release');
+    const works: Work[] = [
+      { do: 'create', kind: 'release', input: { id, projectId: m.projectId, title: m.title } },
+      editOf(boot, 'milestone', m.id, { releaseId: id }),
+    ];
+    queue(worked(m.title, works), null, false);
+    linked(tx('store.releaseCreatedTheVersionIs'), tx('store.goToRelease'), () => {
+      get().setView('plan');
+      get().select(id);
+    });
   },
 
   duplicateTask: async (id) => {
+    await outbox.flushed();
     try {
       const task = get().ws?.task(id);
       const copy = await api.duplicate(id, task ? tx('repo.copy', task.title).slice(0, 500) : undefined);
@@ -1253,6 +1120,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   convertToMilestone: async (id) => {
+    await outbox.flushed();
     const task = get().ws?.task(id);
     if (!task) return;
     try {
@@ -1270,6 +1138,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   convertToTask: async (id) => {
+    await outbox.flushed();
     const ms = get().ws?.milestone(id);
     if (!ms) return;
     try {
@@ -1287,6 +1156,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   checklistToSubtasks: async (id, items, headings) => {
+    await outbox.flushed();
     const task = get().ws?.task(id);
     if (!task) return;
     try {
@@ -1302,56 +1172,24 @@ export const useStore = create<State>((set, get) => ({
   },
 
   moveTask: async (id, target, message) => {
-    const boot = get().boot;
+    const { boot } = get();
     const current = boot?.tasks.find((t) => t.id === id);
-    if (!current) return;
-    try {
-      const moved = await inTurn(id, current.version, (v) => api.move<Task>(id, v, target));
-      await get().load();
-      // Zurück an die alte Stelle – der alte Ordnungswert füllt die Lücke wieder.
-      const back: Step[] = [
-        {
-          op: 'move',
-          id,
-          version: moved.version,
-          target: {
-            parentId: current.parentId,
-            milestoneId: current.milestoneId,
-            groupId: current.groupId,
-            projectId: current.projectId,
-            doc: current.doc,
-            releaseId: current.releaseId,
-            order: current.order,
-          },
-        },
-      ];
-      if (message) {
-        const ws = get().ws;
-        remember(message(ws?.task(id) ?? null, ws), back);
-      } else pushUndo(back);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        set({ toast: tx('store.changedElsewhereInTheMeantime4') });
-        await get().load();
-        return;
-      }
-      set({ toast: e instanceof Error ? e.message : tx('store.movingFailed') });
-    }
+    if (!boot || !current) return;
+    queue(worked(current.title, [stepsOf(boot, [{ op: 'move', id, version: current.version || 1, target }])]), null, true);
+    const { ws } = get();
+    if (message) set({ toast: message(ws?.task(id) ?? null, ws), toastUndo: true, toastLink: null });
   },
 
   archiveItem: async (kind, id) => {
-    const ws = get().ws;
+    const { boot, ws } = get();
+    if (!boot) return;
     const title = (kind === 'task' ? ws?.task(id)?.title : ws?.milestone(id)?.title) || tx('store.untitled');
-    try {
-      await api.archive(kind, id);
-      if (get().selected === id) set({ selected: null });
-      await get().load();
-      remember(tx('store.archived', title, kind === 'milestone' ? tx('store.includingTasks') : ''), [
-        { op: 'unarchive', kind, id },
-      ]);
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.archivingFailed') });
-    }
+    if (get().selected === id) set({ selected: null });
+    queue(
+      worked(title, [stepsOf(boot, [{ op: 'archive', kind, id }])]),
+      tx('store.archived', title, kind === 'milestone' ? tx('store.includingTasks') : ''),
+      true,
+    );
   },
 
   setMilestoneStatus: async (id, status) => {
@@ -1381,6 +1219,7 @@ export const useStore = create<State>((set, get) => ({
   destroy: async (kind, id, message) => removeNow(kind, id, true, message ?? DESTROYED[kind] ?? tx('store.permanentlyDeleted2')),
 
   removeDrawing: async (id, name) => {
+    await outbox.flushed();
     try {
       const meta = sealer.projectOf(id) ? get().boot?.drawings.find((d) => d.id === id) : null;
       const owner = meta && (get().ws?.task(meta.taskId) ?? get().ws?.milestone(meta.milestoneId));
@@ -1422,7 +1261,7 @@ export const useStore = create<State>((set, get) => ({
 
     switch (event.type) {
       case 'upsert':
-        know((b) => upsert(b, event.kind, event.object as Entity), event.kind);
+        know((b) => upsert(b, event.kind, event.object as Entity));
         // Somebody's text may have taken up a picture or let go of one while the gallery is in view.
         if (get().view === 'bilder' && (event.kind === 'task' || event.kind === 'milestone' || event.kind === 'note')) {
           scheduleUsage(() => void get().loadImages());
@@ -1440,7 +1279,7 @@ export const useStore = create<State>((set, get) => ({
         });
         return;
       case 'delete':
-        know((b) => drop(b, event.kind, event.id), event.kind);
+        know((b) => drop(b, event.kind, event.id));
         if (event.id === get().note) set({ note: null });
         return;
       case 'settings':
@@ -1499,6 +1338,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   unarchive: async (kind, id) => {
+    await outbox.flushed();
     try {
       const r = await api.restore<Task | Milestone>(kind, id);
       await get().load();
@@ -1541,10 +1381,11 @@ export const useStore = create<State>((set, get) => ({
     queue(
       {
         title,
+        key: newKey(),
         reload: true,
         overTrash: (list) => list.filter((e) => e.id !== id),
-        send: async () => {
-          const r = await api.restoreTrash(id);
+        send: async (self) => {
+          const r = await api.restoreTrash(id, self.key);
           // Only now is it known where it is.
           if (get().toast === said) {
             if (r.kind === 'project') linked(tx('store.projectRestored', title, r.label), tx('store.open'), () => get().setScope(r.id));
@@ -1578,9 +1419,10 @@ export const useStore = create<State>((set, get) => ({
       {
         title: entries[0]?.title || tx('store.untitled'),
         many: ids.length,
+        key: newKey(),
         overTrash: (list) => list.filter((e) => !ids.includes(e.id)),
         send: async (self) => {
-          const { undo, images } = await api.emptyTrash(ids);
+          const { undo, images } = await api.emptyTrash(ids, self.key);
           // Mit einem Bild ändern sich auch Beschreibungen (der Hinweis tritt an seine Stelle).
           self.reload = images > 0;
           // A project had pictures nobody could see from here.
@@ -1869,20 +1711,23 @@ let trashBase: TrashList['entries'] | null = null;
 
 const overlaid = (boot: Bootstrap): Bootstrap => outbox.changes.reduce((b, c) => c.over?.(b) ?? b, boot);
 
-/** `kind`: what alone has changed. The index knows nothing of notes: typing in one must not draw the whole plan again. */
-function show(kind?: Kind): void {
+/** The index knows nothing of notes: typing in one must not draw the whole plan again. */
+const samePlan = (a: Bootstrap, b: Bootstrap): boolean =>
+  (Object.keys(a) as (keyof Bootstrap)[]).every((k) => k === 'notes' || a[k] === b[k]);
+
+function show(): void {
   const s = useStore.getState();
   const boot = base && overlaid(base);
   useStore.setState({
-    ...(boot && boot !== s.boot ? { boot, ws: (kind === 'note' && s.ws) || new Workspace(boot) } : {}),
+    ...(boot && boot !== s.boot ? { boot, ws: s.boot && s.ws && samePlan(s.boot, boot) ? s.ws : new Workspace(boot) } : {}),
     trash: trashBase && outbox.changes.reduce((list, c) => c.overTrash?.(list) ?? list, trashBase),
   });
 }
 
-function know(change: (boot: Bootstrap) => Bootstrap, kind: Kind): void {
+function know(change: (boot: Bootstrap) => Bootstrap): void {
   if (!base) return;
   base = change(base);
-  show(kind);
+  show();
 }
 
 const outbox = new Outbox({
@@ -1894,10 +1739,13 @@ const outbox = new Outbox({
       toastUndo: false,
       toastLink: null,
     }));
+    // A part of it may have been done.
+    void useStore.getState().load();
   },
   // "Undo" stays with the message.
   held: () => useStore.setState({ toast: tx('store.waiting'), toastLink: null }),
   settle: async (done) => {
+    if (done.every((c) => c.known)) return true;
     const s = useStore.getState();
     if (done.some((c) => c.over || c.reload)) return s.load();
     try {
@@ -1908,26 +1756,67 @@ const outbox = new Outbox({
     }
   },
 });
-if (typeof window !== 'undefined') window.addEventListener('online', () => outbox.hurry());
+goesFirst(() => outbox.flushed());
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => outbox.hurry());
+  // The browser asks before it closes a tab with changes that nobody else has yet.
+  window.addEventListener('beforeunload', (e) => {
+    if (outbox.changes.some((c) => !c.sent)) e.preventDefault();
+  });
+}
 
-/** Shows it at once and sends it when its turn comes. */
-function queue(change: Change, message: string, undoable: boolean): void {
+const nameOf = (o: unknown): string => {
+  const x = o as { title?: string; name?: string; term?: string } | undefined;
+  return x?.title || x?.name || x?.term || '';
+};
+
+/** A change made of works. */
+function worked(title: string, works: Work[], many?: number): Change {
+  return {
+    title,
+    many,
+    key: newKey(),
+    works,
+    mustExist: !works.every((w) => w.do === 'purge' || (w.do === 'steps' && w.steps.every((s) => s.op === 'trash'))),
+    over: (b) => works.reduce(draw, b),
+    send: async (self) => {
+      const { undo, images, reload, lost } = await perform(works, self.key, { api, base: () => base, know });
+      self.known = !reload;
+      if (lost) useStore.getState().say(tx('sectionEditor.sameSpotChanged'));
+      return { undo, images };
+    },
+  };
+}
+
+/** Creates something and answers with its id at once. */
+export function make(kind: Kind, input: Fields): string {
+  const id = ownId(kind);
+  queue(worked(nameOf(input), [{ do: 'create', kind, input: { ...input, id } }]), null, false);
+  return id;
+}
+
+/** Shows it at once and sends it when its turn comes. Without a message what one sees says enough. */
+function queue(change: Change, message: string | null, undoable: boolean): void {
   const before = useStore.getState();
   outbox.add(change);
   const after = useStore.getState();
   const lost = before.boot && after.boot ? lostIn(before.boot, after.boot) : {};
   const entries = (before.trash ?? []).filter((e) => !after.trash?.includes(e));
+  const made = (change.works ?? []).flatMap((w) => (w.do === 'create' ? [w] : []));
   const back = (): void => {
     if (!outbox.cancel(change)) {
       outbox.add({
         title: change.title,
         many: change.many,
+        key: newKey(),
         mustExist: true,
         reload: !!change.over || change.reload,
-        ...(change.over ? { over: (b: Bootstrap) => putBack(b, lost) } : {}),
+        ...(change.over ? { over: (b: Bootstrap) => made.reduce((x, w) => drop(x, w.kind, w.input.id), putBack(b, lost)) } : {}),
         overTrash: (list) => [...list, ...entries.filter((e) => !list.some((x) => x.id === e.id))],
-        send: async () => {
-          if (change.sent?.undo.length) await api.steps(change.sent.undo);
+        send: async (self) => {
+          const undo = change.sent?.undo ?? [];
+          // Only what still is as this change left it may go back.
+          if (undo.length) await perform([after.boot ? stepsOf(after.boot, undo) : { do: 'steps', steps: undo, seen: [] }], self.key, { api, base: () => base, know });
           return { undo: [] };
         },
       });
@@ -1935,21 +1824,14 @@ function queue(change: Change, message: string, undoable: boolean): void {
     useStore.setState({ toast: tx('store.undone'), toastUndo: false, toastLink: null });
   };
   useStore.setState((s) => ({
-    toast: message,
-    toastUndo: undoable,
-    toastLink: null,
-    ...(undoable ? { undoStack: [...s.undoStack, { label: message, steps: [], change, back }].slice(-UNDO_DEPTH) } : {}),
+    ...(message === null ? {} : { toast: message, toastUndo: undoable, toastLink: null }),
+    ...(undoable ? { undoStack: [...s.undoStack, { label: message ?? tx('store.change'), steps: [], change, back }].slice(-UNDO_DEPTH) } : {}),
   }));
 }
 
 /** Moves it to the trash, or with `forGood` through the trash and out of it. */
 function removeNow(kind: Kind, id: string, forGood: boolean, message: string): void {
   const s = useStore.getState();
-  const title = (o: unknown): string => {
-    const x = o as { title?: string; name?: string; term?: string } | undefined;
-    return x?.title || x?.name || x?.term || '';
-  };
-  let trashId: string | null = null;
   const { archive } = s;
   useStore.setState({
     ...(s.selected === id ? { selected: null } : {}),
@@ -1958,28 +1840,9 @@ function removeNow(kind: Kind, id: string, forGood: boolean, message: string): v
       ? { archive: { ...archive, total: archive.total - 1, entries: archive.entries.filter((e) => e.id !== id) } }
       : {}),
   });
-  queue(
-    {
-      title: title((s.boot && find(s.boot, kind, id)) ?? archive?.entries.find((e) => e.id === id)),
-      over: (b) => without(b, kind, id),
-      send: async () => {
-        // Asked again after a lost connection, the first half may be done.
-        trashId ??= (await api.remove(kind, id)).trashId;
-        const back: Step[] = [{ op: 'untrash', trashId }];
-        return forGood ? purged(back) : { undo: back };
-      },
-    },
-    message,
-    true,
-  );
-}
-
-/** Out of the trash again, for good. `back` are the steps that undo the way in. */
-async function purged(back: Step[]): Promise<{ undo: Step[]; images: number }> {
-  const ids = back.flatMap((s) => (s.op === 'untrash' ? [s.trashId] : []));
-  if (!ids.length) return { undo: [], images: 0 };
-  const { undo, images } = await api.emptyTrash(ids);
-  return { undo: undo.length ? [...undo, ...back] : [], images };
+  if (!s.boot) return;
+  const works: Work[] = [stepsOf(s.boot, [{ op: 'trash', kind, id }]), ...(forGood ? [{ do: 'purge' } as const] : [])];
+  queue(worked(nameOf(find(s.boot, kind, id) ?? archive?.entries.find((e) => e.id === id)), works), message, true);
 }
 
 /**
@@ -2009,57 +1872,44 @@ async function bulkRun(
   message: (count: number) => string,
   forGood = false,
 ): Promise<void> {
-  const { ws, multi, visible, load } = useStore.getState();
-  if (!ws || !multi.size) return;
+  const { boot, ws, multi, visible } = useStore.getState();
+  if (!boot || !ws || !multi.size) return;
   const order = (id: string): number => {
     const i = visible.indexOf(id);
     return i < 0 ? Number.MAX_SAFE_INTEGER : i;
   };
-  const items = [...multi]
+  const all = [...multi]
     .sort((a, b) => order(a) - order(b))
     .map((id) => ws.task(id))
-    .filter((t): t is Task => !!t)
-    .map((t) => ({ id: t.id, version: t.version }));
-  if (!items.length) return;
+    .filter((t): t is Task => !!t);
+  // Unteraufgaben wandern ohnehin mit.
+  const top = all.filter((t) => !ws.ancestors(t).some((a) => multi.has(a.id)));
+  const edits = action.type === 'patch' || action.type === 'tag';
+  const tasks = edits ? all : top;
+  if (!tasks.length) return;
 
-  if (action.type === 'trash') {
-    useStore.setState({ multi: new Set<string>(), anchor: null, selected: null });
-    let back: Step[] | null = null;
-    queue(
-      {
-        title: ws.task(items[0]!.id)?.title ?? '',
-        many: items.length,
-        over: (b) => items.reduce((x, i) => without(x, 'task', i.id), b),
-        send: async () => {
-          // The versions as they are when its turn has come: a change before it may have raised them.
-          const now = items.flatMap((i) => base?.tasks.find((t) => t.id === i.id) ?? []).map((t) => ({ id: t.id, version: t.version }));
-          // Asked again after a lost connection, the first half may be done.
-          back ??= now.length ? (await api.bulk(now, action)).undo : [];
-          return forGood ? purged(back) : { undo: back };
-        },
-      },
-      message(items.length),
-      true,
-    );
-    return;
-  }
-
-  try {
-    const { count, undo } = await api.bulk(items, action);
-    await load();
-    remember(message(count), undo);
-    // Archivieren und Löschen nehmen die Zeilen weg – danach ist nichts mehr ausgewählt.
-    if (action.type === 'archive') {
-      useStore.setState({ multi: new Set<string>(), anchor: null, selected: null });
+  const step = (t: Task): Step => {
+    const edit = (changes: Fields): Step => ({ op: 'patch', kind: 'task', id: t.id, version: t.version || 1, changes });
+    switch (action.type) {
+      case 'patch':
+        return edit(action.changes);
+      case 'tag':
+        return edit({ tags: action.add ? [...new Set([...t.tags, action.tag])] : t.tags.filter((x) => x !== action.tag) });
+      case 'move':
+        return { op: 'move', id: t.id, version: t.version || 1, target: action.target };
+      default:
+        return { op: action.type, kind: 'task', id: t.id };
     }
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 409) {
-      await load();
-      useStore.setState({ toast: tx('store.changedElsewhereInTheMeantime2') });
-      return;
-    }
-    useStore.setState({ toast: e instanceof Error ? e.message : tx('store.bulkChangeFailed') });
+  };
+  const works: Work[] = [
+    action.type === 'move' ? placeOf(boot, tasks.map((t) => t.id), action.target) : stepsOf(boot, tasks.map(step)),
+    ...(forGood ? [{ do: 'purge' } as const] : []),
+  ];
+  // Archivieren und Löschen nehmen die Zeilen weg – danach ist nichts mehr ausgewählt.
+  if (action.type === 'archive' || action.type === 'trash') {
+    useStore.setState({ multi: new Set<string>(), anchor: null, ...(action.type === 'trash' ? { selected: null } : {}) });
   }
+  queue(worked(tasks[0]?.title ?? '', works, tasks.length), message(tasks.length), true);
 }
 
 /** Wie tief der Rücknahme-Stapel reicht. Mehr braucht niemand, weniger nervt. */
@@ -2181,34 +2031,6 @@ export const onlyTasks = (v: View): boolean => v !== 'notes' && v !== 'bilder' &
 
 /* ------------------------------------------------------------------ Intern */
 
-type Entity = { id: string; version: number };
-
-const LIST_KEY = {
-  task: 'tasks',
-  milestone: 'milestones',
-  release: 'releases',
-  stage: 'stages',
-  heading: 'headings',
-  project: 'projects',
-  group: 'groups',
-  mark: 'marks',
-  pillar: 'pillars',
-  term: 'terms',
-  catalog: 'catalogs',
-  note: 'notes',
-} as const satisfies Record<Kind, keyof Bootstrap>;
-
-const listOf = (boot: Bootstrap, kind: Kind): Entity[] => boot[LIST_KEY[kind]];
-
-const find = (boot: Bootstrap, kind: Kind, id: string): Entity | undefined =>
-  listOf(boot, kind).find((x) => x.id === id);
-
-/** Ersetzt ein Objekt. */
-function replace(boot: Bootstrap, kind: Kind, updated: Entity): Bootstrap {
-  const key = LIST_KEY[kind];
-  return { ...boot, [key]: (boot[key] as Entity[]).map((x) => (x.id === updated.id ? updated : x)) };
-}
-
 /**
  * Ändern im Archiv – wie im Prototyp bleibt der Inspektor dort bearbeitbar.
  * Geändert wird die geladene Archivseite, mit demselben Vorgriff wie `patch`.
@@ -2260,17 +2082,6 @@ async function patchArchived(kind: Kind, id: string, changes: Record<string, unk
     });
     return false;
   }
-}
-
-/** Wie `replace`, hängt das Objekt aber an, wenn es noch fehlt (fremdes Anlegen). */
-function upsert(boot: Bootstrap, kind: Kind, object: Entity): Bootstrap {
-  const list = boot[LIST_KEY[kind]] as Entity[];
-  if (list.some((x) => x.id === object.id)) return replace(boot, kind, object);
-  return { ...boot, [LIST_KEY[kind]]: [...list, object] };
-}
-
-function drop(boot: Bootstrap, kind: Kind, id: string): Bootstrap {
-  return { ...boot, [LIST_KEY[kind]]: (boot[LIST_KEY[kind]] as Entity[]).filter((x) => x.id !== id) };
 }
 
 /**

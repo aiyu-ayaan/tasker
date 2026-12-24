@@ -278,7 +278,7 @@ function Crumbs({
 /** Die Verweis-Nummer; ein Klick kopiert `$142` zum Einfügen in einen anderen Text. */
 function RefNo({ item }: { item: Task | Milestone }) {
   const say = useStore((s) => s.say);
-  const text = `$${item.ref}`;
+  const text = `$${item.ref || '…'}`;
   return (
     <button
       className="ref-no"
@@ -835,7 +835,7 @@ function Content({
   const patch = useStore((s) => s.patch);
   const saveText = useStore((s) => s.saveText);
   const together = useStore((s) => !!s.boot?.live);
-  const live = useLivePage(together && !isArchived(item) ? item.id : null);
+  const live = useLivePage(together && item.version && !isArchived(item) ? item.id : null);
   const others = useOthers(live?.page ?? null);
   const mark = kind === 'task' ? ws.mark((item as Task).markId) : null;
   const drawings = useDrawings({ kind, id: item.id }, item.desc);

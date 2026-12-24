@@ -369,7 +369,7 @@ function HitRow({ ws, hit, words }: { ws: Workspace; hit: SearchHit; words: stri
           </span>
         ))}
       </span>
-      <span className="no">${hit.ref}</span>
+      <span className="no">${hit.ref || '…'}</span>
       <span className="search-sub">
         {hit.snippet ? <Marked text={hit.snippet} words={words} /> : placeOf(ws, hit, view)}
       </span>

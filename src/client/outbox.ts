@@ -1,5 +1,6 @@
 import type { Kind, Step } from '@shared/api.js';
 import type { Bootstrap, TrashList } from './api.js';
+import type { Work } from './work.js';
 
 type Entries = TrashList['entries'];
 export type Sent = { undo: Step[]; images?: number };
@@ -12,12 +13,17 @@ export type Change = {
   /** For the message if the server refuses. */
   title: string;
   many?: number;
+  /** The same each time it is sent: the server does it only once. */
+  key: string;
+  works?: Work[];
   over?: (boot: Bootstrap) => Bootstrap;
   overTrash?: (entries: Entries) => Entries;
   /** "There is no such thing (any more)" counts as a refusal. */
   mustExist?: boolean;
   /** Afterwards everything has to be loaded, not only the trash. With `over` it is anyway. */
   reload?: boolean;
+  /** The answer said everything there is to know; nothing has to be loaded. */
+  known?: boolean;
   send: (self: Change) => Promise<Sent>;
   started?: boolean;
   /** What the server said; there once it is done. */
@@ -35,6 +41,7 @@ export class Outbox {
   changes: Change[] = [];
   private busy = false;
   private wake: (() => void) | null = null;
+  private waiting: { go: () => void; patient: boolean }[] = [];
 
   constructor(
     private readonly on: {
@@ -63,6 +70,20 @@ export class Outbox {
     return true;
   }
 
+  /**
+   * Resolves when everything is sent, or when it is stuck: what then goes out by itself fails by itself.
+   * `patient`: only when everything is sent, however long that takes.
+   */
+  flushed(patient = false): Promise<void> {
+    if ((this.wake && !patient) || this.changes.every((c) => c.sent)) return Promise.resolve();
+    return new Promise((go) => this.waiting.push({ go, patient }));
+  }
+  private free(stuck = false): void {
+    const now = this.waiting.filter((w) => !stuck || !w.patient);
+    this.waiting = this.waiting.filter((w) => !now.includes(w));
+    now.forEach((w) => w.go());
+  }
+
   /** The connection is back. */
   hurry(): void {
     this.wake?.();
@@ -80,6 +101,7 @@ export class Outbox {
       for (;;) {
         const next = this.changes.find((c) => !c.sent);
         if (!next) {
+          this.free();
           const done = this.changes;
           if (!done.length) return;
           if (await this.on.settle(done)) this.drop(done);
@@ -99,6 +121,7 @@ export class Outbox {
             await new Promise<void>((go) => {
               const timer = setTimeout(go, pause);
               this.wake = () => (clearTimeout(timer), go());
+              this.free(true);
             });
             this.wake = null;
             pause = Math.min(pause * 2, 60_000);
@@ -116,6 +139,20 @@ export class Outbox {
   }
 }
 
+/** These and everything under them. */
+export function below(roots: string[], all: { id: string; parentId: string | null }[]): Set<string> {
+  const kids = new Map<string | null, string[]>();
+  for (const x of all) kids.set(x.parentId, [...(kids.get(x.parentId) ?? []), x.id]);
+  const found = new Set<string>();
+  const add = (x: string): void => {
+    if (found.has(x)) return;
+    found.add(x);
+    kids.get(x)?.forEach(add);
+  };
+  roots.forEach(add);
+  return found;
+}
+
 /** Without this object and what goes to the trash with it; as `remove` in `src/server/repo.ts`. */
 export function without(boot: Bootstrap, kind: Kind, id: string): Bootstrap {
   const forget = (b: Bootstrap, ids: Set<string>): Bootstrap => ({
@@ -131,18 +168,6 @@ export function without(boot: Bootstrap, kind: Kind, id: string): Bootstrap {
       .filter((m) => !ids.has(m.id))
       .map((m) => (m.deps.some((d) => ids.has(d)) ? { ...m, deps: m.deps.filter((d) => !ids.has(d)) } : m)),
   });
-  const below = (roots: string[], all: { id: string; parentId: string | null }[]): Set<string> => {
-    const kids = new Map<string | null, string[]>();
-    for (const x of all) kids.set(x.parentId, [...(kids.get(x.parentId) ?? []), x.id]);
-    const found = new Set<string>();
-    const add = (x: string): void => {
-      if (found.has(x)) return;
-      found.add(x);
-      kids.get(x)?.forEach(add);
-    };
-    roots.forEach(add);
-    return found;
-  };
   const withoutReleases = (ids: Set<string>): Bootstrap => ({
     ...boot,
     releases: boot.releases.filter((r) => !ids.has(r.id)),
@@ -207,30 +232,33 @@ export function without(boot: Bootstrap, kind: Kind, id: string): Bootstrap {
 }
 
 const LISTS = ['tasks', 'milestones', 'releases', 'stages', 'headings', 'projects', 'groups', 'marks', 'pillars', 'terms', 'catalogs', 'notes'] as const;
-type Lost = Partial<Record<(typeof LISTS)[number], { id: string }[]>>;
+type Thing = { id: string };
+type Lost = Partial<Record<(typeof LISTS)[number], { whole: Thing[]; parts: Thing[] }>>;
 
-/** What is gone or different in `after`. */
+/** What is gone in `after`, and of what is different the fields that are. */
 export function lostIn(before: Bootstrap, after: Bootstrap): Lost {
   const lost: Lost = {};
   for (const key of LISTS) {
     if (before[key] === after[key]) continue;
-    const now = new Map((after[key] as { id: string }[]).map((x) => [x.id, x]));
-    const gone = (before[key] as { id: string }[]).filter((x) => now.get(x.id) !== x);
-    if (gone.length) lost[key] = gone;
+    const now = new Map((after[key] as Thing[]).map((x) => [x.id, x as Record<string, unknown>]));
+    const old = before[key] as Thing[];
+    const whole = old.filter((x) => !now.has(x.id));
+    const parts = old.flatMap((x) => {
+      const y = now.get(x.id);
+      const other = y && y !== x ? Object.entries(x).filter(([k, v]) => k !== 'version' && y[k] !== v) : [];
+      return other.length ? { id: x.id, ...Object.fromEntries(other) } : [];
+    });
+    if (whole.length || parts.length) lost[key] = { whole, parts };
   }
   return lost;
 }
 
 export function putBack(boot: Bootstrap, lost: Lost): Bootstrap {
   const next = { ...boot } as Record<string, unknown>;
-  for (const [key, gone] of Object.entries(lost)) {
-    const back = new Map(gone.map((x) => [x.id, x]));
-    const list = (next[key] as { id: string }[]).map((x) => {
-      const old = back.get(x.id);
-      back.delete(x.id);
-      return old ?? x;
-    });
-    next[key] = [...list, ...back.values()];
+  for (const [key, { whole, parts }] of Object.entries(lost)) {
+    const back = new Map(parts.map((x) => [x.id, x]));
+    const list = (next[key] as Thing[]).map((x) => (back.has(x.id) ? { ...x, ...back.get(x.id) } : x));
+    next[key] = [...list, ...whole.filter((x) => !list.some((y) => y.id === x.id))];
   }
   return next as Bootstrap;
 }

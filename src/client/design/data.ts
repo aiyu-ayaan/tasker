@@ -10,7 +10,7 @@ import { sectionInfo, type SectionInfo } from '@shared/designStats.js';
 import type { Catalog, Pillar, Release, Task, Term } from '@shared/model.js';
 import type { Workspace } from '@shared/workspace.js';
 import { api } from '../api.js';
-import { useStore } from '../store.js';
+import { make, useStore } from '../store.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /** Alles, was das Designbuch eines Projekts zeigt – einmal je Stand ausgerechnet. */
@@ -106,30 +106,14 @@ export async function saveOutline(book: Book, id: string, moved: Moved | null): 
   const after = numbered(moved.rows).find((r) => r.id === id);
   if (!before || !after) return;
   if (moved.rows.every((r, i) => r.id === book.rows[i]?.id && r.level === book.rows[i]?.level)) return;
-  try {
-    const { undo } = await api.outline(book.projectId, moved.rows);
-    await useStore.getState().load();
-    const msg = movedMessage(before.num, after.num, before.task.title, moved.flattened) ?? tx('data.outlineRebuilt');
-    useStore.getState().sayUndo(msg, undo);
-  } catch (e) {
-    fail(e, tx('data.restructuringFailed'));
-  }
+  const { boot, runSteps } = useStore.getState();
+  if (!boot) return;
+  const msg = movedMessage(before.num, after.num, before.task.title, moved.flattened) ?? tx('data.outlineRebuilt');
+  await runSteps([{ op: 'outline', projectId: book.projectId, rows: moved.rows }], () => msg);
 }
 
-/** Säule, Begriff oder Katalog anlegen; die Antwort kommt mit dem neuen Stand. */
-export async function createDesign<T extends { id: string }>(
-  kind: 'pillar' | 'term' | 'catalog',
-  input: Record<string, unknown>,
-): Promise<T | null> {
-  try {
-    const created = await api.create<T>(kind, input);
-    await useStore.getState().load();
-    return created;
-  } catch (e) {
-    fail(e, tx('data.couldNotCreate'));
-    return null;
-  }
-}
+/** Säule, Begriff oder Katalog anlegen. */
+export const createDesign = async (kind: 'pillar' | 'term' | 'catalog', input: Record<string, unknown>): Promise<string> => make(kind, input);
 
 /** Einen Abschnitt anlegen – als letztes Kapitel oder unter einem Abschnitt. */
 export async function addSection(

@@ -121,7 +121,13 @@ export class ApiError extends Error {
   }
 }
 
+/** What is still on its way may be about the same things: it goes first. Set by the store. */
+let ahead: () => Promise<void> = async () => {};
+export const goesFirst = (fn: typeof ahead): void => void (ahead = fn);
+const once = (key?: string): { headers?: Record<string, string> } => (key ? { headers: { 'idempotency-key': key } } : {});
+
 export async function request<T>(path: string, init?: RequestInit, before?: (body: unknown) => Promise<void>): Promise<T> {
+  if ((init?.method ?? 'GET') !== 'GET' && !init?.headers) await ahead();
   // Bei FormData setzt der Browser den Inhaltstyp selbst – samt Grenze zwischen
   // den Teilen. Schreibt man ihn hier hin, fehlt sie und der Server versteht nichts.
   const form = init?.body instanceof FormData;
@@ -182,8 +188,8 @@ let aiLeft: ((left: number) => void) | null = null;
 /** Gets how many prompts are left today. */
 export const onAiLeft = (fn: typeof aiLeft): void => void (aiLeft = fn);
 
-const post = <T>(path: string, body?: unknown): Promise<T> =>
-  request<T>(path, { method: 'POST', ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const post = <T>(path: string, body?: unknown, key?: string): Promise<T> =>
+  request<T>(path, { method: 'POST', ...once(key), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
 export type ArchiveEntry = {
   kind: 'task' | 'milestone';
@@ -405,11 +411,12 @@ export const api = {
   /** Milestones und Aufgaben eines Releases samt Archiviertem – die Grundlage des Changelogs. */
   changelog: (releaseId: string) => request<ChangelogData>(`/api/changelog/${releaseId}`),
 
-  create: <T>(kind: Kind, input: Record<string, unknown>) => post<T>(`/api/kind/${kind}`, input),
+  create: <T>(kind: Kind, input: Record<string, unknown>, key?: string) => post<T>(`/api/kind/${kind}`, input, key),
 
-  patch: <T>(kind: Kind, id: string, version: number, changes: Record<string, unknown>) =>
+  patch: <T>(kind: Kind, id: string, version: number, changes: Record<string, unknown>, key?: string) =>
     request<T>(`/api/kind/${kind}/${id}`, {
       method: 'PATCH',
+      ...once(key),
       body: JSON.stringify({ version, changes }),
     }),
 
@@ -466,7 +473,7 @@ export const api = {
       ...(headings ? { headings } : {}),
     }),
 
-  bulk: async (items: BulkItem[], action: BulkAction): Promise<Undoable> => {
+  bulk: async (items: BulkItem[], action: BulkAction, key?: string): Promise<Undoable> => {
     const groups = new Map<string | null, BulkItem[]>();
     for (const i of items) {
       const project = action.type === 'tag' ? sealer.projectOf(i.id) : null;
@@ -474,15 +481,15 @@ export const api = {
     }
     // Every encrypted project seals a label with its own key, so each needs its own request.
     const all: Undoable = { count: 0, undo: [] };
-    for (const some of groups.values()) {
-      const r = await post<Undoable>('/api/bulk', { items: some, action });
+    for (const [project, some] of groups) {
+      const r = await post<Undoable>('/api/bulk', { items: some, action }, key && project ? `${key}-${project}` : key);
       all.count += r.count;
       all.undo.unshift(...r.undo);
     }
     return all;
   },
 
-  steps: (steps: Step[]) => post<Undoable>('/api/steps', { steps }),
+  steps: (steps: Step[], key?: string) => post<Undoable>('/api/steps', { steps }, key),
 
   /** Die Gliederung des Designbuchs als Ganzes – gerechnet mit `shared/design.ts`. */
   outline: (projectId: string, rows: { id: string; level: number }[]) =>
@@ -535,14 +542,14 @@ export const api = {
 
   trash: () => request<TrashList>('/api/trash'),
 
-  restoreTrash: (id: string) =>
-    post<{ restored: number; kind: string; id: string; label: string }>(`/api/trash/${id}/restore`),
+  restoreTrash: (id: string, key?: string) =>
+    post<{ restored: number; kind: string; id: string; label: string }>(`/api/trash/${id}/restore`, undefined, key),
 
   /** `images` zählt, wie viele Bilder dabei endgültig fielen – die kommen nicht zurück. */
   purgeTrash: (id: string) => request<Purged>(`/api/trash/${id}`, { method: 'DELETE' }),
 
   /** „Papierkorb leeren“ – nur was die Ansicht gerade zeigt. */
-  emptyTrash: (ids: string[]) => post<Purged>('/api/trash/purge', { ids }),
+  emptyTrash: (ids: string[], key?: string) => post<Purged>('/api/trash/purge', { ids }, key),
 
   drawings: (owner: DrawingOwner) =>
     request<{ drawings: Drawing[] }>(`/api/drawings?${OWNER_KEY[owner.kind]}=${encodeURIComponent(owner.id)}`),

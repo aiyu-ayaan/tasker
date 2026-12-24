@@ -168,7 +168,7 @@ export function CatalogBlock({
   const makeTask = async (row: CatalogRow, col: CatalogColumn): Promise<void> => {
     const title = `${c.name}: ${rowName(row) || tx('catalog.entry')}`;
     const id = await addTask({ projectId, title, ...(sectionId ? { sectionId } : {}) });
-    const t = id ? useStore.getState().ws?.task(id) : null;
+    const t = await useStore.getState().numbered(id);
     if (!t) return;
     const fresh = useStore.getState().boot?.catalogs.find((x) => x.id === c.id) ?? c;
     void patch('catalog', c.id, {

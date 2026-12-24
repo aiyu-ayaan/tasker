@@ -517,7 +517,7 @@ export function SectionEditor({
     const v = ensureCaret();
     if (!v) return;
     const name = freeName(latest.current.book.catalogs);
-    const created = await createDesign<Catalog>('catalog', {
+    const created = await createDesign('catalog', {
       projectId: latest.current.page.projectId,
       name,
       columns: NEW_CATALOG_COLUMNS(),
@@ -577,7 +577,7 @@ export function SectionEditor({
     const was = v.posAtDOM(el, 0);
     if (button.action === 'todo') return v.dispatch(insertBelow(v.state, was, newTodo(title)).scrollIntoView());
     const id = await useStore.getState().addTask({ projectId: page.projectId, title, ...(page.kind === 'task' ? { sectionId: page.id } : {}) });
-    const t = id ? useStore.getState().ws?.task(id) : null;
+    const t = await useStore.getState().numbered(id);
     const cur = view.current;
     if (!t || !cur) return;
     freshTasks.set(t.id, Date.now());
@@ -736,7 +736,7 @@ export function SectionEditor({
     const docBefore = v.state.doc;
     setBubble(null);
     const id = await useStore.getState().addTask({ projectId: page.projectId, title, ...(page.kind === 'task' ? { sectionId: page.id } : {}) });
-    const t = id ? useStore.getState().ws?.task(id) : null;
+    const t = await useStore.getState().numbered(id);
     const cur = view.current;
     if (!t || !cur) return;
     freshTasks.set(t.id, Date.now());
@@ -1109,7 +1109,7 @@ export function SectionEditor({
               sectionNum={page.num}
               onRename={renameCatalog}
               onCreate={() =>
-                void createDesign<Catalog>('catalog', { projectId: page.projectId, name: s.name, columns: NEW_CATALOG_COLUMNS(), rows: [] })
+                void createDesign('catalog', { projectId: page.projectId, name: s.name, columns: NEW_CATALOG_COLUMNS(), rows: [] })
               }
             />
           ) : (

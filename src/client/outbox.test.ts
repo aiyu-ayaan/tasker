@@ -19,6 +19,7 @@ function box() {
   );
   const change = (title: string, send: () => Promise<void> = () => wait(5)): Change => ({
     title,
+    key: title,
     send: async () => {
       log.push(`send ${title}`);
       await send();
@@ -67,10 +68,14 @@ describe('outbox', () => {
     await wait(20);
     assert.deepEqual(log, ['send a', 'held 0']);
     assert.equal(o.changes.length, 2);
+    const patient = o.flushed(true).then(() => log.push('all there'));
+    await o.flushed();
+    assert.equal(log.includes('all there'), false);
     online = true;
     o.hurry();
     await wait(40);
-    assert.deepEqual(log, ['send a', 'held 0', 'send a', 'send b', 'settle a,b']);
+    await patient;
+    assert.deepEqual(log.filter((x) => x !== 'all there'), ['send a', 'held 0', 'send a', 'send b', 'settle a,b']);
   });
 });
 

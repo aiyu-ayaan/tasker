@@ -222,7 +222,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
   const project = ws.project(note.projectId);
   const kids = notes.filter((n) => n.parentId === note.id).sort((a, b) => a.order - b.order);
   const state = useStore();
-  const live = useLivePage(state.boot?.live ? note.id : null);
+  const live = useLivePage(state.boot?.live && note.version ? note.id : null);
   const canWrite = mayEdit(state, note.projectId, 'notes');
   const canAdd = mayEdit(state, note.projectId);
   const owns = roleIn(state, note.projectId) === 'owner';
@@ -318,7 +318,8 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           live={live}
           page={{ ...note, kind: 'note', num: '' }}
           book={book}
-          reading={false}
+          // Not there for the server yet: its text opens a moment later.
+          reading={!!state.boot?.live && !note.version}
           onJump={reveal}
           addRef={addRef}
           {...(canAdd ? { onNewPage: (title: string) => addNote({ projectId: note.projectId, parentId: note.id, title }, false) } : {})}

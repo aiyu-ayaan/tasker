@@ -57,7 +57,7 @@ export function PageTasks({ ws, note, onAdd }: { ws: Workspace; note: Note; onAd
 
   const add = async (title: string): Promise<void> => {
     const id = await useStore.getState().addTask({ projectId: note.projectId, title });
-    const ref = id ? useStore.getState().ws?.task(id)?.ref : null;
+    const ref = (await useStore.getState().numbered(id))?.ref;
     if (!ref) return;
     setAdded((a) => [...a, ref]);
     onAdd?.(ref);

@@ -29,7 +29,7 @@ import { RELEASE_STATUS_LABEL, releaseBonus, releaseLabel, releaseStatus } from 
 import type { Workspace } from '@shared/workspace.js';
 import { api } from '../api.js';
 import { useLivePage } from '../live.js';
-import { useStore } from '../store.js';
+import { make, useStore } from '../store.js';
 import { GRAPH_ICON } from './icons.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import './releases.css';
@@ -365,7 +365,7 @@ function ChangelogBlock({
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; before: boolean } | null>(null);
   const together = useStore((x) => !!x.boot?.live);
-  const live = useLivePage(together ? release.id : null);
+  const live = useLivePage(together && release.version ? release.id : null);
 
   if (!log) return <p className="rl-note muted">{tx('releases.loadingChangelog')}</p>;
 
@@ -400,11 +400,7 @@ function ChangelogBlock({
     move(id, before ? target.id : (next?.id ?? null));
   };
 
-  const addHeading = (): void =>
-    act(async () => {
-      await api.create('heading', { releaseId: release.id, title: '' });
-      await load();
-    });
+  const addHeading = (): void => void make('heading', { releaseId: release.id, title: '' });
 
   const copy = (): void => {
     void navigator.clipboard.writeText(changelogMarkdown(release, items)).then(
@@ -420,7 +416,7 @@ function ChangelogBlock({
       title={ws.task(t.id) ? tx('releases.openDetails2', t.title || tx('releases.untitled')) : tx('releases.isInTheArchive2', t.title || tx('releases.untitled'))}
       onClick={() => select(t.id)}
     >
-      ${t.ref}
+      ${t.ref || '…'}
     </button>
   );
 
