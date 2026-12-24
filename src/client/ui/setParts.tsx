@@ -37,7 +37,7 @@ export function Code({ lang, code }: { lang: string; code: string }) {
     <figure className="set-code">
       <figcaption>
         <span>{lang}</span>
-        <button className="btn tiny" aria-live="polite" onClick={press}>
+        <button type="button" className="btn tiny" aria-live="polite" onClick={press}>
           {said ?? tx('settings.copy')}
         </button>
       </figcaption>
