@@ -21,7 +21,7 @@ fun panes(width: Int, height: Int, open: Boolean, folded: Boolean): Panes {
     val room = width - RAIL
     val wish = if (!open) 0 else when (widths) {
         Widths.Compact -> 0
-        Widths.Medium -> if (width >= 720) room / 2 else 0
+        Widths.Medium -> if (width >= 800) room / 2 else 0
         Widths.Expanded -> 400
         Widths.Large -> 440
     }

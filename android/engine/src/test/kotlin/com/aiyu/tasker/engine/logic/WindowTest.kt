@@ -9,7 +9,7 @@ class WindowTest {
         fun at(w: Int, h: Int, open: Boolean) = panes(w, h, open, false)
         val expected = listOf(
             Triple(360 to 800, Widths.Compact, 0), Triple(800 to 360, Widths.Compact, 0),
-            Triple(600 to 960, Widths.Medium, 0), Triple(720 to 1000, Widths.Medium, 280),
+            Triple(600 to 960, Widths.Medium, 0), Triple(720 to 1000, Widths.Medium, 0), Triple(799 to 1000, Widths.Medium, 0),
             Triple(800 to 1280, Widths.Medium, 360), Triple(840 to 1000, Widths.Expanded, 400),
             Triple(1199 to 800, Widths.Expanded, 400), Triple(1200 to 800, Widths.Large, 440),
             Triple(1280 to 800, Widths.Large, 440),

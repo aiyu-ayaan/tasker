@@ -145,3 +145,9 @@ fun sharedFinish(open: List<Int>, velocity: Int): List<Double> {
     }
     return out
 }
+
+/** The first day of every month on the timeline, with its place in weeks from [today]. */
+fun monthStarts(from: Double, to: Double, today: LocalDate = LocalDate.now()): List<Pair<LocalDate, Double>> =
+    generateSequence(dateFromWeeks(from, today).withDayOfMonth(1)) { it.plusMonths(1) }
+        .map { it to ChronoUnit.DAYS.between(today, it) / 7.0 }
+        .dropWhile { it.second < from }.takeWhile { it.second <= to }.toList()
