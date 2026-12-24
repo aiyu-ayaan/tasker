@@ -44,6 +44,10 @@ internal sealed interface Work {
     /** Entries go out of the trash, for good. */
     @Serializable @SerialName("empty")
     data class Empty(val trashIds: List<String>) : Work
+
+    /** Takes back the change `made`, `lost` and `entries` tell of. `trash`: nothing but the trash was touched by it. */
+    @Serializable @SerialName("back")
+    data class Back(val made: List<Pair<String, String>>, val lost: List<Lost>, val entries: List<TrashEntry>, val trash: Boolean) : Work
 }
 
 private fun JsonObject.str(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
@@ -213,6 +217,7 @@ internal fun draw(b: Bootstrap, w: Work): Bootstrap = when (w) {
     is Work.Edit -> edited(b, w.kind, w.id, w.changes)
     is Work.Steps -> w.steps.fold(b, ::stepped)
     is Work.Place -> placed(b, w.ids, w.target)
+    is Work.Back -> w.made.fold(b.putBack(w.lost)) { x, (kind, id) -> KINDS.getValue(kind).drop(x, id) }
     // What was in the trash only the server knows.
     Work.Purge, is Work.Restore, is Work.Empty -> b
 }
@@ -417,6 +422,8 @@ internal suspend fun perform(works: List<Work>, key: String, net: Http, base: ()
                 // Texts lose the pictures that are gone.
                 out.reload = out.reload || (done.jsonObject["images"]?.jsonPrimitive?.intOrNull ?: 0) > 0
             }
+            // The steps for it are only known when its turn comes: it goes as `Steps`.
+            is Work.Back -> error("sent as steps")
         }
     }
     return out

@@ -508,7 +508,13 @@ private fun FilterChips(state: TaskerState) {
 private fun Offline(state: TaskerState) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(state.live) { if (state.live) shown = false else { delay(3000); shown = true } }
-    AnimatedVisibility(shown) { Icon(Icons.Rounded.CloudOff, stringResource(R.string.offline_hint), Modifier.padding(8.dp), MaterialTheme.colorScheme.error) }
+    val hint = stringResource(R.string.offline_hint) + if (state.waiting == 0) "" else " " + pluralStringResource(R.plurals.waiting_n, state.waiting, state.waiting)
+    AnimatedVisibility(shown) {
+        Row(Modifier.padding(8.dp).clearAndSetSemantics { contentDescription = hint }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            Icon(Icons.Rounded.CloudOff, null, tint = MaterialTheme.colorScheme.error)
+            if (state.waiting > 0) Text("${state.waiting}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+        }
+    }
 }
 
 /* ------------------------------------------------- Before there is anything */
@@ -521,7 +527,7 @@ private fun Waiting(state: TaskerState) {
             when {
                 state.error == null -> ContainedLoadingIndicator()
                 state.file != null -> EmptyState(Icons.Rounded.Lock, stringResource(R.string.closed_title), state.account?.let { stringResource(R.string.closed_account, it.email) } ?: stringResource(R.string.closed_guest)) { Button({ t.closeFile() }) { Text(stringResource(R.string.to_my_projects)) } }
-                else -> EmptyState(Icons.Rounded.CloudOff, stringResource(R.string.load_failed), state.error) { Button({ t.reload() }) { Text(stringResource(R.string.try_again)) }; TextButton({ t.signOut() }) { Text(stringResource(R.string.sign_out)) } }
+                else -> EmptyState(Icons.Rounded.CloudOff, stringResource(R.string.load_failed), state.error) { Button({ t.reload() }) { Text(stringResource(R.string.try_again)) }; TextButton(rememberSignOut(state)) { Text(stringResource(R.string.sign_out)) } }
             }
         }
     }
@@ -536,7 +542,7 @@ private fun FirstProject(state: TaskerState) = Column(Modifier.fillMaxSize().saf
     NewProjectForm(null, ProjectMode.Both) {}
     GithubRestoreButton(state)
     Small(stringResource(R.string.signed_in_as, state.account?.email.orEmpty()))
-    TextButton({ t.signOut() }) { Text(stringResource(R.string.sign_out)) }
+    TextButton(rememberSignOut(state)) { Text(stringResource(R.string.sign_out)) }
     Dialogs(state)
 }
 
@@ -582,7 +588,7 @@ private fun PromptDialog(p: Prompt, onClose: () -> Unit) {
 @Composable
 private fun SignInAgain(state: TaskerState) {
     val t = LocalShell.current.tasker
-    AlertDialog({}, { Button({ t.signOut() }) { Text(stringResource(R.string.sign_in_again)) } }, title = { Text(stringResource(R.string.session_ended)) }, text = { Text(stringResource(R.string.session_ended_text)) })
+    AlertDialog({}, { Button({ t.signInAgain() }) { Text(stringResource(R.string.sign_in_again)) } }, title = { Text(stringResource(R.string.session_ended)) }, text = { Text(stringResource(R.string.session_ended_text)) })
 }
 
 @Composable

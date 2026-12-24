@@ -1,7 +1,10 @@
 package com.aiyu.tasker.engine.live
 
+import com.aiyu.tasker.engine.logic.mergeText
 import com.aiyu.tasker.engine.net.json
 import com.aiyu.tasker.engine.net.obj
+import com.aiyu.tasker.engine.seal.fromBase64Url
+import com.aiyu.tasker.engine.seal.toBase64Url
 import com.aiyu.tasker.engine.text.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +46,7 @@ private const val WROTE_MS = 1000L
 private const val RETRY_MIN_MS = 500L
 private const val RETRY_MAX_MS = 15_000L
 private const val OPENING_MS = 10_000L
+private const val KEEP_MS = 500L
 
 private fun frame(kind: Int, id: String, vararg parts: ByteArray): ByteString {
     val name = id.toByteArray()
@@ -113,7 +117,91 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     /** Opened only to do a job. */
     var helping = false
 
-    val pending: Boolean get() = dirty || acked < seq
+    /** Until the store has answered, nothing is asked of the server. */
+    private var looked = false
+    private var stored: JsonObject? = null
+    /** The stored page holds something the server may not have. */
+    private var unsent = false
+    /** The text as the server last confirmed it. */
+    private var confirmed: DocNode? = null
+    /** What was written here in a document the server has replaced: the text it began with, and the text now. */
+    private var owed: Pair<String, String>? = null
+    private var keeping: Job? = null
+
+    val pending: Boolean get() = dirty || acked < seq || unsent || owed != null
+
+    /** Once, right after it was made. */
+    fun begin(): Job = socket.scope.launch {
+        socket.pages?.let { pages -> stored = pages.read(id, true)?.also { unsent = true } ?: pages.read(id, false) }
+        looked = true
+        if (closed) return@launch
+        recall()
+        if (socket.open) hello()
+    }
+    var read: Job? = null
+
+    /** Shows the page as it was kept, until the server has one. */
+    private fun recall() {
+        val from = stored ?: return
+        if (synced) return
+        val sealed = (socket.sealingFor(id) as? LiveKey.Of)?.sealing
+        // Without the key it stays closed; [hello] comes back to it.
+        if (from["project"]?.jsonPrimitive?.contentOrNull != sealed?.project) return
+        fun part(key: String) = (from[key] as? JsonPrimitive)?.contentOrNull?.let { fromBase64Url(it).let { b -> sealed?.open(b) ?: b } }
+        stored = null
+        runCatching {
+            confirmed = part("confirmed")?.let { json.decodeFromString(DocNode.serializer(), it.decodeToString()) }
+            YNative.apply(page, part("state")!!)
+            YNative.take(page)
+            epoch = fromBase64Url(from.getValue("epoch").jsonPrimitive.content)
+            role = from.getValue("role").jsonPrimitive.int
+            sealing = sealed
+            synced = true
+            show()
+        }.onFailure {
+            unsent = false
+            reset()
+            tell()
+        }
+    }
+
+    private fun keepSoon() {
+        if (socket.pages != null && keeping == null) keeping = socket.scope.launch {
+            delay(KEEP_MS)
+            keeping = null
+            keep()
+        }
+    }
+
+    private fun keep() {
+        keeping?.cancel()
+        keeping = null
+        val pages = socket.pages ?: return
+        // What was made here only to be read is made again from the text, and a room without a text has nothing to keep.
+        if (!synced || local || socket.isRoom(id)) return
+        val sealed = sealing
+        fun ready(b: ByteArray) = toBase64Url(sealed?.seal(b) ?: b)
+        pages.keep(id, obj(
+            "project" to sealed?.project, "epoch" to toBase64Url(epoch), "role" to role, "state" to ready(YNative.diff(page, EMPTY_STATE)),
+            "confirmed" to confirmed?.let { ready(json.encodeToString(DocNode.serializer(), it).toByteArray()) },
+        ), pending)
+    }
+
+    /** The document at the server is another one now: what it does not have is brought in as text once that is there. */
+    private fun owe() {
+        if (owed == null && pending) state.value.doc?.let { owed = serializeMarkdown(confirmed ?: return@let) to serializeMarkdown(it) }
+    }
+
+    private fun settle() {
+        unsent = false
+        val (from, mine) = owed ?: return
+        if (!synced) return
+        owed = null
+        if (role != 2) return
+        val merged = mergeText(from, mine, serializeMarkdown(json.decodeFromString(DocNode.serializer(), YNative.json(page)))).text
+        YNative.set(page, json.encodeToString(DocNode.serializer(), withTrailingLine(parseMarkdown(merged))))
+        written()
+    }
 
     override fun edit(doc: DocNode, base: Int): Boolean {
         val now = state.value
@@ -127,6 +215,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
 
     private fun written() {
         dirty = true
+        keepSoon()
         if (sending == null) sending = socket.scope.launch {
             delay(SEND_MS)
             flush()
@@ -196,6 +285,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
 
     /** Everything but the text. */
     private fun tell() {
+        if (synced && !pending) state.value.doc?.let { if (it !== confirmed) { confirmed = it; keepSoon() } }
         state.value = state.value.copy(canWrite = synced && role == 2, gone = gone, full = full, pending = pending)
     }
 
@@ -225,16 +315,19 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
 
     /** The connection stands. */
     fun hello() {
+        if (!looked) return
         val key = socket.sealingFor(id)
         // Without the key there is nothing to open.
         gone = key == LiveKey.Locked
         if (gone) return tell()
         val now = (key as? LiveKey.Of)?.sealing
         if (now?.project != sealing?.project) {
+            owe()
             reset()
             show()
         }
         sealing = now
+        recall()
         if (now != null) return socket.send(frame(SEALED_OPEN, id, epoch))
         socket.send(frame(OPEN, id, epoch, YNative.stateVector(page)))
     }
@@ -260,7 +353,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         val alone = !writes && (!built || !base.contentEquals(now))
         val text = if (alone) sealing.openText(now.decodeToString()) else ""
         val fresh = local || alone || !told.contentEquals(epoch)
-        if (fresh) reset()
+        if (fresh) { owe(); reset() }
         role = data[0].toInt()
         local = alone
         epoch = if (alone) ByteArray(8) else told
@@ -315,6 +408,8 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     }
 
     private fun greeted() {
+        settle()
+        if (synced && !local) socket.pages?.opened(id)
         val at = cursor
         cursor = null
         if (at != null) point(at)
@@ -328,6 +423,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     }
 
     fun close() {
+        if (keeping != null) keep()
         closed = true
         telling?.cancel()
         sending?.cancel()
@@ -370,7 +466,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
             SYNC -> {
                 val told = data.copyOfRange(1, 9)
                 val fresh = !told.contentEquals(epoch)
-                if (fresh) reset()
+                if (fresh) { owe(); reset() }
                 epoch = told
                 role = data[0].toInt()
                 val from = 13 + ByteBuffer.wrap(data, 9, 4).int
@@ -403,6 +499,10 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
             }
             GONE -> {
                 gone = true
+                if (outdated) owe()
+                stored = null
+                unsent = false
+                socket.pages?.forget(id)
                 reset()
                 show()
                 // Encryption was turned on or off, and this side has already heard of it.
@@ -447,6 +547,9 @@ internal class LiveSocket(
     /** When one last wrote here oneself. */
     val wroteAt: MutableStateFlow<Long> = MutableStateFlow(0),
     val sealingFor: (String) -> LiveKey = { LiveKey.None },
+    val pages: Pages? = null,
+    /** A place without a text of its own. */
+    val isRoom: (String) -> Boolean = { false },
 ) {
     var open = false
         private set
@@ -500,6 +603,11 @@ internal class LiveSocket(
             said != null -> docs[said["doc"]?.jsonPrimitive?.content]?.hear(m)
             else -> on.event(m)
         }
+    }
+
+    /** Pages somebody wrote in without a connection, and maybe never opens again. */
+    fun deliver(ids: List<String>) {
+        for (id in ids) if (id !in docs) join(id).let { d -> scope.launch { d.read?.join(); leave(d) } }
     }
 
     /** Encryption was turned on or off, or a key has come: opens anew what that concerns. */
@@ -558,7 +666,7 @@ internal class LiveSocket(
     }
 
     /** Opens a page; every call needs a `leave`. */
-    fun join(id: String): LiveDoc = docs.getOrPut(id) { LiveDoc(id, this).also { if (open) it.hello() } }.also { it.users++ }
+    fun join(id: String): LiveDoc = docs.getOrPut(id) { LiveDoc(id, this) }.also { if (it.read == null) it.read = it.begin() }.also { it.users++ }
 
     fun leave(d: LiveDoc) {
         d.users--

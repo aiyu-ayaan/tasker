@@ -118,6 +118,8 @@ data class TaskerState(
     val people: Map<String, List<Member>> = emptyMap(),
     /** Changes of others arrive right now. */
     val live: Boolean = false,
+    /** What the server does not have yet: changes, and pages written in. */
+    val waiting: Int = 0,
     /** The session ended while the app was open. */
     val signedOut: Boolean = false,
     /** Encrypted projects this device has no key for. */

@@ -70,7 +70,11 @@ private fun step(op: String, vararg more: Pair<String, Any?>): JsonObject = obj(
  * [scope] must run on one thread, the one that calls. What talks to the server runs there and reports through
  * `state.notice`. Functions that `suspend` answer directly and throw `ApiException`.
  */
-class Tasker(private val storage: Storage, private val scope: CoroutineScope, http: OkHttpClient, words: SealWords = SealWords()) {
+class Tasker(
+    private val storage: Storage, private val scope: CoroutineScope, http: OkHttpClient, words: SealWords = SealWords(),
+    /** Where the copy for working without a connection lies; null: there is none. Must not go into backups. */
+    files: File? = null,
+) {
     private val now = MutableStateFlow(TaskerState())
     val state: StateFlow<TaskerState> get() = now
     private var s: TaskerState by object {
@@ -86,7 +90,10 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /** For what only one dialog needs: tokens, people, sharing, changelog, history, imports, board layouts. */
     val api: TaskerApi = HttpApi(net)
 
+    private val copy = Copy(files)
+
     init {
+        copy.onUnsent = ::count
         sealer.onChange = { scope.launch { socket?.resealed() } }
     }
 
@@ -141,8 +148,10 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     /** Nothing of what was open; how it was arranged stays. */
     private fun fresh(phase: Phase): TaskerState {
         base = null
+        copied = null
         trashBase = null
         outbox.clear()
+        copy.close()
         return TaskerState(
             phase, scope = s.scope, view = View.Notes, planLayout = s.planLayout, hideDone = s.hideDone, projectsFolded = s.projectsFolded, collapsed = folds,
         )
@@ -153,6 +162,8 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         close()
         sealer.clear()
         s = fresh(Phase.Starting).copy(view = s.view, file = s.file, notice = s.notice)
+        // Without a session nobody has said who this is.
+        if (s.file == null && net.server?.let(cookies::loadForRequest).orEmpty().isNotEmpty()) storage.get("user")?.let { recall(it) }
         try {
             val account = try {
                 net.send("GET", "/api/me").jsonObject["account"].takeIf { it !is JsonNull }
@@ -162,17 +173,117 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             }
             if (account == null && s.file == null) {
                 val open = net.send("GET", "/api/signup").jsonObject["open"]?.jsonPrimitive?.booleanOrNull == true
-                s = s.copy(phase = Phase.SignedOut(address, open, storage.get("email").orEmpty()))
+                close()
+                sealer.clear()
+                // What waits stays on the device, for when the same person signs in again.
+                s = fresh(Phase.SignedOut(address, open, storage.get("email").orEmpty())).copy(notice = s.notice)
             } else enter(account?.let { json.decodeFromJsonElement(Account.serializer(), it) })
         } catch (e: ApiException) {
-            s = s.copy(phase = Phase.Unreachable(address, if (e.status == 0) "" else e.message.orEmpty()))
+            if (s.boot == null) s = s.copy(phase = Phase.Unreachable(address, if (e.status == 0) "" else e.message.orEmpty()))
+            else alone()
         }
     }.join()
 
+    /** There is the copy and nothing else for now. As soon as [listen] gets through, everything is loaded. */
+    private fun alone() {
+        outbox.hold()
+        opened?.also { opened = null }?.invoke()
+    }
+
+    /** Opens what the device has kept of this person: what was not sent, and if nothing else is there yet, all the rest. */
+    private suspend fun recall(user: String) {
+        copy.open(net.server.toString(), user)
+        val (data, later, queue) = listOf("data", "later", "queue").map { copy.read(it) }
+        class Found(val account: Account, val settings: Settings, val boot: Bootstrap)
+        val found = withContext(Dispatchers.Default) {
+            runCatching {
+                fun open(x: JsonElement): JsonElement { sealer.learn(x); return sealer.open(x) }
+                val all = json.parseToJsonElement(data!!).jsonObject
+                val boot = json.decodeFromJsonElement(Bootstrap.serializer(), open(all.getValue("boot")))
+                val since = later?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }?.takeIf { it["of"] == all["id"] }
+                Found(
+                    json.decodeFromJsonElement(Account.serializer(), all.getValue("account")), json.decodeFromJsonElement(Settings.serializer(), all.getValue("settings")),
+                    since?.let { x -> runCatching { boot.with(open(x.getValue("changes"))) }.getOrNull() } ?: boot,
+                )
+            }.getOrNull()
+        }
+        if (copy.user != user) return
+        val old = queue?.let { q -> runCatching { json.parseToJsonElement(q).jsonArray.map { it.jsonObject } }.getOrNull() }.orEmpty().mapNotNull(::restored)
+        // One that cannot be drawn must not keep the app from starting.
+        val fine = old.filter { c -> runCatching { (found?.boot ?: Bootstrap()).let { c.over?.invoke(it) } }.isSuccess }
+        undone.clear()
+        // Before anything is shown, so that what is done from now on comes after it.
+        outbox.restore(fine)
+        count()
+        if (found == null || s.boot != null) return
+        base = found.boot
+        fun known(id: String?) = found.boot.projects.any { it.id == id }
+        s = s.copy(
+            phase = Phase.Open(address), account = found.account, settings = found.settings, locked = sealer.locked,
+            scope = s.scope.takeIf(::known) ?: TaskerState.ALL, lastProject = s.scope.takeIf(::known) ?: found.boot.projects.firstOrNull()?.id,
+        )
+        show()
+        listen()
+    }
+
+    private fun restored(raw: JsonObject): Change? = runCatching {
+        val k = json.decodeFromJsonElement(Kept.serializer(), sealer.open(raw))
+        val w = k.works.singleOrNull() as? Work.Back
+        (if (w != null) backed(k.title, k.many, w, k.key) else worked(k.title, k.works, k.many, k.key)).also {
+            it.raw = raw
+            it.restored = true
+            it.back = raw.undoUnder("back")
+            it.sent = raw.undoUnder("sent")
+            it.known = it.sent != null
+        }
+    }.getOrNull()
+
+    private fun count() { s = s.copy(waiting = outbox.changes.count { it.sent == null } + copy.unsent.size) }
+
+    /** Writes down what is on its way. Called before anything of it leaves. */
+    private fun keepQueue(): Job? {
+        count()
+        val now = outbox.changes.mapNotNull { it.record() }
+        return copy.write("queue") { JsonArray(now).toString() }
+    }
+
+    /** What [copy] has of the data, as far as `data` goes, and the name of that. */
+    private var copied: Pair<String, Bootstrap>? = null
+    private var copying: Job? = null
+
+    private fun keepData(raw: JsonObject, came: Bootstrap, settings: Settings) {
+        val account = s.account ?: return
+        if (s.file != null) return
+        val id = newKey()
+        copied = id to came
+        copy.write("data") { obj("id" to id, "account" to json.encodeToJsonElement(Account.serializer(), account), "settings" to json.encodeToJsonElement(Settings.serializer(), settings), "boot" to raw).toString() }
+    }
+
+    /** What came or was confirmed since; not for each message anew. */
+    private fun keepLater() {
+        if (copied == null || copying?.isActive == true) return
+        copying = scope.launch {
+            delay(LATER_MS)
+            val (id, then) = copied ?: return@launch
+            val now = base ?: return@launch
+            copy.write("later") { obj("of" to id, "changes" to sealer.later(then, now)).toString() }
+        }
+    }
+
     private suspend fun enter(account: Account?) = scope.launch {
+        if (account != null && s.file == null && copy.user != account.id) {
+            // Whatever is open belongs to somebody else.
+            if (s.boot != null) {
+                close()
+                sealer.clear()
+                s = fresh(Phase.Starting)
+            }
+            recall(account.id)
+            storage.put("user", account.id)
+        }
         s = s.copy(phase = Phase.Open(address), account = account, signedOut = false)
-        val again = s.boot != null
-        load()
+        val again = s.boot != null && socket == null && stream == null
+        if (!load() && s.boot != null) alone()
         if (again) listen()
         outbox.hurry()
         if (account != null) scope.launch { runCatching { loadGithub() } }
@@ -197,10 +308,15 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         net.send("POST", "/api/reset", obj("token" to token, "password" to password))
     }
 
+    /** Takes the copy on this device along, with everything that was not sent: ask first if [TaskerState.waiting]. */
     fun signOut() {
         scope.launch {
             // Without a connection the session ends on this device all the same.
             runCatching { net.send("POST", "/api/logout") }
+            close()
+            outbox.clear()
+            copy.drop()
+            storage.put("user", null)
             cookies.clear()
             undone.clear()
             s = s.copy(file = null)
@@ -209,6 +325,9 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
 
     fun retry() { scope.launch { connect() } }
+
+    /** The session has ended: what was not sent stays for when the same person is back. */
+    fun signInAgain() = retry()
 
     /** A link to this app: `/s/<id>`, `/<project>/<task>` or `web+tasker:…`. False if it is none. */
     fun openLink(link: String): Boolean {
@@ -294,7 +413,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
                 override fun ready() = connected(true)
                 override fun lost() { s = s.copy(live = false) }
                 override fun refused() = check()
-            }, storage.get("guestName").orEmpty(), wrote, ::sealingFor)
+            }, storage.get("guestName").orEmpty(), wrote, ::sealingFor, copy.takeIf { s.file == null && it.user != null }) { id -> s.boot?.projects?.any { it.id == id } == true }
         } else {
             var again = false
             stream = scope.launch {
@@ -316,7 +435,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     private fun connected(missed: Boolean) {
         s = s.copy(live = true, signedOut = false)
         outbox.hurry()
-        if (missed) reload()
+        if (missed || !outbox.ready) reload()
     }
 
     /** Only an ended session needs the person; everything else passes. */
@@ -324,7 +443,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         if (s.account == null) return
         scope.launch {
             val status = try { net.send("GET", "/api/settings"); 200 } catch (e: ApiException) { e.status }
-            if (status == 401) s = s.copy(signedOut = true)
+            if (status == 401 && s.account != null) s = s.copy(signedOut = true)
         }
     }
 
@@ -375,6 +494,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     private fun know(now: Bootstrap) {
         base = now
         show()
+        keepLater()
     }
 
     private fun show() {
@@ -384,7 +504,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
 
     private val outbox: Outbox = Outbox(
-        scope, ::show,
+        scope, { show(); keepQueue() },
         refused = { change, e ->
             undone.removeAll { it is Back.Of && it.change === change }
             val why: Any = if (e.message == CLASH) Notice.Text.SameElsewhere else e.message.orEmpty()
@@ -404,6 +524,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
                 else -> try { loadTrash(); true } catch (_: ApiException) { false }
             }
         },
+        keep = { keepQueue()?.join() },
     )
 
     private suspend fun performed(works: List<Work>, key: String): Performed =
@@ -411,6 +532,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /** Shows it at once and sends it when its turn comes. [undoable]: "Undo" takes it back. */
     private fun queue(change: Change, undoable: Boolean) {
+        if (!keepable(change)) return
         val before = base?.overlaid()
         val trash = s.trash
         outbox.add(change)
@@ -418,9 +540,18 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         if (undoable) remember(Back.Of(change, after, if (change.over == null || after == null) emptyList() else before?.lostIn(after).orEmpty(), trash?.entries.orEmpty() - s.trash?.entries.orEmpty().toSet()))
     }
 
+    /** Of an encrypted project this device has no key for, only what is not text can be changed. */
+    private fun keepable(change: Change): Boolean = try {
+        change.raw = sealer.keep(change)
+        true
+    } catch (e: ApiException) {
+        fail(e)
+        false
+    }
+
     private fun queue(change: Change, undoable: Boolean, text: Notice.Text, vararg args: Any) {
         queue(change, undoable)
-        say(text, *args, undo = undoable)
+        if (change.raw != null) say(text, *args, undo = undoable)
     }
 
     /** A change made of works; [then] hears how it went. */
@@ -434,13 +565,26 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             works = works, key = key,
         ) {
             val done = performed(works, key)
-            // The trash is not part of what the answers tell.
-            known = !done.reload && over != null
+            // The trash is not part of what the answers tell. And the answer to a second try may be older than what one knows.
+            known = !done.reload && over != null && !restored
             reload = reload || done.reload
             if (done.lost) say(Notice.Text.SameSpot)
             then(done)
             done.undo
         }
+    }
+
+    /** Takes back what was sent or is on its way. [after]: how things looked with it. */
+    private fun backed(title: String, many: Int, w: Work.Back, key: String = newKey(), after: Bootstrap? = null): Change = Change(
+        title, many,
+        over = if (w.trash) null else { b -> draw(b, w) },
+        overTrash = { l -> l.copy(entries = (l.entries + w.entries).distinctBy { it.id }.sortedByDescending { it.deletedAt }) },
+        fineIfGone = false, works = listOf(w), key = key,
+    ) {
+        // Only what still is as that change left it may go back. It is done by now: this one comes after it.
+        val steps = back ?: origin?.sent.orEmpty()
+        if (steps.isNotEmpty()) performed(listOf(after?.let { stepsOf(it, steps) } ?: Work.Steps(steps, emptyList())), key)
+        emptyList()
     }
 
     /** Creates something and answers with its id at once. */
@@ -461,18 +605,11 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     private fun takeBack(back: Back.Of) {
         val change = back.change
         if (!outbox.cancel(change)) {
-            val made = change.works.filterIsInstance<Work.Create>()
-            outbox.add(Change(
-                change.title, change.many,
-                over = if (change.over == null) null else { b -> made.fold(b.putBack(back.lost)) { x, w -> KINDS.getValue(w.kind).drop(x, w.id) } },
-                overTrash = { l -> l.copy(entries = (l.entries + back.entries).distinctBy { it.id }.sortedByDescending { it.deletedAt }) },
-                fineIfGone = false,
-            ) {
-                // Only what still is as that change left it may go back. It is done by now: this one comes after it.
-                val steps = change.sent.orEmpty()
-                if (steps.isNotEmpty()) performed(listOf(back.after?.let { stepsOf(it, steps) } ?: Work.Steps(steps, emptyList())), key)
-                emptyList()
-            })
+            val made = change.works.filterIsInstance<Work.Create>().map { it.kind to it.id }
+            val taken = backed(change.title, change.many, Work.Back(made, back.lost, back.entries, change.over == null), after = back.after)
+            taken.origin = change
+            if (!keepable(taken)) return
+            outbox.add(taken)
         }
         say(Notice.Text.Undone)
     }
@@ -483,8 +620,9 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
         s = s.copy(loading = true)
         try {
             val file = s.file
+            var raw: JsonObject? = null
             val (came, settings) = coroutineScope {
-                val b = async { net.get<Bootstrap>("/api/bootstrap${file?.let { "?file=${part(it)}" }.orEmpty()}") }
+                val b = async { net.decode(Bootstrap.serializer(), net.send("GET", "/api/bootstrap${file?.let { "?file=${part(it)}" }.orEmpty()}", raw = { raw = it })) }
                 val g = async { if (s.account == null) s.settings else net.get<Settings>("/api/settings") }
                 b.await() to g.await()
             }
@@ -492,6 +630,9 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             if (mine < shown) return true
             shown = mine
             base = came
+            raw?.let { keepData(it, came, settings) }
+            // Only now are the keys there that open what was kept.
+            if (!outbox.ready && sealer.any) outbox.restore(outbox.changes.filter { it.restored }.mapNotNull { c -> c.record()?.let(::restored) })
             var boot: Bootstrap
             var ws: Workspace
             do {
@@ -502,6 +643,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
             fun known(id: String?) = boot.projects.any { it.id == id }
             val scope = if (file != null) boot.projects.firstOrNull()?.id ?: TaskerState.ALL else s.scope.takeIf(::known) ?: TaskerState.ALL
             val first = s.boot == null
+            val live = s.boot?.live
             s = s.copy(
                 locked = sealer.locked, boot = boot, ws = ws, settings = settings, error = null, scope = scope,
                 lastProject = scope.takeIf { it != TaskerState.ALL } ?: s.lastProject?.takeIf(::known) ?: boot.projects.firstOrNull()?.id,
@@ -509,8 +651,10 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
                 note = (s.note ?: file.takeIf { first })?.takeIf { id -> boot.notes.any { it.id == id } },
             )
             // Before anything here waits: the screens join their rooms as soon as there is something to show.
-            if (first) listen()
-            if (first) opened?.also { opened = null }?.invoke()
+            if (first || live != boot.live) listen()
+            outbox.go()
+            socket?.deliver(copy.unsent.toList())
+            opened?.also { opened = null }?.invoke()
             if (s.view == View.Archive) loadArchive(false)
             if (s.view == View.Trash || s.trash != null) loadTrash()
             if (s.view == View.Images || s.images != null) loadImages()
@@ -1624,6 +1768,9 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
 
     /* ---- Pages */
 
+    /** Whether [joinPage] leads to a text now: without a connection only pages opened before have one here. */
+    fun joinable(id: String): Boolean = s.live || s.file != null || copy.has(id)
+
     /** A page, or what has a description, or the room of a project. null without a live server: then [saveText] does it. */
     fun joinPage(id: String): LivePage? = if (s.unsent(id)) null else socket?.join(id)
 
@@ -1665,6 +1812,7 @@ class Tasker(private val storage: Storage, private val scope: CoroutineScope, ht
     }
 
     private companion object {
+        const val LATER_MS = 1_000L
         val FOLDS = MapSerializer(String.serializer(), Boolean.serializer())
         /** Views with room for a page beside them. */
         val PANE_VIEWS = setOf(View.Plan, View.SkillTree, View.Timeline)

@@ -87,9 +87,9 @@ internal class Http(val client: OkHttpClient, val clientId: String, val sealer: 
 
     /**
      * What belongs to an encrypted project leaves sealed and comes back opened. `key`: the server does a change with the
-     * same one only once. `queued`: it is part of what [ahead] waits for.
+     * same one only once. `queued`: it is part of what [ahead] waits for. [raw]: see [call].
      */
-    suspend fun send(method: String, path: String, given: JsonElement? = null, key: String? = null, queued: Boolean = key != null): JsonElement {
+    suspend fun send(method: String, path: String, given: JsonElement? = null, key: String? = null, queued: Boolean = key != null, raw: (JsonObject) -> Unit = {}): JsonElement {
         if (method != "GET" && !queued) ahead()
         val body = if (given is JsonObject && sealer.any) {
             val moves = sealer.crossings(path, given)
@@ -98,10 +98,11 @@ internal class Http(val client: OkHttpClient, val clientId: String, val sealer: 
         } else given
         val request = request(path).method(method, body?.toString()?.toRequestBody(JSON_TYPE) ?: if (method in NEED_BODY) EMPTY else null)
         key?.let { request.header("idempotency-key", it) }
-        return call(request.build())
+        return call(request.build(), raw)
     }
 
-    suspend fun call(request: Request): JsonElement {
+    /** [raw] gets the answer as the server sent it, without the keys of encrypted projects. */
+    suspend fun call(request: Request, raw: (JsonObject) -> Unit = {}): JsonElement {
         val (code, text, came) = answer(request) { response ->
             val text = response.body.string()
             Triple(response.code, text, runCatching { json.parseToJsonElement(text) }.getOrNull())
@@ -122,6 +123,7 @@ internal class Http(val client: OkHttpClient, val clientId: String, val sealer: 
                 (said?.get("reconnect") as? JsonPrimitive)?.booleanOrNull == true,
             )
         }
+        (came as? JsonObject)?.let { raw(JsonObject(it - "keys")) }
         // A proxy or a sign-in page in between answers with something else.
         return parsed as? JsonObject ?: throw ApiException("HTTP $code: not a Tasker server", code)
     }

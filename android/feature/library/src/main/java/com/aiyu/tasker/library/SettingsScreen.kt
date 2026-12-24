@@ -146,7 +146,7 @@ private fun Server(state: TaskerState) {
     Block((state.phase as? Phase.Open)?.server.orEmpty()) {
         state.account?.let { a ->
             Text(stringResource(R.string.signed_in_as, a.email), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton({ shell.layers.clear(); t.signOut() }) { Icon(Icons.AutoMirrored.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.sign_out)) }
+            FilledTonalButton(rememberSignOut(state) { shell.layers.clear() }) { Icon(Icons.AutoMirrored.Rounded.Logout, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.sign_out)) }
         }
         TextButton({ shell.layers.clear(); t.forgetServer() }) { Text(stringResource(R.string.other_server)) }
     }

@@ -4,6 +4,7 @@ import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.net.ApiException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -20,10 +21,17 @@ internal class Change(
     val fineIfGone: Boolean = true,
     /** With [title], [many] and [key] all it takes to make the change once more. */
     val works: List<Work> = emptyList(),
-    /** The same each time it is sent: the server does it only once. */
+    /** The same each time it is sent, also after a restart: the server does it only once. */
     val key: String = newKey(),
     val send: suspend Change.() -> List<JsonObject>,
 ) {
+    /** As it lies on the device ([keep]). */
+    var raw: JsonObject? = null
+    /** From an earlier start of the app: the server may have it already. */
+    var restored = false
+    /** What this one takes back, and the steps for that if they were known before the app started. */
+    var origin: Change? = null
+    var back: List<JsonObject>? = null
     /** The answer said everything there is to know; nothing has to be loaded. */
     var known = false
     /** Afterwards everything has to be loaded, not only the trash. */
@@ -44,7 +52,13 @@ internal class Outbox(
     private val held: (ApiException) -> Unit,
     /** Loads what the server has now, once everything is sent. True if that worked. */
     private val settle: suspend (List<Change>) -> Boolean,
+    /** Returns when the device has [changes] as they are now. */
+    private val keep: suspend () -> Unit = {},
 ) {
+    /** Nothing leaves before one knows what the server has now: until then keys and versions are missing. */
+    var ready = false
+        private set
+
     /** In the order they were made, with those the data does not contain yet. */
     val changes = ArrayList<Change>()
     private val hurry = Channel<Unit>(Channel.CONFLATED)
@@ -72,7 +86,28 @@ internal class Outbox(
     fun add(change: Change) {
         changes.add(change)
         changed()
-        if (sending?.isActive != true) sending = scope.launch { run() }
+        start()
+    }
+
+    private fun start() { if (ready && changes.isNotEmpty() && sending?.isActive != true) sending = scope.launch { run() } }
+
+    fun go() {
+        ready = true
+        stuck = false
+        start()
+    }
+
+    /** There is no connection to begin with. */
+    fun hold() {
+        if (ready) return
+        stuck = true
+        free(true)
+    }
+
+    /** What was not sent when the app ended, before everything done since. Only as long as it is not [ready]. */
+    fun restore(old: List<Change>) {
+        changes.removeAll { it.restored }
+        changes.addAll(0, old)
     }
 
     /** Takes it out again. False if it is on its way already. */
@@ -89,6 +124,7 @@ internal class Outbox(
     fun clear() {
         sending?.cancel()
         changes.clear()
+        ready = false
         stuck = false
         free()
     }
@@ -96,6 +132,7 @@ internal class Outbox(
     private suspend fun run() {
         var pause = PAUSE_MS
         while (true) {
+            keep()
             val next = changes.find { it.sent == null }
             if (next == null) {
                 free()
@@ -174,14 +211,15 @@ internal fun Bootstrap.without(kind: String, id: String): Bootstrap {
 }
 
 /** What is gone in [after] (`whole`), or of what is different the fields that are (`parts`). */
-internal class Lost(val kind: String, val id: String, val whole: Entity?, val parts: JsonObject)
+@Serializable
+internal class Lost(val kind: String, val id: String, val whole: JsonObject?, val parts: JsonObject)
 
 internal fun Bootstrap.lostIn(after: Bootstrap): List<Lost> = KINDS.flatMap { (name, kind) ->
     val old = kind.of(this)
     if (old === kind.of(after)) return@flatMap emptyList()
     val now = kind.of(after).associateBy { it.id }
     old.mapNotNull { x ->
-        val y = now[x.id] ?: return@mapNotNull Lost(name, x.id, x, JsonObject(emptyMap()))
+        val y = now[x.id] ?: return@mapNotNull Lost(name, x.id, kind.fields(x), JsonObject(emptyMap()))
         if (y === x) return@mapNotNull null
         val other = kind.fields(y)
         val parts = kind.fields(x).filter { (k, v) -> k != "version" && other[k] != v }
@@ -194,7 +232,7 @@ internal fun Bootstrap.putBack(lost: List<Lost>): Bootstrap = lost.fold(this) { 
     val there = kind.find(b, l.id)
     when {
         there != null -> if (l.parts.isEmpty()) b else kind.put(b, kind.changed(there, l.parts))
-        l.whole != null -> kind.put(b, l.whole)
+        l.whole != null -> kind.put(b, kind.read(l.whole))
         else -> b
     }
 }

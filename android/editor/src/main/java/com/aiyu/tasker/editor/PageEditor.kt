@@ -168,7 +168,8 @@ fun MarkdownField(
 fun rememberLivePage(id: String, live: Boolean): LivePage? {
     val tasker = LocalShell.current.tasker
     // What the server does not have yet has no room: it is joined once it is there.
-    val join = live && !tasker.state.collectAsStateWithLifecycle().value.unsent(id)
+    // Nor has a page a text here that was never opened, while there is no connection: it is written in like without a live server.
+    val join = live && !tasker.state.collectAsStateWithLifecycle().value.unsent(id) && tasker.joinable(id)
     var page by remember(id, join) { mutableStateOf<LivePage?>(null) }
     DisposableEffect(id, join) {
         page = if (join) tasker.joinPage(id) else null
