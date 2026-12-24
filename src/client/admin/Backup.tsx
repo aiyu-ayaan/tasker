@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { backupTime, runFailed, sizeText as size, type BackupAdmin, type BackupFiles, type Schedule } from '@shared/backup.js';
+import { backupTime, cronOf, EVERY_HOURS, PLAN, planOf, runFailed, sizeText as size, type BackupAdmin, type BackupFiles, type Schedule, type Plan } from '@shared/backup.js';
 import { api, ApiError, type Account } from '../api.js';
 import { Code, message, Row } from '../ui/setParts.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -111,13 +111,17 @@ function NewKey() {
   return <Code lang=".env" code={`BACKUP_KEY=${key}`} />;
 }
 
-const PRESETS = { daily: '0 3 * * *', hourly: '0 */6 * * *', weekly: '0 3 * * 0', monthly: '0 3 1 * *' };
+/** Monday first; 7 January 2024 was a Sunday. */
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0].map((d) => ({ d, name: new Date(2024, 0, 7 + d).toLocaleDateString('en', { weekday: 'long' }) }));
+const soon = (iso: string): string => new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 function ScheduleCard({ info, act }: { info: BackupAdmin; act: Act }) {
   const s = info.schedule;
-  const known = (Object.keys(PRESETS) as (keyof typeof PRESETS)[]).find((k) => PRESETS[k] === s.cron);
-  const [own, setOwn] = useState(!known);
-  const [cron, setCron] = useState(s.cron);
+  const [plan, setPlan] = useState(() => planOf(s.cron) ?? PLAN);
+  const [own, setOwn] = useState(() => !planOf(s.cron));
+  const [text, setText] = useState(s.cron);
+  const cron = own ? text.trim() : plan.time && cronOf(plan);
+  const set = (patch: Partial<Plan>): void => setPlan({ ...plan, ...patch });
   // The hours are those of whoever sets it.
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const save = (patch: Partial<Schedule>): void => void act(() => api.setBackupSchedule({ ...s, zone, ...patch }));
@@ -126,43 +130,79 @@ function ScheduleCard({ info, act }: { info: BackupAdmin; act: Act }) {
       <header>
         <div>
           <h3>{tx('backup.scheduleTitle')}</h3>
-          <p>{info.next ? tx('backup.next', when(info.next)) : tx('backup.scheduleOn')}</p>
+          <p>{info.next ? tx('backup.next', soon(info.next)) : tx('backup.scheduleOff')}</p>
         </div>
-        <Switch label={tx('backup.scheduleOn')} on={s.on} set={(on) => save({ on })} />
+        <Switch label={tx('backup.scheduleOn')} on={s.on} set={(on) => save(on && cron ? { on, cron } : { on })} />
       </header>
-      <div className="backup-when">
+      <form
+        className="backup-when"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (cron) save({ cron });
+        }}
+      >
         <select
           aria-label={tx('backup.often')}
-          value={own ? 'own' : known}
+          value={own ? 'own' : plan.every}
           onChange={(e) => {
-            const k = e.target.value as keyof typeof PRESETS | 'own';
-            setOwn(k === 'own');
-            if (k !== 'own') save({ cron: PRESETS[k] });
+            const every = e.target.value as Plan['every'] | 'own';
+            setOwn(every === 'own');
+            if (every === 'own') setText(cron || s.cron);
+            else set({ every });
           }}
         >
-          {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => (
-            <option key={k} value={k}>
-              {tx(`backup.${k}`)}
-            </option>
-          ))}
+          <option value="day">{tx('backup.everyDay')}</option>
+          <option value="week">{tx('backup.everyWeek')}</option>
+          <option value="month">{tx('backup.everyMonth')}</option>
+          <option value="hours">{tx('backup.everyHours')}</option>
           <option value="own">{tx('backup.ownCron')}</option>
         </select>
-        {own && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              save({ cron: cron.trim() });
-            }}
-          >
-            <input aria-label={tx('backup.cron')} required maxLength={100} spellCheck={false} value={cron} onChange={(e) => setCron(e.target.value)} />
-            <button className="btn">{tx('settings.save')}</button>
-          </form>
+        {own && <input aria-label={tx('backup.cron')} required maxLength={100} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />}
+        {!own && plan.every === 'hours' && (
+          <select aria-label={tx('backup.everyHours')} value={plan.hours} onChange={(e) => set({ hours: Number(e.target.value) })}>
+            {EVERY_HOURS.map((h) => (
+              <option key={h} value={h}>
+                {h === 1 ? tx('backup.everyHour') : tx('backup.everyNHours', h)}
+              </option>
+            ))}
+          </select>
         )}
+        {!own && plan.every === 'week' && (
+          <label>
+            {tx('backup.on')}
+            <select value={plan.weekday} onChange={(e) => set({ weekday: Number(e.target.value) })}>
+              {WEEKDAYS.map(({ d, name }) => (
+                <option key={d} value={d}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!own && plan.every === 'month' && (
+          <label>
+            {tx('backup.onDay')}
+            <select value={plan.day} onChange={(e) => set({ day: Number(e.target.value) })}>
+              {Array.from({ length: 28 }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!own && plan.every !== 'hours' && (
+          <label>
+            {tx('backup.at')}
+            <input type="time" required value={plan.time} onChange={(e) => set({ time: e.target.value })} />
+          </label>
+        )}
+        {cron !== s.cron && <button className="btn primary">{tx('settings.save')}</button>}
         <small>
           {own && `${tx('backup.cronHint')} `}
-          {tx('backup.zone', s.on ? s.zone : zone)}
+          {tx('backup.zone', (s.on ? s.zone : zone).replace(/_/g, ' '))}
         </small>
-      </div>
+      </form>
     </section>
   );
 }

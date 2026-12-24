@@ -633,9 +633,9 @@
   padding: 0 16px 16px;
 }
 
-.backup-when form {
+.backup-when label {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 

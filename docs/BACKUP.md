@@ -84,7 +84,11 @@ Backups go to the folder "Tasker backups". Tasker sees only files it has made it
 
 ## Schedule
 
-Choose a preset or write a cron expression with five parts: minute, hour, day of the month, month, weekday.
+Turn it on, choose every day, every week, every month or several times a day, set the time and press **Save**. The card
+shows when the next backup runs.
+
+For anything else there is **Custom (advanced)**: a cron expression with five parts, minute, hour, day of the month,
+month, weekday.
 
 | Expression | When |
 | --- | --- |

@@ -46,6 +46,29 @@ export const channelBody = z.object({ kind: z.enum(CHANNEL_KINDS), when: z.enum(
 export const scheduleBody = z.object({ on: z.boolean(), cron: z.string().trim().min(1).max(100), zone: z.string().min(1).max(64) });
 
 export type Schedule = z.infer<typeof scheduleBody>;
+
+/** A schedule as the form asks for it. Only what it needs of `time`, `weekday` and `day` counts. */
+export type Plan = { every: 'hours' | 'day' | 'week' | 'month'; hours: number; time: string; weekday: number; day: number };
+/** Hours that divide the day evenly. */
+export const EVERY_HOURS = [1, 2, 3, 4, 6, 8, 12];
+export const PLAN: Plan = { every: 'day', hours: 6, time: '03:00', weekday: 0, day: 1 };
+
+export function cronOf(p: Plan): string {
+  if (p.every === 'hours') return p.hours === 1 ? '0 * * * *' : `0 */${p.hours} * * *`;
+  const [h, m] = p.time.split(':').map(Number);
+  return `${m} ${h} ${p.every === 'month' ? p.day : '*'} * ${p.every === 'week' ? p.weekday : '*'}`;
+}
+
+/** `null`: the form cannot show this one, only the expression itself can. */
+export function planOf(cron: string): Plan | null {
+  const hours = cron === '0 * * * *' ? 1 : Number(/^0 \*\/(\d+) \* \* \*$/.exec(cron)?.[1]);
+  if (EVERY_HOURS.includes(hours)) return { ...PLAN, every: 'hours', hours };
+  const [, m, h, day, weekday] = /^([0-5]?\d) ([01]?\d|2[0-3]) (\*|[1-9]|1\d|2[0-8]) \* (\*|[0-6])$/.exec(cron) ?? [];
+  if (!m || !h || !day || !weekday || (day !== '*' && weekday !== '*')) return null;
+  const time = `${h.padStart(2, '0')}:${m.padStart(2, '0')}`;
+  if (day !== '*') return { ...PLAN, every: 'month', time, day: Number(day) };
+  return weekday === '*' ? { ...PLAN, time } : { ...PLAN, every: 'week', time, weekday: Number(weekday) };
+}
 type Stored = { id: string; name: string; on: boolean; /** Without the secrets. */ fields: Record<string, string>; /** The secrets that are there. */ secrets: string[]; error: string | null };
 export type BackupTarget = Stored & { kind: TargetKind; keep: number };
 export type BackupChannel = Stored & { kind: ChannelKind; when: 'always' | 'failed' };
