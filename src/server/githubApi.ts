@@ -69,7 +69,18 @@ export function githubApi(token: string, get: typeof fetch, write: () => Promise
       if (e instanceof GithubError && not.includes(e.status)) return null;
       throw e;
     });
-  const branch = (r: Repo): string => encodeURIComponent(r.default_branch).replace(/%2F/g, '/');
+  const branch = (r: Repo, name = r.default_branch): string => encodeURIComponent(name).replace(/%2F/g, '/');
+  /** A commit that no branch has yet. */
+  const make = async (r: Repo, base: string | null, parents: string[], changes: Change[], message: string): Promise<{ commit: string; tree: string }> => {
+    const at = `/repos/${r.full_name}/git`;
+    const tree = (
+      await call('POST', `${at}/trees`, {
+        ...(base ? { base_tree: base } : {}),
+        tree: changes.map((c) => ({ path: c.path, mode: '100644', type: 'blob', ...('text' in c ? { content: c.text } : { sha: c.sha }) })),
+      })
+    ).sha as string;
+    return { tree, commit: (await call('POST', `${at}/commits`, { message, tree, parents })).sha as string };
+  };
 
   return {
     repo: (name: string): Promise<Repo | null> => orNull(call('GET', `/repos/${name}`), 404),
@@ -85,29 +96,40 @@ export function githubApi(token: string, get: typeof fetch, write: () => Promise
       return out;
     },
     /** `null`: nothing was ever put into it. */
-    head: async (r: Repo): Promise<string | null> => ((await orNull(call('GET', `/repos/${r.full_name}/git/ref/heads/${branch(r)}`), 404, 409)) as any)?.object.sha ?? null,
+    head: async (r: Repo, name?: string): Promise<string | null> => ((await orNull(call('GET', `/repos/${r.full_name}/git/ref/heads/${branch(r, name)}`), 404, 409)) as any)?.object.sha ?? null,
     /** The first commit of an empty repository; only this way of the API can make one. */
     first: (r: Repo, path: string, text: string, message: string): Promise<unknown> => call('PUT', `/repos/${r.full_name}/contents/${path}`, { message, content: Buffer.from(text).toString('base64') }),
-    async files(r: Repo, commit: string): Promise<{ tree: string; files: Map<string, Entry> }> {
+    async files(r: Pick<Repo, 'full_name'>, commit: string): Promise<{ tree: string; files: Map<string, Entry> }> {
       const tree = (await call('GET', `/repos/${r.full_name}/git/commits/${commit}`)).tree.sha as string;
       const all = (await call('GET', `/repos/${r.full_name}/git/trees/${tree}?recursive=1`)) as { truncated: boolean; tree: (Entry & { type: string })[] };
       if (all.truncated) throw new GithubError(tx('github.tooLarge'));
       return { tree, files: new Map(all.tree.filter((e) => e.type === 'blob').map((e) => [e.path, e])) };
     },
     bytes: (repo: string, sha: string): Promise<Buffer> => call('GET', `/repos/${repo}/git/blobs/${sha}`, undefined, true),
-    store: async (r: Repo, b: Buffer): Promise<string> => (await call('POST', `/repos/${r.full_name}/git/blobs`, { content: b.toString('base64'), encoding: 'base64' })).sha,
-    /** Puts changes on top of `parent`. Fails if somebody else was faster. */
-    async commit(r: Repo, on: { commit: string; tree: string }, changes: Change[], message: string): Promise<{ commit: string; tree: string }> {
-      const at = `/repos/${r.full_name}/git`;
-      const tree = (
-        await call('POST', `${at}/trees`, {
-          base_tree: on.tree,
-          tree: changes.map((c) => ({ path: c.path, mode: '100644', type: 'blob', ...('text' in c ? { content: c.text } : { sha: c.sha }) })),
-        })
-      ).sha as string;
-      const commit = (await call('POST', `${at}/commits`, { message, tree, parents: [on.commit] })).sha as string;
-      await call('PATCH', `${at}/refs/heads/${branch(r)}`, { sha: commit, force: false });
-      return { commit, tree };
+    async store(r: Repo, b: Buffer): Promise<string> {
+      const { sha } = await call('POST', `/repos/${r.full_name}/git/blobs`, { content: b.toString('base64'), encoding: 'base64' });
+      // Git names bytes by what they are, so this tells that they arrived whole.
+      if (sha !== gitHash(b)) throw new GithubError(tx('github.failed'));
+      return sha;
+    },
+    /** Puts changes on top of a branch. Fails if somebody else was faster. */
+    async commit(r: Repo, on: { commit: string; tree: string }, changes: Change[], message: string, name?: string, before?: (commit: string) => void): Promise<{ commit: string; tree: string }> {
+      const made = await make(r, on.tree, [on.commit], changes, message);
+      before?.(made.commit);
+      await call('PATCH', `/repos/${r.full_name}/git/refs/heads/${branch(r, name)}`, { sha: made.commit, force: false });
+      return made;
+    },
+    /** A commit without a past: `base` with the changes. */
+    alone: (r: Repo, base: string | null, changes: Change[], message: string) => make(r, base, [], changes, message),
+    addBranch: (r: Repo, name: string, commit: string): Promise<unknown> => call('POST', `/repos/${r.full_name}/git/refs`, { ref: `refs/heads/${name}`, sha: commit }),
+    dropBranch: (r: Repo, name: string): Promise<unknown> => orNull(call('DELETE', `/repos/${r.full_name}/git/refs/heads/${branch(r, name)}`), 404, 422),
+    /** Puts the main branch on this commit, whatever was there. */
+    replace: (r: Repo, commit: string): Promise<unknown> => call('PATCH', `/repos/${r.full_name}/git/refs/heads/${branch(r)}`, { sha: commit, force: true }),
+    /** Everything that keeps commits: branches, tags and pull requests. */
+    async refs(r: Repo): Promise<string[]> {
+      const out: string[] = [];
+      for (const kind of ['heads', 'tags', 'pull']) out.push(...((await call('GET', `/repos/${r.full_name}/git/matching-refs/${kind}/`)) as { ref: string }[]).map((x) => x.ref));
+      return out;
     },
     me: async (): Promise<string> => (await call('GET', '/user')).login,
   };

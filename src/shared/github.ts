@@ -41,6 +41,13 @@ export type GithubSync = {
   at: string | null;
   error: string | null;
   running: boolean;
+  /** Somebody else has changed Tasker's files there. Nothing is sent until the person says whether to write over that. */
+  changedThere: boolean;
+  /**
+   * The readable copy at GitHub is to become an encrypted one. `key`: it stays as it is until the person says that they
+   * have saved the key. `go`: being replaced; until that is complete the readable copy is still there.
+   */
+  turning: 'key' | 'go' | null;
   when: GithubWhen;
   /** How many things have changed since it was sent. */
   changes: number;

@@ -1013,6 +1013,10 @@ export const githubSyncs = sqliteTable(
     /** When it was tried last, and how often in a row it went wrong. */
     triedAt: text('tried_at'),
     failures: integer('failures').notNull().default(0),
+    /** A readable copy is to become an encrypted one: `key` waits until the person has saved the key, `go` replaces it. */
+    turning: text('turning', { enum: ['key', 'go'] }),
+    /** The commit Tasker made last and, while it is being put there, the one after it. Anything else is by somebody else. */
+    tip: text('tip'),
     createdAt: text('created_at').notNull().default(now),
   },
   (t) => [index('github_sync_user_idx').on(t.userId), uniqueIndex('github_sync_repo_idx').on(t.repo)],

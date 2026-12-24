@@ -46,7 +46,13 @@ export function githubRoutes(ctx: DbCtx, g: GithubSyncs): Hono {
   });
   const mine = (c: Context): string | null => (g.owns(userOf(c).id, c.req.param('id') ?? '') ? c.req.param('id')! : null);
   app.delete('/projects/:id', (c) => (mine(c) ? change(c, () => g.unlink(mine(c)!)) : missing(c)));
-  app.post('/projects/:id/sync', (c) => (mine(c) ? change(c, () => g.sendNow(mine(c)!)) : missing(c)));
+  /** `replace`: write over what somebody else has changed there. */
+  app.post('/projects/:id/sync', async (c) => {
+    const replace = ((await c.req.json().catch(() => null)) as { replace?: unknown } | null)?.replace === true;
+    return mine(c) ? change(c, () => g.sendNow(mine(c)!, replace)) : missing(c);
+  });
+  /** They have saved the key, so the readable copy may be replaced by the encrypted one. */
+  app.post('/projects/:id/key-saved', (c) => (mine(c) ? change(c, () => g.keySaved(mine(c)!)) : missing(c)));
   app.patch('/projects/:id', async (c) => {
     if (!mine(c)) return missing(c);
     const b = githubWhenBody.safeParse(await c.req.json().catch(() => null));

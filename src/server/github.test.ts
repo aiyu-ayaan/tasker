@@ -10,7 +10,8 @@ import { buildApp } from './app.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { startGithub, type GithubSyncs } from './github.js';
-import { putFile } from './files.js';
+import { fileKey, putFile } from './files.js';
+import { imageStore } from './imageStore.js';
 import { imageBytes, putImage } from './images.js';
 import { exportProject, importProject, parseRows, rowsToJson, treeOf, type Rows } from './projectArchive.js';
 import { loadBootstrap } from './repo.js';
@@ -53,7 +54,7 @@ class FakeGithub {
   write(name: string, files: Record<string, string>): void {
     const tree = new Map(this.files(name));
     for (const [path, text] of Object.entries(files)) tree.set(path, this.blob(Buffer.from(text)));
-    this.heads.set(name, this.commit(this.tree(tree), [], 'by hand'));
+    this.heads.set(name, this.commit(this.tree(tree), this.heads.has(name) ? [this.heads.get(name)!] : [], 'by hand'));
   }
   tree(t: Map<string, string>): string {
     const id = sha('tree', JSON.stringify([...t].sort()));
@@ -70,6 +71,17 @@ class FakeGithub {
   }
   read(name: string, path: string): Buffer {
     return this.blobs.get(this.files(name).get(path)!)!;
+  }
+  /** Everything one still gets to from the branches of a repository. */
+  reachable(name: string): string {
+    const seen: string[] = [];
+    const walk = (id: string): void => {
+      const c = this.commits.get(id)!;
+      for (const [path, s] of this.trees.get(c.tree)!) seen.push(path, this.blobs.get(s)!.toString('latin1'));
+      c.parents.forEach(walk);
+    };
+    for (const [at, id] of this.heads) if (at.split('#')[0] === name) walk(id);
+    return seen.join('\n');
   }
   /** Everything that ever got there, also what was replaced since. */
   everything(): string {
@@ -99,14 +111,23 @@ class FakeGithub {
     const repo = this.repos.get(name);
     if (!repo) return json({ message: 'Not Found' }, 404);
     if (!rest) return json(repo);
-    if (rest === '/git/ref/heads/main') return this.heads.has(name) ? json({ object: { sha: this.heads.get(name) } }) : json({ message: 'Git Repository is empty.' }, 409);
+    // `main` stands under the name of the repository alone.
+    const branch = /^\/git\/refs?\/heads\/(.+)$/.exec(rest)?.[1];
+    const at = branch === 'main' ? name : `${name}#${branch}`;
+    if (branch && method === 'GET') return this.heads.has(at) ? json({ object: { sha: this.heads.get(at) } }) : json({ message: 'Not Found' }, 404);
+    if (branch && method === 'DELETE') return this.heads.delete(at), new Response(null, { status: 204 });
+    if (rest === '/git/refs') return this.heads.set(`${name}#${body.ref.slice(11)}`, body.sha), json({}, 201);
+    if (rest.startsWith('/git/matching-refs/')) {
+      const all = [...this.heads.keys()].filter((k) => k.split('#')[0] === name).map((k) => ({ ref: `refs/heads/${k.split('#')[1] ?? 'main'}` }));
+      return json(all.filter((x) => x.ref.startsWith(`refs/${rest.slice(19)}`)));
+    }
     if (rest.startsWith('/contents/')) return this.write(name, { [rest.slice(10)]: Buffer.from(body.content, 'base64').toString() }), json({}, 201);
     if (rest.startsWith('/git/commits/')) return json({ tree: { sha: this.commits.get(rest.slice(13))!.tree } });
     if (rest.startsWith('/git/trees/')) return json({ truncated: false, tree: [...this.trees.get(rest.slice(11))!].map(([path, s]) => ({ path, sha: s, type: 'blob', size: this.blobs.get(s)!.length })) });
     if (rest.startsWith('/git/blobs/')) return new Response(new Uint8Array(this.blobs.get(rest.slice(11))!));
     if (rest === '/git/blobs') return json({ sha: this.blob(Buffer.from(body.content, 'base64')) }, 201);
     if (rest === '/git/trees') {
-      const t = new Map(this.trees.get(body.base_tree));
+      const t = new Map(body.base_tree ? this.trees.get(body.base_tree)! : []);
       for (const e of body.tree as Any[]) {
         if (e.sha === null) assert.ok(t.delete(e.path), `${e.path} was not there`);
         else t.set(e.path, e.sha ?? this.blob(Buffer.from(e.content)));
@@ -114,9 +135,9 @@ class FakeGithub {
       return json({ sha: this.tree(t) }, 201);
     }
     if (rest === '/git/commits') return json({ sha: this.commit(body.tree, body.parents, body.message) }, 201);
-    if (rest === '/git/refs/heads/main') {
-      if (!this.commits.get(body.sha)!.parents.includes(this.heads.get(name)!)) return json({ message: 'Update is not a fast forward' }, 422);
-      this.heads.set(name, body.sha);
+    if (branch) {
+      if (!body.force && !this.commits.get(body.sha)!.parents.includes(this.heads.get(at)!)) return json({ message: 'Update is not a fast forward' }, 422);
+      this.heads.set(at, body.sha);
       return json({});
     }
     throw new Error(`${method} ${url.pathname}`);
@@ -157,7 +178,7 @@ const connect = async (cookie = anna): Promise<string> => {
 };
 const state = async (): Promise<Any> => (await send('GET', '/api/github')).body;
 /** Without what depends on the time. */
-const bare = ({ at, when, changes, next, waitUntil, ...s }: Any): Any => s;
+const bare = ({ at, when, changes, next, waitUntil, turning, changedThere, ...s }: Any): Any => s;
 const only = async (): Promise<Any> => (await state()).syncs[0];
 const link = async (id: string, body: Any): Promise<Any> => {
   const r = await send('PUT', `/api/github/projects/${id}`, body);
@@ -201,6 +222,11 @@ const counts = (id: string): Any => {
   return Object.fromEntries(['projects', 'marks', 'groups', 'milestones', 'releases', 'stages', 'pillars', 'terms', 'catalogs', 'notes', 'tasks'].map((k) => [k, b[k].length]));
 };
 
+const setUpGithub = async (): Promise<void> => {
+  await send('PATCH', '/api/server', { provider: { name: 'github', clientId: 'id', clientSecret: 'secret', origin: 'http://localhost' } });
+  await send('PUT', '/api/admin/github', { on: true });
+};
+
 beforeEach(async () => {
   n++;
   clock = Date.now();
@@ -213,8 +239,7 @@ beforeEach(async () => {
   cleanup.push(() => (s.stop(), c.sqlite.close()));
   app = buildApp(ctx, bus, { fetch: hub.fetch, github: sync });
   anna = await signUp('anna');
-  await send('PATCH', '/api/server', { provider: { name: 'github', clientId: 'id', clientSecret: 'secret', origin: 'http://localhost' } });
-  await send('PUT', '/api/admin/github', { on: true });
+  await setUpGithub();
 });
 
 describe('github sync', () => {
@@ -245,7 +270,7 @@ describe('github sync', () => {
   });
 
   it('sends a project in readable form, with only what changed the next time', async () => {
-    const { p, image, file, a } = await garden();
+    const { p, image, file, a, page } = await garden();
     await connect();
     assert.equal((await link(p.id, { name: 'garden', private: true, encrypted: false })).body.key, null);
     assert.deepEqual(bare(await only()), { projectId: p.id, repo: 'anna-hub/garden', private: true, encrypted: false, error: null, running: false });
@@ -263,7 +288,8 @@ describe('github sync', () => {
     await sync.send(p.id);
     assert.deepEqual(hub.calls, []);
 
-    hub.write('anna-hub/garden', { 'LICENSE': 'mine', 'pages/old.md': 'gone in Tasker' });
+    hub.write('anna-hub/garden', { LICENSE: 'mine' });
+    await send('PATCH', `/api/kind/note/${page.id}`, { version: ctx.sqlite.prepare('SELECT version FROM note WHERE id = ?').pluck().get(page.id), changes: { title: 'Renamed' } });
     await send('PATCH', `/api/kind/task/${a.id}`, { version: ctx.sqlite.prepare('SELECT version FROM task WHERE id = ?').pluck().get(a.id), changes: { title: 'Buy boards' } });
     later(61);
     await minute();
@@ -271,7 +297,8 @@ describe('github sync', () => {
     assert.equal((hub.calls as string[]).filter((c) => c.endsWith('/git/blobs')).length, 1);
     assert.match(hub.read('anna-hub/garden', 'tasks/Garden/Garden.md').toString(), /Buy boards/);
     assert.ok(hub.files('anna-hub/garden').has('LICENSE'));
-    assert.ok(!hub.files('anna-hub/garden').has('pages/old.md'));
+    assert.ok(hub.files('anna-hub/garden').has('pages/Garden/Renamed.md'));
+    assert.ok(!hub.files('anna-hub/garden').has('pages/Garden/Notes a b.md'));
   });
 
   it('brings everything back as a new project, with numbers and links of its own', async () => {
@@ -375,8 +402,8 @@ describe('github sync', () => {
     assert.match((await link(shed.id, { name: 'garden', private: true, encrypted: false, replace: true })).body.error, /Another project/);
     await send('DELETE', `/api/github/projects/${p.id}`);
     assert.equal((await link(shed.id, { name: 'garden', private: true, encrypted: false })).body.ask, 'replace');
-    // Its history can be read by anybody who sees the repository.
-    assert.match((await link(shed.id, { name: 'garden', private: true, encrypted: true, replace: true })).body.error, /history/);
+    // Replacing that for good could take away the only copy of the garden.
+    assert.match((await link(shed.id, { name: 'garden', private: true, encrypted: true, replace: true })).body.error, /another project/);
     assert.equal((await link(shed.id, { name: 'garden', private: true, encrypted: false, replace: true })).status, 200);
     assert.ok(!hub.read('anna-hub/garden', '.tasker/data.json').toString().includes('roses'));
   });
@@ -627,5 +654,299 @@ describe('github sync', () => {
       await send('DELETE', `/api/github/projects/${p.id}`);
     }
     assert.deepEqual(got, [200, 200, 200, 200, 200, 429, 429]);
+  });
+
+  describe('a readable copy becomes an encrypted one', () => {
+    const REPO = 'anna-hub/garden';
+    const WORDS = ['Garden', 'secret-text', 'roses', 'Compost', 'seeds and soil', 'IHDR'];
+    const nothingReadable = (): void => {
+      const seen = hub.reachable(REPO);
+      for (const word of WORDS) assert.ok(!seen.includes(word), word);
+    };
+    const body = { name: 'garden', private: true, encrypted: true };
+    const turn = async (): Promise<Any> => {
+      const g = await kept();
+      hub.write(REPO, { LICENSE: 'mine' });
+      await sync.send(g.p.id, true);
+      const asked = await link(g.p.id, body);
+      assert.deepEqual([asked.status, asked.body.ask], [409, 'replace']);
+      assert.match(asked.body.error, /history/);
+      const { key } = (await link(g.p.id, { ...body, replace: true })).body;
+      return { ...g, key };
+    };
+    const saved = async (id: string): Promise<void> => {
+      assert.equal((await send('POST', `/api/github/projects/${id}/key-saved`)).status, 200);
+      await sync.idle();
+    };
+    const fileCount = (id: string): Any => ctx.sqlite.prepare('SELECT count(*) FROM file WHERE project_id = ?').pluck().get(id);
+
+    it('only after the key is saved, with nothing readable left in it', async () => {
+      const { p, key } = await turn();
+      const before = hub.heads.get(REPO);
+      assert.equal((await only()).turning, 'key');
+      await task(p.id);
+      later(60 * 24 * 7);
+      await minute();
+      assert.match((await send('POST', `/api/github/projects/${p.id}/sync`)).body.error, /key first/);
+      assert.equal(hub.heads.get(REPO), before);
+
+      await saved(p.id);
+      const s = await only();
+      assert.deepEqual([s.error, s.turning, s.encrypted], [null, null, true]);
+      nothingReadable();
+      assert.equal(hub.read(REPO, 'LICENSE').toString(), 'mine');
+      assert.deepEqual([...hub.heads.keys()], [REPO]);
+      const back = await restore({ repo: REPO, key });
+      assert.equal(back.error, null);
+      assert.deepEqual(counts(back.projectId), counts(p.id));
+      assert.equal(fileCount(back.projectId), 1);
+
+      // From here on it is an ordinary encrypted one.
+      await task(p.id, 'After');
+      later(61);
+      await minute();
+      assert.equal((await only()).error, null);
+      assert.equal(hub.commits.get(hub.heads.get(REPO)!)!.parents.length, 1);
+    });
+
+    it('leaves the old copy as it is whenever something goes wrong, and finishes later', async () => {
+      const { p, key } = await turn();
+      const before = hub.heads.get(REPO);
+      const steps: [(method: string, path: string) => boolean, () => Response][] = [
+        [(m, path) => m === 'POST' && path.endsWith('/git/blobs'), () => new Response('{}', { status: 500 })],
+        [(m, path) => m === 'POST' && path.endsWith('/git/blobs'), () => new Response(JSON.stringify({ sha: 'something else arrived' }))],
+        [(m, path) => m === 'POST' && path.endsWith('/git/refs'), () => new Response('{}', { status: 500 })],
+        [(m, path) => m === 'PATCH' && path.endsWith('/heads/main'), () => new Response('{}', { status: 500 })],
+      ];
+      for (const [i, [fails, answer]] of steps.entries()) {
+        hub.instead = (m, path) => (fails(m, path) ? answer() : null);
+        if (i === 0) await saved(p.id);
+        else {
+          later(60 * 24);
+          await minute();
+        }
+        assert.ok((await only()).error, `step ${i}`);
+        assert.equal((await only()).turning, 'go');
+        assert.equal(hub.heads.get(REPO), before, `step ${i}`);
+      }
+      // What was stored cannot be opened again.
+      const data = hub.trees.get(hub.commits.get(hub.heads.get(`${REPO}#tasker-encrypting`)!)!.tree)!;
+      assert.ok(data.has('.tasker/data'));
+      hub.instead = (m, path) => (m === 'GET' && path.includes('/git/blobs/') && !path.endsWith(hub.files(REPO).get('.tasker/data.json')!) ? new Response('garbage') : null);
+      later(60 * 24);
+      await minute();
+      assert.ok((await only()).error);
+      assert.equal(hub.heads.get(REPO), before);
+
+      hub.instead = null;
+      later(60 * 24);
+      await minute();
+      assert.equal((await only()).error, null);
+      nothingReadable();
+      assert.equal((await restore({ repo: REPO, key })).error, null);
+    });
+
+    it('takes from the old copy what the server does not have any more', async () => {
+      const { p, key, file } = await turn();
+      const { assets } = await exportProject(ctx, p.id);
+      const name = assets.find((a) => hub.files(REPO).has(`files/${a.name}`) && hub.read(REPO, `files/${a.name}`).toString() === 'seeds and soil')!.name;
+      await imageStore(ctx).delete(fileKey(p.id, file.id));
+      assert.equal(await (await exportProject(ctx, p.id)).assets.find((a) => a.name === name)!.read(), null);
+      await saved(p.id);
+      assert.equal((await only()).error, null);
+      nothingReadable();
+      const back = await restore({ repo: REPO, key });
+      assert.equal(back.error, null);
+      const again = (await exportProject(ctx, back.projectId)).assets;
+      assert.ok((await Promise.all(again.map((a) => a.read()))).some((b) => b?.toString() === 'seeds and soil'));
+    });
+
+    it('keeps what somebody commits meanwhile, and stops if it is turned off', async () => {
+      const { p } = await turn();
+      let once = true;
+      hub.instead = (m, path) => {
+        if (once && m === 'POST' && path.endsWith('/git/commits')) (once = false), hub.write(REPO, { 'mine.txt': 'just now' });
+        return null;
+      };
+      await saved(p.id);
+      assert.equal((await only()).error, null);
+      assert.equal(hub.read(REPO, 'mine.txt').toString(), 'just now');
+      nothingReadable();
+    });
+
+    it('stops if the sync is turned off meanwhile', async () => {
+      const { p } = await turn();
+      const before = hub.heads.get(REPO);
+      hub.instead = (m, path) => {
+        if (m === 'POST' && path.endsWith('/git/commits')) sync.unlink(p.id);
+        return null;
+      };
+      await saved(p.id);
+      assert.equal(hub.heads.get(REPO), before);
+    });
+
+    it('not while other branches would still show it', async () => {
+      const { p } = await kept();
+      hub.heads.set(`${REPO}#old`, hub.heads.get(REPO)!);
+      assert.match((await link(p.id, { ...body, replace: true })).body.error, /\(old\)/);
+      assert.equal((await only()).encrypted, false);
+      hub.heads.delete(`${REPO}#old`);
+      assert.equal((await link(p.id, { ...body, replace: true })).status, 200);
+      hub.heads.set(`${REPO}#new`, hub.heads.get(REPO)!);
+      const before = hub.heads.get(REPO);
+      await saved(p.id);
+      assert.match((await only()).error, /\(new\)/);
+      assert.equal(hub.heads.get(REPO), before);
+    });
+
+    it('takes several hours if there are many files, and keeps the old copy until then', async () => {
+      const { p } = await turn();
+      for (let i = 0; i < 350; i++) await putFile(ctx, p.id, new File([`file ${i}`], `${i}.txt`));
+      const before = hub.heads.get(REPO);
+      await saved(p.id);
+      assert.equal(hub.heads.get(REPO), before);
+      for (let i = 0; i < 3; i++) {
+        later(61);
+        await minute();
+      }
+      assert.equal((await only()).error, null);
+      assert.ok(hub.files(REPO).size > 350);
+      nothingReadable();
+    });
+  });
+
+  describe('several devices and servers', () => {
+    const REPO = 'anna-hub/garden';
+    const press = (id: string, body?: Any): Promise<Any> => send('POST', `/api/github/projects/${id}/sync`, body);
+    const pushes = (): number => hub.calls.filter((c) => c.startsWith('PATCH')).length;
+
+    it('makes one commit, whichever and however many devices ask', async () => {
+      const { p } = await kept();
+      await task(p.id);
+      later(3);
+      const all = await Promise.all([press(p.id), press(p.id), send('POST', '/api/github/due'), press(p.id)]);
+      await sync.idle();
+      assert.ok(all.every((r) => r.status === 200));
+      assert.equal(pushes(), 1);
+      assert.equal((await press(p.id)).status, 429);
+      // Every device sees the same: sent, nothing waiting.
+      const s = await only();
+      assert.deepEqual([s.changes, s.error, s.next], [0, null, null]);
+      // And pressing without a change makes none.
+      later(3);
+      assert.equal((await press(p.id)).status, 200);
+      await sync.idle();
+      assert.equal(pushes(), 1);
+    });
+
+    it('sends what is saved while it sends with the next one', async () => {
+      const { p } = await kept();
+      await task(p.id, 'First');
+      later(61);
+      let once = true;
+      let saving: Promise<Any> | null = null;
+      hub.instead = (m, path) => {
+        if (once && m === 'POST' && path.endsWith('/git/trees')) (once = false), (saving = task(p.id, 'From the phone'));
+        return null;
+      };
+      await minute();
+      await saving;
+      const read = (): string => hub.read(REPO, '.tasker/data.json').toString();
+      assert.ok(read().includes('First') && !read().includes('From the phone'));
+      assert.ok((await only()).changes >= 1);
+      later(61);
+      await minute();
+      assert.ok(read().includes('From the phone'));
+    });
+
+    for (const encrypted of [false, true]) {
+      it(`does not write over what another Tasker sent, ${encrypted ? 'encrypted' : 'readable'}`, async () => {
+        const { p } = await garden();
+        await connect();
+        const { key } = (await link(p.id, { name: 'garden', private: true, encrypted })).body;
+        // The second one: brought back from the same repository, and kept there.
+        const other = createDbCtx(join(dir, `other${n}.db`));
+        migrate(other.db, { migrationsFolder: 'db/migrations' });
+        const bus2 = new EventBus();
+        const second = startGithub(other, bus2, { fetch: hub.fetch, every: 3600_000, pause: 0, now: () => clock });
+        cleanup.push(() => (second.stop(), other.sqlite.close()));
+        const app2 = buildApp(other, bus2, { fetch: hub.fetch, github: second });
+        const [app1, ctx1, sync1, anna1] = [app, ctx, sync, anna];
+        const on = (two: boolean, cookie: string): void => void ([app, ctx, sync, anna] = two ? [app2, other, second, cookie] : [app1, ctx1, sync1, anna1]);
+        on(true, '');
+        const cookie = await signUp('anna');
+        on(true, cookie);
+        await setUpGithub();
+        await connect();
+        const back = await restore({ repo: REPO, keep: true, ...(encrypted ? { key } : {}) });
+        assert.equal(back.error, null);
+        await make('task', { projectId: back.projectId, title: 'Only on the second' });
+        await sync.send(back.projectId, true);
+        assert.equal((await only()).error, null);
+        const theirs = hub.heads.get(REPO);
+
+        on(false, '');
+        await task(p.id, 'Only on the first');
+        later(61);
+        await minute();
+        const s = await only();
+        assert.match(s.error, /somebody else/);
+        assert.deepEqual([s.changedThere, s.next, s.encrypted], [true, null, encrypted]);
+        assert.equal(hub.heads.get(REPO), theirs);
+        // It does not go on asking GitHub, nor does an ordinary press write over it.
+        later(60 * 24);
+        await press(p.id);
+        await sync.idle();
+        assert.equal(hub.heads.get(REPO), theirs);
+
+        assert.equal((await press(p.id, { replace: true })).status, 200);
+        await sync.idle();
+        assert.deepEqual([(await only()).error, (await only()).changedThere], [null, false]);
+        assert.notEqual(hub.heads.get(REPO), theirs);
+
+        // Now it is the second that has to ask.
+        on(true, cookie);
+        await make('task', { projectId: back.projectId, title: 'Again' });
+        later(61);
+        await minute();
+        assert.equal((await only()).changedThere, true);
+      });
+    }
+
+    it('goes on after a commit that only touches other files, and knows its own if the answer got lost', async () => {
+      const { p } = await kept();
+      hub.write(REPO, { LICENSE: 'mine' });
+      await task(p.id);
+      later(61);
+      await minute();
+      assert.equal((await only()).error, null);
+      assert.equal(hub.read(REPO, 'LICENSE').toString(), 'mine');
+
+      hub.instead = (m, path) => {
+        if (m !== 'PATCH') return null;
+        // It arrives, but nobody hears of it.
+        hub.instead = null;
+        hub.heads.set(REPO, [...hub.commits.keys()].at(-1)!);
+        return new Response('{}', { status: 502 });
+      };
+      await task(p.id);
+      later(61);
+      await minute();
+      assert.ok((await only()).error);
+      later(61);
+      await minute();
+      assert.deepEqual([(await only()).error, (await only()).changedThere], [null, false]);
+    });
+
+    it('asks before it writes over a page that was changed on GitHub', async () => {
+      const { p } = await kept();
+      const page = [...hub.files(REPO).keys()].find((f) => f.startsWith('pages/'))!;
+      hub.write(REPO, { [page]: 'by hand' });
+      await task(p.id);
+      later(61);
+      await minute();
+      assert.equal((await only()).changedThere, true);
+      assert.equal(hub.read(REPO, page).toString(), 'by hand');
+    });
   });
 });

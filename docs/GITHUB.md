@@ -48,7 +48,7 @@ In the menu of a project choose **Keep on GitHub**. Only the owner of the projec
 can see it and whether the copy is encrypted, then **Start**.
 
 - Sub-projects go along.
-- It goes one way, from Tasker to GitHub. What somebody changes in Tasker's files on GitHub is written over. Other files in
+- It goes one way, from Tasker to GitHub. If somebody changes Tasker's files on GitHub, Tasker stops and asks before it writes over them. Other files in
   the repository are left alone.
 - Not sent: the trash, who the project is shared with, accounts and settings.
 - A repository that already has something else in it is refused.
@@ -78,6 +78,32 @@ anybody presses:
 - If GitHub asks for a break, nothing at all is sent for as long as it says, and at least 15 minutes. This also holds after a restart.
 - If something goes wrong, Tasker waits 15 minutes, then 30, then an hour, up to a day. If only you can put it right, for example
   because the repository was deleted, it stops and says so.
+
+### Several devices, several servers
+
+Computers and phones do not send anything to GitHub themselves. They save to your Tasker server, and only the server sends. So all of
+them show the same state, and pressing **Sync now** on two of them makes one commit. What a phone has changed without a connection
+goes along after the phone has reached the server again.
+
+Two Tasker servers can keep the same repository, for example after a restore. Tasker remembers the commit it made last. If there is
+another one that changed Tasker's files, it sends nothing and asks: bring that copy back as a new project first, or replace it with
+this one. Commits that only touch your own files are no reason to stop.
+
+### From readable to encrypted
+
+**Encrypt this copy** in **Keep on GitHub** replaces a readable copy with an encrypted one in the same repository:
+
+1. You get the key and confirm that you have saved it. Until then nothing changes.
+2. Tasker collects the encrypted copy in a branch beside the readable one, `tasker-encrypting`. With many files this can take some hours.
+3. It checks that everything arrived and that the key opens the data. A picture or file that the server no longer has is taken from the readable copy.
+4. In one step the encrypted copy takes the place of the readable one, and the history goes. Files that Tasker did not make stay as they are.
+
+If anything goes wrong before the last step, the readable copy is still there, and Tasker goes on later. It refuses if the repository
+holds another project, or if other branches, tags or pull requests would still show the readable copy.
+
+**Good to know:** GitHub may keep the old commits for a while, and shows them to somebody who may see the repository and has their exact
+address. Copies that others made stay with them. If nobody must be able to read the old copy, set the project up in a new repository and
+delete the old one on GitHub yourself.
 
 **Stop** ends it. The repository stays on GitHub as it is.
 

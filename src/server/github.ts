@@ -41,6 +41,8 @@ const README = 'README.md';
 const OURS = /^(?:\.tasker|files|pages|tasks|design)\//;
 const marker = z.object({ app: z.literal('tasker'), format: z.literal(1), encrypted: z.boolean() });
 const NOTE = 'Synced by Tasker';
+/** The branch in which an encrypted copy is collected before it takes the place of a readable one. */
+const BESIDE = 'tasker-encrypting';
 
 /** Each batch of new files is a commit, so that a long first time does not start over. */
 const BATCH = 40;
@@ -64,7 +66,7 @@ const MAX_FILE = 95 * 1024 * 1024;
 const MAX_DATA = 300 * 1024 * 1024;
 
 type Sync = { project_id: string; user_id: string; repo: string; private: number; sealed_key: string | null; hash: string | null; at: string | null; error: string | null;
-  mode: GithubWhen['mode']; every: number; changes: number; tried_at: string | null; failures: number };
+  mode: GithubWhen['mode']; every: number; changes: number; tried_at: string | null; failures: number; turning: 'key' | 'go' | null; tip: string | null };
 
 /* --------------------------------------------------------------------- Key */
 
@@ -108,7 +110,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   const takeBreak = (user: string, until: number): void => void ctx.sqlite.prepare('UPDATE github_account SET not_before = ? WHERE user_id = ?').run(new Date(until).toISOString(), user);
   const write = (user: string) => async (): Promise<void> => {
     const list = lastHour(writes, user);
-    if (list.length >= WRITES_AN_HOUR) throw new GithubError(tx('github.busy'), 429, false, list.at(-1)! + HOUR);
+    if (list.length >= WRITES_AN_HOUR) throw new GithubError(tx('github.busy'), 0, false, list.at(-1)! + HOUR);
     const wait = (list.at(-1) ?? 0) + pause - now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     list.push(now());
@@ -164,27 +166,129 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     };
   }
 
+  /** The repository, and what is in its main branch. */
+  async function visit(s: Sync, key: string | null) {
+    const api = apiOf(s.user_id);
+    const repo = await api.repo(s.repo);
+    if (!repo) throw stuck(tx('github.gone', s.repo));
+    if (repo.permissions?.push === false) throw stuck(tx('github.mayNotWrite', s.repo));
+    // Somebody opened it on GitHub. What is readable does not go there without being asked again.
+    if (!key && s.private && !repo.private) throw stuck(tx('github.nowPublic', s.repo));
+    let head = await api.head(repo);
+    if (!head) {
+      await api.first(repo, README, tx('github.readmeSealed'), tx('github.commit'));
+      head = await api.head(repo);
+      if (!head) throw new GithubError(tx('github.refused', 404));
+    }
+    const there = await api.files(repo, head);
+    const known = s.tip?.split(' ') ?? [];
+    if (known.length && !known.includes(head)) {
+      // Another Tasker that keeps the same project there, or somebody by hand. Their own files are no reason to stop.
+      const mine = (files: Map<string, Entry>): string => [...files.values()].filter((f) => f.path === README || OURS.test(f.path)).map((f) => `${f.path} ${f.sha}`).sort().join('\n');
+      const now = mine(there.files);
+      let same = false;
+      for (const commit of known) {
+        const was = await api.files(repo, commit).catch((e: unknown) => {
+          // It is not there any more, so nobody can tell.
+          if (e instanceof GithubError && [404, 409, 422].includes(e.status)) return null;
+          throw e;
+        });
+        if (was && mine(was.files) === now) same = true;
+      }
+      if (!same) throw stuck(tx('github.changedThere', s.repo));
+    }
+    return { api, repo, head, ...there };
+  }
+  /** Kept before the branch moves: if the answer gets lost, Tasker still knows its own commit. */
+  const moving = (project: string, from: string) => (to: string): void => void ctx.sqlite.prepare('UPDATE github_sync SET tip = ? WHERE project_id = ?').run(`${from} ${to}`, project);
+
+  /**
+   * Whether a readable copy can be replaced for good. Not if it is of another project, which may exist nowhere else,
+   * and not if something besides the main branch would go on showing it.
+   */
+  async function mayReplace(api: GithubApi, repo: Repo, files: Map<string, Entry>, project: string): Promise<void> {
+    const data = files.get(DATA);
+    if (data) {
+      const there = parseRows((await api.bytes(repo.full_name, data.sha)).toString('utf8'))['project']!;
+      // The copy of a project has its sub-projects in it, and one of them is not all of it.
+      const top = there.find((p) => !there.some((x) => x['id'] === p['parent_id']));
+      if (top?.['id'] !== project) throw stuck(tx('github.otherProject', repo.full_name));
+    }
+    const others = (await api.refs(repo)).filter((x) => x !== `refs/heads/${repo.default_branch}` && x !== `refs/heads/${BESIDE}`);
+    if (others.length) throw stuck(tx('github.otherBranches', repo.full_name, others.slice(0, 3).map((x) => x.replace(/^refs\/(heads|tags)\//, '')).join(', ')));
+  }
+
+  /**
+   * Puts an encrypted copy in the place of a readable one and its history away. Everything is collected in a branch
+   * beside it, over several times if need be, and checked. Until the one last step the old copy is as it was.
+   */
+  async function encryptCopy(s: Sync, key: string, archive: Archive): Promise<string> {
+    const { api, repo, head, tree, files } = await visit(s, key);
+    await mayReplace(api, repo, files, s.project_id);
+    // The old copy may be the last place where a picture or file still is.
+    const assets = archive.assets.map((x) => {
+      const old = files.get(`files/${x.name}`);
+      return old ? { ...x, read: async () => (await x.read()) ?? (await api.bytes(repo.full_name, old.sha)) } : x;
+    });
+    const { texts, blobs, hash } = await contents({ ...archive, assets }, key);
+
+    const started = await api.head(repo, BESIDE);
+    const beside = started ? await api.files(repo, started) : null;
+    let at = started && beside ? { commit: started, tree: beside.tree } : null;
+    const there = new Map([...(beside?.files ?? [])].map(([path, f]) => [path, f.sha]));
+    let batch: Change[] = [];
+    const keep = async (): Promise<void> => {
+      if (!batch.length) return;
+      if (at) at = await api.commit(repo, at, batch, tx('github.commit'), BESIDE);
+      else await api.addBranch(repo, BESIDE, (at = await api.alone(repo, null, batch, tx('github.commit'))).commit);
+      batch = [];
+    };
+    for (const [path, read] of blobs) {
+      // Files never change under their name, and the name depends on the key. The data does change.
+      if (path !== SEALED && there.has(path)) continue;
+      const bytes = await read();
+      if (!bytes || bytes.length > MAX_FILE) {
+        if (path === SEALED) throw new GithubError(tx('github.tooLarge'));
+        continue;
+      }
+      const sha = await api.store(repo, bytes);
+      there.set(path, sha);
+      batch.push({ path, sha });
+      if (batch.length >= BATCH) await keep();
+    }
+    await keep();
+
+    // What arrived has to open with the key before what can be read without it goes.
+    await openBytes(await keyFor(key), SEALED, new Uint8Array(await api.bytes(repo.full_name, there.get(SEALED)!)) as Bytes);
+    const next = await api.alone(repo, tree, [
+      ...[...texts].map(([path, text]) => ({ path, text })),
+      ...[...blobs.keys()].flatMap((path) => (there.has(path) ? [{ path, sha: there.get(path)! }] : [])),
+      ...[...files.keys()].filter((path) => OURS.test(path) && !texts.has(path) && !blobs.has(path)).map((path) => ({ path, sha: null })),
+    ], tx('github.commit'));
+    // Somebody may have committed, or turned the sync off, while this went on.
+    if ((await api.head(repo)) !== head) throw new GithubError(tx('github.failed'), 409);
+    if (syncOf(s.project_id)?.turning !== 'go') return hash;
+    moving(s.project_id, head)(next.commit);
+    await api.replace(repo, next.commit);
+    // Only encrypted files are in it, so it does no harm if this fails.
+    await api.dropBranch(repo, BESIDE).catch(() => undefined);
+    return hash;
+  }
+
   /** `again`: also if nothing has changed since. */
   async function push(s: Sync, again: boolean): Promise<void> {
     if (!isOwner(ctx, s.user_id, s.project_id)) throw stuck(tx('github.notYours'));
     const key = openKey(s);
     if (!key && isSealedTree(s.project_id)) throw stuck(tx('github.needsEncryption'));
     const archive = await exportProject(ctx, s.project_id);
+    if (s.turning && key) {
+      const hash = await encryptCopy(s, key, archive);
+      ctx.sqlite.prepare('UPDATE github_sync SET hash = ?, at = ?, error = NULL, failures = 0, turning = NULL WHERE project_id = ? AND repo = ?').run(hash, new Date(now()).toISOString(), s.project_id, s.repo);
+      return;
+    }
     const { texts, blobs, hash } = await contents(archive, key);
     if (hash !== s.hash || again) {
-      const api = apiOf(s.user_id);
-      const repo = await api.repo(s.repo);
-      if (!repo) throw stuck(tx('github.gone', s.repo));
-      if (repo.permissions?.push === false) throw stuck(tx('github.mayNotWrite', s.repo));
-      // Somebody opened it on GitHub. What is readable does not go there without being asked again.
-      if (!key && s.private && !repo.private) throw stuck(tx('github.nowPublic', s.repo));
-      let head = await api.head(repo);
-      if (!head) {
-        await api.first(repo, README, texts.get(README)!, tx('github.commit'));
-        head = await api.head(repo);
-        if (!head) throw new GithubError(tx('github.refused', 404));
-      }
-      const { tree, files } = await api.files(repo, head);
+      const { api, repo, head, tree, files } = await visit(s, key);
       let at = { commit: head, tree };
 
       const changes: Change[] = [...texts].flatMap(([path, text]) => (files.get(path)?.sha === gitHash(text) ? [] : [{ path, text }]));
@@ -201,13 +305,14 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
         if (path === SEALED && hash === s.hash && files.has(path)) continue;
         batch.push({ path, sha: await api.store(repo, bytes) });
         if (batch.length >= BATCH) {
-          at = await api.commit(repo, at, batch, tx('github.commit'));
+          at = await api.commit(repo, at, batch, tx('github.commit'), undefined, moving(s.project_id, at.commit));
           batch = [];
         }
       }
       for (const path of files.keys()) if (OURS.test(path) && !texts.has(path) && !blobs.has(path)) changes.push({ path, sha: null });
       changes.push(...batch);
-      if (changes.length) await api.commit(repo, at, changes, tx('github.commit'));
+      if (changes.length) await api.commit(repo, at, changes, tx('github.commit'), undefined, moving(s.project_id, at.commit));
+      else moving(s.project_id, at.commit)(at.commit);
     }
     ctx.sqlite.prepare('UPDATE github_sync SET hash = ?, at = ?, error = NULL, failures = 0 WHERE project_id = ? AND repo = ?').run(hash, new Date(now()).toISOString(), s.project_id, s.repo);
   }
@@ -225,6 +330,8 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   /** Something is wrong that only the person can put right. */
   const isStuck = (s: Sync): boolean => s.failures < 0;
 
+  const changedThere = (s: Sync): boolean => s.error === tx('github.changedThere', s.repo);
+
   /** Until when not even the button sends anything. */
   const waitUntil = (s: Sync): number | null => {
     const until = Math.max(breakOf(s.user_id), s.tried_at ? timeOf(s.tried_at) + APART_BY_HAND : 0);
@@ -232,9 +339,12 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   };
   /** When it goes by itself, `null`: not at all, or there is nothing to send. */
   function nextOf(s: Sync): number | null {
-    if (s.mode === 'manual' || isStuck(s) || (!s.changes && !s.error)) return null;
+    if (s.turning === 'key' || isStuck(s)) return null;
+    // Once the person has said yes to replacing a readable copy, it goes on until it is done.
+    const turning = s.turning === 'go';
+    if (!turning && (s.mode === 'manual' || (!s.changes && !s.error))) return null;
     const last = timeOf(s.at);
-    const due = s.mode === 'time' ? last + s.every * HOUR : s.changes >= s.every ? 0 : last + LONGEST;
+    const due = turning ? 0 : s.mode === 'time' ? last + s.every * HOUR : s.changes >= s.every ? 0 : last + LONGEST;
     // After it went wrong, each time twice as long: 15 minutes, 30, an hour, and at last a day.
     const apart = Math.min(APART * 2 ** Math.max(0, s.failures - 1), LONGEST);
     return Math.max(due, timeOf(s.tried_at) + apart, breakOf(s.user_id));
@@ -268,8 +378,10 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
         const g = e instanceof GithubError ? e : null;
         if (g?.until) takeBreak(s!.user_id, g.until);
         ctx.sqlite
-          .prepare('UPDATE github_sync SET error = ?, failures = CASE WHEN ? THEN -1 ELSE max(failures, 0) + 1 END WHERE project_id = ?')
-          .run(known(e) ? (e as Error).message : tx('github.failed'), g?.stuck ? 1 : 0, project);
+          .prepare('UPDATE github_sync SET error = ?, failures = CASE WHEN ? THEN -1 ELSE max(failures, 0) + ? END WHERE project_id = ?')
+          .run(known(e) ? (e as Error).message : tx('github.failed'), g?.stuck ? 1 : 0,
+            // Tasker's own limit is no failure: much was sent, and more goes in an hour.
+            g?.until && !g.status ? 0 : 1, project);
       } finally {
         running.delete(project);
       }
@@ -279,11 +391,19 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   }
 
   /** The button. Also this way not more often than GitHub likes. */
-  function sendNow(project: string): void {
+  function sendNow(project: string, replace = false): void {
     const s = syncOf(project);
-    const until = s && !running.has(project) ? waitUntil(s) : null;
+    // The answer to a question, so it need not wait like a second press. A break that GitHub asks for still counts.
+    const answer = !!s && replace && changedThere(s) && !running.has(project);
+    const until = !s || running.has(project) ? null : answer ? (breakOf(s.user_id) > now() ? breakOf(s.user_id) : null) : waitUntil(s);
     if (until) throw new GithubError(tx('github.waitAMoment', Math.ceil((until - now()) / MINUTE)), 429);
+    if (s?.turning === 'key') throw new GithubError(tx('github.saveKeyFirst'));
+    if (answer) ctx.sqlite.prepare('UPDATE github_sync SET tip = NULL WHERE project_id = ?').run(project);
     void send(project, true);
+  }
+  /** The person has the key. Now what can be read without it may go. */
+  function keySaved(project: string): void {
+    if (ctx.sqlite.prepare("UPDATE github_sync SET turning = 'go' WHERE project_id = ? AND turning = 'key'").run(project).changes) void send(project, true);
   }
 
   const syncs = (): Sync[] => all<Sync>('SELECT * FROM github_sync');
@@ -330,7 +450,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
       on: true,
       account: a ? { login: a.login } : null,
       syncs: all<Sync>('SELECT * FROM github_sync WHERE user_id = ?', user).map((s) => ({
-        projectId: s.project_id, repo: s.repo, private: !!s.private, encrypted: !!s.sealed_key, at: s.at, error: s.error, running: running.has(s.project_id),
+        projectId: s.project_id, repo: s.repo, private: !!s.private, encrypted: !!s.sealed_key, at: s.at, error: s.error, running: running.has(s.project_id), turning: s.turning, changedThere: changedThere(s),
         when: whenOf(s), changes: s.changes, next: isoOf(nextOf(s)), waitUntil: isoOf(waitUntil(s)),
       })),
       restore: restores.get(user) ?? null,
@@ -353,14 +473,14 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   const setWhen = (project: string, w: GithubWhen): void =>
     void ctx.sqlite.prepare('UPDATE github_sync SET mode = ?, every = ? WHERE project_id = ?').run(w.mode, w.mode === 'time' ? w.hours : w.mode === 'changes' ? w.count : 0, project);
 
-  const readMarker = async (api: GithubApi, repo: Repo): Promise<{ files: Map<string, Entry>; encrypted: boolean | null }> => {
+  const readMarker = async (api: GithubApi, repo: Repo): Promise<{ head: string | null; files: Map<string, Entry>; encrypted: boolean | null }> => {
     const head = await api.head(repo);
-    if (!head) return { files: new Map(), encrypted: null };
+    if (!head) return { head, files: new Map(), encrypted: null };
     const { files } = await api.files(repo, head);
     const entry = files.get(MARKER);
-    if (!entry) return { files, encrypted: null };
+    if (!entry) return { head, files, encrypted: null };
     try {
-      return { files, encrypted: marker.parse(JSON.parse((await api.bytes(repo.full_name, entry.sha)).toString('utf8'))).encrypted };
+      return { head, files, encrypted: marker.parse(JSON.parse((await api.bytes(repo.full_name, entry.sha)).toString('utf8'))).encrypted };
     } catch (e) {
       if (e instanceof GithubError) throw e;
       throw new ArchiveError(tx('github.damaged', MARKER));
@@ -384,13 +504,15 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     const api = apiOf(user);
     const name = `${account.login}/${b.name}`;
     const old = await api.repo(name);
+    let turning = false;
     if (old) {
       if (old.private !== b.private) throw new GithubError(tx(old.private ? 'github.isPrivate' : 'github.isPublic', name));
       const { files, encrypted } = await readMarker(api, old);
       if (encrypted === null && [...files.keys()].some((f) => !/^(README\.md|LICENSE|\.gitignore)$/i.test(f))) throw new GithubError(tx('github.otherContent', name));
-      // Its history would still show everything.
-      if (b.encrypted && encrypted === false) throw new GithubError(tx('github.wasReadable', name));
-      if (encrypted !== null && !b.replace) throw new GithubAsk(tx('github.replace', name), 'replace');
+      // Its history would still show everything, so that has to go too.
+      turning = b.encrypted && encrypted === false;
+      if (turning) await mayReplace(api, old, files, project);
+      if (encrypted !== null && !b.replace) throw new GithubAsk(tx(turning ? 'github.replaceReadable' : 'github.replace', name), 'replace');
     }
     if (!old) {
       const made = lastHour(newRepos, user);
@@ -400,8 +522,11 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     const repo = old ?? (await api.create(b.name, b.private, NOTE));
     const key = b.encrypted ? newSyncKey() : null;
     // The files there were encrypted with another key, under other names; they go with the first sending.
+    // It would go on with the key from before, which nobody would have any more.
+    if (running.has(project)) throw new GithubError(tx('github.sendingNow'));
     store(project, user, repo.full_name, repo.private, key, b.when);
-    void send(project, true);
+    if (turning) ctx.sqlite.prepare("UPDATE github_sync SET turning = 'key' WHERE project_id = ?").run(project);
+    else void send(project, true);
     return { key };
   }
 
@@ -428,7 +553,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
       const api = apiOf(user);
       const repo = await api.repo(b.repo);
       if (!repo) throw new GithubError(tx('github.gone', b.repo));
-      const { files, encrypted } = await readMarker(api, repo);
+      const { head, files, encrypted } = await readMarker(api, repo);
       const data = files.get(encrypted ? SEALED : DATA);
       if (encrypted === null || !data) throw new GithubError(tx('github.noProject', b.repo));
       if (encrypted && !b.key?.trim()) throw new GithubAsk(tx('github.keyNeeded'), 'key');
@@ -461,6 +586,8 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
           const id = await importProject(ctx, user, rows, fetchOne, (done, total) => Object.assign(mine, { done, total }));
           if (b.keep && repo.permissions?.push !== false && !one('SELECT 1 FROM github_sync WHERE repo = ? COLLATE NOCASE', repo.full_name)) {
             store(id, user, repo.full_name, repo.private, secret && bare(secret).match(/.{1,4}/g)!.join('-'), { mode: 'time', hours: 1 });
+            // Whoever else still sends there shows with the first sending.
+            ctx.sqlite.prepare('UPDATE github_sync SET tip = ? WHERE project_id = ?').run(head, id);
           }
           mine.projectId = id;
           bus.publish({ type: 'access' }, null, { projects: [], people: [user] });
@@ -498,7 +625,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   };
 
   return {
-    on, state, connect, disconnect, link, unlink, key, repos, restore, forgetRestore, send, sendNow, setWhen, admin, turn, tick,
+    on, state, connect, disconnect, link, unlink, key, repos, restore, forgetRestore, send, sendNow, keySaved, setWhen, admin, turn, tick,
     owns: (user: string, project: string): boolean => !!syncOf(project) && syncOf(project)!.user_id === user,
     idle: (): Promise<unknown> => line,
     stop: (): void => {
