@@ -65,6 +65,14 @@
   line-height: 1;
 }
 
+.set-face {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 32px;
+}
+
 .set-who {
   min-width: 0;
 }
@@ -172,6 +180,24 @@
 
 .set-ctl a.btn {
   text-decoration: none;
+}
+
+/* The button of the browser is hidden, not gone: the keyboard still reaches it. */
+.pick-file {
+  position: relative;
+  overflow: hidden;
+}
+
+.pick-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pick-file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .set-line {

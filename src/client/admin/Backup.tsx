@@ -244,7 +244,7 @@ function Files({ info, me, busy, act, say }: { info: BackupAdmin; me: Account; b
           {me.owner && <p>{tx('backup.fromFileHint')}</p>}
         </div>
         {me.owner && (
-          <label className="btn backup-file">
+          <label className="btn pick-file">
             {tx(sending ? 'backup.uploading' : 'backup.fromFile')}
             <input
               type="file"

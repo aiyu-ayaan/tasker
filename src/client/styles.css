@@ -393,6 +393,19 @@ dd {
   color: var(--ink);
 }
 
+.face-img {
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: -0.35em;
+}
+.live-face .face-img,
+.set-face .face-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .provider-icon {
   flex: none;
   vertical-align: -0.22em;

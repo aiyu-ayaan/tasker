@@ -1,3 +1,4 @@
+import { Face } from '../Face.js';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ShareInfo, ShareLevel, ShareRole } from '@shared/api.js';
 import { withSubProjects } from '@shared/projectMode.js';
@@ -98,7 +99,7 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
               {info.people.map((p) => (
                 <li key={p.id}>
                   <span className="tk-name">
-                    {p.avatar} {p.name || p.email}
+                    <Face avatar={p.avatar} /> {p.name || p.email}
                   </span>
                   <span className="tk-meta">{p.name ? p.email : ''}</span>
                   <RolePick

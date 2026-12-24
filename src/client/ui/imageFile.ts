@@ -126,6 +126,18 @@ async function fit(bitmap: ImageBitmap, scale: number, limit: number): Promise<B
   return best;
 }
 
+const FACE = 256;
+
+/** The middle of a picture as a small square, for a profile. */
+export async function avatarOf(file: File): Promise<Blob> {
+  const whole = await createImageBitmap(file).catch(() => null);
+  if (!whole) throw new ImageRejected(tx('avatar.notAPicture'));
+  const edge = Math.min(whole.width, whole.height);
+  const square = await createImageBitmap(whole, (whole.width - edge) >> 1, (whole.height - edge) >> 1, edge, edge);
+  whole.close();
+  return encode(square, Math.min(1, FACE / edge), 0.85).finally(() => square.close());
+}
+
 /** Zeichnet das Bild in der gewünschten Größe und kodiert es als WebP. */
 async function encode(bitmap: ImageBitmap, scale: number, quality: number): Promise<Blob> {
   const width = Math.max(1, Math.round(bitmap.width * scale));

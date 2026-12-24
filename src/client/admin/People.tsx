@@ -1,3 +1,4 @@
+import { Face } from '../Face.js';
 import { useEffect, useState } from 'react';
 import { api, type Account, type Person } from '../api.js';
 import { Code, message, Row } from '../ui/setParts.js';
@@ -76,7 +77,8 @@ export function People({ me, say, onHandedOver }: { me: Account; say: Say; onHan
       {people.map((p) => (
         <div key={p.id}>
           <Row
-            label={`${p.avatar} ${p.name}${p.id === me.id ? ` (${tx('settings.you')})` : ''}${role(p)}`}
+            icon={<Face avatar={p.avatar} />}
+            label={` ${p.name}${p.id === me.id ? ` (${tx('settings.you')})` : ''}${role(p)}`}
             hint={tx('settings.personMeta', p.email, p.projects, p.lastSeenAt ? new Date(p.lastSeenAt).toLocaleDateString() : tx('settings.never'))}
           >
             {/* The server refuses the rest: administrators leave the owner and each other alone. */}

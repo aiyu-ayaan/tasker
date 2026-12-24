@@ -1,3 +1,4 @@
+import { Face as Picture } from '../Face.js';
 import { createContext, useContext, useState } from 'react';
 import { nameOf, type Person } from '../liveSocket.js';
 import { goTo } from '../presence.js';
@@ -67,7 +68,7 @@ function Face({ person, writing }: Row) {
   const name = nameOf(person);
   return (
     <span className={`live-face ${writing ? 'writing' : ''}`} style={{ '--h': tagHue(name) } as React.CSSProperties} aria-hidden="true">
-      {person.avatar || name.trim().slice(0, 1).toUpperCase()}
+      <Picture avatar={person.avatar} otherwise={name.trim().slice(0, 1).toUpperCase()} />
     </span>
   );
 }

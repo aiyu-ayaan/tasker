@@ -1,3 +1,4 @@
+import { Face } from '../Face.js';
 import { useEffect, useRef, useState } from 'react';
 import { withSubProjects } from '@shared/projectMode.js';
 import { effectiveTags } from '@shared/inherit.js';
@@ -332,7 +333,9 @@ export function Sidebar({
       </div>
 
       <button className="side-user" onClick={onProfile} title={tx('sidebar.profileAndSettings')}>
-        <span className="avatar">{account.avatar || '🙂'}</span>
+        <span className="avatar">
+          <Face avatar={account.avatar} />
+        </span>
         <span className="su-name">{account.name || tx('sidebar.account')}</span>
       </button>
 

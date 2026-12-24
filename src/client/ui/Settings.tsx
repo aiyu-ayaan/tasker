@@ -1,3 +1,6 @@
+import { avatarOf } from './imageFile.js';
+import { isPicture } from '../../shared/avatar.js';
+import { Face } from '../Face.js';
 import { useEffect, useState } from 'react';
 import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
 import { FONTS, type Font, type Settings } from '@shared/model.js';
@@ -68,7 +71,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
             'account',
             <>
               <span className="set-avatar" aria-hidden="true">
-                {account.avatar}
+                <Face avatar={account.avatar} />
               </span>
               <span className="set-who">
                 <b>{account.name}</b>
@@ -139,14 +142,55 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
       .then((r) => onAccount(r.account))
       .catch((e: unknown) => say(message(e, tx('dialogs.savingFailed'))));
   };
+  const picture = (what: () => Promise<{ account: Account }>): void => {
+    void what().then(
+      (r) => {
+        onAccount(r.account);
+        say(tx('settings.pictureSaved'));
+      },
+      (e: unknown) => say(message(e, tx('dialogs.savingFailed'))),
+    );
+  };
   const providers = other ? [...new Set([...other.connected.map((c) => c.provider), ...other.available])] : [];
 
   return (
     <>
       <h3>{tx('settings.profile')}</h3>
-      <Row label={tx('settings.avatar')} hint={tx('settings.avatarHint')}>
-        <NameInput className="avatar-in" value={account.avatar} onCommit={(avatar) => save({ avatar })} />
+      <Row label={tx('settings.picture')} hint={tx('settings.pictureHint')}>
+        <span className="set-face">
+          <Face avatar={account.avatar} />
+        </span>
+        <label className="btn pick-file">
+          {tx('settings.pictureUpload')}
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) picture(async () => api.uploadPicture(await avatarOf(file)));
+            }}
+          />
+        </label>
+        {other?.connected.map(
+          (c) =>
+            c.picture && (
+              <button key={c.provider + c.email} className="btn" onClick={() => picture(() => api.takePicture(c.provider))}>
+                <ProviderIcon of={c.provider} /> {tx('settings.pictureFrom', tx(`settings.provider.${c.provider}`))}
+              </button>
+            ),
+        )}
+        {isPicture(account.avatar) && (
+          <button className="btn ghost" onClick={() => save({ avatar: '' })}>
+            {tx('settings.pictureRemove')}
+          </button>
+        )}
       </Row>
+      {!isPicture(account.avatar) && (
+        <Row label={tx('settings.avatar')} hint={tx('settings.avatarHint')}>
+          <NameInput className="avatar-in" value={account.avatar} onCommit={(avatar) => save({ avatar })} />
+        </Row>
+      )}
       <Row label={tx('dialogs.name')}>
         <NameInput value={account.name} onCommit={(name) => save({ name })} />
       </Row>

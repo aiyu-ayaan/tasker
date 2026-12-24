@@ -1,3 +1,4 @@
+import { Face } from '../Face.js';
 import { Fragment, useEffect, useState } from 'react';
 import { AI_USAGE_DAYS, type AiUsage as Usage } from '@shared/ai.js';
 import { api } from '../api.js';
@@ -71,7 +72,7 @@ export function AiUsage({ stamp }: { stamp: unknown }) {
                   <tr>
                     <th scope="row">
                       <button type="button" disabled={!p.models.length} aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
-                        <span aria-hidden="true">{p.avatar}</span> {p.name}
+                        <Face avatar={p.avatar} /> {p.name}
                         <small>{p.email}</small>
                       </button>
                     </th>

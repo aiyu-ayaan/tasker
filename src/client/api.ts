@@ -46,7 +46,7 @@ export type Provider = 'google' | 'github' | 'microsoft';
 export type ServerInfo = { signup: boolean; providers: { provider: Provider; clientId: string; hasSecret: boolean }[] };
 
 /** Where else one can sign in from, with the address there. */
-export type Connections = { connected: { provider: Provider; email: string }[]; available: Provider[]; password: boolean };
+export type Connections = { connected: { provider: Provider; email: string; /** Whether there is one to take over. */ picture: boolean }[]; available: Provider[]; password: boolean };
 
 /** Signed in there, but not connected to an account here yet. `taken`: one here has the same email. */
 export type PendingSignIn = { provider: Provider; email: string; taken: boolean };
@@ -362,6 +362,8 @@ export const api = {
 
   logout: () => post<{ ok: true }>('/api/logout'),
 
+  uploadPicture: (picture: Blob) => request<{ account: Account }>('/api/account/picture', { method: 'PUT', headers: { 'content-type': picture.type }, body: picture }),
+  takePicture: (from: Provider) => post<{ account: Account }>(`/api/account/picture/${from}`, {}),
   updateAccount: (patch: { name?: string; avatar?: string }) =>
     request<{ account: Account }>('/api/account', {
       method: 'PATCH',

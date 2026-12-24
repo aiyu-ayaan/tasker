@@ -1,3 +1,4 @@
+import { Face } from '../Face.js';
 import { useState, type FormEvent } from 'react';
 import type { AiAdmin, AiGroup, AiPerson } from '@shared/ai.js';
 import { api } from '../api.js';
@@ -33,7 +34,9 @@ export function AiGroups({ ai, act }: { ai: AiAdmin; act: Act }) {
               </div>
               <span className="ai-faces" aria-hidden="true">
                 {members.slice(0, 5).map((p) => (
-                  <span key={p.id}>{p.avatar}</span>
+                  <span key={p.id}>
+                    <Face avatar={p.avatar} />
+                  </span>
                 ))}
                 {members.length > 5 && <small>+{members.length - 5}</small>}
               </span>
@@ -111,7 +114,7 @@ function GroupForm({ g, ai, act, onClose }: { g: AiGroup | null; ai: AiAdmin; ac
                     setMembers(next);
                   }}
                 />
-                <span aria-hidden="true">{p.avatar}</span>
+                <Face avatar={p.avatar} />
                 <span>
                   {p.name} <small>{p.email}</small>
                 </span>
@@ -155,7 +158,7 @@ function PersonRow({ p, groups, act }: { p: AiPerson; groups: AiGroup[]; act: Ac
     <li className="ai-person">
       <div className="ai-what">
         <b>
-          <span aria-hidden="true">{p.avatar}</span> {p.name}
+          <Face avatar={p.avatar} /> {p.name}
         </b>
         <small>{p.email}</small>
       </div>
