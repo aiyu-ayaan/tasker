@@ -31,6 +31,7 @@ import {
   onAiLeft,
   ApiError,
   api,
+  unanswered,
   type ArchivePage,
   type Bootstrap,
   type DrawingOwner,
@@ -40,6 +41,7 @@ import {
   type TrashList,
 } from './api.js';
 import { inTurn } from './inTurn.js';
+import { localCopy, mayKeep, type Kept } from './localCopy.js';
 import { lostIn, Outbox, putBack, type Change } from './outbox.js';
 import { draw, drop, editOf, find, newKey, ownId, perform, placeOf, stepsOf, upsert, type Entity, type Fields, type Work } from './work.js';
 import { MS_STATUS } from './ui/icons.js';
@@ -156,6 +158,8 @@ type State = {
   trash: TrashList['entries'] | null;
   trashDays: number;
 
+  /** How many changes wait for the connection. */
+  waiting: number;
   /** False if it did not work. */
   load: () => Promise<boolean>;
   setScope: (scope: string) => void;
@@ -526,14 +530,18 @@ export const useStore = create<State>((set, get) => ({
   trash: null,
   trashDays: 30,
 
+  waiting: 0,
   load: async () => {
     set({ loading: true, error: null });
     try {
-      const [came, settings] = await Promise.all([api.bootstrap(), get().guest ? get().settings : api.settings()]);
+      const { boot: came, settings } = await fromServer();
       const strays = came.strays ?? [];
       if (sealer.any || strays.length) await startOpening();
       base = came;
-      const boot = overlaid(came);
+      await restore();
+      keepCopy(settings);
+      // Something may have been sent while the queue was read.
+      const boot = overlaid(base);
       const known = (id: string): boolean => boot.projects.some((p) => p.id === id);
       // Opened by its link there is exactly one project.
       const scope = FILE ? (boot.projects[0]?.id ?? 'all') : get().scope === 'all' || known(get().scope) ? get().scope : 'all';
@@ -569,6 +577,8 @@ export const useStore = create<State>((set, get) => ({
       return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : tx('store.loadingFailed');
+      // Started from the local copy, and the session is over: a fresh page asks who is there.
+      if (outdated && (e as Partial<ApiError>).status === 401) location.reload();
       // What is there already stays on the screen.
       if (!get().boot) set({ error: message, loading: false });
       else set({ loading: false });
@@ -1715,8 +1725,66 @@ const overlaid = (boot: Bootstrap): Bootstrap => outbox.changes.reduce((b, c) =>
 const samePlan = (a: Bootstrap, b: Bootstrap): boolean =>
   (Object.keys(a) as (keyof Bootstrap)[]).every((k) => k === 'notes' || a[k] === b[k]);
 
+let restored: Promise<void> | null = null;
+/** Lays what the last time left over the data and sends it, before anything new. All at once: what is not in the queue is forgotten. */
+const restore = (): Promise<void> =>
+  (restored ??= mayCopy()
+    ? localCopy.changes().then((left) => outbox.add(...left.map((c) => worked(c.title, c.works, c.many, c.key))))
+    : Promise.resolve());
+
+/** Something opened by its link alone is not all there is. */
+const mayCopy = (): boolean => !FILE && !useStore.getState().guest;
+
+/** What is there is the local copy; the server has not answered yet. */
+let outdated = false;
+const RETRY_MS = 5000;
+let retry: ReturnType<typeof setTimeout> | null = null;
+
+/** What the server has, or without a connection what it said last. */
+async function fromServer(): Promise<Kept> {
+  const { guest, settings, boot } = useStore.getState();
+  try {
+    const [came, now] = await Promise.all([api.bootstrap(), guest ? settings : api.settings()]);
+    outdated = false;
+    return { boot: came, settings: now };
+  } catch (e) {
+    const kept = !boot && mayCopy() && unanswered(e) ? await localCopy.kept() : null;
+    outdated ||= !!kept;
+    // The change stream only loads again after it was there once.
+    if (outdated) {
+      if (retry) clearTimeout(retry);
+      retry = setTimeout(() => void useStore.getState().load(), RETRY_MS);
+    }
+    if (kept) return kept;
+    throw e;
+  }
+}
+
+let copyTimer: ReturnType<typeof setTimeout> | null = null;
+let copied: Bootstrap | null = null;
+/** Writes down what the server said, a moment later, because it often says several things in a row. */
+function keepCopy(settings = useStore.getState().settings): void {
+  if (outdated || !base || base === copied || !mayCopy()) return;
+  copied = base;
+  if (copyTimer) clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => base && void localCopy.keep(base, settings), 1000);
+}
+
+/** How many changes the server does not have yet. */
+export const unsent = (): number => outbox.changes.filter((c) => !c.sent).length;
+
+/** For signing out: takes the local copy and what still waits off this device. */
+export async function forgetCopy(): Promise<void> {
+  if (copyTimer) clearTimeout(copyTimer);
+  outbox.changes = [];
+  await localCopy.forget();
+}
+/** Before that: gives what is on its way the time to arrive. */
+export const flushed = (): Promise<void> => outbox.flushed();
+
 function show(): void {
   const s = useStore.getState();
+  keepCopy();
   const boot = base && overlaid(base);
   useStore.setState({
     ...(boot && boot !== s.boot ? { boot, ws: s.boot && s.ws && samePlan(s.boot, boot) ? s.ws : new Workspace(boot) } : {}),
@@ -1731,7 +1799,11 @@ function know(change: (boot: Bootstrap) => Bootstrap): void {
 }
 
 const outbox = new Outbox({
-  changed: () => show(),
+  changed: () => {
+    localCopy.only(new Set(outbox.changes.map((c) => c.key)));
+    show();
+    if (useStore.getState().waiting) useStore.setState({ waiting: unsent() });
+  },
   refused: (change, message) => {
     useStore.setState((s) => ({
       undoStack: s.undoStack.filter((u) => u.change !== change),
@@ -1743,8 +1815,9 @@ const outbox = new Outbox({
     void useStore.getState().load();
   },
   // "Undo" stays with the message.
-  held: () => useStore.setState({ toast: tx('store.waiting'), toastLink: null }),
+  held: () => useStore.setState({ waiting: unsent(), toast: tx('store.waiting'), toastLink: null }),
   settle: async (done) => {
+    useStore.setState({ waiting: 0 });
     if (done.every((c) => c.known)) return true;
     const s = useStore.getState();
     if (done.some((c) => c.over || c.reload)) return s.load();
@@ -1761,7 +1834,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', () => outbox.hurry());
   // The browser asks before it closes a tab with changes that nobody else has yet.
   window.addEventListener('beforeunload', (e) => {
-    if (outbox.changes.some((c) => !c.sent)) e.preventDefault();
+    if (outbox.changes.some((c) => !c.sent && !localCopy.has(c.key))) e.preventDefault();
   });
 }
 
@@ -1771,11 +1844,11 @@ const nameOf = (o: unknown): string => {
 };
 
 /** A change made of works. */
-function worked(title: string, works: Work[], many?: number): Change {
+function worked(title: string, works: Work[], many?: number, key = newKey()): Change {
   return {
     title,
     many,
-    key: newKey(),
+    key,
     works,
     mustExist: !works.every((w) => w.do === 'purge' || (w.do === 'steps' && w.steps.every((s) => s.op === 'trash'))),
     over: (b) => works.reduce(draw, b),
@@ -1800,6 +1873,8 @@ function queue(change: Change, message: string | null, undoable: boolean): void 
   const before = useStore.getState();
   outbox.add(change);
   const after = useStore.getState();
+  const { key, title, many, works } = change;
+  if (works && before.boot && after.boot && mayCopy() && mayKeep(works, [before.boot, after.boot])) void localCopy.add({ key, title, many, works });
   const lost = before.boot && after.boot ? lostIn(before.boot, after.boot) : {};
   const entries = (before.trash ?? []).filter((e) => !after.trash?.includes(e));
   const made = (change.works ?? []).flatMap((w) => (w.do === 'create' ? [w] : []));

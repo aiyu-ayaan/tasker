@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, type Account } from './api.js';
+import { api, type Account, type ApiError } from './api.js';
+import { localCopy } from './localCopy.js';
 import { connectEvents } from './events.js';
 import { connectLive } from './live.js';
 import { DETACHED } from './detached.js';
@@ -11,7 +12,7 @@ import { EncryptionDialog, LockedNote } from './ui/Encryption.js';
 import { ShareDialog } from './ui/Share.js';
 import { GITHUB_BACK, GithubDialog } from './ui/Github.js';
 import { doneCandidates } from '@shared/outline.js';
-import { archiveWorkspace, currentProjectId, onlyTasks, pageAlone, partsOf, scopeProjectIds, shownNote, TABS, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
+import { archiveWorkspace, currentProjectId, flushed, forgetCopy, onlyTasks, pageAlone, partsOf, scopeProjectIds, shownNote, TABS, unsent, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
 import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
 import { HelpDialog, MarksDialog } from './ui/dialogs.js';
@@ -112,6 +113,7 @@ export function App() {
             return new Promise<never>(() => {});
           }
         }
+        void localCopy.signedIn(r.account);
         setAccount(r.account);
         // How connecting an account elsewhere went; without anyone signed in, the sign-in screen says it.
         const news = oauthNews();
@@ -124,7 +126,11 @@ export function App() {
           if (back) useStore.getState().showGithub(back);
         }
       })
-      .catch(() => setAccount(null))
+      .catch(async (e: unknown) => {
+        const gone = (e as Partial<ApiError>).status === 401;
+        if (gone) void localCopy.signedIn(null);
+        setAccount(gone || FILE ? null : await localCopy.lastAccount());
+      })
       .finally(() => setReady(true));
   }, []);
 
@@ -142,7 +148,10 @@ export function App() {
           setReset(null);
           // What one may do there depends on who one is.
           if (FILE) location.reload();
-          else setAccount(a);
+          else {
+            void localCopy.signedIn(a);
+            setAccount(a);
+          }
         }}
       />
     );
@@ -299,6 +308,10 @@ function Shell({
   }, [shownTitle]);
 
   async function logout() {
+    await flushed();
+    const waiting = unsent();
+    if (waiting && !confirm(tx('app.signOutWaiting', waiting))) return;
+    await forgetCopy();
     await api.logout().catch(() => undefined);
     onLogout();
   }
@@ -456,9 +469,9 @@ function Shell({
             {access?.owner && <span className="by">{tx('share.sharedBy', access.owner.name)}</span>}
             {looking && !pageAlone(state) && <span className="by">{tx('share.viewOnly')}</span>}
 
-            {offline && (
-              <span className="offline" title={tx('app.changesFromOtherDevicesAre')}>
-                {tx('app.offline')}
+            {(offline || state.waiting > 0) && (
+              <span className="offline" title={tx(state.waiting ? 'app.waitingHint' : 'app.changesFromOtherDevicesAre')}>
+                {state.waiting ? tx('app.waiting', state.waiting) : tx('app.offline')}
               </span>
             )}
 

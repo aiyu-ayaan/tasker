@@ -121,6 +121,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The server itself has not answered: no connection, or something in between speaks for it. As in `Outbox.run`. */
+export const unanswered = (e: unknown): boolean => {
+  const status = (e as Partial<ApiError> | null)?.status ?? 0;
+  return status < 300 || status >= 502;
+};
+
 /** What is still on its way may be about the same things: it goes first. Set by the store. */
 let ahead: () => Promise<void> = async () => {};
 export const goesFirst = (fn: typeof ahead): void => void (ahead = fn);

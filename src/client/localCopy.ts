@@ -125,7 +125,11 @@ export class LocalCopy {
 
   async keep(boot: Bootstrap, settings: Settings): Promise<void> {
     const { user } = this;
-    if (user) await this.then((s) => s.put(`boot/${user}`, { boot: readable(boot), settings } satisfies Kept));
+    if (!user) return;
+    await this.then(async (s) => {
+      // Somebody else may have signed in in another tab: what the server says is then for them.
+      if (((await s.get('last')) as Account | undefined)?.id === user) await s.put(`boot/${user}`, { boot: readable(boot), settings } satisfies Kept);
+    });
   }
   async kept(): Promise<Kept | null> {
     const { user } = this;

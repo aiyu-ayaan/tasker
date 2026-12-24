@@ -100,6 +100,12 @@ describe('the local copy', () => {
     // The session is over: without the server nobody gets in.
     await copy.signedIn(null);
     assert.equal(await new LocalCopy(s).lastAccount(), null);
+    // Another tab still shows Anna's while Ben has signed in: what it gets now is his.
+    const tab = new LocalCopy(s);
+    await tab.signedIn(person('anna'));
+    await copy.signedIn(person('ben'));
+    await tab.keep(boot({ shared: ['his'] }), settings);
+    assert.ok(!JSON.stringify([...s.all]).includes('his'));
     // Anna finds hers again.
     await copy.signedIn(person('anna'));
     assert.equal((await copy.changes()).length, 1);
