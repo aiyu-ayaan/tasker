@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type Account, type ApiError } from './api.js';
+import { keepApp } from './sealedFiles.js';
 import { localCopy } from './localCopy.js';
 import { connectEvents } from './events.js';
 import { connectLive } from './live.js';
@@ -75,8 +76,10 @@ const DepGraph = lazy(() => import('./ui/DepGraph.js'));
 /** Der Skill Tree ebenso. */
 const SkillTree = lazy(() => import('./ui/SkillTree.js'));
 // Das Designbuch bringt seinen eigenen Editor (ProseMirror) mit – erst laden, wenn es gebraucht wird.
-const DesignBook = lazy(() => import('./design/DesignBook.js'));
-const Notes = lazy(() => import('./notes/Notes.js'));
+const loadDesign = () => import('./design/DesignBook.js');
+const loadNotes = () => import('./notes/Notes.js');
+const DesignBook = lazy(loadDesign);
+const Notes = lazy(loadNotes);
 import { LayoutSwitch } from './ui/Cards.js';
 import { ModePick } from './ui/ModePick.js';
 import type { ProjectMode } from '@shared/model.js';
@@ -195,6 +198,11 @@ function Shell({
   }, [load]);
   useEffect(() => {
     if (account && !FILE) void useStore.getState().loadGithub();
+  }, [account?.id]);
+
+  // While developing the parts have other names. Loaded once, the big views are there without a connection too.
+  useEffect(() => {
+    if (account && import.meta.env.PROD) void keepApp().then(() => Promise.all([loadDesign(), loadNotes()])).catch(console.warn);
   }, [account?.id]);
 
   const answered = !!ws || !!error;

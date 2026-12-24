@@ -36,6 +36,35 @@ function worker(pages: Record<string, (s: string) => string | null>, serve: (pat
     },
   };
 }
+
+test('the app opens without a connection, and nothing the server says about people is kept', async () => {
+  const on: Record<string, (e: unknown) => void> = {};
+  const kept = new Map<string, Response>();
+  const path = (r: string | { url: string }): string => (typeof r === 'string' ? r : new URL(r.url).pathname);
+  const cache = { match: async (r: string) => kept.get(path(r))?.clone(), put: async (r: string, res: Response) => void kept.set(path(r), res) };
+  const caches = { open: async () => cache, delete: async () => kept.clear() };
+  let online = true;
+  const said = (p: string): Response => (p.startsWith('/assets/') ? new Response('code') : new Response('<div id="root">', { headers: { 'content-type': 'text/html' } }));
+  const fetch = async (r: { url: string }): Promise<Response> => {
+    if (!online) throw new TypeError('Failed to fetch');
+    return said(path(r));
+  };
+  const self = { addEventListener: (k: string, f: (e: unknown) => void) => (on[k] = f), clients: {}, location: { origin: 'https://t' } };
+  vm.runInNewContext(readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8'), { self, fetch, caches, URL, Response, Promise });
+  const get = (p: string, mode: string): Promise<Response> | null => {
+    let out: Promise<Response> | null = null;
+    on['fetch']!({ request: { url: `https://t${p}`, method: 'GET', mode }, respondWith: (r: Promise<Response>) => (out = r) });
+    return out;
+  };
+  await get('/p1/plan', 'navigate');
+  await get('/assets/a-1.js', 'cors');
+  for (const p of ['/api/bootstrap', '/api/me']) assert.equal(get(p, 'cors'), null, p);
+  assert.equal(get('/api/oauth/google', 'navigate'), null);
+  online = false;
+  assert.equal(await (await get('/p2/notes', 'navigate'))?.text(), '<div id="root">');
+  assert.equal(await (await get('/assets/a-1.js', 'cors'))?.text(), 'code');
+  assert.deepEqual([...kept.keys()].sort(), ['/', '/assets/a-1.js']);
+});
 const upper = (s: string): string => s.toUpperCase();
 const sealed = (path: string, range: string | null): Response =>
   new Response(range ? 'piece' : 'content', {

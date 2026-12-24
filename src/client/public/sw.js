@@ -1,7 +1,9 @@
 /**
  * Pictures and files of encrypted projects reach the browser sealed. This stands in between and
  * lets an open page of the app open them, so `<img>`, players and downloads need not know.
- * It has no keys and stores nothing.
+ * It has no keys and stores none of that.
+ *
+ * It also keeps the app itself, the same for everybody, so that it opens without a connection. Never what `/api` says.
  */
 const PATH = /^\/api\/(bilder|files)\/[^/]+$/;
 
@@ -9,9 +11,52 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 // After a forced reload a page is without its worker until it asks.
 self.addEventListener('message', (e) => e.data === 'claim' && e.waitUntil(self.clients.claim()));
+// What the page loaded before this was here.
+self.addEventListener('message', (e) => e.data?.keep && e.waitUntil(Promise.allSettled([page(new Request('/')), ...e.data.keep.map((url) => part(new Request(url)))])));
+
+const APP = 'app';
+const OTHERS = /^\/(api|admin|mcp|live)(\/|$)/;
+const PARTS = /^\/(assets\/.+|splash\.css|favicon\.svg)$/;
+
+async function page(request) {
+  const cache = await caches.open(APP);
+  const kept = await cache.match('/');
+  const res = await fetch(request).catch((e) => {
+    if (kept) return kept;
+    throw e;
+  });
+  if (res === kept || (kept && res.status >= 502)) return kept;
+  if (res.ok && res.headers.get('content-type')?.startsWith('text/html')) {
+    const text = await res.clone().text();
+    // Not the sign-in page of a public network.
+    if (text.includes('id="root"')) {
+      // The parts of an older version are of no use any more.
+      if (kept && (await kept.clone().text()) !== text) await caches.delete(APP);
+      await (await caches.open(APP)).put('/', res.clone()).catch(() => {});
+    }
+  }
+  return res;
+}
+
+async function part(request) {
+  const cache = await caches.open(APP);
+  const kept = await cache.match(request);
+  // Names in `assets` carry a hash and never change.
+  if (kept && new URL(request.url).pathname.startsWith('/assets/')) return kept;
+  const res = await fetch(request).catch((e) => {
+    if (kept) return kept;
+    throw e;
+  });
+  if (res !== kept && res.ok) await cache.put(request, res.clone()).catch(() => {});
+  return res;
+}
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === 'GET' && url.origin === self.location.origin) {
+    if (e.request.mode === 'navigate' && !OTHERS.test(url.pathname)) return e.respondWith(page(e.request));
+    if (PARTS.test(url.pathname)) return e.respondWith(part(e.request));
+  }
   // `raw`: the page wants the bytes as they are stored.
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || !PATH.test(url.pathname) || url.searchParams.has('raw')) return;
   e.respondWith(serve(e.request, url, e.clientId));

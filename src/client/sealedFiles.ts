@@ -57,6 +57,13 @@ export const startOpening = (): Promise<void> =>
     await Promise.race([controlled, new Promise((r) => setTimeout(r, 3000))]);
   })().catch(console.error));
 
+/** Keeps the app itself in the browser, so that it opens without a connection. */
+export async function keepApp(): Promise<void> {
+  await startOpening();
+  const keep = performance.getEntriesByType('resource').map((r) => r.name).filter((url) => url.startsWith(`${location.origin}/`) && !url.includes('/api/'));
+  navigator.serviceWorker?.controller?.postMessage({ keep: keep.filter((url) => /\/(assets\/.+|splash\.css|favicon\.svg)$/.test(url)) });
+}
+
 /** What `fix` needs of the server. */
 type Io = { get: (url: string) => Promise<Blob>; put: (path: string, form: FormData) => Promise<unknown> };
 
