@@ -411,7 +411,10 @@ b > .provider-icon {
   color: var(--muted);
 }
 .login-with .btn {
+  display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 10px;
   text-decoration: none;
 }
 .login-other {
