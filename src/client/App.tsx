@@ -350,34 +350,6 @@ function Shell({
       </main>
     );
   }
-  if (!ws || !projectId) {
-    return (
-      <main className="login">
-        <div className="login-card first-project">
-          <div className="login-brand">
-            <span className="mark" aria-hidden="true" />
-            {tx('login.tasker')}
-          </div>
-          <h1>{tx('app.noProjectYet')}</h1>
-          <p className="muted lead-sm">{tx('app.createOneToGetStarted')}</p>
-          <FirstProject />
-          {state.github?.on && (
-            <button className="btn gh-restore" onClick={() => state.showGithub('restore')}>
-              <ProviderIcon of="github" /> {tx('githubUi.restore')}
-            </button>
-          )}
-          <p className="login-other">
-            {tx('app.signedInAs', account?.email ?? '')}{' '}
-            <button onClick={() => void logout()}>{tx('dialogs.signOut')}</button>
-          </p>
-        </div>
-        <GithubDialog />
-      </main>
-    );
-  }
-
-  const title = scope === 'all' ? tx('app.allProjects') : (notePath(ws.projects, scope).map((p) => p.name).join(' / ') || tx('app.project2'));
-
   const toastBox = toast && (
     <div className="toast" role="status">
       <span>{toast}</span>
@@ -400,6 +372,40 @@ function Shell({
       )}
     </div>
   );
+
+  if (!ws || !projectId) {
+    return (
+      <main className="login">
+        <div className="login-card first-project">
+          <div className="login-brand">
+            <span className="mark" aria-hidden="true" />
+            {tx('login.tasker')}
+          </div>
+          <h1>{tx('app.noProjectYet')}</h1>
+          <p className="muted lead-sm">{tx('app.createOneToGetStarted')}</p>
+          <FirstProject />
+          {state.github?.on && (
+            <button className="btn gh-restore" onClick={() => state.showGithub('restore')}>
+              <ProviderIcon of="github" /> {tx('githubUi.restore')}
+            </button>
+          )}
+          <p className="login-other">
+            {tx('app.signedInAs', account?.email ?? '')}{' '}
+            {account && <button onClick={() => setDialog('profile')}>{tx('sidebar.profileAndSettings')}</button>}{' '}
+            <button onClick={() => void logout()}>{tx('dialogs.signOut')}</button>
+          </p>
+        </div>
+        <GithubDialog />
+        {dialog === 'profile' && account && (
+          <SettingsDialog account={account} onAccount={onAccount} onLogout={() => void logout()} onClose={() => setDialog('none')} />
+        )}
+        {toastBox}
+      </main>
+    );
+  }
+
+  const title = scope === 'all' ? tx('app.allProjects') : (notePath(ws.projects, scope).map((p) => p.name).join(' / ') || tx('app.project2'));
+
 
   // Der Inspektor als eigenes Fenster (`detached.ts`): nur er, dazu was aus ihm aufgeht.
   if (DETACHED) {
