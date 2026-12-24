@@ -264,8 +264,8 @@ describe('places', () => {
     assert.equal(url.searchParams.get('access_type'), 'offline');
     const kept = start.headers.get('set-cookie')!.split(';')[0]!;
     const back = `/api/oauth/google/callback?code=c&state=${url.searchParams.get('state')}`;
-    assert.match((await app.request(back, { headers: { cookie: kept } })).headers.get('location')!, /oauth-error/);
-    assert.equal((await app.request(back, { headers: { cookie: `${kept}; ${cookie}` } })).headers.get('location'), '/admin#backup');
+    assert.match((await app.request(back, { headers: { cookie: kept } })).headers.get('location')!, /^\/admin#backup-error=/);
+    assert.equal((await app.request(back, { headers: { cookie: `${kept}; ${cookie}` } })).headers.get('location'), '/admin#backup-linked');
     const o = await run();
     assert.equal(o.runs[0]!.targets[0]!.error, null);
     assert.deepEqual(files.map((f) => f.name), [o.runs[0]!.name]);

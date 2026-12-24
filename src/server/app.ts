@@ -255,7 +255,7 @@ export function buildApp(
     secure: PRODUCTION && process.env.TASKER_INSECURE_COOKIE !== '1',
     path: '/api/oauth',
   } as const;
-  const oauthFailed = (c: Context, message: string, inPanel = false) => c.redirect(`/${inPanel ? 'admin' : ''}#oauth-error=${encodeURIComponent(message)}`);
+  const oauthFailed = (c: Context, message: string, to: '/' | '/admin' = '/', about = 'oauth') => c.redirect(`${to}#${about}-error=${encodeURIComponent(message)}`);
   const pendingCookieOptions = { ...oauthCookieOptions, path: '/api' } as const;
   /** Nobody here has this identity: the sign-in page asks whose it is. */
   const askWhose = (c: Context, who: Identity): void => setCookie(c, PENDING_COOKIE, remember(who), { ...pendingCookieOptions, maxAge: 600 });
@@ -277,7 +277,7 @@ export function buildApp(
       setCookie(c, OAUTH_COOKIE, Buffer.from(JSON.stringify(kept)).toString('base64url'), { ...oauthCookieOptions, maxAge: 600 });
       return c.redirect(url);
     } catch (e) {
-      if (e instanceof OAuthError) return oauthFailed(c, e.message, admin === '1' || !!drive);
+      if (e instanceof OAuthError) return drive ? oauthFailed(c, e.message, '/admin', 'backup') : oauthFailed(c, e.message, admin === '1' ? '/admin' : '/');
       throw e;
     }
   });
@@ -297,7 +297,7 @@ export function buildApp(
       if (kept.drive) {
         if (!sessionUser(ctx, getCookie(c, SESSION_COOKIE))?.admin) throw new OAuthError(tx('routes.onlyTheAdministrator'));
         o.backups?.connectDrive(kept.drive, await driveGrant(ctx, code, kept.verifier, o.fetch));
-        return c.redirect('/admin#backup');
+        return c.redirect('/admin#backup-linked');
       }
       const who = await identify(ctx, p, code, kept.verifier, o.fetch);
       if (kept.app) return c.redirect(`${kept.app.to}?code=${grant(who, kept.app.challenge)}`);
@@ -310,7 +310,8 @@ export function buildApp(
     } catch (e) {
       const known = e instanceof OAuthError;
       if (!known) console.error('oauth:', e);
-      return oauthFailed(c, known ? e.message : tx('oauth.failed'), !!(kept?.admin || kept?.drive));
+      const text = known ? e.message : tx('oauth.failed');
+      return kept?.drive ? oauthFailed(c, text, '/admin', 'backup') : oauthFailed(c, text, kept?.admin ? '/admin' : '/');
     }
   });
 

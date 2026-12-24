@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { CHANNEL_KINDS, TARGET_KINDS, fieldsOf, type BackupAdmin, type BackupChannel, type BackupTarget, type ChannelKind, type TargetKind } from '@shared/backup.js';
 import { api } from '../api.js';
 import { tx } from '../../shared/i18n/index.js';
+import { Code } from '../ui/setParts.js';
+import { CONSOLE } from './SignIn.js';
 import { Remove, Switch } from './Ai.js';
 import { Modal } from './Modal.js';
 
@@ -94,24 +96,30 @@ function Edit({ list, x, info, act, onClose }: { list: 'targets' | 'channels'; x
   const kinds: readonly (TargetKind | ChannelKind)[] = list === 'targets' ? TARGET_KINDS : CHANNEL_KINDS;
   const [kind, setKind] = useState(x?.kind ?? kinds[0]!);
   const [busy, setBusy] = useState(false);
+  /** Google Drive needs an app at Google, and then somebody who agrees there. */
   const noApp = kind === 'drive' && !info.google;
+  const connect = kind === 'drive' && !x?.secrets.includes('refresh');
 
   const save = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const get = (k: string): string => String(f.get(k) ?? '').trim();
     setBusy(true);
-    const done = await act(() =>
-      api.saveBackupItem(list, x?.id ?? null, {
+    const done = await act(async () => {
+      if (noApp) await api.updateServer({ provider: { name: 'google', clientId: get('clientId'), clientSecret: get('clientSecret'), origin: location.origin } });
+      return api.saveBackupItem(list, x?.id ?? null, {
         kind,
         name: get('name'),
         on: x?.on ?? true,
         fields: Object.fromEntries(fieldsOf(kind).map((d) => [d.key, get(d.key)])),
         ...(list === 'targets' ? { keep: Number(get('keep')) } : { when: get('when') as BackupChannel['when'] }),
-      }),
-    );
+      });
+    });
     setBusy(false);
-    if (done) onClose();
+    if (!done) return;
+    const id = x?.id ?? done.targets.find((t) => !info.targets.some((o) => o.id === t.id))?.id;
+    if (connect && id) location.assign(`/api/oauth/google?drive=${id}`);
+    else onClose();
   };
 
   return (
@@ -129,7 +137,36 @@ function Edit({ list, x, info, act, onClose }: { list: 'targets' | 'channels'; x
             </select>
           </label>
         )}
-        <p className="backup-help">{noApp ? tx('backup.help.driveNoApp') : tx(`backup.help.${kind}`, info.folder)}</p>
+        <p className="backup-help">{tx(`backup.help.${kind}`, info.folder)}</p>
+        {noApp && (
+          <>
+            <ol className="backup-steps">
+              <li>
+                <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noreferrer">
+                  {tx('backup.driveApi')}
+                </a>{' '}
+                {tx('backup.driveApiHint')}
+              </li>
+              <li>
+                <a href={CONSOLE.google} target="_blank" rel="noreferrer">
+                  {tx('backup.driveClient')}
+                </a>{' '}
+                {tx('backup.driveClientHint')}
+                <Code lang={tx('settings.redirect')} code={`${location.origin}/api/oauth/google/callback`} />
+              </li>
+              <li>{tx('backup.drivePaste')}</li>
+            </ol>
+            <label className="field">
+              <span>{tx('settings.clientId')}</span>
+              <input name="clientId" required autoComplete="off" spellCheck={false} />
+            </label>
+            <label className="field">
+              <span>{tx('settings.clientSecret')}</span>
+              <input name="clientSecret" type="password" required autoComplete="new-password" />
+            </label>
+            <p className="backup-help">{tx('backup.driveAlsoSignIn')}</p>
+          </>
+        )}
         <div key={kind}>
           {fieldsOf(kind).map((d) => {
             const kept = !!d.secret && !!x?.secrets.includes(d.key);
@@ -172,8 +209,8 @@ function Edit({ list, x, info, act, onClose }: { list: 'targets' | 'channels'; x
         )}
         <footer>
           {x && <Remove onYes={() => void act(() => api.removeBackupItem(list, x.id)).then((ok) => ok && onClose())} />}
-          <button className="btn primary" disabled={busy || noApp}>
-            {tx('settings.save')}
+          <button className="btn primary" disabled={busy}>
+            {tx(connect ? 'backup.saveConnect' : 'settings.save')}
           </button>
         </footer>
       </form>

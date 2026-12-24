@@ -5,7 +5,7 @@ import { tx } from '../../shared/i18n/index.js';
 import type { Say } from './Admin.js';
 
 /** Where an OAuth app is made. */
-const CONSOLE: Record<Provider, string> = {
+export const CONSOLE: Record<Provider, string> = {
   google: 'https://console.cloud.google.com/apis/credentials',
   github: 'https://github.com/settings/applications/new',
   microsoft: 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',

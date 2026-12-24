@@ -75,10 +75,15 @@ A folder on the same disk does not help when the disk breaks. Use at least one p
 
 **Google Drive** uses the Google app that also signs people in:
 
-1. Set Google up under `/admin`, Sign-in, if it is not there yet.
-2. In the Google Cloud console, turn on the **Google Drive API** for the same project.
-3. While the app is in testing, Google ends the connection after 7 days. Publish it to keep it.
-4. Add the place in Tasker, save, and press **Connect Google Drive**. Do this in a browser, not in the desktop app.
+1. Open `/admin` in a browser, not in the desktop app, and choose **Add a place**, Google Drive. If Google is not set up
+   yet, the form shows the next two steps with links and the redirect address to copy.
+2. In the Google Cloud console, turn on the **Google Drive API**.
+3. Create an OAuth client of the type "Web application" with that redirect address, and copy its client ID and secret into
+   the form. Google accepts only https addresses and localhost.
+4. Press **Save and connect** and agree at Google.
+
+While the app is in testing, Google ends the connection after 7 days. Publish it to keep it. If Google was set up for
+signing in before, only steps 2 and 4 are left.
 
 Backups go to the folder "Tasker backups". Tasker sees only files it has made itself.
 

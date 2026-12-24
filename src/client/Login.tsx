@@ -10,13 +10,14 @@ export const oauthLinked = (): Provider | null => (/^#oauth-linked=(google|githu
 
 /** What to say to somebody signed in who comes back from there. */
 export function oauthNews(): string | null {
+  if (location.hash === '#backup-linked') return tx('backup.driveConnected');
   const linked = oauthLinked();
   return linked ? tx('oauth.linked', tx(`settings.provider.${linked}`)) : oauthError();
 }
 
 /** What went wrong at the other end, if one comes back from there. */
 export function oauthError(): string | null {
-  const found = /^#oauth-error=(.+)$/.exec(location.hash)?.[1];
+  const found = /^#(?:oauth|backup)-error=(.+)$/.exec(location.hash)?.[1];
   try {
     return found ? decodeURIComponent(found) : null;
   } catch {

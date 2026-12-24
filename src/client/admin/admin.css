@@ -685,3 +685,14 @@
     justify-content: flex-start;
   }
 }
+
+.backup-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.backup-steps a {
+  color: var(--accent);
+}

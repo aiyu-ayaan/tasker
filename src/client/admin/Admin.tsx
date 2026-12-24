@@ -17,7 +17,7 @@ const SECTIONS = ['people', 'signIn', 'ai', 'images', 'backup'] as const;
 type Section = (typeof SECTIONS)[number];
 
 /** The open section stands in the address, so that a reload and going back keep it. */
-const opened = (): Section => SECTIONS.find((s) => location.hash === `#${s}`) ?? (location.hash.startsWith('#oauth-') ? 'signIn' : SECTIONS[0]);
+const opened = (): Section => SECTIONS.find((s) => location.hash === `#${s}`) ?? (location.hash.startsWith('#oauth-') ? 'signIn' : location.hash.startsWith('#backup-') ? 'backup' : SECTIONS[0]);
 
 /** The administration of the server: a page of its own, with the same accounts and sessions as the app. */
 export function Admin() {
@@ -39,7 +39,7 @@ export function Admin() {
   useEffect(() => {
     const news = account && oauthNews();
     if (!news) return;
-    history.replaceState(null, '', '#signIn');
+    history.replaceState(null, '', `#${opened()}`);
     say(news);
   }, [account, say]);
   useEffect(() => {
