@@ -9,6 +9,9 @@ import com.aiyu.tasker.engine.model.*
 interface Storage {
     fun get(key: String): String?
     fun put(key: String, value: String?)
+    /** Seals something small with a key the system keeps and never hands out; `null` if it cannot. */
+    fun shut(data: ByteArray): ByteArray? = null
+    fun open(data: ByteArray): ByteArray? = null
 }
 
 /** How far one has come: which server, signed in or not. */

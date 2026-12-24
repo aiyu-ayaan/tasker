@@ -21,7 +21,7 @@ class CopyTest {
     @get:Rule val folder = TemporaryFolder()
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val server = MockWebServer()
-    private val storage = MemoryStorage()
+    private var storage = MemoryStorage()
     private var scope = CoroutineScope(SupervisorJob() + thread)
 
     /** What stands at the server; `online` false: no answer at all. `deaf`: it does what one wants, but the answer is lost. */
@@ -308,6 +308,34 @@ class CopyTest {
         until("open again", b) { "Hidden new" in b.titles }
         delay(1_300)
         for (f in files()) f.readText().let { assertFalse(f.name + it, "Hidden" in it) }
+    }
+
+    @Test
+    fun `with a key of the device encrypted projects open without a connection, and nothing readable lies there`() = run {
+        storage = MemoryStorage(keystore = true).apply { map += storage.map }
+        hidden = true
+        tasks += task("h", sealText(SealKey(sealed), "s", "Hidden title"), project = "s", desc = sealText(SealKey(sealed), "s", "Hidden text"))
+        val a = loaded()
+        rename(a, "h", "Hidden change")
+        until("sent", a) { a.state.value.waiting == 0 && asked.size == 1 }
+        until("written down", a) { kept("keys").isNotEmpty() && kept("later").isNotEmpty() }
+        online = false
+        val b = begun()
+        until("opens", b) { b.state.value.boot != null }
+        assertEquals(emptySet<String>(), b.state.value.locked)
+        assertTrue("${b.titles}", "Hidden change" in b.titles)
+        rename(b, "h", "Hidden again")
+        b.addTask("Hidden new", Place(projectId = "s"))
+        until("written down", b) { "\"create\"" in kept("queue") }
+        val c = begun()
+        until("still there", c) { c.titles.containsAll(listOf("Hidden again", "Hidden new")) && c.state.value.waiting == 2 }
+        for (f in files()) f.readText().let { assertFalse(f.name + it, "Hidden" in it || toBase64Url(sealed) in it || "\"keys\"" in it) }
+        online = true
+        c.hurry()
+        until("sent", c) { asked.size == 3 && c.state.value.waiting == 0 }
+        assertTrue("sealed for the server as well", asked.none { "Hidden" in it.first })
+        c.signOut()
+        until("gone", c) { files().isEmpty() }
     }
 
     /** Refused because somebody else wrote there, and the app ends before it knows more. */

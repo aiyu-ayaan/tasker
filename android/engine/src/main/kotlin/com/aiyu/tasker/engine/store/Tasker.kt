@@ -93,7 +93,7 @@ class Tasker(
     /** For what only one dialog needs: tokens, people, sharing, changelog, history, imports, board layouts. */
     val api: TaskerApi = HttpApi(net)
 
-    private val copy = Copy(files)
+    private val copy = Copy(files, storage)
 
     init {
         copy.onUnsent = ::count
@@ -237,6 +237,8 @@ class Tasker(
     private suspend fun recall(user: String) {
         copy.open(net.server.toString(), user)
         val (data, later, queue) = listOf("data", "later", "queue").map { copy.read(it) }
+        // Before the data, which is sealed with them.
+        copy.readKeys()?.let(sealer::takeKeys)
         class Found(val account: Account, val settings: Settings, val boot: Bootstrap)
         val found = withContext(Dispatchers.Default) {
             runCatching {
@@ -287,7 +289,11 @@ class Tasker(
         }
     }.getOrNull()
 
-    private fun count() { s = s.copy(waiting = outbox.changes.count { it.sent == null } + refused.size + copy.unsent.size) }
+    private fun count() {
+        // What was written in a page somebody has deleted waits for its return, but there is nothing to be done about it.
+        val here = base?.takeIf { copy.unsent.isNotEmpty() }?.let { b -> KINDS.values.flatMapTo(HashSet()) { k -> k.of(b).map { it.id } } }
+        s = s.copy(waiting = outbox.changes.count { it.sent == null } + refused.size + copy.unsent.count { here == null || it in here })
+    }
 
     /** Refused, and not yet known whether it becomes a question. */
     private val refused = LinkedHashSet<Change>()
@@ -321,6 +327,7 @@ class Tasker(
         if (s.file != null) return
         val id = newKey()
         copied = id to came
+        copy.keepKeys(sealer.given)
         copy.write("data") { obj("id" to id, "account" to json.encodeToJsonElement(Account.serializer(), account), "settings" to json.encodeToJsonElement(Settings.serializer(), settings), "boot" to raw).toString() }
     }
 

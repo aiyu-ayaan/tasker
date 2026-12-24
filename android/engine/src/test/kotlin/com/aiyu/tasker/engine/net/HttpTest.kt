@@ -11,10 +11,13 @@ import okio.Buffer
 import org.junit.Assert.*
 import org.junit.Test
 
-class MemoryStorage : Storage {
+class MemoryStorage(private val keystore: Boolean = false) : Storage {
     val map = java.util.concurrent.ConcurrentHashMap<String, String>()
     override fun get(key: String): String? = map[key]
     override fun put(key: String, value: String?) { if (value == null) map.remove(key) else map[key] = value }
+    private fun turned(data: ByteArray) = ByteArray(data.size) { (data[it].toInt() xor 0x5a).toByte() }.takeIf { keystore }
+    override fun shut(data: ByteArray) = turned(data)
+    override fun open(data: ByteArray) = turned(data)
 }
 
 class HttpTest {

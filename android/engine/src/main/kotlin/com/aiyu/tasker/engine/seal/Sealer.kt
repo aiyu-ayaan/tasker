@@ -67,6 +67,8 @@ internal class Sealer(val words: SealWords = SealWords()) {
             if (keys[project]?.raw?.contentEquals(raw) != true) runCatching { SealKey(raw) }.onSuccess { setKey(project, it) }
         }
     }
+    /** The keys as they came, for the copy on the device. */
+    val given: JsonObject get() = JsonObject(keys.mapValues { JsonPrimitive(toBase64Url(it.value.raw)) })
     fun keyOf(project: String): SealKey? = keys[project]
     fun need(project: String): SealKey = keys[project] ?: throw ApiException(words.needsKey, 423)
 

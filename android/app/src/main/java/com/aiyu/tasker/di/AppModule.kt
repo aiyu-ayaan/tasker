@@ -31,6 +31,8 @@ object AppModule {
         private val prefs = context.getSharedPreferences("tasker", Context.MODE_PRIVATE)
         override fun get(key: String): String? = prefs.getString(key, null)
         override fun put(key: String, value: String?) = prefs.edit { if (value == null) remove(key) else putString(key, value) }
+        override fun shut(data: ByteArray) = DeviceKey.shut(data)
+        override fun open(data: ByteArray) = DeviceKey.open(data)
     }
 
     /** One for the process: it holds the connection and survives turning the phone. */

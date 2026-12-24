@@ -1,9 +1,12 @@
 package com.aiyu.tasker.engine.live
 
 import com.aiyu.tasker.engine.net.json
+import com.aiyu.tasker.engine.seal.SealKey
+import com.aiyu.tasker.engine.seal.newKey
 import com.aiyu.tasker.engine.text.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import mockwebserver3.*
 import okhttp3.*
 import okio.ByteString
@@ -22,6 +25,7 @@ class KeptPageTest {
         override suspend fun read(id: String, waits: Boolean) = kept[id]?.takeIf { it.second == waits }?.first
         override fun keep(id: String, page: JsonObject, waits: Boolean) { kept[id] = page to waits }
         override fun forget(id: String) { kept.remove(id) }
+        override var guard: SealKey? = null
     }
     private object Nobody : LiveListener {
         override fun event(data: JsonObject) {}
@@ -45,6 +49,7 @@ class KeptPageTest {
             val name = b.copyOf(2 + b[1])
             fun send(kind: Int, data: ByteArray) = webSocket.send(name.also { it[0] = kind.toByte() }.plus(data).toByteString())
             when (b[0].toInt()) {
+                10 -> send(5, ByteArray(0))
                 1 -> ByteBuffer.allocate(14 + state.size).put(2).putLong(epoch).putInt(1).put(0).put(state).array().let { send(1, it) }
                 2 -> {
                     edits += b.copyOfRange(name.size + 4, b.size)
@@ -58,7 +63,8 @@ class KeptPageTest {
         }
     }
 
-    private fun again(epoch: Long, then: String?): String {
+    /** [decrypted]: the page is from an encrypted project that no longer is, and the app hears of it only after it was refused. */
+    private fun again(epoch: Long, then: String?, decrypted: Boolean = false): String {
         val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         var room: Room? = null
         val server = MockWebServer()
@@ -66,9 +72,10 @@ class KeptPageTest {
             override fun dispatch(request: RecordedRequest) = room?.let { MockResponse.Builder().webSocketUpgrade(it).build() } ?: MockResponse(502)
         }
         server.start()
-        val pages = Memory()
+        val pages = Memory().apply { if (decrypted) guard = SealKey(newKey()) }
+        var key: LiveKey = LiveKey.None
         val scope = CoroutineScope(SupervisorJob() + thread)
-        fun socket() = LiveSocket(OkHttpClient(), server.url("/live"), scope, Nobody, pages = pages)
+        fun socket() = LiveSocket(OkHttpClient(), server.url("/live"), scope, Nobody, sealingFor = { key }, pages = pages)
         fun LivePage.text() = state.value.doc?.let(::serializeMarkdown).orEmpty()
         suspend fun until(what: String, ok: () -> Boolean) = try { withTimeout(8_000) { while (!ok()) delay(5) } } catch (_: TimeoutCancellationException) { throw AssertionError("$what ${pages.kept}") }
         try {
@@ -89,11 +96,22 @@ class KeptPageTest {
                 until("opens") { "One and mine" in offline.text() }
                 assertTrue(offline.state.value.canWrite && offline.state.value.pending)
                 b.stop()
+                if (decrypted) {
+                    pages.kept["n"] = pages.kept.getValue("n").let { (page, waits) -> JsonObject(page + ("project" to JsonPrimitive("p"))) to waits }
+                    key = LiveKey.Of(LiveSealing("p", SealKey(newKey()), "n", ""))
+                }
 
                 val last = Room(epoch, then?.let(::made) ?: old, true)
                 room = last
                 val c = socket()
                 c.deliver(listOf("n"))
+                if (decrypted) {
+                    val seen = c.join("n")
+                    until("refused") { seen.state.value.gone }
+                    assertTrue("stays on the device", pages.kept["n"]?.second == true)
+                    key = LiveKey.None
+                    c.resealed()
+                }
                 until("confirmed") { pages.kept["n"]?.second == false }
                 c.stop()
                 last.text
@@ -104,5 +122,6 @@ class KeptPageTest {
     }
 
     @Test fun `the same document gets what it is missing`() = assertEquals("One and mine\n\nTwo", again(7, null).trim())
+    @Test fun `a page decrypted meanwhile gets it as well`() = assertEquals("One and mine\n\nTwo\n\nThree", again(8, "One\n\nTwo\n\nThree", decrypted = true).trim())
     @Test fun `another document gets it merged in as text`() = assertEquals("One and mine\n\nTwo\n\nThree", again(8, "One\n\nTwo\n\nThree").trim())
 }

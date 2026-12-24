@@ -15,11 +15,12 @@ import java.security.MessageDigest
 /**
  * What stays on the device, in one folder per server and account: what the server last said (`data`), what became
  * different since (`later`), what is not sent yet (`queue`) and the opened pages. Texts of encrypted projects lie here as
- * the server has them, and no keys do. All of it is read and written in the order it was asked for, by one thread.
+ * the server has them. Their keys (`keys`) and the pages are sealed with a key of this device (`guard`), and that with one
+ * the system never hands out ([Storage.shut]); without it no keys lie here. All of it is read and written in the order it was asked for, by one thread.
  * What cannot be read counts as not there. shortcut: opened pages are never thinned out; do it when somebody has thousands.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class Copy(private val root: File?) : Pages {
+internal class Copy(private val root: File?, private val storage: Storage) : Pages {
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + io)
     private var dir: File? = null
@@ -30,6 +31,8 @@ internal class Copy(private val root: File?) : Pages {
     /** Pages with something in them the server has not confirmed. */
     val unsent = LinkedHashSet<String>()
     var onUnsent: () -> Unit = {}
+    @Volatile override var guard: SealKey? = null
+        private set
 
     suspend fun open(server: String, user: String) {
         close()
@@ -37,12 +40,35 @@ internal class Copy(private val root: File?) : Pages {
         val name = MessageDigest.getInstance("SHA-256").digest("$server\n$user".toByteArray()).joinToString("") { "%02x".format(it) }
         val at = File(root ?: return, name)
         dir = at
-        val pages = withContext(io) { File(at, PAGES).list().orEmpty() }
+        val pages = withContext(io) {
+            val key = runCatching { findGuard(File(at, "guard")) }.getOrNull()
+            if (dir == at) guard = key
+            File(at, PAGES).list().orEmpty()
+        }
         known += pages.map { it.substringBefore('.') }
         unsent += pages.filter { it.endsWith(UNSENT) }.map { it.removeSuffix(UNSENT) }
     }
 
+    /** One that cannot be opened just now is not replaced: pages may be sealed with it. */
+    private fun findGuard(at: File): SealKey? {
+        if (at.exists()) return storage.open(at.readBytes())?.let(::SealKey)
+        val raw = com.aiyu.tasker.engine.seal.newKey()
+        put(at, storage.shut(raw) ?: return null)
+        return SealKey(raw).takeIf { at.exists() }
+    }
+
+    /** Of encrypted projects, so that they open without a connection. */
+    fun keepKeys(keys: JsonObject) {
+        val key = guard ?: return
+        write("keys") { toBase64Url(sealBytes(key, "keys", keys.toString().toByteArray())) }
+    }
+    suspend fun readKeys(): JsonObject? {
+        val key = guard ?: return null
+        return read("keys")?.let { runCatching { json.parseToJsonElement(openBytes(key, "keys", fromBase64Url(it)).decodeToString()).jsonObject }.getOrNull() }
+    }
+
     fun close() {
+        guard = null
         dir = null
         user = null
         known.clear()
@@ -68,10 +94,11 @@ internal class Copy(private val root: File?) : Pages {
     }
 
     /** Whole or not at all: the app may end at any moment. */
-    private fun put(at: File, text: String) {
+    private fun put(at: File, text: String) = put(at, text.toByteArray())
+    private fun put(at: File, data: ByteArray) {
         at.parentFile?.mkdirs()
         val part = File(at.path + ".part")
-        part.outputStream().use { it.write(text.toByteArray()); it.fd.sync() }
+        part.outputStream().use { it.write(data); it.fd.sync() }
         if (!part.renameTo(at)) part.delete()
     }
 

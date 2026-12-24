@@ -4,6 +4,8 @@ import com.aiyu.tasker.engine.logic.mergeText
 import com.aiyu.tasker.engine.net.json
 import com.aiyu.tasker.engine.net.obj
 import com.aiyu.tasker.engine.seal.fromBase64Url
+import com.aiyu.tasker.engine.seal.openBytes
+import com.aiyu.tasker.engine.seal.sealBytes
 import com.aiyu.tasker.engine.seal.toBase64Url
 import com.aiyu.tasker.engine.text.*
 import kotlinx.coroutines.*
@@ -112,6 +114,8 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     private var heardAt = 0L
     /** Set in an encrypted project. shortcut: sealing runs on the thread of the socket, which keeps the order; move it off when pages of megabytes stutter. */
     private var sealing: LiveSealing? = null
+    /** The encrypted project the document is from, which may be another state of things than [sealing]. */
+    private var home: String? = null
     /** The page was made here from the text, only to be read: there is no shared document, or an outdated one. */
     private var local = false
     /** Opened only to do a job. */
@@ -145,9 +149,12 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         val from = stored ?: return
         if (synced) return
         val sealed = (socket.sealingFor(id) as? LiveKey.Of)?.sealing
+        val project = from["project"]?.jsonPrimitive?.contentOrNull
+        val shut = (from["shut"] as? JsonPrimitive)?.booleanOrNull == true
         // Without the key it stays closed; [hello] comes back to it.
-        if (from["project"]?.jsonPrimitive?.contentOrNull != sealed?.project) return
-        fun part(key: String) = (from[key] as? JsonPrimitive)?.contentOrNull?.let { fromBase64Url(it).let { b -> sealed?.open(b) ?: b } }
+        if (if (shut) project != null && socket.sealingFor(id) == LiveKey.Locked else project != null && project != sealed?.project) return
+        fun open(b: ByteArray) = if (shut) openBytes(socket.pages!!.guard!!, "page.$id", b) else if (project != null) sealed!!.open(b) else b
+        fun part(key: String) = (from[key] as? JsonPrimitive)?.contentOrNull?.let { open(fromBase64Url(it)) }
         stored = null
         runCatching {
             confirmed = part("confirmed")?.let { json.decodeFromString(DocNode.serializer(), it.decodeToString()) }
@@ -155,7 +162,9 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
             YNative.take(page)
             epoch = fromBase64Url(from.getValue("epoch").jsonPrimitive.content)
             role = from.getValue("role").jsonPrimitive.int
-            sealing = sealed
+            // If its encryption has changed since, [hello] brings it in as text.
+            home = project
+            sealing = sealed?.takeIf { it.project == project }
             synced = true
             show()
         }.onFailure {
@@ -180,9 +189,12 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         // What was made here only to be read is made again from the text, and a room without a text has nothing to keep.
         if (!synced || local || socket.isRoom(id)) return
         val sealed = sealing
-        fun ready(b: ByteArray) = toBase64Url(sealed?.seal(b) ?: b)
+        val guard = pages.guard
+        // Nothing readable of what is encrypted by now.
+        if (guard == null && outdated) return
+        fun ready(b: ByteArray) = toBase64Url(if (guard != null) sealBytes(guard, "page.$id", b) else sealed?.seal(b) ?: b)
         pages.keep(id, obj(
-            "project" to sealed?.project, "epoch" to toBase64Url(epoch), "role" to role, "state" to ready(YNative.diff(page, EMPTY_STATE)),
+            "project" to home, "shut" to (guard != null), "epoch" to toBase64Url(epoch), "role" to role, "state" to ready(YNative.diff(page, EMPTY_STATE)),
             "confirmed" to confirmed?.let { ready(json.encodeToString(DocNode.serializer(), it).toByteArray()) },
         ), pending)
     }
@@ -320,14 +332,15 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         // Without the key there is nothing to open.
         gone = key == LiveKey.Locked
         if (gone) return tell()
+        recall()
         val now = (key as? LiveKey.Of)?.sealing
-        if (now?.project != sealing?.project) {
+        if (now?.project != home) {
             owe()
             reset()
             show()
         }
         sealing = now
-        recall()
+        home = now?.project
         if (now != null) return socket.send(frame(SEALED_OPEN, id, epoch))
         socket.send(frame(OPEN, id, epoch, YNative.stateVector(page)))
     }
@@ -335,8 +348,8 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
     /** Encryption was turned on or off, or the text is in another project now. */
     val outdated: Boolean get() = when (val now = socket.sealingFor(id)) {
         LiveKey.Locked -> false
-        LiveKey.None -> sealing != null
-        is LiveKey.Of -> now.sealing.project != sealing?.project
+        LiveKey.None -> home != null
+        is LiveKey.Of -> now.sealing.project != home
     }
     val isGone: Boolean get() = gone
 
@@ -499,10 +512,12 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
             }
             GONE -> {
                 gone = true
-                if (outdated) owe()
+                // Maybe only its encryption has changed, and this side has not heard of it yet. What the server does not have
+                // stays on the device until it is in, or for when the page comes back.
+                owe()
                 stored = null
                 unsent = false
-                socket.pages?.forget(id)
+                if (owed == null) socket.pages?.forget(id)
                 reset()
                 show()
                 // Encryption was turned on or off, and this side has already heard of it.
