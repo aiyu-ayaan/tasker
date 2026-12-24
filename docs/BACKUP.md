@@ -14,6 +14,8 @@ Everything is set up in the browser under **`/admin`, Backups**. Only the key co
 - [Move to another server](#move-to-another-server)
 - [When something goes wrong](#when-something-goes-wrong)
 
+Somebody who only wants a copy of a project of their own finds it in [Projects on GitHub](GITHUB.md).
+
 ## Set it up
 
 1. Make a key and put it into `.env` beside `docker-compose.yml`. It needs at least 16 characters.

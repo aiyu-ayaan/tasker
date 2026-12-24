@@ -196,7 +196,8 @@ because until then anyone who reaches the server can.
 
 **Back up** under `/admin`, Backups: one encrypted zip of everything, on a schedule, to a folder, S3, WebDAV or Google
 Drive, with a message on Telegram, ntfy, Gotify, Discord, Slack or a webhook. It needs `BACKUP_KEY`. How to set it up,
-restore and move to another server: [docs/BACKUP.md](docs/BACKUP.md). Neither Postgres nor Redis is needed.
+restore and move to another server: [docs/BACKUP.md](docs/BACKUP.md). Everybody can also keep single projects in a
+repository of their own on GitHub, readable or encrypted: [docs/GITHUB.md](docs/GITHUB.md). Neither Postgres nor Redis is needed.
 
 Encrypted projects open on every device somebody signs in on, because the server keeps their keys. It seals them with
 `SERVER_KEY`, or with the file `server.key` beside the database. Whoever has only the database can read nothing;
