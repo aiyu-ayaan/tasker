@@ -591,11 +591,12 @@ private fun Notices(state: TaskerState) {
     val shell = LocalShell.current
     val res = LocalResources.current
     val host = remember { SnackbarHostState() }
-    val undo = stringResource(R.string.undo); val show = stringResource(R.string.show)
+    val undo = stringResource(R.string.undo); val show = stringResource(R.string.show); val copyIt = stringResource(R.string.clash_copy_other)
+    val copy = rememberCopy()
     LaunchedEffect(state.notice?.at) {
         val n = state.notice ?: return@LaunchedEffect
-        val r = host.showSnackbar(res.notice(n), if (n.undo) undo else if (n.link != null) show else null, true, SnackbarDuration.Short)
-        if (r == SnackbarResult.ActionPerformed) { if (n.undo) shell.tasker.undo() else n.link?.let(shell.tasker::reveal) }
+        val r = host.showSnackbar(res.notice(n), if (n.undo) undo else if (n.link != null) show else if (n.copy != null) copyIt else null, true, SnackbarDuration.Short)
+        if (r == SnackbarResult.ActionPerformed) { if (n.undo) shell.tasker.undo() else n.copy?.let(copy) ?: n.link?.let(shell.tasker::reveal) }
         shell.tasker.dismissNotice()
     }
     LaunchedEffect(shell.failure) { shell.failure?.let { host.showSnackbar(if (it.status == 0) res.getString(R.string.notice_no_connection) else it.message ?: res.getString(R.string.load_failed)); shell.failed(null) } }
