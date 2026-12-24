@@ -45,6 +45,10 @@ export class Sealer {
       }
     }
   }
+  /** The keys as they came, for the local copy. */
+  get given(): Record<string, string> {
+    return Object.fromEntries(this.raw);
+  }
   /** This device has just encrypted it. */
   turnedOn(project: string, key: Key): void {
     this.reopened.delete(project);

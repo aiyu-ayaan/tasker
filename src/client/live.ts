@@ -34,7 +34,7 @@ const pages: Pages = {
     // The room of a project itself holds no text.
     if (!mayCopy() || useStore.getState().boot?.projects.some((p) => p.id === id)) return false;
     // Readable only if it is known to be from a project that is not encrypted.
-    if (!page.project && sealer.any && (sealer.projectOf(id) || !sealer.homeOf(id))) return false;
+    if (!localCopy.guarded && !page.project && sealer.any && (sealer.projectOf(id) || !sealer.homeOf(id))) return false;
     const kept = await localCopy.keepPage(id, page, waits);
     if (kept) showWaiting(id, waits);
     return kept;

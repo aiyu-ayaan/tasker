@@ -1013,7 +1013,7 @@ export const useStore = create<State>((set, get) => ({
       if (!Object.keys(changes).length) return;
       if (await get().patch(kind, id, changes)) {
         const { boot } = get();
-        const kept = !!boot && mayCopy() && mayKeep([editOf(boot, kind, id, changes)], [boot]);
+        const kept = !!boot && mayCopy() && (localCopy.guarded || mayKeep([editOf(boot, kind, id, changes)], [boot]));
         if (lost && current) ask([textClash({ kind, id, base: plain(base.desc), ours: desc, theirs: plain(current.desc) }, nameOf(current))], kept);
         // A first try that came too late has said so.
         else if (i) get().say(null);
@@ -1771,7 +1771,12 @@ async function fromServer(): Promise<Kept> {
       if (retry) clearTimeout(retry);
       retry = setTimeout(() => void useStore.getState().load(), RETRY_MS);
     }
-    if (kept) return kept;
+    if (kept) {
+      // First, so that what is changed now leaves sealed.
+      sealer.learn(kept.boot);
+      await sealer.takeKeys(kept.keys ?? {});
+      return kept;
+    }
     throw e;
   }
 }
@@ -1783,18 +1788,20 @@ function keepCopy(settings = useStore.getState().settings): void {
   if (outdated || !base || base === copied || !mayCopy()) return;
   copied = base;
   if (copyTimer) clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => base && void localCopy.keep(base, settings), 1000);
+  copyTimer = setTimeout(() => base && void localCopy.keep(base, settings, sealer.given), 1000);
 }
 
 /** Refused, and it is not clear yet what to ask about them. */
 const asking = new Set<string>();
+/** Of an encrypted project, and nothing here could seal it. */
+const secret = (id: unknown): boolean => !localCopy.guarded && !!sealer.projectOf(id);
 /** Takes out of the local copy what has arrived or is settled, and what has been encrypted since. */
 const tidyCopy = (): void =>
-  localCopy.only(new Set([...asking, ...outbox.changes.map((c) => c.key), ...useStore.getState().clashes.filter((c) => !sealer.projectOf(c.id)).map((c) => c.key)]));
+  localCopy.only(new Set([...asking, ...outbox.changes.map((c) => c.key), ...useStore.getState().clashes.filter((c) => !secret(c.id)).map((c) => c.key)]));
 function keepChange({ key, title, many, works = [], restores, undoes, kept }: Change): void {
-  if (!kept || (!works.length && !undoes) || works.flatMap(namedIn).some((id) => sealer.projectOf(id))) return;
+  if (!kept || (!works.length && !undoes) || works.flatMap(namedIn).some(secret)) return;
   // What lay in the trash may have been encrypted.
-  void localCopy.add({ key, title: sealer.any && fromTrash(works).length ? '' : title, many, works, restores, undoes });
+  void localCopy.add({ key, title: !localCopy.guarded && sealer.any && fromTrash(works).length ? '' : title, many, works, restores, undoes });
 }
 
 /** How many changes the server does not have yet. */
@@ -1839,7 +1846,7 @@ function ask(more: Unsettled[], kept: boolean): void {
   const before = useStore.getState().clashes;
   useStore.setState({ clashes: more.reduce(added, before), clashLater: false });
   if (!kept) return;
-  for (const c of useStore.getState().clashes) if (!before.includes(c) && !sealer.projectOf(c.id)) void localCopy.add({ key: c.key, title: c.title, works: [], ask: c });
+  for (const c of useStore.getState().clashes) if (!before.includes(c) && !secret(c.id)) void localCopy.add({ key: c.key, title: c.title, works: [], ask: c });
 }
 
 /** Asks about what does not fit with what the server has now; the rest of the change goes out again. */
@@ -1990,7 +1997,7 @@ function queue(change: Change, message: string | null, undoable: boolean): void 
   const before = useStore.getState();
   outbox.add(change);
   const after = useStore.getState();
-  change.kept ??= !!change.works && !!before.boot && !!after.boot && mayCopy() && mayKeep(change.works, [before.boot, after.boot]);
+  change.kept ??= !!change.works && !!before.boot && !!after.boot && mayCopy() && (localCopy.guarded || mayKeep(change.works, [before.boot, after.boot]));
   keepChange(change);
   const lost = before.boot && after.boot ? lostIn(before.boot, after.boot) : {};
   const entries = (before.trash ?? []).filter((e) => !after.trash?.includes(e));

@@ -30,6 +30,7 @@ export function browserOf(user: string) {
     const copy = new LocalCopy({
       get: async (k) => structuredClone(all.get(k)),
       put: async (k, v) => void all.set(k, structuredClone(v)),
+      add: async (k, v) => void (all.has(k) || all.set(k, v)),
       list: async (p) => [...all].filter(([k]) => k.startsWith(p)).sort(([a], [b]) => (a < b ? -1 : 1)),
       remove: async (k) => void all.delete(k),
     });

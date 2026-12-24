@@ -57,7 +57,8 @@ type Said =
   | { people: { doc: string; all?: true; set: [number, string, string, boolean][]; at: [number, string | null][]; left: number[] } };
 
 /** A page as it lies on the device. In an encrypted project (`project`) both states are sealed. */
-export type KeptPage = { project: string | null; epoch: Uint8Array; role: 'view' | 'edit'; state: Uint8Array; confirmed: Uint8Array | null };
+/** `sealed`: still with the key of its project. */
+export type KeptPage = { sealed?: boolean; project: string | null; epoch: Uint8Array; role: 'view' | 'edit'; state: Uint8Array; confirmed: Uint8Array | null };
 /** Keeps opened pages on the device. `waits`: something in it is not confirmed by the server. */
 export type Pages = {
   /** The last state, or everything that waits, in any number of tabs. */
@@ -173,8 +174,9 @@ export class LiveDoc {
     if (!found.length || this.synced) return;
     const opened = await Promise.all(
       found.map(async ({ page, waits }) => {
-        if (!page.project) return { ...page, waits };
-        if (sealing === 'locked' || sealing?.project !== page.project) return null;
+        if (page.project && sealing === 'locked') return null;
+        if (!page.sealed) return { ...page, waits };
+        if (!sealing || sealing === 'locked' || sealing.project !== page.project) return null;
         return { ...page, waits, state: await sealing.open(page.state as Bytes), confirmed: page.confirmed && (await sealing.open(page.confirmed as Bytes)) };
       }),
     ).catch(() => []);
@@ -183,7 +185,7 @@ export class LiveDoc {
     this.closed = [];
     this.unsent = first.waits;
     this.confirmed = first.confirmed;
-    // It has been encrypted since: nothing of that document fits any more, only its text.
+    // Encrypted or decrypted since: nothing of that document fits any more, only its text.
     const same = sealing !== 'locked' && (sealing?.project ?? null) === first.project;
     this.epoch = same ? first.epoch : new Uint8Array(8);
     this.role = first.role;
@@ -206,8 +208,7 @@ export class LiveDoc {
     const state = Y.encodeStateAsUpdate(this.doc);
     if (!pending) this.confirmed = state;
     const { confirmed } = this;
-    const shut = async (b: Uint8Array): Promise<Uint8Array> => (sealing ? sealing.seal(b as Bytes) : b);
-    const page = { project: sealing?.project ?? null, epoch, role, state: await shut(state), confirmed: confirmed && (await shut(confirmed)) };
+    const page = { project: sealing?.project ?? null, epoch, role, state, confirmed };
     if (await pages.keep(this.id, page, pending)) this.stored = Math.max(this.stored, writes);
   }
   /** Whether closing the page loses nothing. */
@@ -319,7 +320,7 @@ export class LiveDoc {
     // Without the key there is nothing to open.
     this.gone = sealing === 'locked';
     if (sealing === 'locked') return this.tell();
-    if (sealing && this.closed.some((p) => p.page.project === sealing.project)) {
+    if (this.closed.length) {
       // The key has come.
       this.looked = false;
       return void this.recall().then(() => {

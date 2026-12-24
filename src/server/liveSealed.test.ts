@@ -145,9 +145,12 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
   const readable = (all: Map<string, unknown>, word: string): boolean =>
     [...all.values()].some((v) => Object.values(v as object).some((x) => x instanceof Uint8Array && Buffer.from(x).includes(word)));
 
-  for (const before of ['encrypted already', 'encrypted only afterwards'] as const) {
+  for (const before of ['encrypted already', 'encrypted only afterwards', 'decrypted afterwards'] as const) {
     it(`what was written without a connection outlives the tab, ${before}`, async () => {
       const late = before === 'encrypted only afterwards';
+      const opened = before === 'decrypted afterwards';
+      const there = async (what: string, ok: (t: string) => boolean): Promise<void> =>
+        opened ? until(what, () => !sealedFor(descOf(ctx, page.id)) && ok(descOf(ctx, page.id))) : stored(what, ok);
       const set = (sealed: number, desc: string): void => {
         ctx.sqlite.prepare('UPDATE project SET sealed = ? WHERE id = ?').run(sealed, page.projectId);
         ctx.sqlite.prepare('UPDATE note SET desc = ? WHERE id = ?').run(desc, page.id);
@@ -157,22 +160,32 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
       const first = socket(anna, { on: on(late ? null : key), pages: await pages() });
       const a = first.join(page.id);
       await until('has it', () => a.synced && !a.pending);
-      await until('kept', () => all.size === 2);
+      await until('kept', () => all.size === 3);
       await both.kill();
       await until('no connection', () => !first.open);
       type(a, 'quinces ');
       await until('kept', () => a.safe && waits() === 1);
-      assert.equal(readable(all, 'quinces'), late);
+      assert.ok(!readable(all, 'quinces'));
       first.stop();
       if (late) set(1, await sealText(key, page.projectId, 'Hello'));
+      if (opened) set(0, 'Hello');
       await both.startChild();
-      const b = join(anna);
+      const b = join(anna, opened ? null : key);
       await until('has it', () => b.synced);
       type(b, 'B');
-      const second = socket(anna, { on: on(key), pages: await pages() });
+      // At first it only knows what was so when it was closed.
+      let heard = false;
+      const second = socket(anna, { on: { sealing: (id) => ((heard ? opened : late) ? null : sealingOf(key, page.projectId, id)) }, pages: await pages() });
       // As the app does by itself: nobody opens the page.
+      const d = second.join(page.id);
+      second.leave(d);
+      if (late || opened) await until('refused', () => d.gone);
+      assert.ok(before === 'encrypted already' || waits() > 0, 'it stays here until it is in');
+      heard = true;
+      second.resealed();
+      // Once it has loaded, the app goes through what waits again.
       second.leave(second.join(page.id));
-      await stored('both', (t) => /quinces /.test(t) && t.includes('B') && t.split('Hello').length === 2 && t.split('quinces').length === 2);
+      await there('both', (t) => /quinces /.test(t) && t.includes('B') && t.split('Hello').length === 2 && t.split('quinces').length === 2);
       await until('nothing waits', () => waits() === 0 && !second.find(page.id));
       assert.ok(!readable(all, 'quinces') && !readable(all, 'Hello'), 'nothing readable stays');
     });

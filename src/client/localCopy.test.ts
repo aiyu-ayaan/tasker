@@ -13,6 +13,7 @@ function memory(): Storage & { all: Map<string, unknown> } {
     all,
     get: async (key) => structuredClone(all.get(key)),
     put: async (key, value) => void all.set(key, structuredClone(value)),
+    add: async (key, value) => void (all.has(key) || all.set(key, value)),
     list: async (prefix) => [...all].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)),
     remove: async (key) => void all.delete(key),
   };
@@ -128,11 +129,44 @@ describe('the local copy', () => {
     assert.equal((await copy.changes()).length, 1);
   });
 
-  it('keeps nothing of encrypted projects, no keys, and nothing it does not know', async () => {
+  it('keeps encrypted projects and their keys where only this browser and this person can open them', async () => {
     const s = memory();
     const copy = new LocalCopy(s);
     await copy.signedIn(person('anna'));
-    await copy.keep(both, settings);
+    assert.ok(copy.guarded);
+    await copy.keep(both, settings, { shut: SECRET });
+    await copy.add({ key: 'k', title: SECRET, works: [edit('t2', SECRET)] });
+    const bytes = (n: string): Uint8Array => new TextEncoder().encode(n);
+    await copy.keepPage('n', { project: 'shut', epoch: new Uint8Array(8), role: 'edit', state: bytes(SECRET), confirmed: bytes(SECRET) }, true);
+    const all = [...s.all.values()].flatMap((v) => [v, ...Object.values(v as object)]);
+    const written = all.map((v) => (v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : JSON.stringify(v))).join('\n');
+    assert.ok(!written.includes(SECRET) && !written.includes('Water'), written);
+    const guard = s.all.get('guard/anna') as CryptoKey;
+    assert.equal(guard.extractable, false);
+    await assert.rejects(crypto.subtle.exportKey('raw', guard));
+
+    const later = new LocalCopy(s);
+    // Asked at once, as when somebody signs in again.
+    void later.signedIn(person('anna'));
+    const changes = later.changes();
+    assert.equal((await changes)[0]?.title, SECRET);
+    const kept = await later.kept();
+    assert.deepEqual([kept?.boot.tasks.length, kept?.keys], [2, { shut: SECRET }]);
+    assert.deepEqual((await later.readPage('n')).map((x) => Buffer.from(x.page.state).toString()), [SECRET]);
+    await later.forget();
+    assert.equal(s.all.size, 0);
+  });
+
+  it('keeps nothing of encrypted projects, no keys, and nothing it does not know where nothing can be sealed', async (t) => {
+    const s = memory();
+    const real = Object.getOwnPropertyDescriptor(globalThis, 'crypto')!;
+    Object.defineProperty(globalThis, 'crypto', { value: { getRandomValues: real.get?.call(globalThis).getRandomValues.bind(real.get.call(globalThis)) }, configurable: true });
+    t.after(() => Object.defineProperty(globalThis, 'crypto', real));
+    const copy = new LocalCopy(s);
+    await copy.signedIn(person('anna'));
+    assert.ok(!copy.guarded);
+    await copy.keep(both, settings, { shut: SECRET });
+    assert.ok(!(await copy.keepPage('n', { project: 'shut', epoch: new Uint8Array(8), role: 'edit', state: new Uint8Array(1), confirmed: null }, true)));
     const written = JSON.stringify([...s.all]);
     assert.ok(!written.includes(SECRET), written);
     assert.ok(written.includes('Water') && written.includes('Bed'));
@@ -167,9 +201,12 @@ describe('the local copy', () => {
     await one.keepPage('n1', page(3), true);
     await three.keepPage('n1', page(4), false);
     assert.deepEqual((await two.readPage('n1')).map((p) => p.page.state[0]), [3]);
-    await two.keepPage('n2', page(5, 'p1'), false);
+    // From before there was a key of the browser: a readable one, and one sealed with the key of its project.
+    s.all.set('page/anna/old', page(6));
+    s.all.set('page/anna/n2', page(5, 'p1'));
+    assert.equal((await two.readPage('n2'))[0]?.page.sealed, true);
     await two.dropReadable(() => true);
-    assert.deepEqual([...s.all.keys()].filter((k) => k.startsWith('page/')), ['page/anna/n2']);
+    assert.deepEqual([...s.all.keys()].filter((k) => k.startsWith('page/')), ['page/anna/n1', 'page/anna/n2']);
     await two.forget();
     assert.deepEqual([...s.all.keys()], []);
   });
@@ -210,7 +247,7 @@ describe('the local copy', () => {
     const never = (): Promise<never> => new Promise(() => {});
     const warn = console.warn;
     console.warn = () => {};
-    for (const s of [null, { get: no, put: no, list: no, remove: no }, { get: never, put: never, list: never, remove: never }]) {
+    for (const s of [null, { get: no, put: no, add: no, list: no, remove: no }, { get: never, put: never, add: never, list: never, remove: never }]) {
       const copy = new LocalCopy(s, 5);
       await copy.signedIn(person('anna'));
       await copy.keep(boot({}), settings);
