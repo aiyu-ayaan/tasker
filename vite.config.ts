@@ -1,4 +1,6 @@
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -17,6 +19,16 @@ export default defineConfig({
           if (req.url === '/admin') req.url = '/admin/';
           next();
         }),
+    },
+    // Packed once here, so that the server does not do it again for every visitor.
+    {
+      name: 'gzip',
+      apply: 'build',
+      writeBundle: ({ dir }) => {
+        for (const f of readdirSync(`${dir}/assets`).filter((x) => /\.(js|css|svg|json|wasm|ttf)$/.test(x))) {
+          writeFileSync(`${dir}/assets/${f}.gz`, gzipSync(readFileSync(`${dir}/assets/${f}`), { level: 9 }));
+        }
+      },
     },
   ],
   // Excalidraw fragt diese Variable zur Laufzeit ab; ohne Wert bricht das Bündel.

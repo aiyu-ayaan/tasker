@@ -146,7 +146,7 @@ if (PRODUCTION) {
     if (!c.res.headers.has('cache-control')) c.header('cache-control', c.req.path.startsWith('/assets/') && c.res.ok ? 'public, max-age=31536000, immutable' : 'no-cache');
   });
   app.get('/admin', (c) => c.html(adminHtml));
-  app.use('/*', serveStatic({ root: './dist/client' }));
+  app.use('/*', serveStatic({ root: './dist/client', precompressed: true }));
   // One of an older version must not get the page: the browser would remember that as the file.
   app.get('/assets/*', (c) => c.notFound());
   app.get('/*', (c) => c.html(indexHtml)); // SPA-Fallback
