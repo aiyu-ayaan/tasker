@@ -401,6 +401,7 @@ dd {
   vertical-align: -0.35em;
 }
 .live-face .face-img,
+.avatar .face-img,
 .set-face .face-img {
   display: block;
   width: 100%;

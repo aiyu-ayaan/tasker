@@ -2446,7 +2446,7 @@
   "admin.aiUnknown": "Answers without numbers, because they were stopped or the service gives none: {0}",
   "settings.backup": "Backups",
   "settings.backupSub": "Everything on this server in one encrypted zip file, kept somewhere safe.",
-  "avatar.notAPicture": "This is not a picture Tasker can use. Choose a PNG, JPEG or WebP of at most 1 MB.",
+  "avatar.notAPicture": "This is not a picture Tasker can use. Choose a PNG, JPEG or WebP.",
   "avatar.unreachable": "The server could not fetch the picture just now. Please try again in a moment.",
   "avatar.notThere": "There is no picture to take over. Connect that account once more, then try again.",
   "backup.unknownError": "Something went wrong.",
