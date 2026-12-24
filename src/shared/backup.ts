@@ -1,0 +1,90 @@
+import { z } from 'zod';
+
+/** What the admin panel and the server both know about backups: which places and channels there are, and what each needs. */
+
+/** `secret`: never leaves the server again. `url`: with another one the secrets have to be entered again. */
+export type BackupField = { key: BackupFieldKey; secret?: true; url?: true; optional?: true };
+export type BackupFieldKey =
+  | 'path' | 'endpoint' | 'region' | 'bucket' | 'prefix' | 'accessKeyId' | 'secretAccessKey'
+  | 'davUrl' | 'user' | 'password' | 'botToken' | 'chatId' | 'topicUrl' | 'accessToken' | 'serverUrl' | 'appToken' | 'webhookUrl';
+
+export const TARGET_FIELDS = {
+  folder: [{ key: 'path', optional: true }],
+  s3: [
+    { key: 'endpoint', url: true },
+    { key: 'region', optional: true },
+    { key: 'bucket' },
+    { key: 'prefix', optional: true },
+    { key: 'accessKeyId' },
+    { key: 'secretAccessKey', secret: true },
+  ],
+  webdav: [{ key: 'davUrl', url: true }, { key: 'user', optional: true }, { key: 'password', secret: true, optional: true }],
+  // Connected in the browser, with the Google app that also signs people in.
+  drive: [],
+} satisfies Record<string, BackupField[]>;
+
+export const CHANNEL_FIELDS = {
+  telegram: [{ key: 'botToken', secret: true }, { key: 'chatId' }],
+  ntfy: [{ key: 'topicUrl', url: true }, { key: 'accessToken', secret: true, optional: true }],
+  gotify: [{ key: 'serverUrl', url: true }, { key: 'appToken', secret: true }],
+  // Whoever knows such an address can write there, so the address itself is the secret.
+  discord: [{ key: 'webhookUrl', secret: true }],
+  slack: [{ key: 'webhookUrl', secret: true }],
+  webhook: [{ key: 'webhookUrl', secret: true }],
+} satisfies Record<string, BackupField[]>;
+
+export type TargetKind = keyof typeof TARGET_FIELDS;
+export type ChannelKind = keyof typeof CHANNEL_FIELDS;
+export const TARGET_KINDS = Object.keys(TARGET_FIELDS) as TargetKind[];
+export const CHANNEL_KINDS = Object.keys(CHANNEL_FIELDS) as ChannelKind[];
+export const fieldsOf = (kind: TargetKind | ChannelKind): BackupField[] =>
+  ({ ...TARGET_FIELDS, ...CHANNEL_FIELDS } as Record<string, BackupField[]>)[kind] ?? [];
+
+const shared = { name: z.string().trim().min(1).max(80), on: z.boolean(), fields: z.record(z.string().max(40), z.string().trim().max(2000)) };
+export const targetBody = z.object({ kind: z.enum(TARGET_KINDS), keep: z.number().int().min(1).max(365), ...shared });
+export const channelBody = z.object({ kind: z.enum(CHANNEL_KINDS), when: z.enum(['always', 'failed']), ...shared });
+export const scheduleBody = z.object({ on: z.boolean(), cron: z.string().trim().min(1).max(100), zone: z.string().min(1).max(64) });
+
+export type Schedule = z.infer<typeof scheduleBody>;
+type Stored = { id: string; name: string; on: boolean; /** Without the secrets. */ fields: Record<string, string>; /** The secrets that are there. */ secrets: string[]; error: string | null };
+export type BackupTarget = Stored & { kind: TargetKind; keep: number };
+export type BackupChannel = Stored & { kind: ChannelKind; when: 'always' | 'failed' };
+
+export type BackupRun = {
+  at: string;
+  what: 'manual' | 'schedule' | 'restore';
+  ms: number;
+  name: string;
+  size: number;
+  /** What went wrong before any target was tried. */
+  error: string | null;
+  targets: { name: string; error: string | null }[];
+};
+export const runFailed = (r: BackupRun): boolean => !!r.error || r.targets.some((t) => t.error);
+
+export type BackupAdmin = {
+  /** Whether there is a `BACKUP_KEY`. */
+  key: boolean;
+  /** Where a local folder without a path of its own is. */
+  folder: string;
+  /** Whether a Google app is set up, which Google Drive needs. */
+  google: boolean;
+  schedule: Schedule;
+  next: string | null;
+  running: 'backup' | 'restore' | null;
+  targets: BackupTarget[];
+  channels: BackupChannel[];
+  runs: BackupRun[];
+};
+
+export type BackupFiles = { target: string; name: string; error: string | null; files: { name: string; size: number }[] }[];
+
+const NAME = /^tasker-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)Z(-before-restore)?\.zip$/;
+export const isBackupName = (name: string): boolean => NAME.test(name);
+/** One of the regular ones, of which only so many are kept. */
+export const isRegular = (name: string): boolean => NAME.exec(name)?.[5] === undefined && isBackupName(name);
+export const backupName = (at: Date, suffix = ''): string => `tasker-${at.toISOString().slice(0, 19).replace(/:/g, '-')}Z${suffix}.zip`;
+export const backupTime = (name: string): Date | null => {
+  const m = NAME.exec(name);
+  return m ? new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`) : null;
+};

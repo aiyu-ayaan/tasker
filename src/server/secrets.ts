@@ -12,25 +12,34 @@ import type { DbCtx } from './db.js';
 const inMemory = new WeakMap<DbCtx, Buffer>();
 const derive = (secret: string): Buffer => createHash('sha256').update(`tasker.server-key.${secret}`).digest();
 
-function fileKey(ctx: DbCtx, make: boolean): Buffer | null {
+/** Usually one line; after a backup was brought back, also those of the server it came from. */
+const linesOf = (path: string): string[] => readFileSync(path, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+
+function fileKeys(ctx: DbCtx, make: boolean): Buffer[] {
   if (ctx.sqlite.memory) {
     if (!inMemory.has(ctx)) inMemory.set(ctx, randomBytes(32));
-    return inMemory.get(ctx)!;
+    return [inMemory.get(ctx)!];
   }
   const path = join(dirname(ctx.sqlite.name), 'server.key');
   if (!existsSync(path)) {
-    if (!make) return null;
+    if (!make) return [];
     writeFileSync(path, `${randomBytes(32).toString('hex')}\n`, { mode: 0o600, flag: 'wx' });
   }
-  return derive(readFileSync(path, 'utf8').trim());
+  return linesOf(path).map(derive);
+}
+
+/** Everything that opens what is sealed here, for a backup, which is worth nothing without it. */
+export function keyLines(ctx: DbCtx): string[] {
+  const path = join(dirname(ctx.sqlite.name), 'server.key');
+  const given = process.env['SERVER_KEY'];
+  return [...(given ? [given] : []), ...(existsSync(path) ? linesOf(path) : [])];
 }
 
 /** The first one seals. The others still open what was sealed before `SERVER_KEY` was set. */
 function serverKeys(ctx: DbCtx, make: boolean): Buffer[] {
   const given = process.env['SERVER_KEY'];
   if (given && given.length < 16) throw new Error('SERVER_KEY is shorter than 16 characters. Make one with: openssl rand -hex 32');
-  const own = fileKey(ctx, make && !given);
-  return [...(given ? [derive(given)] : []), ...(own ? [own] : [])];
+  return [...(given ? [derive(given)] : []), ...fileKeys(ctx, make && !given)];
 }
 
 /** `about`: what it is for. It opens for nothing else, so nobody can swap two rows. */
