@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
 import { FONTS, type Font, type Settings } from '@shared/model.js';
-import { api, type Account, type ApiToken, type Provider } from '../api.js';
+import { api, type Account, type ApiToken, type Connections } from '../api.js';
 import { useBackClose } from '../back.js';
 import { About } from './About.js';
 import { useStore } from '../store.js';
@@ -127,7 +127,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
 
 function AccountPane({ account, onAccount, onLogout }: AccountProps) {
   const say = useStore((s) => s.say);
-  const [other, setOther] = useState<{ connected: Provider[]; available: Provider[] } | null>(null);
+  const [other, setOther] = useState<Connections | null>(null);
   useEffect(() => {
     void api.connections().then(setOther, () => undefined);
   }, []);
@@ -138,7 +138,7 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
       .then((r) => onAccount(r.account))
       .catch((e: unknown) => say(message(e, tx('dialogs.savingFailed'))));
   };
-  const providers = other ? [...new Set([...other.connected, ...other.available])] : [];
+  const providers = other ? [...new Set([...other.connected.map((c) => c.provider), ...other.available])] : [];
 
   return (
     <>
@@ -154,10 +154,13 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
       </Row>
 
       {providers.length > 0 && <h3>{tx('settings.connected')}</h3>}
-      {providers.map((p) =>
-        other?.connected.includes(p) ? (
-          <Row key={p} label={tx(`settings.provider.${p}`)}>
-            <span className="muted">{tx('settings.isConnected')}</span>
+      {providers.map((p) => {
+        const mine = other?.connected.filter((c) => c.provider === p) ?? [];
+        return mine.length ? (
+          <Row key={p} label={tx(`settings.provider.${p}`)} hint={tx('settings.connectedAs', mine.map((c) => c.email).join(', '))}>
+            <button className="btn" onClick={() => void api.disconnect(p).then(setOther, (e: unknown) => say(message(e, tx('dialogs.savingFailed'))))}>
+              {tx('settings.disconnect')}
+            </button>
           </Row>
         ) : (
           <Row key={p} label={tx(`settings.provider.${p}`)} hint={tx('settings.connectHint')}>
@@ -165,8 +168,8 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
               {tx('settings.connect')}
             </a>
           </Row>
-        ),
-      )}
+        );
+      })}
 
       <h3>{tx('dialogs.password')}</h3>
       <PasswordForm />

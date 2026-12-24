@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Provider, type ServerInfo } from '../api.js';
+import { api, type Connections, type Provider, type ServerInfo } from '../api.js';
 import { Code, message, Row } from '../ui/setParts.js';
 import { tx } from '../../shared/i18n/index.js';
 import type { Say } from './Admin.js';
@@ -17,6 +17,8 @@ export function SignIn({ say }: { say: Say }) {
   useEffect(() => {
     void api.server().then(setInfo, (e: unknown) => say(message(e, tx('settings.loadFailed'))));
   }, [say]);
+  const [mine, setMine] = useState<Connections | null>(null);
+  useEffect(() => void api.connections().then(setMine, () => undefined), [info]);
   if (!info) return null;
 
   const save = (patch: Parameters<typeof api.updateServer>[0]): void => {
@@ -85,6 +87,18 @@ export function SignIn({ say }: { say: Say }) {
               </button>
             )}
           </form>
+          {clientId && hasSecret && mine && (
+            <Row
+              label={tx('settings.connectMine')}
+              hint={mine.connected.some((c) => c.provider === p) ? tx('settings.connectedAs', mine.connected.filter((c) => c.provider === p).map((c) => c.email).join(', ')) : tx('settings.connectHint')}
+            >
+              {!mine.connected.some((c) => c.provider === p) && (
+                <a className="btn" href={`/api/oauth/${p}?link=1&admin=1`}>
+                  {tx('settings.connect')}
+                </a>
+              )}
+            </Row>
+          )}
         </details>
       ))}
     </>

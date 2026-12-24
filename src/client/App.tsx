@@ -6,7 +6,7 @@ import { DETACHED } from './detached.js';
 import { notePath } from '@shared/notes.js';
 import { FILE } from './file.js';
 import { hideSplash } from './splash.js';
-import { Login, oauthError, resetToken } from './Login.js';
+import { Login, oauthError, oauthLinked, resetToken } from './Login.js';
 import { EncryptionDialog, LockedNote } from './ui/Encryption.js';
 import { ShareDialog } from './ui/Share.js';
 import { doneCandidates } from '@shared/outline.js';
@@ -100,11 +100,12 @@ export function App() {
           }
         }
         setAccount(r.account);
-        // Connecting an account elsewhere went wrong; without anyone signed in, the sign-in screen says it.
-        const failed = oauthError();
-        if (failed) {
+        // How connecting an account elsewhere went; without anyone signed in, the sign-in screen says it.
+        const linked = oauthLinked();
+        const news = linked ? tx('oauth.linked', tx(`settings.provider.${linked}`)) : oauthError();
+        if (news) {
           history.replaceState(null, '', location.pathname);
-          useStore.getState().say(failed);
+          useStore.getState().say(news);
         }
       })
       .catch(() => setAccount(null))

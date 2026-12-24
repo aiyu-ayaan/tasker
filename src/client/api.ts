@@ -44,6 +44,12 @@ export type Provider = 'google' | 'github' | 'microsoft';
 /** How people get in, as the administrator sets it. */
 export type ServerInfo = { signup: boolean; providers: { provider: Provider; clientId: string; hasSecret: boolean }[] };
 
+/** Where else one can sign in from, with the address there. */
+export type Connections = { connected: { provider: Provider; email: string }[]; available: Provider[] };
+
+/** Signed in there, but not connected to an account here yet. `taken`: one here has the same email. */
+export type PendingSignIn = { provider: Provider; email: string; taken: boolean };
+
 /** Somebody with an account here, as the administrator sees them. */
 export type Person = Account & { createdAt: string; lastSeenAt: string | null; projects: number; providers: Provider[] };
 
@@ -300,7 +306,11 @@ export const api = {
   login: (email: string, password: string, keepSignedIn: boolean) =>
     post<{ account: Account }>('/api/login', { email, password, keepSignedIn }),
 
-  signupOpen: () => request<{ open: boolean; setup: boolean; providers: Provider[] }>('/api/signup'),
+  signupOpen: () => request<{ open: boolean; setup: boolean; providers: Provider[]; pending: PendingSignIn | null }>('/api/signup'),
+  connectPending: (email: string, password: string, keepSignedIn: boolean) =>
+    post<{ account: Account }>('/api/oauth/connect', { email, password, keepSignedIn }),
+  createPending: () => post<{ account: Account }>('/api/oauth/create', {}),
+  cancelPending: () => post<{ ok: true }>('/api/oauth/cancel', {}),
 
   signUp: (input: { email: string; name: string; password: string }) =>
     post<{ account: Account }>('/api/signup', input),
@@ -310,7 +320,8 @@ export const api = {
 
   users: () => request<{ users: Person[] }>('/api/users'),
 
-  connections: () => request<{ connected: Provider[]; available: Provider[] }>('/api/connections'),
+  connections: () => request<Connections>('/api/connections'),
+  disconnect: (p: Provider) => request<Connections>(`/api/connections/${p}`, { method: 'DELETE' }),
   createUser: (email: string) => post<{ id: string; token: string }>('/api/users', { email }),
   setAdmin: (id: string, admin: boolean) =>
     request<{ ok: true }>(`/api/users/${id}`, { method: 'PATCH', body: JSON.stringify({ admin }) }),

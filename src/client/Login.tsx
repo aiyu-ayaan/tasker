@@ -1,9 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, type Account, type Provider } from './api.js';
+import { api, type Account, type PendingSignIn, type Provider } from './api.js';
 import { tx } from '../shared/i18n/index.js';
 
 /** The token from a link for a new password. After `#`, so it never reaches the server's log. */
 export const resetToken = (): string | null => /^#reset=([\w-]+)$/.exec(location.hash)?.[1] ?? null;
+
+/** The provider that was just connected to the account, if one comes back from there. */
+export const oauthLinked = (): Provider | null => (/^#oauth-linked=(google|github|microsoft)$/.exec(location.hash)?.[1] as Provider | undefined) ?? null;
 
 /** What went wrong at the other end, if one comes back from there. */
 export function oauthError(): string | null {
@@ -15,13 +18,15 @@ export function oauthError(): string | null {
   }
 }
 
-type Mode = 'in' | 'up' | 'setup' | 'reset';
+/** `link`: signed in elsewhere, and now it has to be known whose that is. */
+type Mode = 'in' | 'up' | 'setup' | 'reset' | 'link';
 
 const TEXT = {
   in: { title: tx('login.signIn'), lead: tx('login.yourProjectsLiveOnYour'), go: tx('login.signIn'), failed: tx('login.signInFailed') },
   up: { title: tx('login.createAccount'), lead: tx('login.createAccountLead'), go: tx('login.createAccount'), failed: tx('login.signUpFailed') },
   setup: { title: tx('login.setUp'), lead: tx('login.setUpLead'), go: tx('login.createAccount'), failed: tx('login.signUpFailed') },
   reset: { title: tx('login.setNewPassword'), lead: tx('login.setNewPasswordLead'), go: tx('login.savePassword'), failed: tx('login.resetFailed') },
+  link: { title: '', lead: '', go: tx('login.connectAndSignIn'), failed: tx('login.signInFailed') },
 } satisfies Record<Mode, Record<string, string>>;
 
 /** Übernimmt Aufbau und Gestaltung des Login-Screens aus dem Prototyp. */
@@ -29,6 +34,7 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
   const [mode, setMode] = useState<Mode>(reset ? 'reset' : 'in');
   const [signupOpen, setSignupOpen] = useState(false);
   const [providers, setProviders] = useState<Provider[]>([]);
+  const [pending, setPending] = useState<PendingSignIn | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,7 +42,11 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
   const [error, setError] = useState<string | null>(oauthError);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  const text = TEXT[mode];
+  const elsewhere = pending ? tx(`settings.provider.${pending.provider}`) : '';
+  const text =
+    mode === 'link' && pending
+      ? { ...TEXT.link, title: tx('login.whose', elsewhere), lead: pending.taken ? tx('login.whoseTaken', elsewhere) : tx('login.whoseLead', pending.email, elsewhere) }
+      : TEXT[mode];
 
   useEffect(() => {
     if (oauthError()) history.replaceState(null, '', location.pathname);
@@ -46,6 +56,11 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
         setSignupOpen(r.open);
         setProviders(r.providers);
         if (r.setup) setMode('setup');
+        else if (r.pending && !reset) {
+          setPending(r.pending);
+          setMode('link');
+          if (r.pending.taken) setEmail(r.pending.email);
+        }
       })
       .catch(() => undefined);
   }, []);
@@ -53,10 +68,23 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
   function show(next: Mode): void {
     // The link is used up or not wanted; a reload must not bring it back.
     if (mode === 'reset') history.replaceState(null, '', location.pathname);
+    if (mode === 'link') void api.cancelPending().catch(() => undefined);
     setMode(next);
     setError(null);
     setSaved(false);
     setPassword('');
+  }
+
+  async function create() {
+    setBusy(true);
+    setError(null);
+    try {
+      onDone((await api.createPending()).account);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : tx('login.signUpFailed'));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit(e: FormEvent) {
@@ -75,12 +103,14 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
       } else {
         const { account } = await (mode === 'up' || mode === 'setup'
           ? api.signUp({ email, name: name.trim(), password })
-          : api.login(email, password, keep));
+          : mode === 'link'
+            ? api.connectPending(email, password, keep)
+            : api.login(email, password, keep));
         onDone(account);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : text.failed);
-      if (mode === 'in') setPassword('');
+      if (mode === 'in' || mode === 'link') setPassword('');
     } finally {
       setBusy(false);
     }
@@ -126,7 +156,7 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
               placeholder={tx('login.youExampleCom')}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              autoFocus={mode === 'in'}
+              autoFocus={mode === 'in' || mode === 'link'}
             />
           </label>
         )}
@@ -135,8 +165,8 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
           <span>{tx('login.password')}</span>
           <input
             type="password"
-            autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
-            placeholder={mode === 'in' ? '••••••••' : tx('login.atLeast8Characters')}
+            autoComplete={mode === 'in' || mode === 'link' ? 'current-password' : 'new-password'}
+            placeholder={mode === 'in' || mode === 'link' ? '••••••••' : tx('login.atLeast8Characters')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoFocus={mode === 'reset'}
@@ -149,7 +179,7 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
           </p>
         )}
 
-        {mode === 'in' && (
+        {(mode === 'in' || mode === 'link') && (
           <label className="check-row">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
             {tx('login.keepMeSignedIn')}
@@ -159,6 +189,15 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
         <button className="btn primary login-go" type="submit" disabled={busy}>
           {busy ? tx('login.oneMoment') : text.go}
         </button>
+
+        {mode === 'link' && signupOpen && !pending?.taken && (
+          <div className="login-with">
+            <span>{tx('login.or')}</span>
+            <button type="button" className="btn" disabled={busy} onClick={() => void create()}>
+              {tx('login.createWith')}
+            </button>
+          </div>
+        )}
 
         {(mode === 'in' || mode === 'up') && providers.length > 0 && (
           <div className="login-with">
@@ -188,7 +227,7 @@ export function Login({ reset, onDone }: { reset: string | null; onDone: (accoun
             </button>
           </p>
         )}
-        {mode === 'reset' && (
+        {(mode === 'reset' || mode === 'link') && (
           <p className="login-other">
             <button type="button" onClick={() => show('in')}>
               {tx('login.backToSignIn')}
