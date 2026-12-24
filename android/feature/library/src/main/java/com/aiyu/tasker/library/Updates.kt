@@ -3,8 +3,6 @@ package com.aiyu.tasker.library
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,7 +11,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.aiyu.tasker.editor.MarkdownField
+import com.aiyu.tasker.editor.rememberEditorServices
 import com.aiyu.tasker.engine.logic.*
+import com.aiyu.tasker.engine.store.Phase
+import com.aiyu.tasker.ui.Layer
+import com.aiyu.tasker.ui.LocalShell
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.Small
 import java.io.File
@@ -132,23 +135,32 @@ private object Updates {
     }
 }
 
+/** How far the download is, and what went wrong with it or with the check. */
 @Composable
-private fun News(update: AppUpdate) {
-    if (update.notes.isNotBlank()) Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState())) { Text(update.notes.trim(), style = MaterialTheme.typography.bodySmall) }
-    Updates.progress?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth()) }
+private fun Progress() {
+    Updates.progress?.let {
+        Small(stringResource(R.string.update_downloading, (it * 100).toInt()))
+        LinearProgressIndicator({ it }, Modifier.fillMaxWidth())
+    }
     Updates.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }
 
-/** The part of the About screen about new versions. */
+/** The settings screen about new versions. */
 @Composable
 internal fun UpdateBlock() {
     val context = LocalContext.current
     var auto by remember { mutableStateOf(Updates.auto(context)) }
     var channel by remember { mutableStateOf(Updates.channel(context)) }
     LaunchedEffect(Unit) { if (auto) Updates.check(context) }
+    val offer = Updates.offer
+    if (offer != null) Block(stringResource(R.string.update_available, offer.version)) {
+        Small(stringResource(R.string.update_installed, Updates.installed(context)))
+        if (Updates.progress == null) Button({ Updates.install(context) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.update_install)) }
+        Progress()
+    }
     Block(null) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(stringResource(R.string.update_auto)); Small(stringResource(R.string.update_auto_hint)) }
+            Column(Modifier.weight(1f)) { Text(stringResource(R.string.update_auto)); Text(stringResource(R.string.update_auto_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Switch(auto, { auto = it; Updates.setAuto(context, it) })
         }
         Text(stringResource(R.string.update_channel))
@@ -158,19 +170,16 @@ internal fun UpdateBlock() {
                 SegmentedButton(c == channel, { channel = c; Updates.setChannel(context, c) }, SegmentedButtonDefaults.itemShape(i, names.size), enabled = Updates.progress == null) { Text(stringResource(names[i])) }
             }
         }
-        val offer = Updates.offer
-        Text(when {
-            offer != null -> stringResource(R.string.update_available, offer.version)
-            Updates.asked -> stringResource(R.string.update_current)
-            else -> stringResource(R.string.update_unchecked)
-        }, style = MaterialTheme.typography.titleSmall)
         if (offer == null) {
-            Updates.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Text(stringResource(if (Updates.asked) R.string.update_current else R.string.update_unchecked), style = MaterialTheme.typography.titleSmall)
+            Progress()
             FilledTonalButton({ Updates.check(context) }, enabled = !Updates.checking) { Text(stringResource(R.string.update_check)) }
-        } else {
-            News(offer)
-            Button({ Updates.install(context) }, enabled = Updates.progress == null) { Text(stringResource(R.string.update_install)) }
         }
+    }
+    if (offer != null && offer.notes.isNotBlank()) {
+        SectionTitle(stringResource(R.string.update_new))
+        // Notes belong to no project; it only matters to the editor for uploads and names.
+        MarkdownField(offer.notes.trim(), {}, rememberEditorServices(""), true, "", Modifier.fillMaxWidth().padding(horizontal = 4.dp))
     }
 }
 
@@ -184,13 +193,20 @@ fun UpdatePrompt() {
     }
     // Nothing at start: a later check by hand belongs to the About screen, not to a dialog over it.
     LaunchedEffect(Updates.asked) { if (Updates.asked && Updates.offer == null) { Updates.offered = true; closed = true } }
+    val shell = LocalShell.current
+    // The settings can only be opened once signed in.
+    val canOpen = shell.tasker.state.collectAsState().value.phase is Phase.Open
     val offer = Updates.offer ?: return
     if (closed || !Updates.auto(context) || offer.version == Updates.skipped(context)) return
+    fun close() { closed = true; Updates.offered = true }
     AlertDialog(
-        onDismissRequest = { closed = true; Updates.offered = true },
+        onDismissRequest = ::close,
         title = { Text(stringResource(R.string.update_available, offer.version)) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { News(offer) } },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(stringResource(R.string.update_installed, Updates.installed(context))); Progress() } },
         confirmButton = { TextButton({ Updates.install(context) }, enabled = Updates.progress == null) { Text(stringResource(R.string.update_install)) } },
-        dismissButton = { TextButton({ Updates.skip(context, offer.version); closed = true; Updates.offered = true }) { Text(stringResource(R.string.update_later)) } },
+        dismissButton = {
+            TextButton({ Updates.skip(context, offer.version); close() }) { Text(stringResource(R.string.update_later)) }
+            if (canOpen) TextButton({ close(); shell.open(Layer.SettingsPart(Layer.SettingsPart.Part.Updates)) }) { Text(stringResource(R.string.update_new)) }
+        },
     )
 }
