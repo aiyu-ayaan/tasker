@@ -565,6 +565,7 @@ private fun Dialogs(state: TaskerState) {
         AlertDialog({ shell.confirm = null }, { TextButton({ shell.confirm = null; c.onDone() }) { Text(c.action, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ shell.confirm = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(c.title) }, text = { Text(c.text) })
     }
     if (state.signedOut) SignInAgain(state)
+    ClashSheet(state)
     Notices(state)
 }
 
@@ -598,5 +599,5 @@ private fun Notices(state: TaskerState) {
         shell.tasker.dismissNotice()
     }
     LaunchedEffect(shell.failure) { shell.failure?.let { host.showSnackbar(if (it.status == 0) res.getString(R.string.notice_no_connection) else it.message ?: res.getString(R.string.load_failed)); shell.failed(null) } }
-    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = barRoom(76.dp)), Alignment.BottomCenter) { SnackbarHost(host) }
+    Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = barRoom(76.dp)), Alignment.BottomCenter) { Column(horizontalAlignment = Alignment.CenterHorizontally) { ClashReminder(state); SnackbarHost(host) } }
 }

@@ -1,0 +1,33 @@
+<resources>
+    <string name="clash_title">Which version of “%1$s”?</string>
+    <string name="clash_text">You and somebody else changed the same thing.</string>
+    <string name="clash_stored">You and somebody else wrote in the same place. Yours is saved so far; everything else was put together.</string>
+    <string name="clash_undo">Undo brings the other version back later. You can also copy it here.</string>
+    <string name="clash_gone_title">“%1$s” was deleted</string>
+    <string name="clash_gone_text">Somebody else deleted it while you changed it.</string>
+    <string name="clash_gone_forever">It is not in the trash, so it cannot be brought back. Copy your version if you still need it.</string>
+    <string name="clash_mine">Yours</string>
+    <string name="clash_theirs">Theirs</string>
+    <string name="clash_copy_mine">Copy your version</string>
+    <string name="clash_copy_theirs">Copy their version</string>
+    <string name="clash_keep_mine">Keep mine</string>
+    <string name="clash_keep_theirs">Keep theirs</string>
+    <string name="clash_keep_both">Keep both</string>
+    <string name="clash_new">Write it anew</string>
+    <string name="clash_restore">Restore with my change</string>
+    <string name="clash_leave">Leave it deleted</string>
+    <string name="clash_later">Decide later</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_text_field">Text</string>
+    <string name="clash_status">Status</string>
+    <string name="clash_group">Group</string>
+    <string name="clash_project">Project</string>
+    <string name="clash_labels">Labels</string>
+    <string name="clash_place">Below</string>
+    <string name="clash_other">Other details</string>
+    <string name="clash_empty">Empty</string>
+    <plurals name="clash_open">
+        <item quantity="one">%d change to decide</item>
+        <item quantity="other">%d changes to decide</item>
+    </plurals>
+</resources>
