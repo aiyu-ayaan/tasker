@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { ZipReader, ZipWriter, BlobReader, BlobWriter, TextReader } from '@zip.js/zip.js';
 import { backupName, type BackupAdmin } from '../shared/backup.js';
+import { sure } from './backupTargets.js';
 import { buildApp } from './app.js';
 import { nextRun, startBackups, type Backups } from './backup.js';
 import { readArchive } from './backupZip.js';
@@ -378,5 +379,15 @@ describe('restoring in the panel', () => {
     assert.equal((await call('GET', '/api/admin/backup', undefined, bob)).status, 200);
     assert.equal((await call('POST', '/api/admin/backup/upload', new Uint8Array(3), bob)).status, 403);
     assert.equal((await call('POST', '/api/admin/backup/restore', { target: 'upload', name: 'x', password: 'bob-password' }, bob)).status, 403);
+  });
+});
+
+describe('what a service says when it refuses', () => {
+  const said = (body: string) => sure(new Response(body, { status: 403 })).then(() => '', (e: Error) => e.message);
+  it('is one sentence, not JSON or HTML', async () => {
+    assert.match(await said('{"error":{"code":403,"message":"Drive API is off."}}'), /\(403\)\. Drive API is off\.$/);
+    assert.match(await said('{"ok":false,"description":"chat not found"}'), /chat not found$/);
+    assert.match(await said('<h1>No</h1>'), / No$/);
+    assert.match(await said(''), /\(403\)\.$/);
   });
 });

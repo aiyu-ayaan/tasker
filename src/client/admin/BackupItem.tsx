@@ -95,6 +95,11 @@ export function BackupItems({ list, info, act }: { list: 'targets' | 'channels';
   );
 }
 
+const DRIVE_API = 'https://console.cloud.google.com/apis/library/drive.googleapis.com';
+/** Google sends people back only to a domain with https, or to this very machine. */
+const googleTakes = (at: { protocol: string; hostname: string }): boolean =>
+  ['localhost', '127.0.0.1', '[::1]'].includes(at.hostname) || (at.protocol === 'https:' && /\.[a-z][\w-]*$/i.test(at.hostname));
+
 function Edit({ list, x, info, act, onClose }: { list: 'targets' | 'channels'; x: Item | null; info: BackupAdmin; act: Act; onClose: () => void }) {
   const kinds: readonly (TargetKind | ChannelKind)[] = list === 'targets' ? TARGET_KINDS : CHANNEL_KINDS;
   const [kind, setKind] = useState(x?.kind ?? kinds[0]!);
@@ -141,14 +146,30 @@ function Edit({ list, x, info, act, onClose }: { list: 'targets' | 'channels'; x
           </label>
         )}
         <p className="backup-help">{tx(`backup.help.${kind}`, info.folder)}</p>
+        {kind === 'drive' && !googleTakes(location) && <p className="backup-help bad">{tx('backup.driveAddress', location.origin)}</p>}
+        {connect && !noApp && (
+          <p className="backup-help">
+            <a href={DRIVE_API} target="_blank" rel="noreferrer">
+              {tx('backup.driveApi')}
+            </a>
+            {'. '}
+            {tx('backup.driveApiOn')}
+          </p>
+        )}
         {noApp && (
           <>
             <ol className="backup-steps">
               <li>
-                <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noreferrer">
+                <a href={DRIVE_API} target="_blank" rel="noreferrer">
                   {tx('backup.driveApi')}
                 </a>{' '}
                 {tx('backup.driveApiHint')}
+              </li>
+              <li>
+                <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer">
+                  {tx('backup.driveAudience')}
+                </a>{' '}
+                {tx('backup.driveAudienceHint')}
               </li>
               <li>
                 <a href={CONSOLE.google} target="_blank" rel="noreferrer">

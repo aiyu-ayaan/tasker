@@ -76,14 +76,14 @@ A folder on the same disk does not help when the disk breaks. Use at least one p
 **Google Drive** uses the Google app that also signs people in:
 
 1. Open `/admin` in a browser, not in the desktop app, and choose **Add a place**, Google Drive. If Google is not set up
-   yet, the form shows the next two steps with links and the redirect address to copy.
+   yet, the form shows every step with links and the redirect address to copy.
 2. In the Google Cloud console, turn on the **Google Drive API**.
 3. Create an OAuth client of the type "Web application" with that redirect address, and copy its client ID and secret into
-   the form. Google accepts only https addresses and localhost.
+   the form. Google accepts only a domain with https, or localhost.
 4. Press **Save and connect** and agree at Google.
 
 While the app is in testing, Google ends the connection after 7 days. Publish it to keep it. If Google was set up for
-signing in before, only steps 2 and 4 are left.
+signing in before, only steps 2 and 4 are left. The form says so when the address you use will not do.
 
 Backups go to the folder "Tasker backups". Tasker sees only files it has made itself.
 

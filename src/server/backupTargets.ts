@@ -19,11 +19,23 @@ export type PlaceContext = { fetch: typeof fetch; /** Where a folder without a p
 const HOUR = 3600_000;
 const slash = (s: string): string => (s === '' || s.endsWith('/') ? s : `${s}/`);
 
+/** The sentence in an answer: most services wrap it in JSON, each under a name of its own. */
+function saidIn(body: string): string {
+  try {
+    const o = JSON.parse(body) as Record<string, unknown>;
+    const e = (typeof o['error'] === 'object' && o['error'] ? o['error'] : o) as Record<string, unknown>;
+    const said = ['message', 'description', 'errorDescription', 'error_description', 'error'].map((k) => e[k]).find((v) => typeof v === 'string');
+    return (said as string | undefined) ?? body;
+  } catch {
+    return body;
+  }
+}
+
 /** Answers that are no success, without the address: it may have a secret in it. */
 export async function sure(res: Response): Promise<Response> {
   if (res.ok) return res;
-  const text = (await res.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  throw new BackupError(tx('backup.answered', res.status, text.slice(0, 200)));
+  const text = saidIn(await res.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  throw new BackupError(tx('backup.answered', res.status, text.slice(0, 300)).trim());
 }
 
 function folder(root: string): Place {

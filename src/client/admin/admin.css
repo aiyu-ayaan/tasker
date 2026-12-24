@@ -693,6 +693,11 @@
   padding-left: 20px;
 }
 
+.backup-help.bad {
+  color: var(--bad);
+}
+
+.backup-help a,
 .backup-steps a {
   color: var(--accent);
 }
