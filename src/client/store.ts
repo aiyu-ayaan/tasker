@@ -39,6 +39,7 @@ import {
   type TrashList,
 } from './api.js';
 import { inTurn, waiting } from './inTurn.js';
+import { lostIn, Outbox, putBack, without, type Change } from './outbox.js';
 import { MS_STATUS } from './ui/icons.js';
 import { fillPreviews } from './ui/previews.js';
 import { LOCALE, tx } from '../shared/i18n/index.js';
@@ -153,7 +154,8 @@ type State = {
   trash: TrashList['entries'] | null;
   trashDays: number;
 
-  load: () => Promise<void>;
+  /** False if it did not work. */
+  load: () => Promise<boolean>;
   setScope: (scope: string) => void;
   setFilter: (patch: OutlineFilter) => void;
   toggleSide: () => void;
@@ -204,7 +206,7 @@ type State = {
    * würden. Beim Zurücknehmen prüft der Server die `version` mit – eine
    * Rücknahme auf einem überholten Stand wird abgelehnt statt blind ausgeführt.
    */
-  undoStack: { label: string; steps: Step[] }[];
+  undoStack: { label: string; steps: Step[]; /** Went through the queue; `back` takes it back. */ change?: Change; back?: () => void }[];
   /** Zeigt die Kurzmeldung gerade ein „Rückgängig“ an? */
   toastUndo: boolean;
   /**
@@ -523,9 +525,11 @@ export const useStore = create<State>((set, get) => ({
   load: async () => {
     set({ loading: true, error: null });
     try {
-      const [boot, settings] = await Promise.all([api.bootstrap(), get().guest ? get().settings : api.settings()]);
-      const strays = boot.strays ?? [];
+      const [came, settings] = await Promise.all([api.bootstrap(), get().guest ? get().settings : api.settings()]);
+      const strays = came.strays ?? [];
       if (sealer.any || strays.length) await startOpening();
+      base = came;
+      const boot = overlaid(came);
       const known = (id: string): boolean => boot.projects.some((p) => p.id === id);
       // Opened by its link there is exactly one project.
       const scope = FILE ? (boot.projects[0]?.id ?? 'all') : get().scope === 'all' || known(get().scope) ? get().scope : 'all';
@@ -558,8 +562,13 @@ export const useStore = create<State>((set, get) => ({
         // stehen sonst auf dem Stand von vorher.
         get().view === 'bilder' || get().imagesLoaded ? get().loadImages() : null,
       ]);
+      return true;
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : tx('store.loadingFailed'), loading: false });
+      const message = e instanceof Error ? e.message : tx('store.loadingFailed');
+      // What is there already stays on the screen.
+      if (!get().boot) set({ error: message, loading: false });
+      else set({ loading: false });
+      return false;
     }
   },
 
@@ -923,6 +932,7 @@ export const useStore = create<State>((set, get) => ({
       return;
     }
     set({ undoStack: stack.slice(0, -1) });
+    if (entry.back) return entry.back();
 
     try {
       await api.steps(entry.steps);
@@ -1044,14 +1054,13 @@ export const useStore = create<State>((set, get) => ({
         ? { upNext: false }
         : {}),
     };
-    set(replace(boot, kind, { ...current, ...changes, ...ahead } as Entity));
+    know((b) => replace(b, kind, { ...current, ...changes, ...ahead } as Entity), kind);
 
     try {
       const updated = await inTurn(id, current.version, (v) => api.patch<Task | Milestone>(kind, id, v, changes));
-      const after = get().boot ?? boot;
       // With more to come, what is shown is ahead of this answer; only the version is taken over.
-      const shown = waiting(id) ? find(after, kind, id) : undefined;
-      set(replace(after, kind, shown ? ({ ...shown, version: updated.version } as Entity) : updated));
+      const shown = waiting(id) ? find(base ?? boot, kind, id) : undefined;
+      know((b) => replace(b, kind, shown ? ({ ...shown, version: updated.version } as Entity) : updated), kind);
       // Der Status einer Unteraufgabe kann den der Eltern-Aufgaben mitziehen (Server).
       if (kind === 'task' && 'status' in changes && (updated as Task).parentId) await get().load();
       // Release-Stempel anderer Aufgaben können mitgehen: Veröffentlichen, Nachstempeln (Server, Nebenquests).
@@ -1079,11 +1088,12 @@ export const useStore = create<State>((set, get) => ({
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.current) {
         // Woanders geändert: den neuen Stand übernehmen und sagen, was los war.
-        set(replace(get().boot ?? boot, kind, e.current as Task | Milestone));
+        const theirs = e.current as Task | Milestone;
+        know((b) => replace(b, kind, theirs), kind);
         set({ toast: tx('store.changedElsewhereInTheMeantime3') });
         return false;
       }
-      set(replace(get().boot ?? boot, kind, current));
+      know((b) => replace(b, kind, current), kind);
       set({ toast: e instanceof Error ? e.message : tx('store.changeFailed') });
       return false;
     }
@@ -1094,8 +1104,7 @@ export const useStore = create<State>((set, get) => ({
     if (!projectId) return null;
     try {
       const note = await api.create<Note>('note', { ...input, projectId, parentId: input.parentId ?? null });
-      const boot = get().boot;
-      if (boot) set(upsert(boot, 'note', note));
+      know((b) => upsert(b, 'note', note), 'note');
       if (open) get().reveal(note.id);
       return note.id;
     } catch (e) {
@@ -1152,31 +1161,12 @@ export const useStore = create<State>((set, get) => ({
       set({ toast: tx('store.theLastProjectCannotBe'), toastUndo: false });
       return;
     }
-    try {
-      const { trashId } = await api.remove('project', id);
-      const entry = (await api.trash()).entries.find((e) => e.id === trashId);
-      const rest = ws.projects.filter((x) => x.id !== id);
-      const fallback = rest[0]?.id ?? 'all';
-      if (get().scope === id) get().setScope(fallback);
-      if (get().lastProject === id) set({ lastProject: fallback === 'all' ? null : fallback });
-      const n = entry?.taskCount ?? 0;
-      const tasks = `${n} ${n === 1 ? tx('store.task') : tx('store.tasks')}`;
-      if (forGood) {
-        await purgeAfterTrash(
-          [trashId],
-          [{ op: 'untrash', trashId }],
-          tx('store.projectWithPermanentlyDeleted', p.name, tasks),
-        );
-      } else {
-        await get().load();
-        remember(tx('store.projectWithMovedToTrash', p.name, tasks), [{ op: 'untrash', trashId }]);
-      }
-      if (get().selected && !get().ws?.task(get().selected) && !get().ws?.milestone(get().selected)) {
-        set({ selected: null });
-      }
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
-    }
+    const fallback = ws.projects.find((x) => x.id !== id)?.id ?? 'all';
+    const n = get().boot?.tasks.filter((x) => x.projectId === id).length ?? 0;
+    const tasks = `${n} ${n === 1 ? tx('store.task') : tx('store.tasks')}`;
+    if (get().scope === id) get().setScope(fallback);
+    if (get().lastProject === id) set({ lastProject: fallback === 'all' ? null : fallback });
+    removeNow('project', id, forGood, tx(forGood ? 'store.projectWithPermanentlyDeleted' : 'store.projectWithMovedToTrash', p.name, tasks));
   },
 
   catProject: null,
@@ -1386,27 +1376,9 @@ export const useStore = create<State>((set, get) => ({
     });
   },
 
-  remove: async (kind, id, message) => {
-    try {
-      const { trashId } = await api.remove(kind, id);
-      if (get().selected === id) set({ selected: null });
-      await get().load();
-      remember(message ?? REMOVED[kind] ?? tx('store.movedToTrash'), [{ op: 'untrash', trashId }]);
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
-    }
-  },
+  remove: async (kind, id, message) => removeNow(kind, id, false, message ?? REMOVED[kind] ?? tx('store.movedToTrash')),
 
-  destroy: async (kind, id, message) => {
-    try {
-      const { trashId } = await api.remove(kind, id);
-      if (get().selected === id) set({ selected: null });
-      await purgeAfterTrash([trashId], [{ op: 'untrash', trashId }], message ?? DESTROYED[kind] ?? tx('store.permanentlyDeleted2'));
-    } catch (e) {
-      await get().load();
-      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
-    }
-  },
+  destroy: async (kind, id, message) => removeNow(kind, id, true, message ?? DESTROYED[kind] ?? tx('store.permanentlyDeleted2')),
 
   removeDrawing: async (id, name) => {
     try {
@@ -1423,7 +1395,10 @@ export const useStore = create<State>((set, get) => ({
   /* ------------------------------------------------------ Änderungs-Strom */
 
   live: false,
-  setLive: (live) => set({ live }),
+  setLive: (live) => {
+    set({ live });
+    if (live) outbox.hurry();
+  },
   signedOut: false,
 
   addons: [],
@@ -1447,7 +1422,7 @@ export const useStore = create<State>((set, get) => ({
 
     switch (event.type) {
       case 'upsert':
-        set(upsert(boot, event.kind, event.object as Entity));
+        know((b) => upsert(b, event.kind, event.object as Entity), event.kind);
         // Somebody's text may have taken up a picture or let go of one while the gallery is in view.
         if (get().view === 'bilder' && (event.kind === 'task' || event.kind === 'milestone' || event.kind === 'note')) {
           scheduleUsage(() => void get().loadImages());
@@ -1465,7 +1440,8 @@ export const useStore = create<State>((set, get) => ({
         });
         return;
       case 'delete':
-        set({ ...drop(boot, event.kind, event.id), ...(event.id === get().note ? { note: null } : {}) });
+        know((b) => drop(b, event.kind, event.id), event.kind);
+        if (event.id === get().note) set({ note: null });
         return;
       case 'settings':
         set({ settings: event.settings });
@@ -1551,58 +1527,72 @@ export const useStore = create<State>((set, get) => ({
   loadTrash: async () => {
     try {
       const t = await api.trash();
-      set({ trash: t.entries, trashDays: t.days });
+      trashBase = t.entries;
+      set({ trashDays: t.days });
+      show();
     } catch (e) {
       set({ toast: e instanceof Error ? e.message : tx('store.couldNotLoadTheTrash') });
     }
   },
 
   restoreTrash: async (id) => {
-    const entry = get().trash?.find((e) => e.id === id);
-    try {
-      const r = await api.restoreTrash(id);
-      await get().load();
-      const title = entry?.title ?? '';
-      if (r.kind === 'project') {
-        linked(tx('store.projectRestored', title, r.label), tx('store.open'), () => get().setScope(r.id));
-      } else {
-        const message = tx('store.restored2', title || tx('store.untitled'), r.label).trim();
-        if (r.kind === 'task' || r.kind === 'milestone' || r.kind === 'note') linked(message, tx('store.show'), () => get().reveal(r.id));
-        else set({ toast: message, toastUndo: false });
-      }
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.restoringFailed'), toastUndo: false });
-    }
+    const title = get().trash?.find((e) => e.id === id)?.title || tx('store.untitled');
+    const said = tx('store.restored2', title, '').trim();
+    queue(
+      {
+        title,
+        reload: true,
+        overTrash: (list) => list.filter((e) => e.id !== id),
+        send: async () => {
+          const r = await api.restoreTrash(id);
+          // Only now is it known where it is.
+          if (get().toast === said) {
+            if (r.kind === 'project') linked(tx('store.projectRestored', title, r.label), tx('store.open'), () => get().setScope(r.id));
+            else if (r.kind === 'task' || r.kind === 'milestone' || r.kind === 'note') {
+              linked(tx('store.restored2', title, r.label).trim(), tx('store.show'), () => get().reveal(r.id));
+            }
+          }
+          return { undo: [] };
+        },
+      },
+      said,
+      false,
+    );
   },
 
-  purgeTrash: async (id) => {
-    try {
-      const { undo, images } = await api.purgeTrash(id);
-      // Mit einem Bild ändern sich auch Beschreibungen (der Hinweis tritt an seine
-      // Stelle) – dafür braucht es den ganzen Bestand neu, nicht nur den Papierkorb.
-      await Promise.all([images ? get().load() : get().loadTrash(), images ? get().loadImages() : null]);
-      remember(tx('store.permanentlyDeleted3', bildHinweis(images)), undo);
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
-    }
-  },
+  purgeTrash: async (id) => get().emptyTrash([id]),
 
   trashConfirm: false,
   setTrashConfirm: (trashConfirm) => set({ trashConfirm }),
 
   emptyTrash: async (ids) => {
     if (!ids.length) return;
-    try {
-      const { count, undo, images } = await api.emptyTrash(ids);
-      set({ trashConfirm: false });
-      await Promise.all([images ? get().load() : get().loadTrash(), images ? get().loadImages() : null]);
-      remember(
-        tx('store.permanentlyDeleted4', count, count === 1 ? tx('store.entry') : tx('store.entries'), bildHinweis(images)),
-        undo,
-      );
-    } catch (e) {
-      set({ toast: e instanceof Error ? e.message : tx('store.deletingFailed') });
-    }
+    const entries = (get().trash ?? []).filter((e) => ids.includes(e.id));
+    const pictures = entries.filter((e) => e.imageId).length;
+    const said = (images: number): string =>
+      ids.length === 1
+        ? tx('store.permanentlyDeleted3', bildHinweis(images))
+        : tx('store.permanentlyDeleted4', ids.length, tx('store.entries'), bildHinweis(images));
+    set({ trashConfirm: false });
+    queue(
+      {
+        title: entries[0]?.title || tx('store.untitled'),
+        many: ids.length,
+        overTrash: (list) => list.filter((e) => !ids.includes(e.id)),
+        send: async (self) => {
+          const { undo, images } = await api.emptyTrash(ids);
+          // Mit einem Bild ändern sich auch Beschreibungen (der Hinweis tritt an seine Stelle).
+          self.reload = images > 0;
+          // A project had pictures nobody could see from here.
+          const shown = get().toast === said(pictures);
+          if (images !== pictures && shown) set({ toast: said(images) });
+          if (!undo.length) set({ undoStack: get().undoStack.filter((u) => u.change !== self), ...(shown ? { toastUndo: false } : {}) });
+          return { undo, images };
+        },
+      },
+      said(pictures),
+      pictures < entries.length,
+    );
   },
 
   /* --------------------------------------------------------------- Bilder */
@@ -1871,6 +1861,127 @@ const DESTROYED: Partial<Record<Kind, string>> = {
   milestone: tx('store.milestonePermanentlyDeletedItsTasks'),
 };
 
+/* ---------------------------------------------- Changes on their way */
+
+/** What the server last said. What one sees is this with everything laid over it that is still on its way. */
+let base: Bootstrap | null = null;
+let trashBase: TrashList['entries'] | null = null;
+
+const overlaid = (boot: Bootstrap): Bootstrap => outbox.changes.reduce((b, c) => c.over?.(b) ?? b, boot);
+
+/** `kind`: what alone has changed. The index knows nothing of notes: typing in one must not draw the whole plan again. */
+function show(kind?: Kind): void {
+  const s = useStore.getState();
+  const boot = base && overlaid(base);
+  useStore.setState({
+    ...(boot && boot !== s.boot ? { boot, ws: (kind === 'note' && s.ws) || new Workspace(boot) } : {}),
+    trash: trashBase && outbox.changes.reduce((list, c) => c.overTrash?.(list) ?? list, trashBase),
+  });
+}
+
+function know(change: (boot: Bootstrap) => Bootstrap, kind: Kind): void {
+  if (!base) return;
+  base = change(base);
+  show(kind);
+}
+
+const outbox = new Outbox({
+  changed: () => show(),
+  refused: (change, message) => {
+    useStore.setState((s) => ({
+      undoStack: s.undoStack.filter((u) => u.change !== change),
+      toast: (change.many ?? 1) > 1 ? tx('store.takenBackMany', change.many, message) : tx('store.takenBack', change.title || tx('store.untitled'), message),
+      toastUndo: false,
+      toastLink: null,
+    }));
+  },
+  // "Undo" stays with the message.
+  held: () => useStore.setState({ toast: tx('store.waiting'), toastLink: null }),
+  settle: async (done) => {
+    const s = useStore.getState();
+    if (done.some((c) => c.over || c.reload)) return s.load();
+    try {
+      trashBase = (await api.trash()).entries;
+      return true;
+    } catch {
+      return false;
+    }
+  },
+});
+if (typeof window !== 'undefined') window.addEventListener('online', () => outbox.hurry());
+
+/** Shows it at once and sends it when its turn comes. */
+function queue(change: Change, message: string, undoable: boolean): void {
+  const before = useStore.getState();
+  outbox.add(change);
+  const after = useStore.getState();
+  const lost = before.boot && after.boot ? lostIn(before.boot, after.boot) : {};
+  const entries = (before.trash ?? []).filter((e) => !after.trash?.includes(e));
+  const back = (): void => {
+    if (!outbox.cancel(change)) {
+      outbox.add({
+        title: change.title,
+        many: change.many,
+        mustExist: true,
+        reload: !!change.over || change.reload,
+        ...(change.over ? { over: (b: Bootstrap) => putBack(b, lost) } : {}),
+        overTrash: (list) => [...list, ...entries.filter((e) => !list.some((x) => x.id === e.id))],
+        send: async () => {
+          if (change.sent?.undo.length) await api.steps(change.sent.undo);
+          return { undo: [] };
+        },
+      });
+    }
+    useStore.setState({ toast: tx('store.undone'), toastUndo: false, toastLink: null });
+  };
+  useStore.setState((s) => ({
+    toast: message,
+    toastUndo: undoable,
+    toastLink: null,
+    ...(undoable ? { undoStack: [...s.undoStack, { label: message, steps: [], change, back }].slice(-UNDO_DEPTH) } : {}),
+  }));
+}
+
+/** Moves it to the trash, or with `forGood` through the trash and out of it. */
+function removeNow(kind: Kind, id: string, forGood: boolean, message: string): void {
+  const s = useStore.getState();
+  const title = (o: unknown): string => {
+    const x = o as { title?: string; name?: string; term?: string } | undefined;
+    return x?.title || x?.name || x?.term || '';
+  };
+  let trashId: string | null = null;
+  const { archive } = s;
+  useStore.setState({
+    ...(s.selected === id ? { selected: null } : {}),
+    ...(s.note === id ? { note: null } : {}),
+    ...(archive?.entries.some((e) => e.id === id)
+      ? { archive: { ...archive, total: archive.total - 1, entries: archive.entries.filter((e) => e.id !== id) } }
+      : {}),
+  });
+  queue(
+    {
+      title: title((s.boot && find(s.boot, kind, id)) ?? archive?.entries.find((e) => e.id === id)),
+      over: (b) => without(b, kind, id),
+      send: async () => {
+        // Asked again after a lost connection, the first half may be done.
+        trashId ??= (await api.remove(kind, id)).trashId;
+        const back: Step[] = [{ op: 'untrash', trashId }];
+        return forGood ? purged(back) : { undo: back };
+      },
+    },
+    message,
+    true,
+  );
+}
+
+/** Out of the trash again, for good. `back` are the steps that undo the way in. */
+async function purged(back: Step[]): Promise<{ undo: Step[]; images: number }> {
+  const ids = back.flatMap((s) => (s.op === 'untrash' ? [s.trashId] : []));
+  if (!ids.length) return { undo: [], images: 0 };
+  const { undo, images } = await api.emptyTrash(ids);
+  return { undo: undo.length ? [...undo, ...back] : [], images };
+}
+
 /**
  * „Endgültig löschen“ ist kein eigener Weg: der Eintrag geht erst in den
  * Papierkorb und wird von dort gleich wieder entfernt – genau wie beim Leeren.
@@ -1882,7 +1993,7 @@ const DESTROYED: Partial<Record<Kind, string>> = {
  */
 async function purgeAfterTrash(trashIds: string[], back: Step[], message: string): Promise<void> {
   const s = useStore.getState();
-  if (!trashIds.length) return s.load();
+  if (!trashIds.length) return void s.load();
   const { undo, images } = await api.emptyTrash(trashIds);
   await Promise.all([s.load(), images ? s.loadImages() : null]);
   remember(message, undo.length ? [...undo, ...back] : []);
@@ -1911,17 +2022,34 @@ async function bulkRun(
     .map((t) => ({ id: t.id, version: t.version }));
   if (!items.length) return;
 
+  if (action.type === 'trash') {
+    useStore.setState({ multi: new Set<string>(), anchor: null, selected: null });
+    let back: Step[] | null = null;
+    queue(
+      {
+        title: ws.task(items[0]!.id)?.title ?? '',
+        many: items.length,
+        over: (b) => items.reduce((x, i) => without(x, 'task', i.id), b),
+        send: async () => {
+          // The versions as they are when its turn has come: a change before it may have raised them.
+          const now = items.flatMap((i) => base?.tasks.find((t) => t.id === i.id) ?? []).map((t) => ({ id: t.id, version: t.version }));
+          // Asked again after a lost connection, the first half may be done.
+          back ??= now.length ? (await api.bulk(now, action)).undo : [];
+          return forGood ? purged(back) : { undo: back };
+        },
+      },
+      message(items.length),
+      true,
+    );
+    return;
+  }
+
   try {
     const { count, undo } = await api.bulk(items, action);
-    if (forGood) {
-      const trashIds = undo.flatMap((s) => (s.op === 'untrash' ? [s.trashId] : []));
-      await purgeAfterTrash(trashIds, undo, message(count));
-    } else {
-      await load();
-      remember(message(count), undo);
-    }
+    await load();
+    remember(message(count), undo);
     // Archivieren und Löschen nehmen die Zeilen weg – danach ist nichts mehr ausgewählt.
-    if (action.type === 'archive' || action.type === 'trash') {
+    if (action.type === 'archive') {
       useStore.setState({ multi: new Set<string>(), anchor: null, selected: null });
     }
   } catch (e) {
@@ -1930,7 +2058,6 @@ async function bulkRun(
       useStore.setState({ toast: tx('store.changedElsewhereInTheMeantime2') });
       return;
     }
-    if (forGood) await load();
     useStore.setState({ toast: e instanceof Error ? e.message : tx('store.bulkChangeFailed') });
   }
 }
@@ -2076,20 +2203,10 @@ const listOf = (boot: Bootstrap, kind: Kind): Entity[] => boot[LIST_KEY[kind]];
 const find = (boot: Bootstrap, kind: Kind, id: string): Entity | undefined =>
   listOf(boot, kind).find((x) => x.id === id);
 
-/** The index knows nothing of notes: typing in one must not draw the whole plan again. */
-const indexed = (boot: Bootstrap, kind: Kind): { boot: Bootstrap; ws: Workspace } => ({
-  boot,
-  ws: (kind === 'note' && useStore.getState().ws) || new Workspace(boot),
-});
-
-/** Ersetzt ein Objekt und baut den Index neu. */
-function replace(boot: Bootstrap, kind: Kind, updated: Entity): { boot: Bootstrap; ws: Workspace } {
+/** Ersetzt ein Objekt. */
+function replace(boot: Bootstrap, kind: Kind, updated: Entity): Bootstrap {
   const key = LIST_KEY[kind];
-  const next: Bootstrap = {
-    ...boot,
-    [key]: (boot[key] as Entity[]).map((x) => (x.id === updated.id ? updated : x)),
-  };
-  return indexed(next, kind);
+  return { ...boot, [key]: (boot[key] as Entity[]).map((x) => (x.id === updated.id ? updated : x)) };
 }
 
 /**
@@ -2146,19 +2263,14 @@ async function patchArchived(kind: Kind, id: string, changes: Record<string, unk
 }
 
 /** Wie `replace`, hängt das Objekt aber an, wenn es noch fehlt (fremdes Anlegen). */
-function upsert(boot: Bootstrap, kind: Kind, object: Entity): { boot: Bootstrap; ws: Workspace } {
+function upsert(boot: Bootstrap, kind: Kind, object: Entity): Bootstrap {
   const list = boot[LIST_KEY[kind]] as Entity[];
   if (list.some((x) => x.id === object.id)) return replace(boot, kind, object);
-  const next: Bootstrap = { ...boot, [LIST_KEY[kind]]: [...list, object] };
-  return indexed(next, kind);
+  return { ...boot, [LIST_KEY[kind]]: [...list, object] };
 }
 
-function drop(boot: Bootstrap, kind: Kind, id: string): { boot: Bootstrap; ws: Workspace } {
-  const next: Bootstrap = {
-    ...boot,
-    [LIST_KEY[kind]]: (boot[LIST_KEY[kind]] as Entity[]).filter((x) => x.id !== id),
-  };
-  return indexed(next, kind);
+function drop(boot: Bootstrap, kind: Kind, id: string): Bootstrap {
+  return { ...boot, [LIST_KEY[kind]]: (boot[LIST_KEY[kind]] as Entity[]).filter((x) => x.id !== id) };
 }
 
 /**
@@ -2186,5 +2298,7 @@ function scheduleUsage(run: () => void): void {
 
 onAiLeft((left) => {
   const { boot } = useStore.getState();
-  if (boot?.ai) useStore.setState({ boot: { ...boot, ai: { left } } });
+  if (!boot?.ai) return;
+  if (base) base = { ...base, ai: { left } };
+  useStore.setState({ boot: { ...boot, ai: { left } } });
 });

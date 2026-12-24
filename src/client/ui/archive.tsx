@@ -5,7 +5,7 @@ import { allDone } from '@shared/progress.js';
 import type { Workspace } from '@shared/workspace.js';
 import { imageUrl, type ArchiveEntry, type TrashEntry } from '../api.js';
 import { archiveWorkspace, scopeProjectIds, useStore } from '../store.js';
-import { CHEVRON_DOWN, CHEVRON_RIGHT } from './icons.js';
+import { BIN_ICON, CHEVRON_DOWN, CHEVRON_RIGHT } from './icons.js';
 import { useMenu, type Menu, type MenuItem } from './Menu.js';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
 
@@ -418,7 +418,7 @@ export function TrashBar({ ws }: { ws: Workspace }) {
   const bilder = inView.filter((e) => e.imageId).length;
   return (
     <div className="toolbar">
-      <b className="trash-title">{tx('archive.trash')}</b>
+      <b className="trash-title">{tx('archive.entries', n, n === 1 ? tx('store.entry') : tx('store.entries'))}</b>
       <span className="sum">{tx('archive.entriesArePermanentlyRemoved')}{' '}{trashDays}{' '}{tx('archive.daysAfterDeletion')}</span>
       <span className="spacer" />
       {n > 0 &&
@@ -437,8 +437,8 @@ export function TrashBar({ ws }: { ws: Workspace }) {
             </button>
           </>
         ) : (
-          <button className="btn ghost" onClick={() => setTrashConfirm(true)}>
-            {tx('archive.emptyTrash')}
+          <button className="btn danger-solid" onClick={() => setTrashConfirm(true)}>
+            {BIN_ICON} {tx('archive.emptyTrash')}
           </button>
         ))}
     </div>

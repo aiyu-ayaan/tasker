@@ -18,7 +18,7 @@ import { HelpDialog, MarksDialog } from './ui/dialogs.js';
 import { SettingsDialog } from './ui/Settings.js';
 import { UpdatePrompt } from './ui/Updates.js';
 import { useCanGoBack } from './back.js';
-import { ARCHIVE_ICON, BACK_ICON, SIDE_ICON, STATUS_LABEL } from './ui/icons.js';
+import { ARCHIVE_ICON, BACK_ICON, BIN_ICON, SIDE_ICON, STATUS_LABEL } from './ui/icons.js';
 import { tagStyle } from './ui/rows.js';
 import { Inspector } from './ui/Inspector.js';
 import { NewThing } from './ui/NewThing.js';
@@ -451,7 +451,8 @@ function Shell({
             {FILE && (
               <a className="mark" href="/" aria-label={tx('login.tasker')} />
             )}
-            <h1>{pageAlone(state) ? tx('login.tasker') : title}</h1>
+            <h1>{pageAlone(state) ? tx('login.tasker') : view === 'trash' ? <>{BIN_ICON} {tx('archive.trash')}</> : title}</h1>
+            {view === 'trash' && <span className="by">{title}</span>}
             {access?.owner && <span className="by">{tx('share.sharedBy', access.owner.name)}</span>}
             {looking && !pageAlone(state) && <span className="by">{tx('share.viewOnly')}</span>}
 

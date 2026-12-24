@@ -4060,6 +4060,11 @@ button.prop:hover {
   color: var(--ink);
 }
 
+.mhead h1 svg,
+.btn.danger-solid svg {
+  vertical-align: -2px;
+}
+
 .btn.danger-solid {
   background: var(--p1);
   border-color: var(--p1);
