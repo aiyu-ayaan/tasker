@@ -49,7 +49,7 @@ export function Admin() {
   }, []);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 4000);
+    const t = setTimeout(() => setToast(null), Math.max(4000, toast.length * 60));
     return () => clearTimeout(t);
   }, [toast]);
 

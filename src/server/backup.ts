@@ -44,7 +44,10 @@ export const UPLOAD = 'upload';
 const about = (id: string): string => `backup.${id}`;
 const text = (e: unknown): string => {
   // `fetch` says only that it failed; why stands in the cause.
-  if (e instanceof TypeError && e.message === 'fetch failed') return tx('backup.unreachable', (e.cause as NodeJS.ErrnoException | undefined)?.code ?? '?');
+  if (e instanceof TypeError && e.message === 'fetch failed') {
+    const why = e.cause as NodeJS.ErrnoException | undefined;
+    return tx('backup.unreachable', why?.code ?? why?.message ?? '?');
+  }
   return (e instanceof Error ? e.message : String(e)).slice(0, 300) || tx('backup.unknownError');
 };
 const version = (): string => {

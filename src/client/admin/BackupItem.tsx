@@ -65,7 +65,10 @@ export function BackupItems({ list, info, act }: { list: 'targets' | 'channels';
                 <button type="button" className="btn tiny" aria-label={tx('admin.aiEditOf', x.name)} onClick={() => setOpen(x)}>
                   {tx('admin.aiEdit')}
                 </button>
-                <Switch label={tx('admin.aiUse', x.name)} on={x.on} set={(on) => void act(() => api.saveBackupItem(list, x.id, { ...x, on }))} />
+                <Switch label={tx('admin.aiUse', x.name)} on={x.on} set={(on) => {
+                    setSaid({});
+                    void act(() => api.saveBackupItem(list, x.id, { ...x, on }));
+                  }} />
               </div>
               {s && (
                 <p role="status" className={s.ok === false ? 'bad' : s.ok ? 'ok' : undefined}>
