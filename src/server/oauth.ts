@@ -68,8 +68,8 @@ export type Identity = { provider: Provider; subject: string; email: string; nam
 const random = (): string => randomBytes(32).toString('base64url');
 export const challengeOf = (verifier: string): string => createHash('sha256').update(verifier).digest('base64url');
 
-/** Where the browser goes, and what has to be remembered until it is back. */
-export function begin(ctx: DbCtx, p: Provider): { url: string; state: string; verifier: string } {
+/** `drive`: also asks for a place for backups in Google Drive. Where the browser goes, and what has to be remembered until it is back. */
+export function begin(ctx: DbCtx, p: Provider, drive = false): { url: string; state: string; verifier: string } {
   const c = config(ctx, p);
   if (!c) throw new OAuthError(tx('oauth.notSetUp'));
   const [state, verifier] = [random(), random()];
@@ -78,55 +78,67 @@ export function begin(ctx: DbCtx, p: Provider): { url: string; state: string; ve
     client_id: c.id,
     redirect_uri: redirectUri(ctx, p),
     response_type: 'code',
-    scope: ENDPOINTS[p].scope,
+    scope: drive ? 'https://www.googleapis.com/auth/drive.file' : ENDPOINTS[p].scope,
     state,
     code_challenge: challengeOf(verifier),
     code_challenge_method: 'S256',
-    prompt: 'select_account',
+    // Only when somebody agrees anew does Google hand out a token that lasts.
+    ...(drive ? { prompt: 'consent', access_type: 'offline' } : { prompt: 'select_account' }),
   }).toString();
   return { url: url.href, state, verifier };
 }
 
-/** Who came back. Asked over TLS directly from the provider, so no signature has to be checked. */
-export async function identify(ctx: DbCtx, p: Provider, code: string, verifier: string, get: typeof fetch = fetch): Promise<Identity> {
+async function ask(p: Provider, get: typeof fetch, url: string, init: RequestInit): Promise<any> {
+  const res = await get(url, { ...init, signal: AbortSignal.timeout(15_000) });
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  if (!res.ok || !body || body.error) {
+    console.error(`oauth ${p}: ${new URL(url).host} answered ${res.status}`, body?.error ?? '');
+    throw new OAuthError(tx('oauth.failed'));
+  }
+  return body;
+}
+
+const tokens = (ctx: DbCtx, p: Provider, get: typeof fetch, what: Record<string, string>): Promise<any> => {
   const c = config(ctx, p);
   if (!c) throw new OAuthError(tx('oauth.notSetUp'));
-  const ask = async (url: string, init: RequestInit): Promise<any> => {
-    const res = await get(url, { ...init, signal: AbortSignal.timeout(15_000) });
-    const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-    if (!res.ok || !body || body.error) {
-      console.error(`oauth ${p}: ${new URL(url).host} answered ${res.status}`, body?.error ?? '');
-      throw new OAuthError(tx('oauth.failed'));
-    }
-    return body;
-  };
-  const token = await ask(ENDPOINTS[p].token, {
+  return ask(p, get, ENDPOINTS[p].token, {
     method: 'POST',
     headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      client_id: c.id,
-      client_secret: c.secret,
-      code,
-      redirect_uri: redirectUri(ctx, p),
-      code_verifier: verifier,
-    }).toString(),
+    body: new URLSearchParams({ client_id: c.id, client_secret: c.secret, ...what }).toString(),
   });
+};
+const redeemCode = (ctx: DbCtx, p: Provider, code: string, verifier: string, get: typeof fetch) =>
+  tokens(ctx, p, get, { grant_type: 'authorization_code', code, redirect_uri: redirectUri(ctx, p), code_verifier: verifier });
+
+/** The lasting token for Google Drive, after somebody has agreed. */
+export async function driveGrant(ctx: DbCtx, code: string, verifier: string, get: typeof fetch = fetch): Promise<string> {
+  const refresh = (await redeemCode(ctx, 'google', code, verifier, get)).refresh_token as unknown;
+  if (typeof refresh !== 'string') throw new OAuthError(tx('oauth.failed'));
+  return refresh;
+}
+
+/** One for the next hour. */
+export const driveToken = async (ctx: DbCtx, refresh: string, get: typeof fetch): Promise<string> =>
+  (await tokens(ctx, 'google', get, { grant_type: 'refresh_token', refresh_token: refresh })).access_token as string;
+
+/** Who came back. Asked over TLS directly from the provider, so no signature has to be checked. */
+export async function identify(ctx: DbCtx, p: Provider, code: string, verifier: string, get: typeof fetch = fetch): Promise<Identity> {
+  const token = await redeemCode(ctx, p, code, verifier, get);
   const headers = { accept: 'application/json', authorization: `Bearer ${token.access_token}`, 'user-agent': 'Tasker' };
 
   let who: { subject: unknown; email: unknown; name: unknown };
   if (p === 'github') {
     const [me, emails] = await Promise.all([
-      ask('https://api.github.com/user', { headers }),
-      ask('https://api.github.com/user/emails', { headers }),
+      ask(p, get, 'https://api.github.com/user', { headers }),
+      ask(p, get, 'https://api.github.com/user/emails', { headers }),
     ]);
     const primary = (emails as { email: string; primary: boolean; verified: boolean }[]).find((e) => e.primary && e.verified);
     who = { subject: me.id, email: primary?.email, name: me.name || me.login };
   } else if (p === 'google') {
-    const me = await ask('https://openidconnect.googleapis.com/v1/userinfo', { headers });
+    const me = await ask(p, get, 'https://openidconnect.googleapis.com/v1/userinfo', { headers });
     who = { subject: me.sub, email: me.email_verified === true ? me.email : null, name: me.name };
   } else {
-    const me = await ask('https://graph.microsoft.com/oidc/userinfo', { headers });
+    const me = await ask(p, get, 'https://graph.microsoft.com/oidc/userinfo', { headers });
     who = { subject: me.sub, email: me.email, name: me.name };
   }
   if (!who.subject) throw new OAuthError(tx('oauth.failed'));
