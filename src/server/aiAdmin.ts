@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { AI_USAGE_DAYS, aiGroupBody, aiModelsBody, aiPersonPatch, aiProviderBody, aiProviderPatch, type AiAdmin, type AiGroup, type AiPerson, type AiProvider } from '../shared/ai.js';
 import { tx } from '../shared/i18n/index.js';
 import { AiFailed, AiRefused, aiKeyName, askAi, keyFor } from './ai.js';
-import { aiOn, limitOf, usedToday } from './aiLimits.js';
+import { aiState, limitOf, usedToday } from './aiLimits.js';
 import { usageOf } from './aiUsage.js';
 import { modelsOf } from './aiModels.js';
 import type { DbCtx } from './db.js';
@@ -38,12 +38,15 @@ export function aiAdminRoutes(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fet
   const app = new Hono();
   const run = (sql: string, ...args: unknown[]): boolean => ctx.sqlite.prepare(sql).run(...args).changes > 0;
 
-  /** Answers with everything as it is then. Whether there is AI at all, open clients learn at once. */
+  /** Answers with everything as it is then. Whose AI or prompts left are different now, learns it at once. */
   const change = (c: Context, what: () => boolean | void): Response => {
-    const before = aiOn(ctx);
+    const states = (): [string, string][] =>
+      (ctx.sqlite.prepare('SELECT id FROM user').pluck().all() as string[]).map((id) => [id, JSON.stringify(aiState(ctx, id))]);
+    const before = new Map(states());
     if (ctx.sqlite.transaction(what)() === false) return c.json({ error: tx('index.notFound') }, 404);
-    if (aiOn(ctx) !== before) {
-      const people = ctx.sqlite.prepare('SELECT id FROM user').pluck().all() as string[];
+    // The event carries no number: each of them asks for their own.
+    const people = states().filter(([id, now]) => before.get(id) !== now).map(([id]) => id);
+    if (people.length) {
       bus.publish({ type: 'reload', reason: '' }, null, { projects: [], people });
     }
     return c.json(overview(ctx));

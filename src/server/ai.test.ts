@@ -97,6 +97,19 @@ describe('AI', () => {
     assert.equal(events.length, 2);
   });
 
+  it('tells the open pages of those alone whose prompts left are different after a change of limits', async () => {
+    await admin('PATCH', '', { on: true });
+    await provider('one');
+    events.length = 0;
+    await admin('PATCH', `/people/${who.bob.id}`, { perDay: 5 });
+    assert.deepEqual(events, [[who.bob.id]]);
+    const standard = (await admin('GET', '')).groups.find((g) => g.isDefault)!;
+    await admin('PATCH', `/groups/${standard.id}`, { name: standard.name, perDay: 10 });
+    assert.deepEqual(events.slice(1), [[who.anna.id]], 'bob has a number of his own');
+    await admin('PATCH', `/groups/${standard.id}`, { name: 'Renamed', perDay: 10 });
+    assert.equal(events.length, 2, 'nothing left is different');
+  });
+
   it('is set up by administrators alone, and a key does not come back', async () => {
     for (const [method, path] of [['GET', ''], ['PATCH', ''], ['POST', '/providers'], ['POST', '/groups'], ['PATCH', `/people/${who.bob.id}`]] as const) {
       assert.equal((await send('bob', method, `/admin/ai${path}`, method === 'GET' ? undefined : { unlimited: true })).status, 403, path);
