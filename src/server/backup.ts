@@ -11,6 +11,7 @@ import {
   isBackupName,
   isRegular,
   runFailed,
+  sizeText,
   type BackupAdmin,
   type BackupChannel,
   type BackupFiles,
@@ -28,7 +29,7 @@ import { newId } from './ids.js';
 import { imageStore } from './imageStore.js';
 import { notify, type Notice } from './notify.js';
 import { driveToken, enabledProviders } from './oauth.js';
-import { stageRestore } from './restore.js';
+import { keepInRestored, stageRestore } from './restore.js';
 import { keyLines, openSecret, sealSecret } from './secrets.js';
 import { getSetting, setSetting } from './settings.js';
 
@@ -41,7 +42,11 @@ const RUNS = 30;
 export const UPLOAD = 'upload';
 
 const about = (id: string): string => `backup.${id}`;
-const text = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 300) || tx('backup.unknownError');
+const text = (e: unknown): string => {
+  // `fetch` says only that it failed; why stands in the cause.
+  if (e instanceof TypeError && e.message === 'fetch failed') return tx('backup.unreachable', (e.cause as NodeJS.ErrnoException | undefined)?.code ?? '?');
+  return (e instanceof Error ? e.message : String(e)).slice(0, 300) || tx('backup.unknownError');
+};
 const version = (): string => {
   try {
     return (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
@@ -49,7 +54,6 @@ const version = (): string => {
     return '';
   }
 };
-export const megabytes = (bytes: number): string => (bytes / 1024 / 1024).toFixed(1);
 
 /** The next time after `from`, or `null` if the expression is not one. */
 export function nextRun(s: Schedule, from: Date): Date | null {
@@ -285,7 +289,7 @@ export function startBackups(ctx: DbCtx, o: { fetch?: typeof fetch | undefined; 
       event: 'backup',
       ok,
       title: ok ? tx('backup.doneTitle') : tx('backup.failedTitle'),
-      text: ok ? tx('backup.doneText', run.name, megabytes(run.size), run.targets.map((t) => t.name).join(', ')) : bad,
+      text: ok ? tx('backup.doneText', run.name, sizeText(run.size), run.targets.map((t) => t.name).join(', ')) : bad,
     });
     return run;
   };
@@ -331,6 +335,8 @@ export function startBackups(ctx: DbCtx, o: { fetch?: typeof fetch | undefined; 
     run.ms = Date.now() - at.getTime();
     record(run);
     if (run.error) console.error(`restore: ${run.error}`);
+    // What this server did stays known, and it does not make up for a schedule from back then.
+    else keepInRestored(database, { 'backup.runs': getSetting(ctx, 'backup.runs'), 'backup.last': at.toISOString() });
     await tell({ event: 'restore', ok: !run.error, title: run.error ? tx('backup.restoreFailedTitle') : tx('backup.restoredTitle'), text: run.error ?? tx('backup.restoredText', name) });
     if (!run.error) o.restart?.();
   };

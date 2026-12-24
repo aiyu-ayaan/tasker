@@ -47,7 +47,8 @@ export function BackupItems({ list, info, act }: { list: 'targets' | 'channels';
               <div className="ai-what">
                 <b>{x.name}</b>
                 <small>
-                  {tx(`backup.kind.${x.kind}`)} · {'keep' in x ? tx('backup.keepShort', x.keep) : tx(x.when === 'always' ? 'backup.whenAlways' : 'backup.whenFailed')}
+                  {x.name !== tx(`backup.kind.${x.kind}`) && `${tx(`backup.kind.${x.kind}`)} · `}
+                  {'keep' in x ? tx('backup.keepShort', x.keep) : tx(x.when === 'always' ? 'backup.whenAlways' : 'backup.whenFailed')}
                 </small>
               </div>
               <div className="ai-do">

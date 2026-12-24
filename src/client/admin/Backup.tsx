@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { backupTime, runFailed, type BackupAdmin, type BackupFiles, type Schedule } from '@shared/backup.js';
+import { backupTime, runFailed, sizeText as size, type BackupAdmin, type BackupFiles, type Schedule } from '@shared/backup.js';
 import { api, ApiError, type Account } from '../api.js';
 import { Code, message, Row } from '../ui/setParts.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -9,8 +9,7 @@ import { BackupItems, type Act } from './BackupItem.js';
 import { Modal } from './Modal.js';
 
 const POLL_MS = 2000;
-const when = (iso: string | Date): string => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const size = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+const when = (iso: string | Date): string => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 
 /** Everything on the server in one file: when, where to, who hears of it, and back again. */
 export function Backup({ me, say }: { me: Account; say: Say }) {
@@ -67,7 +66,7 @@ export function Backup({ me, say }: { me: Account; say: Say }) {
           <NewKey />
         </div>
       )}
-      <Row label={tx('backup.now')} hint={`${tx('backup.nowHint')} ${last ? tx('backup.last', `${when(last.at)}, ${tx(runFailed(last) ? 'backup.failed' : 'backup.ok')}`) : tx('backup.never')}`}>
+      <Row label={tx('backup.now')} hint={`${tx('backup.nowHint')} ${!info.targets.some((t) => t.on) ? tx('backup.noTarget') : last ? tx('backup.last', `${when(last.at)}, ${tx(runFailed(last) ? 'backup.failed' : 'backup.ok')}`) : tx('backup.never')}`}>
         {busy ? (
           <span role="status">{busy}</span>
         ) : (
@@ -159,7 +158,10 @@ function ScheduleCard({ info, act }: { info: BackupAdmin; act: Act }) {
             <button className="btn">{tx('settings.save')}</button>
           </form>
         )}
-        <small>{tx('backup.cronHint', s.on ? s.zone : zone)}</small>
+        <small>
+          {own && `${tx('backup.cronHint')} `}
+          {tx('backup.zone', s.on ? s.zone : zone)}
+        </small>
       </div>
     </section>
   );
@@ -217,7 +219,7 @@ function Files({ info, me, busy, act, say }: { info: BackupAdmin; me: Account; b
           </label>
         )}
       </header>
-      {places?.map((p) => p.error && <p key={p.target} className="ai-none bad">{tx('backup.doesNot', p.name, p.error)}</p>)}
+      {places?.map((p) => p.error && info.targets.some((t) => t.id === p.target && t.on) && <p key={p.target} className="ai-none bad">{tx('backup.doesNot', p.name, p.error)}</p>)}
       {places && !files.size && <p className="ai-none">{tx('backup.noFiles')}</p>}
       <ul className="backup-files">
         {[...files].sort(([a], [b]) => backupTime(b)!.getTime() - backupTime(a)!.getTime()).map(([name, f]) => (

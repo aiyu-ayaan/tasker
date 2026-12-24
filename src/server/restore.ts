@@ -51,6 +51,17 @@ export async function stageRestore(database: string, archive: string, key: strin
   }
 }
 
+/** Settings of the present server that the one brought back takes over. */
+export function keepInRestored(database: string, settings: Record<string, string | null>): void {
+  const db = new Database(join(staged(database), DB));
+  try {
+    const put = db.prepare('INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value');
+    for (const [key, value] of Object.entries(settings)) if (value !== null) put.run(key, value);
+  } finally {
+    db.close();
+  }
+}
+
 /**
  * Puts a checked backup in place, if one waits, and moves what was there aside. Each part is done
  * when it is gone from the waiting folder, so a start that was cut off goes on where it stopped.

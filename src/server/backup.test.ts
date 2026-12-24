@@ -346,7 +346,9 @@ describe('restoring in the panel', () => {
     assert.match(readdirSync(join(dir, 'backups')).join(), /-before-restore\.zip$/);
     ctx.sqlite.close();
     applyRestore(join(dir, 'tasker.db'), false);
-    assert.equal(getSetting(open(join(dir, 'tasker.db')), 'later'), null);
+    const now = open(join(dir, 'tasker.db'));
+    assert.equal(getSetting(now, 'later'), null);
+    assert.deepEqual((JSON.parse(getSetting(now, 'backup.runs')!) as Any[]).map((r) => r.what), ['restore', 'manual']);
   });
 
   it('takes a file, and says what is wrong with it', async () => {
