@@ -784,7 +784,7 @@ export function buildApp(
 
   app.route('/api', data);
 
-  app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
+  app.all('/api/*', (c) => c.json({ error: tx('app.notFound') }, 404));
 
   return app;
 }
