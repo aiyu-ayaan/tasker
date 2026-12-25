@@ -1903,6 +1903,7 @@ class Tasker(
     suspend fun githubForgetRestore() { github("DELETE", "/restore") }
     suspend fun githubDisconnect() { github("DELETE", "/account") }
 
+    fun isSealed(projectId: String): Boolean = sealer.isSealed(projectId)
     /** Whether the project or one below it is encrypted here; its copy has to be then, too. */
     fun sealedTree(projectId: String): Boolean = withSubProjects(s.ws?.projects.orEmpty(), projectId).any(sealer::isSealed)
 

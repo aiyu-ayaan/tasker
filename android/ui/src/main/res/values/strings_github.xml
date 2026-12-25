@@ -82,4 +82,8 @@
     </plurals>
     <string name="github_disconnect_title">Disconnect GitHub?</string>
     <string name="github_disconnect_text">The copies stay on GitHub, but get no more changes.</string>
+    <string name="github_sealing">Encryption in Tasker</string>
+    <string name="github_sealing_on">On. The texts are stored encrypted.</string>
+    <string name="github_sealing_off">Off. The texts are stored readable.</string>
+    <string name="github_sealing_where">The owner turns it on or off in the browser or the desktop app, on this same page.</string>
 </resources>
