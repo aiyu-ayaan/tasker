@@ -85,8 +85,8 @@ This fork takes that one-person tool and opens it to several people and more dev
   pages, tasks, releases, the design book, files and a guide for moving a whole folder in. Ready commands are in
   Settings, AI agents
 - A plugin for coding agents (Claude Code, Codex, GitHub Copilot, Antigravity, and `AGENTS.md` readers): a startup hook
-  gives every session the rules for writing plans, tasks, decisions and docs into Tasker, without being asked. It lives
-  in its own repository, which is not published yet
+  gives every session the rules for writing plans, tasks, decisions and docs into Tasker, without being asked. Install it from
+  [tasker-agent-plugin](https://github.com/aiyu-ayaan/tasker-agent-plugin)
 - Godot plugin by the original author
 - "Ask AI" in the editor, with the service your administrator chooses
 - Import from the Codecks CSV export
