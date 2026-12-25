@@ -56,6 +56,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.2
         version: 0.45.2(@types/better-sqlite3@7.6.13)(better-sqlite3@13.0.3)
+      dwell-sdk:
+        specifier: 0.1.0-alpha.1
+        version: 0.1.0-alpha.1
       elkjs:
         specifier: ^0.12.0
         version: 0.12.0
@@ -2500,6 +2503,9 @@ packages:
 
   duplexer2@0.1.4:
     resolution: {integrity: sha512-asLFVfWWtJ90ZyOUHMqk7/S2w2guQKxUI2itj3d92ADHhxUSbCMGi1f1cBcJ7xM1To+pE/Khbwo1yuNbMEPKeA==}
+
+  dwell-sdk@0.1.0-alpha.1:
+    resolution: {integrity: sha512-Shn1YfptIfOlK1gmkko0Tu277nrrvL8SgcgZD1aldSeydq62+6KePeozVkuLeePAeZ+FmWPgmpA5n4y5OykqDQ==}
 
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
@@ -6309,6 +6315,8 @@ snapshots:
   duplexer2@0.1.4:
     dependencies:
       readable-stream: 2.3.8
+
+  dwell-sdk@0.1.0-alpha.1: {}
 
   ee-first@1.1.1: {}
 
