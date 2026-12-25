@@ -5,6 +5,7 @@ import { applyFont, applyTheme } from '../theme.js';
 import { tx } from '../../shared/i18n/index.js';
 import { Ai } from './Ai.js';
 import { Backup } from './Backup.js';
+import { Dwell } from './Dwell.js';
 import { Github } from './Github.js';
 import { Images } from './Images.js';
 import { Overview } from './Overview.js';
@@ -15,7 +16,7 @@ import './admin.css';
 
 export type Say = (text: string) => void;
 
-const SECTIONS = ['overview', 'people', 'signIn', 'ai', 'images', 'backup', 'github'] as const;
+const SECTIONS = ['overview', 'people', 'signIn', 'ai', 'images', 'backup', 'github', 'dwell'] as const;
 type Section = (typeof SECTIONS)[number];
 
 /** The open section stands in the address, so that a reload and going back keep it. */
@@ -98,6 +99,7 @@ export function Admin() {
           {section === 'images' && <Images say={say} />}
           {section === 'backup' && <Backup me={account} say={say} />}
           {section === 'github' && <Github say={say} />}
+          {section === 'dwell' && <Dwell say={say} />}
         </div>
       </main>
       {toast && (
