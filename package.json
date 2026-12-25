@@ -29,6 +29,7 @@
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
     "licences": "node scripts/licences.mjs",
+    "ai-services": "node scripts/ai-services.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/server/migrate.ts"
   },

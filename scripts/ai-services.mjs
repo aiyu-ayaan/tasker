@@ -1,5 +1,5 @@
 // Writes src/client/admin/aiServices.json: the AI services one can choose by name in /admin, with their address and models.
-// The list comes from models.dev (MIT). Run it now and then: node scripts/ai-services.mjs [file from https://models.dev/api.json]
+// The list comes from models.dev (MIT). Run it before a release: pnpm ai-services [file from https://models.dev/api.json]
 import { readFileSync, writeFileSync } from 'node:fs';
 
 /** Services with a package of their own there: the address where they speak the protocol of OpenAI. `null`: a kind of its own here. */
