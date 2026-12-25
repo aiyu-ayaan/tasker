@@ -65,6 +65,8 @@ data class Project(
     val color: String = "#2f7d4f",
     /** One emoji, or empty: then the dot in its colour stands for it. */
     val icon: String = "",
+    /** A picture of its gallery shown as the icon; the emoji or dot stands in while it cannot be seen. */
+    val iconImageId: String? = null,
     val order: Double = 0.0,
     val coverImageId: String? = null,
     val labelCovers: Map<String, String> = emptyMap(),

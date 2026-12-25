@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.aiyu.tasker.engine.model.Project
 import com.aiyu.tasker.engine.model.isPicture
 import com.aiyu.tasker.ui.LocalShell
@@ -34,9 +39,22 @@ import kotlinx.coroutines.launch
 @Composable
 fun Dot(color: Color, modifier: Modifier = Modifier, size: Dp = 10.dp) = Box(modifier.size(size).background(color, CircleShape))
 
-/** Stands before a project's name: its icon, or the dot in its colour. */
+/** Stands before a project's name: its picture, its emoji, or the dot in its colour. While the picture is on its way, gone or sealed, one of the others is there. */
 @Composable
-fun ProjectMark(p: Project?, size: Dp = 10.dp) = if (p?.icon.isNullOrEmpty()) Dot(hexColor(p?.color), size = size)
+fun ProjectMark(p: Project?, size: Dp = 10.dp) {
+    val id = p?.iconImageId ?: return PlainMark(p, size)
+    var shown by remember(id) { mutableStateOf(false) }
+    Box(contentAlignment = Alignment.Center) {
+        if (!shown) PlainMark(p, size)
+        AsyncImage(
+            LocalShell.current.tasker.imageUrl(id, small = true), null, Modifier.size(if (size > 12.dp) 24.dp else 18.dp).clip(MaterialTheme.shapes.extraSmall),
+            onState = { shown = it is AsyncImagePainter.State.Success }, contentScale = ContentScale.Crop,
+        )
+    }
+}
+
+@Composable
+private fun PlainMark(p: Project?, size: Dp) = if (p?.icon.isNullOrEmpty()) Dot(hexColor(p?.color), size = size)
 else Text(p!!.icon, Modifier.clearAndSetSemantics {}, style = if (size > 12.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, maxLines = 1)
 
 /** A label in the hue of its name; [faded] if it is inherited. */

@@ -1573,6 +1573,9 @@ class Tasker(
         s = s.copy(images = list.images, folders = list.folders)
     }
 
+    /** For choosing a picture outside the gallery. */
+    fun needImages() { if (s.images == null) quietly { loadImages() } }
+
     /** `bytes` and `thumb` are WebP or PNG within the limits of the settings. Answers with the picture. */
     suspend fun addImage(name: String, bytes: ByteArray, thumb: ByteArray, mime: String, width: Int, height: Int, projectId: String?, folderId: String? = null): ImageEntry {
         outbox.flushed()

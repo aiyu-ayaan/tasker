@@ -17,6 +17,7 @@ import com.aiyu.tasker.ui.Prompt
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.Shell
 import com.aiyu.tasker.ui.theme.hexColor
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
 val ProjectMode.label: Int
@@ -32,6 +33,8 @@ private val ProjectColors = listOf(
 )
 
 private val ProjectIcons = listOf("📁", "🚀", "💻", "📱", "🌐", "🎮", "🎨", "🧪", "🌱", "🏠", "📚", "⭐")
+
+private val NoIconImage = mapOf("iconImageId" to JsonNull)
 
 /** `iconItems` in `src/client/ui/rowMenu.ts`. */
 @Composable
@@ -75,7 +78,14 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
     ) + listOf(
         MenuItem.Entry(rename) { shell.prompt = Prompt(rename, p.name, action = save) { t.patch("project", id, mapOf("name" to JsonPrimitive(it))) } },
         MenuItem.Entry(stringResource(R.string.marks_cover)) { shell.open(Layer.Marks(id)) },
-        MenuItem.Entry(stringResource(R.string.page_icon), sub = { iconItems(ProjectIcons, p.icon) { t.patch("project", id, mapOf("icon" to JsonPrimitive(it))) } }),
+        MenuItem.Entry(stringResource(R.string.page_icon), sub = {
+            // An emoji chosen now has to show, so the picture before it goes.
+            iconItems(ProjectIcons, if (p.iconImageId == null) p.icon else "") { t.patch("project", id, mapOf("icon" to JsonPrimitive(it)) + if (p.iconImageId == null) emptyMap() else NoIconImage) } +
+                listOfNotNull(
+                    MenuItem.Entry(stringResource(R.string.icon_image), check = p.iconImageId != null) { shell.open(Layer.Marks(id)) },
+                    MenuItem.Entry(stringResource(R.string.remove_icon_image)) { t.patch("project", id, NoIconImage) }.takeIf { p.iconImageId != null },
+                )
+        }),
         MenuItem.Entry(stringResource(R.string.colour), sub = {
             ProjectColors.map { (hex, name) ->
                 MenuItem.Entry(stringResource(name), { Dot(hexColor(hex), size = 18.dp) }, p.color.equals(hex, ignoreCase = true)) {

@@ -230,7 +230,14 @@ class ServerTest {
         t.until("and out") { s -> s.images!!.any { it.id == image.id && it.folderId == image.folderId } }
         t.deleteFolder(folder.id, false)
         t.until("dissolved") { s -> s.folders.none { it.id == folder.id } }
+        t.patch("project", project, mapOf("iconImageId" to JsonPrimitive(image.id)))
+        t.until("its icon") { s -> s.canUndo && s.ws!!.project(project)!!.iconImageId == image.id }
+        t.undo()
+        t.until("the emoji again") { it.ws!!.project(project)!!.iconImageId == null }
+        t.patch("project", project, mapOf("iconImageId" to JsonPrimitive(image.id)))
+        t.until("its icon again") { it.ws!!.project(project)!!.iconImageId == image.id }
         t.destroyImages(listOf(image.id))
+        t.until("without its icon") { it.ws!!.project(project)!!.iconImageId == null }
         t.until("gone") { s -> s.images!!.none { it.id == image.id && it.deletedAt == null } }
     }
 

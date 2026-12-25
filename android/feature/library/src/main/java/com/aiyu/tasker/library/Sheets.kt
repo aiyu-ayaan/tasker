@@ -1,8 +1,12 @@
 package com.aiyu.tasker.library
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -14,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -98,6 +103,7 @@ fun MarksSheet(state: TaskerState, projectId: String, onClose: () -> Unit) {
     var emoji by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     Sheet(stringResource(R.string.marks_cover), onClose) {
+        IconPick(state, p, may && state.owns(projectId)) { t.patch("project", projectId, mapOf("iconImageId" to js(it))) }
         CoverPick(projectId, p.coverImageId, stringResource(R.string.project_cover), may && state.owns(projectId)) { t.patch("project", projectId, mapOf("coverImageId" to js(it))) }
         SectionTitle(stringResource(R.string.marks))
         for (m in marksOf(ws, projectId)) key(m.id) {
@@ -113,6 +119,33 @@ fun MarksSheet(state: TaskerState, projectId: String, onClose: () -> Unit) {
             OutlinedTextField(name, { name = it }, Modifier.weight(1f), placeholder = { Text(stringResource(R.string.new_mark)) }, singleLine = true, shape = MaterialTheme.shapes.medium)
             FilledIconButton({ shell.scope.attempt(shell) { t.create("mark", fields("projectId" to js(projectId), "emoji" to js(emoji.trim().ifEmpty { "⭐" }), "name" to js(name.trim()))); emoji = ""; name = "" } }, enabled = name.isNotBlank()) { Icon(Icons.Rounded.Add, stringResource(R.string.add)) }
         }
+    }
+}
+
+/** The picture before the project's name: a new one, or one of its gallery. */
+@Composable
+private fun IconPick(state: TaskerState, p: Project, may: Boolean, set: (String?) -> Unit) {
+    if (!may) return
+    val t = LocalShell.current.tasker
+    val pick = rememberImagePicker(p.id) { set(it.id) }
+    LaunchedEffect(Unit) { t.needImages() }
+    SectionTitle(stringResource(R.string.page_icon)) { ProjectMark(p, 24.dp) }
+    val own = state.images.orEmpty().filter { it.projectId == p.id && it.deletedAt == null }
+    if (own.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(own, { it.id }) { b ->
+            val on = b.id == p.iconImageId
+            AsyncImage(
+                t.imageUrl(b.id, small = true), b.name,
+                Modifier.size(56.dp).clip(MaterialTheme.shapes.small)
+                    .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small) else Modifier)
+                    .selectable(on, role = Role.RadioButton) { set(if (on) null else b.id) },
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(pick) { Text(stringResource(R.string.upload_icon_image)) }
+        if (p.iconImageId != null) TextButton({ set(null) }) { Text(stringResource(R.string.remove_icon_image)) }
     }
 }
 

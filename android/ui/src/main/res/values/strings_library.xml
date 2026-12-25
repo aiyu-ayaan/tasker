@@ -59,6 +59,9 @@
     <string name="also_through">Also open to others through: %1$s</string>
     <string name="can_view">Can view</string>
     <string name="can_edit">Can edit</string>
+    <string name="icon_image">Image…</string>
+    <string name="upload_icon_image">Upload an image as icon</string>
+    <string name="remove_icon_image">Remove icon image</string>
     <string name="project_cover">Cover image of the project</string>
     <string name="mark_name">Name</string>
     <string name="new_mark">New mark</string>
