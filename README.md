@@ -79,6 +79,33 @@ claude plugin marketplace add aiyu-ayaan/tasker-agent-plugin
 claude plugin install tasker-agent@tasker-agent
 ```
 
+### Prompts to start with
+
+Connect the MCP endpoint first. Then open your agent in the repository and paste one of these. Both were run with Claude
+Sonnet on a small example repository, without the plugin.
+
+**Set up a project**
+
+```text
+Set up this repository in Tasker (MCP server `tasker`).
+1. Read `guide` (topics overview, fields, markdown) and call `list_projects`. Reuse the project of this repository if there is one, else create it with mode `both`.
+2. From the README, docs and code, add a page "Status and now", a page "Decisions", design book sections (what it is, parts, features, global rules, visual design) and a task for each piece of work that is still open.
+3. Do not invent dates, versions or decisions. Copy no secrets or .env values. Change nothing in the repository except adding the Tasker project name and ID to AGENTS.md.
+4. At the end, list what you created and what you left empty, with the reason.
+```
+
+**Move an existing project into Tasker**
+
+The agent shows its plan first. Answer "yes" or say what to change.
+
+```text
+Move this project's docs and TODO lists into Tasker (MCP server `tasker`).
+1. Read `guide` (topics overview, migrate, fields, markdown) and look at the folder. Tell me what you found and the structure you intend, and wait for my yes before you create anything.
+2. Documentation becomes pages with the full text, not summarised. TODO lists and roadmaps become milestones and tasks; ticked lines are done.
+3. Never copy .env files, keys or passwords. Delete and change nothing in the repository.
+4. At the end, compare what you created with the files you read and say what you left out.
+```
+
 There is also "Ask AI" in the editor, with the service your administrator chooses, the
 [Godot plugin](https://github.com/tomate-salat/godot-tasker) by the original author, and an import from the Codecks CSV
 export.
