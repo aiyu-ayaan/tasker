@@ -65,6 +65,9 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
   events then come over the same socket. Without the secret, SSE and the version check do it all; keep both ways working.
 - The same goes for the descriptions of tasks (sections too), milestones and releases (`textOf` in `repo.ts`). A project's id opens a
   room without a text: the cursor there says which view and item somebody has open (`src/client/where.ts`, `Where.kt`).
+- What a token may do is decided per project (`agent_grant`, `src/server/agents.ts`; caps in `src/shared/agents.ts`, the same rules in
+  `Agents.kt`). A new data route needs a line in `NEEDS` there or token clients are refused; a new MCP tool needs one in `agents.test.ts`.
+  A project that is not open to a token must answer like one that does not exist.
 - Token clients (MCP, add-ons, but not the Android app, which signs in with a session like a browser) reach only the routes in `TOKEN_ROUTES` (`src/server/app.ts`).
 - Notes (kind `note`) always belong to a project and nest through `parentId`. Token clients do not see them.
 - The store keeps the open page (`note`) apart from the selected task (`selected`). In the overview (view id `notes`) the page

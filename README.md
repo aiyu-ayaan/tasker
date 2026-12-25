@@ -332,7 +332,8 @@ machine only.
 - People without an account can at most change the text of a shared page, never tasks.
 - Google, GitHub or Microsoft can be connected to an account that exists, also with another email: at the first sign-in
   with its password, or later in the settings. Two accounts are never joined just because the email is the same.
-- An access token has the rights of the person who created it.
+- An access token never has more rights than the person who created it, and starts with none: what an AI agent may read,
+  create, edit or delete is set per project under Settings, AI agents. Agents can ask for access there.
 - Sign-in locks for 15 minutes after 10 failed attempts. One address can create 5 accounts per hour.
 - Forgotten password: the administrator creates a one-time link under `/admin`. For the administrator's own
   password, `docker compose exec tasker node dist/server/index.js reset-password` prints such a link.
