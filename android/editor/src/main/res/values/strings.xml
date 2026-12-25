@@ -63,6 +63,14 @@
     <string name="editor_code_other">Other language</string>
     <string name="editor_code_copy">Copy code</string>
     <string name="editor_code_copied">Copied</string>
+    <string name="editor_term_explain">Explain “%1$s”</string>
+    <string name="editor_term_none">No explanation yet</string>
+    <string name="editor_select_lines">Select over several lines</string>
+    <string name="editor_select_hint">Tap where the selection should end</string>
+    <string name="editor_select_end">Stop selecting</string>
+    <string name="editor_copy">Copy</string>
+    <string name="editor_cut">Cut</string>
+    <string name="editor_paste">Paste</string>
     <string name="editor_toc">Table of contents</string>
     <string name="editor_toc_empty">Headings of this page appear here</string>
     <string name="editor_page_link">Link to page</string>
@@ -112,7 +120,7 @@
     <string name="editor_day_tomorrow">Tomorrow</string>
     <string name="editor_file">File, video or audio</string>
     <string name="editor_transfer">Transferring a file</string>
-    <string name="editor_database">New catalog</string>
+    <string name="editor_database">Catalog</string>
     <string name="editor_new_drawing">New drawing</string>
     <string name="editor_file_large">The file is too large. At most %1$d MB are possible.</string>
     <string name="editor_file_not_saved">The file could not be saved</string>

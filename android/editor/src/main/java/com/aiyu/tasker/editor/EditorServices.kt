@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.aiyu.tasker.engine.live.LivePage
 import com.aiyu.tasker.engine.model.Member
+import com.aiyu.tasker.engine.model.Term
 import com.aiyu.tasker.engine.text.FileLink
 
 /** What is being written. */
@@ -25,6 +26,10 @@ interface EditorServices {
     fun refTitle(ref: Int): RefInfo?
     fun openRef(ref: Int)
     fun searchRefs(query: String): List<RefInfo>
+    /** The glossary of the project; its words are marked in the text. */
+    val terms: List<Term>
+    /** Not in a single shared page and not for viewers, as on the web. */
+    val canUpload: Boolean
     fun page(id: String): PageInfo?
     fun searchPages(query: String): List<PageInfo>
     val canCreatePage: Boolean

@@ -11,6 +11,8 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.aiyu.tasker.engine.text.*
 import com.aiyu.tasker.ui.theme.noteColour
@@ -19,7 +21,7 @@ import kotlinx.serialization.json.jsonPrimitive
 internal fun Span.text(key: String): String = attrs[key]?.jsonPrimitive?.content.orEmpty()
 
 /** Shows marks as they look, behind each `$142` the title of what it stands for, and links to pages with the title these have now. */
-internal class LineLook(private val line: Line, private val colors: ColorScheme, private val services: EditorServices) : VisualTransformation {
+internal class LineLook(private val line: Line, private val colors: ColorScheme, private val services: EditorServices, private val equations: List<Placed> = emptyList()) : VisualTransformation {
     /** Where something else is shown than what is in the text: the letters from [from] to [to] in the field, and what replaces them. */
     private class Extra(val from: Int, val to: Int, val shown: String)
     private val extra: List<Extra> = (line.spans.mapNotNull { s ->
@@ -35,7 +37,9 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
             else -> null
         }
         // The arrow of a toggle stands where the bullet would; a column shows no sign at all.
-    } + listOfNotNull(Extra(1, 1 + line.sign, "").takeIf { line.sign > 0 })).sortedBy { it.from }
+    } + listOfNotNull(Extra(1, 1 + line.sign, "").takeIf { line.sign > 0 })
+        // A drawn equation is one blank as wide as its picture, over its source and both `$`.
+        + equations.map { Extra(it.span.from, it.span.to + 2, "\u00A0") }).sortedBy { it.from }
 
     /** Between the field and what is shown. */
     val mapping = object : OffsetMapping {
@@ -75,6 +79,7 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
                 style(SpanStyle(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, background = colors.tertiaryContainer, color = colors.onTertiaryContainer), m.from, m.to)
                 for (sign in listOf(m.from - 1, m.to)) style(SpanStyle(color = colors.outline), sign, sign + 1)
             }
+            for (q in equations) addStyle(SpanStyle(color = Color.Transparent, background = Color.Transparent, textGeometricTransform = TextGeometricTransform(q.stretch)), placeOf(q), placeOf(q) + 1)
         }
         return TransformedText(shown, mapping)
     }
@@ -101,6 +106,9 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
         )
         else -> SpanStyle()
     }
+
+    /** Where the blank of an equation stands in what is shown. */
+    fun placeOf(equation: Placed) = mapping.originalToTransformed(equation.span.from)
 
     /** The span at a place in what is shown, if a tap on it leads somewhere. */
     fun spanAt(shown: Int): Span? {

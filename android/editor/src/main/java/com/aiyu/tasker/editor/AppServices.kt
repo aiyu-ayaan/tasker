@@ -51,9 +51,12 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
     // Anew with other titles, so that the references and links in the text show them.
     val boot = shell.tasker.state.collectAsState().value.boot
     val untitled = stringResource(R.string.untitled)
-    return remember(projectId, ownerId, pageId, nested, shell, people, boot?.notes, boot?.tasks, boot?.milestones, boot?.ai) {
+    return remember(projectId, ownerId, pageId, nested, shell, people, boot?.notes, boot?.tasks, boot?.milestones, boot?.terms, boot?.ai) {
         object : EditorServices {
             private val state get() = shell.tasker.state.value
+            // A synced page shows none on the web either.
+            override val terms = if (nested) emptyList() else boot?.terms.orEmpty().filter { it.projectId == projectId && it.term.isNotBlank() }
+            override val canUpload get() = state.file == null && state.mayEdit(projectId)
             override val canCreateTask get() = state.mayEdit(projectId)
             private fun info(x: Item) = RefInfo(x.ref, x.title, x.isDone(), x.id)
             override fun refTitle(ref: Int): RefInfo? = state.ws?.let { ws -> ws.tasks.find { it.ref == ref } ?: ws.milestones.find { it.ref == ref } }?.let(::info)

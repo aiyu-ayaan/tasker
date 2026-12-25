@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.tasker.engine.live.LivePage
+import com.aiyu.tasker.engine.logic.TermFinder
 import com.aiyu.tasker.engine.text.Frame
 import com.aiyu.tasker.engine.text.Line
 import com.aiyu.tasker.engine.text.shownLines
@@ -52,7 +53,7 @@ private fun rememberBlocks(state: EditorState): List<Block> =
     remember(state.lines, state.writable) { blocksOf(if (state.writable) shownLines(state.lines) else state.lines) }
 
 @Composable
-private fun rememberEditor(source: EditorSource): EditorState {
+private fun rememberEditor(source: EditorSource, services: EditorServices): EditorState {
     val key = if (source is EditorSource.Live) source.page else null
     val state = remember(key) { EditorState().apply { page = key } }
     when (source) {
@@ -69,6 +70,8 @@ private fun rememberEditor(source: EditorSource): EditorState {
             remember(source.text) { state.load(source.text) }
         }
     }
+    val finder = remember(services.terms) { TermFinder(services.terms.map { it.term }) }
+    remember(finder, state.lines) { state.hits = finder.page(state.lines) }
     LaunchedEffect(state.behind, state.typedAt) { if (state.behind) { delay(PAUSE_MS); state.catchUp() } }
     return state
 }
@@ -112,7 +115,7 @@ fun PageEditor(
     jumps: Flow<List<Int>> = emptyFlow(),
     list: LazyListState = rememberLazyListState(),
 ) {
-    val state = rememberEditor(source)
+    val state = rememberEditor(source, services)
     val blocks = rememberBlocks(state)
     val before = if (header != null) 1 else 0
     val scope = rememberCoroutineScope()
@@ -211,7 +214,7 @@ fun DescriptionField(id: String, text: String, live: Boolean, services: EditorSe
 
 @Composable
 private fun TextField(source: EditorSource, services: EditorServices, placeholder: String, modifier: Modifier) {
-    val state = rememberEditor(source)
+    val state = rememberEditor(source, services)
     val readOnly = !state.writable
     val blocks = rememberBlocks(state)
     Column(modifier) {
