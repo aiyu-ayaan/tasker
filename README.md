@@ -34,20 +34,20 @@ projects: never commit it. For encrypted projects, use the program that the same
 
 ### 2. Add the plugin
 
-`<repo>` is the address of this repository, or the path of a local copy. Use **one** way per agent, or the rules are
+Use **one** way per agent, or the rules are
 loaded twice.
 
 **Claude Code**
 
 ```sh
-claude plugin marketplace add <repo>
+claude plugin marketplace add aiyu-ayaan/tasker-agent-plugin
 claude plugin install tasker-agent@tasker-agent --config layout=nested --config "parent=My projects"
 ```
 
 **Codex**
 
 ```sh
-codex plugin marketplace add <repo>
+codex plugin marketplace add aiyu-ayaan/tasker-agent-plugin
 codex plugin add tasker-agent@tasker-agent
 ```
 
@@ -56,14 +56,15 @@ Then open `/hooks` in Codex and trust the hook. Until then it does not run.
 **GitHub Copilot CLI**
 
 ```sh
-copilot plugin marketplace add <repo>
+copilot plugin marketplace add aiyu-ayaan/tasker-agent-plugin
 copilot plugin install tasker-agent@tasker-agent
 ```
 
 **Antigravity**, from a local copy:
 
 ```sh
-agy plugin install <path of the copy>
+git clone https://github.com/aiyu-ayaan/tasker-agent-plugin
+agy plugin install tasker-agent-plugin
 ```
 
 **OpenCode, Cursor and any other agent that reads `AGENTS.md`**: copy [`rules/AGENTS.md`](rules/AGENTS.md) into your
@@ -175,3 +176,7 @@ The rules were tried in small example repositories with two Claude models, one t
 - **Sonnet** did everything the rules ask in the last round, in a new repository and in a second session.
 - **Haiku** creates the right project and the task before it edits. It often leaves out the changelog line, sometimes
   the saved IDs, and it did not bring "Status and now" up to date in a second session. Ask for it, or use a larger model.
+
+## Licence
+
+[MIT](LICENSE)
