@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">Sedang dikerjakan</string>
+    <string name="up_next">Berikutnya</string>
+    <string name="pages">Halaman</string>
+    <string name="today">Hari ini</string>
+    <string name="yesterday">Kemarin</string>
+    <string name="more_in_plan">%1$d lagi di rencana</string>
+    <string name="nothing_in_progress">Tidak ada yang sedang dikerjakan. Ambil satu dari bawah.</string>
+    <string name="no_tasks">Belum ada tugas</string>
+    <string name="no_tasks_hint">Tambahkan satu dengan tombol tambah.</string>
+    <string name="no_pages">Belum ada halaman</string>
+    <string name="no_pages_hint">Tulis ide, rapat, dan daftar. Ketik $ untuk menyebut tugas.</string>
+    <string name="tasks_done">%1$d dari %2$d tugas selesai</string>
+    <string name="full_size">Buka ukuran penuh</string>
+    <string name="edited_at">Diedit %1$s</string>
+    <string name="subpages">Subhalaman</string>
+    <string name="page_full">Halaman ini terlalu panjang untuk disimpan. Pindahkan sebagian ke halaman lain.</string>
+    <string name="also_here">Juga di sini: %1$s</string>
+    <string name="person_writing">Menulis</string>
+    <string name="person_idle">Diam</string>
+    <string name="guest_n">Tamu %1$d</string>
+    <string name="guest_named">%1$s (tamu)</string>
+    <string name="page_icon">Ikon</string>
+    <string name="add_icon">Tambah ikon</string>
+    <string name="other_icon">Emoji lain</string>
+    <string name="remove_icon">Hapus ikon</string>
+    <string name="image_kind">Gambar GIF dan SVG tidak dapat diunggah. Pilih foto, PNG, JPEG, atau WebP.</string>
+    <string name="image_unreadable">Gambar ini tidak dapat dibaca. Pilih yang lain.</string>
+    <string name="drawing_edit">Edit “%1$s”</string>
+    <string name="drawing_editor_hint">Ketuk gambar untuk mengubahnya. Kembali akan menutup dan menyimpannya.</string>
+    <string name="catalog">Katalog</string>
+    <string name="choose_page">Halaman mana?</string>
+</resources>

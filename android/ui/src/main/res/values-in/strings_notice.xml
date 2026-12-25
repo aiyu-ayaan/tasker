@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">Tidak ada koneksi. Perubahan tidak disimpan.</string>
+    <string name="notice_waiting">Tidak ada koneksi. Ini akan dikirim segera setelah Anda terhubung kembali.</string>
+    <string name="notice_taken_back">“%1$s” kembali seperti semula. %2$s</string>
+    <string name="notice_taken_back_many">%1$d entri kembali seperti semula. %2$s</string>
+    <string name="notice_decided">Diputuskan. Versi yang tidak Anda pilih masih dapat disalin.</string>
+    <string name="notice_nothing_to_undo">Tidak ada yang bisa diurungkan</string>
+    <string name="notice_undone">Diurungkan</string>
+    <string name="notice_undo_stale">Diubah di tempat lain sementara itu, sehingga tidak dapat diurungkan lagi.</string>
+    <string name="notice_stale">Diubah di tempat lain sementara itu. Tidak ada yang diubah, silakan coba lagi.</string>
+    <string name="notice_stale_reloaded">Diubah di tempat lain sementara itu. Keadaan terbaru ditampilkan.</string>
+    <string name="notice_same_elsewhere">Orang lain mengubah hal yang sama sementara itu.</string>
+    <string name="notice_project_created">Proyek “%1$s” dibuat</string>
+    <string name="notice_project_renamed">Proyek sekarang bernama “%1$s”</string>
+    <string name="notice_last_project">Proyek terakhir tidak dapat dihapus</string>
+    <string name="notice_project_trashed">Proyek “%1$s” dipindahkan ke sampah</string>
+    <string name="notice_project_destroyed">Proyek “%1$s” dihapus permanen</string>
+    <string name="notice_task_created">“%1$s” dibuat</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">Satu subtugas dibuat</item>
+        <item quantity="other">%d subtugas dibuat</item>
+    </plurals>
+    <string name="notice_moved">Dipindahkan</string>
+    <string name="notice_moved_to">Dipindahkan ke %1$s</string>
+    <string name="notice_now_unsorted">“%1$s” sekarang ada di Belum diurutkan</string>
+    <string name="notice_no_task_above">Tidak ada tugas di atas untuk dijadikan induk</string>
+    <string name="notice_already_top">Sudah di tingkat paling atas</string>
+    <string name="notice_already_unsorted">Sudah di bawah Belum diurutkan</string>
+    <string name="notice_other_project">Hanya tugas dari satu proyek yang dapat digabungkan</string>
+    <string name="notice_archived">“%1$s” diarsipkan</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d entri diarsipkan</item>
+        <item quantity="other">%d entri diarsipkan</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">Tidak ada yang selesai untuk diarsipkan</string>
+    <string name="notice_restored">Dipulihkan</string>
+    <string name="notice_duplicated">Diduplikasi</string>
+    <string name="notice_now_milestone">“%1$s” sekarang menjadi tonggak</string>
+    <string name="notice_now_task">“%1$s” sekarang menjadi tugas</string>
+    <string name="notice_release_created">Rilis dibuat, versinya masih kosong</string>
+    <string name="notice_milestone_open">“%1$s” terbuka</string>
+    <string name="notice_milestone_progress">“%1$s” sedang dikerjakan</string>
+    <string name="notice_milestone_done">“%1$s” selesai</string>
+    <string name="notice_trashed">“%1$s” dipindahkan ke sampah</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d tugas dipindahkan ke sampah</item>
+        <item quantity="other">%d tugas dipindahkan ke sampah</item>
+    </plurals>
+    <string name="notice_trashed_milestone">Tonggak di sampah. Tugas-tugasnya ada di bawah Belum diurutkan.</string>
+    <string name="notice_trashed_release">Rilis di sampah. Tonggak-tonggaknya tetap ada.</string>
+    <string name="notice_group_deleted">Grup dihapus. Tugas-tugasnya ada di bawah Belum diurutkan.</string>
+    <string name="notice_destroyed">“%1$s” dihapus permanen</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d entri dihapus permanen</item>
+        <item quantity="other">%d entri dihapus permanen</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” dipulihkan</string>
+    <string name="notice_bulk_status">Status diubah</string>
+    <string name="notice_bulk_prio">Prioritas diubah</string>
+    <string name="notice_bulk_mark">Tanda diubah</string>
+    <string name="notice_bulk_mark_removed">Tanda dihapus</string>
+    <string name="notice_bulk_tag_added">Label #%1$s ditambahkan</string>
+    <string name="notice_bulk_tag_removed">Label #%1$s dihapus</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d tugas digabungkan di bawah tugas baru</item>
+        <item quantity="other">%d tugas digabungkan di bawah tugas baru</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d tugas dipilih</item>
+        <item quantity="other">%d tugas dipilih</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” sekarang menunggu “%2$s”</string>
+    <string name="notice_dependency_removed">Ketergantungan dihapus</string>
+    <string name="notice_out_of_release">“%1$s” tidak lagi termasuk dalam rilis</string>
+    <string name="notice_image_added">Gambar ditambahkan</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">Gambar dipindahkan ke sampah</item>
+        <item quantity="other">%d gambar dipindahkan ke sampah</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">Gambar dipulihkan</item>
+        <item quantity="other">%d gambar dipulihkan</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">Gambar dihapus permanen</item>
+        <item quantity="other">%d gambar dihapus permanen</item>
+    </plurals>
+    <string name="notice_folder_created">Folder “%1$s” dibuat</string>
+    <string name="notice_folder_deleted">Folder “%1$s” dihapus</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">Gambar dipindahkan</item>
+        <item quantity="other">%d gambar dipindahkan</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">Gambar disalin. Aslinya tetap di proyeknya.</item>
+        <item quantity="other">%d gambar disalin. Aslinya tetap di proyeknya.</item>
+    </plurals>
+    <string name="notice_cover_set">Gambar sampul dipasang</string>
+    <string name="notice_cover_removed">Gambar sampul dihapus</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d bagian dibuat</item>
+        <item quantity="other">%d bagian dibuat</item>
+    </plurals>
+    <string name="notice_section_moved">Bagian dipindahkan. Tautan dalam teks mengikuti.</string>
+    <string name="notice_term_added">“%1$s” ada di glosarium. Sekarang jelaskan.</string>
+    <string name="notice_term_exists">“%1$s” sudah ada di glosarium</string>
+    <string name="notice_drawing_deleted">Gambar “%1$s” dihapus</string>
+    <string name="notice_godot_sent">Dikirim ke Godot</string>
+    <string name="notice_left">Anda keluar dari “%1$s”</string>
+    <string name="notice_settings_failed">Pengaturan tidak dapat disimpan</string>
+    <string name="notice_account_connected">Akun Anda terhubung</string>
+    <string name="notice_agent_asks">%1$s meminta akses. Pengaturan, Agen AI.</string>
+</resources>
