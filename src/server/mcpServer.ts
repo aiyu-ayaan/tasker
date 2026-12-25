@@ -17,6 +17,7 @@ import {
   type Api,
   type Load,
 } from './mcpBasics.js';
+import { registerAccess } from './mcpAccess.js';
 import { registerMore } from './mcpTools.js';
 import type { Bootstrap } from './repo.js';
 import { tx } from '../shared/i18n/index.js';
@@ -89,7 +90,8 @@ export function buildServer(load: Load, api: Api): McpServer {
         tx('mcp.taskerIsTheUserS') +
         tx('mcp.byWhichTheyAreReferenced') +
         tx('mcp.listTasksOrGetTask') +
-        tx('mcp.newTasksAlwaysLandIn'),
+        tx('mcp.newTasksAlwaysLandIn') +
+        tx('mcp.permissions'),
     },
   );
 
@@ -106,6 +108,7 @@ export function buildServer(load: Load, api: Api): McpServer {
       safely(async () => {
         const boot = await load();
         return {
+          ...(boot.projects.length ? {} : { note: tx('mcp.nothingOpen') }),
           projects: boot.projects.map((p) => ({
             id: p.id,
             name: p.name,
@@ -319,5 +322,6 @@ export function buildServer(load: Load, api: Api): McpServer {
   );
 
   registerMore(server, load, api);
+  registerAccess(server, load, api);
   return server;
 }

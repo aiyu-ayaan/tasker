@@ -20,7 +20,7 @@ Everything belongs to a **project**. Projects nest (\`parentId\`); a project sho
 - The status of a parent follows its subtasks.
 - Finished work is archived, not deleted. Deleting moves to the trash, from where it can be restored for a while.
 - Every object has a \`version\`. Pass the one you read if nobody may have changed it in between; without it the change applies to the current one.
-- You can do what the person whose token you use can do, also in projects shared with them. Not over MCP, on purpose: sharing, accounts, server settings and emptying the trash.`,
+- You can do what the person has allowed this connection, per project: read, create, edit, delete. Never more than they can do themselves. \`my_access\` shows it, \`request_access\` asks for more. Not over MCP, on purpose: sharing, accounts, permissions, server settings and emptying the trash.`,
 
   markdown: `# Text in Tasker
 
