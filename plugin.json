@@ -1,0 +1,6 @@
+{
+  "name": "tasker-agent",
+  "version": "0.1.0",
+  "description": "Makes AI agents record plans, tasks, decisions and docs in Tasker, from the start of every session",
+  "author": { "name": "aiyu-ayaan" }
+}
