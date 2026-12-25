@@ -1,0 +1,10 @@
+<resources>
+    <string name="nav_more">మరిన్ని</string>
+    <string name="new_page_in">%1$s లో కొత్త పేజీ</string>
+    <string name="quick_hint">శీర్షిక. తదుపరి లైన్లు వివరణ అవుతాయి.</string>
+    <string name="create_open">సృష్టించి తెరువు</string>
+    <string name="create_refine">Godot లో సృష్టించి మెరుగుపరుచు</string>
+    <string name="clear_selection">ఎంపికను క్లియర్ చేయి</string>
+    <string name="group_selected">కొత్త పని కింద సమూహపరుచు</string>
+    <string name="session_ended_text">మీ సెషన్ ముగిసింది. కొనసాగించడానికి మళ్ళీ సైన్ ఇన్ చేయండి.</string>
+</resources>
