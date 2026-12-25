@@ -14,6 +14,7 @@ const opened: DbCtx[] = [];
 after(() => opened.forEach((c) => c.sqlite.close()));
 let ctx: DbCtx;
 let app: ReturnType<typeof buildApp>;
+let bus: EventBus;
 let anna: string;
 let bob: string;
 
@@ -34,7 +35,8 @@ beforeEach(async () => {
   ctx = createDbCtx(':memory:');
   opened.push(ctx);
   migrate(ctx.db, { migrationsFolder: 'db/migrations' });
-  app = buildApp(ctx, new EventBus(), {});
+  bus = new EventBus();
+  app = buildApp(ctx, bus, {});
   anna = await signUp('anna');
   bob = await signUp('bob');
 });
@@ -58,7 +60,11 @@ describe('dwell', () => {
 
   it('keeps the answer of each person, and asks for feedback once, after some days', async () => {
     await send('PATCH', '/api/admin/dwell', setUp);
+    const heard: unknown[] = [];
+    bus.subscribe((e, to) => heard.push([e.event, to]));
     assert.equal((await send('PATCH', '/api/dwell', { agreed: false }, bob)).body['agreed'], false);
+    const id = ctx.sqlite.prepare("SELECT id FROM user WHERE name = 'bob'").pluck().get();
+    assert.deepEqual(heard, [[{ type: 'dwell' }, { user: id }]], 'the other devices of this person hear of it, nobody else');
     assert.equal((await state(bob))?.['agreed'], false);
     assert.equal((await state())?.['agreed'], null);
     ctx.sqlite.prepare('UPDATE user SET created_at = ?').run(new Date(Date.now() - 4 * 86_400_000).toISOString());

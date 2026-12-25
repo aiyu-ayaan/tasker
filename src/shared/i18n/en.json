@@ -2835,7 +2835,7 @@
   "admin.dwell.feedbackHint": "People can write to you from the settings. Everybody is asked for a rating once, after some days.",
   "dwell.sub": "Help to make Tasker better.",
   "dwell.consentTitle": "Help to improve Tasker?",
-  "dwell.consentText": "Share which parts of Tasker you use, and on what kind of device. Never your titles, texts or names. You can change this in the settings.",
+  "dwell.consentText": "Share which parts of Tasker you use, and on what kind of device. Never your titles, texts or names. You can turn it off in the settings at any time, for all your devices at once.",
   "dwell.yes": "Share",
   "dwell.no": "No, thanks",
   "dwell.rateTitle": "How do you like Tasker?",

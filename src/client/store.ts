@@ -1327,6 +1327,7 @@ export const useStore = create<State>((set, get) => ({
         void get().loadAgents();
         return;
       case 'access':
+      case 'dwell':
       case 'reload':
       case 'drawings':
         // Änderungen, die viele Zeilen betreffen: einmal sauber neu holen.

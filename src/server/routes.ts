@@ -165,7 +165,7 @@ export function dataRoutes(
 
   /** What of a change a listener gets, here and on the live server. */
   const agentHears = (e: ChangeEvent, to: Audience, agent: Agent): boolean => {
-    if (e.type === 'agents') return false;
+    if (e.type === 'agents' || e.type === 'dwell') return false;
     if ('user' in to || e.type === 'addons') return true;
     const object = e.type === 'upsert' ? (e.object as { id: string; projectId?: string }) : null;
     const about = object?.projectId ? [object.projectId] : object && e.type === 'upsert' && e.kind === 'project' ? [object.id] : to.projects;

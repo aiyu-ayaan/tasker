@@ -607,8 +607,11 @@ export function buildApp(
   app.patch('/api/dwell', async (c) => {
     const parsed = dwellBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
-    answerDwell(ctx, c.get('user').id, parsed.data);
-    return c.json(dwellFor(ctx, c.get('user').id));
+    const { id } = c.get('user') as User;
+    answerDwell(ctx, id, parsed.data);
+    // A no counts at once on every device of the person that is open.
+    bus.publish({ type: 'dwell' }, c.req.header(CLIENT_HEADER) ?? null, { user: id });
+    return c.json(dwellFor(ctx, id));
   });
 
   /* What the agents behind the tokens may do. Never with a token: `TOKEN_ROUTES` does not name these. */
