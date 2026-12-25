@@ -1,0 +1,31 @@
+// For `scripts/licences.mjs`: prints each library of the Android release with its file and its POMs, the parents after it.
+// Asked from Gradle, which fetches what its cache has dropped.
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.maven.MavenModule
+import org.gradle.maven.MavenPomArtifact
+
+allprojects {
+    if (path != ':app') return
+    tasks.register('listLicences') {
+        doLast {
+            def pom = { group, name, version ->
+                project.dependencies.createArtifactResolutionQuery().forModule(group, name, version).withArtifacts(MavenModule, MavenPomArtifact)
+                    .execute().resolvedComponents.collectMany { it.getArtifacts(MavenPomArtifact) }.findResult { it.hasProperty('file') ? it.file : null }
+            }
+            project.configurations.releaseRuntimeClasspath.incoming.artifactView {
+                componentFilter { it instanceof ModuleComponentIdentifier }
+            }.artifacts.each { a ->
+                def id = a.id.componentIdentifier
+                def poms = []
+                def next = [id.group, id.module, id.version]
+                while (next) {
+                    def file = pom(*next)
+                    if (file) poms << file.path
+                    def above = file ? new groovy.xml.XmlSlurper(false, false).parse(file).parent : null
+                    next = above && above.artifactId.text() ? [above.groupId.text(), above.artifactId.text(), above.version.text()] : null
+                }
+                println 'LICENCE ' + groovy.json.JsonOutput.toJson([group: id.group, name: id.module, version: id.version, file: a.file.path, poms: poms])
+            }
+        }
+    }
+}
