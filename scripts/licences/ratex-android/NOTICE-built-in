@@ -1,0 +1,12 @@
+Rust libraries compiled into the native library of RaTeX 0.1.16, with the licences their packages name:
+
+aho-corasick 1.1.5 (Unlicense OR MIT), bit-set 0.8.0 (Apache-2.0 OR MIT), bit-vec 0.8.0 (Apache-2.0 OR MIT), bytes 1.12.1 (MIT),
+cesu8 1.1.0 (Apache-2.0 OR MIT), cfg-if 1.0.5 (MIT OR Apache-2.0), combine 4.6.9 (MIT), fancy-regex 0.20.0 (MIT),
+itoa 1.0.18 (MIT OR Apache-2.0), jni 0.21.1 (MIT OR Apache-2.0), jni-sys 0.3.1 and 0.4.1 (MIT OR Apache-2.0),
+log 0.4.34 (MIT OR Apache-2.0), memchr 2.8.3 (Unlicense OR MIT), phf 0.13.1 (MIT), phf_shared 0.13.1 (MIT),
+regex 1.13.1 (MIT OR Apache-2.0), regex-automata 0.4.18 (MIT OR Apache-2.0), regex-lite 0.1.9 (MIT OR Apache-2.0),
+regex-syntax 0.8.11 (MIT OR Apache-2.0), serde 1.0.229 (MIT OR Apache-2.0), serde_core 1.0.229 (MIT OR Apache-2.0),
+serde_json 1.0.154 (MIT OR Apache-2.0), siphasher 1.0.4 (MIT OR Apache-2.0), thiserror 1.0.69 (MIT OR Apache-2.0),
+tinyvec 1.13.3 (Zlib OR Apache-2.0 OR MIT), unicode-normalization 0.1.26 ((MIT OR Apache-2.0) AND Unicode-3.0), zmij 1.0.23 (MIT)
+
+Read from the Cargo.lock of that version and from crates.io. Libraries that only take part in the build may be among them.

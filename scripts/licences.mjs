@@ -98,6 +98,9 @@ function pom(file) {
   return { licence: names.join(' OR '), url: web(tag(own, 'url')) };
 }
 
+/** Packages that leave out what they carry: here from their repositories, in `scripts/licences/`. Look again when the version changes. */
+const ADDED = { 'io.github.erweixin:ratex-android': { licence: 'MIT AND OFL-1.1', dir: 'ratex-android' } };
+
 /** The texts inside a jar or aar. */
 function packed(file) {
   const names = run('unzip', ['-Z1', file]).split('\n').filter((f) => /^(META-INF\/)?[^/]+$/.test(f) && LEGAL.test(f.split('/').at(-1)) && !NOT_TEXT.test(f));
@@ -111,7 +114,8 @@ function android() {
     // The nearest one that says it: what a POM leaves out it takes from its parent.
     const says = poms.map(pom);
     const [licence, url] = [says.find((p) => p.licence)?.licence, says.find((p) => p.url)?.url];
-    return { name: `${group}:${name}`, version, licence, url: url ?? `https://central.sonatype.com/artifact/${group}/${name}`, texts: packed(file) };
+    const added = ADDED[`${group}:${name}`];
+    return { name: `${group}:${name}`, version, licence: added?.licence ?? licence, url: url ?? `https://central.sonatype.com/artifact/${group}/${name}`, texts: added ? inFolder(join(ROOT, 'scripts/licences', added.dir)) : packed(file) };
   });
 }
 
