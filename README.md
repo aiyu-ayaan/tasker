@@ -1,15 +1,50 @@
+<div align="center">
+
+<img src=".claude-plugin/icon.png" alt="Tasker logo" width="96" />
+
 # Tasker agent plugin
 
-Makes AI agents record plans, tasks, decisions and docs in [Tasker](https://github.com/aiyu-ayaan/tasker), from the
-start of every session, without being reminded.
+### Your AI agent keeps your project plan up to date, without being reminded
 
-![What happens in a session: the rules arrive, the agent finds the project and reads where it stopped; for every request it opens a task, works, checks and closes it, and Tasker is updated at each step](docs/images/workflow.svg)
+Plans, tasks, decisions and docs go into [Tasker](https://github.com/aiyu-ayaan/tasker) from the start of every session.
 
-- [Install](#install): connect Tasker, add the plugin, choose the layout
-- [Check that it works](#check-that-it-works)
-- [What it looks like in Tasker](#what-it-looks-like-in-tasker)
-- [Settings](#settings) · [Update and remove](#update-and-remove) · [When something is wrong](#when-something-is-wrong)
-- [How it works](#how-it-works) · [What was tried](#what-was-tried)
+[![Version](https://img.shields.io/github/v/release/aiyu-ayaan/tasker-agent-plugin?label=version&logo=github)](https://github.com/aiyu-ayaan/tasker-agent-plugin/releases)
+[![License: MIT](https://img.shields.io/github/license/aiyu-ayaan/tasker-agent-plugin)](LICENSE)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-tried-2ea44f)
+![Codex](https://img.shields.io/badge/Codex-tried-2ea44f)
+![Antigravity](https://img.shields.io/badge/Antigravity-tried-2ea44f)
+![OpenCode](https://img.shields.io/badge/OpenCode-tried-2ea44f)
+![Copilot CLI](https://img.shields.io/badge/Copilot%20CLI-untried-lightgrey)
+
+[**Quick start**](#quick-start) · [**Install**](#install) · [**In Tasker**](#what-it-looks-like-in-tasker) · [**Settings**](#settings) · [**Help**](#when-something-is-wrong)
+
+</div>
+
+<p align="center">
+  <img src="docs/images/workflow.svg" alt="What happens in a session: the rules arrive, the agent finds the project and reads where it stopped; for every request it opens a task, works, checks and closes it, and Tasker is updated at each step" />
+</p>
+
+## Why
+
+| Without the plugin | With the plugin |
+| --- | --- |
+| You remind the agent to write things down | The rules arrive by themselves at every session start |
+| A new session starts from nothing | It reads "Status and now" and goes on |
+| Decisions are lost in the chat | They are recorded with their reasons |
+| Long rules in your own `CLAUDE.md` | One install, updated in one place |
+
+## Quick start
+
+Claude Code, with a running [Tasker server](https://github.com/aiyu-ayaan/tasker#quick-start). Create a token in Tasker
+under **Settings, AI agents**, then:
+
+```sh
+claude mcp add --transport http --scope user tasker https://tasker.example.com/mcp --header "Authorization: Bearer <token>"
+claude plugin marketplace add aiyu-ayaan/tasker-agent-plugin
+claude plugin install tasker-agent@tasker-agent
+```
+
+Start a new session. That is all. Other agents: see [Install](#install).
 
 ## Install
 
@@ -34,8 +69,7 @@ projects: never commit it. For encrypted projects, use the program that the same
 
 ### 2. Add the plugin
 
-Use **one** way per agent, or the rules are
-loaded twice.
+Use **one** way per agent, or the rules are loaded twice.
 
 **Claude Code**
 
@@ -118,6 +152,22 @@ something to put in them. This is an example project after some work.
 
 ![The design book of the example project](docs/images/design.webp)
 
+## How it works
+
+![The one text rules/AGENTS.md reaches Claude Code, Codex and Copilot through a hook, Antigravity through a plugin rule and other agents through a copy; all of them write to Tasker](docs/images/how-it-arrives.svg)
+
+There is one text, [`rules/AGENTS.md`](rules/AGENTS.md); to change what agents do, change that file. The hook prints it
+when a session starts, with your settings filled in, and again after the context was cleared or compacted. It sends
+nothing anywhere: only the agent talks to Tasker.
+
+| Path | Holds |
+| --- | --- |
+| `rules/AGENTS.md` | The rules |
+| `hooks/` | The session start hook |
+| `.claude-plugin/`, `.codex-plugin/`, `plugin.json` | What each agent needs to find the plugin |
+| `docs/images/` | The pictures on this page |
+| `tests/session-start.sh` | Checks the hook. Run `sh tests/session-start.sh`; it needs Python 3 |
+
 ## Settings
 
 | Setting | Values | Where |
@@ -152,22 +202,6 @@ Start a new session afterwards. Removing the plugin deletes nothing in Tasker.
 | It writes `development/PENDING.md` | Tasker was unreachable. The next session moves the notes over and deletes the file |
 | Everything is logged twice | The rules are loaded twice: keep the plugin or the copied text, not both |
 
-## How it works
-
-![The one text rules/AGENTS.md reaches Claude Code, Codex and Copilot through a hook, Antigravity through a plugin rule and other agents through a copy; all of them write to Tasker](docs/images/how-it-arrives.svg)
-
-There is one text, [`rules/AGENTS.md`](rules/AGENTS.md); to change what agents do, change that file. The hook prints it
-when a session starts, with your settings filled in, and again after the context was cleared or compacted. It sends
-nothing anywhere: only the agent talks to Tasker.
-
-| Path | Holds |
-| --- | --- |
-| `rules/AGENTS.md` | The rules |
-| `hooks/` | The session start hook |
-| `.claude-plugin/`, `.codex-plugin/`, `plugin.json` | What each agent needs to find the plugin |
-| `docs/images/` | The pictures on this page |
-| `tests/session-start.sh` | Checks the hook. Run `sh tests/session-start.sh`; it needs Python 3 |
-
 ## What was tried
 
 The plugin was tried on Linux with Claude Code, Codex, Antigravity CLI and OpenCode. Copilot CLI and Cursor follow their
@@ -179,12 +213,20 @@ The rules were tried in small example repositories with two Claude models, one t
 - **Haiku** creates the right project and the task before it edits. It often leaves out the changelog line, sometimes
   the saved IDs, and it did not bring "Status and now" up to date in a second session. Ask for it, or use a larger model.
 
-## Releasing a new version
+## Contributing
+
+Issues and pull requests are welcome. To change what agents do, change [`rules/AGENTS.md`](rules/AGENTS.md) and run
+`sh tests/session-start.sh`.
+
+<details>
+<summary><b>Releasing a new version</b></summary>
 
 1. Change the number in `plugin.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
 2. Add a section with that number at the top of `CHANGELOG.md`.
 3. Run `sh tests/session-start.sh`; it fails if the four differ.
 4. Commit, push, then `gh release create v<number> --title v<number> --notes "..."`.
+
+</details>
 
 ## Licence
 
