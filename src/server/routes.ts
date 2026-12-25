@@ -1131,7 +1131,10 @@ export function dataRoutes(
       const made = create(ctx, kind, input);
       const agent = agentOf(c);
       if (kind === 'project') claim(ctx, (made as { id: string }).id, userOf(c).id);
-      if (kind === 'project' && agent) claimForAgent(ctx, agent, (made as { id: string }).id);
+      if (kind === 'project' && agent) {
+        claimForAgent(ctx, agent, (made as { id: string }).id);
+        bus.publish({ type: 'agents' }, null, { user: userOf(c).id });
+      }
       return made;
     });
     return run(c, bus, () => make(), {

@@ -282,7 +282,9 @@ describe('what was allowed', () => {
     const r = await tool('create_item', { kind: 'project', fields: { name: 'New' } });
     assert.match(r.text, /^permission_required: create projects/);
     await allow({}, { mayCreateProjects: true });
+    heard = [];
     await ok('create_item', { kind: 'project', fields: { name: 'New' } });
+    assert.ok(heard.some((h) => h.envelope.event.type === 'agents'), 'the open settings show its new right');
     const t = await ok('create_task', { projectId: 'New', title: 'x' });
     await ok('delete_item', { kind: 'task', id: t['id'] });
   });

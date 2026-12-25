@@ -500,6 +500,10 @@
   display: block;
 }
 
+.ag-ask .pf-hint {
+  margin: 8px 0 0;
+}
+
 .ag-act {
   display: flex;
   justify-content: flex-end;

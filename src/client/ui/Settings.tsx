@@ -57,7 +57,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
   // The dialog of a project's copy lies on top, and Escape reaches both.
   const under = useStore((s) => !!s.githubDialog && !!s.github?.on);
   // On a phone the list of sections and the open one take turns.
-  const [paged, setPaged] = useState(false);
+  const [paged, setPaged] = useState(agentsWanted && matchMedia('(max-width: 720px)').matches);
   useBackClose(() => setPaged(false), paged);
   const open = (s: Section): void => {
     setSection(s);
