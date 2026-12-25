@@ -24,5 +24,13 @@ BEGIN {
   setting("parent", ENVIRON["CLAUDE_PLUGIN_OPTION_PARENT"])
   printf "%s\\n", escaped($0)
 }
-END { print copilot ? "\"}" : "\"}}" }
+END {
+  # Small models overlook a value in the settings and ask for it all the same.
+  layout = ENVIRON["CLAUDE_PLUGIN_OPTION_LAYOUT"]
+  parent = ENVIRON["CLAUDE_PLUGIN_OPTION_PARENT"]
+  if (layout == "single") said = "as a top-level project"
+  if (layout == "nested" && parent != "") said = "as a sub-project under \"" parent "\""
+  if (said != "") printf "\\n%s\\n", escaped("The user has answered the layout question: " said ". If no Tasker project matches this repository, create it now, before the work, and do not ask.")
+  print copilot ? "\"}" : "\"}}"
+}
 ' "${0%/*}/../rules/AGENTS.md"

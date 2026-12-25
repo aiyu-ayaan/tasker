@@ -29,8 +29,9 @@ win wherever the two differ; never do the same thing twice.
    reuse the project that matches this repository.
 2. None matches: `nested` creates one sub-project under `parent` (ask if that is
    missing), `single` one top-level project, with `mode: both` and an icon.
-   A filled `layout` is the answer: do not ask. An empty one: create nothing and
-   ask once "Standalone, or a sub-project under which parent?"
+   A `layout` in the settings above is the answer: create the project now without
+   asking, also if the repository has no `AGENTS.md`. No value anywhere: create
+   nothing and ask once "Standalone, or a sub-project under which parent?"
 3. Save layout, project ID and page IDs in the repository's `AGENTS.md` or
    `CLAUDE.md`, so that no session asks or searches again.
 4. Read "Status and now", "Decisions" and the open tasks; other pages on demand.
@@ -86,7 +87,7 @@ a task that is already `done`.
 | Blocked | `!> reason` in the task, or a dependency; remove it when solved |
 | Behaviour or design changed | Design section, docs page, glossary |
 | A picture explains more | Upload it to the task or page |
-| Work checked | `changelog` or `changelogSkip`, then `done` |
+| Work checked | Fill the field `changelog` or `changelogSkip`, set `done`, rewrite "Status and now" |
 
 Sub-agents report to the main agent; only the main agent writes to Tasker.
 

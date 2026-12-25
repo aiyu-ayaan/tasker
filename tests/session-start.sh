@@ -18,6 +18,9 @@ run COPILOT_CLI=1 | context additionalContext | cmp - rules/AGENTS.md || fail "r
 out=$(run CLAUDE_PLUGIN_OPTION_LAYOUT=nested 'CLAUDE_PLUGIN_OPTION_PARENT=A & "B" \n C' | context $nested)
 echo "$out" | grep -qxF '    layout: nested' || fail "layout is not filled in"
 printf '%s\n' "$out" | grep -qxF '    parent: A & "B" \n C' || fail "parent is not filled in as written"
+printf '%s\n' "$out" | grep -qF 'as a sub-project under "A & "B" \n C"' || fail "the answer is not spelled out"
+run CLAUDE_PLUGIN_OPTION_LAYOUT=single | context $nested | grep -qF 'as a top-level project' || fail "the answer is not spelled out (single)"
+run CLAUDE_PLUGIN_OPTION_LAYOUT=nested | context $nested | grep -qF 'has answered' && fail "nested without a parent is no answer"
 
 # Claude Code cuts hook text above 10,000 characters, Codex above about 2,500 tokens.
 [ "$(wc -m < rules/AGENTS.md)" -lt 9000 ] || fail "rules are too long for a hook"
