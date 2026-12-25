@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -74,7 +75,9 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null
         Group {
             Entry(stringResource(R.string.appearance), stringResource(R.string.appearance_hint), Icons.Rounded.Palette, to(Part.Appearance))
             if (account != null) {
-                Entry(stringResource(R.string.tokens), stringResource(R.string.tokens_short), Icons.Rounded.Key, to(Part.Tokens))
+                val asks = state.agents?.pending?.size ?: 0
+                if (state.agents == null) Entry(stringResource(R.string.tokens), stringResource(R.string.tokens_short), Icons.Rounded.Key, to(Part.Tokens))
+                else Entry(stringResource(R.string.agents), if (asks > 0) pluralStringResource(R.plurals.agents_waiting, asks, asks) else stringResource(R.string.agents_short), { BadgedBox({ if (asks > 0) Badge { Text(asks.toString()) } }) { Icon(Icons.Rounded.SmartToy, null) } }, to(Part.Tokens))
                 if (state.github?.on == true) Entry(stringResource(R.string.github_sync), stringResource(R.string.github_sync_hint), Icons.Rounded.CloudSync, to(Part.Github))
                 Entry(stringResource(R.string.codecks), stringResource(R.string.codecks_short), Icons.Rounded.FileUpload, to(Part.Import))
             }
@@ -96,7 +99,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
         Part.Connected -> R.string.connected
         Part.Password -> R.string.password
         Part.Appearance -> R.string.appearance
-        Part.Tokens -> R.string.tokens
+        Part.Tokens -> if (state.agents == null) R.string.tokens else R.string.agents
         Part.Github -> R.string.github_sync
         Part.Import -> R.string.codecks
         Part.Updates -> R.string.updates
@@ -108,7 +111,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
             Part.Connected -> Connected(state.connections)
             Part.Password -> Password()
             Part.Appearance -> Appearance(state.settings)
-            Part.Tokens -> Tokens()
+            Part.Tokens -> state.agents.let { if (it == null) Tokens() else Agents(state, it) }
             Part.Github -> GithubSettings(state)
             Part.Import -> Codecks()
             Part.Updates -> UpdateBlock()

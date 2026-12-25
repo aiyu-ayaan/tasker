@@ -55,7 +55,7 @@ internal fun Rail(state: TaskerState, views: List<View>, add: (() -> Unit)?, ful
                     @Composable fun foot(on: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) =
                         IconButton(onClick, colors = if (on) IconButtonDefaults.filledTonalIconButtonColors() else IconButtonDefaults.iconButtonColors(), content = content)
                     foot(over == Layer.Search, { show(Layer.Search) }) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
-                    foot(settings, { show(Layer.Settings) }) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
+                    foot(settings, { show(Layer.Settings) }) { SettingsIcon(state.agents?.pending?.size ?: 0) }
                     state.account?.let { a ->
                         val name = stringResource(R.string.profile)
                         foot(profile, { show(Layer.SettingsPart(Layer.SettingsPart.Part.Profile)) }) { Avatar(a.avatar.ifEmpty { a.name.take(1) }, Modifier.semantics { contentDescription = name }, 32.dp) }

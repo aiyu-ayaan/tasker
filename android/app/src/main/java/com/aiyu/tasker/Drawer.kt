@@ -118,7 +118,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
         } }
         if (!rail) {
             HorizontalDivider()
-            Me(state.account) { shell.open(it); onDone() }
+            Me(state.account, state.agents?.pending?.size ?: 0) { shell.open(it); onDone() }
         }
     }
 }
@@ -130,7 +130,7 @@ private fun MarkSlot(mark: @Composable () -> Unit) =
 
 /** Who one is, and the way to the settings: always at the foot of the drawer. */
 @Composable
-private fun Me(account: Account?, open: (Layer) -> Unit) = Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Me(account: Account?, asks: Int, open: (Layer) -> Unit) = Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
     if (account == null) Entry(false, 0, { open(Layer.Settings) }) { Icon(Icons.Rounded.Settings, null); Text(stringResource(R.string.settings)) }
     else {
         Row(
@@ -143,9 +143,13 @@ private fun Me(account: Account?, open: (Layer) -> Unit) = Row(Modifier.padding(
                 Text(account.email, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
         }
-        IconButton({ open(Layer.Settings) }) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
+        IconButton({ open(Layer.Settings) }) { SettingsIcon(asks) }
     }
 }
+
+/** With the number of requests of AI agents that wait for an answer. */
+@Composable
+internal fun SettingsIcon(asks: Int) = BadgedBox({ if (asks > 0) Badge { Text(asks.toString()) } }) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
 
 private fun pageMenu(n: Note, shell: Shell, onDone: () -> Unit) =
     shell.menu(n.title) { noteMenu(shell, n.id) { p, x -> addPage(shell, p?.id ?: x!!.projectId, x?.id); onDone() } }
