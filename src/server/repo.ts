@@ -2463,9 +2463,9 @@ function signRow(ctx: DbCtx, r: Omit<TrashRowData, 'sig'>): string {
 const sameText = (a: string, b: string): boolean =>
   a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-/** Läuft beim Start: alles, was die Frist überschritten hat, ist endgültig weg. */
-export function expireTrash(ctx: DbCtx, days = TRASH_DAYS): number {
-  const limit = new Date(Date.now() - days * 864e5).toISOString();
+/** Alles, was die Frist überschritten hat, ist endgültig weg. Wann das läuft, steht in `trash.ts`. */
+export function expireTrash(ctx: DbCtx, days = TRASH_DAYS, now = Date.now()): number {
+  const limit = new Date(now - days * 864e5).toISOString();
   return ctx.sqlite.transaction(() => {
     const rows = ctx.sqlite
       .prepare('SELECT kind, payload FROM trash WHERE deleted_at < ?')
