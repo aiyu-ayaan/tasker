@@ -118,3 +118,6 @@ and fill each zero or say why it stays empty.
 - Archive finished work; delete only when the user asks.
 - Tasker unreachable: say so, write to `development/PENDING.md`, and move it over
   and delete the file once Tasker is back.
+
+After every change to the repository, small ones too: fill in `changelog` or
+`changelogSkip` on its task and rewrite the page "Status and now".
