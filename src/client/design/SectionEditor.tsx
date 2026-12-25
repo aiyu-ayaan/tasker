@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 import { toggleMark } from 'prosemirror-commands';
 import { closeHistory } from 'prosemirror-history';
-import { EditorState, TextSelection, type Command, type Transaction } from 'prosemirror-state';
+import { EditorState, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { guideQuestion } from '@shared/design.js';
@@ -208,6 +208,7 @@ export function SectionEditor({
   onNewPage,
   live = null,
   addRef,
+  beginRef,
 }: {
   page: EditorPage;
   book: Book;
@@ -222,6 +223,8 @@ export function SectionEditor({
   live?: LivePage | null;
   /** Filled in here: puts a link to a task at the end of the text. */
   addRef?: React.RefObject<((ref: number) => void) | null>;
+  /** Filled in here: begins a question or a blocked line at the end of the text, the caret in it. */
+  beginRef?: React.RefObject<((start: string) => void) | null>;
 }) {
   const ws = useStore((s) => s.ws);
   const notes = useStore((s) => s.boot?.notes);
@@ -704,6 +707,22 @@ export function SectionEditor({
       const at = doc.content.size - (last?.isTextblock && !last.content.size ? last.nodeSize : 0);
       v.dispatch(tr.insert(at, N.paragraph.create(null, N.ref.create({ n }))));
       flush();
+    };
+  }
+
+  if (beginRef) {
+    beginRef.current = (start) => {
+      const v = view.current;
+      if (!v) return;
+      const { doc, tr } = v.state;
+      const last = doc.lastChild;
+      if (last?.type !== N.paragraph || last.content.size) tr.insert(doc.content.size, N.paragraph.create());
+      v.dispatch(tr.setSelection(Selection.atEnd(tr.doc)));
+      v.focus();
+      // As the slash menu makes a question. A blocked line is plain text, put in as typed: the browser drops a bare space at the end.
+      if (start === '- ? ') toggleQuestion(v.state, v.dispatch);
+      else document.execCommand('insertText', false, start);
+      // The empty line behind it comes from `trailingLine`.
     };
   }
 

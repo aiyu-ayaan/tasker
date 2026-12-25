@@ -132,7 +132,13 @@ export function Inspector({ ws, id }: { ws: Workspace; id: string }) {
   const item = (task ?? milestone) as Task | Milestone;
 
   return (
-    <aside className="detail">
+    <aside
+      className="detail"
+      onMouseDown={(e) => {
+        // The view swaps on the first click of a double click: the second lands beside the heading and must not take its focus.
+        if (editing === 'title' && e.detail > 1 && !(e.target as HTMLElement).closest('[contenteditable="true"], a, button, input, textarea, select')) e.preventDefault();
+      }}
+    >
       {/* Das Titelbild liegt dezent im Hintergrund – in jeder Ansicht. */}
       <InspectorCover ws={ws} task={task} />
       <BackToPage />
@@ -1093,6 +1099,8 @@ function Content({
               live={live}
               focus={!!editing && editing !== 'title'}
               {...(editing === 'question' || editing === 'blocked' ? { start: editing === 'question' ? '- ? ' : '!> ' } : {})}
+              // The line is there: the same button may begin another, and no remount writes it twice.
+              onStarted={() => setEditing(true)}
             />
           </Part>
         </div>
