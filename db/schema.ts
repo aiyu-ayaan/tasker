@@ -849,7 +849,43 @@ export const apiTokens = sqliteTable('api_token', {
   createdAt: text('created_at').notNull().default(now),
   lastUsedAt: text('last_used_at'),
   userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  /** What it may do in projects without a grant, as in `agentGrants`; `null` follows the person's default. */
+  access: text('access'),
+  createProjects: integer('create_projects', { mode: 'boolean' }).notNull().default(false),
 });
+
+/** What a token may do in a project and those below it. No reference to the project: one in the trash comes back with its grants. */
+export const agentGrants = sqliteTable(
+  'agent_grant',
+  {
+    tokenId: text('token_id')
+      .notNull()
+      .references(() => apiTokens.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').notNull(),
+    /** `read,create,edit,delete` or part of it; empty = nothing. */
+    caps: text('caps').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tokenId, t.projectId] })],
+);
+
+/** An agent asks its person for more. */
+export const agentRequests = sqliteTable(
+  'agent_request',
+  {
+    id: text('id').primaryKey(),
+    tokenId: text('token_id')
+      .notNull()
+      .references(() => apiTokens.id, { onDelete: 'cascade' }),
+    project: text('project').notNull(),
+    caps: text('caps').notNull(),
+    createProjects: integer('create_projects', { mode: 'boolean' }).notNull().default(false),
+    reason: text('reason').notNull(),
+    state: text('state').notNull().default('pending'),
+    createdAt: text('created_at').notNull(),
+    decidedAt: text('decided_at'),
+  },
+  (t) => [index('agent_request_token_idx').on(t.tokenId)],
+);
 
 /* ----------------------------------------------------------------- Relationen */
 

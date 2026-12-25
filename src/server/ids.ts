@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
  * Das ist beim Lesen von Logs und beim Debuggen in der Datenbankdatei viel wert
  * und kostet nichts.
  */
-export type IdPrefix = 'p' | 'c' | 'k' | 'g' | 'r' | 's' | 'h' | 'm' | 't' | 'd' | 'x' | 'o' | 'v' | 'w' | 'y' | 'n' | 'u' | 'f';
+export type IdPrefix = 'p' | 'c' | 'k' | 'g' | 'r' | 's' | 'h' | 'm' | 't' | 'd' | 'x' | 'o' | 'v' | 'w' | 'y' | 'n' | 'u' | 'f' | 'q';
 
 /** Whether a client may have made this id: the same shape as `newId`. */
 export const isIdOf = (prefix: IdPrefix, id: string): boolean => id.startsWith(prefix) && /^[\w-]{13}$/.test(id);

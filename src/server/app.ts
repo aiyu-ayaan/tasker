@@ -33,6 +33,7 @@ import { GUEST_ROUTES, claimUnowned } from './access.js';
 import type { DbCtx } from './db.js';
 import { PRODUCTION } from './env.js';
 import type { EventBus } from './events.js';
+import { CLIENT_HEADER } from '../shared/events.js';
 import type { Live } from './live.js';
 import { apiFor, handleBridge, handleMcp } from './mcp.js';
 import {
@@ -68,7 +69,9 @@ import { healthOf } from './health.js';
 import type { GithubSyncs } from './github.js';
 import { githubAdminRoutes, githubRoutes } from './githubRoutes.js';
 import { getSetting, getSettings, setSetting } from './settings.js';
-import { createToken, listTokens, revokeToken, tokenUser } from './tokens.js';
+import { createToken, listTokens, revokeToken, tokenOf } from './tokens.js';
+import { agentSettings, changeAgent, decide, setDefaultCaps, type Agent } from './agents.js';
+import { agentDecisionBody, agentDefaultBody, agentPatchBody, capsBody } from '../shared/agents.js';
 import { tx } from '../shared/i18n/index.js';
 
 /** How often one address may do something within a time. */
@@ -113,7 +116,7 @@ export function buildApp(
     const chosen = getSetting(ctx, 'server.signup');
     return !serverOwner(ctx) || (chosen === null ? (o.signup ?? true) : chosen === '1');
   };
-  const app = new Hono<{ Variables: { viaToken: boolean; user: User } }>();
+  const app = new Hono<{ Variables: { viaToken: boolean; user: User; agent: Agent | null } }>();
 
   // Only text that is sent whole: it leaves the event stream, the answers of the AI, parts of a video, pictures and
   // downloads as they are. A stream would be held back, and the others are packed already.
@@ -416,6 +419,13 @@ export function buildApp(
 
   /* ------------------------------------------------------------------- MCP */
 
+  /** The address the caller used, for links in answers to them. */
+  const originOf = (c: Context): string => {
+    const url = new URL(c.req.url);
+    const proto = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim();
+    return `${proto === 'https' || proto === 'http' ? proto : url.protocol.slice(0, -1)}://${url.host}`;
+  };
+
   const data = dataRoutes(ctx, bus, { ...(o.live ? { live: o.live } : {}), aiFetch: o.fetch });
 
   /**
@@ -424,14 +434,16 @@ export function buildApp(
    */
   app.use('/mcp/*', bodyLimit({ maxSize: 64 * 1024 * 1024 }));
   app.on(['GET', 'POST', 'PATCH', 'PUT', 'DELETE'], ['/mcp', '/mcp/api/*'], async (c) => {
-    const user = tokenUser(ctx, c.req.header('authorization'));
-    if (!user) {
+    const came = tokenOf(ctx, c.req.header('authorization'));
+    if (!came) {
       return c.json({ error: tx('index.invalidOrMissingToken') }, 401, {
         'WWW-Authenticate': 'Bearer realm="tasker"',
       });
     }
-    if (c.req.path !== '/mcp') return handleBridge(data, user, c.req.raw);
-    return handleMcp(ctx, user, apiFor(data, user), c.req.raw);
+    const { user, tokenId } = came;
+    const agent = { tokenId, origin: originOf(c) };
+    if (c.req.path !== '/mcp') return handleBridge(data, user, c.req.raw, agent);
+    return handleMcp(ctx, user, apiFor(data, user, agent), c.req.raw, agent);
   });
 
   /* ------------------------------------------------- Ab hier nur angemeldet */
@@ -476,10 +488,12 @@ export function buildApp(
   app.use('/api/*', async (c, next) => {
     const forToken = TOKEN_ROUTES[c.req.method]?.test(c.req.path) ?? false;
     const session = sessionUser(ctx, getCookie(c, SESSION_COOKIE));
-    const user = session ?? (forToken ? tokenUser(ctx, c.req.header('authorization')) : null);
+    const came = session || !forToken ? null : tokenOf(ctx, c.req.header('authorization'));
+    const user = session ?? came?.user;
     if (user) {
       c.set('user', user);
       c.set('viaToken', !session);
+      c.set('agent', came && { tokenId: came.tokenId, origin: originOf(c) });
       return next();
     }
     const method = c.req.method === 'HEAD' ? 'GET' : c.req.method;
@@ -571,19 +585,45 @@ export function buildApp(
     return c.json({ ok: true });
   });
 
-  const tokenBody = z.object({ name: z.string().min(1).max(80) });
+  const tokenBody = z.object({ name: z.string().min(1).max(80), access: capsBody.nullable().optional() });
 
   app.get('/api/tokens', (c) => c.json({ tokens: listTokens(ctx, c.get('user').id) }));
 
   app.post('/api/tokens', async (c) => {
     const parsed = tokenBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: tx('index.nameIsMissing') }, 400);
-    return c.json(createToken(ctx, c.get('user').id, parsed.data.name), 201);
+    return c.json(createToken(ctx, c.get('user').id, parsed.data.name, parsed.data.access), 201);
   });
 
   app.delete('/api/tokens/:id', (c) =>
     revokeToken(ctx, c.get('user').id, c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: tx('index.notFound') }, 404),
   );
+
+  /* What the agents behind the tokens may do. Never with a token: `TOKEN_ROUTES` does not name these. */
+
+  const agentsChanged = (c: Context, ok: boolean): Response => {
+    if (!ok) return c.json({ error: tx('index.notFound') }, 404);
+    const { id } = c.get('user') as User;
+    bus.publish({ type: 'agents' }, c.req.header(CLIENT_HEADER) ?? null, { user: id });
+    return c.json(agentSettings(ctx, id));
+  };
+  app.get('/api/agents', (c) => c.json(agentSettings(ctx, c.get('user').id)));
+  app.patch('/api/agents', async (c) => {
+    const parsed = agentDefaultBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
+    setDefaultCaps(ctx, c.get('user').id, parsed.data.default);
+    return agentsChanged(c, true);
+  });
+  app.patch('/api/agents/:id', async (c) => {
+    const parsed = agentPatchBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
+    return agentsChanged(c, changeAgent(ctx, c.get('user').id, c.req.param('id'), parsed.data));
+  });
+  app.post('/api/agents/requests/:id', async (c) => {
+    const parsed = agentDecisionBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
+    return agentsChanged(c, decide(ctx, c.get('user').id, c.req.param('id'), parsed.data));
+  });
 
   if (o.github) app.route('/api/github', githubRoutes(ctx, o.github));
 

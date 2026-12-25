@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { matchedRoutes } from 'hono/route';
+import { agentRefusal, type Agent } from './agents.js';
 import type { User } from './auth.js';
 import type { DbCtx } from './db.js';
 import type { Audience } from './events.js';
@@ -323,6 +324,9 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'POST /share/:id/people': 'owner',
   // The owner removes anybody, everybody else only themselves; the route checks it.
   'DELETE /share/:id/people/:userId': 'view',
+  // Only with a token: what an agent may do, and asking for more.
+  'GET /agent/access': 'self',
+  'POST /agent/requests': 'self',
 };
 
 /** What works without signing in, on something that is open to everyone. Writing is limited to the text of a page. */
@@ -386,9 +390,11 @@ function intent(route: string, c: Context, body: unknown): { text: boolean; subp
 }
 
 /** What `guard` leaves for the routes. */
-export type AccessVars = { user: User | null; viaToken: boolean; touched: string[] };
+export type AccessVars = { user: User | null; viaToken: boolean; touched: string[]; agent: Agent | null };
 
 export const viewerOf = (c: Context): User | null => ((c.get as (key: string) => unknown)('user') as User | undefined) ?? null;
+/** The token a request came with, or `null` with a session. */
+export const agentOf = (c: Context): Agent | null => ((c.get as (key: string) => unknown)('agent') as Agent | undefined) ?? null;
 /** For routes that nobody reaches without signing in. */
 export const userOf = (c: Context): User => viewerOf(c) as User;
 export const touchedBy = (c: Context): string[] => ((c.get as (key: string) => unknown)('touched') as string[] | undefined) ?? [];
@@ -408,12 +414,21 @@ export const guard = (ctx: DbCtx): MiddlewareHandler<{ Variables: AccessVars }> 
   collect(c.req.queries(), ids);
   // Read the way the route reads it, whatever content type the client claims.
   const body: unknown = writes ? await (route === 'POST /bilder' || route === 'POST /files' || route === 'PUT /encryption/files/:kind/:id' ? c.req.parseBody() : c.req.json()).catch(() => null) : null;
-  collect(body, ids);
+  // What an agent asks for is a name to show; the answer must not say whether it is an id of something.
+  if (route !== 'POST /agent/requests') collect(body, ids);
 
   const refs = refsOf(ctx, ids);
   const does = intent(route, c, body);
   const rule = ROUTES[route] as Role | 'self';
   const need: Role = does.ownersOnly ? 'owner' : rule === 'self' ? (writes ? 'edit' : 'view') : rule;
+
+  // First, so that no other answer gives away what an agent must not know of.
+  const agent = agentOf(c);
+  if (agent) {
+    const [, kind] = parts.filter((p) => p && p !== 'api');
+    const no = agentRefusal(ctx, agent, route, kind, body, [...new Set(refs.map((r) => r.project as string))]);
+    if (no) return no === 'hidden' ? refuse() : c.json({ error: no }, 403);
+  }
 
   // A page shared alone gives rights on its text and on new pages below it, nothing else.
   const alone = !writes || does.text || !!does.subpage || route === 'DELETE /share/:id/people/:userId';

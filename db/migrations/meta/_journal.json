@@ -379,6 +379,13 @@
       "when": 1798176957485,
       "tag": "0053_project_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1798217640678,
+      "tag": "0054_agent_access",
+      "breakpoints": true
     }
   ]
 }

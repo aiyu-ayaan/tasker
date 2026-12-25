@@ -19,6 +19,8 @@ export type ChangeEvent =
   /** Who may open something has changed; what one sees has to be asked for again. */
   | { type: 'access' }
   | { type: 'settings'; settings: Settings }
+  /** An agent asks for something, or what one may do has changed. */
+  | { type: 'agents' }
   /** Zeichnungen einer Aufgabe haben sich geändert (Name, Anzahl, Inhalt). */
   | { type: 'drawings'; ownerId: string }
   /** Welche Editor-Addons gerade verbunden sind – immer die ganze Liste. */

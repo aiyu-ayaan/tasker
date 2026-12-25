@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { and, desc, eq } from 'drizzle-orm';
 import { apiTokens } from '../../db/schema.js';
 import { userById, type User } from './auth.js';
+import type { Cap } from '../shared/agents.js';
 import type { DbCtx } from './db.js';
 
 /**
@@ -36,7 +37,8 @@ export function listTokens(ctx: DbCtx, userId: string): TokenInfo[] {
 }
 
 /** Legt ein Token an und gibt es genau dieses eine Mal im Klartext zurück. */
-export function createToken(ctx: DbCtx, userId: string, name: string): TokenInfo & { token: string } {
+/** `access`: what it may do in all projects; without it, it follows the person's default. */
+export function createToken(ctx: DbCtx, userId: string, name: string, access: Cap[] | null = null): TokenInfo & { token: string } {
   const token = PREFIX + randomBytes(32).toString('base64url');
   const row = {
     id: 'a' + randomBytes(9).toString('base64url'),
@@ -45,6 +47,7 @@ export function createToken(ctx: DbCtx, userId: string, name: string): TokenInfo
     hint: token.slice(0, PREFIX.length + 4),
     createdAt: new Date().toISOString(),
     userId,
+    access: access && access.join(','),
   };
   ctx.db.insert(apiTokens).values(row).run();
   return { id: row.id, name: row.name, hint: row.hint, createdAt: row.createdAt, lastUsedAt: null, token };
@@ -59,11 +62,14 @@ export function revokeToken(ctx: DbCtx, userId: string, id: string): boolean {
  * Hash in einem eindeutigen Index – die Laufzeit verrät damit nichts über das
  * Token selbst.
  */
-export function tokenUser(ctx: DbCtx, header: string | undefined): User | null {
+export function tokenOf(ctx: DbCtx, header: string | undefined): { user: User; tokenId: string } | null {
   const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!token?.startsWith(PREFIX)) return null;
   const row = ctx.db.select().from(apiTokens).where(eq(apiTokens.hash, hashOf(token))).get();
   if (!row?.userId) return null;
   ctx.db.update(apiTokens).set({ lastUsedAt: new Date().toISOString() }).where(eq(apiTokens.id, row.id)).run();
-  return userById(ctx, row.userId);
+  const user = userById(ctx, row.userId);
+  return user && { user, tokenId: row.id };
 }
+
+export const tokenUser = (ctx: DbCtx, header: string | undefined): User | null => tokenOf(ctx, header)?.user ?? null;

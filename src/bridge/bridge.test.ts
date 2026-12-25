@@ -10,6 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import type { AddressInfo } from 'node:net';
+import { PRESETS } from '../shared/agents.js';
 import type { Project } from '../shared/model.js';
 import { buildApp } from '../server/app.js';
 import { createDbCtx, type DbCtx } from '../server/db.js';
@@ -71,7 +72,7 @@ describe('the bridge for agents', () => {
     project = await api.create<Project>('project', { name: 'Hidden project' });
     await api.create('task', { projectId: project.id, title: 'Hidden task', desc: '- [ ] Hidden step', tags: ['hidden label'] });
     await encrypt(project.id);
-    token = createToken(ctx, account.id, 'agent').token;
+    token = createToken(ctx, account.id, 'agent', [...PRESETS.all]).token;
     agent = await start({ TASKER_URL: `${url}/`, TASKER_TOKEN: token });
   });
   after(async () => {

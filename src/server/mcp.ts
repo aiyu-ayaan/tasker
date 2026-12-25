@@ -2,6 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { Hono } from 'hono';
 import { tx } from '../shared/i18n/index.js';
 import { readable } from './access.js';
+import { seen, type Agent } from './agents.js';
 import type { User } from './auth.js';
 import type { DbCtx } from './db.js';
 import type { Api } from './mcpBasics.js';
@@ -15,9 +16,9 @@ import { loadBootstrap } from './repo.js';
  * Zustandslos: jede Anfrage bekommt ihren eigenen Server samt Transport. Das
  * kostet fast nichts und erspart Sitzungen, die ein Neustart ohnehin verlöre.
  */
-export async function handleMcp(ctx: DbCtx, user: User, api: Api, req: Request): Promise<Response> {
-  /** Everything the tools see and accept comes from here: the user's own projects and those shared with them. */
-  const server = buildServer(() => loadBootstrap(ctx, readable(ctx, user.id)), api);
+export async function handleMcp(ctx: DbCtx, user: User, api: Api, req: Request, agent: Agent | null = null): Promise<Response> {
+  /** Everything the tools see and accept comes from here: the user's own projects and those shared with them, as far as the agent may see them. */
+  const server = buildServer(() => loadBootstrap(ctx, seen(ctx, agent, readable(ctx, user.id))), api);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -27,12 +28,13 @@ export async function handleMcp(ctx: DbCtx, user: User, api: Api, req: Request):
 }
 
 /** The data routes as this person. */
-function dataAs(data: Hono, user: User): Hono<{ Variables: { user: User; viaToken: boolean } }> {
-  const app = new Hono<{ Variables: { user: User; viaToken: boolean } }>();
+function dataAs(data: Hono, user: User, agent: Agent | null) {
+  const app = new Hono<{ Variables: { user: User; viaToken: boolean; agent: Agent | null } }>();
   app.use('*', async (c, next) => {
     c.set('user', user);
     // Not `viaToken`: that is the narrow set for editor add-ons.
     c.set('viaToken', false);
+    c.set('agent', agent);
     await next();
   });
   app.route('/', data);
@@ -40,8 +42,8 @@ function dataAs(data: Hono, user: User): Hono<{ Variables: { user: User; viaToke
 }
 
 /** The data routes, called as this person without going through the network. */
-export function apiFor(data: Hono, user: User): Api {
-  const app = dataAs(data, user);
+export function apiFor(data: Hono, user: User, agent: Agent | null = null): Api {
+  const app = dataAs(data, user, agent);
   return async (method, path, body) => {
     const form = body instanceof FormData;
     const res = await app.request(path, {
@@ -59,15 +61,15 @@ export function apiFor(data: Hono, user: User): Api {
  * As with the tools themselves, nothing that shares, touches accounts or cannot be taken back (`/steps` can purge).
  */
 const BRIDGE: Record<string, RegExp> = {
-  GET: /^\/(bootstrap|trash|archive|bilder|drawings|changelog\/[^/]+|people\/[^/]+|design\/verlauf\/[^/]+)$/,
-  POST: /^\/(texts|move|bulk|duplicate|convert|convert-milestone|checklist|bilder|files|design\/gliederung|kind\/[^/]+(\/[^/]+\/(archive|restore))?|trash\/[^/]+\/restore)$/,
+  GET: /^\/(bootstrap|agent\/access|trash|archive|bilder|drawings|changelog\/[^/]+|people\/[^/]+|design\/verlauf\/[^/]+)$/,
+  POST: /^\/(agent\/requests|texts|move|bulk|duplicate|convert|convert-milestone|checklist|bilder|files|design\/gliederung|kind\/[^/]+(\/[^/]+\/(archive|restore))?|trash\/[^/]+\/restore)$/,
   PATCH: /^\/kind\/[^/]+\/[^/]+$/,
   DELETE: /^\/kind\/[^/]+\/[^/]+$/,
 };
 
-export async function handleBridge(data: Hono, user: User, req: Request): Promise<Response> {
+export async function handleBridge(data: Hono, user: User, req: Request, agent: Agent | null): Promise<Response> {
   const url = new URL(req.url);
   url.pathname = url.pathname.replace(/^\/mcp\/api/, '');
   if (!BRIDGE[req.method]?.test(url.pathname)) return Response.json({ error: tx('routes.notFound') }, { status: 404 });
-  return dataAs(data, user).fetch(new Request(url, req));
+  return dataAs(data, user, agent).fetch(new Request(url, req));
 }

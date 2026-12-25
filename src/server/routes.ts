@@ -38,17 +38,19 @@ import {
   patchSchemas,
   type Kind,
 } from '../shared/api.js';
-import { CLIENT_HEADER, type ChangeEvent } from '../shared/events.js';
+import { PRESETS, agentAskBody } from '../shared/agents.js';
+import { CLIENT_HEADER, type ChangeEvent, type Envelope } from '../shared/events.js';
 import type { Task } from '../shared/model.js';
 import { loadLogs, logScopes } from './burnup.js';
 import { convertCodecksRefs, importCodecks } from './codecks.js';
-import { claim, guard, heard, isOwner, ownedBy, peopleOn, projectRole, readable, touchedBy, userOf, viewerOf } from './access.js';
+import { agentOf, claim, guard, heard, isOwner, ownedBy, peopleOn, projectRole, readable, touchedBy, userOf, viewerOf, type Viewer } from './access.js';
+import { accessOfAgent, ask, capsFor, claimForAgent, seen, settingsLink, type Agent } from './agents.js';
 import { accessInfo, addPerson, fileOf, openFile, peopleIn, removePerson, setLink, shareInfo } from './shares.js';
 import type { DbCtx } from './db.js';
 import { drawable, renderDrawing } from './drawingImage.js';
 import { createDrawing, drawingPreview, loadDrawings, patchDrawing, removeDrawing } from './drawings.js';
 import { AddonHub, type HubTimes } from './addons.js';
-import { appEvents, type EventBus } from './events.js';
+import { appEvents, type Audience, type EventBus } from './events.js';
 import { fileIdIn, MAX_FILE_MB, putFile, replaceFile, serveFile } from './files.js';
 import type { Filter, Hold, Live } from './live.js';
 import {
@@ -156,20 +158,28 @@ export function dataRoutes(
   /** For writes to pictures and their folders: others, and other devices, load them anew. */
   const imagesChanged = { event: () => ({ type: 'reload' as const, reason: tx('routes.imagesChanged') }) };
   let guestStreams = 0;
-  const scopeOf = (c: Context): string[] => readable(ctx, userOf(c).id);
+  const scopeOf = (c: Context): string[] => seen(ctx, agentOf(c), readable(ctx, userOf(c).id));
   /** The connected add-ons of the user's own projects. */
-  const addonsFor = (userId: string) => addons.list().filter((a) => isOwner(ctx, userId, a.projectId));
+  const addonsFor = (userId: string, agent: Agent | null) => addons.list().filter((a) => isOwner(ctx, userId, a.projectId) && seen(ctx, agent, [a.projectId]).length);
 
   /** What of a change a listener gets, here and on the live server. */
-  const filter: Filter = (viewer, file, envelope, to) => {
+  const agentHears = (e: ChangeEvent, to: Audience, agent: Agent): boolean => {
+    if (e.type === 'agents') return false;
+    if ('user' in to || e.type === 'addons') return true;
+    const object = e.type === 'upsert' ? (e.object as { id: string; projectId?: string }) : null;
+    const about = object?.projectId ? [object.projectId] : object && e.type === 'upsert' && e.kind === 'project' ? [object.id] : to.projects;
+    const open = seen(ctx, agent, about).length;
+    return e.type === 'upsert' ? open === about.length : open > 0 || !about.length;
+  };
+  const filter = (viewer: Viewer, file: string | null, envelope: Envelope, to: Audience, agent: Agent | null = null): Envelope | null => {
     const e = heard(ctx, viewer, file, envelope.event, to);
-    if (!e) return null;
+    if (!e || (agent && !agentHears(e, to, agent))) return null;
     // Godot runs on the owner's computer and is only their business.
     if ((e.type === 'addons' || e.type === 'godot') && !(viewer && !file)) return null;
     if (e.type === 'godot' && 'projects' in to && !to.projects.some((id) => isOwner(ctx, viewer!.id, id))) return null;
-    return { ...envelope, event: e.type === 'addons' ? { ...e, addons: addonsFor(viewer!.id) } : e };
+    return { ...envelope, event: e.type === 'addons' ? { ...e, addons: addonsFor(viewer!.id, agent) } : e };
   };
-  if (o.live) o.live.filter = filter;
+  if (o.live) o.live.filter = (viewer, file, envelope, to) => filter(viewer, file, envelope, to);
   const live = !!o.live;
 
   app.use('*', guard(ctx) as MiddlewareHandler);
@@ -275,7 +285,11 @@ export function dataRoutes(
     const boot = loadBootstrap(ctx, scope);
     // Säulen, Glossar und Kataloge des Designbuchs sowie die Notizen sind per Token nicht freigegeben.
     const shown = viaToken ? { ...boot, pillars: [], terms: [], catalogs: [], notes: [], sectionArchived: [] } : boot;
-    return c.json({ ...shown, ...accessInfo(ctx, userOf(c).id, boot.projects), milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id), live, strays: viaToken ? [] : strayFiles(ctx, scope), keys: viaToken ? {} : keysOf(ctx, scope), ai: viaToken ? null : aiState(ctx, userOf(c).id) });
+    const agent = agentOf(c);
+    const info = accessInfo(ctx, userOf(c).id, boot.projects);
+    // An agent learns nothing of what else its person shares or was given.
+    if (agent) Object.assign(info, { sharedNotes: [], shared: info.shared.filter((id) => scope.includes(id)) });
+    return c.json({ ...shown, ...info, milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id, agent), live, strays: viaToken ? [] : strayFiles(ctx, scope), keys: viaToken ? {} : keysOf(ctx, scope), ai: viaToken ? null : aiState(ctx, userOf(c).id) });
   });
 
   app.get('/archive', (c) => {
@@ -287,9 +301,30 @@ export function dataRoutes(
   // Milestones und Aufgaben eines Releases samt Archiviertem – daraus baut der Client das Changelog.
   app.get('/changelog/:releaseId', (c) => run(c, bus, () => loadChangelog(ctx, c.req.param('releaseId'))));
 
-  app.get('/trash', (c) => c.json({ entries: loadTrash(ctx, ownedBy(ctx, userOf(c).id)), days: TRASH_DAYS }));
+  app.get('/trash', (c) => c.json({ entries: loadTrash(ctx, seen(ctx, agentOf(c), ownedBy(ctx, userOf(c).id))), days: TRASH_DAYS }));
 
   app.get('/settings', (c) => c.json(getSettings(ctx, userOf(c).id)));
+
+  /* --------------------------------------------- What an agent may do */
+
+  app.get('/agent/access', (c) => {
+    const agent = agentOf(c);
+    return agent ? c.json(accessOfAgent(ctx, agent, userOf(c).id)) : c.json({ error: tx('routes.notFound') }, 404);
+  });
+
+  app.post('/agent/requests', async (c) => {
+    const agent = agentOf(c);
+    if (!agent) return c.json({ error: tx('routes.notFound') }, 404);
+    const body = agentAskBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    const { project, access, createProjects, reason } = body.data;
+    if (!project && !createProjects) return c.json({ error: tx('agents.nameTheProject') }, 400);
+    const asked = ask(ctx, agent, { project, caps: PRESETS[access], createProjects, reason });
+    if (!asked) return c.json({ error: tx('agents.tooMany', settingsLink(agent)) }, 429);
+    if (asked.isNew) bus.publish({ type: 'agents' }, null, { user: userOf(c).id });
+    const { id, state } = asked.request;
+    return c.json({ id, state, tellThePerson: tx(state === 'denied' ? 'agents.askedDenied' : 'agents.asked', settingsLink(agent)) }, asked.isNew ? 201 : 200);
+  });
 
   /* ------------------------------------------------------------------- AI */
 
@@ -417,16 +452,17 @@ export function dataRoutes(
         ? { projectId: project, name: (c.req.query('name') ?? '').trim().slice(0, 60) || 'Godot' }
         : null;
     const viewer = viewerOf(c);
+    const agent = agentOf(c);
     const file = c.req.query('file') ?? null;
     if (!viewer && guestStreams >= MAX_GUEST_STREAMS) return c.json({ error: tx('index.tooFast') }, 429);
     return streamSSE(c, async (stream) => {
       if (!viewer) guestStreams++;
       const unsubscribe = bus.subscribe((envelope, to) => {
-        const seen = filter(viewer, file, envelope, to);
-        if (!seen) return;
+        const heardOf = filter(viewer, file, envelope, to, agent);
+        if (!heardOf) return;
         // Wie beim Startpaket: das Designbuch (außer seinen Abschnitten) geht nicht an Tokens.
-        if (viaToken && (seen.event.type === 'upsert' || seen.event.type === 'delete') && SESSION_ONLY.has(seen.event.kind)) return;
-        void stream.writeSSE({ id: String(envelope.id), data: JSON.stringify(seen) });
+        if (viaToken && (heardOf.event.type === 'upsert' || heardOf.event.type === 'delete') && SESSION_ONLY.has(heardOf.event.kind)) return;
+        void stream.writeSSE({ id: String(envelope.id), data: JSON.stringify(heardOf) });
       });
       const leave = asAddon
         ? addons.connect({
@@ -486,7 +522,8 @@ export function dataRoutes(
     if (!body.success) return fail(c, body.error);
     const { requestId, state, message } = body.data;
     const project = addons.projectOf(requestId);
-    return project && isOwner(ctx, userOf(c).id, project) && addons.status(requestId, state, message ?? null)
+    const agent = agentOf(c);
+    return project && isOwner(ctx, userOf(c).id, project) && (!agent || capsFor(ctx, agent.tokenId)(project).includes('edit')) && addons.status(requestId, state, message ?? null)
       ? c.json({ ok: true })
       : c.json({ error: tx('routes.thisJobDoesNotExist') }, 404);
   });
@@ -1092,7 +1129,9 @@ export function dataRoutes(
     const stampsBefore = stamped ? stampSignature(ctx, stamped) : null;
     const make = ctx.sqlite.transaction(() => {
       const made = create(ctx, kind, input);
+      const agent = agentOf(c);
       if (kind === 'project') claim(ctx, (made as { id: string }).id, userOf(c).id);
+      if (kind === 'project' && agent) claimForAgent(ctx, agent, (made as { id: string }).id);
       return made;
     });
     return run(c, bus, () => make(), {

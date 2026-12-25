@@ -160,7 +160,7 @@ describe('accounts', () => {
     const bob = await signUp('bob');
     await send('POST', '/api/kind/project', { name: 'Annas' }, anna);
     await send('POST', '/api/kind/project', { name: 'Bobs' }, bob);
-    const { token, id } = (await send('POST', '/api/tokens', { name: 'Laptop' }, bob)).body;
+    const { token, id } = (await send('POST', '/api/tokens', { name: 'Laptop', access: ['read', 'create', 'edit', 'delete'] }, bob)).body;
 
     const boot = await send('GET', '/api/bootstrap', undefined, { token });
     assert.deepEqual((boot.body['projects'] as Any[]).map((p) => p['name']), ['Bobs']);
@@ -196,7 +196,7 @@ describe('administration', () => {
     const anna = await signUp('anna');
     const bob = await signUp('bob');
     const project = (await send('POST', '/api/kind/project', { name: 'Bobs' }, bob)).body['id'];
-    const { token } = (await send('POST', '/api/tokens', { name: 'Laptop' }, bob)).body;
+    const { token } = (await send('POST', '/api/tokens', { name: 'Laptop', access: ['read', 'create', 'edit', 'delete'] }, bob)).body;
     const [annaId, bobId] = [await idOf(anna, 'anna@example.com'), await idOf(anna, 'bob@example.com')];
     assert.equal((await send('DELETE', `/api/users/${annaId}`, undefined, bob)).status, 403);
     assert.equal((await send('DELETE', `/api/users/${annaId}`, undefined, anna)).status, 409);
