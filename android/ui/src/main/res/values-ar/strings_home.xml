@@ -1,0 +1,10 @@
+<resources>
+    <string name="nav_more">المزيد</string>
+    <string name="new_page_in">صفحة جديدة في %1$s</string>
+    <string name="quick_hint">العنوان. الأسطر التالية تصبح الوصف.</string>
+    <string name="create_open">إنشاء وفتح</string>
+    <string name="create_refine">إنشاء وتحسين في Godot</string>
+    <string name="clear_selection">مسح التحديد</string>
+    <string name="group_selected">تجميع تحت مهمة جديدة</string>
+    <string name="session_ended_text">انتهت جلستك. سجّل الدخول مرة أخرى للمتابعة.</string>
+</resources>
