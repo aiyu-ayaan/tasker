@@ -1188,6 +1188,28 @@ class Tasker(
         }
     }
 
+    /** Puts a task where it was dragged to; see [taskDrop]. */
+    fun dropTask(id: String, drop: TaskDrop) {
+        moveTo(id, drop.target)
+        say(Notice.Text.Moved, undo = true)
+    }
+
+    fun dropNote(id: String, targetId: String, where: NoteDrop) {
+        val place = noteDrop(s.boot?.notes.orEmpty(), id, targetId, where) ?: return
+        if (where == NoteDrop.Into) setCollapsed(targetId, false)
+        patch("note", id, mapOf("parentId" to toJson(place.parentId), "order" to JsonPrimitive(place.order)))
+        say(Notice.Text.Moved, undo = true)
+    }
+
+    fun dropProject(id: String, targetId: String, where: NoteDrop) {
+        val own = s.ws?.projects.orEmpty().filter { s.owns(it.id) }
+        if (where == NoteDrop.Into) setCollapsed(targetId, false)
+        run(projectDrop(own, id, targetId, where).mapNotNull { c ->
+            val p = own.find { it.id == c.id } ?: return@mapNotNull null
+            step("patch", "kind" to "project", "id" to p.id, "version" to p.version, "changes" to obj(*c.changes.toList().toTypedArray()))
+        }, Notice.Text.Moved)
+    }
+
     /** What stands beside it, in order. */
     private fun beside(id: String): List<Entity> {
         val ws = s.ws ?: return emptyList()

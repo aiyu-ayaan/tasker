@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -42,6 +43,26 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
     val (mine, foreign) = remember(ws, boot) { ws.projects.partition { boot.access[it.id]?.owner == null } }
     val tree = remember(mine) { noteTree(mine) }
     val shared = remember(foreign) { noteTree(foreign) }
+    val list = rememberLazyListState()
+    val drag = rememberDragList(list)
+    fun page(key: String) = state.pages.find { it.id == key }
+    fun mayLift(n: Note) = state.mayEdit(n.projectId) && state.file != n.id
+    drag.canLift = { key -> page(key)?.let(::mayLift) ?: (state.file == null && ws.project(key) != null && state.owns(key)) }
+    drag.menu = { key ->
+        val n = page(key)
+        if (n != null) pageMenu(n, shell, onDone) else ws.project(key)?.let { p -> shell.menu(p.name) { projectMenu(shell, p.id, onDone) } }
+    }
+    drag.drop = drop@{ from, key, y ->
+        val where = dropZone(y)
+        if (page(from) != null) {
+            val notes = state.boot?.notes.orEmpty()
+            if (page(key) == null || noteDrop(notes, from, key, where) == null) return@drop null
+            DragOver(key, where) { t.dropNote(from, key, where) }
+        } else {
+            if (projectDrop(ws.projects.filter { state.owns(it.id) }, from, key, where).isEmpty()) return@drop null
+            DragOver(key, where) { t.dropProject(from, key, where) }
+        }
+    }
     fun LazyListScope.project(node: TreeNode<Project>, depth: Int) {
         val p = node.note
         val pages = state.pages.filter { it.projectId == p.id }
@@ -51,26 +72,28 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
         item(p.id) {
             // With a rail the panel is narrow for its names: only the chosen project has the button, the others in their menu.
             val adds = (!rail || current) && state.mayEdit(p.id) && (pages.isNotEmpty() || p.mode != ProjectMode.Tasks)
-            Entry(current, depth, { t.setScope(p.id); onDone() }, { shell.menu(p.name) { projectMenu(shell, p.id, onDone) } }, tight = rail) {
+            Entry(current, depth, { t.setScope(p.id); onDone() }, { if (!drag.holds(p.id)) shell.menu(p.name) { projectMenu(shell, p.id, onDone) } }, tight = rail,
+                modifier = Modifier.dropMark(drag, p.id, 16.dp * depth).moveActions(shell, p.id, state.owns(p.id)),
+            ) {
                 MarkSlot { ProjectMark(p, 14.dp) }
                 Column(Modifier.weight(1f)) { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall); boot.access[p.id]?.owner?.let { Small(stringResource(R.string.shared_by, it.name)) } }
                 withSubProjects(ws.projects, p.id).sumOf { open[it] ?: 0 }.takeIf { it > 0 && !(rail && adds) }?.let { Small(it.toString()) }
                 // Beside a rail the two buttons stand without a gap between them.
                 val folds = pages.isNotEmpty() || node.kids.isNotEmpty()
                 if (adds || folds) Row(horizontalArrangement = Arrangement.spacedBy(if (rail) 0.dp else 12.dp)) {
-                    if (adds) IconButton({ addPage(shell, p.id, null); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_page_in, p.name)) }
+                    if (adds) IconButton({ addPage(shell, p.id, null); onDone() }, drag.exempt) { Icon(Icons.Rounded.Add, stringResource(R.string.new_page_in, p.name)) }
                     if (folds) FoldButton(closed, p.name) { t.setCollapsed(p.id, it) }
                 }
             }
         }
         if (closed) return
         node.kids.forEach { project(it, depth + 1) }
-        noteTree(pages).forEach { page(it, depth + 1, state, shell, onDone) }
+        noteTree(pages).forEach { page(it, depth + 1, state, shell, drag, onDone) }
     }
     Column(Modifier.fillMaxHeight()) {
         // With a rail nothing stands below the list: it runs to the lower edge.
         val below = if (rail) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = if (rail) 8.dp else 12.dp, top = 12.dp, end = if (rail) 8.dp else 12.dp, bottom = 12.dp + below)) {
+        CompositionLocalProvider(LocalDragList provides drag) { LazyColumn(Modifier.weight(1f).then(drag.modifier), list, contentPadding = PaddingValues(start = if (rail) 8.dp else 12.dp, top = 12.dp, end = if (rail) 8.dp else 12.dp, bottom = 12.dp + below)) {
             item {
                 Row(Modifier.padding(start = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     TaskerMark(Modifier.size(28.dp)); Text(stringResource(R.string.tasker), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
@@ -92,7 +115,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
                 Entry(state.view == View.Trash, 0, { t.setView(View.Trash); onDone() }) { Icon(Icons.Rounded.Delete, null); Text(stringResource(R.string.view_trash), Modifier.weight(1f)); state.trash?.entries?.size?.takeIf { it > 0 }?.let { Small(it.toString()) } }
             }
-        }
+        } }
         if (!rail) {
             HorizontalDivider()
             Me(state.account) { shell.open(it); onDone() }
@@ -124,16 +147,22 @@ private fun Me(account: Account?, open: (Layer) -> Unit) = Row(Modifier.padding(
     }
 }
 
-private fun LazyListScope.page(node: TreeNode<Note>, depth: Int, state: TaskerState, shell: Shell, onDone: () -> Unit) {
+private fun pageMenu(n: Note, shell: Shell, onDone: () -> Unit) =
+    shell.menu(n.title) { noteMenu(shell, n.id) { p, x -> addPage(shell, p?.id ?: x!!.projectId, x?.id); onDone() } }
+
+private fun LazyListScope.page(node: TreeNode<Note>, depth: Int, state: TaskerState, shell: Shell, drag: DragList, onDone: () -> Unit) {
     val n = node.note
     val closed = state.collapsed[n.id] ?: true
     item(n.id) {
-        Entry(state.note == n.id, depth, { shell.tasker.openNote(n.id); onDone() }, { shell.menu(n.title) { noteMenu(shell, n.id) { p, x -> addPage(shell, p?.id ?: x!!.projectId, x?.id); onDone() } } }) {
+        Entry(
+            state.note == n.id, depth, { shell.tasker.openNote(n.id); onDone() }, { if (!drag.holds(n.id)) pageMenu(n, shell, onDone) },
+            modifier = Modifier.dropMark(drag, n.id, 16.dp * depth).moveActions(shell, n.id, state.mayEdit(n.projectId) && state.file != n.id),
+        ) {
             Text(n.icon.ifEmpty { "📄" }); Text(n.title.ifBlank { stringResource(R.string.untitled_page) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (node.kids.isNotEmpty()) FoldButton(closed, n.title) { shell.tasker.setCollapsed(n.id, it) }
         }
     }
-    if (!closed) node.kids.forEach { page(it, depth + 1, state, shell, onDone) }
+    if (!closed) node.kids.forEach { page(it, depth + 1, state, shell, drag, onDone) }
 }
 
 /** Counts are of what the current view shows. */
@@ -153,7 +182,7 @@ private fun LazyListScope.filters(state: TaskerState, ws: Workspace, shell: Shel
 }
 
 @Composable
-private fun Entry(on: Boolean, depth: Int, onClick: () -> Unit, onMenu: (() -> Unit)? = null, tight: Boolean = false, content: @Composable RowScope.() -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent).marked(on)
+private fun Entry(on: Boolean, depth: Int, onClick: () -> Unit, onMenu: (() -> Unit)? = null, tight: Boolean = false, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent).marked(on)
         .rightClick({ onMenu?.invoke() }).combinedClickable(onLongClick = onMenu, onClick = onClick).heightIn(min = 48.dp).padding(start = (if (tight) 12.dp else 16.dp) + 16.dp * depth, end = if (tight) 4.dp else 12.dp), Arrangement.spacedBy(if (tight) 8.dp else 12.dp), Alignment.CenterVertically, content = content,
 )
