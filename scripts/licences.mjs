@@ -63,7 +63,8 @@ function npm() {
   return [...found].map(([dir, p]) => {
     const licence = typeof p.license === 'string' ? p.license : (p.license?.type ?? p.licenses?.map((l) => l.type).join(' OR '));
     const repo = typeof p.repository === 'string' ? p.repository.replace(/^(github:)?([\w-]+\/[\w.-]+)$/, 'https://github.com/$2') : p.repository?.url;
-    return { name: p.name, version: p.version, licence, url: web(p.homepage) ?? web(repo) ?? `https://www.npmjs.com/package/${p.name}`, texts: inFolder(dir) };
+    const added = ADDED[p.name];
+    return { name: p.name, version: p.version, licence: added?.licence ?? licence, url: web(p.homepage) ?? web(repo) ?? `https://www.npmjs.com/package/${p.name}`, texts: [...inFolder(dir), ...(added ? addedTexts(added) : [])] };
   });
 }
 
@@ -99,7 +100,12 @@ function pom(file) {
 }
 
 /** Packages that leave out what they carry: here from their repositories, in `scripts/licences/`. Look again when the version changes. */
-const ADDED = { 'io.github.erweixin:ratex-android': { licence: 'MIT AND OFL-1.1', dir: 'ratex-android' } };
+const ADDED = {
+  'io.github.erweixin:ratex-android': { licence: 'MIT AND OFL-1.1', dir: 'ratex-android' },
+  // Its mhchem extension is from MathJax. npm packages keep their own texts as well.
+  katex: { licence: 'MIT AND Apache-2.0', dir: 'katex', apache: true },
+};
+const addedTexts = (added) => inFolder(join(ROOT, 'scripts/licences', added.dir));
 
 /** The texts inside a jar or aar. */
 function packed(file) {
@@ -115,7 +121,7 @@ function android() {
     const says = poms.map(pom);
     const [licence, url] = [says.find((p) => p.licence)?.licence, says.find((p) => p.url)?.url];
     const added = ADDED[`${group}:${name}`];
-    return { name: `${group}:${name}`, version, licence: added?.licence ?? licence, url: url ?? `https://central.sonatype.com/artifact/${group}/${name}`, texts: added ? inFolder(join(ROOT, 'scripts/licences', added.dir)) : packed(file) };
+    return { name: `${group}:${name}`, version, licence: added?.licence ?? licence, url: url ?? `https://central.sonatype.com/artifact/${group}/${name}`, texts: added ? addedTexts(added) : packed(file) };
   });
 }
 
@@ -135,6 +141,7 @@ for (const [part, all] of Object.entries(parts)) {
     if (!l.licence) console.warn(`${part}: ${l.name} ${l.version}: licence unknown`);
     l.licence ||= 'unknown';
     if (/^Apache-2\.0$/.test(l.licence) && !l.texts.some((i) => /Apache License/.test(texts[i]))) l.texts.push(apache);
+    if (ADDED[l.name]?.apache) l.texts.push(apache);
     if (!l.texts.length) console.warn(`${part}: ${l.name} ${l.version} (${l.licence}): comes without a text`);
     l.texts = [...new Set(l.texts)];
   }

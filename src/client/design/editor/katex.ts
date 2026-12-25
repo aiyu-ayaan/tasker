@@ -1,5 +1,6 @@
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import 'katex/contrib/mhchem';
 
 /** Loaded only once a text contains an equation. */
 export function drawEquation(el: HTMLElement, tex: string, block: boolean): void {
