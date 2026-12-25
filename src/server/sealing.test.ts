@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import type { Hono } from 'hono';
-import { importKey, newKey, openText, sealName, sealText, toBase64Url, type Key } from '../shared/sealed.js';
+import { importKey, newKey, openText, sealedFor, sealName, sealText, toBase64Url, type Key } from '../shared/sealed.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { dataRoutes } from './routes.js';
@@ -94,6 +94,9 @@ describe('an encrypted project', () => {
     const drawing = (await send(anna, 'POST', '/drawings', { taskId: task['id'], name: await seal('D') })).body;
     await refused(send(anna, 'PATCH', `/drawings/${drawing['id']}`, { version: 1, changes: { scene: { elements: [{ text: 'readable' }] } } }));
     assert.equal((await send(anna, 'PATCH', `/drawings/${drawing['id']}`, { version: 1, changes: { scene: { elements: [await seal('{}')] }, svg: await seal('<svg/>') } })).status, 200);
+    // Android shows the picture from here, as the server cannot draw it.
+    const [listed] = (await send(anna, 'GET', `/drawings?taskId=${task['id']}`)).body['drawings'];
+    assert.ok(sealedFor(listed['svg']));
     // Not text: this goes on without a key.
     assert.equal((await patch('task', task, { status: 'done', prio: 1 })).status, 200);
   });

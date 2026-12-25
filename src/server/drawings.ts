@@ -49,7 +49,8 @@ export type DrawingMeta = {
   preview: boolean;
 };
 
-export type Drawing = DrawingMeta & { scene: Scene };
+/** `svg`: only when sealed. The server cannot draw it then, so clients without Excalidraw (Android) open it themselves. */
+export type Drawing = DrawingMeta & { scene: Scene; svg?: string };
 
 type Row = {
   id: string;
@@ -98,7 +99,12 @@ function toScene(raw: string): Scene {
   }
 }
 
-const toDrawing = (r: Row): Drawing => ({ ...toMeta(r), scene: toScene(unpack(r.shapes)) });
+const toDrawing = (r: Row): Drawing => {
+  const scene = toScene(unpack(r.shapes));
+  // Sealed, the whole scene is one text.
+  const sealed = scene.elements.length === 1 && typeof scene.elements[0] === 'string';
+  return { ...toMeta(r), scene, ...(sealed && r.preview_svg ? { svg: unpack(r.preview_svg) } : {}) };
+};
 
 /** Nur die Namen – das reicht dem Startpaket für die Anzeige in der Liste. */
 export const loadDrawingMeta = (ctx: DbCtx, scope: Scope): DrawingMeta[] =>
