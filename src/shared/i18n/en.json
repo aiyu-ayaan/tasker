@@ -3197,5 +3197,20 @@
   "store.archivedCount": "{0} {1} archived",
   "liveSocket.noDocument": "no document to work on",
   "localCopy.noAnswer": "No answer",
-  "designBook.asLevel": "as {0}"
+  "designBook.asLevel": "as {0}",
+  "bulkBar.archivedCount": "{0} {1} archived",
+  "burnup.addedCount": "+{0} {1} added",
+  "burnup.removedCount": "−{0} {1} removed",
+  "inspector.copiedRef": "{0} copied",
+  "dnd.movedCount": "{0} moved",
+  "dnd.archivedCount": "{0} archived",
+  "keys.archivedCount": "{0} {1} archived",
+  "rowMenu.archivedCount": "{0} {1} archived",
+  "markdown.leftMouseButton": "Left mouse button",
+  "markdown.rightMouseButton": "Right mouse button",
+  "markdown.middleMouseButton": "Middle mouse button",
+  "markdown.arrowUp": "Arrow up",
+  "markdown.arrowDown": "Arrow down",
+  "markdown.arrowLeft": "Arrow left",
+  "markdown.arrowRight": "Arrow right"
 }

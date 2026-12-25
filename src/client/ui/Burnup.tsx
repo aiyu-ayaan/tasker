@@ -204,9 +204,9 @@ export function Burnup({ ws, milestone: m }: { ws: Workspace; milestone: Milesto
       </div>
       {(d.added > 0 || d.removed > 0) && (
         <p className="hint" style={{ marginTop: 6 }}>
-          {tx('burnup.sinceStart')}{' '}{d.added ? `+${d.added} ${d.added === 1 ? tx('burnup.task') : tx('burnup.tasks')} hinzugekommen` : ''}
+          {tx('burnup.sinceStart')}{' '}{d.added ? tx('burnup.addedCount', d.added, d.added === 1 ? tx('burnup.task') : tx('burnup.tasks')) : ''}
           {d.added && d.removed ? ', ' : ''}
-          {d.removed ? `−${d.removed} ${d.removed === 1 ? tx('burnup.task') : tx('burnup.tasks')} entfernt` : ''}.
+          {d.removed ? tx('burnup.removedCount', d.removed, d.removed === 1 ? tx('burnup.task') : tx('burnup.tasks')) : ''}.
         </p>
       )}
       {late && (

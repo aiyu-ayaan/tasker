@@ -1228,7 +1228,7 @@ function ItemList({
         type="search"
         className="graph-q"
         placeholder={tx('depGraph.search', what)}
-        aria-label={`${what} suchen`}
+        aria-label={tx('depGraph.search', what)}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />

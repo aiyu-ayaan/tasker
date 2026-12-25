@@ -76,7 +76,7 @@ export function useKeys(ws: Workspace, rows: OutlineRow[], menu: Menu, cards: Ca
         if (e.key === 'a' || e.key === 'A') {
           void store.bulk(
             { type: 'archive' },
-            (c) => `${c} ${c === 1 ? tx('keys.task') : tx('keys.tasks')} archiviert`,
+            (c) => tx('keys.archivedCount', c, c === 1 ? tx('keys.task') : tx('keys.tasks')),
           );
           return;
         }

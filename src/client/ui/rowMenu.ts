@@ -595,7 +595,7 @@ const keyOf = (t: { doc?: unknown; milestoneId?: unknown; groupId?: unknown }): 
 const archiveTasks = (tasks: Task[]): Promise<void> =>
   useStore.getState().runSteps(
     tasks.map((t) => ({ op: 'archive' as const, kind: 'task' as const, id: t.id })),
-    (n) => `${n} ${n === 1 ? tx('rowMenu.task') : tx('rowMenu.tasks')} archiviert`,
+    (n) => tx('rowMenu.archivedCount', n, n === 1 ? tx('rowMenu.task') : tx('rowMenu.tasks')),
   );
 
 /** „Neue Gruppe“: leer anlegen und gleich den Namen tippen, wie im Prototyp. */

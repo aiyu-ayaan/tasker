@@ -1,4 +1,4 @@
-import { tx } from '../../shared/i18n/index.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 /**
  * Ein Bild aus der Zwischenablage oder vom Ziehen wird hier fertig gemacht,
  * bevor es zum Server geht: verkleinert, nach WebP umgewandelt und unter eine
@@ -161,5 +161,5 @@ export function humanSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const kb = bytes / 1024;
   if (kb < 1000) return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
-  return `${(kb / 1024).toFixed(1).replace('.', ',')} MB`;
+  return `${new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(kb / 1024)} MB`;
 }

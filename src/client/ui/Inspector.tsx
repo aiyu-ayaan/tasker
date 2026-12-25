@@ -294,7 +294,7 @@ function RefNo({ item }: { item: Task | Milestone }) {
       onClick={() =>
         void navigator.clipboard
           .writeText(text)
-          .then(() => say(`${text} kopiert`))
+          .then(() => say(tx('inspector.copiedRef', text)))
           .catch(() => say(tx('inspector.couldNotCopyTheNumber', text)))
       }
     >

@@ -54,7 +54,7 @@ export function BulkBar({ ws }: { ws: Workspace }) {
         <button
           className="bulk-btn"
           title="A"
-          onClick={() => void bulk({ type: 'archive' }, (c) => `${c} ${word(c)} archiviert`)}
+          onClick={() => void bulk({ type: 'archive' }, (c) => tx('bulkBar.archivedCount', c, word(c)))}
         >
           {tx('bulkBar.archive')}
         </button>
@@ -103,7 +103,7 @@ export function bulkMenu(ws: Workspace): MenuItem[] {
     { sep: true },
     {
       label: tx('bulkBar.archive'),
-      onSelect: () => void store.bulk({ type: 'archive' }, (c) => `${c} ${word(c)} archiviert`),
+      onSelect: () => void store.bulk({ type: 'archive' }, (c) => tx('bulkBar.archivedCount', c, word(c))),
     },
     { label: tx('bulkBar.clearSelection'), onSelect: store.clearMulti },
     { sep: true },
