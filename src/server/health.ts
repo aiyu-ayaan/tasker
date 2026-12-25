@@ -1,8 +1,8 @@
 import { statSync } from 'node:fs';
-import { statfs } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { readFile, realpath, statfs } from 'node:fs/promises';
+import { dirname, sep } from 'node:path';
 import { runFailed } from '../shared/backup.js';
-import type { ServerHealth, ServerNumbers } from '../shared/health.js';
+import type { Drive, ServerHealth, ServerNumbers } from '../shared/health.js';
 import { version, type Backups } from './backup.js';
 import type { DbCtx } from './db.js';
 import { imageStore } from './imageStore.js';
@@ -41,6 +41,36 @@ const orNull = <T>(read: () => T): T | null => {
   }
 };
 
+/** The mount a folder lies in, from `/proc/self/mountinfo`: the longest one above it, the last of equal ones. */
+export function mountOf(mounts: string, folder: string): Pick<Drive, 'device' | 'mount' | 'type'> | null {
+  let best: Pick<Drive, 'device' | 'mount' | 'type'> | null = null;
+  // Spaces and the like are written as \040.
+  const plain = (s: string): string => s.replace(/\\([0-7]{3})/g, (_, o: string) => String.fromCharCode(parseInt(o, 8)));
+  for (const line of mounts.split('\n')) {
+    const [left, right] = line.split(' - ');
+    const mount = plain(left?.split(' ')[4] ?? '');
+    const [type, device] = right?.split(' ') ?? [];
+    if (!mount || !type || !device) continue;
+    if (folder !== mount && !folder.startsWith(mount.endsWith('/') ? mount : `${mount}/`)) continue;
+    if (!best || mount.length >= best.mount.length) best = { device: plain(device), mount, type };
+  }
+  return best;
+}
+
+async function driveOf(folder: string): Promise<Omit<Drive, 'holds'>> {
+  // The folder of the images is made with the first one.
+  const real = await realpath(folder).catch(() => realpath(dirname(folder)));
+  const [fs, mounts] = await Promise.all([statfs(real), readFile('/proc/self/mountinfo', 'utf8').catch(() => '')]);
+  return { ...(mountOf(mounts, real) ?? { device: '', mount: real, type: '' }), free: fs.bavail * fs.bsize, size: fs.blocks * fs.bsize };
+}
+
+/** The drives with data of Tasker, each once. One that does not answer is left out. */
+async function drivesOf(database: string, images: string | undefined): Promise<Drive[]> {
+  const [first, second] = await Promise.all([within(() => driveOf(database)), images === undefined ? null : within(() => driveOf(images))]);
+  if (first && second && (first.mount === second.mount || (!first.type && images!.startsWith(`${database}${sep}`)))) return [{ ...first, holds: ['database', 'images'] }];
+  return [...(first ? [{ ...first, holds: ['database' as const] }] : []), ...(second ? [{ ...second, holds: ['images' as const] }] : [])];
+}
+
 function numbersOf(ctx: DbCtx): ServerNumbers {
   const count = (sql: string, ...args: string[]): number => ctx.sqlite.prepare(`SELECT count(${sql}`).pluck().get(...args) as number;
   const active = (days: number): number => count('DISTINCT user_id) FROM session WHERE last_seen_at >= ?', new Date(Date.now() - days * DAY_MS).toISOString());
@@ -60,6 +90,7 @@ function numbersOf(ctx: DbCtx): ServerNumbers {
     active30: active(30),
     projects: count('*) FROM project'),
     tasks: count('*) FROM task WHERE doc = 0'),
+    done: count("*) FROM task WHERE doc = 0 AND status = 'done'"),
     pages: count('*) FROM note'),
     weeks: from.map((w) => ({ from: w, done: done.get(w) ?? 0 })),
   };
@@ -76,10 +107,10 @@ export async function healthOf(ctx: DbCtx, o: { live?: Live | undefined; backups
   const path = ctx.sqlite.name;
   const store = imageStore(ctx);
   const sum = (table: 'image' | 'file') => orNull(() => ctx.sqlite.prepare(`SELECT coalesce(sum(size), 0) FROM ${table}`).pluck().get() as number);
-  const [live, stored, disk] = await Promise.all([
+  const [live, stored, drives] = await Promise.all([
     o.live ? within(o.live.check) : null,
     within((signal) => store.check(signal).then(() => true)),
-    within(() => statfs(dirname(path))),
+    drivesOf(dirname(path), store.folder),
   ]);
   const numbers = orNull(() => numbersOf(ctx));
   return {
@@ -94,7 +125,7 @@ export async function healthOf(ctx: DbCtx, o: { live?: Live | undefined; backups
       database: orNull(() => statSync(path).size + (statSync(`${path}-wal`, { throwIfNoEntry: false })?.size ?? 0)),
       images: sum('image'),
       files: sum('file'),
-      disk: disk && { free: disk.bavail * disk.bsize, size: disk.blocks * disk.bsize },
+      drives,
     },
     numbers,
   };

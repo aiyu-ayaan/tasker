@@ -46,30 +46,32 @@ export function SignIn({ say }: { say: Say }) {
       </Row>
       <h3>{tx('settings.providersTitle')}</h3>
       <p className="pf-hint">{tx('settings.providersHint')}</p>
-      {info.providers.map(({ provider: p, clientId, hasSecret }) => (
-        <details key={p} className="set-provider">
-          <summary>
-            <b>
-              <ProviderIcon of={p} />
-              {tx(`settings.provider.${p}`)}
-            </b>
-            <span className="muted">{clientId && hasSecret ? tx('settings.on') : tx('settings.off')}</span>
-          </summary>
-          <ProviderForm provider={p} clientId={clientId} hasSecret={hasSecret} save={save} />
-          {clientId && hasSecret && mine && (
-            <Row
-              label={tx('settings.connectMine')}
-              hint={mine.connected.some((c) => c.provider === p) ? tx('settings.connectedAs', mine.connected.filter((c) => c.provider === p).map((c) => c.email).join(', ')) : tx('settings.connectHint')}
-            >
-              {!mine.connected.some((c) => c.provider === p) && (
-                <a className="btn" href={`/api/oauth/${p}?link=1&admin=1`}>
-                  {tx('settings.connect')}
-                </a>
-              )}
-            </Row>
-          )}
-        </details>
-      ))}
+      <div className="admin-grid">
+        {info.providers.map(({ provider: p, clientId, hasSecret }) => (
+          <details key={p} className="set-provider">
+            <summary>
+              <b>
+                <ProviderIcon of={p} />
+                {tx(`settings.provider.${p}`)}
+              </b>
+              <span className="muted">{clientId && hasSecret ? tx('settings.on') : tx('settings.off')}</span>
+            </summary>
+            <ProviderForm provider={p} clientId={clientId} hasSecret={hasSecret} save={save} />
+            {clientId && hasSecret && mine && (
+              <Row
+                label={tx('settings.connectMine')}
+                hint={mine.connected.some((c) => c.provider === p) ? tx('settings.connectedAs', mine.connected.filter((c) => c.provider === p).map((c) => c.email).join(', ')) : tx('settings.connectHint')}
+              >
+                {!mine.connected.some((c) => c.provider === p) && (
+                  <a className="btn" href={`/api/oauth/${p}?link=1&admin=1`}>
+                    {tx('settings.connect')}
+                  </a>
+                )}
+              </Row>
+            )}
+          </details>
+        ))}
+      </div>
     </>
   );
 }

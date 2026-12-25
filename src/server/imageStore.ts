@@ -22,6 +22,8 @@ import type { DbCtx } from './db.js';
  */
 export type ImageStore = {
   readonly kind: 'bucket' | 'ordner';
+  /** Where the folder is; a bucket has none. */
+  readonly folder?: string;
   put(key: string, bytes: Buffer, mime: string): Promise<void>;
   /** `null`, wenn es den Schlüssel nicht gibt. */
   get(key: string): Promise<Buffer | null>;
@@ -139,6 +141,7 @@ export function folderStore(root: string): ImageStore {
 
   return {
     kind: 'ordner',
+    folder: root,
     async put(key, bytes) {
       await mkdir(dirname(at(key)), { recursive: true });
       await writeFile(at(key), bytes);

@@ -11,7 +11,7 @@ import { buildApp } from './app.js';
 import type { Backups } from './backup.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
-import { healthOf } from './health.js';
+import { healthOf, mountOf } from './health.js';
 import { folderStore, useImageStore } from './imageStore.js';
 import { startLive, type Live } from './live.js';
 import { createToken } from './tokens.js';
@@ -81,13 +81,28 @@ describe('the overview of the server', () => {
     assert.doesNotMatch(text, /Secret|anna|bob/);
     const h = JSON.parse(text) as ServerHealth;
     const { weeks, ...numbers } = h.numbers!;
-    assert.deepEqual(numbers, { people: 2, active7: 1, active30: 2, projects: 1, tasks: 5, pages: 1 });
+    assert.deepEqual(numbers, { people: 2, active7: 1, active30: 2, projects: 1, tasks: 5, done: 4, pages: 1 });
     assert.deepEqual(weeks.map((w) => w.done), [0, 0, 0, 0, 0, 0, 2, 1]);
     assert.ok(weeks.every((w) => new Date(w.from).getUTCDay() === 1));
     assert.deepEqual([h.storage.images, h.storage.files], [3000, 1200]);
-    assert.ok(h.storage.database! > 0 && h.storage.disk!.free <= h.storage.disk!.size);
+    assert.ok(h.storage.database! > 0);
+    const [drive, ...others] = h.storage.drives;
+    assert.deepEqual([others, drive!.holds, drive!.free <= drive!.size, root.startsWith(drive!.mount)], [[], ['database', 'images'], true, true]);
     assert.deepEqual([h.database, h.live, h.imageStore, h.backup], [true, null, { kind: 'folder', ok: true }, null]);
     assert.match(h.version, /^\d/);
+  });
+
+  it('finds the drive a folder is on', () => {
+    const mounts = [
+      '36 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw',
+      '40 36 8:1 / /data rw - ext4 /dev/sda1 rw',
+      '41 40 8:17 / /data/my\\040images rw master:3 - xfs /dev/sdb1 rw',
+      'nonsense',
+    ].join('\n');
+    const at = (folder: string) => mountOf(mounts, folder)?.device;
+    assert.deepEqual(['/srv', '/data', '/data/x', '/database', '/data/my images/a'].map(at), ['/dev/nvme0n1p2', '/dev/sda1', '/dev/sda1', '/dev/nvme0n1p2', '/dev/sdb1']);
+    assert.deepEqual(mountOf(mounts, '/data/my images'), { device: '/dev/sdb1', mount: '/data/my images', type: 'xfs' });
+    assert.equal(mountOf('', '/data'), null);
   });
 
   it('names the part that is down and shows the rest, without waiting long', async () => {

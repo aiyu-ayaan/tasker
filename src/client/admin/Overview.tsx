@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { sizeText } from '@shared/backup.js';
-import type { ServerHealth, ServerNumbers } from '@shared/health.js';
+import type { Drive, ServerHealth, ServerNumbers } from '@shared/health.js';
 import { api } from '../api.js';
 import { message, Row } from '../ui/setParts.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -38,30 +38,55 @@ export function Overview({ say }: { say: Say }) {
   }, [say]);
   useEffect(load, [load]);
 
+  const again = (
+    <button type="button" className="btn" disabled={asking} onClick={load}>
+      {tx(asking ? 'overview.checking' : 'overview.checkAgain')}
+    </button>
+  );
+  if (!health) return <div className="health-top">{again}</div>;
   return (
     <>
-      <div className="health-again">
-        <button type="button" className="btn" disabled={asking} onClick={load}>
-          {tx(asking ? 'overview.checking' : 'overview.checkAgain')}
-        </button>
+      {health.numbers && <Tiles n={health.numbers} />}
+      <div className="admin-grid">
+        <Health h={health} again={again} />
+        <Storage h={health} />
+        <Drives h={health} />
+        {health.numbers && <Active n={health.numbers} />}
+        {health.numbers && <Weeks n={health.numbers} />}
       </div>
-      {health && (
-        <>
-          <Health h={health} />
-          <Storage h={health} />
-          {health.numbers && <Numbers n={health.numbers} />}
-        </>
-      )}
     </>
   );
 }
 
-function Health({ h }: { h: ServerHealth }) {
+function Tiles({ n }: { n: ServerNumbers }) {
+  const tile = (label: string, value: number, more?: string) => (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        {value.toLocaleString()}
+        {more && <small>{more}</small>}
+      </dd>
+    </div>
+  );
+  return (
+    <dl className="health-tiles">
+      {tile(tx('settings.people'), n.people)}
+      {tile(tx('overview.projects'), n.projects)}
+      {tile(tx('overview.tasks'), n.tasks, tx('overview.tasksDone', n.done.toLocaleString()))}
+      {tile(tx('overview.pages'), n.pages)}
+    </dl>
+  );
+}
+
+function Health({ h, again }: { h: ServerHealth; again: ReactNode }) {
   const works = (ok: boolean) => ({ state: ok ? 'good' : 'bad', children: tx(ok ? 'overview.works' : 'overview.problem') }) as const;
   const s3 = h.imageStore.kind === 's3';
   return (
-    <section>
-      <h3>{tx('overview.health')}</h3>
+    <section className="admin-card">
+      <header>
+        <h3>{tx('overview.health')}</h3>
+        {again}
+      </header>
       <Part label={tx('overview.server')} hint={`${h.version ? `${tx('overview.version', h.version)} ` : ''}${tx('overview.uptime', since(h.uptime))}`} {...works(true)} />
       <Part label={tx('overview.database')} hint={tx(h.database ? 'overview.databaseHint' : 'overview.databaseBad')} {...works(h.database)} />
       <Part
@@ -92,42 +117,109 @@ function BackupPart({ b }: { b: ServerHealth['backup'] }) {
   );
 }
 
-const Amount = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
-  <Row label={label} {...(hint ? { hint } : {})}>
+const Amount = ({ label, hint, children }: { label: string; hint: string; children: ReactNode }) => (
+  <Row label={label} hint={hint}>
     <span className="health">{children}</span>
   </Row>
 );
 
-function Storage({ h: { storage: s, imageStore, live } }: { h: ServerHealth }) {
+const share = (part: number, of: number): string => `${of ? (part / of) * 100 : 0}%`;
+
+function Storage({ h: { storage: s, live } }: { h: ServerHealth }) {
   const unknown = <span className="muted">{tx('overview.unknown')}</span>;
-  const size = (bytes: number | null): ReactNode => (bytes === null ? unknown : bytes ? sizeText(bytes) : '0 KB');
+  const kinds = [
+    { id: 'database', label: tx('overview.database'), hint: tx('overview.databaseSize'), bytes: s.database },
+    { id: 'images', label: tx('settings.images'), hint: tx('overview.imagesSize'), bytes: s.images },
+    { id: 'files', label: tx('overview.files'), hint: tx('overview.filesSize'), bytes: s.files },
+  ];
+  const all = kinds.reduce((sum, k) => sum + (k.bytes ?? 0), 0);
   return (
-    <section>
-      <h3>{tx('overview.storage')}</h3>
-      <Amount label={tx('overview.database')} hint={tx('overview.databaseSize')}>{size(s.database)}</Amount>
-      <Amount label={tx('settings.images')} hint={tx('overview.imagesSize')}>{size(s.images)}</Amount>
-      <Amount label={tx('overview.files')} hint={tx('overview.filesSize')}>{size(s.files)}</Amount>
+    <section className="admin-card">
+      <header>
+        <h3>{tx('overview.tasker')}</h3>
+        <b className="health">{all ? sizeText(all) : '0 KB'}</b>
+      </header>
+      {/* The rows below say the same in words. */}
+      <div className="health-parts" aria-hidden="true">
+        {kinds.map((k) => !!k.bytes && <i key={k.id} className={`of-${k.id}`} style={{ flexGrow: k.bytes }} title={`${k.label}: ${sizeText(k.bytes)}`} />)}
+      </div>
+      {kinds.map((k) => (
+        <Row key={k.id} icon={<i className={`health-key of-${k.id}`} aria-hidden="true" />} label={k.label} hint={k.hint}>
+          <span className="health">{k.bytes === null ? unknown : k.bytes ? sizeText(k.bytes) : '0 KB'}</span>
+        </Row>
+      ))}
       {live !== null && <Amount label={tx('overview.liveSize')} hint={tx('overview.liveSizeHint')}>{unknown}</Amount>}
-      <Amount label={tx('overview.free')} hint={tx(imageStore.kind === 's3' ? 'overview.freeHintS3' : 'overview.freeHint')}>
-        {s.disk ? tx('overview.freeOf', sizeText(s.disk.free), sizeText(s.disk.size)) : unknown}
-      </Amount>
     </section>
   );
 }
 
-function Numbers({ n }: { n: ServerNumbers }) {
+function Drives({ h: { storage: s, imageStore } }: { h: ServerHealth }) {
+  const ours = (d: Drive): number => (d.holds.includes('database') ? (s.database ?? 0) : 0) + (d.holds.includes('images') ? (s.images ?? 0) + (s.files ?? 0) : 0);
+  const holds = (d: Drive): string => tx(d.holds.length > 1 ? 'overview.holdsAll' : d.holds[0] === 'database' ? 'overview.holdsDatabase' : 'overview.holdsImages');
+  return (
+    <section className="admin-card">
+      <header>
+        <h3>{tx('overview.drives')}</h3>
+      </header>
+      {!s.drives.length && <p className="muted">{tx('overview.unknown')}</p>}
+      {s.drives.map((d) => {
+        const used = d.size - d.free;
+        const percent = Math.round((used / d.size) * 100);
+        return (
+          <div key={d.mount} className="health-drive">
+            <div>
+              <b>{d.device || d.mount}</b>
+              <span className="health">{tx('overview.freeOf', sizeText(d.free), sizeText(d.size))}</span>
+            </div>
+            <div className="health-bar" aria-hidden="true">
+              <i className={percent >= 90 ? 'full' : ''} style={{ width: share(used, d.size) }} />
+            </div>
+            <p>
+              {tx('overview.usedShare', percent, sizeText(ours(d)))} {d.type && tx('overview.driveAt', d.mount, d.type)} {holds(d)}
+            </p>
+          </div>
+        );
+      })}
+      {imageStore.kind === 's3' && <p className="pf-hint">{tx('overview.drivesS3')}</p>}
+    </section>
+  );
+}
+
+function Active({ n }: { n: ServerNumbers }) {
+  const bar = (label: string, value: number, text: string) => (
+    <div className="health-drive">
+      <div>
+        <b>{label}</b>
+        <span className="health">{text}</span>
+      </div>
+      <div className="health-bar" aria-hidden="true">
+        <i style={{ width: share(value, n.people) }} />
+      </div>
+    </div>
+  );
+  const atLeast = (x: number): string => tx('overview.atLeast', x.toLocaleString());
+  return (
+    <section className="admin-card">
+      <header>
+        <h3>{tx('overview.active')}</h3>
+      </header>
+      {bar(tx('overview.active7'), n.active7, atLeast(n.active7))}
+      {bar(tx('overview.active30'), n.active30, atLeast(n.active30))}
+      {bar(tx('overview.everybody'), n.people, n.people.toLocaleString())}
+      <p className="pf-hint">
+        {tx('overview.activeHint')} {tx('overview.numbersHint')}
+      </p>
+    </section>
+  );
+}
+
+function Weeks({ n }: { n: ServerNumbers }) {
   const most = Math.max(1, ...n.weeks.map((w) => w.done));
   return (
-    <section>
-      <h3>{tx('overview.numbers')}</h3>
-      <p className="pf-hint">{tx('overview.numbersHint')}</p>
-      <Amount label={tx('settings.people')}>{n.people.toLocaleString()}</Amount>
-      <Amount label={tx('overview.active7')} hint={tx('overview.activeHint')}>{tx('overview.atLeast', n.active7.toLocaleString())}</Amount>
-      <Amount label={tx('overview.active30')}>{tx('overview.atLeast', n.active30.toLocaleString())}</Amount>
-      <Amount label={tx('overview.projects')}>{n.projects.toLocaleString()}</Amount>
-      <Amount label={tx('overview.tasks')}>{n.tasks.toLocaleString()}</Amount>
-      <Amount label={tx('overview.pages')}>{n.pages.toLocaleString()}</Amount>
-      <h4 id="weeks">{tx('overview.weeks')}</h4>
+    <section className="admin-card wide">
+      <header>
+        <h3 id="weeks">{tx('overview.weeks')}</h3>
+      </header>
       <p className="pf-hint">{tx('overview.weeksHint')}</p>
       <ol className="weeks" aria-labelledby="weeks">
         {n.weeks.map((w, i) => {
@@ -137,7 +229,7 @@ function Numbers({ n }: { n: ServerNumbers }) {
             <li key={w.from} title={tx('overview.week', day, w.done)}>
               <span>{i === n.weeks.length - 1 ? tx('overview.thisWeek') : day}</span>
               <b>{w.done.toLocaleString()}</b>
-              <i style={{ height: `${(w.done / most) * 100}px` }} />
+              <i style={{ height: `${(w.done / most) * 160}px` }} />
             </li>
           );
         })}

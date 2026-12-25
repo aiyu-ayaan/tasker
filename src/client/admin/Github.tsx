@@ -41,14 +41,16 @@ export function Github({ say }: { say: Say }) {
           {tx('admin.githubReady')} <a href="#signIn">{tx('admin.githubChange')}</a>
         </p>
       ) : (
-        <section>
-          <h3>{tx('admin.githubFirst')}</h3>
-          <p className="pf-hint">{tx('admin.githubFirstHint')}</p>
-          <ol>
-            {([1, 2, 3, 4] as const).map((n) => (
-              <li key={n}>{tx(`admin.githubStep${n}`)}</li>
-            ))}
-          </ol>
+        <section className="admin-grid">
+          <div>
+            <h3>{tx('admin.githubFirst')}</h3>
+            <p className="pf-hint">{tx('admin.githubFirstHint')}</p>
+            <ol>
+              {([1, 2, 3, 4] as const).map((n) => (
+                <li key={n}>{tx(`admin.githubStep${n}`)}</li>
+              ))}
+            </ol>
+          </div>
           <div className="set-provider">
             <ProviderForm key={app.clientId} provider="github" clientId={app.clientId} hasSecret={app.hasSecret} save={save}>
               <Code lang={tx('admin.githubHomepage')} code={location.origin} />
@@ -67,24 +69,30 @@ export function Github({ say }: { say: Say }) {
           onChange={(e) => void api.turnGithub(e.target.checked).then(setInfo, failed)}
         />
       </Row>
-      <h3>{tx('admin.githubMeans')}</h3>
-      <ul>
-        {([1, 2, 3, 4, 5] as const).map((n) => (
-          <li key={n}>{tx(`admin.githubMeans${n}`)}</li>
-        ))}
-      </ul>
-      <h3>{tx('admin.githubNumbers')}</h3>
-      {(
-        [
-          ['admin.githubPeople', info.people],
-          ['admin.githubProjects', info.projects],
-          ['admin.githubFailing', info.failing],
-        ] as const
-      ).map(([label, n]) => (
-        <Row key={label} label={tx(label)}>
-          <span className={label === 'admin.githubFailing' && n ? 'bad' : 'muted'}>{n}</span>
-        </Row>
-      ))}
+      <div className="admin-grid">
+        <section className="admin-card">
+          <h3>{tx('admin.githubMeans')}</h3>
+          <ul>
+            {([1, 2, 3, 4, 5] as const).map((n) => (
+              <li key={n}>{tx(`admin.githubMeans${n}`)}</li>
+            ))}
+          </ul>
+        </section>
+        <section className="admin-card">
+          <h3>{tx('admin.githubNumbers')}</h3>
+          {(
+            [
+              ['admin.githubPeople', info.people],
+              ['admin.githubProjects', info.projects],
+              ['admin.githubFailing', info.failing],
+            ] as const
+          ).map(([label, n]) => (
+            <Row key={label} label={tx(label)}>
+              <span className={label === 'admin.githubFailing' && n ? 'bad' : 'muted'}>{n}</span>
+            </Row>
+          ))}
+        </section>
+      </div>
     </>
   );
 }
