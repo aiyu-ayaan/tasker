@@ -120,4 +120,4 @@ and fill each zero or say why it stays empty.
   and delete the file once Tasker is back.
 
 After every change to the repository, small ones too: fill in `changelog` or
-`changelogSkip` on its task and rewrite the page "Status and now".
+`changelogSkip` on its task (with `update_item`) and rewrite "Status and now".
