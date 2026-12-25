@@ -1,0 +1,10 @@
+<resources>
+    <string name="nav_more">เพิ่มเติม</string>
+    <string name="new_page_in">หน้าใหม่ใน %1$s</string>
+    <string name="quick_hint">ชื่อเรื่อง บรรทัดถัดไปจะเป็นคำอธิบาย</string>
+    <string name="create_open">สร้างและเปิด</string>
+    <string name="create_refine">สร้างและปรับแต่งใน Godot</string>
+    <string name="clear_selection">ล้างการเลือก</string>
+    <string name="group_selected">จัดกลุ่มภายใต้งานใหม่</string>
+    <string name="session_ended_text">เซสชันของคุณหมดอายุแล้ว กรุณาลงชื่อเข้าใช้อีกครั้งเพื่อดำเนินการต่อ</string>
+</resources>

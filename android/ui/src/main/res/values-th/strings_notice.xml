@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">ไม่มีการเชื่อมต่อ ไม่ได้บันทึกการเปลี่ยนแปลง</string>
+    <string name="notice_waiting">ไม่มีการเชื่อมต่อ จะส่งทันทีที่คุณกลับมาออนไลน์</string>
+    <string name="notice_taken_back">“%1$s” กลับเป็นเหมือนเดิมแล้ว %2$s</string>
+    <string name="notice_taken_back_many">%1$d รายการกลับเป็นเหมือนเดิมแล้ว %2$s</string>
+    <string name="notice_decided">ตัดสินใจแล้ว เวอร์ชันที่คุณไม่ได้เก็บไว้ยังสามารถคัดลอกได้</string>
+    <string name="notice_nothing_to_undo">ไม่มีรายการให้เลิกทำ</string>
+    <string name="notice_undone">เลิกทำแล้ว</string>
+    <string name="notice_undo_stale">มีการเปลี่ยนแปลงจากที่อื่นในระหว่างนี้ จึงไม่สามารถเลิกทำได้อีก</string>
+    <string name="notice_stale">มีการเปลี่ยนแปลงจากที่อื่นในระหว่างนี้ ยังไม่มีการเปลี่ยนแปลงใดๆ โปรดลองอีกครั้ง</string>
+    <string name="notice_stale_reloaded">มีการเปลี่ยนแปลงจากที่อื่นในระหว่างนี้ กำลังแสดงสถานะล่าสุด</string>
+    <string name="notice_same_elsewhere">มีคนอื่นแก้ไขรายการเดียวกันในระหว่างนี้</string>
+    <string name="notice_project_created">สร้างโปรเจกต์ “%1$s” แล้ว</string>
+    <string name="notice_project_renamed">เปลี่ยนชื่อโปรเจกต์เป็น “%1$s” แล้ว</string>
+    <string name="notice_last_project">ไม่สามารถลบโปรเจกต์สุดท้ายได้</string>
+    <string name="notice_project_trashed">ย้ายโปรเจกต์ “%1$s” ไปยังถังขยะแล้ว</string>
+    <string name="notice_project_destroyed">ลบโปรเจกต์ “%1$s” ถาวรแล้ว</string>
+    <string name="notice_task_created">สร้าง “%1$s” แล้ว</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">สร้างงานย่อย 1 รายการแล้ว</item>
+        <item quantity="other">สร้างงานย่อย %d รายการแล้ว</item>
+    </plurals>
+    <string name="notice_moved">ย้ายแล้ว</string>
+    <string name="notice_moved_to">ย้ายไปยัง %1$s แล้ว</string>
+    <string name="notice_now_unsorted">“%1$s” อยู่ใน ยังไม่จัดหมวดหมู่ แล้ว</string>
+    <string name="notice_no_task_above">ไม่มีงานด้านบนให้เยื้องเข้าใต้รายการ</string>
+    <string name="notice_already_top">อยู่ที่ระดับบนสุดแล้ว</string>
+    <string name="notice_already_unsorted">อยู่ภายใต้ ยังไม่จัดหมวดหมู่ แล้ว</string>
+    <string name="notice_other_project">สามารถรวมได้เฉพาะงานจากโปรเจกต์เดียวกันเท่านั้น</string>
+    <string name="notice_archived">เก็บ “%1$s” เข้าคลังเก็บแล้ว</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">เก็บ %d รายการเข้าคลังเก็บแล้ว</item>
+        <item quantity="other">เก็บ %d รายการเข้าคลังเก็บแล้ว</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">ไม่มีงานที่เสร็จสิ้นสำหรับเก็บเข้าคลังเก็บ</string>
+    <string name="notice_restored">กู้คืนแล้ว</string>
+    <string name="notice_duplicated">ทำสำเนาแล้ว</string>
+    <string name="notice_now_milestone">“%1$s” เป็นไมล์สโตนแล้ว</string>
+    <string name="notice_now_task">“%1$s” เป็นงานแล้ว</string>
+    <string name="notice_release_created">สร้างรีลีสแล้ว แต่ยังไม่มีหมายเลขเวอร์ชัน</string>
+    <string name="notice_milestone_open">“%1$s” เปิดอยู่</string>
+    <string name="notice_milestone_progress">“%1$s” กำลังดำเนินการ</string>
+    <string name="notice_milestone_done">“%1$s” เสร็จสิ้นแล้ว</string>
+    <string name="notice_trashed">ย้าย “%1$s” ไปยังถังขยะแล้ว</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">ย้าย %d งานไปยังถังขยะแล้ว</item>
+        <item quantity="other">ย้าย %d งานไปยังถังขยะแล้ว</item>
+    </plurals>
+    <string name="notice_trashed_milestone">ไมล์สโตนอยู่ในถังขยะแล้ว งานภายในอยู่ใน ยังไม่จัดหมวดหมู่</string>
+    <string name="notice_trashed_release">รีลีสอยู่ในถังขยะแล้ว ไมล์สโตนภายในยังคงอยู่</string>
+    <string name="notice_group_deleted">ลบกลุ่มแล้ว งานภายในอยู่ใน ยังไม่จัดหมวดหมู่</string>
+    <string name="notice_destroyed">ลบ “%1$s” ถาวรแล้ว</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">ลบ %d รายการถาวรแล้ว</item>
+        <item quantity="other">ลบ %d รายการถาวรแล้ว</item>
+    </plurals>
+    <string name="notice_trash_restored">กู้คืน “%1$s” แล้ว</string>
+    <string name="notice_bulk_status">เปลี่ยนสถานะแล้ว</string>
+    <string name="notice_bulk_prio">เปลี่ยนความสำคัญแล้ว</string>
+    <string name="notice_bulk_mark">เปลี่ยนเครื่องหมายแล้ว</string>
+    <string name="notice_bulk_mark_removed">ลบเครื่องหมายแล้ว</string>
+    <string name="notice_bulk_tag_added">เพิ่มป้ายกำกับ #%1$s แล้ว</string>
+    <string name="notice_bulk_tag_removed">ลบป้ายกำกับ #%1$s แล้ว</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">รวม %d งานภายใต้งานใหม่แล้ว</item>
+        <item quantity="other">รวม %d งานภายใต้งานใหม่แล้ว</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">เลือก %d งานแล้ว</item>
+        <item quantity="other">เลือก %d งานแล้ว</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” กำลังรอ “%2$s” อยู่</string>
+    <string name="notice_dependency_removed">ลบการพึ่งพางานแล้ว</string>
+    <string name="notice_out_of_release">“%1$s” ไม่ได้อยู่ในรีลีสนี้แล้ว</string>
+    <string name="notice_image_added">เพิ่มรูปภาพแล้ว</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">ย้ายรูปภาพไปยังถังขยะแล้ว</item>
+        <item quantity="other">ย้าย %d รูปภาพไปยังถังขยะแล้ว</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">กู้คืนรูปภาพแล้ว</item>
+        <item quantity="other">กู้คืน %d รูปภาพแล้ว</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">ลบรูปภาพถาวรแล้ว</item>
+        <item quantity="other">ลบ %d รูปภาพถาวรแล้ว</item>
+    </plurals>
+    <string name="notice_folder_created">สร้างโฟลเดอร์ “%1$s” แล้ว</string>
+    <string name="notice_folder_deleted">ลบโฟลเดอร์ “%1$s” แล้ว</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">ย้ายรูปภาพแล้ว</item>
+        <item quantity="other">ย้าย %d รูปภาพแล้ว</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">คัดลอกรูปภาพแล้ว ต้นฉบับยังคงอยู่ในโปรเจกต์เดิม</item>
+        <item quantity="other">คัดลอก %d รูปภาพแล้ว ต้นฉบับยังคงอยู่ในโปรเจกต์เดิม</item>
+    </plurals>
+    <string name="notice_cover_set">ตั้งค่าภาพปกแล้ว</string>
+    <string name="notice_cover_removed">ลบภาพปกแล้ว</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">สร้าง %d หัวข้อแล้ว</item>
+        <item quantity="other">สร้าง %d หัวข้อแล้ว</item>
+    </plurals>
+    <string name="notice_section_moved">ย้ายหัวข้อแล้ว ลิงก์ในข้อความจะอัปเดตตาม</string>
+    <string name="notice_term_added">“%1$s” อยู่ในอภิธานศัพท์แล้ว ตอนนี้อธิบายความหมายได้เลย</string>
+    <string name="notice_term_exists">“%1$s” อยู่ในอภิธานศัพท์อยู่แล้ว</string>
+    <string name="notice_drawing_deleted">ลบภาพวาด “%1$s” แล้ว</string>
+    <string name="notice_godot_sent">ส่งไปยัง Godot แล้ว</string>
+    <string name="notice_left">คุณออกจาก “%1$s” แล้ว</string>
+    <string name="notice_settings_failed">ไม่สามารถบันทึกการตั้งค่าได้</string>
+    <string name="notice_account_connected">เชื่อมต่อบัญชีของคุณแล้ว</string>
+    <string name="notice_agent_asks">%1$s ขอสิทธิ์การเข้าถึง ตั้งค่าที่ เอเจนต์ AI</string>
+</resources>

@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">“%1$s” ถูกแก้ไขจากสองที่</string>
+    <string name="clash_hint">%1$s: ทั้งสองเวอร์ชันแก้ไขสิ่งเดียวกัน ต้องการใช้เวอร์ชันใด?</string>
+    <string name="clash_gone">ไม่พบ “%1$s” อีกต่อไป</string>
+    <string name="clash_gone_hint">รายการนี้ถูกลบหรือเก็บเข้าคลังจากที่อื่นขณะที่คุณกำลังแก้ไข ต้องการเก็บเวอร์ชันของคุณไว้ หรือปล่อยไว้ตามเดิม?</string>
+    <string name="clash_not_in_trash">รายการนี้ไม่ได้อยู่ในถังขยะที่คุณเปิดได้ จึงไม่สามารถกู้คืนจากที่นี่ได้ แต่สามารถคัดลอกเวอร์ชันของคุณไว้ได้</string>
+    <string name="clash_mine">เวอร์ชันของคุณ</string>
+    <string name="clash_theirs">อีกเวอร์ชันหนึ่ง</string>
+    <string name="clash_keep_mine">เก็บของฉันไว้</string>
+    <string name="clash_keep_theirs">เก็บอีกเวอร์ชันไว้</string>
+    <string name="clash_keep_both">เก็บไว้ทั้งคู่</string>
+    <string name="clash_anew">เขียนขึ้นมาใหม่</string>
+    <string name="clash_save_anew">บันทึกรายการนี้</string>
+    <string name="clash_keep">เก็บไว้</string>
+    <string name="clash_leave_deleted">ปล่อยให้ลบไป</string>
+    <string name="clash_later">ตัดสินใจภายหลัง</string>
+    <string name="clash_waiting">เลือกระหว่างเวอร์ชัน (%1$d)</string>
+    <string name="clash_more">เหลืออีก %1$d รายการที่ต้องตัดสินใจหลังจากนี้</string>
+    <string name="clash_copy_of">สำเนา: %1$s</string>
+    <string name="clash_copy_other">คัดลอกรายการนี้</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">คำอธิบาย</string>
+    <string name="clash_place">ตำแหน่ง</string>
+    <string name="clash_other">รายละเอียดอื่นๆ</string>
+    <string name="clash_status">สถานะ</string>
+    <string name="clash_group">กลุ่ม</string>
+    <string name="clash_project">โปรเจกต์</string>
+    <string name="clash_labels">ป้ายกำกับ</string>
+    <string name="clash_yes">ใช่</string>
+    <string name="clash_no">ไม่</string>
+</resources>
