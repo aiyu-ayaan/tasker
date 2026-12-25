@@ -49,4 +49,9 @@ export type DwellEvents = {
   share_made: { level: string };
   ai_used: { action: string };
   agent_request_decided: { approved: boolean };
+  export_done: { format: 'markdown' | 'print' };
+  /** Changes that waited for a connection and have arrived now. */
+  offline_replayed: { count: number };
+  /** The server refused a change; `status` is the HTTP status. */
+  sync_failed: { status: number };
 };

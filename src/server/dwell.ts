@@ -11,13 +11,20 @@ const SIGN_KEY = 'dwell.signKey';
 
 const own = (userId: string, what: 'agreed' | 'feedbackAsked'): string => `user.${userId}.dwell.${what}`;
 
+/** What `/admin` leaves empty can come from the environment. */
+const env = (name: string): string => process.env[name]?.trim() ?? '';
+const signKey = (ctx: DbCtx): string | null => {
+  const sealed = getSetting(ctx, SIGN_KEY);
+  return sealed ? openSecret(ctx, SIGN_KEY, sealed) : env('DWELL_SIGN_KEY') || null;
+};
+
 export const dwellAdmin = (ctx: DbCtx): DwellAdmin => ({
-  url: getSetting(ctx, 'dwell.url') ?? '',
-  appKey: getSetting(ctx, 'dwell.appKey') ?? '',
+  url: getSetting(ctx, 'dwell.url') || env('DWELL_URL'),
+  appKey: getSetting(ctx, 'dwell.appKey') || env('DWELL_APP_KEY'),
   analytics: getSetting(ctx, 'dwell.analytics') !== '0',
   feedback: getSetting(ctx, 'dwell.feedback') !== '0',
   // Of the key only whether there is one: it does not leave the server again.
-  hasSignKey: !!getSetting(ctx, SIGN_KEY),
+  hasSignKey: !!signKey(ctx),
 });
 
 export function setDwell(ctx: DbCtx, patch: { url?: string | undefined; appKey?: string | undefined; analytics?: boolean | undefined; feedback?: boolean | undefined; signKey?: string | null | undefined }): void {
@@ -58,8 +65,7 @@ export const dwellOrigin = (ctx: DbCtx): string | null => {
 
 /** Says to Dwell who somebody is: the id alone, never a name or an email. `null` without a key, or without a yes. */
 export function dwellToken(ctx: DbCtx, userId: string): string | null {
-  const sealed = getSetting(ctx, SIGN_KEY);
-  const key = sealed && openSecret(ctx, SIGN_KEY, sealed);
+  const key = signKey(ctx);
   const state = dwellFor(ctx, userId);
   if (!key || !state?.analytics || !state.agreed) return null;
   const now = Math.floor(Date.now() / 1000);

@@ -1942,6 +1942,12 @@ function bringBack(title: string, works: Work[], many?: number, key?: string): C
   };
 }
 
+/** The ids in a change, to find out whether it is about an encrypted project. */
+const aboutOf = (c: Change): unknown[] =>
+  (c.works ?? []).flatMap((w) => (w.do === 'create' ? Object.values(w.input) : w.do === 'edit' ? [w.id] : w.do === 'place' ? w.ids : w.do === 'steps' ? w.steps.flatMap((s) => ('id' in s ? [s.id] : [])) : []));
+/** Something in the queue had to wait since it was last empty. */
+let heldBack = false;
+
 const outbox = new Outbox({
   changed: () => {
     tidyCopy();
@@ -1950,6 +1956,7 @@ const outbox = new Outbox({
   },
   refused: (change, message, status) => {
     useStore.setState((s) => ({ undoStack: s.undoStack.filter((u) => u.change !== change) }));
+    track('sync_failed', { status }, ...aboutOf(change));
     if ((status === 409 || status === 404) && change.works && !change.undoes) return void clashed(change, message, status);
     takenBack(change, message);
     // A part of it may have been done.
@@ -1957,10 +1964,13 @@ const outbox = new Outbox({
   },
   // "Undo" stays with the message.
   held: (status) => {
+    heldBack = true;
     useStore.setState({ waiting: unsent(), toast: tx('store.waiting'), toastLink: null });
     if (status === 401) void sessionOver();
   },
   settle: async (done) => {
+    if (heldBack) track('offline_replayed', { count: done.length }, ...done.flatMap(aboutOf));
+    heldBack = false;
     useStore.setState({ waiting: 0 });
     if (done.every((c) => c.known)) return true;
     const s = useStore.getState();

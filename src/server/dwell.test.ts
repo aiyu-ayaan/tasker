@@ -88,6 +88,18 @@ describe('dwell', () => {
     assert.equal(await token(), null);
   });
 
+  it('can be set up in the environment too, and /admin wins', async () => {
+    Object.assign(process.env, { DWELL_URL: 'https://env.example.com', DWELL_APP_KEY: 'app_env', DWELL_SIGN_KEY: 'env-key' });
+    try {
+      assert.deepEqual([(await state())?.['url'], (await state())?.['appKey'], (await state())?.['linked']], ['https://env.example.com', 'app_env', true]);
+      assert.ok(!JSON.stringify([(await send('GET', '/api/admin/dwell')).body, await state()]).includes('env-key'));
+      await send('PATCH', '/api/admin/dwell', setUp);
+      assert.equal((await state())?.['appKey'], 'app_test');
+    } finally {
+      for (const k of ['DWELL_URL', 'DWELL_APP_KEY', 'DWELL_SIGN_KEY']) delete process.env[k];
+    }
+  });
+
   it('is no business of agents', async () => {
     await send('PATCH', '/api/admin/dwell', setUp);
     const id = ctx.sqlite.prepare("SELECT id FROM user WHERE name = 'anna'").pluck().get() as string;
