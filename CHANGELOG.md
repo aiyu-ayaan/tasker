@@ -1,3 +1,52 @@
+## v0.0.1-alpha.4 (2026-12-25)
+
+- !alpha: Android dragging and editor gaps, AI limits and fixes since alpha.3
+- docs: README names the agent plugin and that Android queues changes too
+- Update tasker-launch video to the latest version
+- android: dragging: no scrolling before the finger moves, back only ends the drag; the printed design book has margins and says if pictures are missing (#6, #7)
+- Test: a sealed drawing brings its picture along (#7)
+- android: editor: selecting over several lines, glossary terms marked, equations drawn in the line (#7)
+- android: a picture can be put into a drawing (#7)
+- android: a question to the AI and its answer stay when the phone is turned (#25)
+- android: tasks, pages and projects are reordered by dragging (#6)
+- android: design book: background image of a section, and printing the book as PDF (#7)
+- android: arrows in the dependency graph go around cards, and moving a card keeps the desktop's other courses (#7)
+- Drawings of encrypted projects come with their sealed picture, so that Android can show them (#7)
+- Previews leave out the line under a table's head; the AI's answer also comes word by word when the pieces end in a space (#25)
+- web: a double click on a heading keeps the cursor there; Unclear and Blocked begin a line in open text too
+- web: back from the licences the button that opened them is in sight
+- admin: services with a free plan are marked in the list (#25)
+- AI: services, models and prices as of 25.12.2026; pnpm ai-services fetches them (#25)
+- AI: fixing and shortening hold on weaker models, a few words are not padded (#25)
+- web: the settings menu no longer leads to the administration; it is opened at /admin
+- previews of pages keep underscores and asterisks that belong to words and code, on web and Android
+- android: All projects stands in line with the project names beside a rail
+- web: chemical formulas are drawn (mhchem), with its Apache licence in the list
+- android: faults from the hand test: GitHub page behind the drawer, cut icon, names in line, message for large formulas, TeX in previews
+- MCP: update_task takes changelog, changelogSkip, sectionId and maturity instead of dropping them
+- web: the AI usage table has the whole row, the open admin section stays in view on a phone, Escape returns to the licences button (#46, #48)
+- web: an untouched heading is never written back over a newer title, and a click on it leaves the cursor there
+- web: the admin panel takes the whole width, the overview has graphs and names the drives with Tasker's data (#48)
+- web: Escape leads from the licences back to About, and their links have the colour of the app (#46)
+- Licences: RaTeX instead of the GPL library, with the texts its package leaves out
+- android: equations are drawn by RaTeX (MIT, KaTeX fonts under the OFL) instead of a library under the GPL
+- android: open-source licences under About (#46)
+- web: open-source licences under About, fetched when opened (#46)
+- Licences: a script lists every shipped library with its texts, and a test asks for the direct ones (#46)
+- android: the sign-in page shows Google, GitHub and Microsoft, and the question whose account it is (#43)
+- android: the engine signs in with Google, GitHub or Microsoft and asks whose an unknown account is (#43)
+- Tests: a sign-in code for an app is refused if caught, forged, used or too old (#43)
+- android: GitHub sync has its own screen in the settings, with the way to every project kept there (#45)
+- android: the page of a copy on GitHub says whether the project is encrypted in Tasker, and where that is changed (#44)
+- web: GitHub sync has its own page in the settings, with the way to every project kept there (#45)
+- web: a project's encryption is on the page of its copy on GitHub, not in the menu of a server without them (#44)
+- test: the outbox test waits for the end instead of a fixed time
+- android: the icon of a project can be a picture, uploaded or chosen from the gallery (#41)
+- web: the icon of a project can be a picture, uploaded or chosen from the gallery (#41)
+- A project can have a picture of its gallery as its icon: stored, used, copied, exported and set by agents (#41)
+- admin: starts with an overview of health, storage and usage (#47)
+- server: administrators can ask how the server is, what it holds and how much it is used (#47)
+
 ## v0.0.1-alpha.3 (2026-12-24)
 
 - android: encrypted projects open without a connection too, with their keys sealed by the keystore, and text written offline survives a change of encryption (#37)
