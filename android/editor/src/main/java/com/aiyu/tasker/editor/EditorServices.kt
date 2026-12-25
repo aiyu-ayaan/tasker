@@ -48,6 +48,8 @@ interface EditorServices {
     fun openUrl(url: String)
     /** An administrator has set up the AI, and this text may be given to it. */
     val canAskAi: Boolean
+    /** The id of the page, task, milestone, release or section the text belongs to. */
+    val textId: String?
     /** Prompts today; `null` is unlimited. */
     val aiLeft: Int?
     /** `onText` gets the answer piece by piece. `true`: it became too long and stops in the middle. */

@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,8 @@ class MainActivity : ComponentActivity() {
                         var shown by remember { mutableStateOf(state.phase) }
                         if (state.phase !is Phase.Starting) shown = state.phase
                         val phase = shown
+                        // Signed out, or another server: what was asked there goes with it.
+                        LaunchedEffect(phase is Phase.Open) { if (phase !is Phase.Open) shell.ai.keep(emptyList()) }
                         if (phase is Phase.Open) CompositionLocalProvider(LocalPresent provides rememberPresent(state)) { Home(state) } else if (phase !is Phase.Starting) Onboarding(tasker, phase, resetToken) { resetToken = null }
 
                         // Only at the start: signing in later has its own signs of loading.
@@ -72,6 +75,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Closed for good while the process lives on: no request runs on unseen. */
+    override fun onDestroy() {
+        if (isFinishing) shell.ai.keep(emptyList())
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {

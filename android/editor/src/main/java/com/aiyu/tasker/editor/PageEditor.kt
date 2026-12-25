@@ -57,6 +57,7 @@ private fun rememberEditor(source: EditorSource): EditorState {
     val state = remember(key) { EditorState().apply { page = key } }
     when (source) {
         is EditorSource.Live -> {
+            state.editable = true
             val live by source.page.state.collectAsStateWithLifecycle()
             // Not in an effect: the text must be there with the first frame.
             remember(live) { state.absorb(live) }
@@ -64,6 +65,7 @@ private fun rememberEditor(source: EditorSource): EditorState {
         is EditorSource.Markdown -> {
             state.onMarkdown = source.onChange
             state.writable = !source.readOnly
+            state.editable = !source.readOnly
             remember(source.text) { state.load(source.text) }
         }
     }
@@ -136,9 +138,19 @@ fun PageEditor(
             item(key = "room") { Spacer(Modifier.height(if (state.writable) 120.dp else 24.dp)) }
         }
         Transfer(services, Modifier.align(Alignment.TopCenter))
-        state.asking?.let { AskAi(state, it, services) }
+        Questions(state, services)
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp))
     }
+}
+
+/** The sheet of the AI, for the editor in which one writes this text: a copy that is only read shows none. */
+@Composable
+private fun Questions(state: EditorState, services: EditorServices) {
+    val id = services.textId ?: return
+    val questions = LocalShell.current.ai
+    val asking = state.asking
+    SideEffect { if (asking != null) { questions.open(id, asking); state.asking = null } }
+    if (state.editable) questions[id]?.let { q -> key(q) { AskAi(state, q, services) { questions.close(id) } } }
 }
 
 private fun comesBefore(a: List<Int>, b: List<Int>): Boolean = a.zip(b).firstOrNull { (x, y) -> x != y }?.let { (x, y) -> x < y } ?: (a.size <= b.size)
@@ -209,7 +221,7 @@ private fun TextField(source: EditorSource, services: EditorServices, placeholde
             key(b.lines[0].path) { BlockRow(b, blocks.getOrNull(i - 1), blocks.getOrNull(i + 1), state, services, placeholder.takeIf { blocks.size == 1 }) }
         }
         Transfer(services, Modifier.padding(top = 8.dp))
-        state.asking?.let { AskAi(state, it, services) }
+        Questions(state, services)
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.padding(top = 8.dp))
     }
 }

@@ -26,6 +26,8 @@ internal class EditorState {
     var lines by mutableStateOf(linesOf(doc))
         private set
     var writable by mutableStateOf(false)
+    /** Not a copy that is only there to be read, even while it cannot be written in yet. */
+    var editable by mutableStateOf(false)
     var people by mutableStateOf<List<Person>>(emptyList())
     /** The line one writes in, and what its field holds. */
     var path by mutableStateOf<List<Int>?>(null)
@@ -312,7 +314,7 @@ internal class EditorState {
         }
     }
 
-    /** What the AI is being asked about. Kept here, because the sheet for it takes the focus and with it the bar. */
+    /** What the AI is to be asked about. Set by the bar; the question itself is kept in `Shell.ai`, which outlives this. */
     var asking by mutableStateOf<AiSpot?>(null)
     fun ask() {
         catchUp()

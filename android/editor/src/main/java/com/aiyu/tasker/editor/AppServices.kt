@@ -99,7 +99,7 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
             override fun person(id: String) = people.find { it.id == id }
             override fun searchPeople(query: String) = people.filter { it.name.contains(query.trim(), ignoreCase = true) }
             override val nested get() = nested
-            private val textId = pageId ?: ownerId
+            override val textId = pageId ?: ownerId
             override val canAskAi get() = textId != null && shell.tasker.canAskAi(projectId)
             override val aiLeft get() = boot?.ai?.left
             override suspend fun askAi(action: String, text: String, more: String, onText: (String) -> Unit) = shell.tasker.askAi(textId!!, action, text, more, onText)
