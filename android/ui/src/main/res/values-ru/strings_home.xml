@@ -1,0 +1,10 @@
+<resources>
+    <string name="nav_more">Ещё</string>
+    <string name="new_page_in">Новая страница в «%1$s»</string>
+    <string name="quick_hint">Заголовок. Остальные строки станут описанием.</string>
+    <string name="create_open">Создать и открыть</string>
+    <string name="create_refine">Создать и доработать в Godot</string>
+    <string name="clear_selection">Снять выделение</string>
+    <string name="group_selected">Объединить под новой задачей</string>
+    <string name="session_ended_text">Сеанс завершён. Войдите снова, чтобы продолжить.</string>
+</resources>

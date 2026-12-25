@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">В работе</string>
+    <string name="up_next">Далее</string>
+    <string name="pages">Страницы</string>
+    <string name="today">Сегодня</string>
+    <string name="yesterday">Вчера</string>
+    <string name="more_in_plan">Ещё %1$d в плане</string>
+    <string name="nothing_in_progress">Ничего в работе. Возьмите задачу ниже.</string>
+    <string name="no_tasks">Задач пока нет</string>
+    <string name="no_tasks_hint">Добавьте задачу кнопкой с плюсом.</string>
+    <string name="no_pages">Страниц пока нет</string>
+    <string name="no_pages_hint">Записывайте идеи, встречи и списки. Введите $, чтобы упомянуть задачу.</string>
+    <string name="tasks_done">Выполнено %1$d из %2$d задач</string>
+    <string name="full_size">Открыть в полный размер</string>
+    <string name="edited_at">Изменено %1$s</string>
+    <string name="subpages">Подстраницы</string>
+    <string name="page_full">Эта страница слишком большая для сохранения. Перенесите часть на другую страницу.</string>
+    <string name="also_here">Также здесь: %1$s</string>
+    <string name="person_writing">Пишет</string>
+    <string name="person_idle">Неактивен</string>
+    <string name="guest_n">Гость %1$d</string>
+    <string name="guest_named">%1$s (гость)</string>
+    <string name="page_icon">Значок</string>
+    <string name="add_icon">Добавить значок</string>
+    <string name="other_icon">Другой эмодзи</string>
+    <string name="remove_icon">Удалить значок</string>
+    <string name="image_kind">Изображения GIF и SVG нельзя загрузить. Выберите фото, PNG, JPEG или WebP.</string>
+    <string name="image_unreadable">Не удалось прочитать это изображение. Выберите другое.</string>
+    <string name="drawing_edit">Изменить «%1$s»</string>
+    <string name="drawing_editor_hint">Нажмите на рисунок, чтобы изменить его. Кнопка «Назад» закроет и сохранит его.</string>
+    <string name="catalog">Каталог</string>
+    <string name="choose_page">Какая страница?</string>
+</resources>

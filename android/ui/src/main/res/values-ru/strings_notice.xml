@@ -1,0 +1,138 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">Нет соединения. Изменение не сохранено.</string>
+    <string name="notice_waiting">Нет соединения. Будет отправлено, как только вы снова окажетесь в сети.</string>
+    <string name="notice_taken_back">«%1$s» возвращено в прежнее состояние. %2$s</string>
+    <string name="notice_taken_back_many">Записей возвращено в прежнее состояние: %1$d. %2$s</string>
+    <string name="notice_decided">Решено. Невыбранную версию всё ещё можно скопировать.</string>
+    <string name="notice_nothing_to_undo">Нечего отменять</string>
+    <string name="notice_undone">Отменено</string>
+    <string name="notice_undo_stale">Тем временем изменено в другом месте, поэтому отменить уже нельзя.</string>
+    <string name="notice_stale">Тем временем изменено в другом месте. Ничего не изменено, попробуйте снова.</string>
+    <string name="notice_stale_reloaded">Тем временем изменено в другом месте. Показано более новое состояние.</string>
+    <string name="notice_same_elsewhere">Тем временем кто-то другой изменил то же самое.</string>
+    <string name="notice_project_created">Проект «%1$s» создан</string>
+    <string name="notice_project_renamed">Проект теперь называется «%1$s»</string>
+    <string name="notice_last_project">Последний проект нельзя удалить</string>
+    <string name="notice_project_trashed">Проект «%1$s» перемещён в корзину</string>
+    <string name="notice_project_destroyed">Проект «%1$s» удалён навсегда</string>
+    <string name="notice_task_created">«%1$s» создано</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">Создана %d подзадача</item>
+        <item quantity="few">Созданы %d подзадачи</item>
+        <item quantity="many">Создано %d подзадач</item>
+        <item quantity="other">Создано %d подзадач</item>
+    </plurals>
+    <string name="notice_moved">Перемещено</string>
+    <string name="notice_moved_to">Перемещено в %1$s</string>
+    <string name="notice_now_unsorted">«%1$s» теперь в «Неразобранном»</string>
+    <string name="notice_no_task_above">Выше нет задачи, под которую можно вложить</string>
+    <string name="notice_already_top">Уже на верхнем уровне</string>
+    <string name="notice_already_unsorted">Уже в «Неразобранном»</string>
+    <string name="notice_other_project">Объединять можно только задачи из одного проекта</string>
+    <string name="notice_archived">«%1$s» в архиве</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">В архив отправлена %d запись</item>
+        <item quantity="few">В архив отправлены %d записи</item>
+        <item quantity="many">В архив отправлено %d записей</item>
+        <item quantity="other">В архив отправлено %d записей</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">Нет завершённых задач для архивации</string>
+    <string name="notice_restored">Восстановлено</string>
+    <string name="notice_duplicated">Дублировано</string>
+    <string name="notice_now_milestone">«%1$s» теперь веха</string>
+    <string name="notice_now_task">«%1$s» теперь задача</string>
+    <string name="notice_release_created">Релиз создан, версия пока не указана</string>
+    <string name="notice_milestone_open">«%1$s» открыта</string>
+    <string name="notice_milestone_progress">«%1$s» в работе</string>
+    <string name="notice_milestone_done">«%1$s» готово</string>
+    <string name="notice_trashed">«%1$s» перемещено в корзину</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">В корзину перемещена %d задача</item>
+        <item quantity="few">В корзину перемещены %d задачи</item>
+        <item quantity="many">В корзину перемещено %d задач</item>
+        <item quantity="other">В корзину перемещено %d задач</item>
+    </plurals>
+    <string name="notice_trashed_milestone">Веха в корзине. Её задачи в «Неразобранном».</string>
+    <string name="notice_trashed_release">Релиз в корзине. Его вехи остались.</string>
+    <string name="notice_group_deleted">Группа удалена. Её задачи в «Неразобранном».</string>
+    <string name="notice_destroyed">«%1$s» удалено навсегда</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">Навсегда удалена %d запись</item>
+        <item quantity="few">Навсегда удалены %d записи</item>
+        <item quantity="many">Навсегда удалено %d записей</item>
+        <item quantity="other">Навсегда удалено %d записей</item>
+    </plurals>
+    <string name="notice_trash_restored">«%1$s» восстановлено</string>
+    <string name="notice_bulk_status">Статус изменён</string>
+    <string name="notice_bulk_prio">Приоритет изменён</string>
+    <string name="notice_bulk_mark">Метка изменена</string>
+    <string name="notice_bulk_mark_removed">Метка удалена</string>
+    <string name="notice_bulk_tag_added">Добавлен тег #%1$s</string>
+    <string name="notice_bulk_tag_removed">Удалён тег #%1$s</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d задача объединена под новой задачей</item>
+        <item quantity="few">%d задачи объединены под новой задачей</item>
+        <item quantity="many">%d задач объединены под новой задачей</item>
+        <item quantity="other">%d задач объединены под новой задачей</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">Выбрана %d задача</item>
+        <item quantity="few">Выбраны %d задачи</item>
+        <item quantity="many">Выбрано %d задач</item>
+        <item quantity="other">Выбрано %d задач</item>
+    </plurals>
+    <string name="notice_dependency_set">«%1$s» теперь ожидает «%2$s»</string>
+    <string name="notice_dependency_removed">Зависимость удалена</string>
+    <string name="notice_out_of_release">«%1$s» больше не относится к релизу</string>
+    <string name="notice_image_added">Изображение добавлено</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">В корзину перемещено %d изображение</item>
+        <item quantity="few">В корзину перемещены %d изображения</item>
+        <item quantity="many">В корзину перемещено %d изображений</item>
+        <item quantity="other">В корзину перемещено %d изображений</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">Восстановлено %d изображение</item>
+        <item quantity="few">Восстановлены %d изображения</item>
+        <item quantity="many">Восстановлено %d изображений</item>
+        <item quantity="other">Восстановлено %d изображений</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">Навсегда удалено %d изображение</item>
+        <item quantity="few">Навсегда удалены %d изображения</item>
+        <item quantity="many">Навсегда удалено %d изображений</item>
+        <item quantity="other">Навсегда удалено %d изображений</item>
+    </plurals>
+    <string name="notice_folder_created">Папка «%1$s» создана</string>
+    <string name="notice_folder_deleted">Папка «%1$s» удалена</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">Перемещено %d изображение</item>
+        <item quantity="few">Перемещены %d изображения</item>
+        <item quantity="many">Перемещено %d изображений</item>
+        <item quantity="other">Перемещено %d изображений</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">Скопировано %d изображение. Оригинал остаётся в своём проекте.</item>
+        <item quantity="few">Скопированы %d изображения. Оригиналы остаются в своём проекте.</item>
+        <item quantity="many">Скопировано %d изображений. Оригиналы остаются в своём проекте.</item>
+        <item quantity="other">Скопировано %d изображений. Оригиналы остаются в своём проекте.</item>
+    </plurals>
+    <string name="notice_cover_set">Обложка установлена</string>
+    <string name="notice_cover_removed">Обложка удалена</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">Создан %d раздел</item>
+        <item quantity="few">Созданы %d раздела</item>
+        <item quantity="many">Создано %d разделов</item>
+        <item quantity="other">Создано %d разделов</item>
+    </plurals>
+    <string name="notice_section_moved">Раздел перемещён. Ссылки в тексте обновлены.</string>
+    <string name="notice_term_added">«%1$s» в глоссарии. Теперь объясните его.</string>
+    <string name="notice_term_exists">«%1$s» уже есть в глоссарии</string>
+    <string name="notice_drawing_deleted">Рисунок «%1$s» удалён</string>
+    <string name="notice_godot_sent">Отправлено в Godot</string>
+    <string name="notice_left">Вы покинули «%1$s»</string>
+    <string name="notice_settings_failed">Не удалось сохранить настройку</string>
+    <string name="notice_account_connected">Ваш аккаунт подключён</string>
+    <string name="notice_agent_asks">%1$s запрашивает доступ. Настройки, ИИ-агенты.</string>
+</resources>
