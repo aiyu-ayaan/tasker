@@ -37,26 +37,6 @@ private const val NOW = 12
 private const val NEXT = 8
 private const val RECENT = 24
 
-private val Marks = Regex("""!\[[^]]*]\([^)]*\)|!\[\[[^]]*]]|\[!\w+]""")
-/** Lines that are all sign: the rule under a table's head (or across the page), and the fences of code. */
-// Dashes only repeat with something between them: else a long line of them with a title behind it takes Android's Regex minutes.
-private val Frames = Regex("""(?m)^[ \t]*(?:\|?[ \t]*:?-{3,}:?(?:(?:[ \t]*\|[ \t]*|[ \t]+):?-{3,}:?)*[ \t]*\|?|(?:```|~~~).*)[ \t]*(?:\n|$)""")
-private val Cells = Regex("""[ \t]*\|[ \t]*""")
-private val Links = Regex("""\[([^]]*)]\([^)]*\)""")
-private val Leads = Regex("""(?m)^\s*(?:[-*+>]\s+|\d+\.\s+|#+\s+)?(?:\[[ xX]]\s+)?""")
-private val Signs = Regex("""[*_`~]+|[▾▸▥⟳] ?|(?<=`)\$|\$(?=`)""")
-/** TeX, inline or a block: its signs are not Markdown. */
-private val Formulas = Regex("""(?m)\$\`([^`\n]*)`\$|^[ \t]*```math[ \t]*\n([\s\S]*?)(?:\n[ \t]*```[ \t]*$|\z)""")
-
-/** The beginning of a page without its Markdown, numbers of tasks turned into their titles. */
-internal fun excerpt(md: String, ws: Workspace): String {
-    val formulas = mutableListOf<String>()
-    val held = Formulas.replace(md.take(600)) { m -> formulas += (m.groups[1] ?: m.groups[2])!!.value; "\u0000${formulas.lastIndex}\u0000" }
-    val plain = held.replace(Frames, "").replace(Marks, "").replace(Links, "$1").replace(Cells, "  ").replace(Leads, "").replace(Signs, "").trim()
-    val named = REF_PATTERN.replace(plain) { m -> m.groupValues[1] + (ws.tasks.find { it.ref == m.groupValues[2].toInt() }?.title?.ifBlank { null } ?: "$${m.groupValues[2]}") }
-    return formulas.foldIndexed(named) { i, text, tex -> text.replace("\u0000$i\u0000", tex) }
-}
-
 /** What is worked on, what comes next, and the pages by the day they were last written on. */
 @Composable
 fun Overview(state: TaskerState, padding: PaddingValues) {

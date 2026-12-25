@@ -213,4 +213,13 @@ class LogicTest {
         assertEquals(listOf("b", "anchor"), searchWorkspace(ws, parseQuery("anchor"), "p", false).map { it.item.id })
         assertEquals("am Anchor", searchWorkspace(ws, parseQuery("anchor"), "p", false)[0].snippet)
     }
+
+    @Test
+    fun `an excerpt keeps the signs that belong to words, code and formulas`() {
+        val ws = Workspace(Bootstrap())
+        assertEquals("snake_case_name a_b_c 2*3 = 6", excerpt("`snake_case_name` a_b_c 2*3 = 6", ws))
+        assertEquals("write test_plan and soon gone *kept*", excerpt("- [ ] write **test_plan** and _soon ~~gone~~_ \\*kept\\*", ws))
+        assertEquals("\\sum_{i=1}^{n} and\na_1*b_2*c\nend", excerpt("\$`\\sum_{i=1}^{n}`\$ and\n```math\na_1*b_2*c\n```\nend", ws))
+        assertEquals("Plan\ntwo lines", excerpt("# **Plan**\n**two** *lines*", ws))
+    }
 }

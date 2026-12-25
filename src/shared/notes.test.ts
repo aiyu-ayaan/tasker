@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mergeText } from './mergeText.js';
 import type { Note } from './model.js';
-import { headingOf, named, notePath, notesByDay, notesByRef, noteTree, placeNote } from './notes.js';
+import { excerpt, headingOf, named, notePath, notesByDay, notesByRef, noteTree, placeNote } from './notes.js';
 import { parseQuery, searchNotes } from './search.js';
 
 const note = (id: string, parentId: string | null, order: number, o: Partial<Note> = {}): Note => ({
@@ -106,4 +106,11 @@ describe('mergeText', () => {
   it('keeps ours where both changed the same spot', () => {
     assert.deepEqual(mergeText('a cat b', 'a dog b', 'a cow b'), { text: 'a dog b', lost: true });
   });
+});
+
+it('excerpt keeps the signs that belong to words, code and formulas', () => {
+  assert.equal(excerpt('`snake_case_name` a_b_c 2*3 = 6'), 'snake_case_name a_b_c 2*3 = 6');
+  assert.equal(excerpt('- [ ] write **test_plan** and _soon ~~gone~~_ \\*kept\\*'), 'write test_plan and soon gone *kept*');
+  assert.equal(excerpt('$`\\sum_{i=1}^{n}`$ and\n```math\na_1*b_2*c\n```\nend'), '\\sum_{i=1}^{n} and\na_1*b_2*c\nend');
+  assert.equal(excerpt('# **Plan**\n**two** *lines*'), 'Plan\ntwo lines');
 });

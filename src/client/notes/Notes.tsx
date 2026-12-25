@@ -3,7 +3,7 @@ import { ProjectMark } from '../ui/ProjectMark.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Note, Task } from '@shared/model.js';
-import { notePath, notesByDay } from '@shared/notes.js';
+import { excerpt, notePath, notesByDay } from '@shared/notes.js';
 import { workNow } from '@shared/play.js';
 import { refsIn } from '@shared/refs.js';
 import type { Workspace } from '@shared/workspace.js';
@@ -80,19 +80,6 @@ export default function Notes({ ws, beside }: { ws: Workspace; beside?: string }
     </div>
   );
 }
-
-/** The first words of a page without the Markdown around them. */
-const excerpt = (md: string): string =>
-  md
-    .slice(0, 600)
-    .replace(/!\[[^\]]*\]\([^)]*\)|!\[\[[^\]]*\]\]|\[!\w+\]/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/^\s*(?:[-*+>]\s+|\d+\.\s+|#+\s+)?(?:\[[ xX]\]\s+)?/gm, '')
-    // The signs of toggles, columns and synced pages, and what an equation stands in.
-    .replace(/^\s*[▾▸▥⟳] |\[TOC\]/gm, '')
-    .replace(/\$(`[^`]+`)\$/g, '$1')
-    .replace(/[*_`~|]+/g, '')
-    .trim();
 
 const MAX_NEXT = 8;
 const MAX_NOW = 12;

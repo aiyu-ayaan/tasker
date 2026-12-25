@@ -9,6 +9,9 @@ type Placed = Pick<Note, 'id' | 'parentId' | 'order'>;
 
 const byOrder = (a: Placed, b: Placed): number => a.order - b.order || a.id.localeCompare(b.id);
 
+/** Emphasis only around words: snake_case and 2*3 keep their signs. */
+const EMPHASIS = /(^|[^\p{L}\p{N}\\])(\*{1,3}|_{1,3}|~~)(?=\S)(.*?[^\s\\])\2(?![\p{L}\p{N}])/gmu;
+
 /** A line of Markdown as the words one reads. */
 const wordsOf = (line: string): string =>
   line
@@ -18,8 +21,7 @@ const wordsOf = (line: string): string =>
     .replace(/==([^\n]*?)==\(\$\d+\)/g, '$1')
     .replace(/\$`([^`]*)`\$/g, '$1')
     .replace(/(?<!\\)`/g, '')
-    // Emphasis only around words: snake_case keeps its underscores.
-    .replace(/(^|[^\p{L}\p{N}\\])(\*{1,3}|_{1,3}|~~)(?=\S)(.*?[^\s\\])\2(?![\p{L}\p{N}])/gu, '$1$3')
+    .replace(EMPHASIS, '$1$3')
     .replace(/\\([!-/:-@[-`{-~])/g, '$1')
     .trim();
 
@@ -38,6 +40,26 @@ export function headingOf(md: string): string {
     if (words) return words.slice(0, 500);
   }
   return '';
+}
+
+/** The first words of a page without the Markdown around them. `Excerpt.kt` follows the same rules. */
+export function excerpt(md: string): string {
+  // What stands in formulas and in code is not Markdown.
+  const kept: string[] = [];
+  return md
+    .slice(0, 600)
+    .replace(/\$`([^`\n]*)`\$|(?<!`)`([^`\n]+)`(?!`)|^[ \t]*```math[ \t]*\n([\s\S]*?)(?:\n[ \t]*```[ \t]*$|$(?![\s\S]))/gm, (_, ...m: string[]) => `\0${kept.push(m[0] ?? m[1] ?? m[2] ?? '') - 1}\0`)
+    .replace(/!\[[^\]]*\]\([^)]*\)|!\[\[[^\]]*\]\]|\[!\w+\]/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:[-*+>]\s+|\d+\.\s+|#+\s+)?(?:\[[ xX]\]\s+)?/gm, '')
+    // The signs of toggles, columns and synced pages.
+    .replace(/^\s*[▾▸▥⟳] |\[TOC\]/gm, '')
+    // Twice, for emphasis inside emphasis.
+    .replace(EMPHASIS, '$1$3')
+    .replace(EMPHASIS, '$1$3')
+    .replace(/[`|]+|~{3,}|\\(?=[!-/:-@[-`{-~])/g, '')
+    .replace(/\0(\d+)\0/g, (_, i: string) => kept[Number(i)] ?? '')
+    .trim();
 }
 
 /**
