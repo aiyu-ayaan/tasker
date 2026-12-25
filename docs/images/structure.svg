@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 663" role="img" aria-labelledby="ti de">
+<title id="ti">Where everything goes</title>
+<desc id="de">In Tasker, a project for each repository holds pages, a plan with releases, milestones and tasks, and a design book. The repository keeps only code, user documents and an AGENTS.md with the Tasker IDs.</desc>
+<style>
+text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Ubuntu,sans-serif;fill:#e6eae8}
+.h{font-size:15px;fill:#a3ada9}.b{font-size:17px;font-weight:650}.s{font-size:14px;fill:#a9b3af}.a{font-size:14px;fill:#74c2a8}.c{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;font-size:14px}
+.box{fill:#1e2322;stroke:#36403d}.main{fill:#17312a;stroke:#4d907c}.opt{fill:none;stroke:#56615d;stroke-dasharray:6 5}
+.ln{stroke:#74c2a8;stroke-width:1.75;fill:none;marker-end:url(#a)}.t{stroke:#46524e;fill:none}.n{fill:#74c2a8}.nt{fill:#0f211b;font-size:14px;font-weight:700}
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4 0 8z" fill="#74c2a8"/></marker></defs>
+<rect width="1200" height="663" rx="18" fill="#141817"/>
+<rect x="24" y="24" width="664" height="615" rx="10" class="box"/>
+<text x="48" y="58" class="b">In Tasker</text>
+<text x="48" y="94" class="s" style="fill:#e6eae8">🗂️ My projects</text>
+<text x="412" y="94" class="s">the parent, only with layout: nested</text>
+<path d="M58 102V118H69" class="t"/>
+<text x="74" y="123" class="s" style="fill:#e6eae8">🌦️ Weather station</text>
+<text x="412" y="123" class="s">one project per repository</text>
+<path d="M84 131V147H95" class="t"/>
+<text x="100" y="152" class="a">Overview</text>
+<path d="M110 160V176H121" class="t"/>
+<text x="126" y="181" class="s" style="fill:#e6eae8">📍 Status and now</text>
+<text x="412" y="181" class="s">state, next step, known problems</text>
+<path d="M110 160V205H121" class="t"/>
+<text x="126" y="210" class="s" style="fill:#e6eae8">⚖️ Decisions</text>
+<text x="412" y="210" class="s">what, when and why</text>
+<path d="M110 160V234H121" class="t"/>
+<text x="126" y="239" class="s" style="fill:#e6eae8">📚 Docs</text>
+<path d="M136 247V263H147" class="t"/>
+<text x="152" y="268" class="s" style="fill:#e6eae8">Architecture, API, setup, research</text>
+<text x="412" y="268" class="s">full text</text>
+<path d="M84 131V292H95" class="t"/>
+<text x="100" y="297" class="a">Plan</text>
+<path d="M110 305V321H121" class="t"/>
+<text x="126" y="326" class="s" style="fill:#e6eae8">✦ Release 0.1.0</text>
+<text x="412" y="326" class="s">one per planned version</text>
+<path d="M136 334V350H147" class="t"/>
+<text x="152" y="355" class="s" style="fill:#e6eae8">◆ Milestone</text>
+<text x="412" y="355" class="s">goal, scope, done when</text>
+<path d="M162 363V379H173" class="t"/>
+<text x="178" y="384" class="s" style="fill:#e6eae8">Task</text>
+<text x="412" y="384" class="s">status, priority, commits, tests</text>
+<path d="M110 305V408H121" class="t"/>
+<text x="126" y="413" class="s" style="fill:#e6eae8">Ideas, Bugs, Owner decisions</text>
+<text x="412" y="413" class="s">what belongs to no milestone</text>
+<path d="M84 131V437H95" class="t"/>
+<text x="100" y="442" class="a">Design</text>
+<path d="M110 450V466H121" class="t"/>
+<text x="126" y="471" class="s" style="fill:#e6eae8">§1 What it is and for whom</text>
+<path d="M110 450V495H121" class="t"/>
+<text x="126" y="500" class="s" style="fill:#e6eae8">§2 Parts and platforms</text>
+<path d="M110 450V524H121" class="t"/>
+<text x="126" y="529" class="s" style="fill:#e6eae8">§3 Features</text>
+<text x="412" y="529" class="s">one subsection each</text>
+<path d="M110 450V553H121" class="t"/>
+<text x="126" y="558" class="s" style="fill:#e6eae8">§4 Global rules</text>
+<path d="M110 450V582H121" class="t"/>
+<text x="126" y="587" class="s" style="fill:#e6eae8">§5 Visual design</text>
+<path d="M110 450V611H121" class="t"/>
+<text x="126" y="616" class="s" style="fill:#e6eae8">Pillars, glossary, catalogs</text>
+<rect x="712" y="24" width="464" height="372" rx="10" class="box"/>
+<text x="736" y="58" class="b">In the repository</text>
+<text x="736" y="94" class="c">weather-station/</text>
+<path d="M746 102V118H757" class="t"/>
+<text x="762" y="123" class="c">README, LICENSE, CHANGELOG</text>
+<path d="M746 102V147H757" class="t"/>
+<text x="762" y="152" class="c">AGENTS.md or CLAUDE.md</text>
+<text x="970" y="152" class="s">with the Tasker IDs</text>
+<path d="M746 102V176H757" class="t"/>
+<text x="762" y="181" class="c">docs/</text>
+<text x="970" y="181" class="s">install, API, deploy: for users</text>
+<path d="M746 102V205H757" class="t"/>
+<text x="762" y="210" class="c">development/</text>
+<text x="970" y="210" class="s">only what has content</text>
+<path d="M772 218V234H783" class="t"/>
+<text x="788" y="239" class="c">brand/</text>
+<text x="970" y="239" class="s">logo sources</text>
+<path d="M772 218V263H783" class="t"/>
+<text x="788" y="268" class="c">media/</text>
+<text x="970" y="268" class="s">screenshots</text>
+<path d="M772 218V292H783" class="t"/>
+<text x="788" y="297" class="c">mockups/</text>
+<text x="970" y="297" class="s">prototypes</text>
+<path d="M772 218V321H783" class="t"/>
+<text x="788" y="326" class="c">scripts/</text>
+<text x="970" y="326" class="s">helpers</text>
+<text x="736" y="376" class="s">No TODO, plan or status files here.</text>
+<rect x="712" y="420" width="464" height="219" rx="10" class="main"/>
+<text x="736" y="454" class="b">How the two are joined</text>
+<text x="736" y="484" class="s">AGENTS.md names the project and its pages,</text>
+<text x="736" y="509" class="s">so the next session finds them at once.</text>
+<text x="736" y="534" class="s">Tasks name the commits that belong to them.</text>
+<text x="736" y="559" class="s">Commits and pages can name a task: $142.</text>
+</svg>

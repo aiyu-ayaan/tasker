@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="ti de">
+<title id="ti">What happens in a session</title>
+<desc id="de">The rules arrive when a session starts. The agent finds or creates the project in Tasker and reads where work stopped. For each request it opens a task before the first edit, records commits, tests and decisions while it works, and closes the task with a changelog line.</desc>
+<style>
+text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Ubuntu,sans-serif;fill:#e6eae8}
+.h{font-size:15px;fill:#a3ada9}.b{font-size:17px;font-weight:650}.s{font-size:14px;fill:#a9b3af}.a{font-size:14px;fill:#74c2a8}.c{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;font-size:14px}
+.box{fill:#1e2322;stroke:#36403d}.main{fill:#17312a;stroke:#4d907c}.opt{fill:none;stroke:#56615d;stroke-dasharray:6 5}
+.ln{stroke:#74c2a8;stroke-width:1.75;fill:none;marker-end:url(#a)}.t{stroke:#46524e;fill:none}.n{fill:#74c2a8}.nt{fill:#0f211b;font-size:14px;font-weight:700}
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4 0 8z" fill="#74c2a8"/></marker></defs>
+<rect width="1200" height="620" rx="18" fill="#141817"/>
+<text x="32" y="44" class="h">Once, when a session starts</text>
+<rect x="32" y="60" width="344" height="106" rx="10" class="box"/>
+<circle cx="60" cy="86" r="13" class="n"/>
+<text x="60" y="91" class="nt" text-anchor="middle">1</text>
+<text x="82" y="92" class="b">Rules arrive</text>
+<text x="50" y="120" class="s">The hook, or the agent itself,</text>
+<text x="50" y="141" class="s">loads rules/AGENTS.md</text>
+<path d="M380 113H424" class="ln"/>
+<rect x="428" y="60" width="344" height="106" rx="10" class="box"/>
+<circle cx="456" cy="86" r="13" class="n"/>
+<text x="456" y="91" class="nt" text-anchor="middle">2</text>
+<text x="478" y="92" class="b">Find the project</text>
+<text x="446" y="120" class="s">By the saved ID, else by name.</text>
+<text x="446" y="141" class="s">list_projects</text>
+<path d="M776 113H820" class="ln"/>
+<rect x="824" y="60" width="344" height="106" rx="10" class="box"/>
+<circle cx="852" cy="86" r="13" class="n"/>
+<text x="852" y="91" class="nt" text-anchor="middle">3</text>
+<text x="874" y="92" class="b">Read where it stopped</text>
+<text x="842" y="120" class="s">&quot;Status and now&quot;, &quot;Decisions&quot;</text>
+<text x="842" y="141" class="s">and the open tasks</text>
+<rect x="428" y="206" width="344" height="106" rx="10" class="opt"/>
+<text x="446" y="238" class="b">No project yet?</text>
+<text x="446" y="266" class="s">Creates it as &quot;layout&quot; says.</text>
+<text x="446" y="287" class="s">No layout set: asks you once</text>
+<path d="M600 170V202" class="ln"/>
+<text x="32" y="356" class="h">For every request</text>
+<rect x="32" y="372" width="248" height="106" rx="10" class="box"/>
+<circle cx="60" cy="398" r="13" class="n"/>
+<text x="60" y="403" class="nt" text-anchor="middle">4</text>
+<text x="82" y="404" class="b">Open a task</text>
+<text x="50" y="432" class="s">Before the first edit,</text>
+<text x="50" y="453" class="s">status &quot;progress&quot;</text>
+<path d="M284 425H324" class="ln"/>
+<rect x="328" y="372" width="248" height="106" rx="10" class="box"/>
+<circle cx="356" cy="398" r="13" class="n"/>
+<text x="356" y="403" class="nt" text-anchor="middle">5</text>
+<text x="378" y="404" class="b">Work</text>
+<text x="346" y="432" class="s">Edit, test, commit</text>
+<text x="346" y="453" class="s">as always</text>
+<path d="M580 425H620" class="ln"/>
+<rect x="624" y="372" width="248" height="106" rx="10" class="box"/>
+<circle cx="652" cy="398" r="13" class="n"/>
+<text x="652" y="403" class="nt" text-anchor="middle">6</text>
+<text x="674" y="404" class="b">Check</text>
+<text x="642" y="432" class="s">Tests run, result</text>
+<text x="642" y="453" class="s">looked at</text>
+<path d="M876 425H916" class="ln"/>
+<rect x="920" y="372" width="248" height="106" rx="10" class="box"/>
+<circle cx="948" cy="398" r="13" class="n"/>
+<text x="948" y="403" class="nt" text-anchor="middle">7</text>
+<text x="970" y="404" class="b">Close it</text>
+<text x="938" y="432" class="s">&quot;done&quot;, a changelog</text>
+<text x="938" y="453" class="s">line, status rewritten</text>
+<rect x="32" y="530" width="1136" height="58" rx="10" class="main"/>
+<text x="50" y="565" class="b">Tasker</text>
+<text x="126" y="565" class="s">task, &quot;Status and now&quot;</text>
+<text x="346" y="565" class="s">commits, decisions, bugs, questions</text>
+<text x="642" y="565" class="s">results, failures too</text>
+<text x="938" y="565" class="s">changelog, next step</text>
+<path d="M156 482V526" class="ln"/>
+<path d="M452 482V526" class="ln"/>
+<path d="M748 482V526" class="ln"/>
+<path d="M1044 482V526" class="ln"/>
+</svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-labelledby="ti de">
+<title id="ti">One text, three ways in</title>
+<desc id="de">rules/AGENTS.md is the only text. A session start hook gives it to Claude Code, Codex and GitHub Copilot CLI, a plugin rule to Antigravity, and a copy in AGENTS.md to OpenCode, Cursor and other agents. All of them write to Tasker through its MCP server.</desc>
+<style>
+text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Ubuntu,sans-serif;fill:#e6eae8}
+.h{font-size:15px;fill:#a3ada9}.b{font-size:17px;font-weight:650}.s{font-size:14px;fill:#a9b3af}.a{font-size:14px;fill:#74c2a8}.c{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;font-size:14px}
+.box{fill:#1e2322;stroke:#36403d}.main{fill:#17312a;stroke:#4d907c}.opt{fill:none;stroke:#56615d;stroke-dasharray:6 5}
+.ln{stroke:#74c2a8;stroke-width:1.75;fill:none;marker-end:url(#a)}.t{stroke:#46524e;fill:none}.n{fill:#74c2a8}.nt{fill:#0f211b;font-size:14px;font-weight:700}
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4 0 8z" fill="#74c2a8"/></marker></defs>
+<rect width="1200" height="400" rx="18" fill="#141817"/>
+<rect x="32" y="147" width="236" height="106" rx="10" class="main"/>
+<text x="50" y="179" class="b">rules/AGENTS.md</text>
+<text x="50" y="207" class="s">The one text, the same</text>
+<text x="50" y="228" class="s">for every agent</text>
+<rect x="344" y="32" width="260" height="80" rx="10" class="box"/>
+<text x="362" y="64" class="b">Session start hook</text>
+<text x="362" y="92" class="s">hooks/session-start.sh</text>
+<rect x="680" y="32" width="216" height="80" rx="10" class="box"/>
+<text x="698" y="64" class="b">Claude Code, Codex</text>
+<text x="698" y="92" class="s">GitHub Copilot CLI</text>
+<path d="M272 200H308V72H340" class="ln"/>
+<path d="M608 72H676" class="ln"/>
+<path d="M900 72H936V200H968" class="ln"/>
+<rect x="344" y="160" width="260" height="80" rx="10" class="box"/>
+<text x="362" y="192" class="b">Plugin rule</text>
+<text x="362" y="220" class="s">plugin.json</text>
+<rect x="680" y="160" width="216" height="80" rx="10" class="box"/>
+<text x="698" y="192" class="b">Antigravity</text>
+<text x="698" y="220" class="s">always on</text>
+<path d="M272 200H308V200H340" class="ln"/>
+<path d="M608 200H676" class="ln"/>
+<path d="M900 200H936V200H968" class="ln"/>
+<rect x="344" y="288" width="260" height="80" rx="10" class="box"/>
+<text x="362" y="320" class="b">Copy in the repository</text>
+<text x="362" y="348" class="s">AGENTS.md</text>
+<rect x="680" y="288" width="216" height="80" rx="10" class="box"/>
+<text x="698" y="320" class="b">OpenCode, Cursor</text>
+<text x="698" y="348" class="s">and any other agent</text>
+<path d="M272 200H308V328H340" class="ln"/>
+<path d="M608 328H676" class="ln"/>
+<path d="M900 328H936V200H968" class="ln"/>
+<rect x="972" y="147" width="196" height="106" rx="10" class="main"/>
+<text x="990" y="179" class="b">Tasker</text>
+<text x="990" y="207" class="s">MCP server &quot;tasker&quot;,</text>
+<text x="990" y="228" class="s">with your token</text>
+</svg>
