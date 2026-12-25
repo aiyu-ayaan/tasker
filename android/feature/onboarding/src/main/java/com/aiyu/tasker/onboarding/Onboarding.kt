@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
@@ -39,6 +40,7 @@ import com.aiyu.tasker.engine.store.Tasker
 import com.aiyu.tasker.ui.LocalScene
 import com.aiyu.tasker.ui.LocalShared
 import com.aiyu.tasker.ui.R
+import com.aiyu.tasker.ui.parts.Provider
 import com.aiyu.tasker.ui.parts.TaskerMark
 import com.aiyu.tasker.ui.sharedThing
 import kotlinx.coroutines.launch
@@ -162,14 +164,19 @@ private fun Unreachable(tasker: Tasker, phase: Phase.Unreachable, onOther: () ->
         TextButton({ onOther(); tasker.forgetServer() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.server_change)) }
     }
 
-private enum class Mode { In, Up, Reset }
+/** `Link`: signed in elsewhere, and now it has to be known whose that is. */
+private enum class Mode { In, Up, Reset, Link }
 
 /** As `src/client/Login.tsx`. */
 @Composable
 private fun AccountForm(tasker: Tasker, phase: Phase.SignedOut, resetToken: String?, onResetDone: () -> Unit, onOther: () -> Unit) {
-    var mode by rememberSaveable(resetToken) { mutableStateOf(if (resetToken != null) Mode.Reset else Mode.In) }
+    val pending = phase.pending
+    var mode by rememberSaveable(resetToken, pending?.provider, pending?.email) {
+        mutableStateOf(if (resetToken != null) Mode.Reset else if (pending != null) Mode.Link else Mode.In)
+    }
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf(phase.email) }
+    LaunchedEffect(pending) { if (pending?.taken == true) email = pending.email }
     // Not saved: a password does not belong in the saved state of the activity.
     var password by remember(mode) { mutableStateOf("") }
     var shown by remember { mutableStateOf(false) }
@@ -177,37 +184,44 @@ private fun AccountForm(tasker: Tasker, phase: Phase.SignedOut, resetToken: Stri
     var error by remember(mode) { mutableStateOf<String?>(null) }
     var saved by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(phase.failed) { phase.failed?.let { error = it } }
     val scope = rememberCoroutineScope()
+    val uris = LocalUriHandler.current
+    val noBrowser = stringResource(R.string.no_browser)
     val noEmail = stringResource(R.string.email_missing)
     val noPassword = stringResource(R.string.password_missing)
+    fun attempt(what: suspend () -> Unit) {
+        if (!busy) scope.launch {
+            busy = true
+            error = null
+            try { what() } catch (e: ApiException) { error = e.message } finally { busy = false }
+        }
+    }
     val submit: () -> Unit = {
         when {
             mode != Mode.Reset && email.isBlank() -> error = noEmail
             password.isEmpty() -> error = noPassword
-            !busy -> scope.launch {
-                busy = true
-                error = null
-                try {
-                    when (mode) {
-                        Mode.In -> tasker.signIn(email.trim(), password, keep)
-                        Mode.Up -> tasker.signUp(name.trim(), email.trim(), password)
-                        Mode.Reset -> { tasker.resetPassword(resetToken.orEmpty(), password); saved = true; mode = Mode.In; onResetDone() }
-                    }
-                } catch (e: ApiException) {
-                    error = e.message
-                } finally {
-                    busy = false
+            else -> attempt {
+                when (mode) {
+                    Mode.In -> tasker.signIn(email.trim(), password, keep)
+                    Mode.Up -> tasker.signUp(name.trim(), email.trim(), password)
+                    Mode.Reset -> { tasker.resetPassword(resetToken.orEmpty(), password); saved = true; mode = Mode.In; onResetDone() }
+                    Mode.Link -> tasker.connectPending(email.trim(), password, keep)
                 }
             }
         }
     }
-    val title = when (mode) { Mode.In -> R.string.sign_in; Mode.Up -> R.string.sign_up; Mode.Reset -> R.string.reset_title }
+    val elsewhere = pending?.let { p -> Provider.entries.find { it.id == p.provider } }
+    val from = elsewhere?.label ?: pending?.provider.orEmpty()
+    val known = mode == Mode.In || mode == Mode.Link
+    val title = when (mode) { Mode.In -> R.string.sign_in; Mode.Up -> R.string.sign_up; Mode.Reset -> R.string.reset_title; Mode.Link -> R.string.whose_title }
     val lead = when (mode) {
         Mode.In -> stringResource(R.string.sign_in_lead, phase.server.substringAfter("://"))
         Mode.Up -> stringResource(R.string.sign_up_lead)
         Mode.Reset -> stringResource(R.string.reset_lead)
+        Mode.Link -> if (pending?.taken == true) stringResource(R.string.whose_taken, from) else stringResource(R.string.whose_lead, pending?.email.orEmpty(), from)
     }
-    Form(stringResource(title), lead) {
+    Form(stringResource(title, from), lead) {
         if (phase.ended && mode == Mode.In) Text(stringResource(R.string.session_ended_text), color = MaterialTheme.colorScheme.primary)
         if (saved && mode == Mode.In) Text(stringResource(R.string.reset_saved), color = MaterialTheme.colorScheme.primary)
         if (mode == Mode.Up) OutlinedTextField(
@@ -222,9 +236,9 @@ private fun AccountForm(tasker: Tasker, phase: Phase.SignedOut, resetToken: Stri
         )
         OutlinedTextField(
             password, { password = it; error = null },
-            Modifier.fillMaxWidth().semantics { contentType = if (mode == Mode.In) ContentType.Password else ContentType.NewPassword },
+            Modifier.fillMaxWidth().semantics { contentType = if (known) ContentType.Password else ContentType.NewPassword },
             label = { Text(stringResource(R.string.field_password)) }, singleLine = true, shape = MaterialTheme.shapes.medium, isError = error != null,
-            supportingText = if (mode == Mode.In) null else ({ Text(stringResource(R.string.field_new_password)) }),
+            supportingText = if (known) null else ({ Text(stringResource(R.string.field_new_password)) }),
             visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 IconButton({ shown = !shown }) {
@@ -234,11 +248,23 @@ private fun AccountForm(tasker: Tasker, phase: Phase.SignedOut, resetToken: Stri
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { submit() },
         )
         ErrorText(error)
-        if (mode == Mode.In) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (known) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.keep_signed_in), Modifier.weight(1f))
             Switch(keep, { keep = it })
         }
-        GoButton(stringResource(if (mode == Mode.Reset) R.string.reset_save else title), busy, submit)
+        GoButton(stringResource(when (mode) { Mode.Reset -> R.string.reset_save; Mode.Link -> R.string.whose_connect; else -> title }), busy, submit)
+        if (mode == Mode.In || mode == Mode.Up) {
+            val others = Provider.entries.filter { it.id in phase.providers }
+            if (others.isNotEmpty()) Or()
+            for (p in others) Other(stringResource(R.string.sign_in_with, p.label), busy, p) {
+                error = null
+                runCatching { uris.openUri(tasker.signInUrl(p.id)) }.onFailure { error = noBrowser }
+            }
+        }
+        if (mode == Mode.Link && phase.signUpOpen && pending?.taken == false) {
+            Or()
+            Other(stringResource(R.string.whose_new), busy) { attempt { tasker.createPending() } }
+        }
         when (mode) {
             Mode.In -> {
                 if (phase.signUpOpen) Link(R.string.to_sign_up) { mode = Mode.Up }
@@ -247,8 +273,21 @@ private fun AccountForm(tasker: Tasker, phase: Phase.SignedOut, resetToken: Stri
             }
             Mode.Up -> Link(R.string.to_sign_in) { mode = Mode.In }
             Mode.Reset -> Link(R.string.back_to_sign_in) { mode = Mode.In; onResetDone() }
+            Mode.Link -> Link(R.string.back_to_sign_in) { tasker.cancelPending() }
         }
     }
+}
+
+@Composable
+private fun ColumnScope.Or() = Text(stringResource(R.string.sign_in_or), Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun Other(text: String, busy: Boolean, of: Provider? = null, onClick: () -> Unit) = OutlinedButton(
+    onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = !busy, shapes = ButtonDefaults.shapes(),
+) {
+    of?.Mark(Modifier.size(20.dp))
+    if (of != null) Spacer(Modifier.width(12.dp))
+    Text(text)
 }
 
 @Composable

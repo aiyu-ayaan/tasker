@@ -11,10 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aiyu.tasker.engine.model.*
@@ -22,17 +20,6 @@ import com.aiyu.tasker.engine.net.ApiException
 import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.*
-import com.aiyu.tasker.library.R as Own
-
-/** The names of the providers are names, not words to translate. */
-private enum class Provider(val id: String, val label: String, val icon: Int) {
-    Google("google", "Google", Own.drawable.ic_google),
-    GitHub("github", "GitHub", Own.drawable.ic_github),
-    Microsoft("microsoft", "Microsoft", Own.drawable.ic_microsoft);
-
-    /** The mark of GitHub has one colour and takes that of the text. */
-    @Composable fun Mark(modifier: Modifier = Modifier) = Icon(painterResource(icon), null, modifier, if (this == GitHub) LocalContentColor.current else Color.Unspecified)
-}
 
 internal fun providerNames(c: Connections): String = Provider.entries.filter { p -> p.id in c.available || c.connected.any { it.provider == p.id } }.joinToString { it.label }
 internal fun hasConnections(c: Connections): Boolean = c.available.isNotEmpty() || c.connected.isNotEmpty()

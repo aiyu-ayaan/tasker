@@ -44,7 +44,6 @@ import com.aiyu.tasker.ui.parts.rememberCopy
 import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.aiyu.tasker.library.R as Own
 
 /** As the server takes it, `REPO` in `src/shared/github.ts`. */
 private val RepoPath = Regex("[\\w.-]{1,39}/[\\w.-]{1,100}")
@@ -116,7 +115,7 @@ private fun ConnectGithub(lead: String?, again: Boolean = false) {
     var failed by remember { mutableStateOf(false) }
     val button: @Composable () -> Unit = {
         Button({ failed = runCatching { uris.openUri(t.githubConnectUrl()) }.isFailure }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Icon(painterResource(Own.drawable.ic_github), null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+            Icon(painterResource(R.drawable.ic_github), null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
             Text(stringResource(if (again) R.string.github_again else R.string.github_connect))
         }
         if (failed) Text(stringResource(R.string.no_browser), color = MaterialTheme.colorScheme.error)
@@ -553,7 +552,7 @@ private fun GithubConnection(github: Github) {
     val action = stringResource(R.string.disconnect)
     Block(null) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(Own.drawable.ic_github), null)
+            Icon(painterResource(R.drawable.ic_github), null)
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.github_line), style = MaterialTheme.typography.titleMedium)
                 Quiet(pluralStringResource(R.plurals.github_projects, github.syncs.size, account.login, github.syncs.size))

@@ -34,4 +34,11 @@
     <string name="to_sign_in">Already have an account? Sign in</string>
     <string name="back_to_sign_in">Back to sign in</string>
     <string name="forgot">Forgot your password? The administrator of this server can send you a link.</string>
+    <string name="sign_in_or">or</string>
+    <string name="sign_in_with">Continue with %1$s</string>
+    <string name="whose_title">Whose %1$s account is this?</string>
+    <string name="whose_lead">%1$s is not connected to an account here yet. If you have one, sign in to it once, and from then on %2$s opens it. The emails may differ.</string>
+    <string name="whose_taken">There is already an account with this email. Sign in to it once to connect %1$s. If it has no password, sign in the way you usually do, then connect %1$s in the settings.</string>
+    <string name="whose_connect">Connect and sign in</string>
+    <string name="whose_new">I am new here: create an account</string>
 </resources>
