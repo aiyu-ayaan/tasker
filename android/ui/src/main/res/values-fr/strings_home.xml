@@ -1,0 +1,10 @@
+<resources>
+    <string name="nav_more">Plus</string>
+    <string name="new_page_in">Nouvelle page dans %1$s</string>
+    <string name="quick_hint">Titre. Les lignes suivantes forment la description.</string>
+    <string name="create_open">Créer et ouvrir</string>
+    <string name="create_refine">Créer et affiner dans Godot</string>
+    <string name="clear_selection">Effacer la sélection</string>
+    <string name="group_selected">Regrouper sous une nouvelle tâche</string>
+    <string name="session_ended_text">Votre session est terminée. Reconnectez-vous pour continuer.</string>
+</resources>

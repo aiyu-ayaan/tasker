@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">« %1$s » a été modifié à deux endroits</string>
+    <string name="clash_hint">%1$s : les deux versions ont modifié la même chose. Laquelle conserver ?</string>
+    <string name="clash_gone">« %1$s » n\'est plus là</string>
+    <string name="clash_gone_hint">L\'élément a été supprimé ou archivé ailleurs pendant que vous le modifiiez. Le conserver avec votre modification ou le laisser tel quel là-bas ?</string>
+    <string name="clash_not_in_trash">Il ne se trouve pas dans une corbeille que vous pouvez ouvrir et ne peut donc pas être restauré d\'ici. Votre version peut être copiée.</string>
+    <string name="clash_mine">Votre version</string>
+    <string name="clash_theirs">L\'autre version</string>
+    <string name="clash_keep_mine">Garder la mienne</string>
+    <string name="clash_keep_theirs">Garder l\'autre</string>
+    <string name="clash_keep_both">Garder les deux</string>
+    <string name="clash_anew">L\'écrire à nouveau</string>
+    <string name="clash_save_anew">Enregistrer ceci</string>
+    <string name="clash_keep">Le garder</string>
+    <string name="clash_leave_deleted">Le laisser supprimé</string>
+    <string name="clash_later">Décider plus tard</string>
+    <string name="clash_waiting">Choisir entre les versions (%1$d)</string>
+    <string name="clash_more">Encore %1$d à trancher après celui-ci</string>
+    <string name="clash_copy_of">Copie : %1$s</string>
+    <string name="clash_copy_other">Le copier</string>
+    <string name="clash_field">%1$s : %2$s</string>
+    <string name="clash_description">Description</string>
+    <string name="clash_place">Emplacement</string>
+    <string name="clash_other">Autres détails</string>
+    <string name="clash_status">Statut</string>
+    <string name="clash_group">Groupe</string>
+    <string name="clash_project">Projet</string>
+    <string name="clash_labels">Étiquettes</string>
+    <string name="clash_yes">Oui</string>
+    <string name="clash_no">Non</string>
+</resources>
