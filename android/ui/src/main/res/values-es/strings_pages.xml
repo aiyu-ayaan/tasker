@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">En progreso</string>
+    <string name="up_next">A continuación</string>
+    <string name="pages">Páginas</string>
+    <string name="today">Hoy</string>
+    <string name="yesterday">Ayer</string>
+    <string name="more_in_plan">%1$d más en el plan</string>
+    <string name="nothing_in_progress">Nada en progreso. Toma una de abajo.</string>
+    <string name="no_tasks">Aún no hay tareas</string>
+    <string name="no_tasks_hint">Añade una con el botón más.</string>
+    <string name="no_pages">Aún no hay páginas</string>
+    <string name="no_pages_hint">Anota ideas, reuniones y listas. Escribe $ para mencionar una tarea.</string>
+    <string name="tasks_done">%1$d de %2$d tareas hechas</string>
+    <string name="full_size">Abrir a tamaño completo</string>
+    <string name="edited_at">Editado %1$s</string>
+    <string name="subpages">Subpáginas</string>
+    <string name="page_full">Esta página es demasiado larga para guardarse. Mueve una parte a otra página.</string>
+    <string name="also_here">También aquí: %1$s</string>
+    <string name="person_writing">Escribiendo</string>
+    <string name="person_idle">Inactivo</string>
+    <string name="guest_n">Invitado %1$d</string>
+    <string name="guest_named">%1$s (invitado)</string>
+    <string name="page_icon">Icono</string>
+    <string name="add_icon">Añadir icono</string>
+    <string name="other_icon">Otro emoji</string>
+    <string name="remove_icon">Quitar icono</string>
+    <string name="image_kind">No se pueden subir imágenes GIF ni SVG. Elige una foto, PNG, JPEG o WebP.</string>
+    <string name="image_unreadable">No se pudo leer esta imagen. Elige otra.</string>
+    <string name="drawing_edit">Editar “%1$s”</string>
+    <string name="drawing_editor_hint">Toca el dibujo para cambiarlo. Atrás lo cierra y guarda.</string>
+    <string name="catalog">Catálogo</string>
+    <string name="choose_page">¿Qué página?</string>
+</resources>
