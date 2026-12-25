@@ -4,19 +4,13 @@
 
 # Tasker agent plugin
 
-### Your AI agent keeps your project plan up to date, without being reminded
-
-Plans, tasks, decisions and docs go into [Tasker](https://github.com/aiyu-ayaan/tasker) from the start of every session.
+A plugin that makes AI coding agents record plans, tasks, decisions and docs in
+[Tasker](https://github.com/aiyu-ayaan/tasker), from the start of every session.
 
 [![Version](https://img.shields.io/github/v/release/aiyu-ayaan/tasker-agent-plugin?label=version&logo=github)](https://github.com/aiyu-ayaan/tasker-agent-plugin/releases)
 [![License: MIT](https://img.shields.io/github/license/aiyu-ayaan/tasker-agent-plugin)](LICENSE)
-![Claude Code](https://img.shields.io/badge/Claude%20Code-tried-2ea44f)
-![Codex](https://img.shields.io/badge/Codex-tried-2ea44f)
-![Antigravity](https://img.shields.io/badge/Antigravity-tried-2ea44f)
-![OpenCode](https://img.shields.io/badge/OpenCode-tried-2ea44f)
-![Copilot CLI](https://img.shields.io/badge/Copilot%20CLI-untried-lightgrey)
 
-[**Quick start**](#quick-start) · [**Install**](#install) · [**In Tasker**](#what-it-looks-like-in-tasker) · [**Settings**](#settings) · [**Help**](#when-something-is-wrong)
+[Quick start](#quick-start) · [Install](#install) · [In Tasker](#what-it-looks-like-in-tasker) · [Settings](#settings) · [Help](#when-something-is-wrong)
 
 </div>
 
@@ -24,14 +18,8 @@ Plans, tasks, decisions and docs go into [Tasker](https://github.com/aiyu-ayaan/
   <img src="docs/images/workflow.svg" alt="What happens in a session: the rules arrive, the agent finds the project and reads where it stopped; for every request it opens a task, works, checks and closes it, and Tasker is updated at each step" />
 </p>
 
-## Why
-
-| Without the plugin | With the plugin |
-| --- | --- |
-| You remind the agent to write things down | The rules arrive by themselves at every session start |
-| A new session starts from nothing | It reads "Status and now" and goes on |
-| Decisions are lost in the chat | They are recorded with their reasons |
-| Long rules in your own `CLAUDE.md` | One install, updated in one place |
+Without it you have to remind the agent to write things down, or keep long rules in your own `CLAUDE.md`. With it, a
+session start hook hands the agent those rules. A new session reads "Status and now" in Tasker and goes on from there.
 
 ## Quick start
 
@@ -44,7 +32,7 @@ claude plugin marketplace add aiyu-ayaan/tasker-agent-plugin
 claude plugin install tasker-agent@tasker-agent
 ```
 
-Start a new session. That is all. Other agents: see [Install](#install).
+Then start a new session. For other agents, see [Install](#install).
 
 ## Install
 
