@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private var resetToken by mutableStateOf<String?>(null)
     private var splashSince by mutableStateOf<Long?>(null)
 
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(com.aiyu.tasker.ui.AppLocale.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The system builds the mark to its end, over the app that already starts below; `Splash` goes on from there.
         installSplashScreen().setOnExitAnimationListener { system ->
