@@ -4,7 +4,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { api } from '../api.js';
 import { useBackClose } from '../back.js';
 import { make, useStore } from '../store.js';
-import { CoverSlot } from './Cards.js';
+import { CoverSlot, IconPicks } from './Cards.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /**
@@ -96,10 +96,19 @@ export function MarksDialog({
 
   return (
     <Modal
-      title={tx('dialogs.marks')}
+      title={tx('dialogs.iconCoverMarks')}
       sub={tx('dialogs.forTheProjectTheEmoji', project?.name ?? '')}
       onClose={onClose}
     >
+      {project && (
+        <>
+          <div className="mk-row cover-default">
+            <CoverSlot owner={{ kind: 'icon', item: project }} />
+            <span className="hint">{tx('dialogs.iconOfTheProject')}</span>
+          </div>
+          <IconPicks project={project} />
+        </>
+      )}
       {project && (
         <div className="mk-row cover-default">
           <CoverSlot owner={{ kind: 'project', item: project }} />

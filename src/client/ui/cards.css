@@ -611,6 +611,44 @@
   font-size: 14px;
 }
 
+.cover-slot-pic.icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* The pictures of the gallery to choose an icon from. */
+.icon-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 128px;
+  overflow-y: auto;
+  padding: 2px;
+  margin-bottom: 12px;
+}
+
+.icon-picks button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.icon-picks button:hover,
+.icon-picks button:focus-visible,
+.icon-picks button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}
+
+.icon-picks img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .cover-slot-pic.empty {
   border-style: dashed;
 }

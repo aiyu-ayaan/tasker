@@ -247,12 +247,14 @@ export type CoverOwner =
   | { kind: 'task'; item: Task }
   | { kind: 'project'; item: Project }
   | { kind: 'mark'; item: Mark }
+  /** Not a cover, but chosen the same way: the picture before the project's name. */
+  | { kind: 'icon'; item: Project }
   /** Ein Label an Abschnitten des Designbuchs – sein Bild steht am Projekt. */
   | { kind: 'label'; item: Project; tag: string };
 
 /** Das Bild, das der Halter gerade trägt. */
 export const ownerCover = (o: CoverOwner): string | null =>
-  o.kind === 'label' ? (o.item.labelCovers[o.tag] ?? null) : o.item.coverImageId;
+  o.kind === 'label' ? (o.item.labelCovers[o.tag] ?? null) : o.kind === 'icon' ? o.item.iconImageId : o.item.coverImageId;
 
 /** Für Meldungen: „Titelbild für … gesetzt“. */
 export function coverOwnerLabel(o: CoverOwner): string {
@@ -260,6 +262,7 @@ export function coverOwnerLabel(o: CoverOwner): string {
     case 'task':
       return tx('cards.text', o.item.title || tx('cards.untitled'));
     case 'project':
+    case 'icon':
       return tx('cards.project', o.item.name);
     case 'mark':
       return tx('cards.mark', o.item.emoji, o.item.name);
@@ -275,6 +278,7 @@ function coverProject(o: CoverOwner): string | null {
     case 'mark':
       return o.item.projectId;
     case 'project':
+    case 'icon':
     case 'label':
       return o.item.id;
   }
@@ -350,6 +354,10 @@ export function coverMenu(ws: Workspace, projectId: string | null, imageId: stri
       tx('cards.asCoverImageForProject'),
       projects.map((p) => item({ kind: 'project', item: p }, p.name)),
     ),
+    ...group(
+      tx('cards.asIconForProject'),
+      projects.map((p) => item({ kind: 'icon', item: p }, p.name)),
+    ),
     ...group(tx('cards.asCoverImageForSection'), sections),
     ...group(tx('cards.asCoverImageForMark'), marks),
     ...group(tx('cards.asCoverImageForLabel'), labels),
@@ -373,14 +381,15 @@ export async function setCover(owner: CoverOwner, imageId: string | null): Promi
     const cur = store.ws?.project(owner.item.id)?.labelCovers ?? owner.item.labelCovers;
     const { [owner.tag]: _old, ...rest } = cur;
     await store.patch('project', owner.item.id, { labelCovers: imageId ? { ...rest, [owner.tag]: imageId } : rest });
+  } else if (owner.kind === 'icon') {
+    await store.patch('project', owner.item.id, { iconImageId: imageId });
   } else {
     await store.patch(owner.kind, owner.item.id, { coverImageId: imageId });
   }
   // Die Galerie soll die neue Verwendung sehen.
   refreshGallery();
-  store.say(
-    imageId ? tx('cards.coverImageSetFor', coverOwnerLabel(owner)) : tx('cards.coverImageRemovedFrom', coverOwnerLabel(owner)),
-  );
+  const [set, removed] = owner.kind === 'icon' ? (['cards.iconSetFor', 'cards.iconRemovedFrom'] as const) : (['cards.coverImageSetFor', 'cards.coverImageRemovedFrom'] as const);
+  store.say(tx(imageId ? set : removed, coverOwnerLabel(owner)));
 }
 
 /**
@@ -391,7 +400,7 @@ export async function uploadCover(owner: CoverOwner, list: FileList | File[] | n
   const file = imagesIn(list)[0];
   if (!file) return;
   const store = useStore.getState();
-  store.say(tx('cards.preparingCoverImage'));
+  store.say(tx(owner.kind === 'icon' ? 'imageDrop.preparingImage' : 'cards.preparingCoverImage'));
   try {
     const { imageMaxKb, imageMaxEdge, coverImageFolder } = store.settings;
     const prepared = await prepareImage(file, {
@@ -399,7 +408,7 @@ export async function uploadCover(owner: CoverOwner, list: FileList | File[] | n
       maxEdge: imageMaxEdge,
     });
     const projectId = coverProject(owner);
-    const folderId = await topFolder(projectId, coverImageFolder);
+    const folderId = owner.kind === 'icon' ? null : await topFolder(projectId, coverImageFolder);
     const meta = await api.addImage({ ...prepared, projectId, folderId });
     await setCover(owner, meta.id);
   } catch (e) {
@@ -543,21 +552,22 @@ export function CoverSlot({ owner }: { owner: Exclude<CoverOwner, { kind: 'task'
   const drop = useFileDrop(owner);
   const id = ownerCover(owner);
   const pick = (): void => file.current?.click();
+  const icon = owner.kind === 'icon';
 
   return (
     <span className={`cover-slot ${drop.over ? 'dz-on' : ''}`} {...drop.events}>
       <span
-        className={`cover-slot-pic ${id ? '' : 'empty'}`}
+        className={`cover-slot-pic ${icon ? 'icon' : ''} ${id ? '' : 'empty'}`}
         role="button"
         tabIndex={0}
         style={id ? { backgroundImage: `url(${imageUrl(id, 'klein')})` } : undefined}
         title={
-          tx('cards.defaultCoverImageForApplies', coverOwnerLabel(owner)) +
+          (icon ? '' : tx('cards.defaultCoverImageForApplies', coverOwnerLabel(owner))) +
           (id
             ? tx('cards.clickDragAnImageHere')
             : tx('cards.clickDragAnImageHere2'))
         }
-        aria-label={tx('cards.coverImageFor', coverOwnerLabel(owner))}
+        aria-label={tx(icon ? 'cards.iconFor' : 'cards.coverImageFor', coverOwnerLabel(owner))}
         onClick={pick}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -576,8 +586,8 @@ export function CoverSlot({ owner }: { owner: Exclude<CoverOwner, { kind: 'task'
       {id && (
         <button
           className="icon-btn cover-slot-del"
-          title={tx('cards.removeCoverImage')}
-          aria-label={tx('cards.removeCoverImageFrom', coverOwnerLabel(owner))}
+          title={tx(icon ? 'cards.removeIconImage' : 'cards.removeCoverImage')}
+          aria-label={tx(icon ? 'cards.removeIconFrom' : 'cards.removeCoverImageFrom', coverOwnerLabel(owner))}
           onClick={() => void setCover(owner, null)}
         >
           ✕
@@ -594,6 +604,29 @@ export function CoverSlot({ owner }: { owner: Exclude<CoverOwner, { kind: 'task'
         }}
       />
     </span>
+  );
+}
+
+/** The pictures of the project's own gallery, to choose its icon from. */
+export function IconPicks({ project }: { project: Project }) {
+  const { images, loadImages } = useStore();
+  useEffect(() => void loadImages(), [loadImages]);
+  const own = images.filter((b) => b.projectId === project.id && !b.deletedAt);
+  if (!own.length) return null;
+  return (
+    <div className="icon-picks" role="group" aria-label={tx('cards.iconFromGallery')}>
+      {own.map((b) => (
+        <button
+          key={b.id}
+          title={b.name}
+          aria-label={b.name}
+          aria-pressed={b.id === project.iconImageId}
+          onClick={() => void setCover({ kind: 'icon', item: project }, b.id === project.iconImageId ? null : b.id)}
+        >
+          <img src={imageUrl(b.id, 'klein')} alt="" loading="lazy" />
+        </button>
+      ))}
+    </div>
   );
 }
 

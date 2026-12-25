@@ -364,7 +364,15 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
     { label: tx('rowMenu.rename'), kbd: tx('rowMenu.doubleClick'), onSelect: () => store.setEditProject(p.id) },
     // Im selben Dialog steht das Titelbild des Projekts.
     { label: tx('rowMenu.marksCoverImage'), onSelect: () => store.openMarks(p.id) },
-    { label: tx('rowMenu.icon'), sub: iconItems(PROJECT_ICONS, p.icon, (icon) => void store.patch('project', p.id, { icon })) },
+    {
+      label: tx('rowMenu.icon'),
+      sub: [
+        // An emoji chosen now has to show, so the picture before it goes.
+        ...iconItems(PROJECT_ICONS, p.iconImageId ? '' : p.icon, (icon) => void store.patch('project', p.id, { icon, ...(p.iconImageId ? { iconImageId: null } : {}) })),
+        { label: tx('rowMenu.iconImage'), check: !!p.iconImageId, onSelect: () => store.openMarks(p.id) },
+        ...(p.iconImageId ? [{ label: tx('cards.removeIconImage'), onSelect: () => void store.patch('project', p.id, { iconImageId: null }) }] : []),
+      ],
+    },
     {
       label: tx('rowMenu.colour'),
       sub: PROJECT_COLORS.map(([color, name]) => ({

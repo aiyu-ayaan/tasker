@@ -207,6 +207,19 @@ kbd {
   line-height: 1;
 }
 
+.proj-img {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: cover;
+  vertical-align: -4px;
+}
+
+.proj-img[hidden] {
+  display: none;
+}
+
 .linkish {
   color: var(--accent);
   text-align: left;
