@@ -28,6 +28,10 @@
   margin-top: 0;
 }
 
+.admin-width > .ai-card:has(.ai-table) {
+  grid-column: 1 / -1;
+}
+
 .admin-grid {
   margin-top: 16px;
 }
@@ -778,12 +782,16 @@
 }
 
 .health-tiles dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
   margin: 2px 0 0;
   font: 700 28px var(--display);
 }
 
 .health-tiles small {
-  margin-left: 10px;
+  white-space: nowrap;
   color: var(--muted);
   font: 13px var(--body);
 }

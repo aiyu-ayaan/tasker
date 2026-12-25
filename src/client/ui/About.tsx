@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { version, buildNumber } from '../../../package.json';
 import { REPO } from '../../shared/updates.mjs';
 import { tx } from '../../shared/i18n/index.js';
@@ -19,6 +20,8 @@ function Link({ label, hint, href }: { label: string; hint: string; href: string
 
 /** `licences`: whether their list is open instead. */
 export function About({ licences, setLicences }: { licences: boolean; setLicences: (open: boolean) => void }) {
+  const back = useRef(false);
+  if (licences) back.current = true;
   if (licences) return <Licences onBack={() => setLicences(false)} />;
   return (
     <>
@@ -41,7 +44,7 @@ export function About({ licences, setLicences }: { licences: boolean; setLicence
       <Link label={tx('settings.source')} hint={`github.com/${REPO}`} href={SOURCE} />
       <Link label={tx('about.license')} hint={tx('about.licenseHint')} href={`${SOURCE}/blob/master/LICENSE`} />
       <Row label={tx('about.libraries')} hint={tx('about.librariesHint')}>
-        <button className="btn" onClick={() => setLicences(true)}>
+        <button className="btn" autoFocus={back.current} onClick={() => setLicences(true)}>
           {tx('settings.open')}
         </button>
       </Row>

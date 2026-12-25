@@ -21,6 +21,9 @@ type Section = (typeof SECTIONS)[number];
 /** The open section stands in the address, so that a reload and going back keep it. */
 const opened = (): Section => SECTIONS.find((s) => location.hash === `#${s}`) ?? (location.hash.startsWith('#oauth-') ? 'signIn' : location.hash.startsWith('#backup-') ? 'backup' : SECTIONS[0]);
 
+/** On a phone the sections are a strip that scrolls sideways. */
+const inView = (el: HTMLElement | null): void => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
 /** The administration of the server: a page of its own, with the same accounts and sessions as the app. */
 export function Admin() {
   const [account, setAccount] = useState<Account | null>();
@@ -74,7 +77,7 @@ export function Admin() {
       <nav className="set-nav" aria-label={tx('admin.title')}>
         <h2>{tx('admin.title')}</h2>
         {SECTIONS.map((s) => (
-          <a key={s} href={`#${s}`} aria-current={section === s ? 'page' : undefined}>
+          <a key={s} href={`#${s}`} aria-current={section === s ? 'page' : undefined} ref={section === s ? inView : undefined}>
             {tx(`settings.${s}`)}
           </a>
         ))}
