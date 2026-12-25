@@ -45,11 +45,16 @@ private val Cells = Regex("""[ \t]*\|[ \t]*""")
 private val Links = Regex("""\[([^]]*)]\([^)]*\)""")
 private val Leads = Regex("""(?m)^\s*(?:[-*+>]\s+|\d+\.\s+|#+\s+)?(?:\[[ xX]]\s+)?""")
 private val Signs = Regex("""[*_`~]+|[▾▸▥⟳] ?|(?<=`)\$|\$(?=`)""")
+/** TeX, inline or a block: its signs are not Markdown. */
+private val Formulas = Regex("""(?m)\$\`([^`\n]*)`\$|^[ \t]*```math[ \t]*\n([\s\S]*?)(?:\n[ \t]*```[ \t]*$|\z)""")
 
 /** The beginning of a page without its Markdown, numbers of tasks turned into their titles. */
 internal fun excerpt(md: String, ws: Workspace): String {
-    val plain = md.take(600).replace(Frames, "").replace(Marks, "").replace(Links, "$1").replace(Cells, "  ").replace(Leads, "").replace(Signs, "").trim()
-    return REF_PATTERN.replace(plain) { m -> m.groupValues[1] + (ws.tasks.find { it.ref == m.groupValues[2].toInt() }?.title?.ifBlank { null } ?: "$${m.groupValues[2]}") }
+    val formulas = mutableListOf<String>()
+    val held = Formulas.replace(md.take(600)) { m -> formulas += (m.groups[1] ?: m.groups[2])!!.value; "\u0000${formulas.lastIndex}\u0000" }
+    val plain = held.replace(Frames, "").replace(Marks, "").replace(Links, "$1").replace(Cells, "  ").replace(Leads, "").replace(Signs, "").trim()
+    val named = REF_PATTERN.replace(plain) { m -> m.groupValues[1] + (ws.tasks.find { it.ref == m.groupValues[2].toInt() }?.title?.ifBlank { null } ?: "$${m.groupValues[2]}") }
+    return formulas.foldIndexed(named) { i, text, tex -> text.replace("\u0000$i\u0000", tex) }
 }
 
 /** What is worked on, what comes next, and the pages by the day they were last written on. */

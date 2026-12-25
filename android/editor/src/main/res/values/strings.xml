@@ -91,6 +91,7 @@
     <string name="editor_equation_inline">Equation in the line</string>
     <string name="editor_equation_empty">Empty equation</string>
     <string name="editor_equation_wrong">This is not valid TeX</string>
+    <string name="editor_equation_large">This formula is too large to draw.</string>
     <string name="editor_equation_edit">Edit the equation</string>
     <plurals name="editor_columns">
         <item quantity="one">%d column</item>

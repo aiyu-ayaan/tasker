@@ -14,10 +14,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.store.*
@@ -50,7 +52,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
             // With a rail the panel is narrow for its names: only the chosen project has the button, the others in their menu.
             val adds = (!rail || current) && state.mayEdit(p.id) && (pages.isNotEmpty() || p.mode != ProjectMode.Tasks)
             Entry(current, depth, { t.setScope(p.id); onDone() }, { shell.menu(p.name) { projectMenu(shell, p.id, onDone) } }, tight = rail) {
-                ProjectMark(p, 14.dp)
+                MarkSlot { ProjectMark(p, 14.dp) }
                 Column(Modifier.weight(1f)) { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall); boot.access[p.id]?.owner?.let { Small(stringResource(R.string.shared_by, it.name)) } }
                 withSubProjects(ws.projects, p.id).sumOf { open[it] ?: 0 }.takeIf { it > 0 && !(rail && adds) }?.let { Small(it.toString()) }
                 // Beside a rail the two buttons stand without a gap between them.
@@ -76,7 +78,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
             }
             if (state.file == null) {
                 item { SectionTitle(stringResource(R.string.projects), Modifier.padding(start = 12.dp)) { if (state.account != null) IconButton({ shell.open(Layer.NewProject(null)); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_project)) } } }
-                item { Entry(state.scope == TaskerState.ALL, 0, { t.setScope(TaskerState.ALL); onDone() }) { Icon(Icons.Rounded.Workspaces, null, Modifier.size(18.dp)); Text(stringResource(R.string.all_projects), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Small(open.values.sum().toString()) } }
+                item { Entry(state.scope == TaskerState.ALL, 0, { t.setScope(TaskerState.ALL); onDone() }) { MarkSlot { Icon(Icons.Rounded.Workspaces, null, Modifier.size(18.dp)) }; Text(stringResource(R.string.all_projects), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Small(open.values.sum().toString()) } }
             }
             tree.forEach { project(it, 0) }
             if (foreign.isNotEmpty() || boot.sharedNotes.isNotEmpty()) {
@@ -97,6 +99,11 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
         }
     }
 }
+
+/** One width for picture, dot and emoji, so the names line up. A minimum only: an emoji in large text is never cut. */
+@Composable
+private fun MarkSlot(mark: @Composable () -> Unit) =
+    Box(Modifier.widthIn(min = with(LocalDensity.current) { 24.sp.toDp() }.coerceAtLeast(24.dp)), Alignment.Center) { mark() }
 
 /** Who one is, and the way to the settings: always at the foot of the drawer. */
 @Composable

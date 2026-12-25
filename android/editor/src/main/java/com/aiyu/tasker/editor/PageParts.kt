@@ -44,17 +44,24 @@ private const val TEX_MAX = 4000
 private const val EDGE_MAX = 20_000
 
 /** Bounds of its own keep the library from going in circles or too deep. */
-private fun drawn(context: Context, tex: String, size: Float, colour: Int): RaTeXRenderer? {
-    if (tex.length > TEX_MAX) return null
+private fun drawn(context: Context, tex: String, size: Float, colour: Int): Pair<RaTeXRenderer?, Int> {
+    val wrong = null to R.string.editor_equation_wrong
+    val large = null to R.string.editor_equation_large
+    if (tex.length > TEX_MAX) return large
     return try {
         RaTeXFontLoader.ensureLoaded(context)
-        RaTeXRenderer(RaTeXEngine.parseBlocking(tex, color = colour), size, RaTeXFontLoader::getTypeface).takeIf { it.widthPx > 0 && it.widthPx <= EDGE_MAX && it.totalHeightPx <= EDGE_MAX }
+        val picture = RaTeXRenderer(RaTeXEngine.parseBlocking(tex, color = colour), size, RaTeXFontLoader::getTypeface)
+        when {
+            picture.widthPx <= 0 -> wrong
+            picture.widthPx > EDGE_MAX || picture.totalHeightPx > EDGE_MAX -> large
+            else -> picture to 0
+        }
     } catch (_: Exception) {
-        null
+        wrong
     }
 }
 
-/** An equation as it looks; what is not valid TeX shows its source. */
+/** An equation as it looks; what cannot be drawn shows its source. */
 @Composable
 internal fun Equation(tex: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -62,13 +69,13 @@ internal fun Equation(tex: String, modifier: Modifier = Modifier) {
     val colour = colors.onSurface.toArgb()
     val context = LocalContext.current.applicationContext
     // `null` until the first one is ready; then the last one stays while the next is made.
-    val made by produceState<Pair<String, RaTeXRenderer?>?>(null, tex, size, colour) { value = withContext(Dispatchers.Default) { tex to drawn(context, tex, size, colour) } }
-    val picture = made?.second
+    val made by produceState<Pair<RaTeXRenderer?, Int>?>(null, tex, size, colour) { value = withContext(Dispatchers.Default) { drawn(context, tex, size, colour) } }
+    val picture = made?.first
     when {
         tex.isBlank() -> Text(stringResource(R.string.editor_equation_empty), modifier, colors.onSurfaceVariant)
         made == null -> Spacer(modifier.height(48.dp))
         picture == null -> Column(modifier.background(colors.errorContainer, MaterialTheme.shapes.small).padding(12.dp)) {
-            Text(stringResource(R.string.editor_equation_wrong), color = colors.onErrorContainer, style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(made!!.second), color = colors.onErrorContainer, style = MaterialTheme.typography.labelMedium)
             Text(tex, color = colors.onErrorContainer, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
         }
         else -> Box(modifier.horizontalScroll(rememberScrollState())) {

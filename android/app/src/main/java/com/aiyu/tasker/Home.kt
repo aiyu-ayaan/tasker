@@ -352,7 +352,7 @@ private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, back: ()
                             Icon(view.icon, null)
                             Text(stringResource(view.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        else Row(Modifier.clip(MaterialTheme.shapes.medium).clickable(menu, onClick = openDrawer), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        else Row(Modifier.clip(MaterialTheme.shapes.medium).clickable(menu, onClick = openDrawer).padding(horizontal = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                             if (project != null) ProjectMark(project, 14.dp)
                             Text(project?.name ?: stringResource(R.string.all_projects), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }

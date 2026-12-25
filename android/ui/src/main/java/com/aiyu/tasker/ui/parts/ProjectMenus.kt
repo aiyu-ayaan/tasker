@@ -53,7 +53,7 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
     val p = ws.project(id) ?: return emptyList()
     val t = shell.tasker
     val copy = rememberCopy()
-    val open = MenuItem.Entry(stringResource(R.string.open)) { t.setScope(id) }
+    val open = MenuItem.Entry(stringResource(R.string.open)) { t.setScope(id); onPage() }
     val copyLink = MenuItem.Entry(stringResource(R.string.copy_link)) { copy(t.api.shareLink(id)) }
     // As `addPage`, which lives with the pages.
     val newPage = MenuItem.Entry(stringResource(R.string.new_page)) { shell.scope.attempt(shell) { t.openNote(t.addNote(id, null)) }; onPage() }
@@ -74,7 +74,8 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
         MenuItem.Entry(stringResource(R.string.new_subproject)) { shell.open(Layer.NewProject(id)) },
         MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) },
     ) + listOfNotNull(
-        MenuItem.Entry(stringResource(R.string.github_keep)) { shell.open(Layer.GithubKeep(id)) }.takeIf { state.github?.on == true },
+        // `onPage` first: beside a rail it also takes away the screens that lie over the view.
+        MenuItem.Entry(stringResource(R.string.github_keep)) { onPage(); shell.open(Layer.GithubKeep(id)) }.takeIf { state.github?.on == true },
     ) + listOf(
         MenuItem.Entry(rename) { shell.prompt = Prompt(rename, p.name, action = save) { t.patch("project", id, mapOf("name" to JsonPrimitive(it))) } },
         MenuItem.Entry(stringResource(R.string.marks_cover)) { shell.open(Layer.Marks(id)) },
