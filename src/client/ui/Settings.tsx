@@ -14,7 +14,7 @@ import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
 import { ProviderIcon } from '../ProviderIcon.js';
-import { tx } from '../../shared/i18n/index.js';
+import { LANGUAGES, getLocaleChoice, languageName, setLocale, tx } from '../../shared/i18n/index.js';
 import { message, Row } from './setParts.js';
 
 // Only where the desktop app runs the server: elsewhere they stand in the admin panel.
@@ -352,6 +352,22 @@ function Appearance() {
   const { settings, setTheme, setFont, setHeadingTitles } = useStore();
   return (
     <>
+      <Row label="Language" hint={tx('settings.themeHint')}>
+        <select
+          aria-label="Language"
+          value={getLocaleChoice()}
+          onChange={(e) => {
+            void setLocale(e.target.value).then(() => location.reload());
+          }}
+        >
+          <option value="">{tx('icons.system')}</option>
+          {LANGUAGES.map((tag) => (
+            <option key={tag} value={tag}>
+              {languageName(tag)}
+            </option>
+          ))}
+        </select>
+      </Row>
       <Row label={tx('settings.theme')} hint={tx('settings.themeHint')}>
         <div className="seg" role="radiogroup" aria-label={tx('settings.theme')}>
           {(['system', 'light', 'dark'] as Settings['theme'][]).map((t) => (

@@ -39,7 +39,7 @@
   color: var(--ink);
   font: inherit;
   font-size: 13.5px;
-  text-align: left;
+  text-align: start;
   text-decoration: none;
   cursor: pointer;
 }
@@ -96,7 +96,8 @@
 }
 
 .set-pane header {
-  padding: 0 40px 14px 0;
+  padding-block: 0 14px;
+  padding-inline: 0 40px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 6px;
 }
@@ -125,7 +126,7 @@
 .set-close {
   position: absolute;
   top: 14px;
-  right: 14px;
+  inset-inline-end: 14px;
 }
 
 .set-row {
@@ -411,12 +412,12 @@
   }
 
   :where(.admin) .set-pane header {
-    padding-right: 0;
+    padding-inline-end: 0;
   }
 
   :where(.admin) .set-close {
     top: 8px;
-    right: 8px;
+    inset-inline-end: 8px;
   }
 }
 
@@ -450,7 +451,7 @@
   }
 
   .set:not(.admin) .set-pane header {
-    padding-right: 36px;
+    padding-inline-end: 36px;
   }
 
   .set-back {
@@ -460,7 +461,7 @@
 
   .set:not(.admin) .set-close {
     top: 10px;
-    right: 8px;
+    inset-inline-end: 8px;
   }
 }
 
@@ -468,7 +469,7 @@
 .ask-n {
   display: inline-block;
   min-width: 18px;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   padding: 0 5px;
   border-radius: 9px;
   background: var(--accent);
@@ -491,8 +492,8 @@
 
 .ag-ask blockquote {
   margin: 0 0 10px;
-  padding-left: 10px;
-  border-left: 3px solid var(--line-strong);
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--line-strong);
   color: var(--muted);
 }
 
