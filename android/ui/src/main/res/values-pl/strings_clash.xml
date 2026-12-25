@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">Element „%1$s” został zmieniony w dwóch miejscach</string>
+    <string name="clash_hint">%1$s: obie wersje zmieniły to samo. Którą zachować?</string>
+    <string name="clash_gone">Element „%1$s” już nie istnieje</string>
+    <string name="clash_gone_hint">Został usunięty lub zarchiwizowany gdzie indziej podczas Twojej edycji. Zachować go z Twoimi zmianami czy pozostawić tak jak tam?</string>
+    <string name="clash_not_in_trash">Nie znajduje się w koszu, który możesz otworzyć, więc nie można go stąd przywrócić. Twoją wersję można skopiować.</string>
+    <string name="clash_mine">Twoja wersja</string>
+    <string name="clash_theirs">Druga wersja</string>
+    <string name="clash_keep_mine">Zachowaj moją</string>
+    <string name="clash_keep_theirs">Zachowaj drugą</string>
+    <string name="clash_keep_both">Zachowaj obie</string>
+    <string name="clash_anew">Napisz od nowa</string>
+    <string name="clash_save_anew">Zapisz to</string>
+    <string name="clash_keep">Zachowaj</string>
+    <string name="clash_leave_deleted">Pozostaw usunięte</string>
+    <string name="clash_later">Zdecyduj później</string>
+    <string name="clash_waiting">Wybierz między wersjami (%1$d)</string>
+    <string name="clash_more">Pozostało jeszcze %1$d do rozstrzygnięcia</string>
+    <string name="clash_copy_of">Kopia: %1$s</string>
+    <string name="clash_copy_other">Skopiuj</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">Opis</string>
+    <string name="clash_place">Miejsce</string>
+    <string name="clash_other">Pozostałe szczegóły</string>
+    <string name="clash_status">Status</string>
+    <string name="clash_group">Grupa</string>
+    <string name="clash_project">Projekt</string>
+    <string name="clash_labels">Etykiety</string>
+    <string name="clash_yes">Tak</string>
+    <string name="clash_no">Nie</string>
+</resources>
