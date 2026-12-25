@@ -1,0 +1,10 @@
+<resources>
+    <string name="nav_more">ਹੋਰ</string>
+    <string name="new_page_in">%1$s ਵਿੱਚ ਨਵਾਂ ਪੰਨਾ</string>
+    <string name="quick_hint">ਸਿਰਲੇਖ। ਅਗਲੀਆਂ ਸਤਰਾਂ ਵੇਰਵਾ ਬਣ ਜਾਂਦੀਆਂ ਹਨ।</string>
+    <string name="create_open">ਬਣਾਓ ਅਤੇ ਖੋਲ੍ਹੋ</string>
+    <string name="create_refine">ਬਣਾਓ ਅਤੇ Godot ਵਿੱਚ ਸੁਧਾਰੋ</string>
+    <string name="clear_selection">ਚੋਣ ਸਾਫ਼ ਕਰੋ</string>
+    <string name="group_selected">ਨਵੇਂ ਕੰਮ ਹੇਠ ਸਮੂਹਬੱਧ ਕਰੋ</string>
+    <string name="session_ended_text">ਤੁਹਾਡਾ ਸੈਸ਼ਨ ਖਤਮ ਹੋ ਗਿਆ ਹੈ। ਜਾਰੀ ਰੱਖਣ ਲਈ ਦੁਬਾਰਾ ਸਾਈਨ ਇਨ ਕਰੋ।</string>
+</resources>
