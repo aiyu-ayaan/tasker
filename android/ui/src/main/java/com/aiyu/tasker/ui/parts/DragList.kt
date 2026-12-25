@@ -1,5 +1,6 @@
 package com.aiyu.tasker.ui.parts
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
@@ -47,6 +48,9 @@ class DragList(val list: LazyListState, private val haptic: HapticFeedback) {
     var drop: (dragged: String, over: String, y: Float) -> DragOver? = { _, _, _ -> null }
     var menu: (String) -> Unit = {}
 
+    /** The finger has moved since the row was lifted. */
+    internal var moving by mutableStateOf(false)
+        private set
     private var down: String? = null
     private var ownHold = false
     private var finger by mutableFloatStateOf(0f)
@@ -92,7 +96,6 @@ class DragList(val list: LazyListState, private val haptic: HapticFeedback) {
                 lifted = key
                 finger = first.position.y
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                var moved = false
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val c = event.changes.firstOrNull { it.id == first.id } ?: break
@@ -101,20 +104,23 @@ class DragList(val list: LazyListState, private val haptic: HapticFeedback) {
                     event.changes.forEach { it.consume() }
                     if (cancelled) break
                     finger = c.position.y
-                    if ((c.position - first.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                    if ((c.position - first.position).getDistance() > viewConfiguration.touchSlop) moving = true
+                    if (lifted == null) break
                     if (!c.pressed) {
-                        if (!moved) menu(key) else { hover(); over?.commit?.invoke() }
+                        if (!moving) menu(key) else { hover(); over?.commit?.invoke() }
                         break
                     }
-                    if (moved) hover()
+                    if (moving) hover()
                 }
             } finally {
                 down = null
-                lifted = null
-                over = null
+                cancel()
             }
         }
     }
+
+    /** Puts the row back where it was. */
+    internal fun cancel() { lifted = null; over = null; moving = false }
 
     /** Near the upper and lower edge the list moves on by itself. */
     internal suspend fun scroll(edge: Float, step: Float) {
@@ -139,8 +145,10 @@ fun rememberDragList(list: LazyListState): DragList {
     val haptic = LocalHapticFeedback.current
     val drag = remember(list, haptic) { DragList(list, haptic) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    LaunchedEffect(drag, drag.lifted != null) {
-        if (drag.lifted != null) with(density) { drag.scroll(64.dp.toPx(), 12.dp.toPx()) }
+    // Going back while dragging only ends the dragging.
+    BackHandler(drag.lifted != null) { drag.cancel() }
+    LaunchedEffect(drag, drag.moving) {
+        if (drag.moving) with(density) { drag.scroll(64.dp.toPx(), 12.dp.toPx()) }
     }
     return drag
 }

@@ -67,6 +67,7 @@
     <string name="bg_replace">Replace background image …</string>
     <string name="bg_remove">Remove background image</string>
     <string name="print_pdf">Print as PDF</string>
+    <string name="print_missing">Some pictures could not be loaded. They are missing in the document.</string>
     <string name="print_sub">Design book · %1$d sections, %2$d settled</string>
     <string name="print_pillar">Pillar</string>
     <string name="print_decision">Decision</string>

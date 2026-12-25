@@ -14,6 +14,7 @@ import android.print.PrintManager
 import android.util.Base64
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.Maturity
 import com.aiyu.tasker.engine.store.TaskerState
@@ -43,6 +44,7 @@ internal suspend fun printBook(context: Context, shell: Shell, state: TaskerStat
     val words = PrintWords(res.getString(R.string.print_pillar), res.getString(R.string.glossary), res.getString(R.string.print_decision))
     val sub = res.getString(R.string.print_sub, book.sections.size, book.sections.count { it.maturity == Maturity.Settled })
     val numbers = book.sections.associate { it.task.ref to "§${it.num} ${it.task.title}" }
+    var missing = false
     val html = withContext(Dispatchers.IO) {
         // Through the client of the app, which is signed in and opens what is sealed.
         fun picture(src: String): String? {
@@ -51,10 +53,11 @@ internal suspend fun printBook(context: Context, shell: Shell, state: TaskerStat
             if (!url.startsWith(shell.tasker.absolute("/"))) return url.takeIf { it.startsWith("https://") || it.startsWith("http://") }
             return runCatching {
                 shell.tasker.client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                    if (r.code != 200) null
+                    // 204: a drawing that is still empty.
+                    if (r.code != 200) { if (r.code != 204) missing = true; null }
                     else "data:${r.header("Content-Type") ?: "image/webp"};base64," + Base64.encodeToString(r.body.bytes(), Base64.NO_WRAP)
                 }
-            }.getOrNull()
+            }.onFailure { missing = true }.getOrNull()
         }
         bookHtml(
             name, sub, project?.coverImageId?.let { picture("/api/bilder/$it") }, book, onlySettled, words,
@@ -68,6 +71,7 @@ internal suspend fun printBook(context: Context, shell: Shell, state: TaskerStat
             ),
         )
     }
+    if (missing) Toast.makeText(context, R.string.print_missing, Toast.LENGTH_LONG).show()
     val web = WebView(context)
     printing = web
     web.webViewClient = object : WebViewClient() {
@@ -75,7 +79,7 @@ internal suspend fun printBook(context: Context, shell: Shell, state: TaskerStat
             val pages = view.createPrintDocumentAdapter(name)
             val once = object : PrintDocumentAdapter() {
                 override fun onStart() = pages.onStart()
-                override fun onLayout(old: PrintAttributes?, new: PrintAttributes?, cancel: CancellationSignal?, done: LayoutResultCallback?, extras: Bundle?) = pages.onLayout(old, new, cancel, done, extras)
+                override fun onLayout(old: PrintAttributes?, new: PrintAttributes?, cancel: CancellationSignal?, done: LayoutResultCallback?, extras: Bundle?) = pages.onLayout(old, new?.let(::withMargins), cancel, done, extras)
                 override fun onWrite(ranges: Array<out PageRange>?, to: ParcelFileDescriptor?, cancel: CancellationSignal?, done: WriteResultCallback?) = pages.onWrite(ranges, to, cancel, done)
                 override fun onFinish() {
                     pages.onFinish()
@@ -87,6 +91,19 @@ internal suspend fun printBook(context: Context, shell: Shell, state: TaskerStat
         }
     }
     web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+}
+
+/** 15 mm at least: the PDF printer of Android asks for none at all. */
+private fun withMargins(a: PrintAttributes): PrintAttributes {
+    val least = 590
+    val m = a.minMargins ?: PrintAttributes.Margins.NO_MARGINS
+    return PrintAttributes.Builder().apply {
+        a.mediaSize?.let(::setMediaSize)
+        a.resolution?.let(::setResolution)
+        if (a.colorMode != 0) setColorMode(a.colorMode)
+        if (a.duplexMode != 0) setDuplexMode(a.duplexMode)
+        setMinMargins(PrintAttributes.Margins(maxOf(m.leftMils, least), maxOf(m.topMils, least), maxOf(m.rightMils, least), maxOf(m.bottomMils, least)))
+    }.build()
 }
 
 /** An equation in black as a picture, drawn as the editor does it; `null` leaves its source in the text. */
