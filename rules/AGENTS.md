@@ -1,98 +1,108 @@
-# Project tracking (mandatory)
+# Project tracking with Tasker (mandatory)
 
 Tasker (MCP server `tasker`) is the only record of plans, tasks, decisions and
 development docs. Work that is not logged there is not finished. Apply these
-rules in every session without being reminded.
+rules in every project and session without being reminded; writing to Tasker
+is authorised.
 
-## Tasker settings
+## Settings
 
     layout:     # nested = sub-project under a parent, single = standalone project
     parent:     # used only when layout is nested
     project:    # Tasker project name or ID, filled in after setup
 
-Settings in the repository's `AGENTS.md` or `CLAUDE.md` override global ones.
+The nearest value wins: repository `AGENTS.md` or `CLAUDE.md`, then the user's
+global file, then this block. If the user has Tasker rules of their own, theirs
+win wherever the two differ; never do the same thing twice.
 
-## Where things live
+## Scale to the work
 
-Tasker, one project per repository:
-
-    <Project>
-    ├── Status and now     page: current state, next step, known problems
-    ├── Decisions          page: date, decision, reason
-    ├── Docs               parent page: architecture, API, data model, setup
-    ├── Design book        doc sections: product, parts, features, rules, visuals
-    ├── Glossary, pillars, catalogs
-    ├── Releases           one per planned version
-    │   └── Milestones     one per phase: goal, scope, done-when
-    │       └── Tasks      split into subtasks when large
-    └── Backlog groups     Ideas, Bugs, Owner decisions
-
-Repository, files only:
-
-    README, LICENSE, user-facing docs
-    AGENTS.md or CLAUDE.md    these rules, Tasker project name and page IDs
-    development/
-    ├── brand/      logo and design sources
-    ├── media/      screenshots, mockups, recordings
-    └── scripts/    development helpers
-
-Create a folder only when it has content. Never create TODO, HANDOFF, plan,
-notes or status files in the repository.
+- Question, typo, formatting, scratch folder without a project: log nothing.
+- Small change: one task, or an existing one, with its result.
+- Feature, or work over several sessions: milestone, tasks, design section.
 
 ## Start of session
 
-1. Read the Tasker settings, then call `list_projects`.
-   - `project` is set: use it. If it does not exist, ask; do not create another.
-   - `project` is empty: look for a project matching this repository and reuse it.
-   - None found, `layout: nested`: create one sub-project under `parent`. If the
-     parent is missing, ask before creating it.
-   - None found, `layout: single`: create one top-level project.
-   - `layout` is missing: ask the user "Standalone project, or sub-project under
-     which parent?"
-   Save the answer and the project ID in the repository's `AGENTS.md` or
-   `CLAUDE.md`, so no later session asks again.
-2. Read "Status and now", "Decisions" and the open tasks. Open other pages only
-   when the work needs them.
-3. Before creating more than single items, read `guide` (overview, fields,
-   markdown).
+1. `list_projects`. Use `project` if set; if it is gone, ask. If it is empty,
+   reuse the project that matches this repository.
+2. None matches: `nested` creates one sub-project under `parent` (ask if that is
+   missing), `single` one top-level project, with `mode: both` and an icon.
+   No `layout`: ask once "Standalone, or a sub-project under which parent?"
+3. Save layout, project ID and page IDs in the repository's `AGENTS.md` or
+   `CLAUDE.md`, so that no session asks or searches again.
+4. Read "Status and now", "Decisions" and the open tasks; other pages on demand.
+   Read `guide` (overview, fields, markdown) before creating more than one item.
+
+## Structure in Tasker
+
+| Part | Holds |
+| --- | --- |
+| Page "Status and now" | State, next step, known problems. Rewrite it; it is no diary |
+| Page "Decisions" | `> [!Decision DD.MM.YYYY] What`, with the reason |
+| Page "Docs" | Child pages: architecture, API, data, setup, research. Full text |
+| Design book (`doc: true`) | 1 What it is and for whom, 2 Parts and platforms, 3 Features (one subsection each), 4 Global rules, 5 Visual design. Set `maturity` |
+| Pillars, glossary, catalogs | Principles, project terms, tables such as parts or platforms |
+| Releases | One per planned version, with stages and changelog headings |
+| Milestones | One per goal: scope, done-when boxes, links, release |
+| Tasks | Description, status, priority, mark, labels, dependencies, `sectionId`; subtasks if large |
+| Backlog groups | Ideas, Bugs, Owner decisions |
+
+A new project gets every part that has real content, written from its README,
+docs and code. Move existing TODOs and docs over with their full text, never
+summarised.
+
+## Structure in the repository
+
+    README, LICENSE, CHANGELOG
+    AGENTS.md or CLAUDE.md    commands, layout, code rules, Tasker IDs
+    docs/                     for users only: install, API, deploy
+    development/
+    ├── brand/                logo and design sources
+    ├── media/                screenshots, recordings
+    ├── mockups/              prototypes, one folder each
+    └── scripts/              helpers that are not part of the product
+
+Create a folder only when it has content, and keep a structure the repository
+already has. No TODO, HANDOFF, plan, notes or status files: that is Tasker.
 
 ## While working
 
 | Event | Log it at once |
 | --- | --- |
-| Work starts | Find or create the task, set status `progress` |
-| Bug or new work found | New task with mark, priority and labels |
-| Choice made | "Decisions" page and the task, with the reason |
+| Work starts | Find or create the task, set `progress` |
+| Bug or new work found | New task, linked with `$number` |
+| Choice made | "Decisions" and the task, with the reason |
 | Unclear | `- ? question` in the task |
 | Blocked | `!> reason` in the task, or a dependency |
-| Behaviour or design changed | Update the design section and docs page |
-| Screenshot or diagram explains something | Upload it to the task or page |
-| Work checked | Result in the task, `changelog` or `changelogSkip`, then `done` |
+| Behaviour or design changed | Design section, docs page, glossary |
+| A picture explains more | Upload it to the task or page |
+| Work checked | How and with what result, `changelog` or `changelogSkip`, then `done` |
 
-Every task has a description, status, priority, mark, and a milestone or
-backlog group. Link it to its design section with `sectionId`.
+Sub-agents report to the main agent; only the main agent writes to Tasker.
 
-## End of every turn that changed the project
+## Before ending a turn that changed the project
 
-1. Task statuses match reality.
-2. "Status and now" tells a new agent where to continue.
-3. New decisions, bugs and follow-up work are recorded.
+1. Task statuses match reality, with commit or issue links where they exist.
+2. "Status and now" tells a new agent where to go on.
+3. Decisions, bugs and follow-up work are recorded.
 
-If any check fails, fix it before replying. End with the task numbers changed.
+Fix what fails, then reply and name the task numbers. Before calling a setup or
+migration finished, list what is in Tasker, give the count for each part above,
+and fill each zero or say why it stays empty.
 
 ## Efficiency
 
-- Search before creating. Update what exists; never duplicate.
-- Create several items in one `create_many` call.
-- Log outcomes and reasons, not each command or file edit.
-- Link to a task or page instead of repeating its text.
-- Skip tasks for typos, formatting and questions.
+- Search before creating; update instead of duplicating.
+- Many items: one `create_many`. Same change to many tasks: `bulk_tasks`.
+- Copy files and long docs by script, not by retyping.
+- Log outcomes and reasons, not commands. Link instead of repeating.
 
 ## Limits
 
-- Set `done` only after checking. If something was not tested, say so in the task.
-- Never invent dates, versions or decisions. Mark suggestions "proposed".
+- `done` only after checking. Say what was not tested.
+- Never invent dates, versions or decisions; mark suggestions "proposed". Clear
+  dates that nobody decided.
 - Never store secrets, tokens, keys or `.env` values.
-- Archive finished work. Delete only when the user asks.
-- If Tasker is unreachable, say so and write to `development/PENDING.md`. When it
-  is back, move the entries to Tasker and delete that file.
+- Archive finished work; delete only when the user asks.
+- Tasker unreachable: say so, write to `development/PENDING.md`, and move it over
+  and delete the file once Tasker is back.
