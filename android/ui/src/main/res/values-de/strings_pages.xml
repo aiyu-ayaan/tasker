@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">In Arbeit</string>
+    <string name="up_next">Als Nächstes</string>
+    <string name="pages">Seiten</string>
+    <string name="today">Heute</string>
+    <string name="yesterday">Gestern</string>
+    <string name="more_in_plan">%1$d weitere im Plan</string>
+    <string name="nothing_in_progress">Nichts in Arbeit. Nimm dir etwas von unten.</string>
+    <string name="no_tasks">Noch keine Aufgaben</string>
+    <string name="no_tasks_hint">Füge eine über den Plus-Button hinzu.</string>
+    <string name="no_pages">Noch keine Seiten</string>
+    <string name="no_pages_hint">Schreibe Ideen, Meetings und Listen auf. Tippe $, um eine Aufgabe zu verknüpfen.</string>
+    <string name="tasks_done">%1$d von %2$d Aufgaben erledigt</string>
+    <string name="full_size">In voller Größe öffnen</string>
+    <string name="edited_at">Bearbeitet %1$s</string>
+    <string name="subpages">Unterseiten</string>
+    <string name="page_full">Diese Seite ist zu lang zum Speichern. Verschiebe einen Teil auf eine andere Seite.</string>
+    <string name="also_here">Ebenfalls hier: %1$s</string>
+    <string name="person_writing">Schreibt</string>
+    <string name="person_idle">Inaktiv</string>
+    <string name="guest_n">Gast %1$d</string>
+    <string name="guest_named">%1$s (Gast)</string>
+    <string name="page_icon">Symbol</string>
+    <string name="add_icon">Symbol hinzufügen</string>
+    <string name="other_icon">Anderes Emoji</string>
+    <string name="remove_icon">Symbol entfernen</string>
+    <string name="image_kind">GIF- und SVG-Bilder können nicht hochgeladen werden. Wähle ein Foto, PNG, JPEG oder WebP.</string>
+    <string name="image_unreadable">Dieses Bild konnte nicht gelesen werden. Wähle ein anderes.</string>
+    <string name="drawing_edit">„%1$s“ bearbeiten</string>
+    <string name="drawing_editor_hint">Tippe auf die Zeichnung, um sie zu ändern. Zurück schließt und speichert sie.</string>
+    <string name="catalog">Katalog</string>
+    <string name="choose_page">Welche Seite?</string>
+</resources>
