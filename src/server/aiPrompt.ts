@@ -60,7 +60,7 @@ export function amount(action: AiAction, text: string): string {
   const n = wordsIn(text);
   switch (action) {
     case 'fix':
-      return 'The same text with the same sentences.';
+      return 'The same text with the same sentences. The answer is always the text itself: repeat it word for word if there is nothing to correct.';
     case 'improve':
     case 'rewrite':
     case 'tone':
@@ -68,9 +68,9 @@ export function amount(action: AiAction, text: string): string {
     case 'translate':
       return 'All of it, nothing added and nothing left out.';
     case 'shorter':
-      return `The text has ${n} words. Write about ${between(3, n / 2, 2000)}.`;
+      return `The text has ${n} words. Write about ${between(3, n / 2, 2000)}, never more than ${between(3, n * 0.7, 2500)}. Drop words and side remarks until it fits; add nothing.`;
     case 'longer':
-      return `The text has ${n} words. It must become clearly longer: at least ${between(12, n * 1.35, n + 250)}, about ${between(15, n * 1.6, n + 400)}. Reach that with whole sentences, by spelling out conditions (what happens if so, and if not) and who waits for whom.`;
+      return `The text has ${n} words. It must become clearly longer: at least ${between(12, n * 1.35, n + 250)}, about ${between(15, n * 1.6, n + 400)}, at most ${between(20, n * 2, n + 500)}. Reach that with whole sentences, by spelling out conditions (what happens if so, and if not) and who waits for whom.`;
     case 'summarize':
       return n < 60 ? 'One sentence.' : n < 300 ? 'Two or three sentences, at most 60 words.' : `At most ${between(80, n / 8, 200)} words: a sentence or two, then up to six points if there are that many.`;
     case 'explain':

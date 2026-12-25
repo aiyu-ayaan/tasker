@@ -43,7 +43,10 @@ it('takes out marks of chat windows and leaves the rest as it is', () => {
 it('says how much to write, by the length of the text', () => {
   const words = (n: number): string => Array(n).fill('word').join(' ');
   assert.match(amount('shorter', words(100)), /about 50\b/);
+  assert.match(amount('shorter', words(100)), /never more than 70\b/);
   assert.match(amount('longer', words(100)), /about 160\b/);
+  // A few words are not padded.
+  assert.match(amount('longer', words(5)), /at most 20\b/);
   assert.equal(amount('summarize', words(20)), 'One sentence.');
   assert.match(amount('summarize', words(2000)), /At most 200 words/);
   assert.match(amount('continue', `${words(50)}\n\n${words(50)}`), /about 50 words/);
