@@ -110,4 +110,5 @@
     <string name="notice_left">You left “%1$s”</string>
     <string name="notice_settings_failed">The setting could not be saved</string>
     <string name="notice_account_connected">Your account is connected</string>
+    <string name="notice_agent_asks">%1$s asks for access. Settings, AI agents.</string>
 </resources>

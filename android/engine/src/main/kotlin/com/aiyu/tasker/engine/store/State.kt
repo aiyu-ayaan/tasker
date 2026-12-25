@@ -82,7 +82,7 @@ data class Notice(
         ImageAdded, ImagesTrashed, ImagesRestored, ImagesDestroyed, FolderCreated, FolderDeleted, ImagesMoved, ImagesCopied,
         CoverSet, CoverRemoved,
         SectionsCreated, SectionMoved, TermAdded, TermExists,
-        DrawingDeleted, GodotSent, Left, SettingsFailed, AccountConnected,
+        DrawingDeleted, GodotSent, Left, SettingsFailed, AccountConnected, AgentAsks,
     }
 }
 
@@ -96,6 +96,8 @@ data class TaskerState(
     val connections: Connections? = null,
     /** `null` without an account, or if the server does not know it. */
     val github: Github? = null,
+    /** `null` without an account, or if the server does not know them. */
+    val agents: AgentSettings? = null,
     /** Opened by its link: the id of the one project or page shown. */
     val file: String? = null,
     val boot: Bootstrap? = null,

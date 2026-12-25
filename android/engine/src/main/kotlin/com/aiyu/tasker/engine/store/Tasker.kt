@@ -362,6 +362,7 @@ class Tasker(
         if (again) listen()
         outbox.hurry()
         if (account != null) scope.launch { runCatching { loadGithub() } }
+        if (account != null) scope.launch { runCatching { loadAgents(true) } }
     }.join()
 
     private suspend fun account(path: String, body: JsonObject): Account =
@@ -526,6 +527,7 @@ class Tasker(
         s = s.copy(live = true)
         outbox.hurry()
         if (missed || !outbox.ready) reload()
+        if (missed && s.account != null) scope.launch { runCatching { loadAgents() } }
     }
 
     /** Only an ended session needs the person; everything else passes. */
@@ -555,6 +557,7 @@ class Tasker(
             "settings" -> s = s.copy(settings = json.decodeFromJsonElement(Settings.serializer(), e.getValue("settings")))
             "addons" -> know(boot.copy(addons = e["addons"]!!.jsonArray.map { json.decodeFromJsonElement(AddonPresence.serializer(), it) }))
             "godot" -> s = s.copy(refines = s.refines + (text("taskId") to (text("state") to text("message").ifEmpty { null })))
+            "agents" -> scope.launch { runCatching { loadAgents() } }
             "access", "reload", "drawings" -> {
                 peopleAsked.clear()
                 reloading?.cancel()
@@ -1906,6 +1909,36 @@ class Tasker(
             s = s.copy(phase = phase.copy(failed = e.message))
         }
     }
+
+    /* ---- AI agents */
+
+    private suspend fun agents(method: String, path: String = "", body: JsonObject? = null) {
+        s = s.copy(agents = json.decodeFromJsonElement(AgentSettings.serializer(), net.send(method, "/api/agents$path", body)))
+    }
+
+    /** [quiet]: says nothing about new requests. */
+    suspend fun loadAgents(quiet: Boolean = false) {
+        val before = s.agents?.requests.orEmpty().map { it.id }
+        try {
+            agents("GET")
+        } catch (e: ApiException) {
+            // A server from before this.
+            if (e.status != 404) throw e
+            s = s.copy(agents = null)
+        }
+        val now = s.agents ?: return
+        val fresh = now.pending.firstOrNull { it.id !in before }
+        if (fresh != null && !quiet) say(Notice.Text.AgentAsks, now.connections.firstOrNull { it.id == fresh.tokenId }?.name.orEmpty())
+    }
+    suspend fun setAgentDefault(caps: List<String>) = agents("PATCH", body = obj("default" to caps))
+    /** `null` follows what counts without a choice. */
+    suspend fun setAgentAccess(id: String, caps: List<String>?) = agents("PATCH", "/${part(id)}", obj("access" to caps))
+    suspend fun setAgentGrant(id: String, projectId: String, caps: List<String>?) = agents("PATCH", "/${part(id)}", obj("grants" to obj(projectId to caps)))
+    suspend fun setAgentCreates(id: String, may: Boolean) = agents("PATCH", "/${part(id)}", obj("mayCreateProjects" to may))
+    suspend fun denyAgent(requestId: String) = agents("POST", "/requests/${part(requestId)}", obj("approve" to false))
+    /** [projectId]: `null` only if the request names no project. */
+    suspend fun approveAgent(requestId: String, projectId: String?, caps: List<String>) =
+        agents("POST", "/requests/${part(requestId)}", if (projectId == null) obj("approve" to true) else obj("approve" to true, "projectId" to projectId, "caps" to caps))
 
     /* ---- Copies on GitHub */
 
