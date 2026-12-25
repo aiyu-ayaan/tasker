@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">戻る</string>
+    <string name="close">閉じる</string>
+    <string name="cancel">キャンセル</string>
+    <string name="apply">適用</string>
+    <string name="selected">選択済み</string>
+    <string name="untitled">無題</string>
+    <string name="undo">元に戻す</string>
+    <string name="show">表示</string>
+    <string name="try_again">やり直す</string>
+    <string name="status_open">オープン</string>
+    <string name="status_ready">準備完了</string>
+    <string name="status_progress">進行中</string>
+    <string name="status_done">完了</string>
+    <string name="status_unclear">不明確</string>
+    <string name="status_blocked">ブロック中</string>
+    <string name="prio_high">高</string>
+    <string name="prio_medium">中</string>
+    <string name="prio_low">低</string>
+    <string name="prio_none">優先度なし</string>
+</resources>

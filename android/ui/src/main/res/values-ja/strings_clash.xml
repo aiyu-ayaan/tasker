@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">「%1$s」が 2 か所で変更されました</string>
+    <string name="clash_hint">%1$s: 両方のバージョンで同じ箇所が変更されています。どちらを残しますか？</string>
+    <string name="clash_gone">「%1$s」はすでに存在しません</string>
+    <string name="clash_gone_hint">編集中に別の場所で削除またはアーカイブされました。自分の変更を残しますか、それとも削除されたままにしますか？</string>
+    <string name="clash_not_in_trash">開けるゴミ箱にないため、ここから復元できません。自分のバージョンをコピーできます。</string>
+    <string name="clash_mine">自分のバージョン</string>
+    <string name="clash_theirs">相手のバージョン</string>
+    <string name="clash_keep_mine">自分の方を残す</string>
+    <string name="clash_keep_theirs">相手の方を残す</string>
+    <string name="clash_keep_both">両方残す</string>
+    <string name="clash_anew">新しく書き直す</string>
+    <string name="clash_save_anew">これを保存</string>
+    <string name="clash_keep">残す</string>
+    <string name="clash_leave_deleted">削除されたままにする</string>
+    <string name="clash_later">あとで決める</string>
+    <string name="clash_waiting">バージョンを選択（%1$d）</string>
+    <string name="clash_more">このあとさらに %1$d 件の選択があります</string>
+    <string name="clash_copy_of">コピー: %1$s</string>
+    <string name="clash_copy_other">コピーする</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">説明</string>
+    <string name="clash_place">場所</string>
+    <string name="clash_other">その他の詳細</string>
+    <string name="clash_status">ステータス</string>
+    <string name="clash_group">グループ</string>
+    <string name="clash_project">プロジェクト</string>
+    <string name="clash_labels">ラベル</string>
+    <string name="clash_yes">はい</string>
+    <string name="clash_no">いいえ</string>
+</resources>

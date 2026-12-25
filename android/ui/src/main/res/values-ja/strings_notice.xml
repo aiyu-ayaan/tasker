@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">接続がありません。変更は保存されませんでした。</string>
+    <string name="notice_waiting">接続がありません。オンラインに戻り次第送信されます。</string>
+    <string name="notice_taken_back">「%1$s」は以前の状態に戻りました。%2$s</string>
+    <string name="notice_taken_back_many">%1$d 件の項目が以前の状態に戻りました。%2$s</string>
+    <string name="notice_decided">決定しました。残さなかったバージョンもまだコピーできます。</string>
+    <string name="notice_nothing_to_undo">元に戻す操作はありません</string>
+    <string name="notice_undone">元に戻しました</string>
+    <string name="notice_undo_stale">その間に別の場所で変更されたため、元に戻せなくなりました。</string>
+    <string name="notice_stale">その間に別の場所で変更されました。変更は適用されませんでした。もう一度お試しください。</string>
+    <string name="notice_stale_reloaded">その間に別の場所で変更されました。最新の状態を表示しています。</string>
+    <string name="notice_same_elsewhere">その間に他の人が同じ項目を変更しました。</string>
+    <string name="notice_project_created">プロジェクト「%1$s」を作成しました</string>
+    <string name="notice_project_renamed">プロジェクト名を「%1$s」に変更しました</string>
+    <string name="notice_last_project">最後のプロジェクトは削除できません</string>
+    <string name="notice_project_trashed">プロジェクト「%1$s」をゴミ箱に移動しました</string>
+    <string name="notice_project_destroyed">プロジェクト「%1$s」を完全に削除しました</string>
+    <string name="notice_task_created">「%1$s」を作成しました</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">サブタスクを 1 件作成しました</item>
+        <item quantity="other">サブタスクを %d 件作成しました</item>
+    </plurals>
+    <string name="notice_moved">移動しました</string>
+    <string name="notice_moved_to">%1$s へ移動しました</string>
+    <string name="notice_now_unsorted">「%1$s」は「未整理」に移動しました</string>
+    <string name="notice_no_task_above">インデント先となる上のタスクがありません</string>
+    <string name="notice_already_top">すでに最上位レベルです</string>
+    <string name="notice_already_unsorted">すでに「未整理」にあります</string>
+    <string name="notice_other_project">同じプロジェクトのタスクのみまとめられます</string>
+    <string name="notice_archived">「%1$s」をアーカイブしました</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d 件の項目をアーカイブしました</item>
+        <item quantity="other">%d 件の項目をアーカイブしました</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">アーカイブできる完了済みの項目がありません</string>
+    <string name="notice_restored">復元しました</string>
+    <string name="notice_duplicated">複製しました</string>
+    <string name="notice_now_milestone">「%1$s」をマイルストーンにしました</string>
+    <string name="notice_now_task">「%1$s」をタスクにしました</string>
+    <string name="notice_release_created">リリースを作成しました（バージョンは未設定です）</string>
+    <string name="notice_milestone_open">「%1$s」はオープンです</string>
+    <string name="notice_milestone_progress">「%1$s」は進行中です</string>
+    <string name="notice_milestone_done">「%1$s」は完了です</string>
+    <string name="notice_trashed">「%1$s」をゴミ箱に移動しました</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d 件のタスクをゴミ箱に移動しました</item>
+        <item quantity="other">%d 件のタスクをゴミ箱に移動しました</item>
+    </plurals>
+    <string name="notice_trashed_milestone">マイルストーンをゴミ箱に移動しました。中のタスクは「未整理」にあります。</string>
+    <string name="notice_trashed_release">リリースをゴミ箱に移動しました。中のマイルストーンは残ります。</string>
+    <string name="notice_group_deleted">グループを削除しました。中のタスクは「未整理」にあります。</string>
+    <string name="notice_destroyed">「%1$s」を完全に削除しました</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d 件の項目を完全に削除しました</item>
+        <item quantity="other">%d 件の項目を完全に削除しました</item>
+    </plurals>
+    <string name="notice_trash_restored">「%1$s」を復元しました</string>
+    <string name="notice_bulk_status">ステータスを変更しました</string>
+    <string name="notice_bulk_prio">優先度を変更しました</string>
+    <string name="notice_bulk_mark">マークを変更しました</string>
+    <string name="notice_bulk_mark_removed">マークを削除しました</string>
+    <string name="notice_bulk_tag_added">ラベル #%1$s を追加しました</string>
+    <string name="notice_bulk_tag_removed">ラベル #%1$s を削除しました</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d 件のタスクを新しいタスクの下にまとめました</item>
+        <item quantity="other">%d 件のタスクを新しいタスクの下にまとめました</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d 件のタスクを選択中</item>
+        <item quantity="other">%d 件のタスクを選択中</item>
+    </plurals>
+    <string name="notice_dependency_set">「%1$s」は「%2$s」を待つようになりました</string>
+    <string name="notice_dependency_removed">依存関係を削除しました</string>
+    <string name="notice_out_of_release">「%1$s」をリリースから外しました</string>
+    <string name="notice_image_added">画像を追加しました</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">画像をゴミ箱に移動しました</item>
+        <item quantity="other">%d 枚の画像をゴミ箱に移動しました</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">画像を復元しました</item>
+        <item quantity="other">%d 枚の画像を復元しました</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">画像を完全に削除しました</item>
+        <item quantity="other">%d 枚の画像を完全に削除しました</item>
+    </plurals>
+    <string name="notice_folder_created">フォルダ「%1$s」を作成しました</string>
+    <string name="notice_folder_deleted">フォルダ「%1$s」を削除しました</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">画像を移動しました</item>
+        <item quantity="other">%d 枚の画像を移動しました</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">画像をコピーしました。元の画像は元のプロジェクトに残ります。</item>
+        <item quantity="other">%d 枚の画像をコピーしました。元の画像は元のプロジェクトに残ります。</item>
+    </plurals>
+    <string name="notice_cover_set">カバー画像を設定しました</string>
+    <string name="notice_cover_removed">カバー画像を削除しました</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d 個のセクションを作成しました</item>
+        <item quantity="other">%d 個のセクションを作成しました</item>
+    </plurals>
+    <string name="notice_section_moved">セクションを移動しました。テキスト内のリンクも追従します。</string>
+    <string name="notice_term_added">「%1$s」を用語集に追加しました。説明を記入してください。</string>
+    <string name="notice_term_exists">「%1$s」はすでに用語集にあります</string>
+    <string name="notice_drawing_deleted">図「%1$s」を削除しました</string>
+    <string name="notice_godot_sent">Godot に送信しました</string>
+    <string name="notice_left">「%1$s」から退出しました</string>
+    <string name="notice_settings_failed">設定を保存できませんでした</string>
+    <string name="notice_account_connected">アカウントを連携しました</string>
+    <string name="notice_agent_asks">%1$s がアクセスを求めています。「設定」＞「AI エージェント」を確認してください。</string>
+</resources>

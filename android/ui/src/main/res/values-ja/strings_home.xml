@@ -1,0 +1,10 @@
+<resources>
+    <string name="nav_more">その他</string>
+    <string name="new_page_in">%1$s 内の新しいページ</string>
+    <string name="quick_hint">タイトル。2 行目以降は説明になります。</string>
+    <string name="create_open">作成して開く</string>
+    <string name="create_refine">作成して Godot でブラッシュアップ</string>
+    <string name="clear_selection">選択を解除</string>
+    <string name="group_selected">新しいタスクの下にまとめる</string>
+    <string name="session_ended_text">セッションが終了しました。続けるには再度サインインしてください。</string>
+</resources>
