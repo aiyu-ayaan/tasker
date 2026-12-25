@@ -449,6 +449,35 @@ describe('signing in with an account elsewhere', () => {
     assert.match(res.cookie, /tasker_session=/);
     assert.equal((await exchange(good, 'app-secret')).status, 400);
   });
+
+  it('refuses an app a code that was caught, forged, used or is too old, and signs nobody in', async (t) => {
+    await setUp();
+    who = { sub: '10', email: 'phone@example.com', email_verified: true };
+    await newHere();
+    const start = `?app=web%2Btasker:oauth&challenge=${challengeOf('phone-secret')}`;
+    const code = async () => /^web\+tasker:oauth\?code=([\w-]+)$/.exec((await through(start)).to)?.[1];
+    const exchange = (c: unknown, verifier = 'phone-secret') => send('POST', '/api/oauth/exchange', { code: c, verifier });
+    const refused = async (res: ReturnType<typeof exchange>) => {
+      const { status, headers } = await res;
+      assert.deepEqual([status, headers.getSetCookie()], [400, []]);
+    };
+    for (const to of ['web%2Btasker:other', 'web%2Btasker:oauth/../x', 'https://evil.example/', 'http://127.0.0.1:4711@evil.example/'])
+      assert.equal((await app.request(`/api/oauth/google?app=${to}&challenge=${challengeOf('phone-secret')}`)).status, 404, to);
+    assert.equal((await app.request('/api/oauth/google?app=web%2Btasker:oauth')).status, 404, 'without a challenge');
+
+    const caught = await code();
+    await refused(exchange(caught, 'guessed'));
+    await refused(exchange(caught));
+    await refused(exchange('forged'));
+
+    const good = await code();
+    assert.equal((await exchange(good)).body['account'].email, 'phone@example.com');
+    await refused(exchange(good));
+
+    const old = await code();
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 60_000 + 1 });
+    await refused(exchange(old));
+  });
 });
 
 describe('the one account from before', () => {
