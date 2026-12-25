@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">Devam ediyor</string>
+    <string name="up_next">Sıradaki</string>
+    <string name="pages">Sayfalar</string>
+    <string name="today">Bugün</string>
+    <string name="yesterday">Dün</string>
+    <string name="more_in_plan">Planda %1$d tane daha</string>
+    <string name="nothing_in_progress">Devam eden bir şey yok. Aşağıdan bir tane seç.</string>
+    <string name="no_tasks">Henüz görev yok</string>
+    <string name="no_tasks_hint">Artı düğmesiyle bir tane ekle.</string>
+    <string name="no_pages">Henüz sayfa yok</string>
+    <string name="no_pages_hint">Fikirleri, toplantıları ve listeleri yaz. Bir görevden söz etmek için $ yaz.</string>
+    <string name="tasks_done">%2$d görevden %1$d tanesi tamamlandı</string>
+    <string name="full_size">Tam boyutta aç</string>
+    <string name="edited_at">Düzenlendi: %1$s</string>
+    <string name="subpages">Alt sayfalar</string>
+    <string name="page_full">Bu sayfa kaydedilemeyecek kadar uzun. Bir bölümünü başka bir sayfaya taşı.</string>
+    <string name="also_here">Burada olanlar: %1$s</string>
+    <string name="person_writing">Yazıyor</string>
+    <string name="person_idle">Boşta</string>
+    <string name="guest_n">Konuk %1$d</string>
+    <string name="guest_named">%1$s (konuk)</string>
+    <string name="page_icon">Simge</string>
+    <string name="add_icon">Simge ekle</string>
+    <string name="other_icon">Başka bir emoji</string>
+    <string name="remove_icon">Simgeyi kaldır</string>
+    <string name="image_kind">GIF ve SVG resimleri yüklenemez. Bir fotoğraf, PNG, JPEG veya WebP seç.</string>
+    <string name="image_unreadable">Bu resim okunamadı. Başka bir tane seç.</string>
+    <string name="drawing_edit">“%1$s” çizimini düzenle</string>
+    <string name="drawing_editor_hint">Değiştirmek için çizime dokun. Geri tuşu kapatır ve kaydeder.</string>
+    <string name="catalog">Katalog</string>
+    <string name="choose_page">Hangi sayfa?</string>
+</resources>

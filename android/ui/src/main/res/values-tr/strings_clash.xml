@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">“%1$s” iki yerde değiştirildi</string>
+    <string name="clash_hint">%1$s: her iki sürümde de aynı şey değiştirildi. Hangisi kalsın?</string>
+    <string name="clash_gone">“%1$s” artık yok</string>
+    <string name="clash_gone_hint">Sen değiştirirken başka bir yerde silindi veya arşivlendi. Değişikliğinle birlikte korunsun mu, yoksa oradaki haliyle kalsın mı?</string>
+    <string name="clash_not_in_trash">Açabileceğin bir çöp kutusunda değil, bu yüzden buradan geri getirilemez. Kendi sürümünü kopyalayabilirsin.</string>
+    <string name="clash_mine">Senin sürümün</string>
+    <string name="clash_theirs">Diğer sürüm</string>
+    <string name="clash_keep_mine">Benimkini koru</string>
+    <string name="clash_keep_theirs">Diğerini koru</string>
+    <string name="clash_keep_both">İkisini de koru</string>
+    <string name="clash_anew">Yeniden yaz</string>
+    <string name="clash_save_anew">Bunu kaydet</string>
+    <string name="clash_keep">Koru</string>
+    <string name="clash_leave_deleted">Silinmiş olarak bırak</string>
+    <string name="clash_later">Sonra karar ver</string>
+    <string name="clash_waiting">Sürümler arasında karar ver (%1$d)</string>
+    <string name="clash_more">Bundan sonra karar verilecek %1$d tane daha var</string>
+    <string name="clash_copy_of">Kopya: %1$s</string>
+    <string name="clash_copy_other">Kopyala</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">Açıklama</string>
+    <string name="clash_place">Konum</string>
+    <string name="clash_other">Diğer ayrıntılar</string>
+    <string name="clash_status">Durum</string>
+    <string name="clash_group">Grup</string>
+    <string name="clash_project">Proje</string>
+    <string name="clash_labels">Etiketler</string>
+    <string name="clash_yes">Evet</string>
+    <string name="clash_no">Hayır</string>
+</resources>

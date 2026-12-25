@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">Geri</string>
+    <string name="close">Kapat</string>
+    <string name="cancel">İptal</string>
+    <string name="apply">Uygula</string>
+    <string name="selected">Seçildi</string>
+    <string name="untitled">Başlıksız</string>
+    <string name="undo">Geri al</string>
+    <string name="show">Göster</string>
+    <string name="try_again">Tekrar dene</string>
+    <string name="status_open">Açık</string>
+    <string name="status_ready">Hazır</string>
+    <string name="status_progress">Devam ediyor</string>
+    <string name="status_done">Tamamlandı</string>
+    <string name="status_unclear">Belirsiz</string>
+    <string name="status_blocked">Engellendi</string>
+    <string name="prio_high">Yüksek</string>
+    <string name="prio_medium">Orta</string>
+    <string name="prio_low">Düşük</string>
+    <string name="prio_none">Öncelik yok</string>
+</resources>

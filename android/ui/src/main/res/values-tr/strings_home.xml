@@ -1,0 +1,10 @@
+<resources>
+    <string name="nav_more">Daha fazla</string>
+    <string name="new_page_in">%1$s içinde yeni sayfa</string>
+    <string name="quick_hint">Başlık. Sonraki satırlar açıklama olur.</string>
+    <string name="create_open">Oluştur ve aç</string>
+    <string name="create_refine">Oluştur ve Godot\'ta düzenle</string>
+    <string name="clear_selection">Seçimi temizle</string>
+    <string name="group_selected">Yeni bir görev altında grupla</string>
+    <string name="session_ended_text">Oturumun sona erdi. Devam etmek için tekrar giriş yap.</string>
+</resources>
