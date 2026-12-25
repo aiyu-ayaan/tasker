@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { tx } from '../../shared/i18n/index.js';
 import { Remove, type Act } from './Ai.js';
 import { ModelField } from './AiModels.js';
-import { hasGap, loadServices, searchServices, serviceOf, type Service } from './aiServices.js';
+import { FREE_PLAN, hasGap, loadServices, searchServices, serviceOf, type Service } from './aiServices.js';
 import { Modal } from './Modal.js';
 
 const OTHER: Service = { id: '', name: '', kind: 'openai', baseUrl: '', models: [] };
@@ -48,7 +48,9 @@ function Pick({ all, onPick }: { all: Service[]; onPick: (s: Service) => void })
         {found.map((s) => (
           <li key={s.id}>
             <button type="button" onClick={() => onPick(s)}>
-              <b>{s.name}</b>
+              <b>
+                {s.name} {FREE_PLAN.has(s.id) && <span className="ai-free" title={tx('admin.aiFreePlan')}>{tx('admin.aiHasFreePlan')}</span>}
+              </b>
               <small>{s.baseUrl.replace(/^https?:\/\//, '')}</small>
             </button>
           </li>

@@ -2480,6 +2480,7 @@
   "admin.aiPrice": "${0} in, ${1} out",
   "admin.aiPriceHint": "Dollars per million tokens in the text sent and in the answer",
   "admin.aiNoModel": "No such model in the list. It is used as you typed it.",
+  "admin.aiHasFreePlan": "Free plan",
   "admin.aiFreePlan": "This service also has a free plan with limits. Which models are in it depends on your account, so it is not marked here.",
   "admin.aiUsage": "Usage",
   "admin.aiUsageHint": "Tokens as the services report them. Click a person to see their models. What people wrote is not kept.",

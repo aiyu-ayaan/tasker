@@ -3,7 +3,7 @@ import type { AiKind, AiModel } from '@shared/ai.js';
 import { api } from '../api.js';
 import { message } from '../ui/setParts.js';
 import { tx } from '../../shared/i18n/index.js';
-import { isFree, withPrices, type Service } from './aiServices.js';
+import { FREE_PLAN, isFree, withPrices, type Service } from './aiServices.js';
 
 const dollars = (n: number): string => (n >= 100 ? n.toFixed(0) : String(Number(n.toPrecision(3))));
 
@@ -18,8 +18,6 @@ export function PriceTag({ m }: { m: AiModel }) {
   );
 }
 
-/** They have a free plan, but do not say for which models. */
-const FREE_PLAN = new Set(['google', 'groq']);
 const SHOWN = 200;
 
 /** The model, chosen from what the service has right now. One that is not in the list can be typed. */

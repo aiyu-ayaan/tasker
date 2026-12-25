@@ -14,6 +14,9 @@ export const loadServices = (): Promise<Service[]> =>
 
 export const isFree = (m: AiModel): boolean => /:free$/.test(m.id) || (!!m.price && !m.price[0] && !m.price[1]);
 
+/** They have a free plan, but which models are in it depends on the account. */
+export const FREE_PLAN = new Set(['google', 'groq']);
+
 /** What the service has now, with the prices it does not say itself. The order is that of the list here, newest first; what is missing there comes after it. */
 export function withPrices(live: AiModel[], known: AiModel[]): AiModel[] {
   const at = new Map(known.map((m, i) => [m.id, i]));
