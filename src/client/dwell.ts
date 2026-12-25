@@ -3,7 +3,7 @@ import type { DwellEvents, DwellState } from '@shared/dwell.js';
 import { version } from '../../package.json';
 import { api } from './api.js';
 import { sealer } from './sealer.js';
-import { useStore } from './store.js';
+import { knowDwell, useStore } from './store.js';
 
 /** Usage data and feedback. The library is only loaded when this server has a Dwell and the person has an account. */
 
@@ -72,8 +72,7 @@ export async function giveFeedback(kind?: 'rating'): Promise<void> {
 export async function answerDwell(a: { agreed?: boolean; feedbackAsked?: true }): Promise<boolean> {
   try {
     const dwell = await api.answerDwell(a);
-    const { boot } = useStore.getState();
-    if (boot) useStore.setState({ boot: { ...boot, dwell } });
+    knowDwell(dwell);
     return true;
   } catch {
     return false;

@@ -1853,6 +1853,9 @@ function know(change: (boot: Bootstrap) => Bootstrap): void {
   show();
 }
 
+/** What the server answered about usage data; it belongs to the data that everything else is laid over. */
+export const knowDwell = (dwell: Bootstrap['dwell']): void => know((b) => ({ ...b, dwell }));
+
 function takenBack(change: Change, message: string): void {
   useStore.setState({
     toast: (change.many ?? 1) > 1 ? tx('store.takenBackMany', change.many, message) : tx('store.takenBack', change.title || tx('store.untitled'), message),
