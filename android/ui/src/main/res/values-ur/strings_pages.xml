@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">جاری</string>
+    <string name="up_next">اگلا</string>
+    <string name="pages">صفحات</string>
+    <string name="today">آج</string>
+    <string name="yesterday">کل</string>
+    <string name="more_in_plan">منصوبے میں %1$d مزید</string>
+    <string name="nothing_in_progress">کچھ جاری نہیں۔ نیچے سے ایک لیں۔</string>
+    <string name="no_tasks">ابھی کوئی ٹاسک نہیں</string>
+    <string name="no_tasks_hint">پلس بٹن سے ایک شامل کریں۔</string>
+    <string name="no_pages">ابھی کوئی صفحہ نہیں</string>
+    <string name="no_pages_hint">خیالات، میٹنگز اور فہرستیں لکھیں۔ ٹاسک کا نام لینے کے لیے $ ٹائپ کریں۔</string>
+    <string name="tasks_done">%2$d میں سے %1$d ٹاسک مکمل</string>
+    <string name="full_size">مکمل سائز میں کھولیں</string>
+    <string name="edited_at">ترمیم شدہ %1$s</string>
+    <string name="subpages">ذیلی صفحات</string>
+    <string name="page_full">یہ صفحہ محفوظ کرنے کے لیے بہت لمبا ہے۔ اس کا ایک حصہ دوسرے صفحے پر منتقل کریں۔</string>
+    <string name="also_here">یہاں بھی: %1$s</string>
+    <string name="person_writing">لکھ رہا ہے</string>
+    <string name="person_idle">غیر فعال</string>
+    <string name="guest_n">مہمان %1$d</string>
+    <string name="guest_named">%1$s (مہمان)</string>
+    <string name="page_icon">آئیکن</string>
+    <string name="add_icon">آئیکن شامل کریں</string>
+    <string name="other_icon">دوسرا ایموجی</string>
+    <string name="remove_icon">آئیکن ہٹائیں</string>
+    <string name="image_kind">GIF اور SVG تصاویر اپ لوڈ نہیں کی جا سکتیں۔ کوئی تصویر، PNG، JPEG یا WebP منتخب کریں۔</string>
+    <string name="image_unreadable">یہ تصویر نہیں پڑھی جا سکی۔ دوسری منتخب کریں۔</string>
+    <string name="drawing_edit">“%1$s” میں ترمیم کریں</string>
+    <string name="drawing_editor_hint">تبدیل کرنے کے لیے ڈرائنگ پر ٹیپ کریں۔ واپس جانے سے یہ بند اور محفوظ ہو جاتی ہے۔</string>
+    <string name="catalog">کیٹلاگ</string>
+    <string name="choose_page">کون سا صفحہ؟</string>
+</resources>
