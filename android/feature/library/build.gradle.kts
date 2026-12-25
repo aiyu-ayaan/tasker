@@ -15,6 +15,9 @@ android {
     }
 }
 
+// The list of licences, the same file the web app shows.
+androidComponents { onVariants { it.sources.assets?.addStaticSourceDirectory(rootDir.resolve("../src/shared/licences").path) } }
+
 kotlin {
     compilerOptions {
         optIn.addAll(

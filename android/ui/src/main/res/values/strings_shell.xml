@@ -39,6 +39,13 @@
     <string name="about_license_hint">MIT licence</string>
     <string name="about_original">Original Tasker</string>
     <string name="about_original_hint">A fork of Tasker by tomate_salat. The idea and the heart of the app are theirs.</string>
+    <string name="libraries">Open-source licences</string>
+    <string name="libraries_hint">The libraries Tasker is made of</string>
+    <string name="libraries_lead">Tasker is made of these libraries. Tap one to read its licence.</string>
+    <string name="libraries_android">Android app</string>
+    <string name="libraries_app">Web app, desktop app and server</string>
+    <string name="libraries_live">Live server</string>
+    <string name="libraries_no_text">This library comes without the text of its licence. Its page has more.</string>
     <string name="as_cards">Show as cards</string>
     <string name="as_list">Show as list</string>
     <string name="hide_finished">Hide finished</string>
