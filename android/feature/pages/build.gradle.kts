@@ -25,6 +25,8 @@ kotlin {
 }
 
 dependencies {
+    // For the equations in the printed design book, drawn as the editor draws them.
+    implementation(libs.ratex)
     implementation(project(":ui"))
     implementation(project(":editor"))
 }

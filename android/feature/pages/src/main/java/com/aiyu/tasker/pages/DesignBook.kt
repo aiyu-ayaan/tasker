@@ -70,6 +70,7 @@ fun DesignBook(state: TaskerState, padding: PaddingValues, section: @Composable 
     val two = maxWidth >= 840.dp && part != Part.Read && book.sections.isNotEmpty()
     val shown = if (!two) null else chosen?.takeIf { id -> book.sections.any { it.id == id } } ?: book.sections.first().id
     val side = if (part == Part.Read) ((maxWidth - 720.dp) / 2).coerceAtLeast(12.dp) else 12.dp
+    val backgrounds = rememberBackgroundEntries(book.projectId)
     Row {
     LazyColumn((if (two) Modifier.width(320.dp) else Modifier.weight(1f)).fillMaxHeight(), list, PaddingValues(start = side, end = side, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom())) {
         item("parts") {
@@ -80,8 +81,8 @@ fun DesignBook(state: TaskerState, padding: PaddingValues, section: @Composable 
             }
         }
         when (part) {
-            Part.Outline -> outlinePart(shell, state, book, may, filter, shown) { filter = it }
-            Part.Read -> readPart(book, state)
+            Part.Outline -> outlinePart(shell, state, book, may, filter, shown, backgrounds) { filter = it }
+            Part.Read -> readPart(shell, book, state)
             Part.Overview -> overviewPart(shell, ws, book, state.multi, may)
             Part.Log -> logPart(shell, book)
         }
@@ -95,7 +96,7 @@ fun DesignBook(state: TaskerState, padding: PaddingValues, section: @Composable 
 }
 
 /** [shown]: the section whose page stands beside the contents. */
-private fun LazyListScope.outlinePart(shell: Shell, state: TaskerState, book: Book, may: Boolean, filter: TocFilter, shown: String?, setFilter: (TocFilter) -> Unit) {
+private fun LazyListScope.outlinePart(shell: Shell, state: TaskerState, book: Book, may: Boolean, filter: TocFilter, shown: String?, backgrounds: (Task) -> List<MenuItem>, setFilter: (TocFilter) -> Unit) {
     val t = shell.tasker
     item("pillars") { Pillars(book, may) }
     if (book.sections.isEmpty() && may) item("start") { Templates(book.projectId) }
@@ -106,7 +107,7 @@ private fun LazyListScope.outlinePart(shell: Shell, state: TaskerState, book: Bo
     }
     items(book.sections.filter { matchesFilter(filter, it) }, { it.id }) { s ->
         Row(
-            Modifier.animateItem().fillMaxWidth().then(if (shown != null) Modifier.semantics { selected = s.id == shown } else Modifier.sharedSurface("task-${s.id}")).clip(MaterialTheme.shapes.medium).background(if (s.id == shown || isBeside(state.selected, s.id)) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).rightClick({ shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s) else taskMenu(shell, s.id) } }).combinedClickable(onLongClick = { shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s) else taskMenu(shell, s.id) } }) { t.select(s.id) }
+            Modifier.animateItem().fillMaxWidth().then(if (shown != null) Modifier.semantics { selected = s.id == shown } else Modifier.sharedSurface("task-${s.id}")).clip(MaterialTheme.shapes.medium).background(if (s.id == shown || isBeside(state.selected, s.id)) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).rightClick({ shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s, backgrounds) else taskMenu(shell, s.id) } }).combinedClickable(onLongClick = { shell.menu(s.task.title) { if (may) sectionMenu(shell, book, s, backgrounds) else taskMenu(shell, s.id) } }) { t.select(s.id) }
                 .heightIn(min = 52.dp).padding(start = 12.dp + 20.dp * (s.level - 1), end = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Dot(maturityColor(s.maturity)); Small(s.num)
@@ -121,7 +122,7 @@ private fun LazyListScope.outlinePart(shell: Shell, state: TaskerState, book: Bo
 }
 
 @Composable
-private fun sectionMenu(shell: Shell, book: Book, s: SectionInfo): List<MenuItem> {
+private fun sectionMenu(shell: Shell, book: Book, s: SectionInfo, backgrounds: (Task) -> List<MenuItem>): List<MenuItem> {
     val rows = book.rows
     val t = shell.tasker
     fun go(m: Moved?) { m?.let { t.setOutline(book.projectId, it.rows.map { r -> r.id to r.level }) } }
@@ -132,7 +133,7 @@ private fun sectionMenu(shell: Shell, book: Book, s: SectionInfo): List<MenuItem
         MenuItem.Entry(stringResource(R.string.section_out), enabled = s.level > 1) { go(DesignOutline.outdent(rows, s.id)) },
         MenuItem.Entry(stringResource(R.string.maturity), sub = { Maturity.entries.map { m -> MenuItem.Entry(stringResource(m.label), { Dot(maturityColor(m)) }, s.maturity == m) { t.patch("task", s.id, mapOf("maturity" to JsonPrimitive(m.key))) } } }),
         MenuItem.Line,
-    ) + taskMenu(shell, s.id)
+    ) + backgrounds(s.task) + MenuItem.Line + taskMenu(shell, s.id)
 }
 
 @Composable
@@ -214,24 +215,26 @@ private fun Catalogs(book: Book, may: Boolean) {
 }
 
 /** The whole book as one text, to read and to pass on. */
-private fun LazyListScope.readPart(book: Book, state: TaskerState) {
+private fun LazyListScope.readPart(shell: Shell, book: Book, state: TaskerState) {
     item("export") {
         val context = LocalContext.current
         val name = state.ws?.project(book.projectId)?.name.orEmpty()
         var settled by remember { mutableStateOf(false) }
-        Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        FlowRow(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             FilterChip(settled, { settled = !settled }, { Text(stringResource(R.string.only_settled)) })
             TextButton({
                 val text = "# $name\n\n" + book.sections.filter { !settled || it.maturity == Maturity.Settled }.joinToString("\n\n") { "#".repeat(it.level + 1) + " ${it.num} ${it.task.title}\n\n${withCurrentTitles(it.task.desc) { id -> state.pages.find { n -> n.id == id }?.title }}".trimEnd() }
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/markdown").putExtra(Intent.EXTRA_SUBJECT, name).putExtra(Intent.EXTRA_TEXT, text), null))
             }) { Icon(Icons.Rounded.Share, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.export_markdown)) }
+            val screen = LocalContext.current
+            TextButton({ shell.scope.attempt(shell) { printBook(screen, shell, state, book, settled) } }) { Icon(Icons.Rounded.Print, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.print_pdf)) }
         }
     }
     items(book.sections, { "r-${it.id}" }) { s ->
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
+        BehindSection(s.task.coverImageId) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
             Text("${s.num} ${titleOf(s.task.title)}", style = if (s.level == 1) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge)
             if (s.task.desc.isNotBlank()) MarkdownField(s.task.desc, {}, rememberEditorServices(book.projectId, s.id), true, "", Modifier.fillMaxWidth())
-        }
+        } }
     }
     if (book.sections.isEmpty()) item("none") { EmptyState(Icons.Rounded.AutoStories, stringResource(R.string.dbook_empty)) }
 }
