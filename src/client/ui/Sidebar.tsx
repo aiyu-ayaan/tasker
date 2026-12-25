@@ -1,3 +1,4 @@
+import { pendingIn } from './Agents.js';
 import { ProjectMark } from './ProjectMark.js';
 import { Face } from '../Face.js';
 import { useEffect, useRef, useState } from 'react';
@@ -48,6 +49,7 @@ export function Sidebar({
     state;
   const projectId = currentProjectId(state);
   const parts = partsOf(state);
+  const asks = pendingIn(state.agents).length;
 
   const shownIds = new Set(scopeProjectIds(state));
   // The book stays per project: it shows the open one alone.
@@ -345,6 +347,11 @@ export function Sidebar({
           <Face avatar={account.avatar} />
         </span>
         <span className="su-name">{account.name || tx('sidebar.account')}</span>
+        {asks > 0 && (
+          <span className="ask-n" title={tx('agents.waiting', asks)} aria-label={tx('agents.waiting', asks)}>
+            {asks}
+          </span>
+        )}
       </button>
 
       <div className="side-foot">

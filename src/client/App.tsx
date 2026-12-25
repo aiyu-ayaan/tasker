@@ -18,7 +18,7 @@ import { dropTarget, useDrag, useDraggedTask, useZone } from './ui/dnd.js';
 import { DropPanel } from './ui/DropPanel.js';
 import { ClashDialog } from './ui/ClashDialog.js';
 import { HelpDialog, MarksDialog } from './ui/dialogs.js';
-import { SettingsDialog } from './ui/Settings.js';
+import { SettingsDialog, wantAgents } from './ui/Settings.js';
 import { UpdatePrompt } from './ui/Updates.js';
 import { useCanGoBack } from './back.js';
 import { ARCHIVE_ICON, BACK_ICON, BIN_ICON, SIDE_ICON, STATUS_LABEL } from './ui/icons.js';
@@ -201,6 +201,19 @@ function Shell({
   }, [load]);
   useEffect(() => {
     if (account && !FILE) void useStore.getState().loadGithub();
+  }, [account?.id]);
+  // Again after a break in the connection: a request may have come in meanwhile.
+  useEffect(() => {
+    if (account && !FILE) void useStore.getState().loadAgents();
+  }, [account?.id, live]);
+  // The link that agents pass on to their person.
+  useEffect(() => {
+    const go = (): void => {
+      if (account && !FILE && wantAgents()) setDialog('profile');
+    };
+    go();
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
   }, [account?.id]);
 
   // While developing the parts have other names. Loaded once, the big views are there without a connection too.

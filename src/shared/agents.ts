@@ -74,3 +74,25 @@ export const agentAskBody = z.object({
   createProjects: z.boolean().default(false),
   reason: z.string().trim().min(1).max(500),
 });
+
+type Placed = { id: string; parentId: string | null; order: number };
+
+/** What applies to a project without an entry of its own: that of the nearest one above, else `otherwise`. */
+export function inherited(projects: Placed[], grants: Record<string, Cap[]>, otherwise: Cap[], project: Placed): Cap[] {
+  for (let p = projects.find((x) => x.id === project.parentId), left = 200; p && left; p = projects.find((x) => x.id === p?.parentId), left--) {
+    const own = grants[p.id];
+    if (own) return own;
+  }
+  return otherwise;
+}
+
+/** In the order of the tree, with how deep each one lies. One whose parent is not open to the person stands at the top. */
+export function asTree<P extends Placed>(projects: P[]): { project: P; depth: number }[] {
+  const known = new Set(projects.map((p) => p.id));
+  const under = (parent: string | null, depth: number): { project: P; depth: number }[] =>
+    projects
+      .filter((p) => (p.parentId && known.has(p.parentId) ? p.parentId : null) === parent)
+      .sort((a, b) => a.order - b.order)
+      .flatMap((project) => [{ project, depth }, ...under(project.id, depth + 1)]);
+  return under(null, 0);
+}

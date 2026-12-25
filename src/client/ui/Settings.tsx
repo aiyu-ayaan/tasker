@@ -4,16 +4,17 @@ import { Face } from '../Face.js';
 import { useEffect, useState } from 'react';
 import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
 import { FONTS, type Font, type Settings } from '@shared/model.js';
-import { api, type Account, type ApiToken, type Connections } from '../api.js';
+import { api, type Account, type Connections } from '../api.js';
 import { useBackClose } from '../back.js';
 import { About } from './About.js';
+import { Agents, pendingIn } from './Agents.js';
 import { GithubSettings } from './Github.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
 import { ProviderIcon } from '../ProviderIcon.js';
 import { tx } from '../../shared/i18n/index.js';
-import { Code, message, Row } from './setParts.js';
+import { message, Row } from './setParts.js';
 
 /** The settings: sections at the side, one of them open. */
 
@@ -37,9 +38,19 @@ const SUB: Record<Section, string> = {
 
 type AccountProps = { account: Account; onAccount: (account: Account) => void; onLogout: () => void };
 
+/** The address that messages to agents name (`#agents`). It may be there before anybody has signed in. */
+let agentsWanted = location.hash === '#agents';
+export const wantAgents = (): boolean => (agentsWanted ||= location.hash === '#agents');
+
 export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () => void }) {
   const { account } = of;
-  const [section, setSection] = useState<Section>('appearance');
+  const [section, setSection] = useState<Section>(agentsWanted ? 'agents' : 'appearance');
+  useEffect(() => {
+    if (!agentsWanted) return;
+    agentsWanted = false;
+    if (location.hash === '#agents') history.replaceState(history.state, '', location.pathname + location.search);
+  }, []);
+  const asks = useStore((s) => pendingIn(s.agents).length);
   const [licences, setLicences] = useState(false);
   useBackClose(onClose);
   const github = useStore((s) => !!s.github?.on);
@@ -91,7 +102,15 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
           {GROUPS.map((g) => (
             <div key={g.title} className="set-group">
               <h3>{tx(`settings.${g.title}`)}</h3>
-              {g.sections.filter((s) => s !== 'github' || github).map((s) => entry(s, tx(`settings.${s}`)))}
+              {g.sections.filter((s) => s !== 'github' || github).map((s) =>
+                entry(
+                  s,
+                  <>
+                    {tx(`settings.${s}`)}
+                    {s === 'agents' && asks > 0 && <span className="ask-n">{asks}</span>}
+                  </>,
+                ),
+              )}
             </div>
           ))}
         </nav>
@@ -346,142 +365,6 @@ function Planning() {
         onBlur={(e) => void setVelocity(Number(e.target.value))}
       />
     </Row>
-  );
-}
-
-/* ------------------------------------------------------------- AI agents */
-
-type Client = { id: 'claude' | 'antigravity' | 'codex' | 'copilot' | 'vscode' | 'opencode' | 'other'; lang: string; hint?: string; code: string };
-
-/** How each agent is told about the server. The commands were checked against the tools' own help or documentation. */
-export function clients(url: string, token: string): Client[] {
-  const headers = { Authorization: `Bearer ${token}` };
-  const json = (x: unknown): string => JSON.stringify(x, null, 2);
-  return [
-    { id: 'claude', lang: 'bash', code: `claude mcp add --transport http --scope user tasker ${url} --header "Authorization: Bearer ${token}"` },
-    { id: 'antigravity', lang: 'bash', code: `agy mcp add --type http --header "Authorization: Bearer ${token}" tasker ${url}` },
-    {
-      id: 'codex',
-      lang: 'bash',
-      hint: tx('settings.client.codexHint'),
-      code: `export TASKER_TOKEN=${token}\ncodex mcp add tasker --url ${url} --bearer-token-env-var TASKER_TOKEN`,
-    },
-    { id: 'copilot', lang: 'bash', code: `copilot mcp add --transport http --header "Authorization: Bearer ${token}" tasker ${url}` },
-    { id: 'vscode', lang: 'json', hint: tx('settings.client.vscodeHint'), code: json({ servers: { tasker: { type: 'http', url, headers } } }) },
-    { id: 'opencode', lang: 'bash', code: `opencode mcp add --url ${url} --header Authorization="Bearer ${token}" --global tasker` },
-    { id: 'other', lang: 'json', hint: tx('settings.client.otherHint'), code: json({ mcpServers: { tasker: { type: 'http', url, headers } } }) },
-  ];
-}
-
-/** For encrypted projects: the same tools as a program on one's own computer, which opens and seals the texts. */
-export function bridge(origin: string, token: string): { lang: string; code: string }[] {
-  const env = { TASKER_URL: origin, TASKER_TOKEN: token };
-  const flags = Object.entries(env).map(([k, v]) => `-e ${k}=${v}`).join(' ');
-  return [
-    { lang: 'bash', code: `curl -fo tasker-mcp.cjs ${origin}/tasker-mcp.cjs\nclaude mcp add tasker --scope user ${flags} -- node "$PWD/tasker-mcp.cjs"` },
-    { lang: 'json', code: JSON.stringify({ mcpServers: { tasker: { command: 'node', args: ['/path/to/tasker-mcp.cjs'], env } } }, null, 2) },
-  ];
-}
-
-function Agents() {
-  const say = useStore((s) => s.say);
-  const [tokens, setTokens] = useState<ApiToken[]>([]);
-  const [name, setName] = useState('');
-  /** Shown once: the server only keeps its hash. */
-  const [fresh, setFresh] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const url = `${location.origin}/mcp`;
-
-  useEffect(() => {
-    void api.tokens().then(
-      (r) => setTokens(r.tokens),
-      (e: unknown) => say(message(e, tx('settings.loadFailed'))),
-    );
-  }, [say]);
-
-  async function create(e: React.FormEvent): Promise<void> {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const t = await api.createToken(name.trim());
-      setTokens((list) => [t, ...list]);
-      setFresh(t.token);
-      setName('');
-    } catch (err) {
-      say(message(err, tx('dialogs.couldNotCreateToken')));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function revoke(t: ApiToken): Promise<void> {
-    if (!confirm(tx('dialogs.revokeTokenToolsUsingIt', t.name))) return;
-    try {
-      await api.revokeToken(t.id);
-      setTokens((list) => list.filter((x) => x.id !== t.id));
-      say(tx('dialogs.tokenRevoked'));
-    } catch (err) {
-      say(message(err, tx('dialogs.couldNotRevokeToken')));
-    }
-  }
-
-  const day = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString() : tx('settings.never'));
-
-  return (
-    <>
-      <Row label={tx('settings.endpoint')} hint={tx('settings.endpointHint')}>
-        <code className="set-chip">{url}</code>
-      </Row>
-
-      <h3>{tx('settings.step1')}</h3>
-      <form className="set-line" onSubmit={(e) => void create(e)}>
-        <input
-          aria-label={tx('dialogs.tokenName')}
-          value={name}
-          placeholder={tx('dialogs.eGClaudeCodeLaptop')}
-          maxLength={80}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button className="btn primary" disabled={busy || !name.trim()}>
-          {tx('dialogs.createToken')}
-        </button>
-      </form>
-      {fresh && (
-        <div role="status">
-          <Code lang="token" code={fresh} />
-          <p className="pf-hint">{tx('settings.tokenOnce')}</p>
-        </div>
-      )}
-
-      <h3>{tx('settings.step2')}</h3>
-      <p className="pf-hint">{fresh ? tx('settings.step2Hint') : tx('settings.step2Empty')}</p>
-      {clients(url, fresh ?? 'YOUR_TOKEN').map((c) => (
-        <section key={c.id} className="set-client">
-          <h4>{tx(`settings.client.${c.id}`)}</h4>
-          {c.hint && <p className="pf-hint">{c.hint}</p>}
-          <Code lang={c.lang} code={c.code} />
-        </section>
-      ))}
-
-      <h3>{tx('settings.bridge')}</h3>
-      <p className="pf-hint">{tx('settings.bridgeHint')}</p>
-      {bridge(location.origin, fresh ?? 'YOUR_TOKEN').map((c) => (
-        <Code key={c.lang} lang={c.lang} code={c.code} />
-      ))}
-
-      {tokens.length > 0 && <h3>{tx('settings.tokens')}</h3>}
-      {tokens.map((t) => (
-        <Row
-          key={t.id}
-          label={t.name}
-          hint={`${t.hint}${tx('dialogs.created')} ${day(t.createdAt)} ${tx('dialogs.lastUsed')} ${day(t.lastUsedAt)}`}
-        >
-          <button className="btn tiny ghost" onClick={() => void revoke(t)}>
-            {tx('dialogs.revoke')}
-          </button>
-        </Row>
-      ))}
-    </>
   );
 }
 

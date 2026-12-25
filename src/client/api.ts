@@ -320,6 +320,7 @@ async function searchArchive(text: string, o: { projectId?: string; offset?: num
 }
 
 export type { Settings } from '@shared/model.js';
+import type { AgentSettings, Cap } from '@shared/agents.js';
 import type { Settings } from '@shared/model.js';
 
 export const api = {
@@ -395,9 +396,14 @@ export const api = {
   changePassword: (current: string, next: string) =>
     post<{ ok: true }>('/api/password', { current, next }),
 
-  tokens: () => request<{ tokens: ApiToken[] }>('/api/tokens'),
+  createToken: (name: string, access: Cap[] | null) => post<ApiToken & { token: string }>('/api/tokens', { name, access }),
 
-  createToken: (name: string) => post<ApiToken & { token: string }>('/api/tokens', { name }),
+  /* What the agents behind the tokens may do. */
+  agents: () => request<AgentSettings>('/api/agents'),
+  setAgentDefault: (caps: Cap[]) => request<AgentSettings>('/api/agents', { method: 'PATCH', body: JSON.stringify({ default: caps }) }),
+  changeAgent: (id: string, patch: { access?: Cap[] | null; mayCreateProjects?: boolean; grants?: Record<string, Cap[] | null> }) =>
+    request<AgentSettings>(`/api/agents/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  decideAgent: (id: string, d: { approve: boolean; projectId?: string; caps?: Cap[] }) => post<AgentSettings>(`/api/agents/requests/${id}`, d),
 
   revokeToken: (id: string) => request<{ ok: true }>(`/api/tokens/${id}`, { method: 'DELETE' }),
 

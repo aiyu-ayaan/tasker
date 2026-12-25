@@ -463,3 +463,113 @@
     right: 8px;
   }
 }
+
+/* What AI agents may do. */
+.ask-n {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--surface);
+  font: 600 11.5px/18px var(--body);
+  text-align: center;
+}
+
+.ag-ask {
+  margin: 8px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.ag-ask p {
+  margin: 0 0 8px;
+}
+
+.ag-ask blockquote {
+  margin: 0 0 10px;
+  padding-left: 10px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--muted);
+}
+
+.ag-ask blockquote small {
+  display: block;
+}
+
+.ag-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ag-caps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+.ag-caps label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ag-conn {
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.ag-conn summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.ag-conn summary small {
+  display: block;
+  color: var(--muted);
+}
+
+.ag-conn[open] {
+  padding-bottom: 14px;
+}
+
+.ag-conn > :not(summary) {
+  margin-inline: 14px;
+}
+
+.ag-project {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}
+
+.ag-past {
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ag-new {
+  flex-wrap: wrap;
+}
+
+.ag-new input {
+  flex: 1 1 180px;
+}

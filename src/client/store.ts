@@ -1,3 +1,4 @@
+import type { AgentSettings } from '@shared/agents.js';
 import type { Github } from '@shared/github.js';
 import { decrypt, encrypt } from './encryption.js';
 import { startOpening } from './sealedFiles.js';
@@ -398,6 +399,10 @@ type State = {
   /** `null` until asked, and without a session of one's own. */
   github: Github | null;
   loadGithub: () => Promise<void>;
+  /** Connections of AI agents and what they ask for. `null` until asked, and without a session of one's own. */
+  agents: AgentSettings | null;
+  /** `quiet`: without a message about new requests. */
+  loadAgents: (quiet?: boolean) => Promise<void>;
   /** The project whose copy on GitHub is shown, or `'restore'`. */
   githubDialog: string | null;
   showGithub: (id: string | null) => void;
@@ -517,6 +522,16 @@ export const useStore = create<State>((set, get) => ({
   github: null,
   // Without an answer the feature just stays away.
   loadGithub: () => api.github().then((github) => set({ github }), () => undefined),
+  agents: null,
+  loadAgents: async (quiet = false) => {
+    const before = get().agents;
+    // Without an answer (an older server, no connection) it just stays as it is.
+    const agents = await api.agents().catch(() => null);
+    if (!agents) return;
+    set({ agents });
+    const fresh = agents.requests.find((r) => r.state === 'pending' && !before?.requests.some((b) => b.id === r.id));
+    if (fresh && !quiet) get().say(tx('agents.toast', agents.connections.find((t) => t.id === fresh.tokenId)?.name ?? ''));
+  },
   githubDialog: null,
   showGithub: (githubDialog) => set({ githubDialog }),
   setEncryption: async (id, on) => {
@@ -1306,6 +1321,9 @@ export const useStore = create<State>((set, get) => ({
         return;
       case 'settings':
         set({ settings: event.settings });
+        return;
+      case 'agents':
+        void get().loadAgents();
         return;
       case 'access':
       case 'reload':
