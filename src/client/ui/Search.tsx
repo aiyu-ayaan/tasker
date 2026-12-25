@@ -1,3 +1,4 @@
+import { track } from '../dwell.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { withSubProjects } from '@shared/projectMode.js';
 import { named } from '@shared/notes.js';
@@ -110,6 +111,7 @@ export function SearchPalette({ ws, onClose }: { ws: Workspace; onClose: () => v
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
+  useEffect(() => track('search_used', {}), []);
   useBackClose(onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {

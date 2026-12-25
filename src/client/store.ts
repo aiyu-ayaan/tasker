@@ -1,3 +1,4 @@
+import { track } from './dwell.js';
 import type { AgentSettings } from '@shared/agents.js';
 import type { Github } from '@shared/github.js';
 import { decrypt, encrypt } from './encryption.js';
@@ -2006,6 +2007,7 @@ function worked(title: string, works: Work[], many?: number, key = newKey(), the
 /** Creates something and answers with its id at once. */
 export function make(kind: Kind, input: Fields): string {
   const id = ownId(kind);
+  track('item_created', { kind }, ...Object.values(input));
   queue(worked(nameOf(input), [{ do: 'create', kind, input: { ...input, id } }]), null, false);
   return id;
 }

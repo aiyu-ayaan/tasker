@@ -8,6 +8,7 @@ import { api, type Account, type Connections } from '../api.js';
 import { useBackClose } from '../back.js';
 import { About } from './About.js';
 import { Agents, pendingIn } from './Agents.js';
+import { DwellSettings } from './DwellPrompt.js';
 import { GithubSettings } from './Github.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
@@ -18,10 +19,10 @@ import { message, Row } from './setParts.js';
 
 /** The settings: sections at the side, one of them open. */
 
-type Section = 'account' | 'appearance' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'github' | 'import';
+type Section = 'account' | 'appearance' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'github' | 'import' | 'dwell';
 
 const GROUPS: { title: 'general' | 'workspace'; sections: Section[] }[] = [
-  { title: 'general', sections: ['appearance', 'planning', 'shortcuts', 'about'] },
+  { title: 'general', sections: ['appearance', 'planning', 'shortcuts', 'dwell', 'about'] },
   { title: 'workspace', sections: ['agents', 'github', 'import'] },
 ];
 
@@ -34,6 +35,7 @@ const SUB: Record<Section, string> = {
   agents: tx('settings.agentsSub'),
   github: tx('githubUi.settingsSub'),
   import: tx('settings.importSub'),
+  dwell: tx('dwell.sub'),
 };
 
 type AccountProps = { account: Account; onAccount: (account: Account) => void; onLogout: () => void };
@@ -54,6 +56,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
   const [licences, setLicences] = useState(false);
   useBackClose(onClose);
   const github = useStore((s) => !!s.github?.on);
+  const dwell = useStore((s) => !!s.boot?.dwell);
   // The dialog of a project's copy lies on top, and Escape reaches both.
   const under = useStore((s) => !!s.githubDialog && !!s.github?.on);
   // On a phone the list of sections and the open one take turns.
@@ -102,7 +105,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
           {GROUPS.map((g) => (
             <div key={g.title} className="set-group">
               <h3>{tx(`settings.${g.title}`)}</h3>
-              {g.sections.filter((s) => s !== 'github' || github).map((s) =>
+              {g.sections.filter((s) => (s !== 'github' || github) && (s !== 'dwell' || dwell)).map((s) =>
                 entry(
                   s,
                   <>
@@ -132,6 +135,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
           )}
           {section === 'about' && <About licences={licences} setLicences={setLicences} />}
           {section === 'agents' && <Agents />}
+          {section === 'dwell' && <DwellSettings />}
           {section === 'github' && <GithubSettings />}
           {section === 'import' && (
             <>

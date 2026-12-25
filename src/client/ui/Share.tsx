@@ -1,3 +1,4 @@
+import { track } from '../dwell.js';
 import { Face } from '../Face.js';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ShareInfo, ShareLevel, ShareRole } from '@shared/api.js';
@@ -69,9 +70,15 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
     }
   };
 
+  async function shareLink(level: ShareLevel): Promise<void> {
+    if ((await run(api.setShareLink(id, level, info?.role ?? 'view'))) && level !== 'restricted') track('share_made', { level }, id);
+  }
+
   async function add(e: FormEvent): Promise<void> {
     e.preventDefault();
-    if (email.trim() && (await run(api.sharePerson(id, email, role)))) setEmail('');
+    if (!email.trim() || !(await run(api.sharePerson(id, email, role)))) return;
+    setEmail('');
+    track('share_made', { level: 'person' }, id);
   }
 
   return (
@@ -126,7 +133,7 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
               value={info.level}
               disabled={busy}
               aria-label={tx('share.generalAccess')}
-              onChange={(e) => void run(api.setShareLink(id, e.target.value as ShareLevel, info.role))}
+              onChange={(e) => void shareLink(e.target.value as ShareLevel)}
             >
               {(Object.keys(LEVELS) as ShareLevel[]).map((l) => (
                 <option key={l} value={l}>

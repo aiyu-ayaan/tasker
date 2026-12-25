@@ -5921,3 +5921,40 @@ body:has(.bulk) .toast {
 .gh a:not(.btn) {
   color: var(--accent);
 }
+
+/* The questions about usage data and feedback, and the colours of the form for it. */
+.dwell-card {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 30;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.dwell-card p {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dwell-card div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+dwell-feedback {
+  --dwell-ink: var(--ink);
+  --dwell-soft: var(--muted);
+  --dwell-panel: var(--surface);
+  --dwell-line: var(--line-strong);
+  --dwell-hover: var(--hover);
+  --dwell-accent: var(--accent);
+  --dwell-on-accent: var(--surface);
+  --dwell-font: var(--body);
+}

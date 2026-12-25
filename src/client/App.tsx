@@ -1,3 +1,5 @@
+import { track } from './dwell.js';
+import { DwellPrompt } from './ui/DwellPrompt.js';
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type Account, type ApiError } from './api.js';
 import { keepApp } from './sealedFiles.js';
@@ -226,6 +228,8 @@ function Shell({
   useEffect(() => {
     if (answered) void hideSplash();
   }, [answered]);
+
+  useEffect(() => track('view_opened', { view }, currentProjectId(useStore.getState())), [view]);
 
   // A project for notes only has no plan.
   const parts = partsOf(state);
@@ -610,6 +614,7 @@ function Shell({
         <ClashDialog />
 
         {account && <UpdatePrompt admin={account.admin} />}
+        {account && !FILE && <DwellPrompt me={account.id} />}
 
         {toastBox}
       </div>
