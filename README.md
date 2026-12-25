@@ -1,6 +1,13 @@
-<img src="docs/brand/app-icon.svg" alt="Tasker logo" width="72" />
+<div align="center">
+
+<img src="docs/brand/app-icon.svg" alt="Tasker logo" width="96" />
 
 # Tasker
+
+### Your own project manager for you, your team and your AI agents
+
+Tasks, milestones, releases, a design book and notes, on a server you run.<br />
+Web, desktop and native Android apps that stay in sync, online or off.
 
 [![Latest release](https://img.shields.io/github/v/release/aiyu-ayaan/tasker?include_prereleases&label=version&logo=github)](https://github.com/aiyu-ayaan/tasker/releases)
 [![Release build](https://img.shields.io/github/actions/workflow/status/aiyu-ayaan/tasker/release.yml?branch=master&label=release&logo=githubactions&logoColor=white)](https://github.com/aiyu-ayaan/tasker/actions/workflows/release.yml)
@@ -14,44 +21,43 @@
 ![Electron](https://img.shields.io/badge/desktop-Electron-47848F?logo=electron&logoColor=white)
 ![Android](https://img.shields.io/badge/android-Kotlin%20%2B%20Compose-3DDC84?logo=android&logoColor=white)
 
-A self-hosted project manager for you and the people you work with: tasks, milestones, releases, a design book and
-notes. One server of your own, with web, desktop and native Android apps that stay in sync.
+[**Download**](#download) · [**Run your server**](#run-your-server) · [**Features**](#features) · [**AI agents**](#ai-agents) · [**Screenshots**](#screenshots) · [**Develop**](#development)
 
-**Alpha.** It works, but expect rough edges. Back up your data.
+<img src="docs/tasker-launch.gif" alt="Tasker launch film: from a stream chat to the finished app" width="288" />
 
-<p align="center">
-  <img src="docs/tasker-launch.gif" alt="Tasker launch film: from a stream chat to the finished app" width="288" />
-</p>
+</div>
+
+> [!WARNING]
+> **Alpha.** It works, but expect rough edges. Back up your data.
 
 ![The plan of a project: a release, its milestone and tasks](docs/screenshots/web-plan.png)
 
-## Built on tomate_salat's Tasker
+## Why Tasker
 
-Tasker was created by [**tomate_salat**](https://github.com/tomate-salat). The idea and the heart of the app are
-theirs: the plan with releases and milestones, the skill tree, the timeline with its forecast, the dependency graph,
-the design book, drawings, the MCP endpoint and the [Godot plugin](https://github.com/tomate-salat/godot-tasker).
-They built it as a focused, well-thought-out tool for a solo developer and shared it under the MIT license, which is
-what made this fork possible. Thank you. If you like what you see here, give their work a visit.
+| | What you get |
+| --- | --- |
+| 🏠 **Self-hosted** | Two containers and two SQLite files. A Raspberry Pi is enough |
+| 👥 **For teams** | Accounts, sharing, and up to 200 people writing in one page |
+| 📱 **Everywhere** | Web, Linux, Windows and a native Android app |
+| ✈️ **Works offline** | What you do shows at once and is sent when the connection is back |
+| 🔒 **Private** | Encrypted projects, scheduled backups, a copy in your own GitHub repository |
+| 🤖 **Made for AI agents** | An MCP endpoint and a plugin that lets agents keep your plan up to date |
 
-### What it was, and what it is now
+## Quick start
 
-This fork takes that one-person tool and opens it to several people and more devices.
+```bash
+git clone https://github.com/aiyu-ayaan/tasker.git && cd tasker
+cp .env.example .env
+echo "LIVE_SECRET=$(openssl rand -hex 32)" >> .env
+docker compose up -d --build
+```
 
-| | The original | This fork |
-| --- | --- | --- |
-| People | One account, deliberately | Accounts for several people, each with their own projects |
-| Sharing | None | A project or a page, with people, all accounts or anyone with the link; view or edit |
-| Language | German | English, with all web interface text in one file |
-| Clients | Web | Web, desktop (Linux, Windows) and a native Android app for phones and tablets |
-| Notes | Task descriptions and the design book | Also nested pages with a `/` menu, columns, callouts, equations and more |
-| Writing together | Tabs and devices kept in sync | Several people in one text, with cursors; edits made offline are merged |
-| Projects | Flat | Sub-projects, each with its own icon; for tasks, notes or both; encrypted if you like |
-| Hosting | `npm`, hosted on Railway | Docker images for amd64 and arm64, `pnpm` |
-| Releases | Run from source | Installers, a signed APK and images from GitHub Actions |
+Open `http://localhost:3000` and create the first account; it becomes the administrator. For another machine, ready
+images and TLS, see [Run your server](#run-your-server).
 
 ## Features
 
-**Planning**
+### 🗺️ Planning
 
 - Milestones and tasks nested as deep as you like, with status, priority, labels and marks
 - Releases with channels to tick off and a changelog made from finished tasks
@@ -59,37 +65,45 @@ This fork takes that one-person tool and opens it to several people and more dev
 - Dependencies between tasks, milestones and releases, shown as a graph
 - Search (`/` or Ctrl+K), undo, and a trash to restore from or to empty with one button
 
-**Writing**
+### ✍️ Writing
 
 - A design book beside the tasks: numbered sections, pillars, glossary, open questions, decisions and catalogs;
   export as PDF or Markdown
 - Nested note pages with links to tasks (`$142`); a page opens beside the plan, a task beside the page
 - Markdown with checklists, images, files and Excalidraw drawings
 
-**Together**
+### 👥 Together
 
 - Share projects or single pages; up to 200 people can write in one page at once
 - Changes show on every open device without reloading
 - Sign in with email and password, Google, GitHub or Microsoft, and connect them to one account
 
-**Keeping it safe**
+### 🔒 Keeping it safe
 
 - Encrypted projects: texts, pictures and files are stored sealed. Everything works in them except "Ask AI"
 - Backups of the whole server on a schedule, with a message when one fails ([docs/BACKUP.md](docs/BACKUP.md))
 - A project in your own GitHub repository, private or public, readable or encrypted, and back from there
   ([docs/GITHUB.md](docs/GITHUB.md))
 
-**Connecting**
+## AI agents
 
-- MCP endpoint for coding agents (Claude Code, Antigravity, Codex, GitHub Copilot, OpenCode and others): projects,
-  pages, tasks, releases, the design book, files and a guide for moving a whole folder in. Ready commands are in
-  Settings, AI agents
-- A plugin for coding agents (Claude Code, Codex, GitHub Copilot, Antigravity, and `AGENTS.md` readers): a startup hook
-  gives every session the rules for writing plans, tasks, decisions and docs into Tasker, without being asked. Install it from
-  [tasker-agent-plugin](https://github.com/aiyu-ayaan/tasker-agent-plugin)
-- Godot plugin by the original author
-- "Ask AI" in the editor, with the service your administrator chooses
-- Import from the Codecks CSV export
+Tasker is made to be used by coding agents too.
+
+**MCP endpoint.** Claude Code, Antigravity, Codex, GitHub Copilot, OpenCode and others work with projects, pages,
+tasks, releases, the design book and files, and there is a guide for moving a whole folder in. The ready command for
+each agent is in **Settings, AI agents**.
+
+**[Tasker agent plugin](https://github.com/aiyu-ayaan/tasker-agent-plugin).** A startup hook gives every session the
+rules for writing plans, tasks, decisions and docs into Tasker, without being asked. In Claude Code:
+
+```sh
+claude plugin marketplace add aiyu-ayaan/tasker-agent-plugin
+claude plugin install tasker-agent@tasker-agent
+```
+
+Also here: "Ask AI" in the editor with the service your administrator chooses, the
+[Godot plugin](https://github.com/tomate-salat/godot-tasker) by the original author, and an import from the Codecks CSV
+export.
 
 ## Screenshots
 
@@ -115,77 +129,6 @@ All data in the pictures is made up (`pnpm demo`).
   <img src="docs/screenshots/android-design-book.png" width="19%" alt="Android: design book" />
   <img src="docs/screenshots/android-projects.png" width="19%" alt="Android: projects" />
 </p>
-
-## How it fits together
-
-![Web, desktop and Android apps and tools talk to the Tasker server, which keeps its data in SQLite and a folder or S3, passes live writing on to a Rust server, and reaches other services only if you set them up](docs/architecture.svg)
-
-- **One address.** Apps and tools talk only to the Tasker server. It passes live writing on to the Rust server, which
-  browsers never reach directly.
-- **Little to run.** Two containers and two SQLite files. Everything in the dashed box is optional.
-
-## What runs in the background
-
-Nobody has to start or watch any of this. It begins with the server or the app and picks up again after a restart or a
-lost connection, except where the text says otherwise.
-
-![Four rows: the queue in the apps from the tap to the server and back, backups from the schedule to every place, changed projects waiting for their turn and going to GitHub, and the timers of the server](docs/background.svg)
-
-### The queue in the apps
-
-What you do shows on the screen immediately; the app sends it from a queue, one after another, in the order you did it.
-On the web and desktop that is creating, editing, moving, sorting, grouping, archiving, deleting and undoing. Android does the same.
-
-| What happens | What the app does |
-| --- | --- |
-| The server accepts it | Nothing more to see. Once the queue is empty, the app loads the current state once |
-| No connection, or the server is starting | It says so, keeps the request and tries again after 2 seconds, then 4, 8 and so on up to a minute; at once when the connection is back |
-| The server refuses it | The entry comes back, with a message that says why |
-| The answer gets lost on the way | The app asks again with the same key, and the server answers without doing it twice |
-| Somebody else changed something else on the same task | Both changes stay. In texts and labels they are merged |
-| Somebody else changed the same thing | Theirs stays, and a message says so |
-| You press Undo before it was sent | It is taken out of the queue; the server never hears of it |
-| You press Undo afterwards | The way back goes through the queue as well |
-
-Not in the queue: pictures and their folders, drawings, duplicating, converting, and restoring from the archive. They
-wait until the queue is empty and need a connection.
-
-Not there yet: the queue is kept only while the app is open. The browser warns before it closes a tab with something
-still waiting; on Android it is lost.
-
-### Backups of the server
-
-The server looks at the schedule every 30 seconds. One backup or restore runs at a time. If the server was off at the
-planned time, it makes one backup when it is back. Every place you added gets a copy, old ones are deleted by the
-number you chose, and your channels get a message. More in [docs/BACKUP.md](docs/BACKUP.md).
-
-### Projects on GitHub
-
-The server alone sends to GitHub, never the apps, so two devices do not make the same commit twice. It checks once a
-minute what is due and sends one project at a time.
-
-- **When:** every hour, 6 hours or day, after 10, 25 or 100 changes, or only when you press Sync now.
-- **Never too often:** a project goes by itself at most every 15 minutes, with the button at most every 2 minutes, and
-  each person writes at most 300 things an hour. This keeps GitHub from taking you for a spammer.
-- **After an error:** it waits 15 minutes, then 30, then an hour, up to a day.
-
-More in [docs/GITHUB.md](docs/GITHUB.md).
-
-### Live timers on the server
-
-| What | How often |
-| --- | --- |
-| Typing goes to everybody in the same text | collected for 50 ms |
-| Cursors of the others | collected for 100 ms |
-| A text that is being written is stored in the main database | 2 seconds after the last key, at the latest after 10 |
-| Sign of life on open connections | every 25 seconds |
-| Connections of people who were signed out are closed | every 15 seconds |
-| Pictures are matched with their folder or S3 | shortly after a change, and every 5 minutes for what failed |
-| Backup schedule | every 30 seconds |
-| GitHub: what is due | every minute |
-
-To watch a server from outside, ask `/api/health` on Tasker; the live server answers on `/health`, from the same
-machine only.
 
 ## Download
 
@@ -220,8 +163,8 @@ Download `Tasker-<version>-Setup.exe` from the release.
 
 ### Android (8.0 or newer)
 
-Download `Tasker-<version>.apk` from the release and allow installing it. What works and what is still untried is
-listed in [android/TODO.md](android/TODO.md).
+Download `Tasker-<version>.apk` from the release and allow installing it. What is still untried is
+listed in [issue #4](https://github.com/aiyu-ayaan/tasker/issues/4).
 
 ## Run your server
 
@@ -261,6 +204,9 @@ because until then anyone who reaches the server can.
 | `BACKUP_KEY` | none | Encrypts backups. Without it there are none. Keep it in a second place |
 | `SERVER_KEY` | made by the server | Seals the keys of encrypted projects and of AI providers in the database |
 
+<details>
+<summary><b>Backups, encryption, AI, reverse proxy and running without Docker</b></summary>
+
 **Back up** under `/admin`, Backups: one encrypted zip of everything, on a schedule, to a folder, S3, WebDAV or Google
 Drive, with a message on Telegram, ntfy, Gotify, Discord, Slack or a webhook. It needs `BACKUP_KEY`. How to set it up,
 restore and move to another server: [docs/BACKUP.md](docs/BACKUP.md). Everybody can also keep single projects in a
@@ -289,7 +235,88 @@ disk. For writing together, also run the program from `live/` with the same `LIV
 `LIVE_URL` (default `http://127.0.0.1:3001`). Images go next to the database, or to S3-compatible storage through the
 `AWS_*` variables.
 
+</details>
+
+## How it fits together
+
+![Web, desktop and Android apps and tools talk to the Tasker server, which keeps its data in SQLite and a folder or S3, passes live writing on to a Rust server, and reaches other services only if you set them up](docs/architecture.svg)
+
+- **One address.** Apps and tools talk only to the Tasker server. It passes live writing on to the Rust server, which
+  browsers never reach directly.
+- **Little to run.** Two containers and two SQLite files. Everything in the dashed box is optional.
+
+## What runs in the background
+
+Nobody has to start or watch any of this. It begins with the server or the app and picks up again after a restart or a
+lost connection, except where the text says otherwise.
+
+![Four rows: the queue in the apps from the tap to the server and back, backups from the schedule to every place, changed projects waiting for their turn and going to GitHub, and the timers of the server](docs/background.svg)
+
+<details>
+<summary><b>Queue, backups, GitHub and timers in detail</b></summary>
+
+### The queue in the apps
+
+What you do shows on the screen immediately; the app sends it from a queue, one after another, in the order you did it.
+On the web and desktop that is creating, editing, moving, sorting, grouping, archiving, deleting and undoing. Android does the same.
+
+| What happens | What the app does |
+| --- | --- |
+| The server accepts it | Nothing more to see. Once the queue is empty, the app loads the current state once |
+| No connection, or the server is starting | It says so, keeps the request and tries again after 2 seconds, then 4, 8 and so on up to a minute; at once when the connection is back |
+| The server refuses it | The entry comes back, with a message that says why |
+| The answer gets lost on the way | The app asks again with the same key, and the server answers without doing it twice |
+| Somebody else changed something else on the same task | Both changes stay. In texts and labels they are merged |
+| Somebody else changed the same thing | Theirs stays, and a message says so |
+| You press Undo before it was sent | It is taken out of the queue; the server never hears of it |
+| You press Undo afterwards | The way back goes through the queue as well |
+
+Not in the queue: pictures and their folders, drawings, duplicating, converting, and restoring from the archive. They
+wait until the queue is empty and need a connection.
+
+The queue and a copy of your data are kept on the device: the app opens without a connection, and what still waits
+survives closing it. In a browser over plain http, encrypted projects are left out of that copy.
+
+### Backups of the server
+
+The server looks at the schedule every 30 seconds. One backup or restore runs at a time. If the server was off at the
+planned time, it makes one backup when it is back. Every place you added gets a copy, old ones are deleted by the
+number you chose, and your channels get a message. More in [docs/BACKUP.md](docs/BACKUP.md).
+
+### Projects on GitHub
+
+The server alone sends to GitHub, never the apps, so two devices do not make the same commit twice. It checks once a
+minute what is due and sends one project at a time.
+
+- **When:** every hour, 6 hours or day, after 10, 25 or 100 changes, or only when you press Sync now.
+- **Never too often:** a project goes by itself at most every 15 minutes, with the button at most every 2 minutes, and
+  each person writes at most 300 things an hour. This keeps GitHub from taking you for a spammer.
+- **After an error:** it waits 15 minutes, then 30, then an hour, up to a day.
+
+More in [docs/GITHUB.md](docs/GITHUB.md).
+
+### Live timers on the server
+
+| What | How often |
+| --- | --- |
+| Typing goes to everybody in the same text | collected for 50 ms |
+| Cursors of the others | collected for 100 ms |
+| A text that is being written is stored in the main database | 2 seconds after the last key, at the latest after 10 |
+| Sign of life on open connections | every 25 seconds |
+| Connections of people who were signed out are closed | every 15 seconds |
+| Pictures are matched with their folder or S3 | shortly after a change, and every 5 minutes for what failed |
+| Backup schedule | every 30 seconds |
+| GitHub: what is due | every minute |
+
+To watch a server from outside, ask `/api/health` on Tasker; the live server answers on `/health`, from the same
+machine only.
+
+</details>
+
 ## Account and security
+
+<details>
+<summary><b>Sign-up, roles, passwords and lockout</b></summary>
 
 - Anyone who can reach the server can create an account, until the administrator closes sign-up under `/admin`.
 - Everyone sees only their own and shared projects. The administrator additionally sees the list of people and the
@@ -306,6 +333,8 @@ disk. For writing together, also run the program from `live/` with the same `LIV
   password, `docker compose exec tasker node dist/server/index.js reset-password` prints such a link.
 - **Coming from the version with one account:** your account becomes the administrator and keeps all its projects.
   Back up the database first; the older version cannot open it afterwards.
+
+</details>
 
 ## Development
 
@@ -335,6 +364,39 @@ The Android app is in `android/`; see [android/README.md](android/README.md). Ho
 
 **Translating:** all web text is in [`src/shared/i18n/en.json`](src/shared/i18n/en.json). Copy it, translate the
 values (keep `{0}`, `{1}`), and register it in `src/shared/i18n/index.ts`. There is no language switch yet.
+
+## Contributing
+
+Bug reports and ideas are welcome as [issues](https://github.com/aiyu-ayaan/tasker/issues). The plan is public on the
+[development board](https://github.com/users/aiyu-ayaan/projects/4). Changes go through a pull request; run
+`pnpm check` and `pnpm test` first.
+
+## Built on tomate_salat's Tasker
+
+Tasker was created by [**tomate_salat**](https://github.com/tomate-salat). The idea and the heart of the app are
+theirs: the plan with releases and milestones, the skill tree, the timeline with its forecast, the dependency graph,
+the design book, drawings, the MCP endpoint and the [Godot plugin](https://github.com/tomate-salat/godot-tasker).
+They built it as a focused, well-thought-out tool for a solo developer and shared it under the MIT license, which is
+what made this fork possible. Thank you. If you like what you see here, give their work a visit.
+
+<details>
+<summary><b>What this fork added</b></summary>
+
+This fork takes that one-person tool and opens it to several people and more devices.
+
+| | The original | This fork |
+| --- | --- | --- |
+| People | One account, deliberately | Accounts for several people, each with their own projects |
+| Sharing | None | A project or a page, with people, all accounts or anyone with the link; view or edit |
+| Language | German | English, with all web interface text in one file |
+| Clients | Web | Web, desktop (Linux, Windows) and a native Android app for phones and tablets |
+| Notes | Task descriptions and the design book | Also nested pages with a `/` menu, columns, callouts, equations and more |
+| Writing together | Tabs and devices kept in sync | Several people in one text, with cursors; edits made offline are merged |
+| Projects | Flat | Sub-projects, each with its own icon; for tasks, notes or both; encrypted if you like |
+| Hosting | `npm`, hosted on Railway | Docker images for amd64 and arm64, `pnpm` |
+| Releases | Run from source | Installers, a signed APK and images from GitHub Actions |
+
+</details>
 
 ## License
 
