@@ -78,7 +78,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
             }
             if (state.file == null) {
                 item { SectionTitle(stringResource(R.string.projects), Modifier.padding(start = 12.dp)) { if (state.account != null) IconButton({ shell.open(Layer.NewProject(null)); onDone() }) { Icon(Icons.Rounded.Add, stringResource(R.string.new_project)) } } }
-                item { Entry(state.scope == TaskerState.ALL, 0, { t.setScope(TaskerState.ALL); onDone() }) { MarkSlot { Icon(Icons.Rounded.Workspaces, null, Modifier.size(18.dp)) }; Text(stringResource(R.string.all_projects), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Small(open.values.sum().toString()) } }
+                item { Entry(state.scope == TaskerState.ALL, 0, { t.setScope(TaskerState.ALL); onDone() }, tight = rail) { MarkSlot { Icon(Icons.Rounded.Workspaces, null, Modifier.size(18.dp)) }; Text(stringResource(R.string.all_projects), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Small(open.values.sum().toString()) } }
             }
             tree.forEach { project(it, 0) }
             if (foreign.isNotEmpty() || boot.sharedNotes.isNotEmpty()) {
