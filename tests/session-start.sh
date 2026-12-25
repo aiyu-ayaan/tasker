@@ -24,4 +24,11 @@ run CLAUDE_PLUGIN_OPTION_LAYOUT=nested | context $nested | grep -qF 'has answere
 
 # Claude Code cuts hook text above 10,000 characters, Codex above about 2,500 tokens.
 [ "$(wc -m < rules/AGENTS.md)" -lt 9000 ] || fail "rules are too long for a hook"
+# One version everywhere, and the changelog names it: without a new number nobody gets an update.
+python3 - <<'PY' || fail "the versions differ"
+import json, re
+found = {json.load(open(f))["version"] for f in ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json")}
+found.add(re.search(r"^## (\S+)", open("CHANGELOG.md").read(), re.M).group(1))
+assert len(found) == 1, found
+PY
 echo ok

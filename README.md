@@ -130,6 +130,8 @@ The nearest value wins: the repository's file, then your global file, then the p
 
 ## Update and remove
 
+The current version is **0.1.0**; [CHANGELOG.md](CHANGELOG.md) says what each one changed.
+
 | Agent | Update | Remove |
 | --- | --- | --- |
 | Claude Code | `claude plugin marketplace update tasker-agent`, then `claude plugin update tasker-agent@tasker-agent` | `claude plugin uninstall tasker-agent@tasker-agent` |
@@ -169,13 +171,20 @@ nothing anywhere: only the agent talks to Tasker.
 ## What was tried
 
 The plugin was tried on Linux with Claude Code, Codex, Antigravity CLI and OpenCode. Copilot CLI and Cursor follow their
-documentation and have not been tried, nor has Windows.
+documentation and have not been tried, nor has Windows. Installing from GitHub was tried with Claude Code.
 
 The rules were tried in small example repositories with two Claude models, one to three runs for each case:
 
 - **Sonnet** did everything the rules ask in the last round, in a new repository and in a second session.
 - **Haiku** creates the right project and the task before it edits. It often leaves out the changelog line, sometimes
   the saved IDs, and it did not bring "Status and now" up to date in a second session. Ask for it, or use a larger model.
+
+## Releasing a new version
+
+1. Change the number in `plugin.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
+2. Add a section with that number at the top of `CHANGELOG.md`.
+3. Run `sh tests/session-start.sh`; it fails if the four differ.
+4. Commit, push, then `gh release create v<number> --title v<number> --notes "..."`.
 
 ## Licence
 
