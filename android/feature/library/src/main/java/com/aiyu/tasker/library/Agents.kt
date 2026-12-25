@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aiyu.tasker.engine.logic.TreeNode
 import com.aiyu.tasker.engine.logic.noteTree
@@ -52,7 +51,7 @@ private fun Access(title: String, now: @Composable () -> List<String>?, enabled:
                     MenuItem.Entry(stringResource(CapNames.getValue(c)), check = on, enabled = c != "read" || caps.orEmpty().size < 2, keep = true) { set(tidyCaps(if (on) caps.orEmpty() - c else caps.orEmpty() + c)) }
                 }
         }
-    }, enabled = enabled) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Rounded.ArrowDropDown, null) }
+    }, enabled = enabled) { Text(label, Modifier.weight(1f, fill = false)); Icon(Icons.Rounded.ArrowDropDown, null) }
 }
 
 @Composable
@@ -88,7 +87,7 @@ internal fun Agents(state: TaskerState, settings: AgentSettings) {
         @Composable fun own(): AgentConnection = now().connections.firstOrNull { it.id == a.id } ?: a
         Block(null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(a.name, style = MaterialTheme.typography.titleMedium); Small(a.hint + (a.lastUsedAt?.let { ", " + stringResource(R.string.last_used, dateOf(it)) } ?: "")) }
+                Column(Modifier.weight(1f)) { Text(a.name, style = MaterialTheme.typography.titleMedium); Text(a.hint + (a.lastUsedAt?.let { ", " + stringResource(R.string.last_used, dateOf(it)) } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) }
                 val revoke = stringResource(R.string.agents_revoke)
                 IconButton({ shell.menu(a.name) { listOf(MenuItem.Entry(revoke, { Icon(Icons.Rounded.Delete, null) }, danger = true) { act { t.api.revokeToken(a.id); t.loadAgents(true) } }) } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.revoke, a.name)) }
             }
@@ -136,7 +135,7 @@ private fun Request(r: AgentRequest, from: AgentConnection?, tree: List<Pair<Pro
             val which = stringResource(R.string.agents_which)
             Line(which) {
                 OutlinedButton({ shell.menu(which) { tree.map { (p, depth) -> MenuItem.Entry("\u2003".repeat(depth) + p.name, { ProjectMark(p, 18.dp) }, check = p.id == projectId) { projectId = p.id } } } }, enabled = !busy) {
-                    Text(tree.firstOrNull { it.first.id == projectId }?.first?.name ?: which, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Rounded.ArrowDropDown, null)
+                    Text(tree.firstOrNull { it.first.id == projectId }?.first?.name ?: which, Modifier.weight(1f, fill = false)); Icon(Icons.Rounded.ArrowDropDown, null)
                 }
             }
             val access = stringResource(R.string.agents_access)
