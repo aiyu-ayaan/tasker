@@ -20,6 +20,7 @@ import type {
 } from '@shared/api.js';
 import type { LogEntry } from '@shared/burnup.js';
 import type { Github, GithubAdmin, GithubLinkBody, GithubRepo, GithubRestoreBody, GithubWhen } from '@shared/github.js';
+import type { ServerHealth } from '@shared/health.js';
 import type { AddonPresence } from '@shared/events.js';
 import type { ChangelogData } from '@shared/changelog.js';
 import { CLIENT_HEADER } from '@shared/events.js';
@@ -351,6 +352,7 @@ export const api = {
   server: () => request<ServerInfo>('/api/server'),
   updateServer: (patch: { signup?: boolean; provider?: { name: Provider; clientId: string; clientSecret?: string; origin: string } }) =>
     request<ServerInfo>('/api/server', { method: 'PATCH', body: JSON.stringify(patch) }),
+  serverHealth: () => request<ServerHealth>('/api/admin/health'),
   /* Backups, for administrators. */
   backup: () => request<BackupAdmin>('/api/admin/backup'),
   setBackupSchedule: (s: Schedule) => request<BackupAdmin>('/api/admin/backup/schedule', { method: 'PUT', body: JSON.stringify(s) }),
