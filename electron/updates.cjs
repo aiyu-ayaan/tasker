@@ -5,12 +5,12 @@ const { createWriteStream, renameSync, rmSync, openSync, readSync, closeSync } =
 const { basename, join } = require('node:path');
 const { pipeline } = require('node:stream/promises');
 const { RELEASES, CHANNELS, channelOf, pick } = require('../src/shared/updates.mjs');
-const en = require('../src/shared/i18n/en.json');
+const { t } = require('./i18n.cjs');
 
 /** The file this install can take; `null` where there is none (a build that is not packaged, macOS, a system package). */
 const suffix = () => (!app.isPackaged ? null : process.env.APPIMAGE ? '.AppImage' : process.platform === 'win32' ? '-Setup.exe' : null);
 
-const failed = (reason) => en['update.failed'].replace('{0}', reason);
+const failed = (reason) => t('update.failed', reason);
 
 async function download(url, target, mode, progress) {
   const res = await net.fetch(url);
@@ -39,7 +39,7 @@ function assertElf(file) {
   const fd = openSync(file, 'r');
   readSync(fd, head, 0, 4, 0);
   closeSync(fd);
-  if (head.toString('latin1') !== '\x7fELF') throw new Error(en['update.notAppImage']);
+  if (head.toString('latin1') !== '\x7fELF') throw new Error(t('update.notAppImage'));
 }
 
 /** `config` reads and merges the client's settings; `trusted` says whether a message comes from the server's page. */
@@ -68,7 +68,7 @@ function installUpdates({ config, trusted }) {
 
   /** Returns why it failed, or '' (the app restarts, or the installer was opened). */
   async function install(sender) {
-    if (!offer) return failed(en['update.none']);
+    if (!offer) return failed(t('update.none'));
     if (installing) return '';
     installing = true;
     const appImage = process.env.APPIMAGE;

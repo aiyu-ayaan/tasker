@@ -3,7 +3,7 @@
 const { BrowserWindow, Menu, WebContentsView, ipcMain, nativeTheme } = require('electron');
 const { join } = require('node:path');
 const { ICON } = require('./icon.cjs');
-const en = require('../src/shared/i18n/en.json');
+const { t } = require('./i18n.cjs');
 
 const BAR = 36;
 const systemColor = () => (nativeTheme.shouldUseDarkColors ? '#1a1e1f' : '#ffffff');
@@ -46,7 +46,7 @@ function openWindow({ width, height, webPreferences, webContents }) {
     if (process.platform !== 'darwin') win.setTitleBarOverlay({ color, symbolColor: ink, height: BAR - 1 });
     const title = page.getTitle() || 'Tasker';
     win.setTitle(title);
-    win.webContents.send('look', { title, color, ink, dark, menu: en['desktop.menu'] });
+    win.webContents.send('look', { title, color, ink, dark, menu: t('desktop.menu') });
   };
 
   for (const event of ['resize', 'enter-full-screen', 'leave-full-screen']) win.on(event, place);
