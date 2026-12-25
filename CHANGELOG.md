@@ -3,6 +3,11 @@
 The version stands in `plugin.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`. An agent fetches an
 update only when it changes.
 
+### Not released yet
+
+- The rules say how an agent asks for access to a project and what it tells you
+- Claude Code: status line, toasts and the pane `/tasker` with the state of the project
+
 ## 0.1.0 (2026-12-25)
 
 First public version.

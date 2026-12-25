@@ -52,8 +52,11 @@ copy it from there. They look like this, with your own address and token:
 | OpenCode | `opencode mcp add --url https://tasker.example.com/mcp --header Authorization="Bearer <token>" --global tasker` |
 | Others | The JSON under "Other clients" on the same page |
 
-The server must be called `tasker`, because the rules use that name. Whoever has the token can read and change your
-projects: never commit it. For encrypted projects, use the program that the same page offers.
+The server must be called `tasker`, because the rules use that name. Never commit the token: whoever has it can do what
+you allow this connection.
+
+With a Tasker server that has permissions for agents, a new token sees no project. Open projects to it on the same page,
+or wait: the agent asks for what it needs, and you approve or deny it there. For encrypted projects, use the program that the same page offers.
 
 ### 2. Add the plugin
 
@@ -146,7 +149,8 @@ something to put in them. This is an example project after some work.
 
 There is one text, [`rules/AGENTS.md`](rules/AGENTS.md); to change what agents do, change that file. The hook prints it
 when a session starts, with your settings filled in, and again after the context was cleared or compacted. It sends
-nothing anywhere: only the agent talks to Tasker.
+nothing anywhere. The status line and `/tasker` in Claude Code read from your Tasker server, over the connection that the
+agent uses.
 
 | Path | Holds |
 | --- | --- |
@@ -154,7 +158,20 @@ nothing anywhere: only the agent talks to Tasker.
 | `hooks/` | The session start hook |
 | `.claude-plugin/`, `.codex-plugin/`, `plugin.json` | What each agent needs to find the plugin |
 | `docs/images/` | The pictures on this page |
-| `tests/session-start.sh` | Checks the hook. Run `sh tests/session-start.sh`; it needs Python 3 |
+| `hooks/register.tsx`, `types/` | Status line, toasts and `/tasker` for Claude Code |
+| `tests/` | `sh tests/session-start.sh` checks the hook and needs Python 3; `claude plugin test .` checks the rest |
+
+## Project state in Claude Code
+
+In Claude Code the plugin also shows where the project stands. It needs a Tasker server that has permissions for agents.
+
+- **Status line**: the project of this folder, how many tasks are in progress, unclear or blocked, and whether a request
+  for access waits for you
+- **Toasts** when an agent asks for access and when you have answered
+- **`/tasker`** opens a pane with milestones, tasks in progress, open questions and what is next
+
+The project is found by its ID in `AGENTS.md` or `CLAUDE.md`, else by the name of the folder. `/tasker <name>` chooses
+another one for this folder.
 
 ## Settings
 
