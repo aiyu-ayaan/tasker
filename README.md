@@ -289,7 +289,7 @@ disk. For writing together, also run the program from `live/` with the same `LIV
 
 ## Account and security
 
-- Anyone who can reach the server can create an account, until the administrator closes sign-up in the settings.
+- Anyone who can reach the server can create an account, until the administrator closes sign-up under `/admin`.
 - Everyone sees only their own and shared projects. The administrator additionally sees the list of people and the
   image settings.
 - Passwords are stored as Argon2id hashes, sessions as HttpOnly cookies (90 days with "Keep me signed in").
@@ -300,7 +300,7 @@ disk. For writing together, also run the program from `live/` with the same `LIV
   with its password, or later in the settings. Two accounts are never joined just because the email is the same.
 - An access token has the rights of the person who created it.
 - Sign-in locks for 15 minutes after 10 failed attempts. One address can create 5 accounts per hour.
-- Forgotten password: the administrator creates a one-time link in the settings. For the administrator's own
+- Forgotten password: the administrator creates a one-time link under `/admin`. For the administrator's own
   password, `docker compose exec tasker node dist/server/index.js reset-password` prints such a link.
 - **Coming from the version with one account:** your account becomes the administrator and keeps all its projects.
   Back up the database first; the older version cannot open it afterwards.

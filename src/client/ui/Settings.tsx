@@ -94,11 +94,6 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
               {g.sections.filter((s) => s !== 'github' || github).map((s) => entry(s, tx(`settings.${s}`)))}
             </div>
           ))}
-          {account.admin && (
-            <div className="set-group">
-              <a href="/admin">{tx('admin.title')} →</a>
-            </div>
-          )}
         </nav>
         <div className="set-pane" key={section}>
           <header>

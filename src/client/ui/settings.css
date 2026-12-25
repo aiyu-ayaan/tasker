@@ -441,8 +441,7 @@
     padding: 18px 12px 24px;
   }
 
-  .set:not(.admin) .set-nav button,
-  .set:not(.admin) .set-nav a {
+  .set:not(.admin) .set-nav button {
     min-height: 44px;
   }
 
