@@ -67,15 +67,15 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null
             if (account != null) Entry(account.name.ifEmpty { account.email }, account.email, { Avatar(account.avatar.ifEmpty { account.name.take(1) }, size = 48.dp) }, to(Part.Profile))
             else Entry(stringResource(R.string.your_name), stringResource(R.string.guest_name_hint), Icons.Rounded.Person, to(Part.Profile))
         }
-        val copies = state.github?.account != null
-        if (account != null && (known == null || known.password || hasConnections(known) || copies)) Group {
-            if (known != null && (hasConnections(known) || copies)) Entry(stringResource(R.string.connected), providerNames(known), Icons.Rounded.Link, to(Part.Connected))
+        if (account != null && (known == null || known.password || hasConnections(known))) Group {
+            if (known != null && hasConnections(known)) Entry(stringResource(R.string.connected), providerNames(known), Icons.Rounded.Link, to(Part.Connected))
             if (known?.password != false) Entry(stringResource(R.string.password), stringResource(R.string.password_hint), Icons.Rounded.Lock, to(Part.Password))
         }
         Group {
             Entry(stringResource(R.string.appearance), stringResource(R.string.appearance_hint), Icons.Rounded.Palette, to(Part.Appearance))
             if (account != null) {
                 Entry(stringResource(R.string.tokens), stringResource(R.string.tokens_short), Icons.Rounded.Key, to(Part.Tokens))
+                if (state.github?.on == true) Entry(stringResource(R.string.github_sync), stringResource(R.string.github_sync_hint), Icons.Rounded.CloudSync, to(Part.Github))
                 Entry(stringResource(R.string.codecks), stringResource(R.string.codecks_short), Icons.Rounded.FileUpload, to(Part.Import))
             }
         }
@@ -97,6 +97,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
         Part.Password -> R.string.password
         Part.Appearance -> R.string.appearance
         Part.Tokens -> R.string.tokens
+        Part.Github -> R.string.github_sync
         Part.Import -> R.string.codecks
         Part.Updates -> R.string.updates
         Part.Server -> if (account != null) R.string.server_sign_out else R.string.server
@@ -104,10 +105,11 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
     SettingsPage(stringResource(title), onBack, {
         when (part) {
             Part.Profile -> if (account != null) Profile(account, state.connections) else GuestName()
-            Part.Connected -> { Connected(state.connections); GithubConnection(state.github) }
+            Part.Connected -> Connected(state.connections)
             Part.Password -> Password()
             Part.Appearance -> Appearance(state.settings)
             Part.Tokens -> Tokens()
+            Part.Github -> GithubSettings(state)
             Part.Import -> Codecks()
             Part.Updates -> UpdateBlock()
             Part.Server -> Server(state)

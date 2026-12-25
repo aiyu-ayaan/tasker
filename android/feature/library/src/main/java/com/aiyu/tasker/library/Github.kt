@@ -11,6 +11,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Share
@@ -498,10 +499,53 @@ private fun Progress(restore: GithubRestore, d: Doing) {
     if (error != null) Button({ d.run { t.githubForgetRestore(); null } }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.github_other)) }
 }
 
-/** The line among the connected accounts. */
+/** A part of the settings: the connection, and every project kept there with the way to its own screen. */
 @Composable
-internal fun GithubConnection(github: Github?) {
-    val account = github?.account ?: return
+internal fun GithubSettings(state: TaskerState) {
+    val shell = LocalShell.current
+    val d = rememberDoing()
+    LifecycleResumeEffect(Unit) {
+        d.run { shell.tasker.loadGithub(); null }
+        onPauseOrDispose {}
+    }
+    val github = state.github?.takeIf { it.on }
+    Poll(github?.syncs?.any { it.running || it.turning == "go" } == true)
+    if (github == null) return if (d.busy) Loading() else d.Say()
+    if (github.account == null) ConnectGithub(stringResource(R.string.github_sync_lead)) else GithubConnection(github)
+    if (github.syncs.isNotEmpty()) Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column { for (s in github.syncs) Synced(s, state.ws?.project(s.projectId)?.name) { shell.open(Layer.GithubKeep(s.projectId)) } }
+    } else if (github.account != null) Quiet(stringResource(R.string.github_sync_none))
+    d.Say()
+}
+
+/** [project]: null for one in the trash, which has no screen to go to. */
+@Composable
+private fun Synced(s: GithubSync, project: String?, open: () -> Unit) {
+    val at = s.at
+    val error = s.error
+    val now = when {
+        s.running -> stringResource(R.string.github_sending)
+        error != null -> error
+        s.turning != null -> stringResource(if (s.turning == "key") R.string.github_turning_key else R.string.github_turning_go)
+        at != null -> stringResource(if (s.changes > 0) R.string.github_sent_last else R.string.github_sent, ago(Instant.parse(at).toEpochMilli()))
+        else -> stringResource(R.string.github_not_sent)
+    }
+    ListItem(
+        { Text(project ?: s.repo) }, if (project != null) Modifier.clickable(role = Role.Button, onClick = open) else Modifier,
+        supportingContent = {
+            Column {
+                if (project != null) Text(s.repo)
+                Text(now, color = if (error != null && !s.running) MaterialTheme.colorScheme.error else Color.Unspecified)
+            }
+        },
+        trailingContent = { if (project != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+@Composable
+private fun GithubConnection(github: Github) {
+    val account = github.account ?: return
     val shell = LocalShell.current
     val d = rememberDoing()
     val title = stringResource(R.string.github_disconnect_title)

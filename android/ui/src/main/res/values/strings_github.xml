@@ -86,4 +86,8 @@
     <string name="github_sealing_on">On. The texts are stored encrypted.</string>
     <string name="github_sealing_off">Off. The texts are stored readable.</string>
     <string name="github_sealing_where">The owner turns it on or off in the browser or the desktop app, on this same page.</string>
+    <string name="github_sync">GitHub sync</string>
+    <string name="github_sync_hint">Copies of your projects in your GitHub account</string>
+    <string name="github_sync_lead">Connect your GitHub account, and Tasker can keep copies of your projects there.</string>
+    <string name="github_sync_none">No project is kept on GitHub yet. Open the menu of a project and choose “Keep on GitHub”.</string>
 </resources>
