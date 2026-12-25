@@ -37,6 +37,21 @@ win wherever the two differ; never do the same thing twice.
 4. Read "Status and now", "Decisions" and the open tasks; other pages on demand.
    Read `guide` (overview, fields, markdown) before creating more than one item.
 
+## Access
+
+The user decides which projects you see and what you may do there; a new
+connection sees none. `my_access` shows it. If this repository's project is
+missing, or an answer starts with `permission_required`:
+
+1. `request_access` once, with the project, the least access that does the job
+   and the reason. For a project to be created: `createProjects`.
+2. Tell the user in your reply what you asked for and the link from the answer.
+   They approve it in Tasker, under Settings, AI agents.
+3. Go on with work that does not need it. Check `my_access` before the next
+   write. Denied: say what is not logged, and do not ask again.
+
+Older servers have no `my_access`: skip this.
+
 ## Structure in Tasker
 
 | Part | Holds |
