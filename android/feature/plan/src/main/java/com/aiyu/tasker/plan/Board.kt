@@ -20,6 +20,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.*
 import com.aiyu.tasker.engine.logic.Edge
+import com.aiyu.tasker.engine.logic.roundedCorners
+import com.aiyu.tasker.engine.model.GraphPoint
 
 val NODE_W = 172.dp
 val NODE_H = 92.dp
@@ -56,9 +58,18 @@ internal fun layers(ids: List<String>, edges: List<Edge>): Map<String, Offset> {
     return out
 }
 
+/** A line in right angles with rounded corners. */
+private fun elbowed(points: List<GraphPoint>, density: Float) = Path().apply {
+    fun x(p: GraphPoint) = p.x.toFloat() * density
+    fun y(p: GraphPoint) = p.y.toFloat() * density
+    moveTo(x(points.first()), y(points.first()))
+    for (c in roundedCorners(points)) { lineTo(x(c.from), y(c.from)); quadraticTo(x(c.corner), y(c.corner), x(c.to), y(c.to)) }
+    lineTo(x(points.last()), y(points.last()))
+}
+
 /** A sheet to move and zoom with two fingers or one. [at] are the places in dp; [onMove] gets a node held and dragged. */
 @Composable
-internal fun Board(at: Map<String, Offset>, edges: List<Pair<Edge, Wire>>, modifier: Modifier = Modifier, onMove: ((String, Offset) -> Unit)? = null, focus: String? = null, node: @Composable (String) -> Unit) {
+internal fun Board(at: Map<String, Offset>, edges: List<Pair<Edge, Wire>>, modifier: Modifier = Modifier, onMove: ((String, Offset) -> Unit)? = null, focus: String? = null, routes: Map<Edge, List<GraphPoint>> = emptyMap(), node: @Composable (String) -> Unit) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -85,11 +96,16 @@ internal fun Board(at: Map<String, Offset>, edges: List<Pair<Edge, Wire>>, modif
             Canvas(Modifier.size(1.dp)) {
                 for ((e, wire) in edges) {
                     val a = at[e.source] ?: continue; val b = at[e.target] ?: continue
-                    val from = Offset((a.x + w / 2) * density, (a.y + h) * density); val to = Offset((b.x + w / 2) * density, b.y * density)
+                    val route = routes[e]
+                    val from = Offset((a.x + w / 2) * density, (a.y + h) * density)
+                    val to = route?.last()?.let { Offset(it.x.toFloat() * density, it.y.toFloat() * density) } ?: Offset((b.x + w / 2) * density, b.y * density)
                     val bend = maxOf(28 * density, kotlin.math.abs(to.y - from.y) / 2)
-                    val path = Path().apply { moveTo(from.x, from.y); cubicTo(from.x, from.y + bend, to.x, to.y - bend, to.x, to.y) }
+                    val path = route?.let { elbowed(it, density) } ?: Path().apply { moveTo(from.x, from.y); cubicTo(from.x, from.y + bend, to.x, to.y - bend, to.x, to.y) }
                     drawPath(path, wire.color, style = Stroke(wire.width * density / 2, cap = StrokeCap.Round, pathEffect = if (wire.dashed) PathEffect.dashPathEffect(floatArrayOf(8 * density, 8 * density)) else null))
-                    drawPath(Path().apply { moveTo(to.x, to.y); lineTo(to.x - 5 * density, to.y - 8 * density); lineTo(to.x + 5 * density, to.y - 8 * density); close() }, wire.color)
+                    // The head points the way the last piece runs: to the right beside each other, else down.
+                    val right = route != null && route.last().y == route[route.lastIndex - 1].y
+                    fun head(back: Float, side: Float) = if (right) Offset(to.x - back * density, to.y + side * density) else Offset(to.x + side * density, to.y - back * density)
+                    drawPath(Path().apply { moveTo(to.x, to.y); for (p in listOf(head(8f, -5f), head(8f, 5f))) lineTo(p.x, p.y); close() }, wire.color)
                 }
             }
             for ((id, p) in at) key(id) {
