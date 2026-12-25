@@ -2733,6 +2733,7 @@
   "githubUi.restored": "The project is restored",
   "githubUi.copies": "Copies on GitHub",
   "githubUi.copiesHint": "Connected as {0}. Projects kept there: {1}.",
+  "githubUi.sealing": "Encryption in Tasker",
   "githubUi.disconnectSure": "Disconnect? The copies stay on GitHub, but get no more changes.",
   "settings.github": "GitHub sync",
   "settings.githubSub": "People can keep copies of their projects on GitHub.",

@@ -7,6 +7,7 @@ import { ProviderIcon } from '../ProviderIcon.js';
 import { useStore } from '../store.js';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
 import { Modal } from './dialogs.js';
+import { EncryptionDialog } from './Encryption.js';
 import { Row } from './setParts.js';
 
 /** Where the dialog to reopen is noted while one is at GitHub. */
@@ -145,6 +146,7 @@ function Keep({ id, github, onClose }: { id: string; github: Github; onClose: ()
   const sync = github.syncs.find((s) => s.projectId === id);
   const [key, setKey] = useState<{ key: string; repo: string; fresh: boolean } | null>(null);
   const [saved, setSaved] = useState(false);
+  const [sealing, setSealing] = useState(false);
   // Also while nothing runs: changes waiting and the next time move on.
   usePoll(!!sync, sync?.running ? 1500 : 10_000);
   if (!project) return null;
@@ -162,38 +164,49 @@ function Keep({ id, github, onClose }: { id: string; github: Github; onClose: ()
     }
   };
   return (
-    <Modal title={tx('githubUi.title', project.name)} onClose={() => void done()} blocked={mustSave} closeLabel={tx(key?.fresh ? 'dialogs.done' : 'dialogs.close')}>
-      <div className="gh">
-        {key ? (
-          <>
-            <ShowKey value={key.key} repo={key.repo} />
-            {key.fresh ? (
-              <label className="gh-choice">
-                <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-                {tx('githubUi.keySaved')}
-              </label>
-            ) : (
-              <div className="gh-actions">
-                <button className="btn" onClick={() => setKey(null)}>
-                  {tx('githubUi.back')}
-                </button>
-              </div>
-            )}
-          </>
-        ) : sync ? (
-          <State id={id} github={github} onKey={(k, fresh) => setKey({ key: k, repo: sync.repo, fresh })} />
-        ) : github.account ? (
-          <SetUp
-            id={id}
-            name={suggested(project.name)}
-            sealed={withSubProjects(projects, id).some((p) => projects.find((x) => x.id === p)?.sealed)}
-            onKey={(k, repo) => setKey({ key: k, repo, fresh: true })}
-          />
-        ) : (
-          <Connect back={id} what={tx('githubUi.what')} />
-        )}
-      </div>
-    </Modal>
+    <>
+      {/* Escape reaches both dialogs: the one on top takes it. */}
+      <Modal title={tx('githubUi.title', project.name)} onClose={() => void (sealing || done())} blocked={mustSave} closeLabel={tx(key?.fresh ? 'dialogs.done' : 'dialogs.close')}>
+        <div className="gh">
+          {key ? (
+            <>
+              <ShowKey value={key.key} repo={key.repo} />
+              {key.fresh ? (
+                <label className="gh-choice">
+                  <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
+                  {tx('githubUi.keySaved')}
+                </label>
+              ) : (
+                <div className="gh-actions">
+                  <button className="btn" onClick={() => setKey(null)}>
+                    {tx('githubUi.back')}
+                  </button>
+                </div>
+              )}
+            </>
+          ) : sync ? (
+            <State id={id} github={github} onKey={(k, fresh) => setKey({ key: k, repo: sync.repo, fresh })} />
+          ) : github.account ? (
+            <SetUp
+              id={id}
+              name={suggested(project.name)}
+              sealed={withSubProjects(projects, id).some((p) => projects.find((x) => x.id === p)?.sealed)}
+              onKey={(k, repo) => setKey({ key: k, repo, fresh: true })}
+            />
+          ) : (
+            <Connect back={id} what={tx('githubUi.what')} />
+          )}
+          {!key && (
+            <Row label={tx('githubUi.sealing')} hint={tx(project.sealed ? 'sealing.isOn' : 'sealing.isOff')}>
+              <button type="button" className="btn" onClick={() => setSealing(true)}>
+                {tx('sealing.menu')}
+              </button>
+            </Row>
+          )}
+        </div>
+      </Modal>
+      {sealing && <EncryptionDialog id={id} onClose={() => setSealing(false)} />}
+    </>
   );
 }
 
