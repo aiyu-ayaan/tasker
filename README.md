@@ -84,6 +84,9 @@ This fork takes that one-person tool and opens it to several people and more dev
 - MCP endpoint for coding agents (Claude Code, Antigravity, Codex, GitHub Copilot, OpenCode and others): projects,
   pages, tasks, releases, the design book, files and a guide for moving a whole folder in. Ready commands are in
   Settings, AI agents
+- A plugin for coding agents (Claude Code, Codex, GitHub Copilot, Antigravity, and `AGENTS.md` readers): a startup hook
+  gives every session the rules for writing plans, tasks, decisions and docs into Tasker, without being asked. It lives
+  in its own repository, which is not published yet
 - Godot plugin by the original author
 - "Ask AI" in the editor, with the service your administrator chooses
 - Import from the Codecks CSV export
@@ -131,8 +134,7 @@ lost connection, except where the text says otherwise.
 ### The queue in the apps
 
 What you do shows on the screen immediately; the app sends it from a queue, one after another, in the order you did it.
-On the web and desktop that is creating, editing, moving, sorting, grouping, archiving, deleting and undoing. On Android
-it is deleting, emptying the trash, restoring and undoing so far.
+On the web and desktop that is creating, editing, moving, sorting, grouping, archiving, deleting and undoing. Android does the same.
 
 | What happens | What the app does |
 | --- | --- |
