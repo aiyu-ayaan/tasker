@@ -178,4 +178,5 @@
     <string name="ai_confident">Confident</string>
     <string name="ai_casual">Casual</string>
     <string name="ai_direct">Direct</string>
+    <string name="editor_cannot_read">Cannot be read</string>
 </resources>

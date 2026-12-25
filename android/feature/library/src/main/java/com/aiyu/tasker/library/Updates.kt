@@ -130,9 +130,9 @@ private object Updates {
                     }
                 }
             }
-            if (total >= 0 && done != total) throw IOException("The download was cut off")
+            if (total >= 0 && done != total) throw IOException(context.getString(R.string.update_download_cut_off))
         }
-        return File(folder, "Tasker.apk").also { if (!part.renameTo(it)) throw IOException("The download could not be saved") }
+        return File(folder, "Tasker.apk").also { if (!part.renameTo(it)) throw IOException(context.getString(R.string.update_download_save_failed)) }
     }
 }
 
