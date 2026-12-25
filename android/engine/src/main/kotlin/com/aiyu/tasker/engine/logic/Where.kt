@@ -16,6 +16,8 @@ private val NAMES = mapOf(
     View.Notes to "notes", View.SkillTree to "skilltree", View.Plan to "plan", View.Timeline to "timeline",
     View.Design to "design", View.Images to "bilder", View.Archive to "archive", View.Trash to "trash",
 )
+/** The name it has in the web client too. */
+val View.id: String get() = NAMES.getValue(this)
 private val ID = Regex("[\\w-]{1,64}")
 
 fun encodeWhere(w: Where): String = buildJsonObject {

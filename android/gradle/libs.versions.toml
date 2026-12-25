@@ -13,13 +13,14 @@ graphicsShapes = "1.0.1"
 datastore = "1.1.7"
 splashscreen = "1.2.0"
 ksp = "2.3.12"
-hilt = "2.60.1"
+hilt = "2.61"
 okhttp = "5.5.1"
 coil = "3.6.3"
 commonmark = "0.28.0"
 work = "2.11.2"
 junit = "4.13.2"
 ratex = "0.1.16"
+dwell = "0.1.0-alpha.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -57,6 +58,8 @@ commonmark = { group = "org.commonmark", name = "commonmark", version.ref = "com
 commonmark-tables = { group = "org.commonmark", name = "commonmark-ext-gfm-tables", version.ref = "commonmark" }
 commonmark-strikethrough = { group = "org.commonmark", name = "commonmark-ext-gfm-strikethrough", version.ref = "commonmark" }
 
+dwell = { group = "io.github.aiyu-ayaan", name = "dwell", version.ref = "dwell" }
+dwell-feedback = { group = "io.github.aiyu-ayaan", name = "dwell-feedback", version.ref = "dwell" }
 ratex = { group = "io.github.erweixin", name = "ratex-android", version.ref = "ratex" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }

@@ -395,6 +395,19 @@ data class SharedNote(val id: String, val title: String = "", val icon: String =
 @Serializable
 data class AiState(val left: Int? = null)
 
+/** Where usage data and feedback go, as `DwellState` in `src/shared/dwell.ts`. */
+@Serializable
+data class DwellState(
+    val url: String,
+    val appKey: String,
+    val analytics: Boolean = false,
+    val feedback: Boolean = false,
+    val linked: Boolean = false,
+    /** `null` before the person has answered. */
+    val agreed: Boolean? = null,
+    val askFeedback: Boolean = false,
+)
+
 @Serializable
 data class Bootstrap(
     val projects: List<Project> = emptyList(),
@@ -422,6 +435,8 @@ data class Bootstrap(
     val shared: List<String> = emptyList(),
     /** `null` as long as no administrator has set it up. */
     val ai: AiState? = null,
+    /** `null`: no Dwell server is set up. */
+    val dwell: DwellState? = null,
 )
 
 @Serializable

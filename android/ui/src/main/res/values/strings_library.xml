@@ -162,4 +162,19 @@
     <string name="seal_needs_key">This project is encrypted. It can only be changed with its key.</string>
     <string name="seal_changed">Somebody changed this just now. Please try again.</string>
     <string name="drawing_pick_again">The drawing was loaded again. Please choose the picture once more.</string>
+    <string name="usage">Usage data and feedback</string>
+    <string name="usage_hint">Help to make Tasker better</string>
+    <string name="usage_consent_title">Help to improve Tasker?</string>
+    <string name="usage_consent_text">Share which parts of Tasker you use, and on what kind of device. Never your titles, texts or names. You can turn it off in the settings at any time, for all your devices at once.</string>
+    <string name="usage_yes">Share</string>
+    <string name="usage_no">No, thanks</string>
+    <string name="usage_rate_title">How do you like Tasker?</string>
+    <string name="usage_rate_text">A rating takes a moment and helps to decide what comes next. We ask only once.</string>
+    <string name="usage_rate">Rate</string>
+    <string name="usage_not_now">Not now</string>
+    <string name="usage_share">Share usage data</string>
+    <string name="usage_send">Send feedback</string>
+    <string name="usage_send_hint">Report a problem, tell an idea or give a rating.</string>
+    <string name="usage_write">Write</string>
+    <string name="usage_restart">Close the app and open it again to write to this server.</string>
 </resources>

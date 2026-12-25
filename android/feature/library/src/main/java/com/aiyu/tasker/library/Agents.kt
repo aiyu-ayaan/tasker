@@ -75,7 +75,7 @@ internal fun Agents(state: TaskerState, settings: AgentSettings) {
     @Composable fun now(): AgentSettings = shell.tasker.state.collectAsState().value.agents ?: settings
 
     d.Say()
-    for (r in settings.pending) key(r.id) { Request(r, settings.connections.firstOrNull { it.id == r.tokenId }, tree, d.busy, { act { t.denyAgent(r.id) } }) { id, caps -> act { t.approveAgent(r.id, id, caps) } } }
+    for (r in settings.pending) key(r.id) { Request(r, settings.connections.firstOrNull { it.id == r.tokenId }, tree, d.busy, { act { t.denyAgent(r.id); t.count("agent_request_decided", mapOf("approved" to false)) } }) { id, caps -> act { t.approveAgent(r.id, id, caps); t.count("agent_request_decided", mapOf("approved" to true)) } } }
 
     Block(stringResource(R.string.agents_default)) {
         Text(stringResource(R.string.agents_default_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
