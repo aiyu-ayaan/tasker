@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">Nessuna connessione. La modifica non è stata salvata.</string>
+    <string name="notice_waiting">Nessuna connessione. Verrà inviato appena torni online.</string>
+    <string name="notice_taken_back">“%1$s” è tornato com\'era prima. %2$s</string>
+    <string name="notice_taken_back_many">%1$d elementi sono tornati com\'erano prima. %2$s</string>
+    <string name="notice_decided">Deciso. La versione che non hai tenuto può comunque essere copiata.</string>
+    <string name="notice_nothing_to_undo">Nulla da annullare</string>
+    <string name="notice_undone">Annullato</string>
+    <string name="notice_undo_stale">Modificato altrove nel frattempo, quindi non può più essere annullato.</string>
+    <string name="notice_stale">Modificato altrove nel frattempo. Nulla è stato cambiato, riprova.</string>
+    <string name="notice_stale_reloaded">Modificato altrove nel frattempo. Viene mostrato lo stato più recente.</string>
+    <string name="notice_same_elsewhere">Qualcun altro ha modificato la stessa cosa nel frattempo.</string>
+    <string name="notice_project_created">Progetto “%1$s” creato</string>
+    <string name="notice_project_renamed">Il progetto ora si chiama “%1$s”</string>
+    <string name="notice_last_project">L\'ultimo progetto non può essere eliminato</string>
+    <string name="notice_project_trashed">Progetto “%1$s” spostato nel cestino</string>
+    <string name="notice_project_destroyed">Progetto “%1$s” eliminato definitivamente</string>
+    <string name="notice_task_created">“%1$s” creata</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">Una sottoattività creata</item>
+        <item quantity="other">%d sottoattività create</item>
+    </plurals>
+    <string name="notice_moved">Spostato</string>
+    <string name="notice_moved_to">Spostato in %1$s</string>
+    <string name="notice_now_unsorted">“%1$s” è ora in Non ordinate</string>
+    <string name="notice_no_task_above">Nessuna attività sopra sotto cui rientrare</string>
+    <string name="notice_already_top">Già al livello superiore</string>
+    <string name="notice_already_unsorted">Già in Non ordinate</string>
+    <string name="notice_other_project">Solo attività dello stesso progetto possono essere combinate</string>
+    <string name="notice_archived">“%1$s” archiviato</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d elemento archiviato</item>
+        <item quantity="other">%d elementi archiviati</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">Nulla di completato da archiviare</string>
+    <string name="notice_restored">Ripristinato</string>
+    <string name="notice_duplicated">Duplicato</string>
+    <string name="notice_now_milestone">“%1$s” è ora un traguardo</string>
+    <string name="notice_now_task">“%1$s” è ora un\'attività</string>
+    <string name="notice_release_created">Rilascio creato, manca ancora la versione</string>
+    <string name="notice_milestone_open">“%1$s” è aperto</string>
+    <string name="notice_milestone_progress">“%1$s” è in corso</string>
+    <string name="notice_milestone_done">“%1$s” è completato</string>
+    <string name="notice_trashed">“%1$s” spostato nel cestino</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d attività spostata nel cestino</item>
+        <item quantity="other">%d attività spostate nel cestino</item>
+    </plurals>
+    <string name="notice_trashed_milestone">Traguardo nel cestino. Le sue attività sono in Non ordinate.</string>
+    <string name="notice_trashed_release">Rilascio nel cestino. I suoi traguardi restano.</string>
+    <string name="notice_group_deleted">Gruppo eliminato. Le sue attività sono in Non ordinate.</string>
+    <string name="notice_destroyed">“%1$s” eliminato definitivamente</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d elemento eliminato definitivamente</item>
+        <item quantity="other">%d elementi eliminati definitivamente</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” ripristinato</string>
+    <string name="notice_bulk_status">Stato modificato</string>
+    <string name="notice_bulk_prio">Priorità modificata</string>
+    <string name="notice_bulk_mark">Contrassegno modificato</string>
+    <string name="notice_bulk_mark_removed">Contrassegno rimosso</string>
+    <string name="notice_bulk_tag_added">Etichetta #%1$s aggiunta</string>
+    <string name="notice_bulk_tag_removed">Etichetta #%1$s rimossa</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d attività combinata sotto una nuova attività</item>
+        <item quantity="other">%d attività combinate sotto una nuova attività</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d attività selezionata</item>
+        <item quantity="other">%d attività selezionate</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” ora attende “%2$s”</string>
+    <string name="notice_dependency_removed">Dipendenza rimossa</string>
+    <string name="notice_out_of_release">“%1$s” non appartiene più al rilascio</string>
+    <string name="notice_image_added">Immagine aggiunta</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">Immagine spostata nel cestino</item>
+        <item quantity="other">%d immagini spostate nel cestino</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">Immagine ripristinata</item>
+        <item quantity="other">%d immagini ripristinate</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">Immagine eliminata definitivamente</item>
+        <item quantity="other">%d immagini eliminate definitivamente</item>
+    </plurals>
+    <string name="notice_folder_created">Cartella “%1$s” creata</string>
+    <string name="notice_folder_deleted">Cartella “%1$s” eliminata</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">Immagine spostata</item>
+        <item quantity="other">%d immagini spostate</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">Immagine copiata. L\'originale resta nel suo progetto.</item>
+        <item quantity="other">%d immagini copiate. Gli originali restano nei rispettivi progetti.</item>
+    </plurals>
+    <string name="notice_cover_set">Immagine di copertina impostata</string>
+    <string name="notice_cover_removed">Immagine di copertina rimossa</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d sezione creata</item>
+        <item quantity="other">%d sezioni create</item>
+    </plurals>
+    <string name="notice_section_moved">Sezione spostata. I collegamenti nel testo seguono.</string>
+    <string name="notice_term_added">“%1$s” è nel glossario. Ora spiegala.</string>
+    <string name="notice_term_exists">“%1$s” è già nel glossario</string>
+    <string name="notice_drawing_deleted">Disegno “%1$s” eliminato</string>
+    <string name="notice_godot_sent">Inviato a Godot</string>
+    <string name="notice_left">Hai lasciato “%1$s”</string>
+    <string name="notice_settings_failed">Impossibile salvare l\'impostazione</string>
+    <string name="notice_account_connected">Il tuo account è collegato</string>
+    <string name="notice_agent_asks">%1$s chiede l\'accesso. Impostazioni, Agenti IA.</string>
+</resources>
