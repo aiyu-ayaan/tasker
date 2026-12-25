@@ -34,7 +34,8 @@ describe('outbox', () => {
     const { o, log, change } = box();
     for (const t of ['a', 'b', 'c']) o.add(change(t));
     assert.equal(o.changes.length, 3);
-    await wait(60);
+    // Not a fixed time: on a busy computer 60 ms were too short now and then.
+    for (let i = 0; i < 200 && o.changes.length; i++) await wait(10);
     assert.deepEqual(log, ['send a', 'send b', 'send c', 'settle a,b,c']);
     assert.equal(o.changes.length, 0);
   });
