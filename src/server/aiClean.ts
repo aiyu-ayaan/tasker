@@ -56,7 +56,7 @@ export function cleaner(source: string): { push: (s: string) => string; end: () 
       held += s.replace(UNSEEN, '');
       if (!begin(false)) return '';
       // The last word waits for its end, and a dash for what comes after it. Without spaces nothing would ever go.
-      const ready = /^[\s\S]*[^\s—](?=\s+[^\s—]\S*$)/.exec(held)?.[0] ?? (held.length > 200 && !/\s/.test(held) ? held : '');
+      const ready = /^[\s\S]*[^\s—](?=\s+[^\s—]\S*\s*$)/.exec(held)?.[0] ?? (held.length > 200 && !/\s/.test(held) ? held : '');
       held = held.slice(ready.length);
       return out(ready);
     },

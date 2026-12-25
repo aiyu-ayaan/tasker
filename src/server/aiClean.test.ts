@@ -24,6 +24,14 @@ it('takes out introductions and a fence around everything', () => {
   assert.equal(clean('```js\na();\n```'), '```js\na();\n```');
 });
 
+it('comes word by word, whether the space stands before or behind a word', () => {
+  for (const words of [['We', ' ship', ' it', ' on', ' Friday'], ['We ', 'ship ', 'it ', 'on ', 'Friday ']]) {
+    const c = cleaner('');
+    const seen = words.map(c.push);
+    assert.ok(seen.slice(3).every((s) => s !== ''), JSON.stringify(seen));
+  }
+});
+
 it('replaces long dashes and curly quotes the person does not use', () => {
   assert.equal(clean('The bug — found today — is fixed. Pages 3—5.'), 'The bug, found today, is fixed. Pages 3–5.');
   assert.equal(clean('It’s “done”.'), 'It\'s "done".');

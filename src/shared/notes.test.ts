@@ -113,4 +113,6 @@ it('excerpt keeps the signs that belong to words, code and formulas', () => {
   assert.equal(excerpt('- [ ] write **test_plan** and _soon ~~gone~~_ \\*kept\\*'), 'write test_plan and soon gone *kept*');
   assert.equal(excerpt('$`\\sum_{i=1}^{n}`$ and\n```math\na_1*b_2*c\n```\nend'), '\\sum_{i=1}^{n} and\na_1*b_2*c\nend');
   assert.equal(excerpt('# **Plan**\n**two** *lines*'), 'Plan\ntwo lines');
+  assert.equal(excerpt('| Name | Qty |\n| --- | :-: |\n| Apple | 3 |').replace(/\s+/g, ' '), 'Name Qty Apple 3');
+  assert.equal(excerpt('One\n\n---\n\nTwo --- three').replace(/\s+/g, ' '), 'One Two --- three');
 });

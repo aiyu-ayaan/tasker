@@ -49,6 +49,8 @@ export function excerpt(md: string): string {
   return md
     .slice(0, 600)
     .replace(/\$`([^`\n]*)`\$|(?<!`)`([^`\n]+)`(?!`)|^[ \t]*```math[ \t]*\n([\s\S]*?)(?:\n[ \t]*```[ \t]*$|$(?![\s\S]))/gm, (_, ...m: string[]) => `\0${kept.push(m[0] ?? m[1] ?? m[2] ?? '') - 1}\0`)
+    // The line under a table's head, and rules across the page.
+    .replace(/^[ \t]*\|?[ \t]*:?-{3,}[-:| \t]*(?:\n|$)/gm, '')
     .replace(/!\[[^\]]*\]\([^)]*\)|!\[\[[^\]]*\]\]|\[!\w+\]/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/^\s*(?:[-*+>]\s+|\d+\.\s+|#+\s+)?(?:\[[ xX]\]\s+)?/gm, '')
