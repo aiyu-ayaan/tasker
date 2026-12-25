@@ -359,7 +359,8 @@ describe('the client in an encrypted project', () => {
       const boot = (await api.bootstrap()) as unknown as Record<string, unknown>;
       const mine = Object.entries(boot).flatMap(([k, v]) => (Array.isArray(v) ? [[k, v.filter((x: Record<string, unknown>) => x['projectId'] === other.id || x['id'] === other.id)]] : []));
       const drawings = await api.drawings({ kind: 'task', id: task.id });
-      const plain = JSON.stringify([mine, drawings, await entries()], (k, v: unknown) => (['version', 'updatedAt', 'sealed'].includes(k) ? undefined : v));
+      // `svg`: a sealed drawing brings its picture along, a readable one is drawn by the server.
+      const plain = JSON.stringify([mine, drawings, await entries()], (k, v: unknown) => (['version', 'updatedAt', 'sealed', 'svg'].includes(k) ? undefined : v));
       return JSON.parse(plain) as unknown;
     };
 
@@ -370,6 +371,7 @@ describe('the client in an encrypted project', () => {
       ctx.sqlite.prepare('DELETE FROM trash WHERE project_id <> ?').run(other.id);
       wire = '';
       assert.deepEqual(await all(), before);
+      assert.deepEqual((await api.drawings({ kind: 'task', id: task.id })).drawings.map((d) => (d as { svg?: string }).svg), ['<svg>xShape</svg>']);
       hidden(...words);
       await api.create('task', { projectId: other.id, title: 'xLater' });
       hidden('xLater');
