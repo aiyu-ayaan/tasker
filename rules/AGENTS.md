@@ -65,22 +65,28 @@ summarised.
 Create a folder only when it has content, and keep a structure the repository
 already has. No TODO, HANDOFF, plan, notes or status files: that is Tasker.
 
-## While working
+## While working: live
 
-| Event | Log it at once |
+Tasker shows at any moment what is happening now. Write each change in the same
+step it happens, before the next piece of work; never collect updates for the
+end.
+
+| The moment | Update at once |
 | --- | --- |
-| Work starts | Find or create the task, set `progress` |
-| Bug or new work found | New task, linked with `$number` |
-| Choice made | "Decisions" and the task, with the reason |
-| Unclear | `- ? question` in the task |
-| Blocked | `!> reason` in the task, or a dependency |
+| Request arrives, also amid other work | Find or create its task, set `progress`, "Status and now" |
+| Commit, or a part finished | Tick its box in task and milestone, add the hash |
+| Test or check ran | Result in the task, failures too |
+| Bug, idea or new work found | New task, linked with `$number` |
+| Choice made or plan changed | "Decisions" and the task, with the reason |
+| Unclear | `- ? question` in the task; `→ answer` below it later |
+| Blocked | `!> reason` in the task, or a dependency; remove it when solved |
 | Behaviour or design changed | Design section, docs page, glossary |
 | A picture explains more | Upload it to the task or page |
-| Work checked | How and with what result, `changelog` or `changelogSkip`, then `done` |
+| Work checked | `changelog` or `changelogSkip`, then `done` |
 
 Sub-agents report to the main agent; only the main agent writes to Tasker.
 
-## Before ending a turn that changed the project
+## Before ending a turn: a check, not the time to write
 
 1. Task statuses match reality, with commit or issue links where they exist.
 2. "Status and now" tells a new agent where to go on.
