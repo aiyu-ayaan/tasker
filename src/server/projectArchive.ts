@@ -49,7 +49,7 @@ const project = { project_id: 'project' };
 
 /** In this order they are written and read. */
 const PARTS: Record<string, Part> = {
-  project: { table: schema.projects, where: `id IN ${IDS}`, kind: 'project', prefix: 'p', refs: { parent_id: 'project', cover_image_id: 'image' } },
+  project: { table: schema.projects, where: `id IN ${IDS}`, kind: 'project', prefix: 'p', refs: { parent_id: 'project', cover_image_id: 'image', icon_image_id: 'image' } },
   category: { table: schema.categories, where: OF_PROJECT, prefix: 'c', refs: { ...project, cover_image_id: 'image' } },
   mark: { table: schema.marks, where: OF_PROJECT, kind: 'mark', prefix: 'k', refs: { ...project, cover_image_id: 'image' } },
   release: { table: schema.releases, where: OF_PROJECT, kind: 'release', prefix: 'r', refs: project },
@@ -395,7 +395,8 @@ export async function importProject(ctx: DbCtx, userId: string, given: Rows, fet
     }
     Object.assign(rows, there);
     const pictures = new Set(there.image.map((r) => r['id']));
-    for (const [part, p] of Object.entries(PARTS)) if (p.refs?.['cover_image_id']) for (const r of rows[part]!) if (!pictures.has(r['cover_image_id']!)) r['cover_image_id'] = null;
+    for (const [part, p] of Object.entries(PARTS))
+      for (const [c, to] of Object.entries(p.refs ?? {})) if (to === 'image') for (const r of rows[part]!) if (!pictures.has(r[c]!)) r[c] = null;
     await turnTexts(rows, keys, (key, home, value, label) => (label ? sealName : sealText)(key, home, asText(value)));
 
     ctx.sqlite.transaction(() => {

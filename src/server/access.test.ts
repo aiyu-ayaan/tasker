@@ -225,6 +225,7 @@ describe('access', () => {
       await patch('task', t['id'], { markId: x.made['mark']?.['id'] }),
       await patch('task', t['id'], { coverImageId: 'bSecret' }),
       await patch('project', mine['id'], { labelCovers: { any: 'bSecret' } }),
+      await patch('project', mine['id'], { iconImageId: 'bSecret' }),
       await send(asBob, 'POST', '/move', { ...at, parentId: foreign }),
       await send(asBob, 'POST', '/move', { ...at, projectId: x.p['id'] }),
       await send(asBob, 'POST', '/bulk', { items: [at], action: { type: 'move', target: { milestoneId: x.milestone['id'] } } }),

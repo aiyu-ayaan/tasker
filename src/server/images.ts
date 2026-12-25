@@ -336,10 +336,10 @@ export function adoptImages(ctx: DbCtx, holders: ImageHolder[]): number {
     const row = ctx.sqlite
       .prepare(
         `SELECT ${h.kind === 'project' ? 'id' : 'project_id'} AS project_id
-                ${hasDesc ? ', desc' : ''} ${hasCover ? ', cover_image_id' : ''}
+                ${hasDesc ? ', desc' : ''} ${hasCover ? ', cover_image_id' : ''} ${h.kind === 'project' ? ', icon_image_id' : ''}
            FROM ${table} WHERE id = ?`,
       )
-      .get(h.id) as { project_id: string | null; desc?: string; cover_image_id?: string | null } | undefined;
+      .get(h.id) as { project_id: string | null; desc?: string; cover_image_id?: string | null; icon_image_id?: string | null } | undefined;
     if (!row?.project_id) continue;
     const project = row.project_id;
 
@@ -357,15 +357,17 @@ export function adoptImages(ctx: DbCtx, holders: ImageHolder[]): number {
       }
     }
     const cover = row.cover_image_id ? own(row.cover_image_id) : row.cover_image_id;
+    const icon = row.icon_image_id ? own(row.icon_image_id) : row.icon_image_id;
 
-    if (desc === row.desc && cover === row.cover_image_id) continue;
+    if (desc === row.desc && cover === row.cover_image_id && icon === row.icon_image_id) continue;
     const sets = [
       ...(desc !== row.desc ? ['desc = @desc'] : []),
       ...(cover !== row.cover_image_id ? ['cover_image_id = @cover'] : []),
+      ...(icon !== row.icon_image_id ? ['icon_image_id = @icon'] : []),
     ];
     ctx.sqlite
       .prepare(`UPDATE ${table} SET ${sets.join(', ')}, updated_at = @at, version = version + 1 WHERE id = @id`)
-      .run({ desc: desc ?? null, cover: cover ?? null, at, id: h.id });
+      .run({ desc: desc ?? null, cover: cover ?? null, icon: icon ?? null, at, id: h.id });
     changed++;
   }
   return changed;
@@ -599,8 +601,8 @@ export type UsageEntry = {
   title: string;
 };
 
-/** Wo ein Titelbild stehen kann. */
-const COVER_TABLES = ['task', 'project', 'mark'] as const;
+/** Wo ein Titelbild stehen kann, und das Bild vor dem Namen eines Projekts. */
+const PICTURE_COLUMNS = [['task', 'cover_image_id'], ['project', 'cover_image_id'], ['mark', 'cover_image_id'], ['project', 'icon_image_id']] as const;
 
 const empty = (): Usage => ({ live: [], archived: [], trashed: [] });
 
@@ -645,6 +647,8 @@ export function usage(ctx: DbCtx, scope: Scope): Map<string, Usage> {
   const defaults = ctx.sqlite
     .prepare(
       `SELECT 'project' AS kind, id, name AS title, cover_image_id FROM project WHERE cover_image_id IS NOT NULL AND ${inScope('id')}
+       UNION ALL
+       SELECT 'project', id, name, icon_image_id FROM project WHERE icon_image_id IS NOT NULL AND ${inScope('id')}
        UNION ALL
        SELECT 'mark', id, emoji || ' ' || name, cover_image_id FROM mark WHERE cover_image_id IS NOT NULL AND ${inScope('project_id')}`,
     )
@@ -798,12 +802,12 @@ export function stripRefs(ctx: DbCtx, imageId: string): number {
 export function purgeImage(ctx: DbCtx, id: string): void {
   stripRefs(ctx, id);
   // Karten: ein Titelbild, das es nicht mehr gibt, fällt einfach weg – am Task
-  // wie an den Vorgaben von Projekt und Markierung.
+  // wie an den Vorgaben von Projekt und Markierung. Ein Projekt zeigt wieder sein Emoji.
   const at = new Date().toISOString();
-  for (const table of COVER_TABLES) {
+  for (const [table, column] of PICTURE_COLUMNS) {
     ctx.sqlite
       .prepare(
-        `UPDATE ${table} SET cover_image_id = NULL, updated_at = ?, version = version + 1 WHERE cover_image_id = ?`,
+        `UPDATE ${table} SET ${column} = NULL, updated_at = ?, version = version + 1 WHERE ${column} = ?`,
       )
       .run(at, id);
   }

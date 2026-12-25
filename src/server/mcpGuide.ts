@@ -2,7 +2,7 @@
 export const GUIDE = {
   overview: `# How Tasker is built
 
-Everything belongs to a **project**. Projects nest (\`parentId\`); a project shows only its own content, not that of its sub-projects. Its \`mode\` says what it is for: \`both\`, \`tasks\` or \`notes\`. Its \`icon\` is one emoji that stands before its name everywhere; give every project and sub-project you create one that fits and that its neighbours do not have.
+Everything belongs to a **project**. Projects nest (\`parentId\`); a project shows only its own content, not that of its sub-projects. Its \`mode\` says what it is for: \`both\`, \`tasks\` or \`notes\`. Its \`icon\` is one emoji that stands before its name everywhere; give every project and sub-project you create one that fits and that its neighbours do not have. An image can stand there instead, such as an app logo: upload it to that project and set \`iconImageId\` to its id (\`list_images\`, or the id in the returned Markdown) with \`update_item\`; the emoji stays as the fallback, and \`iconImageId: null\` removes the image.
 
 **Work**
 - **task**: title, Markdown description, status (open, ready, progress, done), priority (0 none, 1 high, 2 medium, 3 low), labels (\`tags\`), one mark, dependencies (\`deps\`). Tasks nest through \`parentId\`. A task sits in exactly one place: under a parent task, in a milestone, in a group, or loose in the backlog.

@@ -349,6 +349,29 @@ describe('Bilder löschen', () => {
     }
   });
 
+  it('a picture that is only an icon counts as used, is copied into its project, and falls away when it is gone', async () => {
+    const image = await put('icon');
+    const own = ctx.sqlite.prepare('SELECT id, version FROM project WHERE id = ?').get(P) as { id: string; version: number };
+    const top = patch(ctx, 'project', own.id, own.version, { iconImageId: image.id, icon: '🌱' }) as Project;
+    assert.equal(top.iconImageId, image.id);
+    assert.deepEqual(usage(ctx, 'all').get(image.id)?.live.map((e) => [e.kind, e.id]), [['project', P]]);
+
+    const other = mkProject();
+    const sub = patch(ctx, 'project', other.id, other.version, { iconImageId: image.id }) as Project;
+    assert.notEqual(sub.iconImageId, image.id);
+    assert.equal(getImage(ctx, sub.iconImageId!)?.projectId, other.id);
+    // A client that does not know the field leaves it alone.
+    assert.equal((patch(ctx, 'project', sub.id, sub.version, { name: 'New' }) as Project).iconImageId, sub.iconImageId);
+
+    await syncImages(ctx);
+    await sweepStore(ctx, Date.now() + 1e9);
+    assert.ok(await imageBytes(ctx, sub.iconImageId!, 'gross'));
+
+    purgeImage(ctx, image.id);
+    const row = ctx.sqlite.prepare('SELECT icon, icon_image_id, version FROM project WHERE id = ?').get(P);
+    assert.deepEqual(row, { icon: '🌱', icon_image_id: null, version: top.version + 1 });
+  });
+
   it('lässt andere Bilder im selben Text unberührt', async () => {
     const weg = await put('weg');
     const bleibt = await put('bleibt');

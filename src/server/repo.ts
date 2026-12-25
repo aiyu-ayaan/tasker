@@ -672,6 +672,7 @@ const COLUMN: Record<string, string> = {
   releaseId: 'release_id',
   markId: 'mark_id',
   coverImageId: 'cover_image_id',
+  iconImageId: 'icon_image_id',
   playOrder: 'play_order',
   upNext: 'up_next',
   changelogSkip: 'changelog_skip',
@@ -2823,7 +2824,7 @@ function groupValues<R, V>(
 /* ------------------------------------------------------ Zeilen ins Modell */
 
 type ProjectRow = {
-  id: string; version: number; name: string; color: string; icon: string | undefined; sort_order: number; cover_image_id: string | null;
+  id: string; version: number; name: string; color: string; icon: string | undefined; icon_image_id: string | null | undefined; sort_order: number; cover_image_id: string | null;
   label_covers: string | null; mode: Project['mode'] | undefined;
   parent_id: string | null; sealed: number | undefined;
 };
@@ -2893,7 +2894,7 @@ const toCatalog = (r: CatalogRow): Catalog => ({
 });
 
 const toProject = (r: ProjectRow): Project => ({
-  id: r.id, version: r.version, name: r.name, color: r.color, icon: r.icon ?? '', order: r.sort_order,
+  id: r.id, version: r.version, name: r.name, color: r.color, icon: r.icon ?? '', iconImageId: r.icon_image_id ?? null, order: r.sort_order,
   coverImageId: r.cover_image_id ?? null,
   labelCovers: parseJson(r.label_covers ?? '{}', {}),
   mode: r.mode ?? 'both',

@@ -202,6 +202,7 @@ async function garden(): Promise<Any> {
   const p = await make('project', { name: 'Garden', icon: '🌱' });
   const shed = await make('project', { name: 'Shed', parentId: p.id });
   const image = await putImage(ctx, { projectId: p.id, name: 'Rose', mime: 'image/png', width: 1, height: 1, bytes: PNG, thumb: PNG });
+  await send('PATCH', `/api/kind/project/${p.id}`, { version: p.version, changes: { iconImageId: image.id } });
   const file = (await putFile(ctx, p.id, new File(['seeds and soil'], 'list.txt')))!;
   const r = await make('release', { projectId: p.id, name: '1.0', title: 'Spring' });
   const m = await make('milestone', { projectId: p.id, title: 'Beds', desc: 'Raised beds', releaseId: r.id });
@@ -321,6 +322,7 @@ describe('github sync', () => {
     const picture = /bilder\/([\w-]+)/.exec(roses.desc)![1]!;
     assert.notEqual(picture, image.id);
     assert.deepEqual((await imageBytes(ctx, picture, 'gross'))!.bytes, PNG);
+    assert.deepEqual(b.projects.map((x: Any) => x.iconImageId).filter(Boolean), [picture]);
     const below = b.notes.find((x: Any) => x.title === 'Below');
     assert.equal(below.desc, `Back to [it](/n/${below.parentId})`);
     assert.notEqual(below.parentId, page.id);

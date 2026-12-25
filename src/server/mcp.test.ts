@@ -255,6 +255,11 @@ describe('Werkzeuge', () => {
     assert.match(image.data.markdown, /^!\[plan\.png\]\(\/api\/bilder\/[\w-]+\)$/);
     const [meta] = (await call('list_images', { projectId })).data.images;
     assert.deepEqual([meta.width, meta.height], [2, 3]);
+    await call('update_item', { kind: 'project', id: projectId, changes: { iconImageId: meta.id } });
+    const icon = async () => (await call('list_projects')).data.projects.find((p: { id: string }) => p.id === projectId).iconImageId;
+    assert.equal(await icon(), meta.id);
+    await call('update_item', { kind: 'project', id: projectId, changes: { iconImageId: null } });
+    assert.equal(await icon(), null);
     const file = await call('upload', { projectId, name: 'notes.pdf', base64: 'aGVsbG8=' });
     assert.match(file.data.markdown, /^\[notes\.pdf\]\(\/api\/files\/[\w-]+\.pdf\)$/);
     const fields = (await call('guide', { topic: 'fields' })).data;

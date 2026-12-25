@@ -49,6 +49,8 @@ export const projects = sqliteTable('project', {
   color: text('color').notNull().default('#2A6B5A'),
   /** One emoji, shown instead of the dot in the project's colour; empty: the dot. */
   icon: text('icon').notNull().default(''),
+  /** A picture of its gallery, shown instead of the emoji. Without a foreign key, like `coverImageId`. */
+  iconImageId: text('icon_image_id'),
   order: integer('sort_order').notNull().default(0),
   /**
    * Vorgabe für das Titelbild der Karten (Kartenansicht, Versuch) – greift, wenn

@@ -110,6 +110,7 @@ export function buildServer(load: Load, api: Api): McpServer {
             id: p.id,
             name: p.name,
             icon: p.icon,
+            iconImageId: p.iconImageId,
             parentId: p.parentId,
             mode: p.mode,
             releases: boot.releases.filter((r) => r.projectId === p.id && !r.archivedAt).map((r) => ({ id: r.id, name: r.name, title: r.title })),

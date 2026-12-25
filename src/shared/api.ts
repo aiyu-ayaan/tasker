@@ -182,6 +182,7 @@ export const patchSchemas = {
       name: title,
       color: z.string().max(32),
       icon,
+      iconImageId: id.nullable().describe('An image of this project’s gallery as its icon, by id. It goes before the emoji; null removes it'),
       order: z.number(),
       coverImageId: id.nullable(),
       // Bilder der Labels an Abschnitten des Designbuchs – immer die ganze Zuordnung.

@@ -43,6 +43,8 @@ export type Project = {
   color: string;
   /** One emoji, or empty: then the dot in its colour stands for it. */
   icon: string;
+  /** A picture of its gallery shown as the icon; the emoji or dot stands in while it cannot be seen. */
+  iconImageId: string | null;
   order: number;
   /** Vorgabe für das Titelbild der Karten – siehe `coverOf` in der Kartenansicht. */
   coverImageId: string | null;

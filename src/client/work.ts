@@ -103,7 +103,7 @@ function fresh(boot: Bootstrap, kind: Kind, given: Fields & { id: string }): Ent
     case 'heading':
       return { ...common, title: '', order: after([...boot.headings, ...boot.tasks.map((t) => ({ order: t.changelogOrder }))]), ...input } as Entity;
     case 'project':
-      return { ...common, name: '', color: '#6fa896', icon: '', order: after(boot.projects), coverImageId: null, labelCovers: {}, mode: 'both', parentId: null, sealed: false, ...input } as Entity;
+      return { ...common, name: '', color: '#6fa896', icon: '', iconImageId: null, order: after(boot.projects), coverImageId: null, labelCovers: {}, mode: 'both', parentId: null, sealed: false, ...input } as Entity;
     case 'group':
       return { ...common, title: '', order: after(inProject(boot.groups)), kind: null, ...input } as Entity;
     case 'mark':
