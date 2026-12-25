@@ -30,7 +30,7 @@ END {
   parent = ENVIRON["CLAUDE_PLUGIN_OPTION_PARENT"]
   if (layout == "single") said = "as a top-level project"
   if (layout == "nested" && parent != "") said = "as a sub-project under \"" parent "\""
-  if (said != "") printf "\\n%s\\n", escaped("The user has answered the layout question: " said ". If no Tasker project matches this repository, create it now, before the work, and do not ask.")
+  if (said != "") printf "\\n%s\\n", escaped("The user has answered the layout question: " said ". If no Tasker project matches this repository, create it now, before the work, with a page \"Status and now\", and save the IDs in the repository'\''s AGENTS.md or CLAUDE.md. Do not ask.")
   print copilot ? "\"}" : "\"}}"
 }
 ' "${0%/*}/../rules/AGENTS.md"
