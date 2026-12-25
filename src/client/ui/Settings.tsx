@@ -7,6 +7,7 @@ import { FONTS, type Font, type Settings } from '@shared/model.js';
 import { api, type Account, type ApiToken, type Connections } from '../api.js';
 import { useBackClose } from '../back.js';
 import { About } from './About.js';
+import { GithubSettings } from './Github.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
@@ -16,11 +17,11 @@ import { Code, message, Row } from './setParts.js';
 
 /** The settings: sections at the side, one of them open. */
 
-type Section = 'account' | 'appearance' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'import';
+type Section = 'account' | 'appearance' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'github' | 'import';
 
 const GROUPS: { title: 'general' | 'workspace'; sections: Section[] }[] = [
   { title: 'general', sections: ['appearance', 'planning', 'shortcuts', 'about'] },
-  { title: 'workspace', sections: ['agents', 'import'] },
+  { title: 'workspace', sections: ['agents', 'github', 'import'] },
 ];
 
 const SUB: Record<Section, string> = {
@@ -30,6 +31,7 @@ const SUB: Record<Section, string> = {
   shortcuts: tx('dialogs.shortcutsWorkWhenTheList'),
   about: tx('settings.aboutSub'),
   agents: tx('settings.agentsSub'),
+  github: tx('githubUi.settingsSub'),
   import: tx('settings.importSub'),
 };
 
@@ -39,6 +41,9 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
   const { account } = of;
   const [section, setSection] = useState<Section>('appearance');
   useBackClose(onClose);
+  const github = useStore((s) => !!s.github?.on);
+  // The dialog of a project's copy lies on top, and Escape reaches both.
+  const under = useStore((s) => !!s.githubDialog && !!s.github?.on);
   // On a phone the list of sections and the open one take turns.
   const [paged, setPaged] = useState(false);
   useBackClose(() => setPaged(false), paged);
@@ -48,13 +53,13 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || under) return;
       e.stopPropagation();
       onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+  }, [onClose, under]);
 
   const entry = (s: Section, children: React.ReactNode, className = '') => (
     <button key={s} className={className} aria-current={section === s ? 'page' : undefined} autoFocus={section === s} onClick={() => open(s)}>
@@ -83,7 +88,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
           {GROUPS.map((g) => (
             <div key={g.title} className="set-group">
               <h3>{tx(`settings.${g.title}`)}</h3>
-              {g.sections.map((s) => entry(s, tx(`settings.${s}`)))}
+              {g.sections.filter((s) => s !== 'github' || github).map((s) => entry(s, tx(`settings.${s}`)))}
             </div>
           ))}
           {account.admin && (
@@ -110,6 +115,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
           )}
           {section === 'about' && <About />}
           {section === 'agents' && <Agents />}
+          {section === 'github' && <GithubSettings />}
           {section === 'import' && (
             <>
               <h3>{tx('dialogs.importFromCodecks')}</h3>
@@ -130,7 +136,6 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
 /* --------------------------------------------------------------- General */
 
 function AccountPane({ account, onAccount, onLogout }: AccountProps) {
-  const github = useStore((s) => s.github);
   const say = useStore((s) => s.say);
   const [other, setOther] = useState<Connections | null>(null);
   useEffect(() => {
@@ -199,7 +204,7 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
         <span className="muted">{account.email}</span>
       </Row>
 
-      {(providers.length > 0 || !!github?.account) && <h3>{tx('settings.connected')}</h3>}
+      {providers.length > 0 && <h3>{tx('settings.connected')}</h3>}
       {providers.map((p) => {
         const mine = other?.connected.filter((c) => c.provider === p) ?? [];
         return mine.length ? (
@@ -217,8 +222,6 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
         );
       })}
 
-      {github?.account && <GithubCopies login={github.account.login} projects={github.syncs.length} />}
-
       <h3>{tx('dialogs.password')}</h3>
       {other && !other.password ? <p className="pf-hint">{tx('settings.noPassword')}</p> : <PasswordForm />}
 
@@ -229,36 +232,6 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
         </button>
       </Row>
     </>
-  );
-}
-
-/** The connection for copies on GitHub, not the one to sign in with. */
-function GithubCopies({ login, projects }: { login: string; projects: number }) {
-  const say = useStore((s) => s.say);
-  const [sure, setSure] = useState(false);
-  const disconnect = (): void => {
-    void api.githubDisconnect().then(
-      (github) => useStore.setState({ github }),
-      (e: unknown) => say(message(e, tx('dialogs.savingFailed'))),
-    );
-  };
-  return (
-    <Row icon={<ProviderIcon of="github" />} label={tx('githubUi.copies')} hint={sure ? tx('githubUi.disconnectSure') : tx('githubUi.copiesHint', login, projects)}>
-      {sure ? (
-        <>
-          <button className="btn danger-solid" onClick={disconnect}>
-            {tx('settings.disconnect')}
-          </button>
-          <button className="btn ghost" autoFocus onClick={() => setSure(false)}>
-            {tx('githubUi.cancel')}
-          </button>
-        </>
-      ) : (
-        <button className="btn" onClick={() => setSure(true)}>
-          {tx('settings.disconnect')}
-        </button>
-      )}
-    </Row>
   );
 }
 

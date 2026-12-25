@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { REPO, type Github, type GithubRepo, type GithubWhen } from '@shared/github.js';
+import { REPO, type Github, type GithubRepo, type GithubSync, type GithubWhen } from '@shared/github.js';
 import { withSubProjects } from '@shared/projectMode.js';
 import { api, ApiError } from '../api.js';
 import { copy } from '../copy.js';
@@ -63,20 +63,21 @@ function usePoll(active: boolean, ms: number): void {
   }, [active, ms]);
 }
 
-function ConnectLink({ back, again = false }: { back: string; again?: boolean }) {
+/** `back`: the dialog that opens again afterwards. */
+function ConnectLink({ back, again = false }: { back?: string; again?: boolean }) {
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    if (!again) link.current?.focus();
-  }, [again]);
+    if (back && !again) link.current?.focus();
+  }, [back, again]);
   return (
-    <a ref={link} className="btn primary" href="/api/oauth/github?repo=1" onClick={() => sessionStorage.setItem(GITHUB_BACK, back)}>
+    <a ref={link} className="btn primary" href="/api/oauth/github?repo=1" onClick={() => back && sessionStorage.setItem(GITHUB_BACK, back)}>
       <ProviderIcon of="github" />
       {tx(again ? 'githubUi.connectAgain' : 'githubUi.connect')}
     </a>
   );
 }
 
-const Connect = ({ back, what }: { back: string; what: string }) => (
+const Connect = ({ back, what }: { back?: string; what: string }) => (
   <>
     <p>{what}</p>
     <p className="muted">{tx('githubUi.asks')}</p>
@@ -446,6 +447,77 @@ function State({ id, github, onKey }: { id: string; github: Github; onKey: (key:
         </div>
       )}
     </>
+  );
+}
+
+/* -------------------------------------------------------------- Settings */
+
+/** The connection, and every project kept there with the way to its own page. */
+export function GithubSettings() {
+  const github = useStore((s) => s.github);
+  const projects = useStore((s) => s.boot?.projects) ?? [];
+  useEffect(() => void useStore.getState().loadGithub(), []);
+  useNow(30_000);
+  usePoll(!!github?.syncs.length, github?.syncs.some((s) => s.running) ? 1500 : 10_000);
+  if (!github?.on) return null;
+  return (
+    <div className="gh">
+      {github.account ? <GithubCopies login={github.account.login} projects={github.syncs.length} /> : <Connect what={tx('githubUi.settingsConnect')} />}
+      {(github.account || github.syncs.length > 0) && <h3>{tx('githubUi.settingsProjects')}</h3>}
+      {github.syncs.map((s) => {
+        // One in the trash has no page to go to.
+        const project = projects.find((p) => p.id === s.projectId);
+        return (
+          <Row key={s.projectId} label={project?.name ?? s.repo} hint={project && s.repo}>
+            <span className={s.error && !s.running ? 'login-err' : 'muted'}>{stateOf(s)}</span>
+            {project && (
+              <button className="btn" aria-label={tx('githubUi.settingsOpen', project.name)} onClick={() => useStore.getState().showGithub(project.id)}>
+                {tx('githubUi.settingsOptions')}
+              </button>
+            )}
+          </Row>
+        );
+      })}
+      {github.account && !github.syncs.length && <p className="pf-hint">{tx('githubUi.settingsNone', tx('githubUi.menu'))}</p>}
+    </div>
+  );
+}
+
+/** How a copy is doing, in one line. */
+function stateOf(s: GithubSync): string {
+  if (s.running) return tx('githubUi.sending');
+  if (s.error) return s.error;
+  if (s.turning) return tx(`githubUi.turning.${s.turning}`);
+  return s.at ? tx(s.changes ? 'githubUi.lastSent' : 'githubUi.upToDate', ago(s.at)) : tx('githubUi.waiting');
+}
+
+/** The connection for copies on GitHub, not the one to sign in with. */
+function GithubCopies({ login, projects }: { login: string; projects: number }) {
+  const say = useStore((s) => s.say);
+  const [sure, setSure] = useState(false);
+  const disconnect = (): void => {
+    void api.githubDisconnect().then(
+      (github) => useStore.setState({ github }),
+      (e: unknown) => say(e instanceof Error ? e.message : tx('dialogs.savingFailed')),
+    );
+  };
+  return (
+    <Row icon={<ProviderIcon of="github" />} label={tx('githubUi.copies')} hint={sure ? tx('githubUi.disconnectSure') : tx('githubUi.copiesHint', login, projects)}>
+      {sure ? (
+        <>
+          <button className="btn danger-solid" onClick={disconnect}>
+            {tx('settings.disconnect')}
+          </button>
+          <button className="btn ghost" autoFocus onClick={() => setSure(false)}>
+            {tx('githubUi.cancel')}
+          </button>
+        </>
+      ) : (
+        <button className="btn" onClick={() => setSure(true)}>
+          {tx('settings.disconnect')}
+        </button>
+      )}
+    </Row>
   );
 }
 

@@ -408,10 +408,10 @@ function Shell({
             <button onClick={() => void logout()}>{tx('dialogs.signOut')}</button>
           </p>
         </div>
-        <GithubDialog />
         {dialog === 'profile' && account && (
           <SettingsDialog account={account} onAccount={onAccount} onLogout={() => void logout()} onClose={() => setDialog('none')} />
         )}
+        <GithubDialog />
         {toastBox}
       </main>
     );
@@ -580,7 +580,6 @@ function Shell({
         )}
         {state.sharing && <ShareDialog key={state.sharing} id={state.sharing} onClose={() => state.setSharing(null)} />}
         {state.encryption && <EncryptionDialog id={state.encryption} onClose={() => state.showEncryption(null)} />}
-        <GithubDialog />
         {dialog === 'profile' && account && (
           <SettingsDialog
             account={account}
@@ -589,6 +588,8 @@ function Shell({
             onClose={() => setDialog('none')}
           />
         )}
+        {/* After the settings, which it can be opened from: it lies on top. */}
+        <GithubDialog />
         {dialog === 'help' && <HelpDialog onClose={() => setDialog('none')} />}
         {dialog === 'search' && <SearchPalette ws={ws} onClose={() => setDialog('none')} />}
         {dialog === 'quick' && <QuickAdd ws={ws} onClose={() => setDialog('none')} />}
