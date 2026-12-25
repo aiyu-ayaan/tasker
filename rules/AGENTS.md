@@ -17,9 +17,11 @@ win wherever the two differ; never do the same thing twice.
 
 ## Scale to the work
 
-- Question, typo, formatting, scratch folder without a project: log nothing.
+- Question, typo, formatting: log nothing.
 - Small change: one task, or an existing one, with its result.
 - Feature, or work over several sessions: milestone, tasks, design section.
+- Each repository has its own project. Never put its tasks in `parent` or another
+  project. No project yet: do "Start of session" first, also for a small change.
 
 ## Start of session
 
@@ -27,7 +29,8 @@ win wherever the two differ; never do the same thing twice.
    reuse the project that matches this repository.
 2. None matches: `nested` creates one sub-project under `parent` (ask if that is
    missing), `single` one top-level project, with `mode: both` and an icon.
-   No `layout`: ask once "Standalone, or a sub-project under which parent?"
+   A filled `layout` is the answer: do not ask. An empty one: create nothing and
+   ask once "Standalone, or a sub-project under which parent?"
 3. Save layout, project ID and page IDs in the repository's `AGENTS.md` or
    `CLAUDE.md`, so that no session asks or searches again.
 4. Read "Status and now", "Decisions" and the open tasks; other pages on demand.
@@ -69,7 +72,8 @@ already has. No TODO, HANDOFF, plan, notes or status files: that is Tasker.
 
 Tasker shows at any moment what is happening now. Write each change in the same
 step it happens, before the next piece of work; never collect updates for the
-end.
+end. Before the first edit the task exists with status `progress`; never create
+a task that is already `done`.
 
 | The moment | Update at once |
 | --- | --- |
@@ -91,6 +95,7 @@ Sub-agents report to the main agent; only the main agent writes to Tasker.
 1. Task statuses match reality, with commit or issue links where they exist.
 2. "Status and now" tells a new agent where to go on.
 3. Decisions, bugs and follow-up work are recorded.
+4. Design sections and docs pages that name the changed behaviour are true.
 
 Fix what fails, then reply and name the task numbers. Before calling a setup or
 migration finished, list what is in Tasker, give the count for each part above,
