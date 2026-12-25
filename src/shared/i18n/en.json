@@ -3193,5 +3193,9 @@
   "overview.thisWeek": "This week",
   "overview.week": "Week of {0}: {1}",
   "app.notFound": "Not found",
-  "sealing.notSealedForProject": "not sealed for this project"
+  "sealing.notSealedForProject": "not sealed for this project",
+  "store.archivedCount": "{0} {1} archived",
+  "liveSocket.noDocument": "no document to work on",
+  "localCopy.noAnswer": "No answer",
+  "designBook.asLevel": "as {0}"
 }

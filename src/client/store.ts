@@ -1015,7 +1015,9 @@ export const useStore = create<State>((set, get) => ({
       set({ toast: tx('store.nothingFinishedToArchive'), toastUndo: false });
       return;
     }
-    await get().runSteps(steps, (n) => `${n} ${n === 1 ? tx('store.entry') : tx('store.entries')} archiviert`);
+    await get().runSteps(steps, (n) =>
+      tx('store.archivedCount', n, n === 1 ? tx('store.entry') : tx('store.entries')),
+    );
   },
 
   toggle: (id) => get().setCollapsed(id, !collapsedOf(get())[id]),

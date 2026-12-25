@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { backupTime, cronOf, EVERY_HOURS, PLAN, planOf, runFailed, sizeText as size, type BackupAdmin, type BackupFiles, type Schedule, type Plan } from '@shared/backup.js';
 import { api, ApiError, type Account } from '../api.js';
-import { Code, message } from '../ui/setParts.js';
-import { tx } from '../../shared/i18n/index.js';
+import { Code, message, Row } from '../ui/setParts.js';
+import { LOCALE, tx } from '../../shared/i18n/index.js';
 import type { Say } from './Admin.js';
 import { Switch } from './Ai.js';
 import { BackupItems, type Act } from './BackupItem.js';
@@ -182,8 +182,8 @@ function Runs({ info }: { info: BackupAdmin }) {
 }
 
 /** Monday first; 7 January 2024 was a Sunday. */
-const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0].map((d) => ({ d, name: new Date(2024, 0, 7 + d).toLocaleDateString('en', { weekday: 'long' }) }));
-const soon = (iso: string): string => new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0].map((d) => ({ d, name: new Date(2024, 0, 7 + d).toLocaleDateString(LOCALE, { weekday: 'long' }) }));
+const soon = (iso: string): string => new Date(iso).toLocaleString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 function ScheduleCard({ info, act }: { info: BackupAdmin; act: Act }) {
   const s = info.schedule;

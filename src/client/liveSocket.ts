@@ -419,7 +419,7 @@ export class LiveDoc {
     let parts = [new Uint8Array(), new Uint8Array(), new Uint8Array()];
     try {
       // From an empty copy the page would be handed in empty.
-      if (this.local || (data[4] === 1 && !this.synced)) throw new Error('no document to work on');
+      if (this.local || (data[4] === 1 && !this.synced)) throw new Error(tx('liveSocket.noDocument'));
       const from = 9 + new DataView(data.buffer, data.byteOffset).getUint32(5);
       const [base, now] = [data.subarray(9, from), data.subarray(from)].map((b) => new TextDecoder().decode(b)) as [string, string];
       const doc = new Y.Doc();

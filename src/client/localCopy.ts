@@ -1,4 +1,5 @@
 import type { CanvasChange } from '@shared/canvas.js';
+import { tx } from '../shared/i18n/index.js';
 import type { Settings } from '@shared/model.js';
 import type { Account, Bootstrap } from './api.js';
 import type { Unsettled } from './clash.js';
@@ -110,7 +111,7 @@ const PATIENCE_MS = 2000;
 /** For when there is a copy to show: a server that neither answers nor refuses counts as no connection. */
 export const soon = <T>(asked: Promise<T>, ms = PATIENCE_MS): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, fail) => void (timer = setTimeout(fail, ms, new Error('No answer'))));
+  const late = new Promise<never>((_, fail) => void (timer = setTimeout(fail, ms, new Error(tx('localCopy.noAnswer')))));
   return Promise.race([asked, late]).finally(() => clearTimeout(timer));
 };
 

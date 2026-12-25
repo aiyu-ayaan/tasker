@@ -564,7 +564,7 @@ function Toc({
               }
               e.preventDefault();
               const top = t.row.offsetTop + (t.after ? t.row.offsetHeight : 0) - 1;
-              setInd({ top, left: 10 + (t.level - 1) * 24, label: `als ${LEVEL_NAME[t.level]}` });
+              setInd({ top, left: 10 + (t.level - 1) * 24, label: tx('designBook.asLevel', LEVEL_NAME[t.level]) });
             }}
             onDrop={(e) => {
               const t = target(e);

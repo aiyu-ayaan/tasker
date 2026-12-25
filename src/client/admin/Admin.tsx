@@ -33,6 +33,9 @@ export function Admin() {
   const say = useCallback<Say>((text) => setToast(text), []);
 
   const load = useCallback(() => void api.me().then((r) => setAccount(r.account), () => setAccount(null)), []);
+  useEffect(() => {
+    document.title = tx('app.tasker', tx('admin.title'));
+  }, []);
   useEffect(load, [load]);
   useEffect(() => {
     if (account) {
