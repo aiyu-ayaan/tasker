@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">കണക്ഷൻ ഇല്ല. മാറ്റം സേവ് ചെയ്തില്ല.</string>
+    <string name="notice_waiting">കണക്ഷൻ ഇല്ല. നിങ്ങൾ വീണ്ടും ഓൺലൈനാകുമ്പോൾ തന്നെ ഇത് അയയ്ക്കും.</string>
+    <string name="notice_taken_back">“%1$s” മുമ്പുണ്ടായിരുന്നതുപോലെയാണ്. %2$s</string>
+    <string name="notice_taken_back_many">%1$d എൻട്രികൾ മുമ്പുണ്ടായിരുന്നതുപോലെയാണ്. %2$s</string>
+    <string name="notice_decided">തീരുമാനിച്ചു. നിങ്ങൾ സൂക്ഷിക്കാത്ത പതിപ്പ് ഇപ്പോഴും പകർത്താവുന്നതാണ്.</string>
+    <string name="notice_nothing_to_undo">പഴയപടിയാക്കാൻ ഒന്നുമില്ല</string>
+    <string name="notice_undone">പഴയപടിയാക്കി</string>
+    <string name="notice_undo_stale">ഇതിനിടയിൽ മറ്റൊരിടത്ത് മാറ്റിയതിനാൽ ഇനി പഴയപടിയാക്കാൻ കഴിയില്ല.</string>
+    <string name="notice_stale">ഇതിനിടയിൽ മറ്റൊരിടത്ത് മാറ്റിയിട്ടുണ്ട്. ഒന്നും മാറ്റിയില്ല, ദയവായി വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="notice_stale_reloaded">ഇതിനിടയിൽ മറ്റൊരിടത്ത് മാറ്റിയിട്ടുണ്ട്. പുതിയ നില കാണിക്കുന്നു.</string>
+    <string name="notice_same_elsewhere">ഇതിനിടയിൽ മറ്റൊരാൾ ഇതേ കാര്യം മാറ്റിയിട്ടുണ്ട്.</string>
+    <string name="notice_project_created">“%1$s” പ്രൊജക്റ്റ് സൃഷ്ടിച്ചു</string>
+    <string name="notice_project_renamed">പ്രൊജക്റ്റിന് ഇപ്പോൾ “%1$s” എന്ന് പേരിട്ടു</string>
+    <string name="notice_last_project">അവസാന പ്രൊജക്റ്റ് നീക്കം ചെയ്യാൻ കഴിയില്ല</string>
+    <string name="notice_project_trashed">“%1$s” പ്രൊജക്റ്റ് ട്രാഷിലേക്ക് മാറ്റി</string>
+    <string name="notice_project_destroyed">“%1$s” പ്രൊജക്റ്റ് എന്നെന്നേക്കുമായി നീക്കം ചെയ്തു</string>
+    <string name="notice_task_created">“%1$s” സൃഷ്ടിച്ചു</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">ഒരു സബ്‌ടാസ്ക് സൃഷ്ടിച്ചു</item>
+        <item quantity="other">%d സബ്‌ടാസ്കുകൾ സൃഷ്ടിച്ചു</item>
+    </plurals>
+    <string name="notice_moved">മാറ്റി</string>
+    <string name="notice_moved_to">%1$s-ലേക്ക് മാറ്റി</string>
+    <string name="notice_now_unsorted">“%1$s” ഇപ്പോൾ തരംതിരിക്കാത്തവയിൽ ആണ്</string>
+    <string name="notice_no_task_above">കീഴിലാക്കാൻ മുകളിൽ ടാസ്കില്ല</string>
+    <string name="notice_already_top">ഇതിനകം മുകളിലെ തലത്തിലാണ്</string>
+    <string name="notice_already_unsorted">ഇതിനകം തരംതിരിക്കാത്തവയ്ക്ക് കീഴിലാണ്</string>
+    <string name="notice_other_project">ഒരു പ്രൊജക്റ്റിൽ നിന്നുള്ള ടാസ്കുകൾ മാത്രമേ സംയോജിപ്പിക്കാൻ കഴിയൂ</string>
+    <string name="notice_archived">“%1$s” ആർക്കൈവ് ചെയ്തു</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d എൻട്രി ആർക്കൈവ് ചെയ്തു</item>
+        <item quantity="other">%d എൻട്രികൾ ആർക്കൈവ് ചെയ്തു</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">ആർക്കൈവ് ചെയ്യാൻ പൂർത്തിയായതൊന്നുമില്ല</string>
+    <string name="notice_restored">വീണ്ടെടുത്തു</string>
+    <string name="notice_duplicated">ഡ്യൂപ്ലിക്കേറ്റ് ചെയ്തു</string>
+    <string name="notice_now_milestone">“%1$s” ഇപ്പോൾ ഒരു മൈൽസ്റ്റോൺ ആണ്</string>
+    <string name="notice_now_task">“%1$s” ഇപ്പോൾ ഒരു ടാസ്ക് ആണ്</string>
+    <string name="notice_release_created">റിലീസ് സൃഷ്ടിച്ചു, പതിപ്പ് ഇപ്പോഴും നൽകിയിട്ടില്ല</string>
+    <string name="notice_milestone_open">“%1$s” തുറന്നിരിക്കുന്നു</string>
+    <string name="notice_milestone_progress">“%1$s” പുരോഗതിയിലാണ്</string>
+    <string name="notice_milestone_done">“%1$s” പൂർത്തിയായി</string>
+    <string name="notice_trashed">“%1$s” ട്രാഷിലേക്ക് മാറ്റി</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d ടാസ്ക് ട്രാഷിലേക്ക് മാറ്റി</item>
+        <item quantity="other">%d ടാസ്കുകൾ ട്രാഷിലേക്ക് മാറ്റി</item>
+    </plurals>
+    <string name="notice_trashed_milestone">മൈൽസ്റ്റോൺ ട്രാഷിലാണ്. അതിന്റെ ടാസ്കുകൾ തരംതിരിക്കാത്തവയ്ക്ക് കീഴിലാണ്.</string>
+    <string name="notice_trashed_release">റിലീസ് ട്രാഷിലാണ്. അതിന്റെ മൈൽസ്റ്റോണുകൾ തുടരുന്നു.</string>
+    <string name="notice_group_deleted">ഗ്രൂപ്പ് നീക്കം ചെയ്തു. അതിന്റെ ടാസ്കുകൾ തരംതിരിക്കാത്തവയ്ക്ക് കീഴിലാണ്.</string>
+    <string name="notice_destroyed">“%1$s” എന്നെന്നേക്കുമായി നീക്കം ചെയ്തു</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d എൻട്രി എന്നെന്നേക്കുമായി നീക്കം ചെയ്തു</item>
+        <item quantity="other">%d എൻട്രികൾ എന്നെന്നേക്കുമായി നീക്കം ചെയ്തു</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” വീണ്ടെടുത്തു</string>
+    <string name="notice_bulk_status">നില മാറ്റി</string>
+    <string name="notice_bulk_prio">മുൻഗണന മാറ്റി</string>
+    <string name="notice_bulk_mark">മാർക്ക് മാറ്റി</string>
+    <string name="notice_bulk_mark_removed">മാർക്ക് നീക്കം ചെയ്തു</string>
+    <string name="notice_bulk_tag_added">#%1$s ലേബൽ ചേർത്തു</string>
+    <string name="notice_bulk_tag_removed">#%1$s ലേബൽ നീക്കം ചെയ്തു</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d ടാസ്ക് പുതിയൊരു ടാസ്കിന് കീഴിൽ സംയോജിപ്പിച്ചു</item>
+        <item quantity="other">%d ടാസ്കുകൾ പുതിയൊരു ടാസ്കിന് കീഴിൽ സംയോജിപ്പിച്ചു</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d ടാസ്ക് തിരഞ്ഞെടുത്തു</item>
+        <item quantity="other">%d ടാസ്കുകൾ തിരഞ്ഞെടുത്തു</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” ഇപ്പോൾ “%2$s”-നായി കാത്തിരിക്കുന്നു</string>
+    <string name="notice_dependency_removed">ഡിപെൻഡൻസി നീക്കം ചെയ്തു</string>
+    <string name="notice_out_of_release">“%1$s” ഇനി റിലീസിന്റെ ഭാഗമല്ല</string>
+    <string name="notice_image_added">ചിത്രം ചേർത്തു</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">ചിത്രം ട്രാഷിലേക്ക് മാറ്റി</item>
+        <item quantity="other">%d ചിത്രങ്ങൾ ട്രാഷിലേക്ക് മാറ്റി</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">ചിത്രം വീണ്ടെടുത്തു</item>
+        <item quantity="other">%d ചിത്രങ്ങൾ വീണ്ടെടുത്തു</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">ചിത്രം എന്നെന്നേക്കുമായി നീക്കം ചെയ്തു</item>
+        <item quantity="other">%d ചിത്രങ്ങൾ എന്നെന്നേക്കുമായി നീക്കം ചെയ്തു</item>
+    </plurals>
+    <string name="notice_folder_created">“%1$s” ഫോൾഡർ സൃഷ്ടിച്ചു</string>
+    <string name="notice_folder_deleted">“%1$s” ഫോൾഡർ നീക്കം ചെയ്തു</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">ചിത്രം മാറ്റി</item>
+        <item quantity="other">%d ചിത്രങ്ങൾ മാറ്റി</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">ചിത്രം പകർത്തി. ഒറിജിനൽ അതിന്റെ പ്രൊജക്റ്റിൽ തുടരുന്നു.</item>
+        <item quantity="other">%d ചിത്രങ്ങൾ പകർത്തി. ഒറിജിനലുകൾ അവയുടെ പ്രൊജക്റ്റിൽ തുടരുന്നു.</item>
+    </plurals>
+    <string name="notice_cover_set">കവർ ചിത്രം സജ്ജമാക്കി</string>
+    <string name="notice_cover_removed">കവർ ചിത്രം നീക്കം ചെയ്തു</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d വിഭാഗം സൃഷ്ടിച്ചു</item>
+        <item quantity="other">%d വിഭാഗങ്ങൾ സൃഷ്ടിച്ചു</item>
+    </plurals>
+    <string name="notice_section_moved">വിഭാഗം മാറ്റി. ടെക്സ്റ്റിലെ ലിങ്കുകൾ പിന്തുടരുന്നു.</string>
+    <string name="notice_term_added">“%1$s” പദാവലിയിലുണ്ട്. ഇനി അത് വിശദീകരിക്കുക.</string>
+    <string name="notice_term_exists">“%1$s” ഇതിനകം പദാവലിയിലുണ്ട്</string>
+    <string name="notice_drawing_deleted">“%1$s” ഡ്രോയിംഗ് നീക്കം ചെയ്തു</string>
+    <string name="notice_godot_sent">Godot-ലേക്ക് അയച്ചു</string>
+    <string name="notice_left">നിങ്ങൾ “%1$s” വിട്ടുപോയി</string>
+    <string name="notice_settings_failed">ക്രമീകരണം സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല</string>
+    <string name="notice_account_connected">നിങ്ങളുടെ അക്കൗണ്ട് കണക്റ്റ് ചെയ്തു</string>
+    <string name="notice_agent_asks">%1$s ആക്‌സസ് അഭ്യർത്ഥിക്കുന്നു. ക്രമീകരണങ്ങൾ, AI ഏജന്റുകൾ.</string>
+</resources>
