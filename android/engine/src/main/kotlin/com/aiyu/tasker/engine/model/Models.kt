@@ -284,6 +284,14 @@ fun isPicture(avatar: String): Boolean = avatar.startsWith(AVATARS)
 @Serializable
 data class Connection(val provider: String, val email: String = "", val picture: Boolean = false)
 
+/** Answer of `/api/signup`: how one gets in. */
+@Serializable
+internal data class SignUp(val open: Boolean = false, val providers: List<String> = emptyList(), val pending: PendingSignIn? = null)
+
+/** Signed in elsewhere, but unknown here. [taken]: an account here has this email. */
+@Serializable
+data class PendingSignIn(val provider: String, val email: String, val taken: Boolean = false)
+
 /** [available]: the providers the administrator has set up. */
 @Serializable
 data class Connections(val connected: List<Connection> = emptyList(), val available: List<String> = emptyList(), val password: Boolean = true)

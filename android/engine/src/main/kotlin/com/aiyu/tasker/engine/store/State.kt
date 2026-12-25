@@ -19,8 +19,14 @@ sealed interface Phase {
     data object Starting : Phase
     /** No server has been chosen yet. */
     data object NoServer : Phase
-    /** [ended]: not by one's own doing, the session was over. */
-    data class SignedOut(val server: String, val signUpOpen: Boolean, val email: String = "", val ended: Boolean = false) : Phase
+    /**
+     * [ended]: not by one's own doing, the session was over. [providers]: where else one can sign in.
+     * [pending]: done there, and now it has to be known whose that is. [failed]: why coming back from there did not work.
+     */
+    data class SignedOut(
+        val server: String, val signUpOpen: Boolean, val email: String = "", val ended: Boolean = false,
+        val providers: List<String> = emptyList(), val pending: PendingSignIn? = null, val failed: String? = null,
+    ) : Phase
     /** Signed in, or looking at something shared by link (`TaskerState.file`). */
     data class Open(val server: String) : Phase
     /** The server does not answer. */

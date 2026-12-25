@@ -62,6 +62,9 @@ sealed interface Bulk {
 private const val UNDO_DEPTH = 25
 /** Where the server sends the browser after signing in elsewhere; `isAppRedirect` in `src/server/oauth.ts` knows it. */
 private const val OAUTH_LINK = "web+tasker:oauth"
+/** What the code from the browser is for. */
+private const val SIGN_IN = "in"
+private const val CONNECT = "link"
 private const val RELOAD_MS = 400L
 private const val ASK_AGAIN_MS = 5_000L
 
@@ -188,11 +191,11 @@ class Tasker(
                 null
             }
             if (account == null && s.file == null) {
-                val open = net.send("GET", "/api/signup").jsonObject["open"]?.jsonPrimitive?.booleanOrNull == true
+                val how = json.decodeFromJsonElement(SignUp.serializer(), net.send("GET", "/api/signup"))
                 close()
                 sealer.clear()
                 // What waits stays on the device, for when the same person signs in again.
-                s = fresh(Phase.SignedOut(address, open, storage.get("email").orEmpty(), ended)).copy(notice = s.notice)
+                s = fresh(Phase.SignedOut(address, how.open, storage.get("email").orEmpty(), ended, how.providers, how.pending)).copy(notice = s.notice)
             } else enter(account?.let { json.decodeFromJsonElement(Account.serializer(), it) })
         } catch (e: ApiException) {
             if (s.boot == null) s = s.copy(phase = Phase.Unreachable(address, if (e.status == 0) "" else e.message.orEmpty()))
@@ -374,6 +377,22 @@ class Tasker(
         val account = account("/api/signup", obj("name" to name, "email" to email, "password" to password))
         storage.put("email", email)
         enter(account)
+    }
+
+    /** Whoever signed in elsewhere ([Phase.SignedOut.pending]) has an account here, and its password proves it. */
+    suspend fun connectPending(email: String, password: String, keep: Boolean) {
+        val account = account("/api/oauth/connect", obj("email" to email, "password" to password, "keepSignedIn" to keep))
+        storage.put("email", email)
+        enter(account)
+    }
+
+    /** Or is new here. */
+    suspend fun createPending() = enter(account("/api/oauth/create", obj()))
+
+    /** Or wants neither. */
+    fun cancelPending() {
+        (s.phase as? Phase.SignedOut)?.let { s = s.copy(phase = it.copy(pending = null)) }
+        scope.launch { runCatching { net.send("POST", "/api/oauth/cancel") } }
     }
 
     suspend fun resetPassword(token: String, password: String) {
@@ -1816,24 +1835,32 @@ class Tasker(
      */
     fun connectUrl(provider: String): String = oauthUrl(provider).build().toString()
 
+    /** The same to sign in with it. */
+    fun signInUrl(provider: String): String = oauthUrl(provider, SIGN_IN).build().toString()
+
     /** The same for the right to write to repositories, which signing in does not ask for. */
     fun githubConnectUrl(): String = oauthUrl("github").addQueryParameter("repo", "1").build().toString()
 
-    private fun oauthUrl(provider: String): HttpUrl.Builder {
+    private fun oauthUrl(provider: String, what: String = CONNECT): HttpUrl.Builder {
         val bytes = ByteArray(32).also(SecureRandom()::nextBytes)
         val base = Base64.getUrlEncoder().withoutPadding()
         val verifier = base.encodeToString(bytes)
         // Android may end the app while the browser is in front.
-        storage.put("oauth", verifier)
+        storage.put("oauth", "$what $verifier ${net.server}")
         return net.url("/api/oauth/${part(provider)}").newBuilder()
             .addQueryParameter("app", OAUTH_LINK)
             .addQueryParameter("challenge", base.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
     }
 
     private fun connected(code: String) {
-        val verifier = storage.get("oauth") ?: return
+        val (what, verifier, server) = storage.get("oauth")?.split(' ')?.takeIf { it.size == 3 } ?: return
         storage.put("oauth", null)
         scope.launch {
+            // At a cold start it finds out first that nobody is signed in, and would say so afterwards.
+            connecting?.join()
+            // Another server must not get what opens the account at this one.
+            if (net.server.toString() != server) return@launch
+            if (what == SIGN_IN) return@launch signedIn(code, verifier)
             try {
                 net.send("POST", "/api/oauth/exchange", JsonObject(obj("code" to code, "verifier" to verifier) + obj("link" to true)))
                 loadConnections()
@@ -1842,6 +1869,19 @@ class Tasker(
             } catch (e: ApiException) {
                 fail(e)
             }
+        }
+    }
+
+    private suspend fun signedIn(code: String, verifier: String) {
+        if (s.account != null) return
+        (s.phase as? Phase.SignedOut)?.let { s = s.copy(phase = it.copy(failed = null)) }
+        try {
+            val account = net.send("POST", "/api/oauth/exchange", obj("code" to code, "verifier" to verifier)).jsonObject["account"]
+            // Nobody here has it: the server remembers who it was and says so to the sign-in page.
+            if (account is JsonObject) enter(json.decodeFromJsonElement(Account.serializer(), account)) else connect()
+        } catch (e: ApiException) {
+            val phase = s.phase as? Phase.SignedOut ?: return fail(e)
+            s = s.copy(phase = phase.copy(failed = e.message))
         }
     }
 
