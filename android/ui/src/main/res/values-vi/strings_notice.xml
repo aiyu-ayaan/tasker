@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">Không có kết nối. Thay đổi chưa được lưu.</string>
+    <string name="notice_waiting">Không có kết nối. Nội dung sẽ được gửi ngay khi bạn trực tuyến trở lại.</string>
+    <string name="notice_taken_back">“%1$s” đã trở lại như trước. %2$s</string>
+    <string name="notice_taken_back_many">%1$d mục đã trở lại như trước. %2$s</string>
+    <string name="notice_decided">Đã quyết định. Phiên bản bạn không giữ vẫn có thể sao chép.</string>
+    <string name="notice_nothing_to_undo">Không có gì để hoàn tác</string>
+    <string name="notice_undone">Đã hoàn tác</string>
+    <string name="notice_undo_stale">Đã thay đổi ở nơi khác trong lúc đó nên không thể hoàn tác nữa.</string>
+    <string name="notice_stale">Đã thay đổi ở nơi khác trong lúc đó. Chưa có gì thay đổi, vui lòng thử lại.</string>
+    <string name="notice_stale_reloaded">Đã thay đổi ở nơi khác trong lúc đó. Đang hiển thị trạng thái mới hơn.</string>
+    <string name="notice_same_elsewhere">Ai đó đã thay đổi cùng một nội dung trong lúc đó.</string>
+    <string name="notice_project_created">Đã tạo dự án “%1$s”</string>
+    <string name="notice_project_renamed">Dự án hiện có tên là “%1$s”</string>
+    <string name="notice_last_project">Không thể xóa dự án cuối cùng</string>
+    <string name="notice_project_trashed">Đã chuyển dự án “%1$s” vào thùng rác</string>
+    <string name="notice_project_destroyed">Đã xóa vĩnh viễn dự án “%1$s”</string>
+    <string name="notice_task_created">Đã tạo “%1$s”</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">Đã tạo một tác vụ con</item>
+        <item quantity="other">Đã tạo %d tác vụ con</item>
+    </plurals>
+    <string name="notice_moved">Đã di chuyển</string>
+    <string name="notice_moved_to">Đã chuyển tới %1$s</string>
+    <string name="notice_now_unsorted">“%1$s” hiện nằm trong Chưa phân loại</string>
+    <string name="notice_no_task_above">Không có tác vụ nào ở trên để thụt vào dưới đó</string>
+    <string name="notice_already_top">Đã ở cấp cao nhất</string>
+    <string name="notice_already_unsorted">Đã nằm trong Chưa phân loại</string>
+    <string name="notice_other_project">Chỉ có thể gộp các tác vụ trong cùng một dự án</string>
+    <string name="notice_archived">Đã lưu trữ “%1$s”</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">Đã lưu trữ %d mục</item>
+        <item quantity="other">Đã lưu trữ %d mục</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">Không có mục đã xong nào để lưu trữ</string>
+    <string name="notice_restored">Đã khôi phục</string>
+    <string name="notice_duplicated">Đã nhân bản</string>
+    <string name="notice_now_milestone">“%1$s” hiện là cột mốc</string>
+    <string name="notice_now_task">“%1$s” hiện là tác vụ</string>
+    <string name="notice_release_created">Đã tạo bản phát hành, vẫn còn thiếu phiên bản</string>
+    <string name="notice_milestone_open">“%1$s” đang mở</string>
+    <string name="notice_milestone_progress">“%1$s” đang làm</string>
+    <string name="notice_milestone_done">“%1$s” đã xong</string>
+    <string name="notice_trashed">Đã chuyển “%1$s” vào thùng rác</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">Đã chuyển %d tác vụ vào thùng rác</item>
+        <item quantity="other">Đã chuyển %d tác vụ vào thùng rác</item>
+    </plurals>
+    <string name="notice_trashed_milestone">Cột mốc đã vào thùng rác. Các tác vụ của nó nằm trong Chưa phân loại.</string>
+    <string name="notice_trashed_release">Bản phát hành đã vào thùng rác. Các cột mốc của nó vẫn được giữ lại.</string>
+    <string name="notice_group_deleted">Đã xóa nhóm. Các tác vụ của nó nằm trong Chưa phân loại.</string>
+    <string name="notice_destroyed">Đã xóa vĩnh viễn “%1$s”</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">Đã xóa vĩnh viễn %d mục</item>
+        <item quantity="other">Đã xóa vĩnh viễn %d mục</item>
+    </plurals>
+    <string name="notice_trash_restored">Đã khôi phục “%1$s”</string>
+    <string name="notice_bulk_status">Đã đổi trạng thái</string>
+    <string name="notice_bulk_prio">Đã đổi mức ưu tiên</string>
+    <string name="notice_bulk_mark">Đã đổi dấu</string>
+    <string name="notice_bulk_mark_removed">Đã gỡ dấu</string>
+    <string name="notice_bulk_tag_added">Đã thêm nhãn #%1$s</string>
+    <string name="notice_bulk_tag_removed">Đã gỡ nhãn #%1$s</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">Đã gộp %d tác vụ dưới một tác vụ mới</item>
+        <item quantity="other">Đã gộp %d tác vụ dưới một tác vụ mới</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">Đã chọn %d tác vụ</item>
+        <item quantity="other">Đã chọn %d tác vụ</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” hiện chờ “%2$s”</string>
+    <string name="notice_dependency_removed">Đã gỡ phụ thuộc</string>
+    <string name="notice_out_of_release">“%1$s” không còn thuộc bản phát hành nữa</string>
+    <string name="notice_image_added">Đã thêm hình ảnh</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">Đã chuyển hình ảnh vào thùng rác</item>
+        <item quantity="other">Đã chuyển %d hình ảnh vào thùng rác</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">Đã khôi phục hình ảnh</item>
+        <item quantity="other">Đã khôi phục %d hình ảnh</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">Đã xóa vĩnh viễn hình ảnh</item>
+        <item quantity="other">Đã xóa vĩnh viễn %d hình ảnh</item>
+    </plurals>
+    <string name="notice_folder_created">Đã tạo thư mục “%1$s”</string>
+    <string name="notice_folder_deleted">Đã xóa thư mục “%1$s”</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">Đã di chuyển hình ảnh</item>
+        <item quantity="other">Đã di chuyển %d hình ảnh</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">Đã sao chép hình ảnh. Bản gốc vẫn ở trong dự án của nó.</item>
+        <item quantity="other">Đã sao chép %d hình ảnh. Các bản gốc vẫn ở trong dự án của chúng.</item>
+    </plurals>
+    <string name="notice_cover_set">Đã đặt ảnh bìa</string>
+    <string name="notice_cover_removed">Đã gỡ ảnh bìa</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">Đã tạo %d mục</item>
+        <item quantity="other">Đã tạo %d mục</item>
+    </plurals>
+    <string name="notice_section_moved">Đã di chuyển mục. Các liên kết trong văn bản tự động cập nhật theo.</string>
+    <string name="notice_term_added">“%1$s” đã có trong bảng thuật ngữ. Giờ hãy giải thích nó.</string>
+    <string name="notice_term_exists">“%1$s” đã có sẵn trong bảng thuật ngữ</string>
+    <string name="notice_drawing_deleted">Đã xóa bản vẽ “%1$s”</string>
+    <string name="notice_godot_sent">Đã gửi tới Godot</string>
+    <string name="notice_left">Bạn đã rời khỏi “%1$s”</string>
+    <string name="notice_settings_failed">Không thể lưu cài đặt</string>
+    <string name="notice_account_connected">Tài khoản của bạn đã được liên kết</string>
+    <string name="notice_agent_asks">%1$s đang xin quyền truy cập. Cài đặt, Tác nhân AI.</string>
+</resources>
