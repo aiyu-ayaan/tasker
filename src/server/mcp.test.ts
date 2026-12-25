@@ -172,6 +172,20 @@ describe('Werkzeuge', () => {
     assert.deepEqual([...moved.data.tags].sort(), ['ai-updated', 'eigen']);
   });
 
+  it('speichert Changelog-Zeile und Abschnitt, „none“ löst ihn', async () => {
+    const section = create(ctx, 'task', { projectId, title: 'Bewegung', doc: true }) as Task;
+    const made = await call('create_task', { projectId, title: 'Sprung' });
+    const stored = async () => (await apiFor(dataRoutes(ctx, bus), anna)('GET', '/bootstrap') as { tasks: Task[] }).tasks.find((t) => t.id === made.data.id);
+
+    const set = await call('update_task', { task: made.data.id, changelog: 'Springen geht', changelogSkip: true, sectionId: `$${section.ref}` });
+    assert.equal(set.error, false, set.text);
+    const t = await stored();
+    assert.deepEqual([t?.changelog, t?.changelogSkip, t?.sectionId], ['Springen geht', true, section.id]);
+
+    await call('update_task', { task: made.data.id, sectionId: 'none' });
+    assert.equal((await stored())?.sectionId, null);
+  });
+
   it('meldet Fehler als Ergebnis statt abzustürzen', async () => {
     const missing = await call('get_task', { task: '$999' });
     assert.equal(missing.error, true);

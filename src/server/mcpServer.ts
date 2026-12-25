@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { TASK_STATUS, type Task } from '../shared/model.js';
+import { MATURITY, TASK_STATUS, type Task } from '../shared/model.js';
 import {
   AI_CREATED,
   AI_UPDATED,
@@ -258,6 +258,10 @@ export function buildServer(load: Load, api: Api): McpServer {
         groupId: opt(z.string().max(64)).describe(tx('mcp.newGroupNone', NONE)),
         projectId: opt(z.string()).describe(tx('mcp.intoAnotherProjectIdOr')),
         version: opt(z.number().int().positive()).describe(tx('mcp.expectedVersionWithoutItThe')),
+        changelog: opt(z.string().max(500)).describe(tx('mcp.changelogLine')),
+        changelogSkip: opt(z.boolean()).describe(tx('mcp.changelogSkip')),
+        sectionId: opt(z.string().max(64)).describe(tx('mcp.sectionCarriedOut', NONE)),
+        maturity: opt(z.enum(MATURITY)).describe(tx('mcp.maturityOfSection')),
       },
     },
     (a) =>
@@ -295,6 +299,8 @@ export function buildServer(load: Load, api: Api): McpServer {
         const changes: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(fields)) if (v !== undefined) changes[k] = v;
         if (deps) changes['deps'] = deps.map((d) => taskOf(boot, d).id);
+        const { sectionId } = a;
+        if (sectionId !== undefined) changes['sectionId'] = sectionId === NONE ? null : taskOf(boot, sectionId).id;
 
         // Wer über MCP etwas geändert hat, hinterlässt ein Label. Die KI-Labels
         // bleiben auch dann, wenn `tags` die Liste ersetzt.
