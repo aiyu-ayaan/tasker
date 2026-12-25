@@ -4,44 +4,24 @@
 
 # Tasker
 
-### Your own project manager for you, your team and your AI agents
-
-Tasks, milestones, releases, a design book and notes, on a server you run.<br />
-Web, desktop and native Android apps that stay in sync, online or off.
+A self-hosted project manager with tasks, milestones, releases, a design book and notes.<br />
+It has web, desktop and native Android apps that keep working without a connection.
 
 [![Latest release](https://img.shields.io/github/v/release/aiyu-ayaan/tasker?include_prereleases&label=version&logo=github)](https://github.com/aiyu-ayaan/tasker/releases)
-[![Release build](https://img.shields.io/github/actions/workflow/status/aiyu-ayaan/tasker/release.yml?branch=master&label=release&logo=githubactions&logoColor=white)](https://github.com/aiyu-ayaan/tasker/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/github/license/aiyu-ayaan/tasker)](LICENSE)
-[![Last commit](https://img.shields.io/github/last-commit/aiyu-ayaan/tasker/master)](https://github.com/aiyu-ayaan/tasker/commits/master)
 
-![React](https://img.shields.io/badge/web-React%20%2B%20TypeScript-149ECA?logo=react&logoColor=white)
-![Hono](https://img.shields.io/badge/server-Node%20%2B%20Hono-E36002?logo=hono&logoColor=white)
-![Rust](https://img.shields.io/badge/live%20editing-Rust-000000?logo=rust&logoColor=white)
-![SQLite](https://img.shields.io/badge/database-SQLite-003B57?logo=sqlite&logoColor=white)
-![Electron](https://img.shields.io/badge/desktop-Electron-47848F?logo=electron&logoColor=white)
-![Android](https://img.shields.io/badge/android-Kotlin%20%2B%20Compose-3DDC84?logo=android&logoColor=white)
-
-[**Download**](#download) · [**Run your server**](#run-your-server) · [**Features**](#features) · [**AI agents**](#ai-agents) · [**Screenshots**](#screenshots) · [**Develop**](#development)
+[Download](#download) · [Run your server](#run-your-server) · [Features](#features) · [AI agents](#ai-agents) · [Screenshots](#screenshots) · [Develop](#development)
 
 <img src="docs/tasker-launch.gif" alt="Tasker launch film: from a stream chat to the finished app" width="288" />
 
 </div>
 
-> [!WARNING]
-> **Alpha.** It works, but expect rough edges. Back up your data.
+Tasker is in alpha. Expect rough edges and back up your data.
 
 ![The plan of a project: a release, its milestone and tasks](docs/screenshots/web-plan.png)
 
-## Why Tasker
-
-| | What you get |
-| --- | --- |
-| 🏠 **Self-hosted** | Two containers and two SQLite files. A Raspberry Pi is enough |
-| 👥 **For teams** | Accounts, sharing, and up to 200 people writing in one page |
-| 📱 **Everywhere** | Web, Linux, Windows and a native Android app |
-| ✈️ **Works offline** | What you do shows at once and is sent when the connection is back |
-| 🔒 **Private** | Encrypted projects, scheduled backups, a copy in your own GitHub repository |
-| 🤖 **Made for AI agents** | An MCP endpoint and a plugin that lets agents keep your plan up to date |
+The server is two containers with two SQLite files and runs on a Raspberry Pi. The web client is React, the server
+Node with Hono, live editing is Rust, the desktop app is Electron and the Android app is Kotlin with Compose.
 
 ## Quick start
 
@@ -57,7 +37,7 @@ images and TLS, see [Run your server](#run-your-server).
 
 ## Features
 
-### 🗺️ Planning
+### Planning
 
 - Milestones and tasks nested as deep as you like, with status, priority, labels and marks
 - Releases with channels to tick off and a changelog made from finished tasks
@@ -65,20 +45,20 @@ images and TLS, see [Run your server](#run-your-server).
 - Dependencies between tasks, milestones and releases, shown as a graph
 - Search (`/` or Ctrl+K), undo, and a trash to restore from or to empty with one button
 
-### ✍️ Writing
+### Writing
 
 - A design book beside the tasks: numbered sections, pillars, glossary, open questions, decisions and catalogs;
   export as PDF or Markdown
 - Nested note pages with links to tasks (`$142`); a page opens beside the plan, a task beside the page
 - Markdown with checklists, images, files and Excalidraw drawings
 
-### 👥 Together
+### Working together
 
 - Share projects or single pages; up to 200 people can write in one page at once
 - Changes show on every open device without reloading
 - Sign in with email and password, Google, GitHub or Microsoft, and connect them to one account
 
-### 🔒 Keeping it safe
+### Encryption and backups
 
 - Encrypted projects: texts, pictures and files are stored sealed. Everything works in them except "Ask AI"
 - Backups of the whole server on a schedule, with a message when one fails ([docs/BACKUP.md](docs/BACKUP.md))
@@ -87,21 +67,19 @@ images and TLS, see [Run your server](#run-your-server).
 
 ## AI agents
 
-Tasker is made to be used by coding agents too.
-
-**MCP endpoint.** Claude Code, Antigravity, Codex, GitHub Copilot, OpenCode and others work with projects, pages,
+Tasker has an MCP endpoint. Claude Code, Antigravity, Codex, GitHub Copilot, OpenCode and others work with projects, pages,
 tasks, releases, the design book and files, and there is a guide for moving a whole folder in. The ready command for
 each agent is in **Settings, AI agents**.
 
-**[Tasker agent plugin](https://github.com/aiyu-ayaan/tasker-agent-plugin).** A startup hook gives every session the
-rules for writing plans, tasks, decisions and docs into Tasker, without being asked. In Claude Code:
+The [Tasker agent plugin](https://github.com/aiyu-ayaan/tasker-agent-plugin) adds a session start hook. It gives the
+agent the rules for writing plans, tasks, decisions and docs into Tasker. In Claude Code:
 
 ```sh
 claude plugin marketplace add aiyu-ayaan/tasker-agent-plugin
 claude plugin install tasker-agent@tasker-agent
 ```
 
-Also here: "Ask AI" in the editor with the service your administrator chooses, the
+There is also "Ask AI" in the editor, with the service your administrator chooses, the
 [Godot plugin](https://github.com/tomate-salat/godot-tasker) by the original author, and an import from the Codecks CSV
 export.
 
