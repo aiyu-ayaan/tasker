@@ -47,7 +47,7 @@ fun StatusButton(ws: Workspace, t: Task, enabled: Boolean, size: Dp = 22.dp) {
         else shell.tasker.patch("task", t.id, mapOf("status" to JsonPrimitive(if (t.isDone()) "open" else "done")))
     }
     Box(
-        Modifier.size(48.dp).clip(MaterialTheme.shapes.medium).rightClick({ if (enabled) shell.menu(t.title) { statusMenu(shell, t.id) } }).combinedClickable(enabled, role = Role.Checkbox, onLongClick = { shell.menu(t.title) { statusMenu(shell, t.id) } }, onClick = toggle)
+        Modifier.size(48.dp).then(LocalDragList.current?.exempt ?: Modifier).clip(MaterialTheme.shapes.medium).rightClick({ if (enabled) shell.menu(t.title) { statusMenu(shell, t.id) } }).combinedClickable(enabled, role = Role.Checkbox, onLongClick = { shell.menu(t.title) { statusMenu(shell, t.id) } }, onClick = toggle)
             .semantics { contentDescription = label },
         Alignment.Center,
     ) { StatusMark(status, size = size, faded = ownImplicit(t, implicitStatus(ws, t))) }

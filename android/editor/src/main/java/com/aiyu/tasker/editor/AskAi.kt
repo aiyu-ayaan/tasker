@@ -23,13 +23,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import com.aiyu.tasker.engine.net.ApiException
 import com.aiyu.tasker.engine.text.AiSpot
 import com.aiyu.tasker.engine.text.aiPage
+import com.aiyu.tasker.ui.AiQuestion
+import com.aiyu.tasker.ui.LocalShell
 import com.aiyu.tasker.ui.theme.clickHaptics
 import com.aiyu.tasker.ui.parts.rememberCopy
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 /** As in `src/shared/ai.ts`, where the server checks them. */
 private const val TEXT_MAX = 100_000
@@ -44,45 +43,25 @@ private val SELECTION = listOf(
 private val CODE = listOf(Action("explain", R.string.ai_explain), Action("mistakes", R.string.ai_mistakes))
 private val PAGE = listOf(Action("continue", R.string.ai_continue), Action("summarize", R.string.ai_summarize_page), Action("outline", R.string.ai_outline))
 
-/** One question and what has come of the answer. Its own object, so that late pieces do not get into the next one. */
-private class Asked(val action: String, val more: String) {
-    var answer by mutableStateOf("")
-    var running by mutableStateOf(true)
-    var cut by mutableStateOf(false)
-    var error by mutableStateOf<ApiException?>(null)
-    var gone by mutableStateOf(false)
-}
-
 /** The answer appears here, and the text stays as it is until the person takes it over. */
 @Composable
-internal fun AskAi(state: EditorState, spot: AiSpot, services: EditorServices) {
-    val scope = rememberCoroutineScope()
+internal fun AskAi(state: EditorState, q: AiQuestion, services: EditorServices, close: () -> Unit) {
+    val questions = LocalShell.current.ai
     val copy = rememberCopy()
-    var job by remember { mutableStateOf<Job?>(null) }
-    var asked by remember { mutableStateOf<Asked?>(null) }
-    var wants by remember { mutableStateOf<String?>(null) }
-    val typed = remember { mutableStateOf("") }
-    var long by remember { mutableStateOf(false) }
+    val spot = q.spot
     val left = services.aiLeft
-    val close = { state.asking = null }
 
     fun ask(action: String, more: String = "") {
         val text = if (spot.isPage) aiPage(state.doc, spot, action == "continue") else spot.markdown
-        long = text.length > TEXT_MAX
-        if (long) return
-        val now = Asked(action, more)
-        job?.cancel()
-        asked = now
-        wants = null
-        job = scope.launch {
-            try { now.cut = services.askAi(action, text, more) { now.answer += it } } catch (e: ApiException) { now.error = e } finally { now.running = false }
-        }
+        q.long = text.length > TEXT_MAX
+        if (q.long) return
+        questions.ask(q, action, more) { services.askAi(action, text, more, it) }
     }
 
     FormSheet(close) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
-            val a = asked
-            if (a == null) Choose(spot, typed, wants, left != 0, { wants = it }, ::ask)
+            val a = q.asked
+            if (a == null) Choose(spot, q.typed, q.wants, left != 0, { q.wants = it }, ::ask)
             else {
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     if (a.answer.isNotEmpty()) MarkdownField(a.answer, {}, services, true, "", Modifier.fillMaxWidth())
@@ -93,14 +72,14 @@ internal fun AskAi(state: EditorState, spot: AiSpot, services: EditorServices) {
                 if (a.cut) Note(stringResource(R.string.ai_cut), true)
                 if (a.gone) Note(stringResource(R.string.ai_gone), false)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (a.running) FilledTonalButton({ job?.cancel() }) { Text(stringResource(R.string.ai_stop)) }
+                    if (a.running) FilledTonalButton({ q.job?.cancel() }) { Text(stringResource(R.string.ai_stop)) }
                     else {
                         val replaces = !spot.isPage && !spot.isCode && !a.gone
                         if (a.answer.isNotEmpty()) {
-                            if (replaces) Button({ if (state.takeAnswer(spot, a.answer, true)) close() else a.gone = true }) { Text(stringResource(R.string.ai_replace)) }
+                            if (replaces) Button({ if (state.takeAnswer(spot, a.answer, true)) close() else a.gone = true }, enabled = state.writable) { Text(stringResource(R.string.ai_replace)) }
                             val below = { if (state.takeAnswer(spot, a.answer, false)) close() }
                             val label = stringResource(if (spot.isPage) R.string.editor_insert else R.string.ai_insert_below)
-                            if (replaces) FilledTonalButton(below) { Text(label) } else Button(below) { Text(label) }
+                            if (replaces) FilledTonalButton(below, enabled = state.writable) { Text(label) } else Button(below, enabled = state.writable) { Text(label) }
                             TextButton({ copy(a.answer) }) { Text(stringResource(R.string.ai_copy)) }
                         }
                         TextButton({ ask(a.action, a.more) }, enabled = left != 0) { Text(stringResource(R.string.ai_again)) }
@@ -108,7 +87,7 @@ internal fun AskAi(state: EditorState, spot: AiSpot, services: EditorServices) {
                     }
                 }
             }
-            if (long) Note(stringResource(R.string.ai_too_long), true)
+            if (q.long) Note(stringResource(R.string.ai_too_long), true)
             if (left != null) Text(if (left == 0) stringResource(R.string.ai_nothing_left) else stringResource(R.string.ai_left, left), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }

@@ -16,6 +16,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -44,7 +47,7 @@ private const val TEX_MAX = 4000
 private const val EDGE_MAX = 20_000
 
 /** Bounds of its own keep the library from going in circles or too deep. */
-private fun drawn(context: Context, tex: String, size: Float, colour: Int): Pair<RaTeXRenderer?, Int> {
+internal fun drawn(context: Context, tex: String, size: Float, colour: Int): Pair<RaTeXRenderer?, Int> {
     val wrong = null to R.string.editor_equation_wrong
     val large = null to R.string.editor_equation_large
     if (tex.length > TEX_MAX) return large
@@ -84,6 +87,30 @@ internal fun Equation(tex: String, modifier: Modifier = Modifier) {
                 drawIntoCanvas { picture.draw(it.nativeCanvas) }
             }
         }
+    }
+}
+
+/** An equation in the line, ready to be drawn over its blank. [stretch]: how much wider than a blank; [scale]: below 1 if the line is too narrow. */
+internal data class Placed(val span: Span, val picture: RaTeXRenderer, val stretch: Float, val scale: Float)
+
+/** The equations of a line that the caret is not in. What is not ready or cannot be drawn keeps its source. */
+@Composable
+internal fun placedEquations(line: Line, caret: Int?, style: TextStyle, colour: Color, width: Int): List<Placed> {
+    val spans = line.math
+    if (spans.isEmpty()) return emptyList()
+    val size = with(LocalDensity.current) { style.fontSize.toPx() }
+    val argb = colour.toArgb()
+    val context = LocalContext.current.applicationContext
+    val sources = spans.map { line.text.substring(it.from, it.to) }
+    val pictures by produceState(emptyMap<String, RaTeXRenderer>(), sources, size, argb) {
+        value = withContext(Dispatchers.Default) { sources.filter { it.isNotBlank() }.mapNotNull { tex -> drawn(context, tex, size, argb).first?.let { tex to it } }.toMap() }
+    }
+    val measurer = rememberTextMeasurer()
+    val blank = remember(measurer, style) { measurer.measure("\u00A0", style).size.width.coerceAtLeast(1) }
+    return spans.zip(sources).mapNotNull { (span, tex) ->
+        val picture = pictures[tex]?.takeUnless { caret != null && caret in span.from - 1..span.to + 1 } ?: return@mapNotNull null
+        val scale = if (width > 0) minOf(1f, width / picture.widthPx) else 1f
+        Placed(span, picture, ceil(picture.widthPx * scale) / blank, scale)
     }
 }
 

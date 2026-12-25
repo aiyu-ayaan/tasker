@@ -63,6 +63,14 @@
     <string name="col_number">Number</string>
     <string name="col_image">Image</string>
     <string name="col_task">Task</string>
+    <string name="bg_choose">Choose background image …</string>
+    <string name="bg_replace">Replace background image …</string>
+    <string name="bg_remove">Remove background image</string>
+    <string name="print_pdf">Print as PDF</string>
+    <string name="print_missing">Some pictures could not be loaded. They are missing in the document.</string>
+    <string name="print_sub">Design book · %1$d sections, %2$d settled</string>
+    <string name="print_pillar">Pillar</string>
+    <string name="print_decision">Decision</string>
     <string name="only_settled">Settled only</string>
     <string name="export_markdown">Export Markdown</string>
     <string name="step_pillars">Set three pillars</string>

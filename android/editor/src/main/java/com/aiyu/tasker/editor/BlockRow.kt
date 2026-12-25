@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowRight
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -47,6 +48,16 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.aiyu.tasker.ui.R as UiR
+import com.aiyu.tasker.engine.model.Term
+import com.aiyu.tasker.engine.logic.TermHit
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.material.icons.rounded.Close
 import com.aiyu.tasker.engine.logic.shiftOver
 import com.aiyu.tasker.ui.LocalShell
 import com.aiyu.tasker.engine.live.Person
@@ -74,7 +85,10 @@ internal fun BlockRow(block: Block, above: Block?, below: Block?, state: EditorS
         )
         Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape).padding(start = 12.dp, end = 12.dp, top = if (goesOn) 4.dp else 10.dp, bottom = if (last) 10.dp else 0.dp)
     }
+    // A whole block in the middle of a selection is tinted; its two ends and the cells show the letters.
+    val within = block !is Block.Table && state.range.let { r -> r != null && r.first < Caret(line.path, 0) && Caret(line.path, 0) < r.second && line.path != r.first.path && line.path != r.second.path }
     val around = Modifier.fillMaxWidth().padding(top = if (goesOn) 0.dp else if (line.column) maxOf(gap, 8.dp) else gap).then(box)
+        .then(if (within) Modifier.background(LocalTextSelectionColors.current.backgroundColor) else Modifier)
     if (block is Block.Table) return Box(around) { TableBlock(block, state, services) }
     // Some of these measure themselves by the room they get, which a row of equal heights cannot ask about.
     val whole: (@Composable () -> Unit)? = line.synced?.takeIf { !services.nested }?.let { id -> { SyncedBlock(line, id, state, services) } }
@@ -251,7 +265,6 @@ internal fun LineField(
 ) {
     val colors = MaterialTheme.colorScheme
     val line = state.asShown(whole)
-    val look = remember(line, colors, services) { LineLook(line, colors, services) }
     val here = state.path == line.path
     val turn = state.turn
     // While reading, one can still select and copy.
@@ -268,7 +281,18 @@ internal fun LineField(
     val inView = remember { BringIntoViewRequester() }
     if (others.any { it.id == shell.jump }) LaunchedEffect(shell.jump) { inView.bringIntoView(); shell.jump = null }
     val done = (line.frames.lastOrNull() as? Frame.Bullet)?.let { it.checked == true && it.first } == true
-    val style = styleOf(line).copy(color = if (done) colors.onSurfaceVariant else color, textAlign = align, textDecoration = if (done) TextDecoration.LineThrough else null)
+    val plain = styleOf(line).copy(color = if (done) colors.onSurfaceVariant else color, textAlign = align, textDecoration = if (done) TextDecoration.LineThrough else null)
+    var width by remember { mutableIntStateOf(0) }
+    val equations = placedEquations(line, state.selection.end.takeIf { here }, plain, plain.color, width)
+    val look = remember(line, colors, services, equations) { LineLook(line, colors, services, equations) }
+    // A tall equation needs a higher line.
+    val style = if (equations.isEmpty()) plain else with(LocalDensity.current) {
+        plain.copy(lineHeight = maxOf(plain.lineHeight.toPx(), equations.maxOf { it.picture.totalHeightPx * it.scale } + 4).toSp())
+    }
+    val terms = state.hits[whole.path].orEmpty().map { it.copy(from = shiftOver(whole.text, line.text, it.from), to = shiftOver(whole.text, line.text, it.to)) }
+    var explained by remember(whole.path) { mutableStateOf<String?>(null) }
+    LaunchedEffect(here) { if (!here && state.writable) explained = null }
+    val explain = terms.map { t -> t.term to stringResource(R.string.editor_term_explain, t.term) }
     LaunchedEffect(state.focusCall, here) { if (here && state.focusCall > 0) runCatching { focus.requestFocus() } }
     val code = line.type == "code_block"
     Column(Modifier.fillMaxWidth().then(if (code) Modifier.background(colors.surfaceContainer, MaterialTheme.shapes.small).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp) else Modifier)) {
@@ -276,13 +300,19 @@ internal fun LineField(
         BasicTextField(
             value = if (here) state.input else reading,
             onValueChange = { if (state.writable) state.typed(line.path, it, turn) else reading = it },
-            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(inView).focusRequester(focus)
+            modifier = Modifier.fillMaxWidth().onSizeChanged { width = it.width }.bringIntoViewRequester(inView).focusRequester(focus)
+                // The underline of a term and a drawn equation are only there to be seen.
+                .semantics {
+                    if (equations.isNotEmpty()) stateDescription = equations.joinToString { line.text.substring(it.span.from, it.span.to) }
+                    if (explain.isNotEmpty()) customActions = explain.map { (term, label) -> CustomAccessibilityAction(label) { explained = term; true } }
+                }
                 .onFocusChanged {
                     if (it.isFocused && state.writable && state.path != line.path) state.focus(line.path, (reading.selection.end - 1).coerceAtLeast(0))
                     else if (!it.isFocused && state.focusedOnce == line.path) state.blur(line.path)
                     if (it.isFocused) state.focusedOnce = line.path
                 }
-                .tapOnSpans(look, { layout }) { span ->
+                .then(if (state.range == null) Modifier else Modifier.endOfSelection(look, { layout }) { state.extendTo(Caret(whole.path, it.coerceIn(0, whole.text.length))) })
+                .tapOnSpans(look, { layout }, terms, { explained = it.takeIf { t -> t != explained } }) { span ->
                     when (span.type) {
                         "ref" -> services.openRef(span.text("n").toInt())
                         "linked" -> services.openRef(span.text("ref").toInt())
@@ -291,6 +321,8 @@ internal fun LineField(
                     }
                     true
                 }
+                .drawSelection(selected(state, whole), look) { layout }
+                .drawMarks(terms, services.terms, look, equations) { layout }
                 .drawOthers(others, look) { layout },
             readOnly = !state.writable,
             textStyle = style,
@@ -300,21 +332,110 @@ internal fun LineField(
             onTextLayout = { layout = it },
             decorationBox = { inner -> Box { if (placeholder != null && line.text.length <= line.sign) Text(placeholder, style = style.copy(color = colors.onSurfaceVariant)); inner() } },
         )
+        services.terms.takeIf { explained != null }?.find { it.term == explained }?.let { Explanation(it) { explained = null } }
         if (equation != null) Equation(line.text.substring(equation.from, equation.to), Modifier.padding(vertical = 6.dp))
         for (s in line.spans) if (s.type == "image") services.Picture(s.text("src"), s.text("alt"), Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium))
     }
 }
 
+/** The letters of this line in a selection over several; a whole line in its middle is tinted by its row. */
+private fun selected(state: EditorState, line: Line): Pair<Int, Int>? {
+    val (a, b) = state.range ?: return null
+    val cell = line.frames.lastOrNull() is Frame.Cell
+    val from = if (line.path == a.path) a.offset else 0.takeIf { line.path == b.path || cell && a < Caret(line.path, 0) && Caret(line.path, 0) < b }
+    return from?.let { it to if (line.path == b.path) b.offset else line.text.length }
+}
+
+@Composable
+private fun Modifier.drawSelection(part: Pair<Int, Int>?, look: LineLook, layout: () -> TextLayoutResult?): Modifier {
+    if (part == null) return this
+    val colour = LocalTextSelectionColors.current.backgroundColor
+    return drawBehind {
+        val l = layout() ?: return@drawBehind
+        val end = l.layoutInput.text.length
+        val from = look.mapping.originalToTransformed(part.first + 1).coerceAtMost(end)
+        val to = look.mapping.originalToTransformed(part.second + 1).coerceAtMost(end)
+        if (from < to) drawPath(l.getPathForRange(from, to), colour)
+    }
+}
+
+/** While a selection over lines is open, a tap says where it ends, instead of setting the caret. */
+private fun Modifier.endOfSelection(look: LineLook, layout: () -> TextLayoutResult?, at: (Int) -> Unit) = pointerInput(look) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+        if (up.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
+        val l = layout() ?: return@awaitEachGesture
+        up.consume()
+        at(look.mapping.transformedToOriginal(l.getOffsetForPosition(down.position)) - 1)
+    }
+}
+
 /** A tap on a reference, a link or a button is for `run`; where that says no, and anywhere else, it sets the caret. */
-private fun Modifier.tapOnSpans(look: LineLook, layout: () -> TextLayoutResult?, run: (Span) -> Boolean) = pointerInput(look) {
+private fun Modifier.tapOnSpans(look: LineLook, layout: () -> TextLayoutResult?, terms: List<TermHit>, term: (String) -> Unit, run: (Span) -> Boolean) = pointerInput(look, terms) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val l = layout() ?: return@awaitEachGesture
         if (!l.multiParagraph.let { down.position.y <= it.height && down.position.x <= l.getLineRight(l.getLineForVerticalPosition(down.position.y)) }) return@awaitEachGesture
-        val span = look.spanAt(l.getOffsetForPosition(down.position)) ?: return@awaitEachGesture
+        val shown = l.getOffsetForPosition(down.position)
+        val span = look.spanAt(shown)
+        val at = look.mapping.transformedToOriginal(shown) - 1
+        val hit = terms.find { at >= it.from && at < it.to }
+        if (span == null && hit == null) return@awaitEachGesture
         val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
         if (up.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
-        if (run(span)) up.consume()
+        // A tap on a term still sets the caret: a term is a word like the others.
+        if (span == null) term(hit!!.term) else if (run(span)) up.consume()
+    }
+}
+
+/** Under the words of the glossary dots, dashes while one has no explanation; and the equations over their blanks. */
+@Composable
+private fun Modifier.drawMarks(hits: List<TermHit>, terms: List<Term>, look: LineLook, equations: List<Placed>, layout: () -> TextLayoutResult?): Modifier {
+    if (hits.isEmpty() && equations.isEmpty()) return this
+    val colors = MaterialTheme.colorScheme
+    return drawWithContent {
+        drawContent()
+        val l = layout() ?: return@drawWithContent
+        val end = l.layoutInput.text.length
+        for (h in hits) {
+            val defined = terms.find { it.term == h.term }?.desc.orEmpty().isNotBlank()
+            val dash = if (defined) floatArrayOf(1.dp.toPx(), 2.dp.toPx()) else floatArrayOf(4.dp.toPx(), 3.dp.toPx())
+            val from = look.mapping.originalToTransformed(h.from + 1).coerceAtMost(end)
+            val to = look.mapping.originalToTransformed(h.to + 1).coerceAtMost(end)
+            for (i in from until to) {
+                val box = l.getBoundingBox(i)
+                drawLine(if (defined) colors.onSurfaceVariant else colors.tertiary, Offset(box.left, box.bottom - 2.dp.toPx()), Offset(box.right, box.bottom - 2.dp.toPx()), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(dash))
+            }
+        }
+        for (e in equations) {
+            val at = look.placeOf(e)
+            if (at >= end) continue
+            val row = l.getLineForOffset(at)
+            val height = e.picture.totalHeightPx * e.scale
+            val top = (l.getLineBaseline(row) - e.picture.heightPx * e.scale).coerceAtMost(l.getLineBottom(row) - height).coerceAtLeast(l.getLineTop(row))
+            val left = l.getBoundingBox(at).left
+            drawIntoCanvas {
+                it.save()
+                it.translate(left, top)
+                it.scale(e.scale, e.scale)
+                e.picture.draw(it.nativeCanvas)
+                it.restore()
+            }
+        }
+    }
+}
+
+@Composable
+private fun Explanation(term: Term, close: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(term.term, style = MaterialTheme.typography.titleSmall)
+                Text(term.desc.ifBlank { stringResource(R.string.editor_term_none) }, style = MaterialTheme.typography.bodyMedium)
+            }
+            IconButton(close) { Icon(Icons.Rounded.Close, stringResource(UiR.string.close)) }
+        }
     }
 }
 

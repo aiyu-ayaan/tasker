@@ -1,6 +1,8 @@
 package com.aiyu.tasker.editor
 
 import androidx.annotation.StringRes
+import android.content.ClipboardManager
+import android.content.ClipData
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -18,6 +20,10 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
@@ -50,7 +56,7 @@ private val KINDS = listOf(
 internal fun EditorBar(state: EditorState, services: EditorServices, modifier: Modifier = Modifier) {
     val line = state.line ?: return
     Surface(modifier.widthIn(max = 720.dp).focusProperties { canFocus = false }, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp) {
-        Column {
+        if (state.range != null) SelectionBar(state) else Column {
             Suggestions(state, line, services)
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) { Tools(state, line, services) }
         }
@@ -169,7 +175,7 @@ private fun commands(state: EditorState, line: Line, typed: String, services: Ed
         Insert(stringResource(R.string.editor_callout), Icons.Rounded.Lightbulb, "info tip warning box", CALLOUT, group = into) { act { d, c -> Edits.setCallout(d, c.path) } },
         Insert(stringResource(R.string.editor_page_link), Icons.AutoMirrored.Rounded.Article, "page link mention", "[[", true) { put("[[") },
     ) + listOfNotNull(
-        Insert(stringResource(R.string.editor_subpage), Icons.AutoMirrored.Rounded.NoteAdd, "page note", inline = true) {
+        Insert(stringResource(R.string.editor_subpage), Icons.AutoMirrored.Rounded.NoteAdd, "page subpage note new", inline = true) {
             services.createPage("") { id -> linkPage(id, services.page(id)?.title ?: "…"); services.openUrl(pageHref(id)) }
         }.takeIf { services.canCreatePage },
     ) + listOf(
@@ -228,10 +234,10 @@ private fun inserts(services: EditorServices): List<Insert> {
             val then = later()
             services.pickPage { p -> then { d, c -> Edits.insertLinkBlock(d, c.path, pageHref(p.id), "$SYNCED ${linkText(p.title)}") } }
         },
-        Insert(stringResource(R.string.editor_database), Icons.Rounded.GridOn, "catalog table") {
+        Insert(stringResource(R.string.editor_database), Icons.Rounded.GridOn, "catalog database table enemies list") {
             val then = later()
             services.createCatalog { name -> then { d, c -> Edits.insertEmbed(d, c.path, "katalog", name) } }
-        }.takeIf { services.canCreateTask },
+        }.takeIf { services.canUpload },
         Insert(stringResource(R.string.editor_new_drawing), Icons.Rounded.Draw, "sketch diagram whiteboard") {
             val then = later()
             services.createDrawing { name -> then { d, c -> Edits.insertEmbed(d, c.path, "zeichnung", name) } }
@@ -248,6 +254,7 @@ private fun Tools(state: EditorState, line: Line, services: EditorServices) {
     var linking by remember { mutableStateOf(false) }
 
     if (services.canAskAi) Tool(R.string.ai_ask, Icons.Rounded.AutoAwesome) { state.ask() }
+    if (line.type != "horizontal_rule" && line.type != "embed") Tool(R.string.editor_select_lines, Icons.Rounded.SelectAll) { state.selectLines() }
     if (!plain) Menu(R.string.editor_kind, Icons.Rounded.FormatSize) { close ->
         val now = Edits.kindOf(line)
         for (k in KINDS) DropdownMenuItem(
@@ -303,6 +310,38 @@ private fun Tools(state: EditorState, line: Line, services: EditorServices) {
     Tool(R.string.editor_done, Icons.Rounded.KeyboardHide) { focus.clearFocus() }
 
     if (linking) LinkDialog(line.spans.find { it.type == "link" && !isOwnAddress(it.text("href")) && state.selection.end in it.from..it.to }?.text("href").orEmpty(), { linking = false }) { state.link(it) }
+}
+
+/** What can be done with a selection over several lines. */
+@Composable
+private fun SelectionBar(state: EditorState) {
+    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    fun copy() { state.rangeText().takeIf { it.isNotEmpty() }?.let { clipboard.setPrimaryClip(ClipData.newPlainText(null, it)) } }
+    Column {
+        Text(
+            stringResource(R.string.editor_select_hint), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium,
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tool(R.string.editor_select_end, Icons.Rounded.Close) { state.endSelection() }
+            Tool(R.string.editor_copy, Icons.Rounded.ContentCopy) { copy(); state.endSelection() }
+            Tool(R.string.editor_cut, Icons.Rounded.ContentCut) { copy(); state.replaceRange("") }
+            Tool(R.string.editor_paste, Icons.Rounded.ContentPaste) {
+                clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.takeIf { it.isNotEmpty() }?.let { state.replaceRange(it) }
+            }
+            Tool(R.string.editor_delete, Icons.Rounded.Delete) { state.replaceRange("") }
+            Tool(R.string.editor_bold, Icons.Rounded.FormatBold) { state.markRange("strong") }
+            Tool(R.string.editor_italic, Icons.Rounded.FormatItalic) { state.markRange("em") }
+            Tool(R.string.editor_strike, Icons.Rounded.StrikethroughS) { state.markRange("strike") }
+            Tool(R.string.editor_code, Icons.Rounded.Code) { state.markRange("code") }
+            Menu(R.string.editor_colour, Icons.Rounded.Palette) { close ->
+                for ((name, colour, tint) in colours()) DropdownMenuItem(
+                    { Text(name) }, { close(); state.colourRange(colour) },
+                    leadingIcon = { Icon(if (colour?.back == true) Icons.Rounded.FormatColorFill else Icons.Rounded.FormatColorText, null, tint = tint ?: LocalContentColor.current) },
+                )
+            }
+        }
+    }
 }
 
 @Composable

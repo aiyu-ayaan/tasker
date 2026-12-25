@@ -69,6 +69,9 @@ class Shell(val tasker: Tasker) {
         private set
     fun failed(e: ApiException?) { failure = e }
 
+    /** What the AI is being asked, and what it answers. */
+    val ai = AiQuestions(scope)
+
     val layers = mutableStateListOf<Layer>()
     /** Where one had scrolled to in a task or page: it stays when that moves between the side and the whole screen. */
     val scrolls = mutableMapOf<String, ScrollState>()

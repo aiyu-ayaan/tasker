@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.aiyu.tasker.engine.logic.TermHit
 import com.aiyu.tasker.engine.logic.shiftOver
 import com.aiyu.tasker.engine.live.LivePage
 import com.aiyu.tasker.engine.live.LivePageState
@@ -26,7 +27,11 @@ internal class EditorState {
     var lines by mutableStateOf(linesOf(doc))
         private set
     var writable by mutableStateOf(false)
+    /** Not a copy that is only there to be read, even while it cannot be written in yet. */
+    var editable by mutableStateOf(false)
     var people by mutableStateOf<List<Person>>(emptyList())
+    /** Words of the glossary, by the path of their line. */
+    var hits by mutableStateOf<Map<List<Int>, List<TermHit>>>(emptyMap())
     /** The line one writes in, and what its field holds. */
     var path by mutableStateOf<List<Int>?>(null)
         private set
@@ -39,6 +44,12 @@ internal class EditorState {
     var pending by mutableStateOf<Set<String>?>(null)
         private set
 
+    /** A selection that reaches over several lines, in the order of the page. The caret waits at its start. */
+    var range by mutableStateOf<Pair<Caret, Caret>?>(null)
+        private set
+    /** What was selected when it began, and the text of the lines at its ends: others may change them. */
+    private var pivot: Pair<Caret, Caret>? = null
+    private var ends = "" to ""
     /** The line whose field really has the focus; `path` can be ahead of it. */
     var focusedOnce: List<Int>? = null
     var page: LivePage? = null
@@ -101,6 +112,7 @@ internal class EditorState {
     private fun show(new: DocNode, at: Caret?) {
         doc = new
         lines = linesOf(new)
+        if (range?.let { textsAt(lines, it) != ends } == true) range = null
         val was = path ?: return
         val same = lines.find { it.path == at?.path }
         // The line is gone, after undoing for example. Without a place to write the bar would go too, and with it the way to redo.
@@ -122,6 +134,7 @@ internal class EditorState {
     /** `op` gets the page and the caret as they are when it is carried out. */
     fun act(typing: Boolean = false, op: (DocNode, Caret) -> Edited) {
         if (!writable) return
+        range = null
         if (!typing) { typedAt = 0; catchUp() }
         val at = caret ?: Caret(lines.last().path, lines.last().text.length)
         val before = Step(doc, caret, System.currentTimeMillis(), typing)
@@ -164,8 +177,8 @@ internal class EditorState {
         if (changed && page == null) serializeMarkdown(doc).let { written = it; onMarkdown(it) }
     }
 
-    fun undo() { typedAt = 0; page?.undo() ?: step(done, undone) }
-    fun redo() { typedAt = 0; page?.redo() ?: step(undone, done) }
+    fun undo() { typedAt = 0; range = null; page?.undo() ?: step(done, undone) }
+    fun redo() { typedAt = 0; range = null; page?.redo() ?: step(undone, done) }
     private fun step(from: ArrayDeque<Step>, to: ArrayDeque<Step>) {
         val s = from.removeLastOrNull() ?: return
         to += Step(doc, caret, 0, false)
@@ -190,6 +203,14 @@ internal class EditorState {
         val old = input
         // Not the line itself: that can be ahead by what others wrote.
         val had = shown
+        // Nothing selected yet: the keys do what they always do.
+        if (range?.let { it.first == it.second } == true && new.text != old.text) range = null
+        // With a selection over lines, Backspace at the start of the first one takes the selection.
+        if (range != null && !new.text.startsWith(START) && START + new.text == old.text) {
+            replaceRange("")
+            turn++
+            return
+        }
         if (!new.text.startsWith(START) && old.selection.collapsed && START + new.text == old.text) {
             act { doc, c -> Edits.backspace(doc, c.path) }
             turn++
@@ -201,6 +222,8 @@ internal class EditorState {
         val caretAt = (new.selection.end - lead).coerceIn(0, text.length)
         val new1 = TextFieldValue(START + text, TextRange((new.selection.start + 1 - lead).coerceIn(1, text.length + 1), caretAt + 1), new.composition?.takeIf { lead == 1 })
         if (text == had) {
+            // The caret was moved: that ends a selection over lines.
+            range?.let { if (caretAt != it.first.offset || new.selection.start - lead != it.first.offset) range = null }
             input = new1
             pending = null
             page?.setCaret(caret)
@@ -212,6 +235,11 @@ internal class EditorState {
             else had.length - had.commonSuffixWith(text).length.coerceAtMost(minOf(had.length, text.length))
         val from = had.substring(0, to).commonPrefixWith(text.substring(0, text.length - (had.length - to)).ifEmpty { "" }).length
         val insert = text.substring(from, text.length - (had.length - to))
+        if (range != null) {
+            replaceRange(insert)
+            turn++
+            return
+        }
         val marks = pending
         var key = false
         var plain = false
@@ -246,6 +274,7 @@ internal class EditorState {
 
     fun focus(at: List<Int>, offset: Int, ask: Boolean = false) {
         if (path != at) {
+            range = null
             val text = lines.find { it.path == at }?.text ?: return
             path = at
             input = TextFieldValue(START + text, TextRange(offset.coerceAtMost(text.length) + 1))
@@ -257,9 +286,74 @@ internal class EditorState {
 
     fun blur(at: List<Int>) {
         if (path != at) return
+        range = null
         path = null
         page?.setCaret(null)
     }
+
+    /* -------------------------------------------------- Over several lines */
+
+    private fun textsAt(lines: List<Line>, r: Pair<Caret, Caret>) = (lines.find { it.path == r.first.path }?.text ?: "") to (lines.find { it.path == r.second.path }?.text ?: "")
+
+    /** Begins with what is selected, or at the caret; [extendTo] takes it to another line. */
+    fun selectLines() {
+        catchUp()
+        val at = path ?: return
+        val r = selection.let { Caret(at, it.start) to Caret(at, it.end) }
+        pivot = r
+        choose(r)
+    }
+
+    fun extendTo(at: Caret) {
+        val (a, b) = pivot ?: return
+        if (range == null) return
+        choose((if (at < a) at else a) to (if (b < at) at else b))
+    }
+
+    private fun choose(r: Pair<Caret, Caret>) {
+        val from = r.first
+        val text = lines.find { it.path == from.path }?.text ?: return
+        val moved = path != from.path
+        path = from.path
+        input = TextFieldValue(START + text, TextRange(from.offset + 1))
+        pending = null
+        range = r
+        ends = textsAt(lines, r)
+        if (moved) focusCall++
+        page?.setCaret(from)
+    }
+
+    fun endSelection() { range = null }
+
+    /** One change on the selection, which is one step to undo. Nothing happens if somebody has changed its ends. */
+    private fun onRange(op: (DocNode, Caret, Caret) -> Edited) {
+        val r = range ?: return
+        val were = ends
+        act { d, c -> if (textsAt(linesOf(d), r) == were) op(d, r.first, r.second) else Edited(d, c) }
+    }
+
+    fun rangeText(): String = range?.let { rangeMarkdown(doc, it.first, it.second) }.orEmpty()
+
+    /** Typing, pasting and deleting: the selection becomes `insert`. */
+    fun replaceRange(insert: String) = onRange { d, a, b ->
+        val e = deleteRange(d, a, b)
+        val at = e.caret!!
+        when {
+            insert.isEmpty() -> e
+            insert == "\n" -> Edits.enter(e.doc, at)
+            '\n' in insert -> Edits.paste(e.doc, at.path, at.offset, at.offset, insert)
+            else -> Edits.replace(e.doc, at.path, at.offset, at.offset, insert)
+        }
+    }
+
+    /** Marks and colours leave the letters where they are, so the selection stays. */
+    private fun style(op: (DocNode, Caret, Caret) -> DocNode) {
+        val r = range ?: return
+        onRange { d, a, b -> Edited(op(d, a, b), a) }
+        range = r.takeIf { textsAt(lines, r) == ends }
+    }
+    fun markRange(type: String) = style { d, a, b -> toggleRange(d, a, b, type) }
+    fun colourRange(colour: Colour?) = style { d, a, b -> com.aiyu.tasker.engine.text.colourRange(d, a, b, colour) }
 
     /* -------------------------------------------------- Toolbar */
 
@@ -312,7 +406,7 @@ internal class EditorState {
         }
     }
 
-    /** What the AI is being asked about. Kept here, because the sheet for it takes the focus and with it the bar. */
+    /** What the AI is to be asked about. Set by the bar; the question itself is kept in `Shell.ai`, which outlives this. */
     var asking by mutableStateOf<AiSpot?>(null)
     fun ask() {
         catchUp()

@@ -39,6 +39,9 @@ fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: (() -> U
     val release = ws.release(id)
     val menuTitle = titleOf(item?.title ?: release?.let(::releaseLabel).orEmpty())
     val copy = rememberCopy()
+    // A section of the design book that can be changed gets its background image here too.
+    val section = (item as? com.aiyu.tasker.engine.model.Task)?.takeIf { ws.isDoc(it) && ws.isActive(it) && state.mayEdit(it.projectId) }
+    val backgrounds = rememberBackgroundEntries((item as? com.aiyu.tasker.engine.model.Task)?.projectId.orEmpty())
     val scroll = remember(id) { shell.scrolls.getOrPut(id) { ScrollState(0) } }
     val side = if (isCompact()) 16.dp else 24.dp
     Scaffold(
@@ -61,7 +64,7 @@ fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: (() -> U
                 actions = {
                     PeopleHere(state)
                     if (item != null) IconButton({ shell.open(Layer.Graph(item.projectId, id)) }) { Icon(Icons.Rounded.AccountTree, stringResource(R.string.show_graph)) }
-                    IconButton({ shell.menu(menuTitle) { when { item is Task -> taskMenu(shell, id); item is Milestone -> milestoneMenu(shell, id); else -> releaseMenu(shell, id) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
+                    IconButton({ shell.menu(menuTitle) { when { item is Task -> section?.let { backgrounds(it) + MenuItem.Line }.orEmpty() + taskMenu(shell, id); item is Milestone -> milestoneMenu(shell, id); else -> releaseMenu(shell, id) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
@@ -73,7 +76,7 @@ fun ItemScreen(state: TaskerState, id: String, beside: Boolean, onBack: (() -> U
         ) {
             Column(Modifier.widthIn(max = 720.dp), Arrangement.spacedBy(12.dp)) {
                 when {
-                    item is Task -> TaskBody(state, ws, item)
+                    item is Task -> BehindSection(item.coverImageId.takeIf { ws.isDoc(item) }) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { TaskBody(state, ws, item) } }
                     item is Milestone -> MilestoneBody(state, ws, item)
                     release != null -> ReleaseBody(state, ws, release)
                     else -> EmptyState(Icons.Rounded.SearchOff, stringResource(R.string.item_gone))
@@ -90,7 +93,8 @@ private fun TaskBody(state: TaskerState, ws: Workspace, task: Task) {
     val may = state.mayEdit(task.projectId) && ws.isActive(task)
     val doc = ws.isDoc(task)
     fun set(vararg c: Pair<String, kotlinx.serialization.json.JsonElement>) = t.patch("task", task.id, mapOf(*c))
-    CoverPicture(ws, task)
+    // The own picture of a section lies behind it instead.
+    if (!doc || task.coverImageId == null) CoverPicture(ws, task)
     Crumbs(ws, task)
     ArchiveBanner(state, "task", task)
     TitleField(task.title, stringResource(R.string.untitled), may, task.id, startEmpty = true) { set("title" to JsonPrimitive(it)) }

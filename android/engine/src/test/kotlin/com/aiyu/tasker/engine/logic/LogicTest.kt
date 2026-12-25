@@ -223,3 +223,12 @@ class LogicTest {
         assertEquals("Plan\ntwo lines", excerpt("# **Plan**\n**two** *lines*", ws))
     }
 }
+
+class TermFinderTest {
+    @org.junit.Test fun eachTermOnceAndNotInCodeOrLinks() {
+        val lines = com.aiyu.tasker.engine.text.linesOf(com.aiyu.tasker.engine.text.parseMarkdown("`Gear` [Gear](https://x) \$`Gear`\$\n\n```\nGear\n```\n\nGears and gear\n\nGear"))
+        val hits = TermFinder(listOf("Gear")).page(lines)
+        org.junit.Assert.assertEquals(1, hits.size)
+        org.junit.Assert.assertEquals(listOf(TermHit(0, 5, "Gear")), hits.values.single())
+    }
+}

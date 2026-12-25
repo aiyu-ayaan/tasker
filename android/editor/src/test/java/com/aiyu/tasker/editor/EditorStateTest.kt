@@ -105,4 +105,26 @@ class EditorStateTest {
         e.absorb(page.state.value)
         assertEquals(START + "xabc", e.input.text)
     }
+
+    @Test fun typingOverASelectionOfLinesReplacesItInOneStep() {
+        val e = EditorState().apply { writable = true; load("one\n\ntwo\n\nthree") }
+        val (first, last) = e.lines.first().path to e.lines.last().path
+        e.focus(first, 2)
+        e.selectLines()
+        e.extendTo(Caret(last, 2))
+        e.typed(first, TextFieldValue(START + "onXe", TextRange(4)))
+        assertEquals(listOf("onXree"), e.lines.map { it.text })
+        assertNull(e.range)
+        e.undo()
+        assertEquals(listOf("one", "two", "three"), e.lines.map { it.text })
+    }
+
+    @Test fun aChangeByOthersAtAnEndDropsTheSelection() {
+        val page = FakePage("Same line:")
+        val e = open(page, 2)
+        e.selectLines()
+        page.other(0, "w")
+        e.absorb(page.state.value)
+        assertNull(e.range)
+    }
 }

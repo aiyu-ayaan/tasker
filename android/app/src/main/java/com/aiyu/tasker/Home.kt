@@ -160,6 +160,10 @@ fun Home(state: TaskerState) {
         return main to beside
     }
     val (main, beside) = scenes(state, shell.layers)
+    // A question to the AI ends when its text is left. Not keyed by the width: a turned phone has left nothing.
+    LaunchedEffect(state.note, state.selected, state.view, state.scope, over) {
+        shell.ai.keep(listOf(main, beside).mapNotNull { (it as? Scene.Item)?.id ?: (it as? Scene.Page)?.id } + listOfNotNull(state.selected.takeIf { reading }))
+    }
     val back: () -> Unit = {
         when {
             two && shell.layers.lastOrNull() == over -> shell.layers.removeAll { it.ofSettings }

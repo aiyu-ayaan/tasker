@@ -56,53 +56,74 @@ fun Plan(state: TaskerState, padding: PaddingValues) {
         val at = rows.indexOfFirst { it.id == state.selected }
         if (at >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == at }) list.animateScrollToItem(at)
     }
-    Centred(960.dp) { x -> LazyColumn(
-        Modifier.fillMaxSize(), list,
+    val drag = rememberDragList(list)
+    val shell = LocalShell.current
+    fun row(key: String) = rows.firstOrNull { it.id == key }
+    // Under a filter the neighbours are hidden, and a selection has its own actions.
+    drag.canLift = { key -> (row(key) as? OutlineRow.OfTask)?.task?.let { state.mayEdit(it.projectId) && !state.filter.any && state.multi.isEmpty() } == true }
+    drag.menu = { key -> (row(key) as? OutlineRow.OfTask)?.task?.let { shell.menu(it.title) { taskMenu(shell, it.id) } } }
+    drag.drop = drop@{ from, key, y ->
+        val onto = row(key) ?: return@drop null
+        val drop = taskDrop(ws, from, onto, y, state::mayEdit) ?: return@drop null
+        DragOver(key, drop.where) {
+            // What it went into is opened, so that it stays in sight.
+            if (drop.where == NoteDrop.Into) {
+                shell.tasker.setCollapsed((onto as? OutlineRow.ReleaseTasks)?.release?.id ?: onto.id, false)
+                ((onto as? OutlineRow.OfRelease)?.release ?: (onto as? OutlineRow.ReleaseTasks)?.release)?.let { shell.tasker.setCollapsed(relTasksId(it.id), false) }
+            }
+            shell.tasker.dropTask(from, drop)
+        }
+    }
+    CompositionLocalProvider(LocalDragList provides drag) { Centred(960.dp) { x -> LazyColumn(
+        Modifier.fillMaxSize().then(drag.modifier), list,
         PaddingValues(start = x, end = x, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom()),
     ) {
         items(rows, { it.id }, { it::class }) { r -> Row(state, ws, r, plan, families, folds, archived, Modifier.animateItem()) { archived = !archived } }
         if (rows.isEmpty()) item { EmptyState(Icons.Rounded.Checklist, stringResource(R.string.plan_empty), stringResource(R.string.no_tasks_hint)) }
-    } }
+    } } }
 }
 
 @Composable
 private fun Row(state: TaskerState, ws: Workspace, r: OutlineRow, plan: Schedule, families: Map<String, String>, folds: Map<String, Boolean>, archived: Boolean, modifier: Modifier, toggleArchived: () -> Unit) {
     val shell = LocalShell.current
     val t = shell.tasker
+    val drag = LocalDragList.current
+    val mark = drag?.let { Modifier.dropMark(it, r.id, if (r is OutlineRow.OfTask) 4.dp + 20.dp * r.depth.coerceAtMost(5) else 0.dp) } ?: Modifier
+    val row = modifier.then(mark)
     when (r) {
-        is OutlineRow.OfProject -> Row(modifier.fillMaxWidth().padding(start = 8.dp, top = 28.dp, bottom = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        is OutlineRow.OfProject -> Row(row.fillMaxWidth().padding(start = 8.dp, top = 28.dp, bottom = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             ProjectMark(r.project, 14.dp); Text(r.project.name, style = MaterialTheme.typography.headlineSmall)
         }
         is OutlineRow.Section -> {
             val gone = if (r.action == SectionAction.AddRelease) ws.releases.count { it.projectId == r.projectId && it.isArchived() } else 0
-            SectionTitle(r.title?.ifBlank { null } ?: stringResource(r.kind.label), modifier.padding(start = 8.dp, top = 12.dp)) {
+            SectionTitle(r.title?.ifBlank { null } ?: stringResource(r.kind.label), row.padding(start = 8.dp, top = 12.dp)) {
                 if (gone > 0) TextButton(toggleArchived) { Text(if (archived) stringResource(R.string.hide_archived) else stringResource(R.string.show_archived, gone)) }
                 if (state.mayEdit(r.projectId)) SectionAdd(shell, r)
             }
         }
-        is OutlineRow.Hint -> Text(stringResource(if (r.hint == OutlineHint.NoReleases) R.string.hint_no_releases else R.string.hint_no_drafts), modifier.padding(horizontal = 12.dp, vertical = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-        is OutlineRow.OfRelease -> ReleaseHead(state, ws, r.release, plan, isCollapsed(folds, r.id), modifier)
-        is OutlineRow.ReleaseTasks -> Head(stringResource(R.string.tasks_in_release), r.tasks.size, isCollapsed(folds, r.id, r.tasks.isEmpty()), modifier, { t.setCollapsed(r.id, it) })
-        is OutlineRow.OfMilestone -> MilestoneHead(state, ws, r.milestone, plan.byId[r.milestone.id], isCollapsed(folds, r.id), modifier)
+        is OutlineRow.Hint -> Text(stringResource(if (r.hint == OutlineHint.NoReleases) R.string.hint_no_releases else R.string.hint_no_drafts), row.padding(horizontal = 12.dp, vertical = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        is OutlineRow.OfRelease -> ReleaseHead(state, ws, r.release, plan, isCollapsed(folds, r.id), row)
+        is OutlineRow.ReleaseTasks -> Head(stringResource(R.string.tasks_in_release), r.tasks.size, isCollapsed(folds, r.id, r.tasks.isEmpty()), row, { t.setCollapsed(r.id, it) })
+        is OutlineRow.OfMilestone -> MilestoneHead(state, ws, r.milestone, plan.byId[r.milestone.id], isCollapsed(folds, r.id), row)
         is OutlineRow.OfGroup -> {
             val title = r.group?.let { titleOf(it.title) } ?: stringResource(R.string.unsorted)
-            Head(title, r.tasks.count { !it.isDone() }, isCollapsed(folds, r.id, r.tasks.isEmpty()), modifier, { t.setCollapsed(r.id, it) }) { shell.menu(title) { groupMenu(shell, r.projectId, r.group) } }
+            Head(title, r.tasks.count { !it.isDone() }, isCollapsed(folds, r.id, r.tasks.isEmpty()), row, { t.setCollapsed(r.id, it) }) { shell.menu(title) { groupMenu(shell, r.projectId, r.group) } }
         }
         is OutlineRow.Empty -> {
             val may = state.mayEdit(r.projectId)
-            TextButton({ shell.scope.attempt(shell) { t.select(t.addTask("", Place(r.projectId, milestoneId = r.place.milestoneId, groupId = r.place.groupId))) } }, modifier.padding(start = 8.dp), may) {
+            TextButton({ shell.scope.attempt(shell) { t.select(t.addTask("", Place(r.projectId, milestoneId = r.place.milestoneId, groupId = r.place.groupId))) } }, row.padding(start = 8.dp), may) {
                 Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(if (may) R.string.first_task else R.string.nothing_here))
             }
         }
         is OutlineRow.OfTask -> {
             val task = r.task
             val kids = ws.kids(task.id)
-            Box(modifier) {
+            Box(row) {
                 families[task.id]?.let { Box(Modifier.align(Alignment.CenterStart).padding(start = 2.dp + 20.dp * r.depth.coerceAtMost(5)).size(3.dp, 22.dp).clip(MaterialTheme.shapes.extraSmall).background(hexColor(it))) }
                 TaskRow(
-                    ws, task, depth = r.depth, picked = task.id == state.selected && hasSidePane(), multi = state.multi, canEdit = state.mayEdit(task.projectId),
+                    ws, task, Modifier.moveActions(shell, task.id, state.mayEdit(task.projectId) && !task.doc), depth = r.depth, picked = task.id == state.selected && hasSidePane(), multi = state.multi, canEdit = state.mayEdit(task.projectId),
                     fold = if (kids.isEmpty()) null else ({ FoldButton(isCollapsed(folds, task.id), task.title) { t.setCollapsed(task.id, it) } }),
-                    onMenu = { shell.menu(task.title) { taskMenu(shell, task.id) } },
+                    onMenu = { if (drag?.holds(task.id) != true) shell.menu(task.title) { taskMenu(shell, task.id) } },
                 ) { t.select(task.id) }
             }
         }
@@ -143,7 +164,7 @@ private fun SectionAdd(shell: Shell, r: OutlineRow.Section) {
 @Composable
 fun FoldButton(closed: Boolean, name: String, set: (Boolean) -> Unit) {
     val turn by animateFloatAsState(if (closed) -90f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "fold")
-    IconButton({ set(!closed) }) { Icon(Icons.Rounded.ExpandMore, stringResource(if (closed) R.string.unfold else R.string.fold, titleOf(name)), Modifier.rotate(turn)) }
+    IconButton({ set(!closed) }, LocalDragList.current?.exempt ?: Modifier) { Icon(Icons.Rounded.ExpandMore, stringResource(if (closed) R.string.unfold else R.string.fold, titleOf(name)), Modifier.rotate(turn)) }
 }
 
 @Composable

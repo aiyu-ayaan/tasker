@@ -59,8 +59,22 @@ fun GraphScreen(state: TaskerState, projectId: String, focusId: String?, onBack:
     LaunchedEffect(moved.toMap()) {
         if (moved.isEmpty() || focusId == null || !may) return@LaunchedEffect
         delay(600)
-        // The bends of the desktop's arrows no longer fit once a card has moved.
-        shell.scope.attempt(shell) { shell.tasker.api.putGraph(focusId, GraphLayout(at.mapValues { (_, p) -> GraphPoint(p.x.toDouble() / SPREAD_X, p.y.toDouble()) })) }
+        // As on the desktop, an arrow keeps its course while neither end has moved, and what is not shown here keeps its place.
+        val places = saved?.nodes.orEmpty() + at.mapValues { (_, p) -> GraphPoint(p.x.toDouble() / SPREAD_X, p.y.toDouble()) }
+        val courses = saved?.edges.orEmpty().filterKeys { k -> k.split('>').none { it in moved } }
+        shell.scope.attempt(shell) { shell.tasker.api.putGraph(focusId, GraphLayout(places, courses)) }
+    }
+    val routes = remember(at, deps, saved, moved.keys.toSet()) {
+        val cards = at.mapValues { (_, p) -> GraphPoint(p.x.toDouble(), p.y.toDouble()) }
+        val shown = deps.filter { it.source in cards && it.target in cards }
+        // Places from the desktop run from left to right, those arranged here from top to bottom.
+        val across = shown.count { at.getValue(it.target).x >= at.getValue(it.source).x + NODE_W.value }
+        val down = shown.count { at.getValue(it.target).y >= at.getValue(it.source).y + NODE_H.value }
+        val horizontal = across > down || across == down && saved?.edges?.isNotEmpty() == true
+        shown.associateWith { e ->
+            val stored = if (e.source in moved || e.target in moved) null else saved?.edges?.get("${e.source}>${e.target}")?.map { GraphPoint(it.x * SPREAD_X, it.y) }
+            edgeRoute(cards.getValue(e.source), cards.getValue(e.target), cards.values, NODE_W.value.toDouble(), NODE_H.value.toDouble(), horizontal, stored)
+        }
     }
     var picked by remember { mutableStateOf(focusId?.takeIf(all::containsKey)) }
     var linking by remember { mutableStateOf<String?>(null) }
@@ -85,7 +99,7 @@ fun GraphScreen(state: TaskerState, projectId: String, focusId: String?, onBack:
         }
     }) { padding ->
         if (ids.isEmpty()) EmptyState(Icons.Rounded.AccountTree, stringResource(R.string.graph_empty), stringResource(R.string.graph_empty_hint), Modifier.padding(padding))
-        else if (saved != null) Board(at, deps.filter { it.source in at && it.target in at }.map { e -> e to Wire(if (e.source == picked || e.target == picked) ofPicked else if (all.getValue(e.source).isDone()) good else line, if (e.source == picked || e.target == picked) 5f else 3f) }, Modifier.padding(padding), if (may) { id, d -> moved[id] = at.getValue(id) + d } else null, focusId) { id ->
+        else if (saved != null) Board(at, deps.filter { it.source in at && it.target in at }.map { e -> e to Wire(if (e.source == picked || e.target == picked) ofPicked else if (all.getValue(e.source).isDone()) good else line, if (e.source == picked || e.target == picked) 5f else 3f) }, Modifier.padding(padding), if (may) { id, d -> moved[id] = at.getValue(id) + d } else null, focusId, routes) { id ->
             val x = all[id] ?: return@Board
             Node(ws, x, id == picked, MaterialTheme.colorScheme.surfaceContainerLow) {
                 val from = linking

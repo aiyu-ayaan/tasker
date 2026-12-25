@@ -9,21 +9,38 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.scale
+import coil3.compose.AsyncImage
 import com.aiyu.tasker.engine.model.ImageEntry
 import com.aiyu.tasker.engine.model.Settings
+import com.aiyu.tasker.engine.model.Task
 import com.aiyu.tasker.engine.net.ApiException
 import com.aiyu.tasker.ui.LocalShell
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.Shell
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private class Ready(val name: String, val bytes: ByteArray, val thumb: ByteArray, val width: Int, val height: Int)
 
@@ -87,4 +104,47 @@ fun rememberImagePicker(projectId: String?, folderId: String? = null, onDone: (I
         shell.scope.attempt(shell) { for (u in uris) done(uploadImage(context, shell, u, into.first, into.second)) }
     }
     return { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+}
+
+/**
+ * The menu entries that set and remove the background image of a section. Call it outside the menu: the picker must
+ * still be there when the menu is gone.
+ */
+@Composable
+fun rememberBackgroundEntries(projectId: String): (Task) -> List<MenuItem> {
+    val t = LocalShell.current.tasker
+    var into by rememberSaveable { mutableStateOf("") }
+    val pick = rememberImagePicker(projectId) { t.patch("task", into, mapOf("coverImageId" to js(it.id))) }
+    val choose = stringResource(R.string.bg_choose)
+    val replace = stringResource(R.string.bg_replace)
+    val remove = stringResource(R.string.bg_remove)
+    return { s ->
+        listOfNotNull(
+            MenuItem.Entry(if (s.coverImageId == null) choose else replace) { into = s.id; pick() },
+            s.coverImageId?.let { MenuItem.Entry(remove) { t.patch("task", s.id, mapOf("coverImageId" to js(null as String?))) } },
+        )
+    }
+}
+
+/**
+ * A picture faintly behind a section, as the desktop shows it: as wide as the section, from its top, fading out
+ * downwards. Faint enough that the text reads in light and dark.
+ */
+@Composable
+fun BehindSection(imageId: String?, content: @Composable () -> Unit) {
+    if (imageId == null) return content()
+    var ratio by remember(imageId) { mutableStateOf<Float?>(null) }
+    Box {
+        AsyncImage(
+            LocalShell.current.tasker.imageUrl(imageId), null,
+            Modifier.matchParentSize().graphicsLayer { alpha = .08f; compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                val end = minOf(size.height, ratio?.let { size.width * it } ?: size.height)
+                drawRect(Brush.verticalGradient(.55f to Color.Black, 1f to Color.Transparent, endY = end), blendMode = BlendMode.DstIn)
+            },
+            onSuccess = { val s = it.painter.intrinsicSize; if (s.width > 0) ratio = s.height / s.width },
+            alignment = Alignment.TopCenter, contentScale = ContentScale.FillWidth,
+        )
+        content()
+    }
 }
