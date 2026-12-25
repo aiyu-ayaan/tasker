@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">进行中</string>
+    <string name="up_next">接下来</string>
+    <string name="pages">页面</string>
+    <string name="today">今天</string>
+    <string name="yesterday">昨天</string>
+    <string name="more_in_plan">计划中还有 %1$d 项</string>
+    <string name="nothing_in_progress">暂无进行中的任务，从下方选取一个吧。</string>
+    <string name="no_tasks">暂无任务</string>
+    <string name="no_tasks_hint">点击加号按钮添加一个。</string>
+    <string name="no_pages">暂无页面</string>
+    <string name="no_pages_hint">记录想法、会议与清单。输入 $ 可引用任务。</string>
+    <string name="tasks_done">已完成 %1$d / %2$d 个任务</string>
+    <string name="full_size">全屏查看</string>
+    <string name="edited_at">编辑于 %1$s</string>
+    <string name="subpages">子页面</string>
+    <string name="page_full">此页面过长，无法保存。请将部分内容移至其他页面。</string>
+    <string name="also_here">同时在此：%1$s</string>
+    <string name="person_writing">正在输入</string>
+    <string name="person_idle">空闲</string>
+    <string name="guest_n">访客 %1$d</string>
+    <string name="guest_named">%1$s（访客）</string>
+    <string name="page_icon">图标</string>
+    <string name="add_icon">添加图标</string>
+    <string name="other_icon">其他表情符号</string>
+    <string name="remove_icon">移除图标</string>
+    <string name="image_kind">不支持上传 GIF 和 SVG 图片。请选择照片、PNG、JPEG 或 WebP 格式。</string>
+    <string name="image_unreadable">无法读取此图片，请选择其他图片。</string>
+    <string name="drawing_edit">编辑“%1$s”</string>
+    <string name="drawing_editor_hint">点按绘图进行修改，返回即自动关闭并保存。</string>
+    <string name="catalog">目录</string>
+    <string name="choose_page">哪个页面？</string>
+</resources>
