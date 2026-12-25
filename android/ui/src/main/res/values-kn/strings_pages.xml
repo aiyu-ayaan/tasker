@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="in_progress">ಪ್ರಗತಿಯಲ್ಲಿದೆ</string>
+    <string name="up_next">ಮುಂದಿನದು</string>
+    <string name="pages">ಪುಟಗಳು</string>
+    <string name="today">ಇಂದು</string>
+    <string name="yesterday">ನಿನ್ನೆ</string>
+    <string name="more_in_plan">ಯೋಜನೆಯಲ್ಲಿ ಇನ್ನೂ %1$d</string>
+    <string name="nothing_in_progress">ಪ್ರಗತಿಯಲ್ಲಿ ಏನೂ ಇಲ್ಲ. ಕೆಳಗಿನಿಂದ ಒಂದನ್ನು ತೆಗೆದುಕೊಳ್ಳಿ.</string>
+    <string name="no_tasks">ಇನ್ನೂ ಯಾವುದೇ ಕಾರ್ಯಗಳಿಲ್ಲ</string>
+    <string name="no_tasks_hint">ಪ್ಲಸ್ ಬಟನ್‌ನೊಂದಿಗೆ ಒಂದನ್ನು ಸೇರಿಸಿ.</string>
+    <string name="no_pages">ಇನ್ನೂ ಯಾವುದೇ ಪುಟಗಳಿಲ್ಲ</string>
+    <string name="no_pages_hint">ಆಲೋಚನೆಗಳು, ಸಭೆಗಳು ಮತ್ತು ಪಟ್ಟಿಗಳನ್ನು ಬರೆಯಿರಿ. ಕಾರ್ಯವನ್ನು ಹೆಸರಿಸಲು $ ಟೈಪ್ ಮಾಡಿ.</string>
+    <string name="tasks_done">%2$d ರಲ್ಲಿ %1$d ಕಾರ್ಯಗಳು ಮುಗಿದಿವೆ</string>
+    <string name="full_size">ಪೂರ್ಣ ಗಾತ್ರದಲ್ಲಿ ತೆರೆಯಿರಿ</string>
+    <string name="edited_at">%1$s ರಂದು ಸಂಪಾದಿಸಲಾಗಿದೆ</string>
+    <string name="subpages">ಉಪಪುಟಗಳು</string>
+    <string name="page_full">ಈ ಪುಟವು ಉಳಿಸಲು ತುಂಬಾ ಉದ್ದವಾಗಿದೆ. ಅದರ ಒಂದು ಭಾಗವನ್ನು ಇನ್ನೊಂದು ಪುಟಕ್ಕೆ ಸರಿಸಿ.</string>
+    <string name="also_here">ಇಲ್ಲಿಯೂ ಇದ್ದಾರೆ: %1$s</string>
+    <string name="person_writing">ಬರೆಯುತ್ತಿದ್ದಾರೆ</string>
+    <string name="person_idle">ನಿಷ್ಕ್ರಿಯ</string>
+    <string name="guest_n">ಅತಿಥಿ %1$d</string>
+    <string name="guest_named">%1$s (ಅತಿಥಿ)</string>
+    <string name="page_icon">ಐಕಾನ್</string>
+    <string name="add_icon">ಐಕಾನ್ ಸೇರಿಸಿ</string>
+    <string name="other_icon">ಇನ್ನೊಂದು ಎಮೋಜಿ</string>
+    <string name="remove_icon">ಐಕಾನ್ ತೆಗೆದುಹಾಕಿ</string>
+    <string name="image_kind">GIF ಮತ್ತು SVG ಚಿತ್ರಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ. ಫೋಟೋ, PNG, JPEG ಅಥವಾ WebP ಆಯ್ಕೆಮಾಡಿ.</string>
+    <string name="image_unreadable">ಈ ಚಿತ್ರವನ್ನು ಓದಲಾಗಲಿಲ್ಲ. ಇನ್ನೊಂದನ್ನು ಆಯ್ಕೆಮಾಡಿ.</string>
+    <string name="drawing_edit">“%1$s” ಸಂಪಾದಿಸಿ</string>
+    <string name="drawing_editor_hint">ಬದಲಾಯಿಸಲು ರೇಖಾಚಿತ್ರವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ. ಹಿಂದೆ ಹೋದರೆ ಅದು ಮುಚ್ಚುತ್ತದೆ ಮತ್ತು ಉಳಿಸುತ್ತದೆ.</string>
+    <string name="catalog">ಕ್ಯಾಟಲಾಗ್</string>
+    <string name="choose_page">ಯಾವ ಪುಟ?</string>
+</resources>

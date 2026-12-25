@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="landing_title">ನಿಮ್ಮ ಯೋಜನೆ, ನಿಮ್ಮದೇ ಸರ್ವರ್‌ನಲ್ಲಿ</string>
+    <string name="landing_lead">ಒಟ್ಟಿಗೆ ಏನನ್ನಾದರೂ ನಿರ್ಮಿಸುವ ಕೆಲವು ಜನರಿಗಾಗಿ ಕಾರ್ಯಗಳು, ಬಿಡುಗಡೆಗಳು ಮತ್ತು ಪುಟಗಳು.</string>
+    <string name="landing_connect">ಸರ್ವರ್‌ಗೆ ಸಂಪರ್ಕಿಸಿ</string>
+    <string name="landing_hero">Tasker ಗುರುತು</string>
+    <string name="server_title">ನಿಮ್ಮ Tasker ಎಲ್ಲಿದೆ?</string>
+    <string name="server_lead">ನೀವು ಬ್ರೌಸರ್‌ನಲ್ಲಿ ತೆರೆಯುವ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.</string>
+    <string name="server_address">ಸರ್ವರ್ ವಿಳಾಸ</string>
+    <string name="server_example">tasker.example.com</string>
+    <string name="server_connect">ಸಂಪರ್ಕಿಸಿ</string>
+    <string name="server_missing">ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ tasker.example.com ಅಥವಾ 192.168.1.20:3000.</string>
+    <string name="server_unreachable">ಈ ವಿಳಾಸದಲ್ಲಿ ಯಾವುದೇ Tasker ಪ್ರತಿಕ್ರಿಯಿಸಲಿಲ್ಲ. ಕಾಗುಣಿತ ಮತ್ತು ಪೋರ್ಟ್ ಪರಿಶೀಲಿಸಿ, ಮತ್ತು ಈ ಫೋನ್ ಸರ್ವರ್ ಇರುವ ಅದೇ ನೆಟ್‌ವರ್ಕ್‌ನಲ್ಲಿದೆಯೇ ಎಂದು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.</string>
+    <string name="server_change">ಇನ್ನೊಂದು ಸರ್ವರ್ ಬಳಸಿ</string>
+    <string name="server_down_title">ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತಿಲ್ಲ</string>
+    <string name="server_down">%1$s ತಲುಪಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ, ಅಥವಾ ಅಲ್ಲಿ Tasker ಚಾಲನೆಯಲ್ಲಿದೆಯೇ ಎಂದು ನೋಡಿ.</string>
+    <string name="sign_in">ಸೈನ್ ಇನ್</string>
+    <string name="sign_in_lead">ನಿಮ್ಮ ಯೋಜನೆಗಳು %1$s ನಲ್ಲಿವೆ.</string>
+    <string name="sign_up">ಖಾತೆ ರಚಿಸಿ</string>
+    <string name="sign_up_lead">ನೀವು ಹಂಚಿಕೊಳ್ಳುವವರೆಗೆ ನಿಮ್ಮ ಯೋಜನೆಗಳು ಮತ್ತು ಟಿಪ್ಪಣಿಗಳನ್ನು ನೀವು ಮಾತ್ರ ನೋಡುತ್ತೀರಿ.</string>
+    <string name="reset_title">ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಸಿ</string>
+    <string name="reset_lead">ಇತರ ಸಾಧನಗಳಿಂದ ಸೈನ್ ಔಟ್ ಮಾಡಲಾಗಿದೆ.</string>
+    <string name="reset_save">ಪಾಸ್‌ವರ್ಡ್ ಉಳಿಸಿ</string>
+    <string name="reset_saved">ಪಾಸ್‌ವರ್ಡ್ ಉಳಿಸಲಾಗಿದೆ. ಈಗ ಅದರೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.</string>
+    <string name="field_name">ನಿಮ್ಮ ಹೆಸರು</string>
+    <string name="field_email">ಇಮೇಲ್</string>
+    <string name="field_password">ಪಾಸ್‌ವರ್ಡ್</string>
+    <string name="field_new_password">ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು</string>
+    <string name="password_show">ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ</string>
+    <string name="password_hide">ಪಾಸ್‌ವರ್ಡ್ ಮರೆಮಾಡಿ</string>
+    <string name="keep_signed_in">ನನ್ನನ್ನು ಸೈನ್ ಇನ್ ಆಗಿರಿಸಿ</string>
+    <string name="email_missing">ನಿಮ್ಮ ಇಮೇಲ್ ನಮೂದಿಸಿ.</string>
+    <string name="password_missing">ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ.</string>
+    <string name="to_sign_up">ಇಲ್ಲಿ ಹೊಸಬರೇ? ಖಾತೆ ರಚಿಸಿ</string>
+    <string name="to_sign_in">ಈಗಾಗಲೇ ಖಾತೆ ಇದೆಯೇ? ಸೈನ್ ಇನ್ ಮಾಡಿ</string>
+    <string name="back_to_sign_in">ಸೈನ್ ಇನ್‌ಗೆ ಹಿಂತಿರುಗಿ</string>
+    <string name="forgot">ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿರುವಿರಾ? ಈ ಸರ್ವರ್‌ನ ನಿರ್ವಾಹಕರು ನಿಮಗೆ ಲಿಂಕ್ ಕಳುಹಿಸಬಹುದು.</string>
+    <string name="sign_in_or">ಅಥವಾ</string>
+    <string name="sign_in_with">%1$s ನೊಂದಿಗೆ ಮುಂದುವರಿಸಿ</string>
+    <string name="whose_title">ಇದು ಯಾರ %1$s ಖಾತೆ?</string>
+    <string name="whose_lead">%1$s ಇನ್ನೂ ಇಲ್ಲಿನ ಖಾತೆಗೆ ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ. ನಿಮ್ಮ ಬಳಿ ಒಂದಿದ್ದರೆ, ಒಮ್ಮೆ ಅದಕ್ಕೆ ಸೈನ್ ಇನ್ ಮಾಡಿ, ಅಲ್ಲಿಂದ %2$s ಅದನ್ನು ತೆರೆಯುತ್ತದೆ. ಇಮೇಲ್‌ಗಳು ಭಿನ್ನವಾಗಿರಬಹುದು.</string>
+    <string name="whose_taken">ಈ ಇಮೇಲ್‌ನೊಂದಿಗೆ ಈಗಾಗಲೇ ಖಾತೆ ಇದೆ. %1$s ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಒಮ್ಮೆ ಅದಕ್ಕೆ ಸೈನ್ ಇನ್ ಮಾಡಿ. ಅದಕ್ಕೆ ಪಾಸ್‌ವರ್ಡ್ ಇಲ್ಲದಿದ್ದರೆ, ನೀವು ಸಾಮಾನ್ಯವಾಗಿ ಮಾಡುವಂತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ, ನಂತರ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ %1$s ಅನ್ನು ಸಂಪರ್ಕಿಸಿ.</string>
+    <string name="whose_connect">ಸಂಪರ್ಕಿಸಿ ಮತ್ತು ಸೈನ್ ಇನ್ ಮಾಡಿ</string>
+    <string name="whose_new">ನಾನು ಇಲ್ಲಿ ಹೊಸಬ: ಖಾತೆ ರಚಿಸಿ</string>
+</resources>

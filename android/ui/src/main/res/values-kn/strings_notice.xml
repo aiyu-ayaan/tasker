@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">ಸಂಪರ್ಕವಿಲ್ಲ. ಬದಲಾವಣೆಯನ್ನು ಉಳಿಸಲಾಗಿಲ್ಲ.</string>
+    <string name="notice_waiting">ಸಂಪರ್ಕವಿಲ್ಲ. ನೀವು ಮತ್ತೆ ಆನ್‌ಲೈನ್ ಆದ ತಕ್ಷಣ ಇದನ್ನು ಕಳುಹಿಸಲಾಗುತ್ತದೆ.</string>
+    <string name="notice_taken_back">“%1$s” ಮೊದಲಿನಂತೆಯೇ ಇದೆ. %2$s</string>
+    <string name="notice_taken_back_many">%1$d ನಮೂದುಗಳು ಮೊದಲಿನಂತೆಯೇ ಇವೆ. %2$s</string>
+    <string name="notice_decided">ನಿರ್ಧರಿಸಲಾಗಿದೆ. ನೀವು ಇರಿಸಿಕೊಳ್ಳದ ಆವೃತ್ತಿಯನ್ನು ಇನ್ನೂ ನಕಲಿಸಬಹುದು.</string>
+    <string name="notice_nothing_to_undo">ರದ್ದುಗೊಳಿಸಲು ಏನೂ ಇಲ್ಲ</string>
+    <string name="notice_undone">ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ</string>
+    <string name="notice_undo_stale">ಈ ಮಧ್ಯೆ ಬೇರೆಡೆ ಬದಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಇದನ್ನು ಇನ್ನು ಮುಂದೆ ರದ್ದುಗೊಳಿಸಲಾಗುವುದಿಲ್ಲ.</string>
+    <string name="notice_stale">ಈ ಮಧ್ಯೆ ಬೇರೆಡೆ ಬದಲಾಗಿದೆ. ಏನನ್ನೂ ಬದಲಾಯಿಸಲಾಗಿಲ್ಲ, ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
+    <string name="notice_stale_reloaded">ಈ ಮಧ್ಯೆ ಬೇರೆಡೆ ಬದಲಾಗಿದೆ. ಹೊಸ ಸ್ಥಿತಿಯನ್ನು ತೋರಿಸಲಾಗಿದೆ.</string>
+    <string name="notice_same_elsewhere">ಈ ಮಧ್ಯೆ ಬೇರೆಯವರು ಅದೇ ವಿಷಯವನ್ನು ಬದಲಾಯಿಸಿದ್ದಾರೆ.</string>
+    <string name="notice_project_created">ಯೋಜನೆ “%1$s” ರಚಿಸಲಾಗಿದೆ</string>
+    <string name="notice_project_renamed">ಯೋಜನೆಯನ್ನು ಈಗ “%1$s” ಎಂದು ಕರೆಯಲಾಗುತ್ತದೆ</string>
+    <string name="notice_last_project">ಕೊನೆಯ ಯೋಜನೆಯನ್ನು ಅಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ</string>
+    <string name="notice_project_trashed">ಯೋಜನೆ “%1$s” ಕಸದ ಬುಟ್ಟಿಗೆ ಸರಿಸಲಾಗಿದೆ</string>
+    <string name="notice_project_destroyed">ಯೋಜನೆ “%1$s” ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗಿದೆ</string>
+    <string name="notice_task_created">“%1$s” ರಚಿಸಲಾಗಿದೆ</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">ಒಂದು ಉಪಕಾರ್ಯ ರಚಿಸಲಾಗಿದೆ</item>
+        <item quantity="other">%d ಉಪಕಾರ್ಯಗಳನ್ನು ರಚಿಸಲಾಗಿದೆ</item>
+    </plurals>
+    <string name="notice_moved">ಸರಿಸಲಾಗಿದೆ</string>
+    <string name="notice_moved_to">%1$s ಗೆ ಸರಿಸಲಾಗಿದೆ</string>
+    <string name="notice_now_unsorted">“%1$s” ಈಗ ವಿಂಗಡಿಸದರಲ್ಲಿ ಇದೆ</string>
+    <string name="notice_no_task_above">ಅಡಿಯಲ್ಲಿ ಇರಿಸಲು ಮೇಲೆ ಯಾವುದೇ ಕಾರ್ಯವಿಲ್ಲ</string>
+    <string name="notice_already_top">ಈಗಾಗಲೇ ಮೇಲಿನ ಹಂತದಲ್ಲಿದೆ</string>
+    <string name="notice_already_unsorted">ಈಗಾಗಲೇ ವಿಂಗಡಿಸದ ಅಡಿಯಲ್ಲಿ ಇದೆ</string>
+    <string name="notice_other_project">ಒಂದೇ ಯೋಜನೆಯ ಕಾರ್ಯಗಳನ್ನು ಮಾತ್ರ ಸಂಯೋಜಿಸಬಹುದು</string>
+    <string name="notice_archived">“%1$s” ಆರ್ಕೈವ್ ಮಾಡಲಾಗಿದೆ</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d ನಮೂದು ಆರ್ಕೈವ್ ಮಾಡಲಾಗಿದೆ</item>
+        <item quantity="other">%d ನಮೂದುಗಳನ್ನು ಆರ್ಕೈವ್ ಮಾಡಲಾಗಿದೆ</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">ಆರ್ಕೈವ್ ಮಾಡಲು ಮುಗಿದಿರುವುದು ಏನೂ ಇಲ್ಲ</string>
+    <string name="notice_restored">ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ</string>
+    <string name="notice_duplicated">ನಕಲು ಮಾಡಲಾಗಿದೆ</string>
+    <string name="notice_now_milestone">“%1$s” ಈಗ ಮೈಲಿಗಲ್ಲಾಗಿದೆ</string>
+    <string name="notice_now_task">“%1$s” ಈಗ ಕಾರ್ಯವಾಗಿದೆ</string>
+    <string name="notice_release_created">ಬಿಡುಗಡೆ ರಚಿಸಲಾಗಿದೆ, ಆವೃತ್ತಿ ಇನ್ನೂ ಕಾಣೆಯಾಗಿದೆ</string>
+    <string name="notice_milestone_open">“%1$s” ತೆರೆದಿದೆ</string>
+    <string name="notice_milestone_progress">“%1$s” ಪ್ರಗತಿಯಲ್ಲಿದೆ</string>
+    <string name="notice_milestone_done">“%1$s” ಮುಗಿದಿದೆ</string>
+    <string name="notice_trashed">“%1$s” ಕಸದ ಬುಟ್ಟಿಗೆ ಸರಿಸಲಾಗಿದೆ</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d ಕಾರ್ಯವನ್ನು ಕಸದ ಬುಟ್ಟಿಗೆ ಸರಿಸಲಾಗಿದೆ</item>
+        <item quantity="other">%d ಕಾರ್ಯಗಳನ್ನು ಕಸದ ಬುಟ್ಟಿಗೆ ಸರಿಸಲಾಗಿದೆ</item>
+    </plurals>
+    <string name="notice_trashed_milestone">ಮೈಲಿಗಲ್ಲು ಕಸದ ಬುಟ್ಟಿಯಲ್ಲಿದೆ. ಅದರ ಕಾರ್ಯಗಳು ವಿಂಗಡಿಸದ ಅಡಿಯಲ್ಲಿವೆ.</string>
+    <string name="notice_trashed_release">ಬಿಡುಗಡೆ ಕಸದ ಬುಟ್ಟಿಯಲ್ಲಿದೆ. ಅದರ ಮೈಲಿಗಲ್ಲುಗಳು ಉಳಿದಿವೆ.</string>
+    <string name="notice_group_deleted">ಗುಂಪನ್ನು ಅಳಿಸಲಾಗಿದೆ. ಅದರ ಕಾರ್ಯಗಳು ವಿಂಗಡಿಸದ ಅಡಿಯಲ್ಲಿವೆ.</string>
+    <string name="notice_destroyed">“%1$s” ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗಿದೆ</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d ನಮೂದು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗಿದೆ</item>
+        <item quantity="other">%d ನಮೂದುಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗಿದೆ</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ</string>
+    <string name="notice_bulk_status">ಸ್ಥಿತಿ ಬದಲಾಗಿದೆ</string>
+    <string name="notice_bulk_prio">ಆದ್ಯತೆ ಬದಲಾಗಿದೆ</string>
+    <string name="notice_bulk_mark">ಗುರುತು ಬದಲಾಗಿದೆ</string>
+    <string name="notice_bulk_mark_removed">ಗುರುತು ತೆಗೆದುಹಾಕಲಾಗಿದೆ</string>
+    <string name="notice_bulk_tag_added">ಲೇಬಲ್ #%1$s ಸೇರಿಸಲಾಗಿದೆ</string>
+    <string name="notice_bulk_tag_removed">ಲೇಬಲ್ #%1$s ತೆಗೆದುಹಾಕಲಾಗಿದೆ</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d ಕಾರ್ಯವನ್ನು ಹೊಸ ಕಾರ್ಯದ ಅಡಿಯಲ್ಲಿ ಸಂಯೋಜಿಸಲಾಗಿದೆ</item>
+        <item quantity="other">%d ಕಾರ್ಯಗಳನ್ನು ಹೊಸ ಕಾರ್ಯದ ಅಡಿಯಲ್ಲಿ ಸಂಯೋಜಿಸಲಾಗಿದೆ</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d ಕಾರ್ಯ ಆಯ್ಕೆಯಾಗಿದೆ</item>
+        <item quantity="other">%d ಕಾರ್ಯಗಳು ಆಯ್ಕೆಯಾಗಿವೆ</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” ಈಗ “%2$s” ಗಾಗಿ ಕಾಯುತ್ತಿದೆ</string>
+    <string name="notice_dependency_removed">ಅವಲಂಬನೆಯನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ</string>
+    <string name="notice_out_of_release">“%1$s” ಇನ್ನು ಮುಂದೆ ಬಿಡುಗಡೆಗೆ ಸೇರಿಲ್ಲ</string>
+    <string name="notice_image_added">ಚಿತ್ರ ಸೇರಿಸಲಾಗಿದೆ</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">ಚಿತ್ರವನ್ನು ಕಸದ ಬುಟ್ಟಿಗೆ ಸರಿಸಲಾಗಿದೆ</item>
+        <item quantity="other">%d ಚಿತ್ರಗಳನ್ನು ಕಸದ ಬುಟ್ಟಿಗೆ ಸರಿಸಲಾಗಿದೆ</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">ಚಿತ್ರವನ್ನು ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ</item>
+        <item quantity="other">%d ಚಿತ್ರಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">ಚಿತ್ರವನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗಿದೆ</item>
+        <item quantity="other">%d ಚಿತ್ರಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗಿದೆ</item>
+    </plurals>
+    <string name="notice_folder_created">ಫೋಲ್ಡರ್ “%1$s” ರಚಿಸಲಾಗಿದೆ</string>
+    <string name="notice_folder_deleted">ಫೋಲ್ಡರ್ “%1$s” ಅಳಿಸಲಾಗಿದೆ</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">ಚಿತ್ರವನ್ನು ಸರಿಸಲಾಗಿದೆ</item>
+        <item quantity="other">%d ಚಿತ್ರಗಳನ್ನು ಸರಿಸಲಾಗಿದೆ</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">ಚಿತ್ರವನ್ನು ನಕಲಿಸಲಾಗಿದೆ. ಮೂಲವು ಅದರ ಯೋಜನೆಯಲ್ಲಿಯೇ ಉಳಿಯುತ್ತದೆ.</item>
+        <item quantity="other">%d ಚಿತ್ರಗಳನ್ನು ನಕಲಿಸಲಾಗಿದೆ. ಮೂಲಗಳು ಅವುಗಳ ಯೋಜನೆಯಲ್ಲಿಯೇ ಉಳಿಯುತ್ತವೆ.</item>
+    </plurals>
+    <string name="notice_cover_set">ಕವರ್ ಚಿತ್ರವನ್ನು ಹೊಂದಿಸಲಾಗಿದೆ</string>
+    <string name="notice_cover_removed">ಕವರ್ ಚಿತ್ರವನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d ವಿಭಾಗ ರಚಿಸಲಾಗಿದೆ</item>
+        <item quantity="other">%d ವಿಭಾಗಗಳನ್ನು ರಚಿಸಲಾಗಿದೆ</item>
+    </plurals>
+    <string name="notice_section_moved">ವಿಭಾಗವನ್ನು ಸರಿಸಲಾಗಿದೆ. ಪಠ್ಯದಲ್ಲಿನ ಲಿಂಕ್‌ಗಳು ಅನುಸರಿಸುತ್ತವೆ.</string>
+    <string name="notice_term_added">“%1$s” ಪದಕೋಶದಲ್ಲಿದೆ. ಈಗ ಅದನ್ನು ವಿವರಿಸಿ.</string>
+    <string name="notice_term_exists">“%1$s” ಈಗಾಗಲೇ ಪದಕೋಶದಲ್ಲಿದೆ</string>
+    <string name="notice_drawing_deleted">ರೇಖಾಚಿತ್ರ “%1$s” ಅಳಿಸಲಾಗಿದೆ</string>
+    <string name="notice_godot_sent">Godot ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ</string>
+    <string name="notice_left">ನೀವು “%1$s” ಅನ್ನು ತೊರೆದಿದ್ದೀರಿ</string>
+    <string name="notice_settings_failed">ಸೆಟ್ಟಿಂಗ್ ಅನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</string>
+    <string name="notice_account_connected">ನಿಮ್ಮ ಖಾತೆ ಸಂಪರ್ಕಗೊಂಡಿದೆ</string>
+    <string name="notice_agent_asks">%1$s ಪ್ರವೇಶವನ್ನು ಕೇಳುತ್ತಿದೆ. ಸೆಟ್ಟಿಂಗ್‌ಗಳು, AI ಏಜೆಂಟ್‌ಗಳು.</string>
+</resources>
