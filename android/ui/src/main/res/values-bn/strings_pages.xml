@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">চলমান</string>
+    <string name="up_next">পরবর্তী</string>
+    <string name="pages">পাতা</string>
+    <string name="today">আজ</string>
+    <string name="yesterday">গতকাল</string>
+    <string name="more_in_plan">পরিকল্পনায় আরও %1$dটি</string>
+    <string name="nothing_in_progress">কিছুই চলমান নেই। নিচ থেকে একটি নিন।</string>
+    <string name="no_tasks">এখনও কোনো কাজ নেই</string>
+    <string name="no_tasks_hint">প্লাস বোতাম দিয়ে একটি যোগ করুন।</string>
+    <string name="no_pages">এখনও কোনো পাতা নেই</string>
+    <string name="no_pages_hint">ধারণা, মিটিং ও তালিকা লিখে রাখুন। কোনো কাজের নাম উল্লেখ করতে $ টাইপ করুন।</string>
+    <string name="tasks_done">%2$dটি কাজের মধ্যে %1$dটি সম্পন্ন</string>
+    <string name="full_size">পূর্ণ আকারে খুলুন</string>
+    <string name="edited_at">সম্পাদিত %1$s</string>
+    <string name="subpages">উপ-পাতা</string>
+    <string name="page_full">এই পাতাটি সংরক্ষণ করার জন্য অনেক বড়। এর একটি অংশ অন্য পাতায় সরিয়ে নিন।</string>
+    <string name="also_here">এখানে আরও আছেন: %1$s</string>
+    <string name="person_writing">লিখছেন</string>
+    <string name="person_idle">নিষ্ক্রিয়</string>
+    <string name="guest_n">অতিথি %1$d</string>
+    <string name="guest_named">%1$s (অতিথি)</string>
+    <string name="page_icon">আইকন</string>
+    <string name="add_icon">আইকন যোগ করুন</string>
+    <string name="other_icon">অন্য ইমোজি</string>
+    <string name="remove_icon">আইকন সরান</string>
+    <string name="image_kind">GIF ও SVG ছবি আপলোড করা যাবে না। একটি ফটো, PNG, JPEG বা WebP বেছে নিন।</string>
+    <string name="image_unreadable">এই ছবিটি পড়া যায়নি। অন্য একটি বেছে নিন।</string>
+    <string name="drawing_edit">“%1$s” সম্পাদনা করুন</string>
+    <string name="drawing_editor_hint">পরিবর্তন করতে অঙ্কনে ট্যাপ করুন। পিছনে গেলে এটি বন্ধ হয় ও সংরক্ষিত হয়।</string>
+    <string name="catalog">ক্যাটালগ</string>
+    <string name="choose_page">কোন পাতা?</string>
+</resources>

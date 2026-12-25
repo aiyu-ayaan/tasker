@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">পিছনে</string>
+    <string name="close">বন্ধ করুন</string>
+    <string name="cancel">বাতিল</string>
+    <string name="apply">প্রয়োগ করুন</string>
+    <string name="selected">নির্বাচিত</string>
+    <string name="untitled">শিরোনামহীন</string>
+    <string name="undo">পূর্বাবস্থায় ফেরান</string>
+    <string name="show">দেখান</string>
+    <string name="try_again">আবার চেষ্টা করুন</string>
+    <string name="status_open">খোলা</string>
+    <string name="status_ready">প্রস্তুত</string>
+    <string name="status_progress">চলমান</string>
+    <string name="status_done">সম্পন্ন</string>
+    <string name="status_unclear">অস্পষ্ট</string>
+    <string name="status_blocked">অবরুদ্ধ</string>
+    <string name="prio_high">উচ্চ</string>
+    <string name="prio_medium">মাঝারি</string>
+    <string name="prio_low">নিম্ন</string>
+    <string name="prio_none">অগ্রাধিকার নেই</string>
+</resources>
