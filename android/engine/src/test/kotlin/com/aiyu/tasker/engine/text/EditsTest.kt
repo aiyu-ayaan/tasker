@@ -231,7 +231,6 @@ class EditsTest {
         assertEquals("n1", line("[⟳ Title](/s/n1)").synced); assertNull(line("[Title](/s/n1)").synced); assertNull(line("x [⟳ Title](/s/n1)").synced)
         assertEquals("f1", line("[a.mp4](/api/files/f1.mp4)").file?.id); assertNull(line("[a.mp4](/api/files/f1.mp4) x").file)
         assertEquals(listOf(4 to 10), line("Is \$`E=mc^2`\$ .").math.map { it.from to it.to }); assertTrue(line("a `b` c").math.isEmpty())
-        assertEquals(listOf(true, true, false, false), listOf("""\frac{a}{b}""", """\{ a""", """\frac{a""", "}{").map(::balancedTex))
         assertEquals("[New](/s/a) [⟳ New](/s/a) [x](/s/b)", withCurrentTitles("[Old](/s/a) [⟳ Old](/s/a) [x](/s/b)") { id -> "N[e]w".takeIf { id == "a" } })
         for (t in listOf("`[Old](/s/a)`", "```\n[Old](/s/a)\n```", "![Old](/s/a)")) assertEquals(t, withCurrentTitles(t) { "N" })
         assertEquals("[*x \\*y\\*](/s/a)".replaceFirst("*", ""), withCurrentTitles("[Old](/s/a)") { "x *y*" })

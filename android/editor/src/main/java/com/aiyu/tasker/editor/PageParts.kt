@@ -1,5 +1,6 @@
 package com.aiyu.tasker.editor
 
+import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -27,28 +29,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aiyu.tasker.engine.text.*
+import io.ratex.RaTeXEngine
+import io.ratex.RaTeXFontLoader
+import io.ratex.RaTeXRenderer
+import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import ru.noties.jlatexmath.JLatexMathDrawable
 
 /* What a line can be shown as instead of its letters: an equation, the text of another page, buttons. */
 
 internal val Line.isMath: Boolean get() = type == "code_block" && Span(0, 0, "", attrs).text("params").trim() == MATH
 
-/** The library keeps its settings in static fields, so one at a time. */
-private val TEX = Dispatchers.Default.limitedParallelism(1)
-/** Commands that define others could go round in circles, and some read files. */
-private val REFUSED = Regex("""\\((re)?new(command|environment)|includegraphics|jlm)""")
 private const val TEX_MAX = 4000
 private const val EDGE_MAX = 20_000
 
-private fun drawableOf(tex: String, size: Float, colour: Int): JLatexMathDrawable? {
-    if (tex.length > TEX_MAX || REFUSED.containsMatchIn(tex) || !balancedTex(tex)) return null
+/** Bounds of its own keep the library from going in circles or too deep. */
+private fun drawn(context: Context, tex: String, size: Float, colour: Int): RaTeXRenderer? {
+    if (tex.length > TEX_MAX) return null
     return try {
-        JLatexMathDrawable.builder(tex).textSize(size).color(colour).build().takeIf { it.intrinsicWidth in 1..EDGE_MAX && it.intrinsicHeight in 1..EDGE_MAX }
+        RaTeXFontLoader.ensureLoaded(context)
+        RaTeXRenderer(RaTeXEngine.parseBlocking(tex, color = colour), size, RaTeXFontLoader::getTypeface).takeIf { it.widthPx > 0 && it.widthPx <= EDGE_MAX && it.totalHeightPx <= EDGE_MAX }
     } catch (_: Exception) {
-        null
-    } catch (_: StackOverflowError) {
         null
     }
 }
@@ -59,21 +60,21 @@ internal fun Equation(tex: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val size = with(LocalDensity.current) { 20.sp.toPx() }
     val colour = colors.onSurface.toArgb()
+    val context = LocalContext.current.applicationContext
     // `null` until the first one is ready; then the last one stays while the next is made.
-    val made by produceState<Pair<String, JLatexMathDrawable?>?>(null, tex, size, colour) { value = withContext(TEX) { tex to drawableOf(tex, size, colour) } }
-    val drawable = made?.second
+    val made by produceState<Pair<String, RaTeXRenderer?>?>(null, tex, size, colour) { value = withContext(Dispatchers.Default) { tex to drawn(context, tex, size, colour) } }
+    val picture = made?.second
     when {
         tex.isBlank() -> Text(stringResource(R.string.editor_equation_empty), modifier, colors.onSurfaceVariant)
         made == null -> Spacer(modifier.height(48.dp))
-        drawable == null -> Column(modifier.background(colors.errorContainer, MaterialTheme.shapes.small).padding(12.dp)) {
+        picture == null -> Column(modifier.background(colors.errorContainer, MaterialTheme.shapes.small).padding(12.dp)) {
             Text(stringResource(R.string.editor_equation_wrong), color = colors.onErrorContainer, style = MaterialTheme.typography.labelMedium)
             Text(tex, color = colors.onErrorContainer, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
         }
         else -> Box(modifier.horizontalScroll(rememberScrollState())) {
-            val (w, h) = with(LocalDensity.current) { drawable.intrinsicWidth.toDp() to drawable.intrinsicHeight.toDp() }
+            val (w, h) = with(LocalDensity.current) { ceil(picture.widthPx).toDp() to ceil(picture.totalHeightPx).toDp() }
             Canvas(Modifier.size(w, h).semantics { contentDescription = tex }) {
-                drawable.setBounds(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
-                drawIntoCanvas { drawable.draw(it.nativeCanvas) }
+                drawIntoCanvas { picture.draw(it.nativeCanvas) }
             }
         }
     }

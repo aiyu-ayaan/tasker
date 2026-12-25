@@ -28,7 +28,7 @@ dependencies {
     implementation(project(":engine"))
     implementation(project(":ui"))
     implementation(libs.androidx.lifecycle.runtime.compose)
-    // Draws equations; plain Java with fonts, nothing native.
-    implementation(libs.jlatexmath)
+    // Draws equations as KaTeX does, which the web client uses. Native, for the processors named in :app.
+    implementation(libs.ratex)
     testImplementation(libs.junit)
 }

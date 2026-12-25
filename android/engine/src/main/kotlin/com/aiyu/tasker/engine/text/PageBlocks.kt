@@ -103,9 +103,6 @@ fun signLength(text: String): Int = Regex("^[▾▸▥](?: |$)").find(text)?.val
 
 private val LINKS = Regex("""(^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ *\2|\z)|(`+)(?!`)[^\n]*?[^`\n]\3(?!`))|(?<![!\\])\[((?:[^\[\]\\\n]|\\.)*)]\(/s/([\w-]{1,64})\)""", RegexOption.MULTILINE)
 
-/** Whether every `{` has its `}`. The library that draws equations guesses where one is missing; the web shows an error. */
-fun balancedTex(tex: String): Boolean = Regex("""\\.|[{}]""").findAll(tex).fold(0) { n, m -> if (n < 0) n else when (m.value) { "{" -> n + 1; "}" -> n - 1; else -> n } } == 0
-
 /** For Markdown that leaves the app: links to pages get the title these have now; `title` answers `null` for pages one cannot see. Code stays. */
 fun withCurrentTitles(md: String, title: (id: String) -> String?): String = LINKS.replace(md) { m ->
     val id = m.groupValues[5]
