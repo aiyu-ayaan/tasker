@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">返回</string>
+    <string name="close">關閉</string>
+    <string name="cancel">取消</string>
+    <string name="apply">套用</string>
+    <string name="selected">已選取</string>
+    <string name="untitled">未命名</string>
+    <string name="undo">復原</string>
+    <string name="show">顯示</string>
+    <string name="try_again">再試一次</string>
+    <string name="status_open">開啟</string>
+    <string name="status_ready">就緒</string>
+    <string name="status_progress">進行中</string>
+    <string name="status_done">完成</string>
+    <string name="status_unclear">不明確</string>
+    <string name="status_blocked">已封鎖</string>
+    <string name="prio_high">高</string>
+    <string name="prio_medium">中</string>
+    <string name="prio_low">低</string>
+    <string name="prio_none">無優先順序</string>
+</resources>

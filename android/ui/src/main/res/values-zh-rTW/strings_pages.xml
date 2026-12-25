@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">進行中</string>
+    <string name="up_next">接下來</string>
+    <string name="pages">頁面</string>
+    <string name="today">今天</string>
+    <string name="yesterday">昨天</string>
+    <string name="more_in_plan">規劃中還有 %1$d 項</string>
+    <string name="nothing_in_progress">目前沒有進行中的項目。請從下方挑選一項。</string>
+    <string name="no_tasks">尚無任務</string>
+    <string name="no_tasks_hint">點擊加號按鈕新增一項任務。</string>
+    <string name="no_pages">尚無頁面</string>
+    <string name="no_pages_hint">記下想法、會議記錄與清單。輸入 $ 即可連結任務。</string>
+    <string name="tasks_done">已完成 %1$d / %2$d 個任務</string>
+    <string name="full_size">以全尺寸開啟</string>
+    <string name="edited_at">編輯於 %1$s</string>
+    <string name="subpages">子頁面</string>
+    <string name="page_full">此頁面過長，無法儲存。請將部分內容移至其他頁面。</string>
+    <string name="also_here">也在這裡：%1$s</string>
+    <string name="person_writing">輸入中</string>
+    <string name="person_idle">閒置</string>
+    <string name="guest_n">訪客 %1$d</string>
+    <string name="guest_named">%1$s（訪客）</string>
+    <string name="page_icon">圖示</string>
+    <string name="add_icon">新增圖示</string>
+    <string name="other_icon">其他表情符號</string>
+    <string name="remove_icon">移除圖示</string>
+    <string name="image_kind">無法上傳 GIF 與 SVG 圖片。請選擇相片、PNG、JPEG 或 WebP 格式。</string>
+    <string name="image_unreadable">無法讀取此圖片，請選擇其他圖片。</string>
+    <string name="drawing_edit">編輯「%1$s」</string>
+    <string name="drawing_editor_hint">點擊繪圖進行修改。按返回鍵即可關閉並儲存。</string>
+    <string name="catalog">目錄</string>
+    <string name="choose_page">選擇哪個頁面？</string>
+</resources>
