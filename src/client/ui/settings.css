@@ -345,6 +345,10 @@
   cursor: pointer;
 }
 
+.set-lic a {
+  color: var(--accent);
+}
+
 .set-lic pre {
   white-space: pre-wrap;
   font-size: 12px;

@@ -40,6 +40,7 @@ type AccountProps = { account: Account; onAccount: (account: Account) => void; o
 export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () => void }) {
   const { account } = of;
   const [section, setSection] = useState<Section>('appearance');
+  const [licences, setLicences] = useState(false);
   useBackClose(onClose);
   const github = useStore((s) => !!s.github?.on);
   // The dialog of a project's copy lies on top, and Escape reaches both.
@@ -49,17 +50,19 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
   useBackClose(() => setPaged(false), paged);
   const open = (s: Section): void => {
     setSection(s);
+    setLicences(false);
     setPaged(matchMedia('(max-width: 720px)').matches);
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || under) return;
       e.stopPropagation();
-      onClose();
+      if (licences) setLicences(false);
+      else onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose, under]);
+  }, [onClose, under, licences]);
 
   const entry = (s: Section, children: React.ReactNode, className = '') => (
     <button key={s} className={className} aria-current={section === s ? 'page' : undefined} autoFocus={section === s} onClick={() => open(s)}>
@@ -113,7 +116,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
               <Shortcuts />
             </div>
           )}
-          {section === 'about' && <About />}
+          {section === 'about' && <About licences={licences} setLicences={setLicences} />}
           {section === 'agents' && <Agents />}
           {section === 'github' && <GithubSettings />}
           {section === 'import' && (

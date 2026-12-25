@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { version, buildNumber } from '../../../package.json';
 import { REPO } from '../../shared/updates.mjs';
 import { tx } from '../../shared/i18n/index.js';
@@ -18,8 +17,8 @@ function Link({ label, hint, href }: { label: string; hint: string; href: string
   );
 }
 
-export function About() {
-  const [licences, setLicences] = useState(false);
+/** `licences`: whether their list is open instead. */
+export function About({ licences, setLicences }: { licences: boolean; setLicences: (open: boolean) => void }) {
   if (licences) return <Licences onBack={() => setLicences(false)} />;
   return (
     <>
