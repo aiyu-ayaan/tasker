@@ -362,7 +362,7 @@ describe('project_state', () => {
 });
 
 describe('the upgrade', () => {
-  it('leaves connections from before as they were', () => {
+  it('keeps connections from before, but they have to ask like new ones', () => {
     const old = join(dir, 'migrations');
     mkdirSync(join(old, 'meta'), { recursive: true });
     for (const f of readdirSync('db/migrations')) if (/^00([0-4]\d|5[0-3])_/.test(f)) cpSync(join('db/migrations', f), join(old, f));
@@ -373,6 +373,6 @@ describe('the upgrade', () => {
     migrate(c.db, { migrationsFolder: old });
     c.sqlite.exec("INSERT INTO api_token (id, hash, name, hint) VALUES ('a', 'h', 'Laptop', 'tsk_')");
     migrate(c.db, { migrationsFolder: 'db/migrations' });
-    assert.deepEqual(c.sqlite.prepare('SELECT access, create_projects FROM api_token').get(), { access: 'read,create,edit,delete', create_projects: 1 });
+    assert.deepEqual(c.sqlite.prepare('SELECT access, create_projects FROM api_token').get(), { access: null, create_projects: 0 });
   });
 });

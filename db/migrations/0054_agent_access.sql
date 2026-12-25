@@ -21,6 +21,4 @@ CREATE TABLE `agent_request` (
 --> statement-breakpoint
 CREATE INDEX `agent_request_token_idx` ON `agent_request` (`token_id`);--> statement-breakpoint
 ALTER TABLE `api_token` ADD `access` text;--> statement-breakpoint
-ALTER TABLE `api_token` ADD `create_projects` integer DEFAULT false NOT NULL;--> statement-breakpoint
--- Tokens from before permissions existed keep working as they did; the person can narrow them in the settings.
-UPDATE `api_token` SET `access` = 'read,create,edit,delete', `create_projects` = 1;
+ALTER TABLE `api_token` ADD `create_projects` integer DEFAULT false NOT NULL;
