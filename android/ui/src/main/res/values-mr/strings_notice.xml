@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">कनेक्शन नाही. बदल जतन झाला नाही.</string>
+    <string name="notice_waiting">कनेक्शन नाही. तुम्ही पुन्हा ऑनलाइन होताच हे पाठवले जाईल.</string>
+    <string name="notice_taken_back">“%1$s” पूर्वीसारखे झाले आहे. %2$s</string>
+    <string name="notice_taken_back_many">%1$d नोंदी पूर्वीसारख्या झाल्या आहेत. %2$s</string>
+    <string name="notice_decided">निर्णय घेतला. तुम्ही न ठेवलेली आवृत्ती अजूनही कॉपी करता येते.</string>
+    <string name="notice_nothing_to_undo">पूर्ववत करण्यासारखे काही नाही</string>
+    <string name="notice_undone">पूर्ववत केले</string>
+    <string name="notice_undo_stale">दरम्यान इतरत्र बदलले आहे, त्यामुळे ते आता पूर्ववत करता येत नाही.</string>
+    <string name="notice_stale">दरम्यान इतरत्र बदलले आहे. काहीही बदलले नाही, कृपया पुन्हा प्रयत्न करा.</string>
+    <string name="notice_stale_reloaded">दरम्यान इतरत्र बदलले आहे. नवीन स्थिती दाखवली आहे.</string>
+    <string name="notice_same_elsewhere">दरम्यान इतर कोणीतरी तीच गोष्ट बदलली आहे.</string>
+    <string name="notice_project_created">प्रकल्प “%1$s” तयार केला</string>
+    <string name="notice_project_renamed">प्रकल्पाचे नाव आता “%1$s” आहे</string>
+    <string name="notice_last_project">शेवटचा प्रकल्प हटवता येत नाही</string>
+    <string name="notice_project_trashed">प्रकल्प “%1$s” कचरापेटीत हलवला</string>
+    <string name="notice_project_destroyed">प्रकल्प “%1$s” कायमचा हटवला</string>
+    <string name="notice_task_created">“%1$s” तयार केले</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">एक उपकार्य तयार केले</item>
+        <item quantity="other">%d उपकार्ये तयार केली</item>
+    </plurals>
+    <string name="notice_moved">हलवले</string>
+    <string name="notice_moved_to">%1$s मध्ये हलवले</string>
+    <string name="notice_now_unsorted">“%1$s” आता अवर्गीकृत मध्ये आहे</string>
+    <string name="notice_no_task_above">खाली सरकवण्यासाठी वर कोणतेही कार्य नाही</string>
+    <string name="notice_already_top">आधीच वरच्या स्तरावर आहे</string>
+    <string name="notice_already_unsorted">आधीच अवर्गीकृत खाली आहे</string>
+    <string name="notice_other_project">फक्त एकाच प्रकल्पातील कार्ये एकत्र करता येतात</string>
+    <string name="notice_archived">“%1$s” संग्रहित केले</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d नोंद संग्रहित केली</item>
+        <item quantity="other">%d नोंदी संग्रहित केल्या</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">संग्रहित करण्यासाठी काहीही पूर्ण झालेले नाही</string>
+    <string name="notice_restored">पुनर्संचयित केले</string>
+    <string name="notice_duplicated">नक्कल केली</string>
+    <string name="notice_now_milestone">“%1$s” आता एक टप्पा आहे</string>
+    <string name="notice_now_task">“%1$s” आता एक कार्य आहे</string>
+    <string name="notice_release_created">प्रकाशन तयार केले, आवृत्ती अजून गहाळ आहे</string>
+    <string name="notice_milestone_open">“%1$s” खुले आहे</string>
+    <string name="notice_milestone_progress">“%1$s” प्रगतीपथावर आहे</string>
+    <string name="notice_milestone_done">“%1$s” पूर्ण झाले आहे</string>
+    <string name="notice_trashed">“%1$s” कचरापेटीत हलवले</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d कार्य कचरापेटीत हलवले</item>
+        <item quantity="other">%d कार्ये कचरापेटीत हलवली</item>
+    </plurals>
+    <string name="notice_trashed_milestone">टप्पा कचरापेटीत. त्याची कार्ये अवर्गीकृत खाली आहेत.</string>
+    <string name="notice_trashed_release">प्रकाशन कचरापेटीत. त्याचे टप्पे तसेच राहतात.</string>
+    <string name="notice_group_deleted">गट हटवला. त्याची कार्ये अवर्गीकृत खाली आहेत.</string>
+    <string name="notice_destroyed">“%1$s” कायमचे हटवले</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d नोंद कायमची हटवली</item>
+        <item quantity="other">%d नोंदी कायमच्या हटवल्या</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” पुनर्संचयित केले</string>
+    <string name="notice_bulk_status">स्थिती बदलली</string>
+    <string name="notice_bulk_prio">प्राधान्य बदलले</string>
+    <string name="notice_bulk_mark">खूण बदलली</string>
+    <string name="notice_bulk_mark_removed">खूण काढली</string>
+    <string name="notice_bulk_tag_added">लेबल #%1$s जोडले</string>
+    <string name="notice_bulk_tag_removed">लेबल #%1$s काढले</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d कार्य नवीन कार्याखाली एकत्र केले</item>
+        <item quantity="other">%d कार्ये नवीन कार्याखाली एकत्र केली</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d कार्य निवडले</item>
+        <item quantity="other">%d कार्ये निवडली</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” आता “%2$s” ची वाट पाहत आहे</string>
+    <string name="notice_dependency_removed">अवलंबित्व काढले</string>
+    <string name="notice_out_of_release">“%1$s” आता प्रकाशनाशी संबंधित नाही</string>
+    <string name="notice_image_added">चित्र जोडले</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">चित्र कचरापेटीत हलवले</item>
+        <item quantity="other">%d चित्रे कचरापेटीत हलवली</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">चित्र पुनर्संचयित केले</item>
+        <item quantity="other">%d चित्रे पुनर्संचयित केली</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">चित्र कायमचे हटवले</item>
+        <item quantity="other">%d चित्रे कायमची हटवली</item>
+    </plurals>
+    <string name="notice_folder_created">फोल्डर “%1$s” तयार केले</string>
+    <string name="notice_folder_deleted">फोल्डर “%1$s” हटवले</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">चित्र हलवले</item>
+        <item quantity="other">%d चित्रे हलवली</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">चित्र कॉपी केले. मूळ त्याच्या प्रकल्पातच राहते.</item>
+        <item quantity="other">%d चित्रे कॉपी केली. मूळ त्याच्या प्रकल्पातच राहतात.</item>
+    </plurals>
+    <string name="notice_cover_set">कव्हर चित्र सेट केले</string>
+    <string name="notice_cover_removed">कव्हर चित्र काढले</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d विभाग तयार केला</item>
+        <item quantity="other">%d विभाग तयार केले</item>
+    </plurals>
+    <string name="notice_section_moved">विभाग हलवला. मजकुरातील लिंक्स आपोआप अद्ययावत होतात.</string>
+    <string name="notice_term_added">“%1$s” शब्दकोशात आहे. आता ते स्पष्ट करा.</string>
+    <string name="notice_term_exists">“%1$s” आधीच शब्दकोशात आहे</string>
+    <string name="notice_drawing_deleted">रेखाचित्र “%1$s” हटवले</string>
+    <string name="notice_godot_sent">Godot ला पाठवले</string>
+    <string name="notice_left">तुम्ही “%1$s” सोडले</string>
+    <string name="notice_settings_failed">सेटिंग जतन करता आले नाही</string>
+    <string name="notice_account_connected">तुमचे खाते जोडले आहे</string>
+    <string name="notice_agent_asks">%1$s प्रवेश मागत आहे. सेटिंग्ज, AI एजंट.</string>
+</resources>
