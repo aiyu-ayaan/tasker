@@ -75,7 +75,7 @@ import { LOCALE, tx } from '../../shared/i18n/index.js';
  * Ob der Inhalt bearbeitet wird – „question“: mit einer neuen Frage-Zeile
  * (Status „Unklar“), „blocked“: mit einem neuen Blockiert-Block.
  */
-type Editing = boolean | 'question' | 'blocked';
+type Editing = boolean | 'title' | 'question' | 'blocked';
 
 const LiveText = lazy(() => import('../design/LiveText.js'));
 
@@ -941,7 +941,7 @@ function Content({
     if (!editing) return;
     base.current = { title: item.title.trim(), desc: item.desc };
     focusAtEnd(ref.current);
-    if (typeof editing === 'string' && ref.current) insertCommand(ref.current, editing);
+    if (typeof editing === 'string' && editing !== 'title' && ref.current) insertCommand(ref.current, editing);
     setDraftCount(convertibleItems(item.desc).length);
     // Nur beim Öffnen – danach zählt, was getippt wird.
   }, [editing]);
@@ -1074,6 +1074,7 @@ function Content({
           className="d-h"
           value={item.title}
           placeholder={placeholder}
+          autoFocus={editing === 'title'}
           onSave={(title) => void patch(kind, item.id, { title: title.slice(0, 500) })}
         />
         <div
@@ -1090,8 +1091,8 @@ function Content({
               key={item.id}
               page={{ kind, id: item.id, projectId: item.projectId, title: item.title, desc: item.desc, version: item.version }}
               live={live}
-              focus={!!editing}
-              {...(typeof editing === 'string' ? { start: editing === 'question' ? '- ? ' : '!> ' } : {})}
+              focus={!!editing && editing !== 'title'}
+              {...(editing === 'question' || editing === 'blocked' ? { start: editing === 'question' ? '- ? ' : '!> ' } : {})}
             />
           </Part>
         </div>
@@ -1194,7 +1195,7 @@ function Content({
           // Wer Text markiert, will kopieren und nicht in den Editor.
           if (window.getSelection()?.toString()) return;
           if ((e.target as HTMLElement).closest('.drawing-embed')) return;
-          setEditing(true);
+          setEditing(live && (e.target as HTMLElement).closest('.d-h') ? 'title' : true);
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && e.target === e.currentTarget) setEditing(true);

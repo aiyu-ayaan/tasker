@@ -38,7 +38,8 @@ export default function LiveText({
       const next = withTrailingLine(parseMarkdown(text ? `${text}\n\n${start}` : start));
       doc.transact(() => updateYFragment(doc, root, next, { mapping: new Map(), isOMark: new Map() }));
     }
-    if (!focus) return;
+    // It may take a while to be ready: whoever writes somewhere else by then stays there.
+    if (!focus || (document.activeElement as HTMLElement | null)?.closest('[contenteditable="true"], input, textarea')) return;
     const el = box.current?.querySelector<HTMLElement>('.pm');
     if (!el) return;
     el.focus({ preventScroll: true });
