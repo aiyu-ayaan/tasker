@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { version, buildNumber } from '../../../package.json';
 import { REPO } from '../../shared/updates.mjs';
 import { tx } from '../../shared/i18n/index.js';
+import { Licences } from './Licences.js';
 import { Row } from './setParts.js';
 import { UpdateSettings } from './Updates.js';
 
@@ -17,6 +19,8 @@ function Link({ label, hint, href }: { label: string; hint: string; href: string
 }
 
 export function About() {
+  const [licences, setLicences] = useState(false);
+  if (licences) return <Licences onBack={() => setLicences(false)} />;
   return (
     <>
       <Row label={tx('settings.version')}>
@@ -37,6 +41,11 @@ export function About() {
       <h3>{tx('about.openSource')}</h3>
       <Link label={tx('settings.source')} hint={`github.com/${REPO}`} href={SOURCE} />
       <Link label={tx('about.license')} hint={tx('about.licenseHint')} href={`${SOURCE}/blob/master/LICENSE`} />
+      <Row label={tx('about.libraries')} hint={tx('about.librariesHint')}>
+        <button className="btn" onClick={() => setLicences(true)}>
+          {tx('settings.open')}
+        </button>
+      </Row>
       <Link label={tx('about.original')} hint={tx('about.originalHint')} href="https://github.com/tomate-salat" />
     </>
   );

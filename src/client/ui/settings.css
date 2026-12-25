@@ -334,6 +334,22 @@
   margin: 0;
 }
 
+.set-lic details {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.set-lic summary {
+  cursor: pointer;
+}
+
+.set-lic pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+
 .up-notes {
   max-height: 220px;
   overflow: auto;
