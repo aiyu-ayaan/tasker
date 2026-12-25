@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">연결되지 않았습니다. 변경 사항이 저장되지 않았습니다.</string>
+    <string name="notice_waiting">연결되지 않았습니다. 다시 온라인 상태가 되면 전송됩니다.</string>
+    <string name="notice_taken_back">“%1$s”이(가) 이전 상태로 돌아갔습니다. %2$s</string>
+    <string name="notice_taken_back_many">항목 %1$d개가 이전 상태로 돌아갔습니다. %2$s</string>
+    <string name="notice_decided">결정되었습니다. 유지하지 않은 버전도 계속 복사할 수 있습니다.</string>
+    <string name="notice_nothing_to_undo">실행 취소할 항목이 없습니다</string>
+    <string name="notice_undone">실행 취소됨</string>
+    <string name="notice_undo_stale">그사이 다른 곳에서 변경되어 더 이상 실행 취소할 수 없습니다.</string>
+    <string name="notice_stale">그사이 다른 곳에서 변경되었습니다. 아무것도 변경되지 않았으니 다시 시도해 주세요.</string>
+    <string name="notice_stale_reloaded">그사이 다른 곳에서 변경되어 최신 상태를 표시합니다.</string>
+    <string name="notice_same_elsewhere">그사이 다른 사람이 같은 항목을 변경했습니다.</string>
+    <string name="notice_project_created">프로젝트 “%1$s” 생성됨</string>
+    <string name="notice_project_renamed">프로젝트 이름이 “%1$s”(으)로 변경되었습니다</string>
+    <string name="notice_last_project">마지막 프로젝트는 삭제할 수 없습니다</string>
+    <string name="notice_project_trashed">프로젝트 “%1$s”이(가) 휴지통으로 이동됨</string>
+    <string name="notice_project_destroyed">프로젝트 “%1$s” 영구 삭제됨</string>
+    <string name="notice_task_created">“%1$s” 생성됨</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">하위 작업 1개 생성됨</item>
+        <item quantity="other">하위 작업 %d개 생성됨</item>
+    </plurals>
+    <string name="notice_moved">이동됨</string>
+    <string name="notice_moved_to">%1$s(으)로 이동됨</string>
+    <string name="notice_now_unsorted">“%1$s”이(가) 이제 미분류에 있습니다</string>
+    <string name="notice_no_task_above">아래로 들여쓸 위쪽 작업이 없습니다</string>
+    <string name="notice_already_top">이미 최상위 수준입니다</string>
+    <string name="notice_already_unsorted">이미 미분류 아래에 있습니다</string>
+    <string name="notice_other_project">같은 프로젝트의 작업만 묶을 수 있습니다</string>
+    <string name="notice_archived">“%1$s” 보관됨</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">항목 %d개 보관됨</item>
+        <item quantity="other">항목 %d개 보관됨</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">보관할 완료된 항목이 없습니다</string>
+    <string name="notice_restored">복원됨</string>
+    <string name="notice_duplicated">복제됨</string>
+    <string name="notice_now_milestone">“%1$s”이(가) 이제 마일스톤입니다</string>
+    <string name="notice_now_task">“%1$s”이(가) 이제 작업입니다</string>
+    <string name="notice_release_created">릴리스가 생성되었으나 버전이 아직 없습니다</string>
+    <string name="notice_milestone_open">“%1$s” 열림</string>
+    <string name="notice_milestone_progress">“%1$s” 진행 중</string>
+    <string name="notice_milestone_done">“%1$s” 완료됨</string>
+    <string name="notice_trashed">“%1$s” 휴지통으로 이동됨</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">작업 %d개 휴지통으로 이동됨</item>
+        <item quantity="other">작업 %d개 휴지통으로 이동됨</item>
+    </plurals>
+    <string name="notice_trashed_milestone">마일스톤이 휴지통으로 이동되었습니다. 포함된 작업은 미분류로 이동됩니다.</string>
+    <string name="notice_trashed_release">릴리스가 휴지통으로 이동되었습니다. 마일스톤은 유지됩니다.</string>
+    <string name="notice_group_deleted">그룹이 삭제되었습니다. 포함된 작업은 미분류로 이동됩니다.</string>
+    <string name="notice_destroyed">“%1$s” 영구 삭제됨</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">항목 %d개 영구 삭제됨</item>
+        <item quantity="other">항목 %d개 영구 삭제됨</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” 복원됨</string>
+    <string name="notice_bulk_status">상태 변경됨</string>
+    <string name="notice_bulk_prio">우선순위 변경됨</string>
+    <string name="notice_bulk_mark">마크 변경됨</string>
+    <string name="notice_bulk_mark_removed">마크 제거됨</string>
+    <string name="notice_bulk_tag_added">라벨 #%1$s 추가됨</string>
+    <string name="notice_bulk_tag_removed">라벨 #%1$s 제거됨</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">작업 %d개가 새 작업 아래로 묶였습니다</item>
+        <item quantity="other">작업 %d개가 새 작업 아래로 묶였습니다</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">작업 %d개 선택됨</item>
+        <item quantity="other">작업 %d개 선택됨</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s”이(가) 이제 “%2$s”을(를) 기다립니다</string>
+    <string name="notice_dependency_removed">의존성 제거됨</string>
+    <string name="notice_out_of_release">“%1$s”이(가) 더 이상 릴리스에 속하지 않습니다</string>
+    <string name="notice_image_added">이미지 추가됨</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">이미지가 휴지통으로 이동됨</item>
+        <item quantity="other">이미지 %d개가 휴지통으로 이동됨</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">이미지 복원됨</item>
+        <item quantity="other">이미지 %d개 복원됨</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">이미지 영구 삭제됨</item>
+        <item quantity="other">이미지 %d개 영구 삭제됨</item>
+    </plurals>
+    <string name="notice_folder_created">폴더 “%1$s” 생성됨</string>
+    <string name="notice_folder_deleted">폴더 “%1$s” 삭제됨</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">이미지 이동됨</item>
+        <item quantity="other">이미지 %d개 이동됨</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">이미지가 복사되었습니다. 원본은 해당 프로젝트에 유지됩니다.</item>
+        <item quantity="other">이미지 %d개가 복사되었습니다. 원본은 해당 프로젝트에 유지됩니다.</item>
+    </plurals>
+    <string name="notice_cover_set">커버 이미지 설정됨</string>
+    <string name="notice_cover_removed">커버 이미지 제거됨</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">섹션 %d개 생성됨</item>
+        <item quantity="other">섹션 %d개 생성됨</item>
+    </plurals>
+    <string name="notice_section_moved">섹션이 이동되었습니다. 텍스트 내 링크도 따라갑니다.</string>
+    <string name="notice_term_added">“%1$s”이(가) 용어집에 추가되었습니다. 이제 설명을 작성하세요.</string>
+    <string name="notice_term_exists">“%1$s”은(는) 이미 용어집에 있습니다</string>
+    <string name="notice_drawing_deleted">드로잉 “%1$s” 삭제됨</string>
+    <string name="notice_godot_sent">Godot로 전송됨</string>
+    <string name="notice_left">“%1$s”에서 나갔습니다</string>
+    <string name="notice_settings_failed">설정을 저장할 수 없습니다</string>
+    <string name="notice_account_connected">계정이 연결되었습니다</string>
+    <string name="notice_agent_asks">%1$s이(가) 접근 권한을 요청합니다. 설정, AI 에이전트.</string>
+</resources>
