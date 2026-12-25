@@ -103,7 +103,11 @@ export type BackupAdmin = {
 export type BackupFiles = { target: string; name: string; error: string | null; files: { name: string; size: number }[] }[];
 
 export const sizeText = (bytes: number): string =>
-  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  bytes < 1024 ** 2
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : bytes < 1024 ** 3
+      ? `${(bytes / 1024 ** 2).toFixed(1)} MB`
+      : `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
 const NAME = /^tasker-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)Z(-before-restore)?\.zip$/;
 export const isBackupName = (name: string): boolean => NAME.test(name);

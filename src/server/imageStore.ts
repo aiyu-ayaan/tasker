@@ -1,5 +1,5 @@
-import { mkdirSync, readdirSync, statSync } from 'node:fs';
-import { open, readFile, rm, writeFile, copyFile, mkdir } from 'node:fs/promises';
+import { constants, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { access, open, readFile, rm, writeFile, copyFile, mkdir } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import {
@@ -32,6 +32,8 @@ export type ImageStore = {
   delete(key: string): Promise<void>;
   /** Alle Schlüssel unter einem Präfix, mit dem Zeitpunkt der letzten Änderung. */
   list(prefix: string): Promise<{ key: string; modified: Date }[]>;
+  /** Throws if the store cannot be reached. One request at most, whatever it holds. */
+  check(signal: AbortSignal): Promise<void>;
 };
 
 /* ---------------------------------------------------------------- Bucket */
@@ -122,6 +124,9 @@ export function bucketStore(cfg: NonNullable<ReturnType<typeof bucketConfig>>): 
       } while (token);
       return out;
     },
+    async check(signal) {
+      await s3.send(new ListObjectsV2Command({ Bucket, MaxKeys: 1 }), { abortSignal: signal });
+    },
   };
 }
 
@@ -182,6 +187,10 @@ export function folderStore(root: string): ImageStore {
       mkdirSync(root, { recursive: true });
       walk(root);
       return out.filter((o) => o.key.startsWith(prefix));
+    },
+    async check() {
+      await mkdir(root, { recursive: true });
+      await access(root, constants.R_OK | constants.W_OK);
     },
   };
 }

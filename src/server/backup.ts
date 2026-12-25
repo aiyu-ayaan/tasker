@@ -50,7 +50,7 @@ const text = (e: unknown): string => {
   }
   return (e instanceof Error ? e.message : String(e)).slice(0, 300) || tx('backup.unknownError');
 };
-const version = (): string => {
+export const version = (): string => {
   try {
     return (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
   } catch {

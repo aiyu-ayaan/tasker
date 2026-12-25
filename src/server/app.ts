@@ -64,6 +64,7 @@ import { dataRoutes } from './routes.js';
 import { aiAdminRoutes } from './aiAdmin.js';
 import type { Backups } from './backup.js';
 import { backupRoutes } from './backupAdmin.js';
+import { healthOf } from './health.js';
 import type { GithubSyncs } from './github.js';
 import { githubAdminRoutes, githubRoutes } from './githubRoutes.js';
 import { getSetting, getSettings, setSetting } from './settings.js';
@@ -685,6 +686,7 @@ export function buildApp(
   });
 
   app.use('/api/admin/*', adminOnly);
+  app.get('/api/admin/health', async (c) => c.json(await healthOf(ctx, { live: o.live, backups: o.backups })));
   if (o.github) app.route('/api/admin/github', githubAdminRoutes(o.github));
   app.route('/api/admin/ai', aiAdminRoutes(ctx, bus, { fetch: o.fetch }));
   if (o.backups) {

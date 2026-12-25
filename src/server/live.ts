@@ -24,7 +24,7 @@ export type Filter = (who: Viewer, file: string | null, envelope: Envelope, to: 
 /** Writing pauses in some texts. `ok`: everything written there is stored, and nothing has been added since. `forget`: their documents start over, and those of `more` go. */
 export type Hold = { ok: () => boolean; release: (forget: boolean, more?: string[]) => void };
 
-export type Live = { filter: Filter | null; hold: (docs: string[], ms: number) => Promise<Hold> };
+export type Live = { filter: Filter | null; hold: (docs: string[], ms: number) => Promise<Hold>; /** Whether it answers, and to our secret. */ check: (signal: AbortSignal) => Promise<boolean> };
 
 type Conn = { user: string | null; token: string | null; file: string | null; from: string; socket: Duplex };
 
@@ -45,7 +45,12 @@ const cookie = (req: IncomingMessage, name: string): string | undefined =>
     .find(([k]) => k === name)?.[1];
 
 export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: string }) {
-  const live: Live = { filter: null, hold: (docs, ms) => hold(docs, ms) };
+  const live: Live = {
+    filter: null,
+    hold: (docs, ms) => hold(docs, ms),
+    // The connection alone can look open for a while after the other end is gone.
+    check: async (signal) => control !== null && (await fetch(new URL('/health', o.url), { signal })).ok,
+  };
   const conns = new Map<number, Conn>();
   /** The pages that are open, with the text they were last known to have. */
   const texts = new Map<string, string>();
