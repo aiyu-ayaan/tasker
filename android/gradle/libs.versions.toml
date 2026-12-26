@@ -20,7 +20,7 @@ commonmark = "0.28.0"
 work = "2.11.2"
 junit = "4.13.2"
 ratex = "0.1.16"
-dwell = "0.1.0-alpha.1"
+dwell = "0.1.0-alpha.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
