@@ -165,7 +165,7 @@
     <string name="usage">Usage data and feedback</string>
     <string name="usage_hint">Help to make Tasker better</string>
     <string name="usage_consent_title">Help to improve Tasker?</string>
-    <string name="usage_consent_text">Share which parts of Tasker you use, and on what kind of device. Never your titles, texts or names. You can turn it off in the settings at any time, for all your devices at once.</string>
+    <string name="usage_consent_text">Share which parts of Tasker you use, what you do there, and on what kind of device. Never your titles, texts or names. You can turn it off in the settings at any time, for all your devices at once.</string>
     <string name="usage_yes">Share</string>
     <string name="usage_no">No, thanks</string>
     <string name="usage_rate_title">How do you like Tasker?</string>
