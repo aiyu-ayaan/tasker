@@ -747,7 +747,13 @@ export function buildApp(
   app.patch('/api/admin/dwell', async (c) => {
     const parsed = dwellAdminBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: tx(parsed.error.issues.some((i) => i.path[0] === 'url') ? 'admin.dwellAddressWrong' : 'index.invalidRequest') }, 400);
+    const states = (): [string, string][] =>
+      (ctx.sqlite.prepare('SELECT id FROM user').pluck().all() as string[]).map((id) => [id, JSON.stringify(dwellFor(ctx, id))]);
+    const before = new Map(states());
     setDwell(ctx, parsed.data);
+    // Open devices stop or start at once: "off" by the administrator is off for everybody.
+    const people = states().filter(([id, now]) => before.get(id) !== now).map(([id]) => id);
+    if (people.length) bus.publish({ type: 'reload', reason: '' }, null, { projects: [], people });
     return c.json(dwellAdmin(ctx));
   });
   app.route('/api/admin/ai', aiAdminRoutes(ctx, bus, { fetch: o.fetch }));

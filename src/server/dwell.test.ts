@@ -100,6 +100,17 @@ describe('dwell', () => {
     }
   });
 
+  it('tells open devices at once when the administrator switches it off', async () => {
+    await send('PATCH', '/api/admin/dwell', setUp);
+    const heard: [string, unknown][] = [];
+    bus.subscribe((e, to) => heard.push([e.event.type, to]));
+    await send('PATCH', '/api/admin/dwell', { analytics: false });
+    assert.equal(heard.length, 1);
+    assert.equal(heard[0]![0], 'reload');
+    await send('PATCH', '/api/admin/dwell', { analytics: false });
+    assert.equal(heard.length, 1);
+  });
+
   it('is no business of agents', async () => {
     await send('PATCH', '/api/admin/dwell', setUp);
     const id = ctx.sqlite.prepare("SELECT id FROM user WHERE name = 'anna'").pluck().get() as string;
