@@ -68,6 +68,8 @@ import { backupRoutes } from './backupAdmin.js';
 import { healthOf } from './health.js';
 import type { GithubSyncs } from './github.js';
 import { githubAdminRoutes, githubRoutes } from './githubRoutes.js';
+import { answerDwell, dwellAdmin, dwellFor, dwellOrigin, dwellToken, setDwell } from './dwell.js';
+import { dwellAdminBody, dwellBody } from '../shared/dwell.js';
 import { getSetting, getSettings, setSetting } from './settings.js';
 import { createToken, listTokens, revokeToken, tokenOf } from './tokens.js';
 import { agentSettings, changeAgent, decide, setDefaultCaps, type Agent } from './agents.js';
@@ -140,7 +142,7 @@ export function buildApp(
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://esm.sh'],
         imgSrc: ["'self'", 'data:', 'blob:'],
-        connectSrc: ["'self'", 'data:', 'blob:', 'https://esm.sh', 'https://api.github.com'],
+        connectSrc: ["'self'", 'data:', 'blob:', 'https://esm.sh', 'https://api.github.com', () => dwellOrigin(ctx) ?? ''],
         workerSrc: ["'self'", 'blob:'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
@@ -599,6 +601,19 @@ export function buildApp(
     revokeToken(ctx, c.get('user').id, c.req.param('id')) ? c.json({ ok: true }) : c.json({ error: tx('index.notFound') }, 404),
   );
 
+  /* Usage data and feedback. Never with a token, as below. */
+
+  app.get('/api/dwell/token', (c) => c.json({ token: dwellToken(ctx, c.get('user').id) }));
+  app.patch('/api/dwell', async (c) => {
+    const parsed = dwellBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: tx('index.invalidRequest') }, 400);
+    const { id } = c.get('user') as User;
+    answerDwell(ctx, id, parsed.data);
+    // A no counts at once on every device of the person that is open.
+    bus.publish({ type: 'dwell' }, c.req.header(CLIENT_HEADER) ?? null, { user: id });
+    return c.json(dwellFor(ctx, id));
+  });
+
   /* What the agents behind the tokens may do. Never with a token: `TOKEN_ROUTES` does not name these. */
 
   const agentsChanged = (c: Context, ok: boolean): Response => {
@@ -728,6 +743,19 @@ export function buildApp(
   app.use('/api/admin/*', adminOnly);
   app.get('/api/admin/health', async (c) => c.json(await healthOf(ctx, { live: o.live, backups: o.backups })));
   if (o.github) app.route('/api/admin/github', githubAdminRoutes(o.github));
+  app.get('/api/admin/dwell', (c) => c.json(dwellAdmin(ctx)));
+  app.patch('/api/admin/dwell', async (c) => {
+    const parsed = dwellAdminBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: tx(parsed.error.issues.some((i) => i.path[0] === 'url') ? 'admin.dwellAddressWrong' : 'index.invalidRequest') }, 400);
+    const states = (): [string, string][] =>
+      (ctx.sqlite.prepare('SELECT id FROM user').pluck().all() as string[]).map((id) => [id, JSON.stringify(dwellFor(ctx, id))]);
+    const before = new Map(states());
+    setDwell(ctx, parsed.data);
+    // Open devices stop or start at once: "off" by the administrator is off for everybody.
+    const people = states().filter(([id, now]) => before.get(id) !== now).map(([id]) => id);
+    if (people.length) bus.publish({ type: 'reload', reason: '' }, null, { projects: [], people });
+    return c.json(dwellAdmin(ctx));
+  });
   app.route('/api/admin/ai', aiAdminRoutes(ctx, bus, { fetch: o.fetch }));
   if (o.backups) {
     const owner = async (c: Context, password: string | null): Promise<Response | null> => {

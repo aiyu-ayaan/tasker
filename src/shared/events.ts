@@ -21,6 +21,8 @@ export type ChangeEvent =
   | { type: 'settings'; settings: Settings }
   /** An agent asks for something, or what one may do has changed. */
   | { type: 'agents' }
+  /** The person answered about usage data or feedback on another device. */
+  | { type: 'dwell' }
   /** Zeichnungen einer Aufgabe haben sich geändert (Name, Anzahl, Inhalt). */
   | { type: 'drawings'; ownerId: string }
   /** Welche Editor-Addons gerade verbunden sind – immer die ganze Liste. */

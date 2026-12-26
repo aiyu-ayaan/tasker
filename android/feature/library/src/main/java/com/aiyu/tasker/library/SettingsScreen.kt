@@ -84,6 +84,7 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null
         }
         Group {
             Entry(stringResource(if (account != null) R.string.server_sign_out else R.string.server), (state.phase as? Phase.Open)?.server.orEmpty(), Icons.Rounded.Dns, to(Part.Server))
+            if (account != null && state.boot?.dwell != null) Entry(stringResource(R.string.usage), stringResource(R.string.usage_hint), Icons.Rounded.Feedback, to(Part.Usage))
             Entry(stringResource(R.string.updates), stringResource(R.string.updates_hint), Icons.Rounded.SystemUpdate, to(Part.Updates))
             Entry(stringResource(R.string.about), stringResource(R.string.about_hint), Icons.Rounded.Info, to(Layer.About))
         }
@@ -102,6 +103,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
         Part.Tokens -> if (state.agents == null) R.string.tokens else R.string.agents
         Part.Github -> R.string.github_sync
         Part.Import -> R.string.codecks
+        Part.Usage -> R.string.usage
         Part.Updates -> R.string.updates
         Part.Server -> if (account != null) R.string.server_sign_out else R.string.server
     }
@@ -114,6 +116,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
             Part.Tokens -> state.agents.let { if (it == null) Tokens() else Agents(state, it) }
             Part.Github -> GithubSettings(state)
             Part.Import -> Codecks()
+            Part.Usage -> Group { UsageSettings(state) }
             Part.Updates -> UpdateBlock()
             Part.Server -> Server(state)
         }

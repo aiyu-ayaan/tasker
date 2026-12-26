@@ -16,6 +16,9 @@ services:
       # Optional, see .env.example.
       SERVER_KEY: ${SERVER_KEY:-}
       BACKUP_KEY: ${BACKUP_KEY:-}
+      DWELL_URL: ${DWELL_URL:-}
+      DWELL_APP_KEY: ${DWELL_APP_KEY:-}
+      DWELL_SIGN_KEY: ${DWELL_SIGN_KEY:-}
     volumes:
       - tasker-data:/data
     depends_on:

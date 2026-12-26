@@ -100,6 +100,8 @@ export type Bootstrap = Data & {
   /** Whether there is a live server: notes are edited together, and changes come from there. */
   /** `null` as long as no administrator has set it up. */
   ai?: AiState;
+  /** `null`: no Dwell server is set up. */
+  dwell?: DwellState | null;
   live?: boolean;
   /** What one may do in each project. */
   access: Record<string, ProjectAccess>;
@@ -321,6 +323,7 @@ async function searchArchive(text: string, o: { projectId?: string; offset?: num
 
 export type { Settings } from '@shared/model.js';
 import type { AgentSettings, Cap } from '@shared/agents.js';
+import type { DwellAdmin, DwellState } from '@shared/dwell.js';
 import type { Settings } from '@shared/model.js';
 
 export const api = {
@@ -367,6 +370,11 @@ export const api = {
   uploadBackup: (file: File) => request<{ size: number }>('/api/admin/backup/upload', { method: 'POST', body: file, headers: { 'content-type': 'application/zip' } }),
   restoreBackup: (target: string, name: string, password: string) => post<BackupAdmin>('/api/admin/backup/restore', { target, name, password }),
   /* The AI, for administrators. */
+  dwellToken: () => request<{ token: string | null }>('/api/dwell/token'),
+  answerDwell: (a: { agreed?: boolean; feedbackAsked?: true }) => request<DwellState | null>('/api/dwell', { method: 'PATCH', body: JSON.stringify(a) }),
+  dwellAdmin: () => request<DwellAdmin>('/api/admin/dwell'),
+  setDwell: (patch: Partial<Omit<DwellAdmin, 'hasSignKey'>> & { signKey?: string | null }) => request<DwellAdmin>('/api/admin/dwell', { method: 'PATCH', body: JSON.stringify(patch) }),
+
   ai: () => request<AiAdmin>('/api/admin/ai'),
   setAi: (on: boolean) => request<AiAdmin>('/api/admin/ai', { method: 'PATCH', body: JSON.stringify({ on }) }),
   addAiProvider: (p: z.input<typeof aiProviderBody>) => post<AiAdmin>('/api/admin/ai/providers', p),

@@ -34,7 +34,7 @@ fun SearchScreen(state: TaskerState, onBack: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var all by remember { mutableStateOf(state.scope == TaskerState.ALL) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { focus.requestFocus(); shell.tasker.count("search_used") }
     val project = state.scope.takeIf { it != TaskerState.ALL }
     val q = remember(text) { parseQuery(text) }
     val within = state.projectIds

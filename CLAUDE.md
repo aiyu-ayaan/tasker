@@ -56,6 +56,9 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - Backups hold the whole database, `projekte/` of the image store and the server keys. Anything stored elsewhere has to be added to
   `parts` in `backup.ts` and `applyRestore` in `restore.ts`. `restore.ts` runs before the database opens, so it must not import `db.ts`.
 - AI shows nowhere until an administrator has set it up (`ai` in the start data is `null`), and never in encrypted projects.
+- Usage data and feedback (Dwell) show nowhere until an administrator has set them up (`dwell` in the start data is `null`). Count only the
+  events of `DwellEvents` in `src/shared/dwell.ts`, never content or ids, through `track` (`src/client/dwell.ts`) and `count` (`Tasker.kt`).
+  `dwellSteps` holds the same rules in both clients.
 - `/s/<id>` shows one shared project or page alone (`FILE` in `src/client/file.ts`). What the client hides for viewers
   is convenience; the server refuses it.
 - User-facing text goes in `src/shared/i18n/en.json`, read with `tx('file.key', arg0)`. Never hard-code it.

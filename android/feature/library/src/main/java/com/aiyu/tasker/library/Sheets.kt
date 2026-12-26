@@ -64,7 +64,7 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
         AnimatedVisibility(email.isNotBlank()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 RolePick(role, true) { role = it }; Spacer(Modifier.weight(1f))
-                Button({ act { api.sharePerson(id, email.trim(), role).also { email = "" } } }, enabled = !busy) { Text(stringResource(R.string.add)) }
+                Button({ act { api.sharePerson(id, email.trim(), role).also { email = ""; shell.tasker.count("share_made", mapOf("level" to "person"), id) } } }, enabled = !busy) { Text(stringResource(R.string.add)) }
             }
         }
         for (p in i.people) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -76,7 +76,7 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
         SectionTitle(stringResource(R.string.general_access))
         for ((level, title, hint) in listOf(Triple("restricted", R.string.lv_restricted, R.string.lv_restricted_hint), Triple("account", R.string.lv_account, R.string.lv_account_hint), Triple("everyone", R.string.lv_everyone, R.string.lv_everyone_hint)))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(i.level == level, { act { api.setShareLink(id, level, i.role) } }, enabled = !busy)
+                RadioButton(i.level == level, { act { api.setShareLink(id, level, i.role).also { if (level != "restricted") shell.tasker.count("share_made", mapOf("level" to level), id) } } }, enabled = !busy)
                 Column(Modifier.weight(1f)) { Text(stringResource(title)); Text(stringResource(hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             }
         if (i.level != "restricted") Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.link_may), Modifier.weight(1f)); RolePick(i.role, !busy) { r -> act { api.setShareLink(id, i.level, r) } } }

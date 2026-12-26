@@ -1,3 +1,4 @@
+import { track } from '../dwell.js';
 import { useEffect, useState } from 'react';
 import { asTree, CAPS, inherited, PRESETS, PRESET_NAMES, presetOf, tidy, type AgentConnection, type AgentRequest, type AgentSettings, type Cap, type Preset } from '@shared/agents.js';
 import type { Project } from '@shared/model.js';
@@ -214,7 +215,7 @@ export function Agents() {
         <>
           <h3>{tx('agents.requests')}</h3>
           {asks.map((r) => (
-            <Request key={r.id} request={r} connection={settings.connections.find((t) => t.id === r.tokenId)} projects={projects} busy={busy} onDecide={(d) => void run(() => api.decideAgent(r.id, d))} />
+            <Request key={r.id} request={r} connection={settings.connections.find((t) => t.id === r.tokenId)} projects={projects} busy={busy} onDecide={(d) => void run(() => api.decideAgent(r.id, d)).then((ok) => ok && track('agent_request_decided', { approved: d.approve }))} />
           ))}
         </>
       )}

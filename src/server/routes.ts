@@ -47,6 +47,7 @@ import { agentOf, claim, guard, heard, isOwner, ownedBy, peopleOn, projectRole, 
 import { accessOfAgent, ask, capsFor, claimForAgent, seen, settingsLink, type Agent } from './agents.js';
 import { accessInfo, addPerson, fileOf, openFile, peopleIn, removePerson, setLink, shareInfo } from './shares.js';
 import type { DbCtx } from './db.js';
+import { dwellFor } from './dwell.js';
 import { drawable, renderDrawing } from './drawingImage.js';
 import { createDrawing, drawingPreview, loadDrawings, patchDrawing, removeDrawing } from './drawings.js';
 import { AddonHub, type HubTimes } from './addons.js';
@@ -164,7 +165,7 @@ export function dataRoutes(
 
   /** What of a change a listener gets, here and on the live server. */
   const agentHears = (e: ChangeEvent, to: Audience, agent: Agent): boolean => {
-    if (e.type === 'agents') return false;
+    if (e.type === 'agents' || e.type === 'dwell') return false;
     if ('user' in to || e.type === 'addons') return true;
     const object = e.type === 'upsert' ? (e.object as { id: string; projectId?: string }) : null;
     const about = object?.projectId ? [object.projectId] : object && e.type === 'upsert' && e.kind === 'project' ? [object.id] : to.projects;
@@ -289,7 +290,7 @@ export function dataRoutes(
     const info = accessInfo(ctx, userOf(c).id, boot.projects);
     // An agent learns nothing of what else its person shares or was given.
     if (agent) Object.assign(info, { sharedNotes: [], shared: info.shared.filter((id) => scope.includes(id)) });
-    return c.json({ ...shown, ...info, milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id, agent), live, strays: viaToken ? [] : strayFiles(ctx, scope), keys: viaToken ? {} : keysOf(ctx, scope), ai: viaToken ? null : aiState(ctx, userOf(c).id) });
+    return c.json({ ...shown, ...info, milestoneLog: loadLogs(ctx, scope), addons: addonsFor(userOf(c).id, agent), live, strays: viaToken ? [] : strayFiles(ctx, scope), keys: viaToken ? {} : keysOf(ctx, scope), ai: viaToken ? null : aiState(ctx, userOf(c).id), dwell: viaToken ? null : dwellFor(ctx, userOf(c).id) });
   });
 
   app.get('/archive', (c) => {

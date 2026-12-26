@@ -30,4 +30,6 @@ kotlin {
 dependencies {
     implementation(project(":ui"))
     implementation(project(":editor"))
+    implementation(libs.dwell)
+    implementation(libs.dwell.feedback)
 }

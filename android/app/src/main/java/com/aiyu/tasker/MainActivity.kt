@@ -11,6 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,10 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.tasker.engine.store.Phase
 import com.aiyu.tasker.engine.store.Tasker
+import com.aiyu.tasker.library.DwellPrompt
 import com.aiyu.tasker.library.UpdatePrompt
 import com.aiyu.tasker.onboarding.Onboarding
 import com.aiyu.tasker.ui.LocalShell
@@ -71,6 +75,7 @@ class MainActivity : ComponentActivity() {
                         if (built && !state.starting) started = true
                         AnimatedVisibility(!started, enter = EnterTransition.None, exit = fadeOut()) { Splash(splashSince) { built = true } }
                         if (started) UpdatePrompt()
+                        if (started && phase is Phase.Open) Box(Modifier.fillMaxSize()) { DwellPrompt(state) }
                     }
                 }
             }

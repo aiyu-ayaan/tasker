@@ -1,3 +1,4 @@
+import { track } from '../dwell.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LEVEL_NAME,
@@ -1512,6 +1513,7 @@ function ExportDialog({ book, title, onClose }: { book: Book; title: string; onC
     a.download = tx('designBook.designBookMd', title.replace(/[\\/:*?"<>|]+/g, '_'));
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    track('export_done', { format: 'markdown' }, book.projectId);
     onClose();
   };
   const print = (): void => {
@@ -1522,6 +1524,7 @@ function ExportDialog({ book, title, onClose }: { book: Book; title: string; onC
       window.removeEventListener('afterprint', done);
     };
     window.addEventListener('afterprint', done);
+    track('export_done', { format: 'print' }, book.projectId);
     onClose();
     requestAnimationFrame(() => window.print());
   };

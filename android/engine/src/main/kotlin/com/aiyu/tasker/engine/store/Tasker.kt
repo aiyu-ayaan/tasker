@@ -558,7 +558,7 @@ class Tasker(
             "addons" -> know(boot.copy(addons = e["addons"]!!.jsonArray.map { json.decodeFromJsonElement(AddonPresence.serializer(), it) }))
             "godot" -> s = s.copy(refines = s.refines + (text("taskId") to (text("state") to text("message").ifEmpty { null })))
             "agents" -> scope.launch { runCatching { loadAgents() } }
-            "access", "reload", "drawings" -> {
+            "access", "dwell", "reload", "drawings" -> {
                 peopleAsked.clear()
                 reloading?.cancel()
                 reloading = scope.launch {
@@ -596,17 +596,34 @@ class Tasker(
         s = s.copy(trash = trashBase?.let { outbox.changes.fold(it) { l, c -> c.overTrash?.invoke(l) ?: l } })
     }
 
+    /** The ids in changes, to find out whether they are about an encrypted project. */
+    private fun aboutOf(changes: List<Change>): Array<String?> = changes.flatMap { it.works }.flatMap { w ->
+        when (w) {
+            is Work.Create -> w.input.values.map { (it as? JsonPrimitive)?.contentOrNull }
+            is Work.Edit -> listOf(w.id)
+            is Work.Place -> w.ids
+            is Work.Steps -> w.steps.map { (it["id"] as? JsonPrimitive)?.contentOrNull }
+            else -> emptyList()
+        }
+    }.toTypedArray()
+    /** Something in the queue had to wait since it was last empty. */
+    private var heldBack = false
+
     private val outbox: Outbox = Outbox(
         scope, { show(); keepQueue() },
         refused = { change, e ->
             undone.removeAll { it is Back.Of && it.change === change }
+            count("sync_failed", mapOf("status" to e.status), *aboutOf(listOf(change)))
             scope.launch(start = CoroutineStart.UNDISPATCHED) { sortOut(change, e) }
         },
         held = { e ->
+            heldBack = true
             if (e.status == 401 && s.account != null) ended()
             else say(Notice.Text.Waiting, undo = s.notice?.undo == true)
         },
         settle = { done ->
+            if (heldBack) count("offline_replayed", mapOf("count" to done.size), *aboutOf(done))
+            heldBack = false
             when {
                 // A load that is on its way may not know of them yet.
                 done.all { it.known } && !s.loading -> true
@@ -688,11 +705,29 @@ class Tasker(
     /** Shows it at once and sends it when its turn comes. [undoable]: "Undo" takes it back. */
     private fun queue(change: Change, undoable: Boolean) {
         if (!keepable(change)) return
+        countChange(change)
         val before = base?.overlaid()
         val trash = s.trash
         outbox.add(change)
         val after = s.boot
         if (undoable) remember(Back.Of(change, after, if (change.over == null || after == null) emptyList() else before?.lostIn(after).orEmpty(), trash?.entries.orEmpty() - s.trash?.entries.orEmpty().toSet()))
+    }
+
+    /** `item_changed`, one event per kind of thing done, with how many. Creating is `item_created`. */
+    private fun countChange(change: Change) {
+        val done = change.works.flatMap { w ->
+            when (w) {
+                is Work.Edit -> listOf(changeProps("edit", w.kind, w.changes) to 1)
+                is Work.Steps -> w.steps.map { changeProps((it["op"] as JsonPrimitive).content, (it["kind"] as? JsonPrimitive)?.contentOrNull, it["changes"] as? JsonObject) to 1 }
+                is Work.Place -> listOf(changeProps("move", "task", null) to w.ids.size)
+                is Work.Restore -> listOf(changeProps("restore", null, null) to 1)
+                is Work.Empty -> listOf(changeProps("empty_trash", null, null) to w.trashIds.size)
+                else -> emptyList()
+            }
+        }
+        done.groupBy({ it.first }, { it.second }).forEach { (props, counts) ->
+            count("item_changed", props + mapOf("count" to counts.sum(), "view" to s.view.id), *aboutOf(listOf(change)))
+        }
     }
 
     /** Of an encrypted project this device has no key for, only what is not text can be changed. */
@@ -742,8 +777,10 @@ class Tasker(
     }
 
     /** Creates something and answers with its id at once. */
-    private fun make(kind: String, input: JsonObject): Work.Create =
-        Work.Create(kind, JsonObject(input + ("id" to JsonPrimitive(ownId(kind)))))
+    private fun make(kind: String, input: JsonObject): Work.Create {
+        count("item_created", mapOf("kind" to kind, "view" to s.view.id) + picked(input), *input.values.map { (it as? JsonPrimitive)?.contentOrNull }.toTypedArray())
+        return Work.Create(kind, JsonObject(input + ("id" to JsonPrimitive(ownId(kind)))))
+    }
 
     private fun nameOf(input: JsonObject): String = listOf("title", "name", "term").firstNotNullOfOrNull { (input[it] as? JsonPrimitive)?.contentOrNull?.ifEmpty { null } }.orEmpty()
 
@@ -757,6 +794,7 @@ class Tasker(
     }
 
     private fun takeBack(back: Back.Of) {
+        count("item_changed", mapOf("action" to "undo", "count" to 1, "view" to s.view.id), *aboutOf(listOf(back.change)))
         val change = back.change
         if (!outbox.cancel(change)) {
             val made = change.works.filterIsInstance<Work.Create>().map { it.kind to it.id }
@@ -1776,6 +1814,7 @@ class Tasker(
     /** Asks the AI about a text in this page or item. `onText` gets each piece, not on the thread of the surface. Answers whether it was cut. */
     suspend fun askAi(id: String, action: String, text: String, more: String, onText: (String) -> Unit): Boolean {
         fun left(n: Int?) { base?.let { b -> know(b.copy(ai = b.ai?.copy(left = n))) } }
+        count("ai_used", mapOf("action" to action), id)
         return try {
             net.askAi(id, action, text, more, onText).also { left(it.left) }.cut
         } catch (e: ApiException) {
@@ -1909,6 +1948,26 @@ class Tasker(
             s = s.copy(phase = phase.copy(failed = e.message))
         }
     }
+
+    /* ---- Usage data and feedback */
+
+    /** Set as long as the person agreed to usage data. */
+    var onCount: ((String, Map<String, Any?>) -> Unit)? = null
+
+    /** The events of `DwellEvents` in `src/shared/dwell.ts`. [about]: ids of what it happened in; of an encrypted project nothing is counted. */
+    fun count(event: String, props: Map<String, Any?> = emptyMap(), vararg about: String?) {
+        if (about.none { sealer.projectOf(it) != null }) onCount?.invoke(event, props)
+    }
+
+    suspend fun answerDwell(agreed: Boolean? = null, feedbackAsked: Boolean = false) {
+        val now = net.send("PATCH", "/api/dwell", obj(*listOfNotNull(agreed?.let { "agreed" to it }, if (feedbackAsked) "feedbackAsked" to true else null).toTypedArray()))
+        base?.let { know(it.copy(dwell = if (now is JsonObject) json.decodeFromJsonElement(DwellState.serializer(), now) else null)) }
+    }
+
+    /** The answer about usage data, given in the question or in the settings. */
+    fun shareUsage(agreed: Boolean) = quietly { answerDwell(agreed) }
+
+    suspend fun dwellToken(): String? = (net.send("GET", "/api/dwell/token").jsonObject["token"] as? JsonPrimitive)?.contentOrNull
 
     /* ---- AI agents */
 

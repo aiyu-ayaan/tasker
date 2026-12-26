@@ -1,3 +1,4 @@
+import { track } from '../dwell.js';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { EditorState } from 'prosemirror-state';
@@ -78,6 +79,7 @@ export function AskAi({
     setGone(false);
     setWants(null);
     setState('running');
+    track('ai_used', { action: what.action });
     try {
       const { cut } = await askAi({ id, ...what, text }, (piece) => !mine.signal.aborted && setAnswer((a) => a + piece), mine.signal);
       if (cut) setError(tx('ai.cut'));

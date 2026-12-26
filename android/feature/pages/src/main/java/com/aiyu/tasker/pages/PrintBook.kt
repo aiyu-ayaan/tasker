@@ -72,6 +72,7 @@ internal suspend fun printBook(context: Context, shell: Shell, state: TaskerStat
         )
     }
     if (missing) Toast.makeText(context, R.string.print_missing, Toast.LENGTH_LONG).show()
+    shell.tasker.count("export_done", mapOf("format" to "print"), project?.id)
     val web = WebView(context)
     printing = web
     web.webViewClient = object : WebViewClient() {

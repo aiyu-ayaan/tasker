@@ -334,6 +334,9 @@ machine only.
   with its password, or later in the settings. Two accounts are never joined just because the email is the same.
 - An access token never has more rights than the person who created it, and starts with none: what an AI agent may read,
   create, edit or delete is set per project under Settings, AI agents. Agents can ask for access there.
+- Usage data and feedback are off. With a [Dwell](https://github.com/aiyu-ayaan/Dwell) server of your own you can switch
+  them on under `/admin`. Each person is asked first and can turn usage data off in the settings, for all their devices
+  at once. Titles, texts, names and emails are never sent, and of encrypted projects nothing is counted.
 - Sign-in locks for 15 minutes after 10 failed attempts. One address can create 5 accounts per hour.
 - Forgotten password: the administrator creates a one-time link under `/admin`. For the administrator's own
   password, `docker compose exec tasker node dist/server/index.js reset-password` prints such a link.
