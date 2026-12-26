@@ -705,11 +705,29 @@ class Tasker(
     /** Shows it at once and sends it when its turn comes. [undoable]: "Undo" takes it back. */
     private fun queue(change: Change, undoable: Boolean) {
         if (!keepable(change)) return
+        countChange(change)
         val before = base?.overlaid()
         val trash = s.trash
         outbox.add(change)
         val after = s.boot
         if (undoable) remember(Back.Of(change, after, if (change.over == null || after == null) emptyList() else before?.lostIn(after).orEmpty(), trash?.entries.orEmpty() - s.trash?.entries.orEmpty().toSet()))
+    }
+
+    /** `item_changed`, one event per kind of thing done, with how many. Creating is `item_created`. */
+    private fun countChange(change: Change) {
+        val done = change.works.flatMap { w ->
+            when (w) {
+                is Work.Edit -> listOf(changeProps("edit", w.kind, w.changes) to 1)
+                is Work.Steps -> w.steps.map { changeProps((it["op"] as JsonPrimitive).content, (it["kind"] as? JsonPrimitive)?.contentOrNull, it["changes"] as? JsonObject) to 1 }
+                is Work.Place -> listOf(changeProps("move", "task", null) to w.ids.size)
+                is Work.Restore -> listOf(changeProps("restore", null, null) to 1)
+                is Work.Empty -> listOf(changeProps("empty_trash", null, null) to w.trashIds.size)
+                else -> emptyList()
+            }
+        }
+        done.groupBy({ it.first }, { it.second }).forEach { (props, counts) ->
+            count("item_changed", props + mapOf("count" to counts.sum(), "view" to s.view.id), *aboutOf(listOf(change)))
+        }
     }
 
     /** Of an encrypted project this device has no key for, only what is not text can be changed. */
@@ -760,7 +778,7 @@ class Tasker(
 
     /** Creates something and answers with its id at once. */
     private fun make(kind: String, input: JsonObject): Work.Create {
-        count("item_created", mapOf("kind" to kind), *input.values.map { (it as? JsonPrimitive)?.contentOrNull }.toTypedArray())
+        count("item_created", mapOf("kind" to kind, "view" to s.view.id) + picked(input), *input.values.map { (it as? JsonPrimitive)?.contentOrNull }.toTypedArray())
         return Work.Create(kind, JsonObject(input + ("id" to JsonPrimitive(ownId(kind)))))
     }
 
@@ -776,6 +794,7 @@ class Tasker(
     }
 
     private fun takeBack(back: Back.Of) {
+        count("item_changed", mapOf("action" to "undo", "count" to 1, "view" to s.view.id), *aboutOf(listOf(back.change)))
         val change = back.change
         if (!outbox.cancel(change)) {
             val made = change.works.filterIsInstance<Work.Create>().map { it.kind to it.id }

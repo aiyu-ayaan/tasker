@@ -1,4 +1,5 @@
 import { track } from './dwell.js';
+import { changesOf, picked } from '../shared/dwell.js';
 import type { AgentSettings } from '@shared/agents.js';
 import type { Github } from '@shared/github.js';
 import { decrypt, encrypt } from './encryption.js';
@@ -2021,7 +2022,7 @@ function worked(title: string, works: Work[], many?: number, key = newKey(), the
 /** Creates something and answers with its id at once. */
 export function make(kind: Kind, input: Fields): string {
   const id = ownId(kind);
-  track('item_created', { kind }, ...Object.values(input));
+  track('item_created', { kind, view: useStore.getState().view, ...picked(input) }, ...Object.values(input));
   queue(worked(nameOf(input), [{ do: 'create', kind, input: { ...input, id } }]), null, false);
   return id;
 }
@@ -2029,6 +2030,7 @@ export function make(kind: Kind, input: Fields): string {
 /** Shows it at once and sends it when its turn comes. Without a message what one sees says enough. */
 function queue(change: Change, message: string | null, undoable: boolean): void {
   const before = useStore.getState();
+  for (const c of changesOf(change.works ?? [])) track('item_changed', { ...c, view: before.view }, ...aboutOf(change));
   outbox.add(change);
   const after = useStore.getState();
   change.kept ??= !!change.works && !!before.boot && !!after.boot && mayCopy() && (localCopy.guarded || mayKeep(change.works, [before.boot, after.boot]));
@@ -2036,6 +2038,7 @@ function queue(change: Change, message: string | null, undoable: boolean): void 
   const lost = before.boot && after.boot ? lostIn(before.boot, after.boot) : {};
   const entries = (before.trash ?? []).filter((e) => !after.trash?.includes(e));
   const back = (): void => {
+    track('item_changed', { action: 'undo', count: 1, view: useStore.getState().view }, ...aboutOf(change));
     if (!outbox.cancel(change)) {
       const is = before.boot && after.boot ? lostIn(after.boot, before.boot) : {};
       const taking = undoing(change, { key: change.key, was: lost, is }, newKey(), entries);

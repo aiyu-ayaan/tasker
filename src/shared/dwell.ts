@@ -44,7 +44,9 @@ export const dwellBody = z.object({ agreed: z.boolean(), feedbackAsked: z.litera
  */
 export type DwellEvents = {
   view_opened: { view: string };
-  item_created: { kind: string };
+  item_created: { kind: string; view: string } & Picked;
+  /** Everything else done to something: `edit`, `patch`, `move`, `archive`, `trash`, `restore`, `undo` and the like. */
+  item_changed: ChangeProps & { view: string };
   search_used: Record<string, never>;
   share_made: { level: string };
   ai_used: { action: string };
@@ -55,3 +57,37 @@ export type DwellEvents = {
   /** The server refused a change; `status` is the HTTP status. */
   sync_failed: { status: number };
 };
+
+/** The fields whose value may be counted too: fixed lists, never something a person wrote. */
+const COUNTED = ['status', 'prio', 'maturity', 'mode'] as const;
+type Picked = { [K in (typeof COUNTED)[number]]?: string | number };
+export type ChangeProps = { action: string; kind?: string; field?: string; count: number } & Picked;
+
+export function picked(fields: object): Picked {
+  const out: Picked = {};
+  for (const k of COUNTED) {
+    const v = (fields as Record<string, unknown>)[k];
+    if (typeof v === 'number' || (typeof v === 'string' && /^[a-z]+$/.test(v))) out[k] = v;
+  }
+  return out;
+}
+
+/** What a change did, one entry per kind of thing done, with how many. Creating is `item_created`. `Dwell.kt` has the same rules. */
+export function changesOf(works: readonly object[]): ChangeProps[] {
+  const found = new Map<string, ChangeProps>();
+  const add = (action: string, kind: string | undefined, changes: object | undefined, count: number): void => {
+    const names = Object.keys(changes ?? {});
+    const props = { action, ...(kind ? { kind } : {}), ...(names.length ? { field: names.length === 1 ? names[0]! : 'several', ...picked(changes!) } : {}) };
+    const key = JSON.stringify(props);
+    found.set(key, { ...props, count: (found.get(key)?.count ?? 0) + count });
+  };
+  type Loose = { do: string; kind?: string; changes?: object; ids?: unknown[]; trashIds?: unknown[]; steps?: { op: string; kind?: string; changes?: object }[] };
+  for (const w of works as readonly Loose[]) {
+    if (w.do === 'edit') add('edit', w.kind, w.changes, 1);
+    else if (w.do === 'steps') for (const s of w.steps ?? []) add(s.op, s.kind, s.changes, 1);
+    else if (w.do === 'place') add('move', 'task', undefined, w.ids?.length ?? 0);
+    else if (w.do === 'restore') add('restore', undefined, undefined, 1);
+    else if (w.do === 'empty') add('empty_trash', undefined, undefined, w.trashIds?.length ?? 0);
+  }
+  return [...found.values()];
+}
