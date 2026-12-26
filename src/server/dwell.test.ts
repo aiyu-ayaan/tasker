@@ -109,3 +109,18 @@ describe('dwell', () => {
     assert.equal((await send('GET', '/api/dwell/token', undefined, token)).status, 401);
   });
 });
+
+describe('Dwell in development', () => {
+  it('takes the app of the environment over the one stored in the database', async () => {
+    await send('PATCH', '/api/admin/dwell', { url: 'https://live.example.com', appKey: 'app_live' });
+    Object.assign(process.env, { DWELL_ENV_WINS: '1', DWELL_URL: 'https://dev.example.com', DWELL_APP_KEY: 'app_dev' });
+    try {
+      assert.equal((await state())!['appKey'], 'app_dev');
+    } finally {
+      delete process.env['DWELL_ENV_WINS'];
+      delete process.env['DWELL_URL'];
+      delete process.env['DWELL_APP_KEY'];
+    }
+    assert.equal((await state())!['appKey'], 'app_live');
+  });
+});

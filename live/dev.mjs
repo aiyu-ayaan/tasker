@@ -8,6 +8,9 @@ import concurrently from 'concurrently';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
+// Development counts into the Dwell app of `.env`, whatever the database says.
+process.env.DWELL_ENV_WINS = '1';
+
 if (process.argv.includes('--demo')) {
   Object.assign(process.env, { DATABASE_PATH: './data/demo.db', LIVE_DATABASE_PATH: './data/demo-live.db' });
   const seeded = spawnSync('pnpm', ['exec', 'tsx', 'src/server/seedDemo.ts'], { stdio: 'inherit', shell: process.platform === 'win32' });

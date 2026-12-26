@@ -13,14 +13,16 @@ const own = (userId: string, what: 'agreed' | 'feedbackAsked'): string => `user.
 
 /** What `/admin` leaves empty can come from the environment. */
 const env = (name: string): string => process.env[name]?.trim() ?? '';
+/** `pnpm dev` sets this: a database with the live setup (a restore, a copy) must not send into the live Dwell app. */
+const pinned = (): boolean => env('DWELL_ENV_WINS') === '1' && !!env('DWELL_URL') && !!env('DWELL_APP_KEY');
 const signKey = (ctx: DbCtx): string | null => {
-  const sealed = getSetting(ctx, SIGN_KEY);
+  const sealed = pinned() ? null : getSetting(ctx, SIGN_KEY);
   return sealed ? openSecret(ctx, SIGN_KEY, sealed) : env('DWELL_SIGN_KEY') || null;
 };
 
 export const dwellAdmin = (ctx: DbCtx): DwellAdmin => ({
-  url: getSetting(ctx, 'dwell.url') || env('DWELL_URL'),
-  appKey: getSetting(ctx, 'dwell.appKey') || env('DWELL_APP_KEY'),
+  url: pinned() ? env('DWELL_URL') : getSetting(ctx, 'dwell.url') || env('DWELL_URL'),
+  appKey: pinned() ? env('DWELL_APP_KEY') : getSetting(ctx, 'dwell.appKey') || env('DWELL_APP_KEY'),
   analytics: getSetting(ctx, 'dwell.analytics') !== '0',
   feedback: getSetting(ctx, 'dwell.feedback') !== '0',
   // Of the key only whether there is one: it does not leave the server again.
