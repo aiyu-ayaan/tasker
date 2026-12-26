@@ -182,7 +182,7 @@ The nearest value wins: the repository's file, then your global file, then the p
 
 ## Update and remove
 
-The current version is **0.1.0**; [CHANGELOG.md](CHANGELOG.md) says what each one changed.
+The current version is **0.2.0**; [CHANGELOG.md](CHANGELOG.md) says what each one changed.
 
 | Agent | Update | Remove |
 | --- | --- | --- |

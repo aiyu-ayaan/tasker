@@ -3,8 +3,9 @@
 The version stands in `plugin.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`. An agent fetches an
 update only when it changes.
 
-### Not released yet
+## 0.2.0 (2026-12-26)
 
+- The plugin now comes from `aiyu-ayaan/tasker`. From 0.1.0: remove the marketplace `tasker-agent` and add it again
 - The rules say how an agent asks for access to a project and what it tells you
 - Claude Code: status line, toasts and the pane `/tasker` with the state of the project
 
