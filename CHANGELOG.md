@@ -1,3 +1,43 @@
+## v0.0.1-alpha.5 (2026-12-26)
+
+- feat: usage data and feedback through Dwell (#57)
+- chore(agent-plugin): version 0.2.0
+- chore: install the agent plugin from this repository
+- feat(server): connections from before the permissions start with no access and ask like new ones
+- fix(android): the buttons for agent access show their whole text
+- fix: open the agents screen on a phone too, show what an agent may do in a project it made
+- docs: permissions of AI agents
+- README, changelog: access and project state
+- Rules: how an agent asks for access and tells the user
+- Claude Code: status line, toasts and the pane /tasker with the state of the project
+- feat(android): settings screen for the permissions of AI agents
+- feat(android): engine knows the permissions and requests of AI agents
+- feat(web): settings screen for the permissions and requests of AI agents
+- feat(mcp): tools for an agent to see its access, ask for more and read the state of a project
+- feat(server): what a token may do is decided per project, nothing by default
+- docs: prompts to set up a project and to move one into Tasker (#54)
+- README: plain wording, fewer badges
+- docs: plainer README: no emojis, fewer badges, no sales table (#53)
+- README: header, why, quick start
+- docs: README restructured: header, quick start, AI agents, folded details; the offline queue is kept on the device (#52)
+- Version 0.1.0: changelog, one version checked in every manifest, how to release, icon
+- docs: link the published agent plugin (#51)
+- Publish: MIT licence and the address on GitHub
+- README: connect, install, check, settings, update and remove, faults, and what it looks like in Tasker
+- Pictures: the workflow, the structure and the way in as SVG, three screens of an example project
+- Rules: name the tool that takes the changelog, update_task drops it without an error
+- Rules: end on the changelog and the status page, small models forgot them in later sessions
+- Hook: the sentence also asks for the status page and the saved IDs, small models left both out
+- Hook: say in one sentence that the layout is decided, small models asked all the same
+- Rules: own project per repository, task before the first edit, no question when layout is set
+- Rules: update Tasker live, in the step where something happens
+- Rewrite the rules: design book, done check, precedence, folder structure
+- Add the README with one way to install per agent
+- Package the rules for Claude Code, Codex, Copilot and Antigravity
+- Escape the rules the same way in every awk
+- Add the session start hook that prints the rules, with its test
+- Add the tracking rules as one shared AGENTS.md
+
 ## v0.0.1-alpha.4 (2026-12-25)
 
 - !alpha: Android dragging and editor gaps, AI limits and fixes since alpha.3
