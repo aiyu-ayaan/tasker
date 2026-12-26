@@ -44,6 +44,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 | `src/shared/` | Types, zod schemas, pure logic used by both; `i18n/` strings |
 | `db/` | Drizzle schema and migrations |
 | `android/` | Native client (Kotlin, Compose). Modules and build in `android/README.md`, state of the work in Tasker |
+| `agent-plugin/` | Plugin for coding agents (rules, hook, Claude Code mod); marketplace file in `.claude-plugin/` at the root. `sh agent-plugin/tests/session-start.sh`, `claude plugin test agent-plugin` |
 | `electron/` | Thin client: asks for a server URL and loads it. No data, no bundled server |
 
 ## Rules

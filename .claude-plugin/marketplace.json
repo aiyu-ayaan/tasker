@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "tasker-agent",
-      "source": "./",
+      "source": "./agent-plugin",
       "description": "Makes AI agents record plans, tasks, decisions and docs in Tasker"
     }
   ]

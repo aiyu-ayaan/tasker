@@ -71,11 +71,11 @@ Tasker has an MCP endpoint. Claude Code, Antigravity, Codex, GitHub Copilot, Ope
 tasks, releases, the design book and files, and there is a guide for moving a whole folder in. The ready command for
 each agent is in **Settings, AI agents**.
 
-The [Tasker agent plugin](https://github.com/aiyu-ayaan/tasker-agent-plugin) adds a session start hook. It gives the
+The [Tasker agent plugin](agent-plugin/README.md) adds a session start hook. It gives the
 agent the rules for writing plans, tasks, decisions and docs into Tasker. In Claude Code:
 
 ```sh
-claude plugin marketplace add aiyu-ayaan/tasker-agent-plugin
+claude plugin marketplace add aiyu-ayaan/tasker
 claude plugin install tasker-agent@tasker-agent
 ```
 

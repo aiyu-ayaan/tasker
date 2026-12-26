@@ -7,9 +7,6 @@
 A plugin that makes AI coding agents record plans, tasks, decisions and docs in
 [Tasker](https://github.com/aiyu-ayaan/tasker), from the start of every session.
 
-[![Version](https://img.shields.io/github/v/release/aiyu-ayaan/tasker-agent-plugin?label=version&logo=github)](https://github.com/aiyu-ayaan/tasker-agent-plugin/releases)
-[![License: MIT](https://img.shields.io/github/license/aiyu-ayaan/tasker-agent-plugin)](LICENSE)
-
 [Quick start](#quick-start) · [Install](#install) · [In Tasker](#what-it-looks-like-in-tasker) · [Settings](#settings) · [Help](#when-something-is-wrong)
 
 </div>
@@ -28,7 +25,7 @@ under **Settings, AI agents**, then:
 
 ```sh
 claude mcp add --transport http --scope user tasker https://tasker.example.com/mcp --header "Authorization: Bearer <token>"
-claude plugin marketplace add aiyu-ayaan/tasker-agent-plugin
+claude plugin marketplace add aiyu-ayaan/tasker
 claude plugin install tasker-agent@tasker-agent
 ```
 
@@ -65,14 +62,14 @@ Use **one** way per agent, or the rules are loaded twice.
 **Claude Code**
 
 ```sh
-claude plugin marketplace add aiyu-ayaan/tasker-agent-plugin
+claude plugin marketplace add aiyu-ayaan/tasker
 claude plugin install tasker-agent@tasker-agent --config layout=nested --config "parent=My projects"
 ```
 
 **Codex**
 
 ```sh
-codex plugin marketplace add aiyu-ayaan/tasker-agent-plugin
+codex plugin marketplace add aiyu-ayaan/tasker
 codex plugin add tasker-agent@tasker-agent
 ```
 
@@ -81,15 +78,15 @@ Then open `/hooks` in Codex and trust the hook. Until then it does not run.
 **GitHub Copilot CLI**
 
 ```sh
-copilot plugin marketplace add aiyu-ayaan/tasker-agent-plugin
+copilot plugin marketplace add aiyu-ayaan/tasker
 copilot plugin install tasker-agent@tasker-agent
 ```
 
 **Antigravity**, from a local copy:
 
 ```sh
-git clone https://github.com/aiyu-ayaan/tasker-agent-plugin
-agy plugin install tasker-agent-plugin
+git clone https://github.com/aiyu-ayaan/tasker
+agy plugin install tasker/agent-plugin
 ```
 
 **OpenCode, Cursor and any other agent that reads `AGENTS.md`**: copy [`rules/AGENTS.md`](rules/AGENTS.md) into your
@@ -221,7 +218,8 @@ The rules were tried in small example repositories with two Claude models, one t
 ## Contributing
 
 Issues and pull requests are welcome. To change what agents do, change [`rules/AGENTS.md`](rules/AGENTS.md) and run
-`sh tests/session-start.sh`.
+`sh tests/session-start.sh`. Paths here are relative to `agent-plugin/`; the marketplace file is
+`.claude-plugin/marketplace.json` at the root of the repository.
 
 <details>
 <summary><b>Releasing a new version</b></summary>
@@ -229,7 +227,7 @@ Issues and pull requests are welcome. To change what agents do, change [`rules/A
 1. Change the number in `plugin.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
 2. Add a section with that number at the top of `CHANGELOG.md`.
 3. Run `sh tests/session-start.sh`; it fails if the four differ.
-4. Commit, push, then `gh release create v<number> --title v<number> --notes "..."`.
+4. Commit and push. Make no GitHub release: the releases of this repository are those of the Tasker app.
 
 </details>
 

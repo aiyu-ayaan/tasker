@@ -11,3 +11,4 @@ import
 *.db
 *.db-*
 live/target
+agent-plugin
