@@ -1,0 +1,12 @@
+{
+  "name": "tasker-agent",
+  "owner": { "name": "aiyu-ayaan" },
+  "description": "Rules that make AI agents work with Tasker",
+  "plugins": [
+    {
+      "name": "tasker-agent",
+      "source": "./",
+      "description": "Makes AI agents record plans, tasks, decisions and docs in Tasker"
+    }
+  ]
+}

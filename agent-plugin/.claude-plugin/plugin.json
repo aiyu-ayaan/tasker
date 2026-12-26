@@ -1,0 +1,20 @@
+{
+  "name": "tasker-agent",
+  "version": "0.1.0",
+  "description": "Makes AI agents record plans, tasks, decisions and docs in Tasker, from the start of every session",
+  "author": { "name": "aiyu-ayaan" },
+  "hooks": "./hooks/mod.json",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "layout": {
+      "type": "string",
+      "title": "Project layout",
+      "description": "nested = a sub-project under a parent, single = a standalone project. Empty = the agent asks."
+    },
+    "parent": {
+      "type": "string",
+      "title": "Parent project",
+      "description": "Name of the parent project in Tasker. Only for the layout nested."
+    }
+  }
+}
