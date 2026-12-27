@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { DIAGRAM, diagramLevel, FOLDER_ICON } from '@shared/diagrams.js';
 import type { Note } from '@shared/model.js';
 import { notePath } from '@shared/notes.js';
@@ -15,9 +15,6 @@ const KINDS = [
   'timeline', 'journey', 'git', 'kanban', 'requirement', 'quadrant', 'pie', 'chart', 'sankey', 'block',
 ] as const;
 
-/** The folder that was open per scope, so that the way back from a page leads there. */
-const lastFolder = new Map<string, string | null>();
-
 /** All diagrams of the open project. They live in pages, so any other page can show them, and agents can write them. */
 export function Diagrams() {
   const s = useStore();
@@ -25,13 +22,10 @@ export function Diagrams() {
   const ids = scopeProjectIds(s);
   const notes = s.boot?.notes;
   const scoped = useMemo(() => (notes ?? []).filter((n) => ids.includes(n.projectId)), [notes, ids.join()]);
-  const [folder, setFolder] = useState(() => lastFolder.get(s.scope) ?? null);
-  const go = (id: string | null): void => {
-    lastFolder.set(s.scope, id);
-    setFolder(id);
-  };
+  // In the address, so that the way back and a reload lead there.
+  const go = (folder: string | null): void => useStore.setState({ folder });
   // Gone or in another project: back to the top.
-  const at = scoped.find((n) => n.id === folder) ?? null;
+  const at = scoped.find((n) => n.id === s.folder) ?? null;
   const { folders, cards } = useMemo(() => diagramLevel(scoped, at?.id ?? null), [scoped, at]);
   const projectId = at?.projectId ?? projectFor(s, 'notes');
   const may = !!projectId && mayEdit(s, projectId, 'notes');
@@ -50,7 +44,11 @@ export function Diagrams() {
       ...targets.map((n) => ({ label: notePath(scoped, n.id).map(noteTitle).join(' / '), onSelect: to(n.id) })),
     ];
     const open: MenuItem = { label: tx('diagrams.openPage'), onSelect: () => s.reveal(note.id) };
-    return [open, ...(mayEdit(s, note.projectId, 'notes') && move.length ? [{ label: tx('gallery.moveToFolder'), sub: move }] : []), { sep: true }, ...noteMenu(note)];
+    const rename = (title: string): void => {
+      if (title.trim() && title.trim() !== note.title) void s.patch('note', note.id, { title: title.trim() });
+    };
+    const may = mayEdit(s, note.projectId, 'notes');
+    return [open, ...(may ? [{ label: tx('rowMenu.rename'), sub: [{ input: tx('diagrams.name'), value: note.title, focus: true, onSubmit: rename }] }] : []), ...(may && move.length ? [{ label: tx('gallery.moveToFolder'), sub: move }] : []), { sep: true }, ...noteMenu(note)];
   };
   const more = (note: Note) => (
     <button className="btn ghost diagram-more" aria-haspopup="menu" aria-label={tx('diagrams.more', noteTitle(note))} onClick={(e) => menu.openAt(e.currentTarget, menuOf(note), e.detail === 0)}>

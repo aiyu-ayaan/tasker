@@ -398,6 +398,8 @@ type State = {
   /** Takes oneself off the list of a project or page somebody else shared. */
   leave: (id: string) => Promise<void>;
   setSharing: (id: string | null) => void;
+  /** The folder open in the tab Diagrams, a page; `null`: the top. */
+  folder: string | null;
   /** The desktop app runs the server for one person: nobody to share with. */
   local: boolean;
   showEncryption: (id: string | null) => void;
@@ -525,6 +527,7 @@ export const useStore = create<State>((set, get) => ({
     }
   },
   setSharing: (sharing) => set({ sharing }),
+  folder: null,
   local: false,
   showEncryption: (encryption) => set({ encryption }),
   github: null,
@@ -628,6 +631,7 @@ export const useStore = create<State>((set, get) => ({
     set({
       scope,
       ...(stays ? {} : { note: null }),
+      folder: null,
       ...(scope === 'all' ? {} : { lastProject: scope }),
       selected: null,
       editing: null,

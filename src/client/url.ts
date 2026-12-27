@@ -28,6 +28,7 @@ type S = ReturnType<typeof useStore.getState>;
 const PARAMS = { tag: 'label', markId: 'markierung', status: 'status' } as const;
 const TASK = 'task';
 const PAGE = 'page';
+const FOLDER = 'folder';
 const FILTER_KEYS = ['tag', 'markId', 'status'] as const;
 
 /** Ein unbekannter Status in der Adresse zählt wie keiner. */
@@ -93,6 +94,7 @@ const format = (s: S): string => {
   }
   const beside = inNotes ? selected : note;
   if (beside) q.set(inNotes ? TASK : PAGE, beside);
+  if (view === 'diagrams' && s.folder) q.set(FOLDER, s.folder);
   // Ein abgelöster Inspektor bleibt einer, auch nach F5 und beim Folgen eines Links.
   keepDetached(q);
   const search = q.toString();
@@ -101,7 +103,7 @@ const format = (s: S): string => {
 
 /** Was man angesteuert hat – ohne die Frage, wie die Adresse es schreibt. */
 const intent = (s: S): string =>
-  [s.scope, s.view, s.selected, s.note, ...FILTER_KEYS.map((k) => s.filter[k] ?? '')].join('|');
+  [s.scope, s.view, s.selected, s.note, s.view === 'diagrams' && s.folder, ...FILTER_KEYS.map((k) => s.filter[k] ?? '')].join('|');
 
 const here = (): string => location.pathname + location.search;
 
@@ -193,6 +195,7 @@ export function syncUrl(): void {
       useStore.setState({
         ...place,
         view,
+        folder: new URLSearchParams(location.search).get(FOLDER),
         // Ein unbekanntes Projekt fängt `load` ab und fällt auf „Alle Projekte“ zurück.
         ...(place.scope !== 'all' ? { lastProject: place.scope } : {}),
         // Das Archiv gilt je Projekt; nach einem Wechsel neu holen.
