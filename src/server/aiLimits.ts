@@ -1,5 +1,6 @@
 import type { AiState } from '../shared/ai.js';
 import type { DbCtx } from './db.js';
+import { LOCAL_KEY } from './env.js';
 import { getSetting } from './settings.js';
 
 /** Who may ask the AI how often. */
@@ -9,12 +10,12 @@ export const aiOn = (ctx: DbCtx): boolean =>
 
 const today = (): string => new Date().toISOString().slice(0, 10);
 
-/** Strongest first: unlimited for the person, unlimited for the group, the person's number, the group's. */
+/** Nobody limits the one person of the desktop app, who pays for it. Otherwise strongest first: unlimited for the person, unlimited for the group, the person's number, the group's. */
 export function limitOf(ctx: DbCtx, userId: string): number | null {
   const own = ctx.sqlite.prepare('SELECT group_id, per_day, unlimited FROM ai_person WHERE user_id = ?').get(userId) as
     | { group_id: string | null; per_day: number | null; unlimited: number }
     | undefined;
-  if (own?.unlimited) return null;
+  if (LOCAL_KEY || own?.unlimited) return null;
   const group = ctx.sqlite
     .prepare('SELECT per_day FROM ai_group WHERE id = ? OR is_default = 1 ORDER BY is_default LIMIT 1')
     .get(own?.group_id ?? '') as { per_day: number | null };
