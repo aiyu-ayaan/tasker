@@ -40,6 +40,8 @@ class CopyTest {
     @Volatile private var hidden = false
     /** Somebody makes a project as soon as the app listens. */
     @Volatile private var late = false
+    /** The session comes back over https only. */
+    @Volatile private var secure = false
     @Volatile private var listened = false
 
     private fun task(id: String, title: String, version: Int = 1, project: String = "p", desc: String = "") =
@@ -58,6 +60,7 @@ class CopyTest {
                 if (path == "/api/login") user = "u".takeIf { "a@b.c" in request.body!!.utf8() } ?: "other"
                 if (path == "/api/bootstrap" && request.url.queryParameter("file") != null)
                     return MockResponse(200, body = "{\"projects\":[{\"id\":\"g\",\"name\":\"Shared\"}]}")
+                if (secure && request.headers["Cookie"] == null && path != "/api/login") return MockResponse(401, body = """{"error":"no session"}""")
                 val who = user ?: return MockResponse(401, body = """{"error":"no session"}""")
                 val body = request.body?.utf8().orEmpty()
                 if (request.method != "GET" && path !in setOf("/api/login", "/api/logout")) {
@@ -70,7 +73,7 @@ class CopyTest {
                 }
                 if (noData && path == "/api/bootstrap") return gone
                 return when (path) {
-                    "/api/me", "/api/login" -> MockResponse(200, okhttp3.Headers.headersOf("Set-Cookie", "tasker_session=x; Path=/; Max-Age=3600"), """{"account":{"id":"$who","email":"$who@b.c"}}""")
+                    "/api/me", "/api/login" -> MockResponse(200, okhttp3.Headers.headersOf("Set-Cookie", "tasker_session=x; Path=/; Max-Age=3600${if (secure) "; Secure" else ""}"), """{"account":{"id":"$who","email":"$who@b.c"}}""")
                     "/api/settings", "/api/logout" -> MockResponse(200, body = "{}")
                     "/api/events" -> if (!late) MockResponse(404, body = "{}") else {
                         listened = true
@@ -226,6 +229,17 @@ class CopyTest {
         val t = begun()
         until("heard of", t) { t.state.value.boot?.projects.orEmpty().any { it.id == "n" } }
         until("and open for writing", t, 5_000) { t.state.value.owns("n") }
+    }
+
+    @Test
+    fun `a server that wants https for its session says so`() = run {
+        secure = true
+        val t = begun()
+        until("sign-in page", t) { t.state.value.phase is Phase.SignedOut }
+        val why = runCatching { t.signIn("a@b.c", "x", true) }.exceptionOrNull()
+        assertTrue("$why", why?.message.orEmpty().contains("https"))
+        delay(200)
+        assertFalse("not as if a session had ended", (t.state.value.phase as Phase.SignedOut).ended)
     }
 
     @Test

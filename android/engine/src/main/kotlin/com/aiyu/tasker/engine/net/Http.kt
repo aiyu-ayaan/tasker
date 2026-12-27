@@ -46,6 +46,10 @@ internal class SessionCookies(private val storage: Storage) : CookieJar {
         return cookies.filter { it.expiresAt > now && it.matches(url) }
     }
 
+    /** The server only wants its session back over https, but is not reached that way. */
+    @Synchronized
+    fun withheld(url: HttpUrl): Boolean = !url.isHttps && loadForRequest(url).isEmpty() && cookies.any { it.secure && it.matches(url.newBuilder().scheme("https").build()) }
+
     @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         for (c in cookies) {

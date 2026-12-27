@@ -347,7 +347,16 @@ class Tasker(
         }
     }
 
-    private suspend fun enter(account: Account?) = scope.launch {
+    private suspend fun enter(account: Account?) {
+        // Going on would only end in "Your session has ended".
+        if (account != null && net.server?.let(cookies::withheld) == true) {
+            cookies.clear()
+            throw ApiException("This server only allows signing in over https. Use its https address.", 0)
+        }
+        entering(account)
+    }
+
+    private suspend fun entering(account: Account?) = scope.launch {
         if (account != null && s.file == null && copy.user != account.id) {
             // Whatever is open belongs to somebody else.
             if (s.boot != null) {
