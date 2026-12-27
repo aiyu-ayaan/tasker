@@ -674,6 +674,15 @@
   color: var(--ok);
 }
 
+.backup-item > .backup-log {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+}
+
+.backup-log summary {
+  cursor: pointer;
+}
+
 .backup-files {
   max-height: 420px;
   overflow-y: auto;

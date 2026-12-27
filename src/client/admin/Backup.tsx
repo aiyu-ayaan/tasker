@@ -55,26 +55,32 @@ export function Backup({ me, say }: { me: Account; say: Say }) {
 
   if (!info) return null;
   const last = info.runs[0];
+  const why = !info.key ? tx(info.keyShort ? 'backup.waitsKeyShort' : 'backup.waitsKey') : !info.targets.some((t) => t.on) ? tx('backup.noTarget') : null;
   const busy = restarting ? tx('backup.restarting') : running && tx(running === 'restore' ? 'backup.restoring' : 'backup.running');
 
   return (
     <>
       {!info.key && (
         <div className="backup-key" role="alert">
-          <b>{tx('backup.keyMissing')}</b>
+          <b>{tx(info.keyShort ? 'backup.shortKey' : 'backup.keyMissing')}</b>
           <p>{tx('backup.keyMissingHint')}</p>
           <NewKey />
         </div>
       )}
-      <Row label={tx('backup.now')} hint={`${tx('backup.nowHint')} ${!info.targets.some((t) => t.on) ? tx('backup.noTarget') : last ? tx('backup.last', `${when(last.at)}, ${tx(runFailed(last) ? 'backup.failed' : 'backup.ok')}`) : tx('backup.never')}`}>
+      <Row label={tx('backup.now')} hint={`${tx('backup.nowHint')} ${last ? tx('backup.last', `${when(last.at)}, ${tx(runFailed(last) ? 'backup.failed' : 'backup.ok')}`) : tx('backup.never')}`}>
         {busy ? (
           <span role="status">{busy}</span>
         ) : (
-          <button type="button" className="btn primary" disabled={!info.key || !info.targets.some((t) => t.on)} onClick={() => void act(api.runBackup, '')}>
+          <button type="button" className="btn primary" disabled={!!why} aria-describedby={why ? 'backup-why' : undefined} onClick={() => void act(api.runBackup, '')}>
             {tx('backup.now')}
           </button>
         )}
       </Row>
+      {why && (
+        <p id="backup-why" className="backup-help bad">
+          {why}
+        </p>
+      )}
       <ScheduleCard key={JSON.stringify(info.schedule)} info={info} act={act} />
       <BackupItems list="targets" info={info} act={act} />
       <BackupItems list="channels" info={info} act={act} />
@@ -96,6 +102,12 @@ export function Backup({ me, say }: { me: Account; say: Say }) {
                 </div>
                 <span className={runFailed(r) ? 'bad' : 'good'}>{tx(runFailed(r) ? 'backup.failed' : 'backup.ok')}</span>
                 {[r.error, ...r.targets.map((t) => t.error && `${t.name}: ${t.error}`)].map((e, i) => e && <p key={i} className="bad">{e}</p>)}
+                {!!r.log?.length && (
+                  <details className="backup-log">
+                    <summary>{tx('backup.log')}</summary>
+                    <Code lang={tx('backup.log')} code={r.log.join('\n')} />
+                  </details>
+                )}
               </li>
             ))}
           </ul>
