@@ -2,6 +2,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { stream, streamSSE } from 'hono/streaming';
 import { aiBody, type AiLine } from '../shared/ai.js';
 import { AiFailed, AiRefused, askAi } from './ai.js';
+import { previewOf } from './preview.js';
 import { aiOn, aiState, takePrompt } from './aiLimits.js';
 import {
   archiveQuery,
@@ -365,6 +366,24 @@ export function dataRoutes(
         if (!gone.signal.aborted) await line({ error: tx('ai.brokeOff') });
       }
     });
+  });
+
+  /* ------------------------------------------------- What is behind a link */
+
+  let looking = 0;
+  app.get('/preview', async (c) => {
+    const url = c.req.query('url') ?? '';
+    if (!url || url.length > 2000) return c.json({ error: tx('index.invalidRequest') }, 400);
+    // The server is no tool to flood others with; the next hover asks again.
+    if (looking >= 8) return c.json({ error: tx('index.invalidRequest') }, 429);
+    looking++;
+    try {
+      const preview = await previewOf(url);
+      c.header('cache-control', `private, max-age=${preview ? 86_400 : 600}`);
+      return c.json({ preview });
+    } finally {
+      looking--;
+    }
   });
 
   app.get('/graph/:id', (c) => c.json(getGraph(ctx, c.req.param('id'))));
