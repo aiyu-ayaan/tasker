@@ -51,6 +51,7 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
         }
     }
 
+    private val addresses = line.addresses
     private val coloured = if (line.type == "code_block" && !line.isMath) codeColours(line.text, line.params) else emptyList()
 
     private fun styleOf(kind: CodeKind): SpanStyle {
@@ -73,7 +74,7 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
             for (e in extra) { append(own.substring(at, e.from)); append(e.shown); at = e.to }
             append(own.substring(at).replace('\uFFFC', '▣'))
             fun style(s: SpanStyle, from: Int, to: Int) = addStyle(s, mapping.originalToTransformed(from + 1).coerceAtMost(length), mapping.originalToTransformed(to + 1).coerceAtMost(length))
-            for (s in line.spans) style(styleOf(s), s.from, s.to)
+            for (s in line.spans + addresses) style(styleOf(s), s.from, s.to)
             for (c in coloured) style(styleOf(c.kind), c.from, c.to)
             for (m in line.math) {
                 style(SpanStyle(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, background = colors.tertiaryContainer, color = colors.onTertiaryContainer), m.from, m.to)
@@ -113,6 +114,6 @@ internal class LineLook(private val line: Line, private val colors: ColorScheme,
     /** The span at a place in what is shown, if a tap on it leads somewhere. */
     fun spanAt(shown: Int): Span? {
         val at = mapping.transformedToOriginal(shown) - 1
-        return (line.spans.filter { it.type == "ref" || it.type == "linked" || it.type == "link" && it.text("href").let { h -> !isOwnAddress(h) || buttonOf(h) != null } } + line.math).firstOrNull { at >= it.from && (at < it.to || at == it.to && shown < mapping.originalToTransformed(it.to + 1)) }
+        return (line.spans.filter { it.type == "ref" || it.type == "linked" || it.type == "link" && it.text("href").let { h -> !isOwnAddress(h) || buttonOf(h) != null } } + addresses + line.math).firstOrNull { at >= it.from && (at < it.to || at == it.to && shown < mapping.originalToTransformed(it.to + 1)) }
     }
 }
