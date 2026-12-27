@@ -22,7 +22,7 @@ import {
   type TargetKind,
 } from '../shared/backup.js';
 import { tx } from '../shared/i18n/index.js';
-import { BackupError, DB, FILES, KEYS, backupKey, fromFile, fromText, readArchive, sizeOfFile, writeArchive, type Part } from './backupZip.js';
+import { BackupError, DB, FILES, KEYS, backupKey, fromFile, fromText, keyTooShort, needKey, readArchive, sizeOfFile, writeArchive, type Part } from './backupZip.js';
 import { placeOf, type Place } from './backupTargets.js';
 import type { DbCtx } from './db.js';
 import { newId } from './ids.js';
@@ -50,6 +50,28 @@ const text = (e: unknown): string => {
   }
   return (e instanceof Error ? e.message : String(e)).slice(0, 300) || tx('backup.unknownError');
 };
+/** What helps to find the cause: codes and the status, never an address or an answer, which may hold a secret. */
+const cause = (e: unknown): string => {
+  if (!(e instanceof Error) || e instanceof BackupError) return '';
+  const { code, cause: from, $metadata } = e as Error & { code?: unknown; $metadata?: { httpStatusCode?: number } };
+  const inner = (from as NodeJS.ErrnoException | undefined)?.code;
+  const known = [e.name, code, inner, $metadata?.httpStatusCode].filter((x) => typeof x === 'string' || typeof x === 'number');
+  return ` [${[...new Set(known)].join(', ')}]`;
+};
+/** Keeps the steps of a run, and writes them to the log of the server as they happen. */
+const logOf = (run: BackupRun, what: 'backup' | 'restore') => {
+  const lines: string[] = (run.log = []);
+  const line = (said: string): void => {
+    lines.push(`${new Date().toISOString()} ${said}`);
+    console.log(`${what}: ${said}`);
+  };
+  const failed = (said: string, e: unknown): void => {
+    lines.push(`${new Date().toISOString()} ${said}${cause(e)}`);
+    console.error(`${what}: ${said}${cause(e)}`);
+  };
+  return { line, failed };
+};
+type Log = ReturnType<typeof logOf>;
 export const version = (): string => {
   try {
     return (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
@@ -114,6 +136,7 @@ export function startBackups(ctx: DbCtx, o: { fetch?: typeof fetch | undefined; 
     const show = <T extends { id: string; sealed: string | null }>({ sealed, ...x }: T) => ({ ...x, secrets: names({ id: x.id, sealed }) });
     return {
       key: !!backupKey(),
+      keyShort: keyTooShort(),
       folder,
       google: enabledProviders(ctx).includes('google'),
       schedule: s,
@@ -235,58 +258,75 @@ export function startBackups(ctx: DbCtx, o: { fetch?: typeof fetch | undefined; 
   }
 
   /** Writes an archive of everything as it is now, and reads it back once. */
-  const make = async (at: Date, suffix = ''): Promise<{ name: string; path: string; size: number }> => {
-    const key = backupKey();
-    if (!key) throw new BackupError(tx('backup.noKey'));
+  const make = async (at: Date, log: Log, suffix = ''): Promise<{ name: string; path: string; size: number }> => {
+    const key = needKey();
     await rm(work, { recursive: true, force: true });
     await mkdir(work, { recursive: true, mode: 0o700 });
     const [copy, name] = [join(work, DB), backupName(at, suffix)];
     const path = join(work, name);
+    log.line(tx('backup.log.copy'));
     await ctx.sqlite.backup(copy);
     const db = new Database(copy);
     // A device that was signed out must not come back with an old backup.
     db.exec('DELETE FROM session; DELETE FROM password_reset;');
     db.pragma('journal_mode = DELETE');
     db.close();
+    log.line(tx('backup.log.pack', name));
     await writeArchive(path, key, { version: version(), at: at.toISOString() }, parts(copy));
+    const size = await sizeOfFile(path);
+    log.line(tx('backup.log.check', sizeText(size)));
     await readArchive(path, key);
-    return { name, path, size: await sizeOfFile(path) };
+    return { name, path, size };
   };
 
   const record = (r: BackupRun): void => write('backup.runs', [r, ...read<BackupRun[]>('backup.runs', [])].slice(0, RUNS));
 
   /** Puts the archive in one place, and only when it has arrived, removes the oldest there. */
-  const deliver = async (t: Kept<BackupTarget>, a: { name: string; path: string; size: number }): Promise<void> => {
+  const deliver = async (t: Kept<BackupTarget>, a: { name: string; path: string; size: number }, log: Log): Promise<void> => {
+    log.line(tx('backup.log.send', t.name));
     const p = place(t);
     await p.put(a.name, a.path);
     const there = await p.list();
     if (!there.some((x) => x.name === a.name && x.size === a.size)) throw new BackupError(tx('backup.notArrived'));
+    log.line(tx('backup.log.arrived', t.name));
     const old = there.map((x) => x.name).filter(isRegular).sort().reverse().slice(t.keep);
-    for (const name of old) await p.delete(name);
+    for (const name of old) {
+      log.line(tx('backup.log.old', t.name, name));
+      await p.delete(name);
+    }
   };
 
   const backUp = async (what: 'manual' | 'schedule'): Promise<BackupRun> => {
     const at = new Date();
     const run: BackupRun = { at: at.toISOString(), what, ms: 0, name: '', size: 0, error: null, targets: [] };
+    const log = logOf(run, 'backup');
     try {
       const targets = listOf('targets').filter((t) => t.on);
       if (!targets.length) throw new BackupError(tx('backup.noTarget'));
-      const a = await make(at);
+      const a = await make(at, log);
       Object.assign(run, { name: a.name, size: a.size });
       for (const t of targets) {
-        const error = await Promise.resolve().then(() => deliver(t, a)).then(() => null, text);
+        const error = await Promise.resolve().then(() => deliver(t, a, log)).then(
+          () => null,
+          (e: unknown) => {
+            const said = text(e);
+            log.failed(`${t.name}: ${said}`, e);
+            return said;
+          },
+        );
         setError('targets', t.id, error);
         run.targets.push({ name: t.name, error });
       }
     } catch (e) {
       run.error = text(e);
+      log.failed(run.error, e);
     } finally {
       await rm(work, { recursive: true, force: true });
     }
     run.ms = Date.now() - at.getTime();
+    log.line(tx(runFailed(run) ? 'backup.log.failed' : 'backup.log.done'));
     record(run);
     const bad = [run.error, ...run.targets.map((t) => t.error && `${t.name}: ${t.error}`)].filter(Boolean).join('\n');
-    if (bad) console.error(`backup: ${bad}`);
     const ok = !runFailed(run);
     await tell({
       event: 'backup',
@@ -312,34 +352,38 @@ export function startBackups(ctx: DbCtx, o: { fetch?: typeof fetch | undefined; 
     const at = new Date();
     const fetched = `${database}.fetched.zip`;
     const run: BackupRun = { at: at.toISOString(), what: 'restore', ms: 0, name, size: 0, error: null, targets: [] };
+    const log = logOf(run, 'restore');
     try {
-      const key = backupKey();
-      if (!key) throw new BackupError(tx('backup.noKey'));
+      const key = needKey();
       let archive = uploaded;
       if (target !== UPLOAD) {
         const p = placeAt(target);
         if (!p || !isBackupName(name)) throw new BackupError(tx('index.notFound'));
         archive = fetched;
+        log.line(tx('backup.log.fetch', name));
         await (await p.get(name)).pipeTo(Writable.toWeb(createWriteStream(fetched, { mode: 0o600 })) as WritableStream<Uint8Array>);
       }
       run.size = await sizeOfFile(archive);
+      log.line(tx('backup.log.check', sizeText(run.size)));
       // Is it any good? Only then the present state is worth the time it takes to keep it.
       await readArchive(archive, key);
-      const safety = await make(at, '-before-restore');
+      const safety = await make(at, log, '-before-restore');
       await placeOf('folder', {}, { fetch: get, folder, drive: async () => '' }).put(safety.name, safety.path);
+      log.line(tx('backup.log.stage'));
       await stageRestore(database, archive, key);
     } catch (e) {
       run.error = text(e);
+      log.failed(run.error, e);
     } finally {
       await rm(work, { recursive: true, force: true });
       await rm(fetched, { force: true });
       if (!run.error) await rm(uploaded, { force: true });
     }
     run.ms = Date.now() - at.getTime();
+    log.line(tx(run.error ? 'backup.log.failed' : 'backup.log.done'));
     record(run);
-    if (run.error) console.error(`restore: ${run.error}`);
     // What this server did stays known, and it does not make up for a schedule from back then.
-    else keepInRestored(database, { 'backup.runs': getSetting(ctx, 'backup.runs'), 'backup.last': at.toISOString() });
+    if (!run.error) keepInRestored(database, { 'backup.runs': getSetting(ctx, 'backup.runs'), 'backup.last': at.toISOString() });
     await tell({ event: 'restore', ok: !run.error, title: run.error ? tx('backup.restoreFailedTitle') : tx('backup.restoredTitle'), text: run.error ?? tx('backup.restoredText', name) });
     if (!run.error) o.restart?.();
   };

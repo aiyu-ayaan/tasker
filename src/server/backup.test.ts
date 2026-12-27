@@ -313,6 +313,37 @@ describe('messages', () => {
   });
 });
 
+describe('the log of a run', () => {
+  it('has every step, and what went wrong with its cause', async () => {
+    await folderTarget();
+    const good = (await run()).runs[0]!.log!.join('\n');
+    for (const step of [/Copying/, /Packing/, /check/, /Disk: sending/, /Disk: arrived/, /Finished$/]) assert.match(good, step);
+    await admin('POST', '/targets', { kind: 'webdav', name: 'Cloud', on: true, keep: 3, fields: { davUrl: 'https://dav.example/secret-path', user: 'me', password: 'pass-word' } });
+    answer = () => Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'ECONNREFUSED' }) }));
+    const bad = (await run()).runs[0]!.log!.join('\n');
+    assert.match(bad, /Cloud: .*\[TypeError, ECONNREFUSED\]/);
+    assert.match(bad, /Finished with errors$/);
+    assert.doesNotMatch(bad, /secret-path|pass-word|dav\.example/);
+  });
+
+  it('tells a key that is too short from one that is missing', async () => {
+    await folderTarget();
+    process.env['BACKUP_KEY'] = 'short';
+    try {
+      const o = await run();
+      assert.deepEqual([o.key, o.keyShort], [false, true]);
+      assert.match(o.runs[0]!.error!, /too short/);
+      assert.doesNotMatch(JSON.stringify(o), /"short"/);
+      delete process.env['BACKUP_KEY'];
+      const none = await run();
+      assert.deepEqual([none.key, none.keyShort], [false, false]);
+      assert.match(none.runs[0]!.log!.join(), /not set/);
+    } finally {
+      process.env['BACKUP_KEY'] = KEY;
+    }
+  });
+});
+
 describe('the schedule', () => {
   it('runs in its time zone and is refused when it is none', async () => {
     const s = { on: true, cron: '0 3 * * *', zone: 'Asia/Kolkata' };

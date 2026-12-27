@@ -33,6 +33,13 @@ export const backupKey = (): string | null => {
   const key = process.env['BACKUP_KEY'];
   return key && key.length >= 16 ? key : null;
 };
+export const keyTooShort = (): boolean => !!process.env['BACKUP_KEY'] && !backupKey();
+/** The key, or an error that says what is wrong with it. */
+export const needKey = (): string => {
+  const key = backupKey();
+  if (!key) throw new BackupError(tx(keyTooShort() ? 'backup.shortKey' : 'backup.noKey'));
+  return key;
+};
 
 /** Passes everything on and counts and hashes it. */
 function measured(from: ReadableStream<Uint8Array>): { stream: ReadableStream<Uint8Array>; result: () => { size: number; sha256: string } } {

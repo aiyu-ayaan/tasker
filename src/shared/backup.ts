@@ -82,12 +82,16 @@ export type BackupRun = {
   /** What went wrong before any target was tried. */
   error: string | null;
   targets: { name: string; error: string | null }[];
+  /** What was done, a line for each step. Runs from before there was a log have none. */
+  log?: string[];
 };
 export const runFailed = (r: BackupRun): boolean => !!r.error || r.targets.some((t) => t.error);
 
 export type BackupAdmin = {
   /** Whether there is a `BACKUP_KEY`. */
   key: boolean;
+  /** There is one, but it is too short to be used. */
+  keyShort: boolean;
   /** Where a local folder without a path of its own is. */
   folder: string;
   /** Whether a Google app is set up, which Google Drive needs. */
