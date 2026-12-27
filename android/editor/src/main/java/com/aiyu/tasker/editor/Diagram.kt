@@ -49,7 +49,8 @@ internal fun Diagram(source: String, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.editor_diagram_alt, source.take(300))
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val (w, h) = out.size ?: (300f to 120f)
+            // Nothing drawn yet: room for it while it is on its way, none if it cannot be read.
+            val (w, h) = out.size ?: (300f to if (out.error == null) 120f else 0f)
             Box(Modifier.fillMaxWidth().height((h * (maxWidth.value / w).coerceAtMost(1f)).dp)) {
                 Drawing(source, out, large = false, Modifier.fillMaxSize())
                 // Above the drawing, so that a finger on it scrolls the page.
