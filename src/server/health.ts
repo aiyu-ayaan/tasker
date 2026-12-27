@@ -2,7 +2,7 @@ import { statSync } from 'node:fs';
 import { readFile, realpath, statfs } from 'node:fs/promises';
 import { dirname, sep } from 'node:path';
 import { runFailed } from '../shared/backup.js';
-import type { Drive, ServerHealth, ServerNumbers } from '../shared/health.js';
+import { DAYS, type Drive, type ServerHealth, type ServerNumbers } from '../shared/health.js';
 import { version, type Backups } from './backup.js';
 import type { DbCtx } from './db.js';
 import { imageStore } from './imageStore.js';
@@ -12,7 +12,6 @@ import type { Live } from './live.js';
 
 /** Longest wait for another part. They are asked at the same time. */
 const TIMEOUT_MS = 2000;
-const WEEKS = 8;
 const DAY_MS = 86_400_000;
 
 /** What `ask` gives, or `null` if it fails or takes too long. A folder on a lost network drive heeds no signal, so there is a timer too. */
@@ -74,25 +73,20 @@ async function drivesOf(database: string, images: string | undefined): Promise<D
 function numbersOf(ctx: DbCtx): ServerNumbers {
   const count = (sql: string, ...args: string[]): number => ctx.sqlite.prepare(`SELECT count(${sql}`).pluck().get(...args) as number;
   const active = (days: number): number => count('DISTINCT user_id) FROM session WHERE last_seen_at >= ?', new Date(Date.now() - days * DAY_MS).toISOString());
-  const today = new Date();
-  const monday = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
-  const from = Array.from({ length: WEEKS }, (_, i) => new Date(monday - (WEEKS - 1 - i) * 7 * DAY_MS).toISOString().slice(0, 10));
-  const done = new Map(
-    ctx.sqlite
-      // On to the Sunday, then back to the Monday before it.
-      .prepare(`SELECT date(done_at, 'weekday 0', '-6 days') AS week, count(*) FROM task WHERE doc = 0 AND status = 'done' AND done_at >= ? GROUP BY week`)
-      .raw()
-      .all(from[0]) as [string, number][],
-  );
+  const rows = (sql: string, ...args: string[]): [string, number][] => ctx.sqlite.prepare(sql).raw().all(...args) as [string, number][];
+  const days = Array.from({ length: DAYS }, (_, i) => new Date(Date.now() - (DAYS - 1 - i) * DAY_MS).toISOString().slice(0, 10));
+  const perDay = (at: string, from: string) => new Map(rows(`SELECT date(${at}) AS day, count(*) FROM ${from} AND ${at} >= ? GROUP BY day`, days[0]!));
+  const done = perDay('done_at', "task WHERE doc = 0 AND status = 'done'");
+  const tasks = perDay('created_at', 'task WHERE doc = 0');
+  const pages = perDay('created_at', 'note WHERE 1');
   return {
     people: count('*) FROM user'),
     active7: active(7),
-    active30: active(30),
     projects: count('*) FROM project'),
     tasks: count('*) FROM task WHERE doc = 0'),
-    done: count("*) FROM task WHERE doc = 0 AND status = 'done'"),
+    status: { open: 0, ready: 0, progress: 0, done: 0, ...Object.fromEntries(rows('SELECT status, count(*) FROM task WHERE doc = 0 GROUP BY status')) },
     pages: count('*) FROM note'),
-    weeks: from.map((w) => ({ from: w, done: done.get(w) ?? 0 })),
+    days: days.map((day) => ({ day, done: done.get(day) ?? 0, tasks: tasks.get(day) ?? 0, pages: pages.get(day) ?? 0 })),
   };
 }
 
@@ -100,7 +94,7 @@ function backupOf(backups: Backups | undefined): ServerHealth['backup'] {
   const b = backups?.overview();
   if (!b?.targets.some((t) => t.on)) return null;
   const last = b.runs.find((r) => r.what !== 'restore');
-  return { key: b.key, next: b.next, last: last ? { at: last.at, ok: !runFailed(last) } : null };
+  return { key: b.key, next: b.next, last: last ? { at: last.at, ok: !runFailed(last), why: last.error ?? last.targets.flatMap((t) => (t.error ? [`${t.name}: ${t.error}`] : []))[0] ?? null } : null };
 }
 
 export async function healthOf(ctx: DbCtx, o: { live?: Live | undefined; backups?: Backups | undefined }): Promise<ServerHealth> {

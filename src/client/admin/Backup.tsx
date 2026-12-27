@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { backupTime, cronOf, EVERY_HOURS, PLAN, planOf, runFailed, sizeText as size, type BackupAdmin, type BackupFiles, type Schedule, type Plan } from '@shared/backup.js';
 import { api, ApiError, type Account } from '../api.js';
-import { Code, message, Row } from '../ui/setParts.js';
+import { Code, message } from '../ui/setParts.js';
 import { tx } from '../../shared/i18n/index.js';
 import type { Say } from './Admin.js';
 import { Switch } from './Ai.js';
@@ -55,43 +55,106 @@ export function Backup({ me, say }: { me: Account; say: Say }) {
 
   if (!info) return null;
   const last = info.runs[0];
-  const why = !info.key ? tx(info.keyShort ? 'backup.waitsKeyShort' : 'backup.waitsKey') : !info.targets.some((t) => t.on) ? tx('backup.noTarget') : null;
+  const place = info.targets.some((t) => t.on);
   const busy = restarting ? tx('backup.restarting') : running && tx(running === 'restore' ? 'backup.restoring' : 'backup.running');
 
   return (
     <>
-      {!info.key && (
-        <div className="backup-key" role="alert">
-          <b>{tx(info.keyShort ? 'backup.shortKey' : 'backup.keyMissing')}</b>
-          <p>{tx('backup.keyMissingHint')}</p>
-          <NewKey />
+      <section className={`backup-state${info.key && place ? '' : ' bad'}`}>
+        <header>
+          <div>
+            <h3>{tx(info.key && place ? 'backup.ready' : 'backup.notReady')}</h3>
+            <p>
+              {tx('backup.nowHint')} {last ? tx('backup.last', `${when(last.at)}, ${tx(runFailed(last) ? 'backup.failed' : 'backup.ok')}`) : tx('backup.never')}
+            </p>
+          </div>
+          {busy ? (
+            <span role="status">{busy}</span>
+          ) : (
+            <button type="button" className="btn primary" disabled={!info.key || !place} onClick={() => void act(api.runBackup, '')}>
+              {tx('backup.now')}
+            </button>
+          )}
+        </header>
+        <ul>
+          <Need ok={info.key} label={tx('backup.needKey')} said={tx(info.key ? 'backup.keySet' : info.keyShort ? 'backup.shortKey' : 'backup.keyNotSet')} />
+          <Need ok={place} label={tx('backup.needPlace')} said={place ? info.targets.filter((t) => t.on).map((t) => t.name).join(', ') : tx('backup.noTarget')} />
+          <Need ok={info.schedule.on} optional label={tx('backup.scheduleTitle')} said={!info.schedule.on || !info.next ? tx('backup.scheduleOff') : info.key && place ? tx('backup.next', soon(info.next)) : tx('backup.nextFails', soon(info.next))} />
+        </ul>
+        {!info.key && <SetKey again={() => act(api.backup, '').then((now) => now && !now.key && say(tx('backup.stillNoKey')))} />}
+      </section>
+      <div className="backup-sides">
+        <div>
+          <ScheduleCard key={JSON.stringify(info.schedule)} info={info} act={act} />
+          <BackupItems list="targets" info={info} act={act} />
+          <BackupItems list="channels" info={info} act={act} />
         </div>
-      )}
-      <Row label={tx('backup.now')} hint={`${tx('backup.nowHint')} ${last ? tx('backup.last', `${when(last.at)}, ${tx(runFailed(last) ? 'backup.failed' : 'backup.ok')}`) : tx('backup.never')}`}>
-        {busy ? (
-          <span role="status">{busy}</span>
+        <div>
+          <Runs info={info} />
+          <Files key={`${last?.at}${JSON.stringify(info.targets.map((t) => [t.id, t.fields, t.secrets]))}`} info={info} me={me} busy={!!busy} act={act} say={say} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** One of the things a backup needs, and whether it is there. */
+function Need({ ok, optional, label, said }: { ok: boolean; optional?: boolean; label: string; said: string }) {
+  return (
+    <li className={ok ? 'good' : optional ? 'muted' : 'bad'}>
+      <span aria-hidden="true">{ok ? '✓' : optional ? '–' : '!'}</span>
+      <div>
+        <b>{label}</b>
+        <small>{said}</small>
+      </div>
+    </li>
+  );
+}
+
+/** The key is made on request only: one that simply stands there looks like the one the server uses. */
+function SetKey({ again }: { again: () => Promise<unknown> }) {
+  const [key, setKey] = useState<string | null>(null);
+  // In the browser, so that it is new each time and never on its way through anything.
+  const make = (): void => setKey([...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join(''));
+  return (
+    <ol className="backup-setkey">
+      <li>
+        <p>{tx('backup.step1')}</p>
+        {key ? (
+          <>
+            <Code lang=".env" code={`BACKUP_KEY=${key}`} />
+            <p className="backup-help">{tx('backup.keyProposed')}</p>
+          </>
         ) : (
-          <button type="button" className="btn primary" disabled={!!why} aria-describedby={why ? 'backup-why' : undefined} onClick={() => void act(api.runBackup, '')}>
-            {tx('backup.now')}
+          <button type="button" className="btn" onClick={make}>
+            {tx('backup.makeKey')}
           </button>
         )}
-      </Row>
-      {why && (
-        <p id="backup-why" className="backup-help bad">
-          {why}
-        </p>
-      )}
-      <ScheduleCard key={JSON.stringify(info.schedule)} info={info} act={act} />
-      <BackupItems list="targets" info={info} act={act} />
-      <BackupItems list="channels" info={info} act={act} />
-      <Files key={`${last?.at}${JSON.stringify(info.targets.map((t) => [t.id, t.fields, t.secrets]))}`} info={info} me={me} busy={!!busy} act={act} say={say} />
+      </li>
+      <li>
+        <p>{tx('backup.step2')}</p>
+        <Code lang={tx('backup.terminal')} code="docker compose up -d" />
+      </li>
+      <li>
+        <p>{tx('backup.step3')}</p>
+        <button type="button" className="btn" onClick={() => void again()}>
+          {tx('overview.checkAgain')}
+        </button>
+      </li>
+    </ol>
+  );
+}
+
+function Runs({ info }: { info: BackupAdmin }) {
+  return (
+    <>
       {info.runs.length > 0 && (
         <section className="ai-card">
           <header>
             <h3>{tx('backup.runsTitle')}</h3>
           </header>
           <ul>
-            {info.runs.slice(0, 10).map((r) => (
+            {info.runs.slice(0, 10).map((r, n) => (
               <li key={r.at} className="backup-item">
                 <div className="ai-what">
                   <b>{when(r.at)}</b>
@@ -102,8 +165,9 @@ export function Backup({ me, say }: { me: Account; say: Say }) {
                 </div>
                 <span className={runFailed(r) ? 'bad' : 'good'}>{tx(runFailed(r) ? 'backup.failed' : 'backup.ok')}</span>
                 {[r.error, ...r.targets.map((t) => t.error && `${t.name}: ${t.error}`)].map((e, i) => e && <p key={i} className="bad">{e}</p>)}
+                {!r.log?.length && runFailed(r) && <p className="muted">{tx('backup.noLog')}</p>}
                 {!!r.log?.length && (
-                  <details className="backup-log">
+                  <details className="backup-log" open={n === 0 && runFailed(r)}>
                     <summary>{tx('backup.log')}</summary>
                     <Code lang={tx('backup.log')} code={r.log.join('\n')} />
                   </details>
@@ -115,12 +179,6 @@ export function Backup({ me, say }: { me: Account; say: Say }) {
       )}
     </>
   );
-}
-
-/** Made in the browser, so that it is new each time and never on its way through anything. */
-function NewKey() {
-  const [key] = useState(() => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join(''));
-  return <Code lang=".env" code={`BACKUP_KEY=${key}`} />;
 }
 
 /** Monday first; 7 January 2024 was a Sunday. */

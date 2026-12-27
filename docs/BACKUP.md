@@ -166,8 +166,8 @@ it on. The same lines are in the log of the server: `docker compose logs tasker`
 
 | Message | What to do |
 | --- | --- |
-| "Back up now" is disabled | The reason stands below it: no `BACKUP_KEY`, or no place that is on. The test of a place works without the key, backups do not |
-| "Backups need a key first" | `BACKUP_KEY` is missing. Set it in `.env` and run `docker compose up -d`; `docker compose restart` does not read `.env` again |
+| "Back up now" is disabled | The list above it says what is missing: `BACKUP_KEY`, or a place that is on. The test of a place works without the key, backups do not |
+| "Backups cannot run yet", "BACKUP_KEY is not set" | `BACKUP_KEY` is missing. Set it in `.env` and run `docker compose up -d`; `docker compose restart` does not read `.env` again |
 | "BACKUP_KEY on the server is too short" | It needs at least 16 characters |
 | "made with another BACKUP_KEY" | Put the key of that time into `.env` for restoring |
 | "damaged or not one of Tasker" | The file is incomplete or was changed. Download it again, or take another |

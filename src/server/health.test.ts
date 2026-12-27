@@ -80,10 +80,11 @@ describe('the overview of the server', () => {
     const text = await (await ask({ cookie: anna })).text();
     assert.doesNotMatch(text, /Secret|anna|bob/);
     const h = JSON.parse(text) as ServerHealth;
-    const { weeks, ...numbers } = h.numbers!;
-    assert.deepEqual(numbers, { people: 2, active7: 1, active30: 2, projects: 1, tasks: 5, done: 4, pages: 1 });
-    assert.deepEqual(weeks.map((w) => w.done), [0, 0, 0, 0, 0, 0, 2, 1]);
-    assert.ok(weeks.every((w) => new Date(w.from).getUTCDay() === 1));
+    const { days, ...numbers } = h.numbers!;
+    assert.deepEqual(numbers, { people: 2, active7: 1, projects: 1, tasks: 5, status: { open: 1, ready: 0, progress: 0, done: 4 }, pages: 1 });
+    assert.deepEqual([days.length, days.at(-1)!.day], [84, daysAgo(0).slice(0, 10)]);
+    assert.deepEqual(days.filter((d) => d.done).map((d) => [d.day, d.done]), [[daysAgo(7).slice(0, 10), 2], [daysAgo(0).slice(0, 10), 1]]);
+    assert.deepEqual([days.at(-1)!.tasks, days.at(-1)!.pages], [5, 1]);
     assert.deepEqual([h.storage.images, h.storage.files], [3000, 1200]);
     assert.ok(h.storage.database! > 0);
     const [drive, ...others] = h.storage.drives;
@@ -138,6 +139,6 @@ describe('the overview of the server', () => {
     const of = async (b: Backups) => (await healthOf(ctx, { backups: b })).backup;
     assert.equal(await of(as(false, [])), null);
     assert.deepEqual(await of(as(true, [])), { key: true, next: null, last: null });
-    assert.deepEqual((await of(as(true, [one('restore', null), one('schedule', 'full')])))?.last, { at, ok: false });
+    assert.deepEqual((await of(as(true, [one('restore', null), one('schedule', 'full')])))?.last, { at, ok: false, why: 'full' });
   });
 });

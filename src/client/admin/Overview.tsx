@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { sizeText } from '@shared/backup.js';
-import type { Drive, ServerHealth, ServerNumbers } from '@shared/health.js';
+import { DAYS, type Drive, type ServerHealth, type ServerNumbers } from '@shared/health.js';
 import { api } from '../api.js';
 import { message, Row } from '../ui/setParts.js';
 import { tx } from '../../shared/i18n/index.js';
@@ -46,19 +46,57 @@ export function Overview({ say }: { say: Say }) {
   if (!health) return <div className="health-top">{again}</div>;
   return (
     <>
+      <Problems h={health} />
       {health.numbers && <Tiles n={health.numbers} />}
-      <div className="admin-grid">
+      <div className="health-grid">
+        {health.numbers && <Activity n={health.numbers} />}
         <Health h={health} again={again} />
+        {health.numbers && <Work n={health.numbers} />}
         <Storage h={health} />
         <Drives h={health} />
-        {health.numbers && <Active n={health.numbers} />}
-        {health.numbers && <Weeks n={health.numbers} />}
       </div>
     </>
   );
 }
 
+const usedPercent = (d: Drive): number => Math.round(((d.size - d.free) / d.size) * 100);
+const FULL = 90;
+
+/** What needs somebody, first of all: what is wrong, why, and the way to where it is put right. */
+function Problems({ h }: { h: ServerHealth }) {
+  const b = h.backup;
+  const list: { title: string; why: string; go?: string }[] = [
+    ...(h.database ? [] : [{ title: tx('overview.database'), why: tx('overview.databaseBad') }]),
+    ...(h.live === false ? [{ title: tx('overview.live'), why: tx('overview.liveBad') }] : []),
+    ...(h.imageStore.ok ? [] : [{ title: tx('overview.store'), why: tx(h.imageStore.kind === 's3' ? 'overview.storeS3Bad' : 'overview.storeFolderBad') }]),
+    ...(b && !b.key ? [{ title: tx('overview.noBackups'), why: tx('overview.backupNoKey'), go: tx('overview.setKey') }] : []),
+    ...(b?.key && b.last && !b.last.ok ? [{ title: tx('overview.backupFailed', when(b.last.at)), why: b.last.why ?? '', go: tx('overview.seeLog') }] : []),
+    ...h.storage.drives.filter((d) => usedPercent(d) >= FULL).map((d) => ({ title: tx('overview.driveFull', d.device || d.mount), why: tx('overview.driveFullHint', sizeText(d.free)) })),
+  ];
+  if (!list.length) return null;
+  return (
+    <ul className="health-problems" aria-label={tx('overview.problems')}>
+      {list.map((p) => (
+        <li key={p.title}>
+          <span aria-hidden="true">!</span>
+          <div>
+            <b>{p.title}</b>
+            <p>{p.why}</p>
+          </div>
+          {p.go && (
+            <a className="btn" href="#backup">
+              {p.go}
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Tiles({ n }: { n: ServerNumbers }) {
+  const week = n.days.slice(-7);
+  const added = (what: 'tasks' | 'pages'): string => tx('overview.newWeek', week.reduce((sum, d) => sum + d[what], 0).toLocaleString());
   const tile = (label: string, value: number, more?: string) => (
     <div>
       <dt>{label}</dt>
@@ -70,11 +108,121 @@ function Tiles({ n }: { n: ServerNumbers }) {
   );
   return (
     <dl className="health-tiles">
-      {tile(tx('settings.people'), n.people)}
+      {tile(tx('overview.unfinished'), n.tasks - n.status.done, tx('overview.ofTasks', n.tasks.toLocaleString()))}
+      {tile(tx('overview.doneWeek'), week.reduce((sum, d) => sum + d.done, 0), added('tasks'))}
+      {tile(tx('overview.pages'), n.pages, added('pages'))}
       {tile(tx('overview.projects'), n.projects)}
-      {tile(tx('overview.tasks'), n.tasks, tx('overview.tasksDone', n.done.toLocaleString()))}
-      {tile(tx('overview.pages'), n.pages)}
+      {tile(tx('settings.people'), n.people, tx('overview.activePeople', n.active7.toLocaleString()))}
     </dl>
+  );
+}
+
+const MEASURES = ['done', 'tasks', 'pages'] as const;
+const RANGES = [30, DAYS] as const;
+/** The day as the browser writes it. At noon, so that it is the same day in every time zone. */
+const dayText = (day: string): string => new Date(`${day}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+/** The next round number, for the top of the scale. */
+const round = (x: number): number => {
+  const ten = 10 ** Math.floor(Math.log10(x));
+  return [1, 2, 4, 5, 10].map((f) => f * ten).find((r) => r >= x)!;
+};
+
+function Pick<T extends string | number>({ label, all, at, set, text }: { label: string; all: readonly T[]; at: T; set: (x: T) => void; text: (x: T) => string }) {
+  return (
+    <div className="seg" role="radiogroup" aria-label={label}>
+      {all.map((x) => (
+        <button key={x} type="button" role="radio" aria-checked={x === at} className={x === at ? 'on' : ''} onClick={() => set(x)}>
+          {text(x)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** One bar for a day, or for seven of them in the long range. */
+function Activity({ n }: { n: ServerNumbers }) {
+  const [what, setWhat] = useState<(typeof MEASURES)[number]>('done');
+  const [range, setRange] = useState<number>(RANGES[0]);
+  const [at, setAt] = useState<number | null>(null);
+  const step = range === DAYS ? 7 : 1;
+  const days = n.days.slice(-range);
+  const bars = Array.from({ length: days.length / step }, (_, i) => {
+    const part = days.slice(i * step, (i + 1) * step);
+    return { name: step > 1 ? tx('overview.span', dayText(part[0]!.day), dayText(part.at(-1)!.day)) : dayText(part[0]!.day), from: dayText(part[0]!.day), value: part.reduce((sum, d) => sum + d[what], 0) };
+  });
+  const [most = 0, second = 0] = bars.map((b) => b.value).sort((a, b) => b - a);
+  // A day on which a project was brought in would press all others flat: its bar is cut, and says so.
+  const cut = second >= 5 && most > second * 4;
+  const top = round(Math.max(4, cut ? second : most));
+  const total = bars.reduce((sum, b) => sum + b.value, 0);
+  const shown = at === null ? null : bars[at];
+  return (
+    <section className="admin-card health-activity">
+      <header>
+        <h3>{tx('overview.activity')}</h3>
+        <div className="health-picks">
+          <Pick label={tx('overview.measure')} all={MEASURES} at={what} set={setWhat} text={(x) => tx(`overview.measure.${x}`)} />
+          <Pick label={tx('overview.range')} all={RANGES} at={range} set={(r) => (setRange(r), setAt(null))} text={(r) => tx(r === DAYS ? 'overview.weeks12' : 'overview.days30')} />
+        </div>
+      </header>
+      <p className="health-sum">
+        <b>{(shown?.value ?? total).toLocaleString()}</b> {shown ? shown.name : tx(step > 1 ? 'overview.inWeeks' : 'overview.inDays')}
+      </p>
+      <div className={`health-plot${step > 1 ? '' : ' days'}`} aria-hidden="true" onPointerLeave={() => setAt(null)}>
+        <span className="top">{top.toLocaleString()}</span>
+        <span className="half">{(top / 2).toLocaleString()}</span>
+        <div>
+          {bars.map((b, i) => (
+            <span key={b.name} className={at === i ? 'at' : ''} onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)}>
+              {b.value > top && <b>{b.value.toLocaleString()}</b>}
+              <i className={b.value > top ? 'cut' : ''} style={{ height: share(Math.min(b.value, top), top) }} />
+              <small>{(bars.length - 1 - i) % (step > 1 ? 2 : 7) === 0 ? b.from : ''}</small>
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="pf-hint">
+        {tx('overview.daysHint')} {cut && tx('overview.cutHint')}
+      </p>
+      <details className="health-table">
+        <summary>{tx('overview.asTable')}</summary>
+        <table>
+          <tbody>
+            {bars.map((b) => (
+              <tr key={b.name}>
+                <th scope="row">{b.name}</th>
+                <td>{b.value.toLocaleString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </section>
+  );
+}
+
+const STATUS = ['done', 'progress', 'ready', 'open'] as const;
+
+/** How far all tasks are, in one bar. */
+function Work({ n }: { n: ServerNumbers }) {
+  return (
+    <section className="admin-card">
+      <header>
+        <h3>{tx('overview.allTasks')}</h3>
+        <b className="health">{n.tasks.toLocaleString()}</b>
+      </header>
+      {/* The rows below say the same in words. */}
+      <div className="health-parts" aria-hidden="true">
+        {STATUS.map((s) => !!n.status[s] && <i key={s} className={`is-${s}`} style={{ flexGrow: n.status[s] }} />)}
+      </div>
+      {STATUS.map((s) => (
+        <Row key={s} icon={<i className={`health-key is-${s}`} aria-hidden="true" />} label={tx(`overview.status.${s}`)}>
+          <span className="health">
+            {n.status[s].toLocaleString()} <small className="muted">{Math.round((n.status[s] / Math.max(1, n.tasks)) * 100)} %</small>
+          </span>
+        </Row>
+      ))}
+    </section>
   );
 }
 
@@ -117,15 +265,9 @@ function BackupPart({ b }: { b: ServerHealth['backup'] }) {
   );
 }
 
-const Amount = ({ label, hint, children }: { label: string; hint: string; children: ReactNode }) => (
-  <Row label={label} hint={hint}>
-    <span className="health">{children}</span>
-  </Row>
-);
-
 const share = (part: number, of: number): string => `${of ? (part / of) * 100 : 0}%`;
 
-function Storage({ h: { storage: s, live } }: { h: ServerHealth }) {
+function Storage({ h: { storage: s } }: { h: ServerHealth }) {
   const unknown = <span className="muted">{tx('overview.unknown')}</span>;
   const kinds = [
     { id: 'database', label: tx('overview.database'), hint: tx('overview.databaseSize'), bytes: s.database },
@@ -148,7 +290,6 @@ function Storage({ h: { storage: s, live } }: { h: ServerHealth }) {
           <span className="health">{k.bytes === null ? unknown : k.bytes ? sizeText(k.bytes) : '0 KB'}</span>
         </Row>
       ))}
-      {live !== null && <Amount label={tx('overview.liveSize')} hint={tx('overview.liveSizeHint')}>{unknown}</Amount>}
     </section>
   );
 }
@@ -163,8 +304,7 @@ function Drives({ h: { storage: s, imageStore } }: { h: ServerHealth }) {
       </header>
       {!s.drives.length && <p className="muted">{tx('overview.unknown')}</p>}
       {s.drives.map((d) => {
-        const used = d.size - d.free;
-        const percent = Math.round((used / d.size) * 100);
+        const percent = usedPercent(d);
         return (
           <div key={d.mount} className="health-drive">
             <div>
@@ -172,7 +312,7 @@ function Drives({ h: { storage: s, imageStore } }: { h: ServerHealth }) {
               <span className="health">{tx('overview.freeOf', sizeText(d.free), sizeText(d.size))}</span>
             </div>
             <div className="health-bar" aria-hidden="true">
-              <i className={percent >= 90 ? 'full' : ''} style={{ width: share(used, d.size) }} />
+              <i className={percent >= FULL ? 'full' : ''} style={{ width: share(d.size - d.free, d.size) }} />
             </div>
             <p>
               {tx('overview.usedShare', percent, sizeText(ours(d)))} {d.type && tx('overview.driveAt', d.mount, d.type)} {holds(d)}
@@ -181,59 +321,6 @@ function Drives({ h: { storage: s, imageStore } }: { h: ServerHealth }) {
         );
       })}
       {imageStore.kind === 's3' && <p className="pf-hint">{tx('overview.drivesS3')}</p>}
-    </section>
-  );
-}
-
-function Active({ n }: { n: ServerNumbers }) {
-  const bar = (label: string, value: number, text: string) => (
-    <div className="health-drive">
-      <div>
-        <b>{label}</b>
-        <span className="health">{text}</span>
-      </div>
-      <div className="health-bar" aria-hidden="true">
-        <i style={{ width: share(value, n.people) }} />
-      </div>
-    </div>
-  );
-  const atLeast = (x: number): string => tx('overview.atLeast', x.toLocaleString());
-  return (
-    <section className="admin-card">
-      <header>
-        <h3>{tx('overview.active')}</h3>
-      </header>
-      {bar(tx('overview.active7'), n.active7, atLeast(n.active7))}
-      {bar(tx('overview.active30'), n.active30, atLeast(n.active30))}
-      {bar(tx('overview.everybody'), n.people, n.people.toLocaleString())}
-      <p className="pf-hint">
-        {tx('overview.activeHint')} {tx('overview.numbersHint')}
-      </p>
-    </section>
-  );
-}
-
-function Weeks({ n }: { n: ServerNumbers }) {
-  const most = Math.max(1, ...n.weeks.map((w) => w.done));
-  return (
-    <section className="admin-card wide">
-      <header>
-        <h3 id="weeks">{tx('overview.weeks')}</h3>
-      </header>
-      <p className="pf-hint">{tx('overview.weeksHint')}</p>
-      <ol className="weeks" aria-labelledby="weeks">
-        {n.weeks.map((w, i) => {
-          // At noon, so that it is the same day in every time zone of the browser.
-          const day = new Date(`${w.from}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-          return (
-            <li key={w.from} title={tx('overview.week', day, w.done)}>
-              <span>{i === n.weeks.length - 1 ? tx('overview.thisWeek') : day}</span>
-              <b>{w.done.toLocaleString()}</b>
-              <i style={{ height: `${(w.done / most) * 160}px` }} />
-            </li>
-          );
-        })}
-      </ol>
     </section>
   );
 }

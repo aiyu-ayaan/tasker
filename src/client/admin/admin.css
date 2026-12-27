@@ -688,14 +688,125 @@
   overflow-y: auto;
 }
 
-.backup-key {
-  margin-bottom: 20px;
-  padding: 14px 16px;
-  border: 1px solid var(--bad);
+/* Whether backups can run, and what is missing. */
+.backup-state {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 
-.backup-key p,
+.backup-state.bad {
+  border-color: var(--bad);
+  color: var(--ink);
+}
+
+.backup-state > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.backup-state h3 {
+  margin: 0 0 2px;
+  color: var(--ink);
+  font: 700 17px var(--display);
+}
+
+.backup-state header p {
+  max-width: 90ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.backup-state > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px 24px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backup-state li.good,
+.backup-state li.bad,
+.backup-state li.muted {
+  display: flex;
+  gap: 10px;
+}
+
+.backup-state li.good > span {
+  color: var(--ok);
+}
+
+.backup-state li.bad > span {
+  color: var(--bad);
+}
+
+.backup-state li b,
+.backup-state li small {
+  display: block;
+  color: var(--ink);
+}
+
+.backup-state li b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.backup-state li small {
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.backup-setkey {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 16px 36px;
+  margin: 16px 0 0;
+  padding: 16px 0 0 20px;
+  border-top: 1px solid var(--line);
+}
+
+.backup-setkey > li {
+  min-width: 0;
+}
+
+.backup-setkey p {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+/* Left what is set, right what came of it. */
+.backup-sides {
+  display: grid;
+  gap: 16px;
+}
+
+.backup-sides > div {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.backup-sides .ai-card {
+  margin-top: 0;
+}
+
+@media (min-width: 1200px) {
+  .backup-sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .backup-help {
   max-width: 62ch;
   margin: 4px 0 12px;
@@ -800,7 +911,6 @@
 }
 
 .health-tiles small {
-  white-space: nowrap;
   color: var(--muted);
   font: 13px var(--body);
 }
@@ -901,49 +1011,243 @@
   font-size: 11px;
 }
 
-/* The number stands on its bar and the week below it; read out, the week comes first. */
-.weeks {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  margin: 12px 0 0;
+/* What needs somebody stands first. */
+.health-problems {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.weeks li {
+.health-problems li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--bad);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bad) 8%, transparent);
+}
+
+.health-problems li > span,
+.backup-state li > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.health-problems li > span {
+  color: var(--bad);
+}
+
+.health-problems li > div {
+  flex: 1 1 260px;
+}
+
+.health-problems p {
+  max-width: 90ch;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.health-problems .btn {
+  text-decoration: none;
+}
+
+.health-grid {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.health-grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .health-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .health-activity {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1500px) {
+  .health-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .health-activity {
+    grid-column: span 2;
+  }
+}
+
+.health-activity {
+  display: flex;
+  flex-direction: column;
+}
+
+.health-activity > header,
+.health-picks {
+  flex-wrap: wrap;
+}
+
+.health-picks {
+  display: flex;
+  gap: 8px;
+}
+
+.health-sum {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.health-sum b {
+  margin-right: 4px;
+  color: var(--ink);
+  font: 700 22px var(--display);
+}
+
+/* The bars fill what the card beside them leaves; the lines are the top and the half of the scale. */
+.health-plot {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  margin: 26px 0 6px;
+}
+
+.health-plot > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-plot > .top {
+  top: 0;
+}
+
+.health-plot > .half {
+  top: calc((100% - 20px) / 2);
+}
+
+.health-plot > div {
+  position: absolute;
+  inset: 0 0 0 44px;
+  display: flex;
+}
+
+.health-plot > div > span {
+  position: relative;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
   min-width: 0;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  padding-bottom: 20px;
 }
 
-.weeks span {
-  order: 3;
-  height: 3em;
-  padding-top: 4px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.25;
-  text-align: center;
+.health-plot > div::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 20px;
+  border-top: 1px solid var(--line-strong);
 }
 
-.weeks i {
-  order: 2;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 72px;
-  /* So that a week without any still has its place on the line, also where the system replaces colours. */
-  border-bottom: 1px solid var(--line-strong);
+.health-plot i {
+  width: calc(100% - 2px);
+  max-width: 24px;
   border-radius: 4px 4px 0 0;
   background: var(--accent);
 }
 
+.health-plot i.cut {
+  border-radius: 0;
+  mask: linear-gradient(#000 0 0) top / 100% 8px no-repeat, linear-gradient(#000 0 0) bottom / 100% calc(100% - 12px) no-repeat;
+}
+
+.health-plot .at {
+  background: var(--hover);
+}
+
+.health-plot b {
+  position: absolute;
+  bottom: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-plot small {
+  position: absolute;
+  bottom: 0;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* The last one would reach over the edge of its narrow bar. */
+.health-plot.days div > span:last-child small {
+  right: 0;
+}
+
+.health-table {
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+
+.health-table summary {
+  cursor: pointer;
+}
+
+.health-table table {
+  display: block;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.health-table :is(th, td) {
+  padding: 3px 20px 3px 0;
+  font-weight: 400;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One hue, stronger the further a task is. */
+.is-done {
+  background: var(--accent);
+}
+
+.is-progress {
+  background: color-mix(in srgb, var(--accent) 62%, var(--surface));
+}
+
+.is-ready {
+  background: color-mix(in srgb, var(--accent) 34%, var(--surface));
+}
+
+.is-open {
+  background: var(--line-strong);
+}
+
 @media (forced-colors: active) {
-  .weeks i,
+  .health-plot i,
   .health-bar i,
   .health-parts i,
   .health-key {
