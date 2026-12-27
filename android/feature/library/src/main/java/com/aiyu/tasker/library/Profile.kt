@@ -51,7 +51,7 @@ internal fun Profile(a: Account, connections: Connections?) {
     Block(null) {
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.your_name)) }, singleLine = true, shape = MaterialTheme.shapes.medium)
         if (!isPicture(a.avatar)) OutlinedTextField(emoji, { emoji = it.take(16) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.avatar)) }, supportingText = { Text(stringResource(R.string.avatar_hint)) }, singleLine = true, shape = MaterialTheme.shapes.medium)
-        Small(a.email)
+        if (!a.local) Small(a.email)
         Button({ d.run { t.updateAccount(name.trim(), emoji.trim()); saved } }, enabled = !d.busy && (name != a.name || emoji != a.avatar)) { Text(stringResource(R.string.save)) }
     }
 }

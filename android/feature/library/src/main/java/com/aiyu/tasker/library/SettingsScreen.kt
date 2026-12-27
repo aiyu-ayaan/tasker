@@ -65,7 +65,7 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null
     LaunchedEffect(account?.id) { if (account != null) try { shell.tasker.loadConnections() } catch (_: ApiException) { /* An older server, or no connection: the entry stays away. */ } }
     SettingsPage(stringResource(R.string.settings), onBack, {
         Group {
-            if (account != null) Entry(account.name.ifEmpty { account.email }, account.email, { Avatar(account.avatar.ifEmpty { account.name.take(1) }, size = 48.dp) }, to(Part.Profile))
+            if (account != null) Entry(account.name.ifEmpty { account.email }, if (account.local) stringResource(R.string.on_device_name) else account.email, { Avatar(account.avatar.ifEmpty { account.name.take(1) }, size = 48.dp) }, to(Part.Profile))
             else Entry(stringResource(R.string.your_name), stringResource(R.string.guest_name_hint), Icons.Rounded.Person, to(Part.Profile))
         }
         if (account != null && !account.local && (known == null || known.password || hasConnections(known))) Group {

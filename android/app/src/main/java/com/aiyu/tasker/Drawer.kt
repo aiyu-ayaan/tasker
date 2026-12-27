@@ -140,7 +140,7 @@ private fun Me(account: Account?, asks: Int, open: (Layer) -> Unit) = Row(Modifi
             Avatar(account.avatar.ifEmpty { account.name.take(1) })
             Column(Modifier.weight(1f)) {
                 Text(account.name.ifEmpty { account.email }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                Text(account.email, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                Text(if (account.local) stringResource(R.string.on_device) else account.email, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
         }
         IconButton({ open(Layer.Settings) }) { SettingsIcon(asks) }
