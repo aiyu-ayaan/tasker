@@ -1,6 +1,11 @@
 <resources>
     <string name="landing_title">Your plan, on your own server</string>
     <string name="landing_lead">Tasks, releases and pages for a few people who build something together.</string>
+    <string name="landing_title_both">Your plan, in your own hands</string>
+    <string name="landing_lead_both">Tasks, releases and pages, for you alone or for a few people who build something together.</string>
+    <string name="alone_down_title">Tasker did not start</string>
+    <string name="alone_down">The part that keeps your projects on this device does not answer. Nothing you have written is lost.</string>
+    <string name="alone_leave">Back to the start page</string>
     <string name="landing_connect">Connect to a server</string>
     <string name="landing_alone">Use it alone on this device</string>
     <string name="landing_alone_hint">No server and no account. GitHub can keep your projects up to date between devices.</string>

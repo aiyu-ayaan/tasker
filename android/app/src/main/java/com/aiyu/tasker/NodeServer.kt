@@ -66,7 +66,8 @@ class NodeServer(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    private fun launch(port: Int, key: String): Process = ProcessBuilder(File(native, "libnode.so").path, "--use-bundled-ca", "start.mjs").run {
+    /** `--preserve-symlinks`: by its real name, `libbetter_sqlite3.so`, Node would read the addon as a script. */
+    private fun launch(port: Int, key: String): Process = ProcessBuilder(File(native, "libnode.so").path, "--use-bundled-ca", "--preserve-symlinks", "start.mjs").run {
         directory(File(root, "app"))
         redirectErrorStream(true)
         redirectOutput(File(root, "log.txt"))

@@ -84,8 +84,8 @@ private fun Landing(tasker: Tasker, onConnect: () -> Unit) = BoxWithConstraints(
     val wide = maxWidth > maxHeight
     val text = @Composable { modifier: Modifier ->
         Column(modifier.padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.landing_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
-            Text(stringResource(R.string.landing_lead), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(if (tasker.canWorkAlone) R.string.landing_title_both else R.string.landing_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
+            Text(stringResource(if (tasker.canWorkAlone) R.string.landing_lead_both else R.string.landing_lead), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(12.dp))
             val size = Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(min = 56.dp)
             Button(onConnect, modifier = size, enabled = !starting, shapes = ButtonDefaults.shapes()) {
@@ -167,7 +167,11 @@ private fun ServerForm(tasker: Tasker) {
 
 @Composable
 private fun Unreachable(tasker: Tasker, phase: Phase.Unreachable, onOther: () -> Unit) =
-    Form(stringResource(R.string.server_down_title), stringResource(R.string.server_down, phase.server)) {
+    if (tasker.onDevice) Form(stringResource(R.string.alone_down_title), stringResource(R.string.alone_down)) {
+        ErrorText(phase.reason.ifBlank { null })
+        GoButton(stringResource(R.string.try_again), false) { tasker.retry() }
+        TextButton({ tasker.forgetServer() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.alone_leave)) }
+    } else Form(stringResource(R.string.server_down_title), stringResource(R.string.server_down, phase.server)) {
         ErrorText(phase.reason.ifBlank { null })
         GoButton(stringResource(R.string.try_again), false) { tasker.retry() }
         TextButton({ onOther(); tasker.forgetServer() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.server_change)) }
