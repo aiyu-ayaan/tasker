@@ -1,7 +1,7 @@
 {
   "name": "tasker",
-  "version": "0.0.1-alpha.5",
-  "buildNumber": 6,
+  "version": "0.0.1-alpha.6",
+  "buildNumber": 7,
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -118,15 +118,51 @@
       "!node_modules/**"
     ],
     "extraResources": [
-      { "from": "dist/client", "to": "local/dist/client" },
-      { "from": "dist/desktop/server.mjs", "to": "local/dist/desktop/server.mjs" },
-      { "from": "dist/desktop/built-in.json", "to": "local/dist/desktop/built-in.json" },
-      { "from": "db/migrations", "to": "local/db/migrations" },
-      { "from": "dist/desktop/package.json", "to": "local/package.json" },
-      { "from": "node_modules/better-sqlite3", "to": "local/node_modules/better-sqlite3", "filter": ["package.json", "LICENSE", "lib/**", "prebuilds/${platform}-${arch}.node"] },
-      { "from": "node_modules/@node-rs", "to": "local/node_modules/@node-rs" },
-      { "from": "node_modules/@resvg", "to": "local/node_modules/@resvg" },
-      { "from": "node_modules/@excalidraw/excalidraw/dist/prod/fonts", "to": "local/node_modules/@excalidraw/excalidraw/dist/prod/fonts", "filter": ["!Xiaolai/**"] }
+      {
+        "from": "dist/client",
+        "to": "local/dist/client"
+      },
+      {
+        "from": "dist/desktop/server.mjs",
+        "to": "local/dist/desktop/server.mjs"
+      },
+      {
+        "from": "dist/desktop/built-in.json",
+        "to": "local/dist/desktop/built-in.json"
+      },
+      {
+        "from": "db/migrations",
+        "to": "local/db/migrations"
+      },
+      {
+        "from": "dist/desktop/package.json",
+        "to": "local/package.json"
+      },
+      {
+        "from": "node_modules/better-sqlite3",
+        "to": "local/node_modules/better-sqlite3",
+        "filter": [
+          "package.json",
+          "LICENSE",
+          "lib/**",
+          "prebuilds/${platform}-${arch}.node"
+        ]
+      },
+      {
+        "from": "node_modules/@node-rs",
+        "to": "local/node_modules/@node-rs"
+      },
+      {
+        "from": "node_modules/@resvg",
+        "to": "local/node_modules/@resvg"
+      },
+      {
+        "from": "node_modules/@excalidraw/excalidraw/dist/prod/fonts",
+        "to": "local/node_modules/@excalidraw/excalidraw/dist/prod/fonts",
+        "filter": [
+          "!Xiaolai/**"
+        ]
+      }
     ],
     "icon": "electron/icon.png",
     "linux": {
