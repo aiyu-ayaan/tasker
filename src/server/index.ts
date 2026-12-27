@@ -2,7 +2,8 @@ import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { readFileSync } from 'node:fs';
-import { DATABASE_PATH, HOST, LIVE_SECRET, LIVE_URL, PORT, PRODUCTION, warnIfNotPersistent } from './env.js';
+import { userInfo } from 'node:os';
+import { DATABASE_PATH, HOST, LIVE_SECRET, LIVE_URL, LOCAL_KEY, PORT, PRODUCTION, warnIfNotPersistent } from './env.js';
 import { appDb, getMeta, recordBoot, restored, setMeta } from './db.js';
 import { forgetLive, uploadRestored } from './afterRestore.js';
 import { startBackups } from './backup.js';
@@ -17,7 +18,7 @@ import { runMigrations } from './migrate.js';
 import { flattenSections } from './design.js';
 import { adoptAll, kickSync, sweepStore, syncImages } from './images.js';
 import { imageStore } from './imageStore.js';
-import { serverOwner, createResetLink, listUsers, purgeExpiredSessions } from './auth.js';
+import { serverOwner, createResetLink, createUser, listUsers, purgeExpiredSessions } from './auth.js';
 import { tx } from '../shared/i18n/index.js';
 
 warnIfNotPersistent();
@@ -57,6 +58,7 @@ if (!getMeta('bildspaltenVacuum')) {
   console.log(tx('index.databaseShrunkAfterMovingThe'));
 }
 purgeExpiredSessions(appDb);
+if (LOCAL_KEY && !serverOwner(appDb)) await createUser(appDb, { email: 'me@tasker.local', name: userInfo().username, password: null });
 {
   // What was there before there were several accounts belongs to the owner of the server.
   const owner = serverOwner(appDb);
@@ -129,6 +131,7 @@ const app = buildApp(appDb, appEvents, {
   signup: process.env['TASKER_SIGNUP'] !== '0',
   backups,
   github,
+  localKey: LOCAL_KEY,
   address: (c) => getConnInfo(c).remote.address,
   status: { database: DATABASE_PATH, imageStore: store.kind, boots: boot.boots, firstBootAt: boot.firstBootAt },
 });

@@ -10,6 +10,9 @@ export const HOST = process.env.HOST ?? '0.0.0.0';
 export const LIVE_SECRET = process.env.LIVE_SECRET ?? '';
 export const LIVE_URL = process.env.LIVE_URL ?? `http://127.0.0.1:${process.env.LIVE_PORT || 3001}`;
 
+/** Set by the desktop app when it runs the server for one person: whoever has it is signed in without a password. */
+export const LOCAL_KEY = process.env.TASKER_LOCAL_KEY ?? '';
+
 export const PRODUCTION = process.env.NODE_ENV === 'production';
 
 // Das Dateisystem von Railway ist bei jedem Deploy leer. Die Datenbank muss deshalb

@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { compress } from 'hono/compress';
@@ -93,9 +94,6 @@ class Budget {
   }
 }
 
-/** What the client learns about the signed-in person. */
-const account = (u: User) => ({ id: u.id, email: u.email, name: u.name, avatar: u.avatar, admin: u.admin, owner: u.owner });
-
 /** Everything under `/api` and `/mcp`: sign-in, accounts and, behind them, the data routes. */
 export function buildApp(
   ctx: DbCtx,
@@ -111,11 +109,17 @@ export function buildApp(
     live?: Live;
     backups?: Backups;
     github?: GithubSyncs;
+    /** The desktop app runs this for one person and signs them in with this key. */
+    localKey?: string;
   } = {},
 ) {
+  /** What the client learns about the signed-in person. */
+  const account = (u: User) => ({ id: u.id, email: u.email, name: u.name, avatar: u.avatar, admin: u.admin, owner: u.owner, ...(o.localKey ? { local: true } : {}) });
+
   /** The first person always may: somebody has to set the server up. */
   const signupOpen = (): boolean => {
     const chosen = getSetting(ctx, 'server.signup');
+    if (o.localKey) return false;
     return !serverOwner(ctx) || (chosen === null ? (o.signup ?? true) : chosen === '1');
   };
   const app = new Hono<{ Variables: { viaToken: boolean; user: User; agent: Agent | null } }>();
@@ -205,6 +209,14 @@ export function buildApp(
       ...(session.maxAgeSeconds ? { maxAge: session.maxAgeSeconds } : {}),
     });
   }
+
+  app.get('/api/local', (c) => {
+    const digest = (text: string): Buffer => createHash('sha256').update(text).digest();
+    const user = o.localKey && timingSafeEqual(digest(c.req.query('key') ?? ''), digest(o.localKey)) ? serverOwner(ctx) : null;
+    if (!user) return c.json({ error: tx('index.notFound') }, 404);
+    signIn(c, user, true);
+    return c.redirect('/');
+  });
 
   const password = z.string().min(8, tx('index.atLeast8Characters')).max(200);
   const first = (e: z.ZodError): string => e.issues[0]?.message ?? tx('index.invalidRequest');

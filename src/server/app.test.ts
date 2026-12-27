@@ -9,7 +9,7 @@ import { hash } from '@node-rs/argon2';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { claimUnowned, ownedBy } from './access.js';
 import { buildApp } from './app.js';
-import { checkPassword, serverOwner } from './auth.js';
+import { checkPassword, createUser, serverOwner } from './auth.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { challengeOf } from './oauth.js';
@@ -64,6 +64,18 @@ const signUp = async (name: string): Promise<Auth> => {
 };
 
 describe('accounts', () => {
+  it('signs the one person of the desktop app in, only with its key', async () => {
+    const own = buildApp(ctx, new EventBus(), { localKey: 'k'.repeat(64) });
+    assert.equal((await send('GET', `/api/local?key=${'k'.repeat(64)}`, undefined, {}, own)).status, 404, 'nobody yet');
+    await createUser(ctx, { email: 'me@tasker.local', name: 'me', password: null });
+    for (const key of ['', '?key=', '?key=wrong']) assert.equal((await send('GET', `/api/local${key}`, undefined, {}, own)).status, 404);
+    const came = await send('GET', `/api/local?key=${'k'.repeat(64)}`, undefined, {}, own);
+    assert.equal(came.status, 302);
+    assert.equal((await send('GET', '/api/me', undefined, came, own)).body['account'].local, true);
+    assert.equal((await send('POST', '/api/signup', { email: 'x@example.com', name: 'x', password: 'long-enough' }, {}, own)).status, 403);
+    assert.equal((await send('GET', '/api/local?key=', undefined)).status, 404, 'a server without a key');
+  });
+
   it('signs up, in and out; only the first person is the administrator', async () => {
     assert.deepEqual((await send('GET', '/api/signup')).body, { open: true, setup: true, providers: [], pending: null });
     const anna = await signUp('anna');
