@@ -63,6 +63,10 @@
     <string name="editor_code_other">Other language</string>
     <string name="editor_code_copy">Copy code</string>
     <string name="editor_code_copied">Copied</string>
+    <string name="editor_diagram">Diagram</string>
+    <string name="editor_diagram_alt">Diagram: %1$s</string>
+    <string name="editor_diagram_large">Show large</string>
+    <string name="editor_diagram_bad">This cannot be drawn yet: %1$s</string>
     <string name="editor_term_explain">Explain “%1$s”</string>
     <string name="editor_term_none">No explanation yet</string>
     <string name="editor_select_lines">Select over several lines</string>

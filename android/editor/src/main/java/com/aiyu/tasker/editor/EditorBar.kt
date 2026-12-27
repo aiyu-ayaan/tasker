@@ -228,6 +228,7 @@ private fun inserts(services: EditorServices): List<Insert> {
         Insert(stringResource(R.string.editor_decision), Icons.Rounded.Gavel) { act { d, c -> Edits.insertDecision(d, c.path, day(0)) } },
         Insert(stringResource(R.string.editor_rule), Icons.Rounded.HorizontalRule, "divider separator hr", "---") { act { d, c -> Edits.insertRule(d, c.path) } },
         Insert(stringResource(R.string.editor_toc), Icons.Rounded.Toc, "toc outline") { act { d, c -> Edits.insertToc(d, c.path) } },
+        Insert(stringResource(R.string.editor_diagram), Icons.Rounded.AccountTree, "mermaid flowchart architecture sequence") { act { d, c -> Edits.insertCodeBlock(d, c.path, DIAGRAM, "flowchart TD\n  start([Start]) --> done([Done])") } },
         Insert(stringResource(R.string.editor_equation), Icons.Rounded.Functions, "math formula tex latex") { act { d, c -> Edits.insertMathBlock(d, c.path) } },
     ) + (2..4).map { n -> Insert(pluralStringResource(R.plurals.editor_columns, n, n), Icons.Rounded.ViewColumn, "columns layout") { act { d, c -> Edits.insertColumns(d, c.path, n) } } } + listOfNotNull(
         Insert(stringResource(R.string.editor_synced), Icons.Rounded.Sync, "page embed mirror", SYNCED) {

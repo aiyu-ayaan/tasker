@@ -459,7 +459,11 @@ object Edits {
 
     fun insertToc(doc: DocNode, path: List<Int>): Edited = doc.insertBlock(path, PARAGRAPH.copy(content = listOf(DocNode("text", text = TOC))))
 
-    fun insertMathBlock(doc: DocNode, path: List<Int>): Edited = doc.insertBlock(path, DocNode("code_block", attrs("params" to MATH))).let { it.copy(caret = Caret(it.caret!!.path.moved(-1), 0)) }
+    fun insertMathBlock(doc: DocNode, path: List<Int>): Edited = insertCodeBlock(doc, path, MATH, "")
+
+    /** With the caret at the end of [text]. */
+    fun insertCodeBlock(doc: DocNode, path: List<Int>, params: String, text: String): Edited =
+        doc.insertBlock(path, DocNode("code_block", attrs("params" to params), if (text.isEmpty()) emptyList() else listOf(DocNode("text", text = text)))).let { it.copy(caret = Caret(it.caret!!.path.moved(-1), text.length)) }
 
     fun insertColumns(doc: DocNode, path: List<Int>, count: Int): Edited {
         val column = DocNode("list_item", attrs("checked" to null), listOf(PARAGRAPH.copy(content = listOf(DocNode("text", text = "$COLUMN ")))))

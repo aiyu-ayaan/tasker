@@ -28,6 +28,9 @@ class EditsTest {
         assertEquals(3, doc.content[0].content.size)
     }
 
+    @Test fun `a diagram comes with a start and the caret at its end`() =
+        check("a¦", "a\n\n```mermaid\nflowchart TD\n  a --> b¦\n```") { d, c -> Edits.insertCodeBlock(d, c.path, "mermaid", "flowchart TD\n  a --> b") }
+
     @Test fun `enter splits lines and goes on with lists`() {
         val enter = { d: DocNode, c: Caret -> Edits.enter(d, c) }
         check("one¦two", "one\n\n¦two", enter)

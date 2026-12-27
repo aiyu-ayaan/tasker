@@ -333,6 +333,7 @@ internal fun LineField(
             decorationBox = { inner -> Box { if (placeholder != null && line.text.length <= line.sign) Text(placeholder, style = style.copy(color = colors.onSurfaceVariant)); inner() } },
         )
         services.terms.takeIf { explained != null }?.find { it.term == explained }?.let { Explanation(it) { explained = null } }
+        if (line.isDiagram) Diagram(line.text, Modifier.padding(top = 8.dp))
         if (equation != null) Equation(line.text.substring(equation.from, equation.to), Modifier.padding(vertical = 6.dp))
         for (s in line.spans) if (s.type == "image") services.Picture(s.text("src"), s.text("alt"), Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium))
     }
