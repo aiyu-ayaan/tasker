@@ -255,8 +255,8 @@ fun Home(state: TaskerState) {
                                 }
                             }
                         }
-                        // Swiped away it is out of sight already: closing it once more would only squeeze the list again.
-                        opening.AnimatedVisibility({ it }, enter = expandHorizontally() + fadeIn(), exit = if (swipe.aside) ExitTransition.None else shrinkHorizontally() + fadeOut()) {
+                        // Swiped away it is out of sight already: it gives its width back at once, or the list, laid out for all of it, would be squeezed for a frame.
+                        opening.AnimatedVisibility({ it }, if (swipe.aside && beside == null) Modifier.width(0.dp) else Modifier, enter = expandHorizontally() + fadeIn(), exit = if (swipe.aside) ExitTransition.None else shrinkHorizontally() + fadeOut()) {
                             var last by remember { mutableStateOf(beside) }
                             if (beside != null) last = beside
                             Surface(Modifier.width(wide.dp).fillMaxHeight().then(swipe.side).pane(stringResource(R.string.pane_side)), color = MaterialTheme.colorScheme.surfaceContainerLow) {
