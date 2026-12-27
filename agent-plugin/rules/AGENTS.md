@@ -102,6 +102,7 @@ a task that is already `done`.
 | Blocked | `!> reason` in the task, or a dependency; remove it when solved |
 | Behaviour or design changed | Design section, docs page, glossary |
 | A picture explains more | Upload it to the task or page |
+| A structure or flow explains more | A `mermaid` code block on a page of its own, below a parent page "Architecture" with the icon 📁. Change that page when the code changes (`guide`, topic `markdown`) |
 | Work checked | Fill the field `changelog` or `changelogSkip`, set `done`, rewrite "Status and now" |
 
 Sub-agents report to the main agent; only the main agent writes to Tasker.

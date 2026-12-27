@@ -40,13 +40,25 @@ Descriptions and pages are ordinary Markdown (GFM: tables, task lists, fenced co
 | \`- ▥ Title\` entries of one list | columns side by side |
 | \`[TOC]\` alone on a line | table of contents |
 | \`$\\\`E=mc^2\\\`$\` or a code block \`math\` | equation |
+| a code block \`mermaid\` | a diagram, drawn from Mermaid source: see "Diagrams" below |
 | \`[text](color:red)\`, \`[text](color:red-bg)\` | colour: gray, brown, orange, yellow, green, blue, purple, pink, red |
 | \`[Label](button:task?title=Call%20Bob)\` | a button that creates a task (also \`page\`, \`todo\`) |
 | \`[@Name](person:<user id>)\` | a person; ids from \`people\` |
 | \`![Alt](/api/bilder/<id>)\` | an image of the gallery |
 | \`[name.pdf](/api/files/<id>.pdf)\` | an uploaded file; video and sound get a player |
 
-The title of a task or page is a field of its own: do not repeat it as a heading in the text. A \`$\` directly before a number is a link, so write amounts as \`5 $\` or in code.`,
+The title of a task or page is a field of its own: do not repeat it as a heading in the text. A \`$\` directly before a number is a link, so write amounts as \`5 $\` or in code.
+
+## Diagrams
+
+A code block \`mermaid\` is drawn in pages and descriptions. The tab **Diagrams** of a project collects all diagrams of its pages (not those in tasks); there is no tool or kind of its own: create and change them as a \`note\`.
+
+- **One subject per page**: title the page after what the diagram shows, then the block, then a few sentences of explanation if needed.
+- **Folders** are parent pages. For an architecture create a page "Architecture" with \`icon\` "📁" (it shows as a folder even while empty) and put the pages with diagrams below it with \`parentId\`; folders nest. Look with \`list_items\` for a folder that exists before you make one.
+- **In another page** show it live with \`[⟳ Title](/s/<page id>)\` alone on a line, or link it with \`[Title](/s/<page id>)\`. Do not copy the source.
+- **When the code changes**, change the source on that page, so that one diagram stays true.
+- **Which kind**: \`flowchart\` with \`subgraph\` for the parts of a system, \`C4Context\` for its surroundings, \`sequenceDiagram\` for what happens in a request, \`erDiagram\` for the database, \`classDiagram\`, \`stateDiagram-v2\`, \`mindmap\`, \`gantt\`, \`timeline\`, \`journey\`, \`gitGraph\`, \`kanban\`, \`requirementDiagram\`, \`quadrantChart\`, \`pie\`, \`xychart-beta\`, \`sankey-beta\`, \`block-beta\`.
+- **So that it draws**: put labels with brackets, colons or slashes in quotes (\`api["API (REST)"]\`), do not use \`end\` as the id of a node, and keep it below about 30 nodes; split larger ones into several pages. Links and scripts inside a diagram do not work.`,
 
   migrate: `# Moving a folder of projects into Tasker
 
