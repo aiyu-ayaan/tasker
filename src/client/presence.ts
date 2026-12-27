@@ -48,7 +48,8 @@ export function usePresence(): Present[] {
   useEffect(() => {
     if (!on) return;
     const typed = (): void => {
-      setWriting(true);
+      // Not before React has seen the letter: drawing the app anew in between sets a field back to what it was.
+      window.setTimeout(() => setWriting(true));
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setWriting(false), IDLE_MS);
     };
