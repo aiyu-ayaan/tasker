@@ -42,6 +42,7 @@ import { SearchButton, SearchPalette } from './ui/Search.js';
 import { PeopleHere, PresentContext } from './ui/People.js';
 import { usePresence } from './presence.js';
 import { AskItem } from './ui/AskItem.js';
+import { LinkCard } from './ui/LinkCard.js';
 import { QuickAdd } from './ui/QuickAdd.js';
 import { useWheelScrollX } from './ui/wheelX.js';
 
@@ -457,6 +458,7 @@ function Shell({
         {dialog === 'search' && <SearchPalette ws={ws} onClose={() => setDialog('none')} />}
         {dialog === 'quick' && <QuickAdd ws={ws} onClose={() => setDialog('none')} />}
         <AskItem />
+        <LinkCard />
         {toastBox}
       </div>
     );
@@ -613,6 +615,7 @@ function Shell({
         {dialog === 'search' && <SearchPalette ws={ws} onClose={() => setDialog('none')} />}
         {dialog === 'quick' && <QuickAdd ws={ws} onClose={() => setDialog('none')} />}
         <AskItem />
+        <LinkCard />
 
         <ClashDialog />
 

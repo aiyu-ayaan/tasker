@@ -1,5 +1,6 @@
 import type { BackupAdmin, BackupChannel, BackupFiles, BackupTarget, Schedule } from '@shared/backup.js';
 import type { z } from 'zod';
+import type { Preview } from '@shared/links.js';
 import type { AiAdmin, aiGroupBody, aiPersonPatch, aiProviderBody, aiProviderPatch, AiBody, AiLine, AiModel, aiModelsBody, AiState, AiUsage } from '@shared/ai.js';
 import { FILE } from './file.js';
 import type {
@@ -375,6 +376,7 @@ export const api = {
   dwellAdmin: () => request<DwellAdmin>('/api/admin/dwell'),
   setDwell: (patch: Partial<Omit<DwellAdmin, 'hasSignKey'>> & { signKey?: string | null }) => request<DwellAdmin>('/api/admin/dwell', { method: 'PATCH', body: JSON.stringify(patch) }),
 
+  preview: (url: string) => request<{ preview: Preview | null }>(`/api/preview?url=${encodeURIComponent(url)}`),
   ai: () => request<AiAdmin>('/api/admin/ai'),
   setAi: (on: boolean) => request<AiAdmin>('/api/admin/ai', { method: 'PATCH', body: JSON.stringify({ on }) }),
   addAiProvider: (p: z.input<typeof aiProviderBody>) => post<AiAdmin>('/api/admin/ai/providers', p),

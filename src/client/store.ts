@@ -2251,6 +2251,9 @@ export const roleIn = (s: State, projectId: string): Role => s.boot?.access[proj
 export const mayEdit = (s: State, projectId: string, what: 'all' | 'notes' = 'all'): boolean =>
   roleIn(s, projectId) !== 'view' && (what === 'notes' || !s.guest);
 
+/** Whether links in this project may show what is behind them: not to guests, and not where the server must not know the texts. */
+export const showsPreviews = (s: State, projectId: string): boolean => !s.guest && !sealer.isSealed(projectId);
+
 /** Whether to offer the AI for what is in this project. Not in encrypted ones: their texts are not given to a provider. */
 export const mayAskAi = (s: State, projectId: string | null | undefined): boolean =>
   !!s.boot?.ai && !!projectId && mayEdit(s, projectId) && !sealer.isSealed(projectId);

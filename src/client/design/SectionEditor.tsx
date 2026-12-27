@@ -11,7 +11,7 @@ import { BUTTON_ACTIONS, COLORS, SYNCED, TOC, buttonHref, buttonOf, linkText, pe
 import { todayStamp } from '@shared/designStats.js';
 import { mergeText } from '@shared/mergeText.js';
 import type { Catalog } from '@shared/model.js';
-import { mayEdit, pageAlone, useStore } from '../store.js';
+import { mayEdit, pageAlone, showsPreviews, useStore } from '../store.js';
 import { useDrag } from '../ui/dnd.js';
 import { useDictation } from '../ui/dictation.js';
 import { DrawingEmbed, useDrawings } from '../ui/Drawings.js';
@@ -66,6 +66,7 @@ import {
 } from './editor/blocks.js';
 import { schema } from './editor/schema.js';
 import { initProseMirrorDoc, ySyncPluginKey } from 'y-prosemirror';
+import { loneAddress } from '@shared/links.js';
 import { LIVE_FIELD } from '@shared/live.js';
 import type { LivePage } from '../live.js';
 import { DecisionView, EmbedRegistry, EmbedView, QuestionView, RefView, type RefLook } from './editor/views.js';
@@ -266,6 +267,7 @@ export function SectionEditor({
   const [ai, setAi] = useState<{ mode: ReturnType<typeof modeOf>; place: { left: number; top: number; bottom: number } } | null>(null);
   const aiSpot = useRef<Spot | null>(null);
   // Not in encrypted projects: their texts are not given to a provider.
+  const previews = useStore((s) => showsPreviews(s, page.projectId));
   const canAsk = useStore((s) => !!s.boot?.ai) && !locked && !sealer.isSealed(page.projectId);
   const [href, setHref] = useState('');
   const [focused, setFocused] = useState(false);
@@ -885,8 +887,15 @@ export function SectionEditor({
       },
       handlePaste(_v, e) {
         const files = e.clipboardData?.files;
-        if (!files?.length) return false;
-        void takeFiles(files);
+        if (files?.length) {
+          void takeFiles(files);
+          return true;
+        }
+        // An address pasted over a text links that text.
+        const url = loneAddress(e.clipboardData?.getData('text/plain') ?? '');
+        const { from, to, empty, $from, $to } = v.state.selection;
+        if (!url || empty || !$from.sameParent($to) || $from.parent.type.spec.code || loneAddress(v.state.doc.textBetween(from, to, ' '))) return false;
+        v.dispatch(v.state.tr.removeMark(from, to, M.link).addMark(from, to, M.link.create({ href: url })));
         return true;
       },
       handleDrop(v2, e) {
@@ -1025,7 +1034,7 @@ export function SectionEditor({
   };
 
   return (
-    <div className={`sec-edit${focused ? ' focused' : ''}`} ref={hostBox}>
+    <div className={`sec-edit${focused ? ' focused' : ''}`} ref={hostBox} data-previews={previews ? '' : undefined}>
       {!reading && !locked && (
         <div className="sec-tools" role="toolbar" aria-label={tx('sectionEditor.insert')}>
           {canAsk && (

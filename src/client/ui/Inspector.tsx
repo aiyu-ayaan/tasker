@@ -24,7 +24,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf, imageMarkdown } from '../api.js';
 import { Editable } from '../design/Editable.js';
 import { useLivePage, useOthers } from '../live.js';
-import { collapsedOf, mayAskAi, shownNote, useStore } from '../store.js';
+import { collapsedOf, mayAskAi, showsPreviews, shownNote, useStore } from '../store.js';
 import { noteTitle } from './NotesNav.js';
 import { PagesOf } from './PageLinks.js';
 import { PeopleInPane } from './People.js';
@@ -928,6 +928,7 @@ function Content({
    */
   const toSubtasks = useStore((s) => s.checklistToSubtasks);
   const qMenu = useMenu();
+  const previews = useStore((s) => showsPreviews(s, item.projectId));
   const canAsk = useStore((s) => !isArchived(item) && mayAskAi(s, item.projectId));
   const askAbout = (el: HTMLElement, about: 'title' | 'desc'): void => {
     const { left, top, bottom } = el.getBoundingClientRect();
@@ -1234,7 +1235,7 @@ function Content({
           )}
           {item.title || <em>{placeholder}</em>}
         </h2>
-        <div className="md" ref={(el) => {
+        <div className="md" data-previews={previews ? '' : undefined} ref={(el) => {
             if (el) dressCode(el);
           }}>
           {parts.length === 0 && <p className="hint">{tx('inspector.clickToWriteADescription')}</p>}
