@@ -67,6 +67,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
   const [licences, setLicences] = useState(false);
   useBackClose(onClose);
   const github = useStore((s) => !!s.github?.on);
+  const byCode = useStore((s) => !!s.github?.device);
   const dwell = useStore((s) => !!s.boot?.dwell);
   // The dialog of a project's copy lies on top, and Escape reaches both.
   const under = useStore((s) => !!s.githubDialog && !!s.github?.on);
@@ -156,12 +157,18 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
           )}
           {section === 'github' && (
             <Suspense>
-              {account.local && (
-                <div className="admin">
-                  <GithubSetUp say={sayAndLoad} alone />
-                </div>
-              )}
               {github && <GithubSettings />}
+              {account.local &&
+                (byCode ? (
+                  <details className="admin">
+                    <summary>{tx('settings.githubOwnApp')}</summary>
+                    <GithubSetUp say={sayAndLoad} alone />
+                  </details>
+                ) : (
+                  <div className="admin">
+                    <GithubSetUp say={sayAndLoad} alone />
+                  </div>
+                ))}
             </Suspense>
           )}
           {section === 'import' && (

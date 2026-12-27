@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { REPO, type Github, type GithubRepo, type GithubSync, type GithubWhen } from '@shared/github.js';
+import { REPO, type Github, type GithubCode, type GithubRepo, type GithubSync, type GithubWhen } from '@shared/github.js';
 import { withSubProjects } from '@shared/projectMode.js';
 import { api, ApiError } from '../api.js';
 import { copy } from '../copy.js';
@@ -26,7 +26,7 @@ export function GithubDialog() {
 }
 
 /** Takes the state out of an answer; a key that came with it does not stay in the store. */
-const take = ({ on, account, syncs, restore }: Github): void => useStore.setState({ github: { on, account, syncs, restore } });
+const take = ({ on, device, account, syncs, restore }: Github): void => useStore.setState({ github: { on, account, syncs, restore, ...(device ? { device } : {}) } });
 
 /** One request at a time, and what went wrong with the last one. */
 function useAsk() {
@@ -63,12 +63,70 @@ function usePoll(active: boolean, ms: number): void {
   }, [active, ms]);
 }
 
+/** Without an app of one's own: GitHub gives a code, the person types it there, and the server asks until they have. */
+function ConnectCode({ again }: { again: boolean }) {
+  const [code, setCode] = useState<GithubCode | null>(null);
+  const { busy, error, setError, run } = useAsk();
+  useEffect(() => {
+    if (!code) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let gone = false;
+    const ask = (): void => {
+      void api.githubPollCode().then(
+        (a) => {
+          if (gone) return;
+          if (a.waiting) return void (timer = setTimeout(ask, code.interval * 1000));
+          setCode(null);
+          take(a);
+        },
+        (e: unknown) => {
+          if (gone) return;
+          setCode(null);
+          setError(e instanceof Error ? e : new Error(tx('githubUi.failed')));
+        },
+      );
+    };
+    timer = setTimeout(ask, code.interval * 1000);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+  }, [code, setError]);
+  if (!code)
+    return (
+      <>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void run(async () => setCode((await api.githubStartCode()).code))}>
+          <ProviderIcon of="github" />
+          {tx(again ? 'githubUi.connectAgain' : 'githubUi.connect')}
+        </button>
+        <Problem text={error?.message} />
+      </>
+    );
+  return (
+    <div role="status">
+      <p>{tx('githubUi.codeSteps')}</p>
+      <p className="gh-code">{code.userCode}</p>
+      <div className="gh-actions">
+        <button type="button" className="btn" onClick={() => void copy(code.userCode)}>
+          {tx('githubUi.copyCode')}
+        </button>
+        <a className="btn primary" href={code.url} target="_blank" rel="noreferrer">
+          {tx('githubUi.openGithub')}
+        </a>
+      </div>
+      <p className="muted">{tx('githubUi.waiting')}</p>
+    </div>
+  );
+}
+
 /** `back`: the dialog that opens again afterwards. */
 function ConnectLink({ back, again = false }: { back?: string; again?: boolean }) {
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (back && !again) link.current?.focus();
   }, [back, again]);
+  const byCode = useStore((s) => !!s.github?.device);
+  if (byCode) return <ConnectCode again={again} />;
   return (
     <a ref={link} className="btn primary" href="/api/oauth/github?repo=1" onClick={() => back && sessionStorage.setItem(GITHUB_BACK, back)}>
       <ProviderIcon of="github" />

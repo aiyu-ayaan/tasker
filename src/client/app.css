@@ -5851,6 +5851,12 @@ body:has(.bulk) .toast {
   font-weight: 600;
   font-size: 14px;
 }
+.gh-code {
+  font: 600 1.8rem/1.4 ui-monospace, monospace;
+  letter-spacing: 0.15em;
+  user-select: all;
+}
+
 .gh-choice {
   display: flex;
   align-items: baseline;

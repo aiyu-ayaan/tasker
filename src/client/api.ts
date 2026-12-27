@@ -20,7 +20,7 @@ import type {
   Undoable,
 } from '@shared/api.js';
 import type { LogEntry } from '@shared/burnup.js';
-import type { Github, GithubAdmin, GithubLinkBody, GithubRepo, GithubRestoreBody, GithubWhen } from '@shared/github.js';
+import type { Github, GithubAdmin, GithubCode, GithubLinkBody, GithubRepo, GithubRestoreBody, GithubWhen } from '@shared/github.js';
 import type { ServerHealth } from '@shared/health.js';
 import type { AddonPresence } from '@shared/events.js';
 import type { ChangelogData } from '@shared/changelog.js';
@@ -555,6 +555,8 @@ export const api = {
   },
 
   github: () => request<Github>('/api/github'),
+  githubStartCode: () => post<Github & { code: GithubCode }>('/api/github/device', {}),
+  githubPollCode: () => post<Github & { waiting: boolean }>('/api/github/device/poll', {}),
   githubLink: (project: string, body: GithubLinkBody) => request<Github & { key: string | null }>(`/api/github/projects/${project}`, { method: 'PUT', body: JSON.stringify(body) }),
   githubSend: (project: string, replace = false) => post<Github>(`/api/github/projects/${project}/sync`, { replace }),
   githubWhen: (project: string, when: GithubWhen) => request<Github>(`/api/github/projects/${project}`, { method: 'PATCH', body: JSON.stringify({ when }) }),
