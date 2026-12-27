@@ -3,7 +3,7 @@ import { ProjectMark } from '../ui/ProjectMark.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Note, Task } from '@shared/model.js';
-import { excerpt, notePath, notesByDay } from '@shared/notes.js';
+import { excerpt, isBlankPage, notePath, notesByDay } from '@shared/notes.js';
 import { workNow } from '@shared/play.js';
 import { refsIn } from '@shared/refs.js';
 import type { Workspace } from '@shared/workspace.js';
@@ -15,7 +15,7 @@ import { useLivePage } from '../live.js';
 import { LiveBar } from './LiveBar.js';
 import { PeopleInPane } from '../ui/People.js';
 import { withTransition } from '../motion.js';
-import { mayEdit, pageAlone, partsOf, projectFor, roleIn, scopeProjectIds, useStore } from '../store.js';
+import { mayEdit, pageAlone, partsOf, projectFor, roleIn, scopeProjectIds, shownNote, useStore } from '../store.js';
 import { copyLink } from '../ui/Share.js';
 import { CHECK_ICON, DOC_ICON, EXPAND_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
@@ -221,6 +221,26 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A page that is left without a name and without anything in it goes again.
+  const empty = useRef<(() => boolean) | null>(null);
+  // Not yet on the server, nobody can have typed. A live text that has not arrived only looks empty.
+  const known = useRef(false);
+  known.current = canWrite && (!state.boot?.live || !note.version || !!live?.doc);
+  useLayoutEffect(() => {
+    const id = note.id;
+    return () => {
+      // Asked while the editor is still there.
+      const blank = known.current && !!empty.current?.() && !root.current?.querySelector('.doc-title')?.textContent?.trim();
+      if (!blank) return;
+      // Afterwards: a title saved on leaving has arrived, and a page that is only drawn anew is still shown.
+      window.setTimeout(() => {
+        const s = useStore.getState();
+        const now = s.boot?.notes.find((n) => n.id === id);
+        if (now && shownNote(s)?.id !== id && isBlankPage(now, s.boot!.notes, s.boot!.shared)) void s.discard('note', id);
+      });
+    };
+  }, [note.id]);
+
   const setIcon = (icon: string): void => void patch('note', note.id, { icon });
   const iconMenu = (): MenuItem[] => iconItems(ICONS, note.icon, setIcon);
 
@@ -311,6 +331,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           reading={!!state.boot?.live && !note.version}
           onJump={reveal}
           addRef={addRef}
+          emptyRef={empty}
           {...(canAdd ? { onNewPage: (title: string) => addNote({ projectId: note.projectId, parentId: note.id, title }, false) } : {})}
         />
       )}

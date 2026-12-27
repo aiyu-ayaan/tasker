@@ -211,6 +211,7 @@ export function SectionEditor({
   onNewPage,
   live = null,
   addRef,
+  emptyRef,
   beginRef,
 }: {
   page: EditorPage;
@@ -227,6 +228,8 @@ export function SectionEditor({
   /** Filled in here: puts a link to a task at the end of the text. */
   addRef?: React.RefObject<((ref: number) => void) | null>;
   /** Filled in here: begins a question or a blocked line at the end of the text, the caret in it. */
+  /** Gets a question whether nothing is written here. */
+  emptyRef?: React.MutableRefObject<(() => boolean) | null>;
   beginRef?: React.RefObject<((start: string) => void) | null>;
 }) {
   const ws = useStore((s) => s.ws);
@@ -716,6 +719,10 @@ export function SectionEditor({
       v.dispatch(tr.insert(at, N.paragraph.create(null, N.ref.create({ n }))));
       flush();
     };
+  }
+
+  if (emptyRef) {
+    emptyRef.current = () => !!view.current && !serializeMarkdown(view.current.state.doc).trim();
   }
 
   if (beginRef) {

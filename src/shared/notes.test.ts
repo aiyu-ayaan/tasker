@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mergeText } from './mergeText.js';
 import type { Note } from './model.js';
-import { excerpt, headingOf, named, notePath, notesByDay, notesByRef, noteTree, placeNote } from './notes.js';
+import { excerpt, headingOf, named, notePath, notesByDay, notesByRef, noteTree, placeNote, isBlankPage } from './notes.js';
 import { parseQuery, searchNotes } from './search.js';
 
 const note = (id: string, parentId: string | null, order: number, o: Partial<Note> = {}): Note => ({
@@ -115,4 +115,14 @@ it('excerpt keeps the signs that belong to words, code and formulas', () => {
   assert.equal(excerpt('# **Plan**\n**two** *lines*'), 'Plan\ntwo lines');
   assert.equal(excerpt('| Name | Qty |\n| --- | :-: |\n| Apple | 3 |').replace(/\s+/g, ' '), 'Name Qty Apple 3');
   assert.equal(excerpt('One\n\n---\n\nTwo --- three').replace(/\s+/g, ' '), 'One Two --- three');
+});
+
+it('Nur eine ganz leere Seite darf verschwinden', () => {
+  const page = { id: 'a', title: '', icon: '', desc: ' \n', parentId: null } as Note;
+  assert.equal(isBlankPage(page, [page], []), true);
+  assert.equal(isBlankPage({ ...page, title: 'x' }, [page], []), false);
+  assert.equal(isBlankPage({ ...page, desc: 'x' }, [page], []), false);
+  assert.equal(isBlankPage({ ...page, icon: '⭐' }, [page], []), false);
+  assert.equal(isBlankPage(page, [page, { ...page, id: 'b', parentId: 'a' }], []), false);
+  assert.equal(isBlankPage(page, [page], ['a']), false);
 });
