@@ -2066,7 +2066,7 @@ class Tasker(
     private suspend fun github(method: String, path: String = "", body: JsonObject? = null): Github {
         val answer = json.decodeFromJsonElement(Github.serializer(), net.send(method, "/api/github$path", body))
         // The key and the list are for whoever asked, not to be kept.
-        s = s.copy(github = answer.copy(key = null, repos = emptyList()))
+        s = s.copy(github = answer.copy(key = null, repos = emptyList(), code = null, waiting = false))
         return answer
     }
 
@@ -2108,6 +2108,14 @@ class Tasker(
     /** `replace` writes over what somebody else changed there: only ever on the person's word. */
     suspend fun githubSend(projectId: String, replace: Boolean = false) {
         github("POST", "/projects/${part(projectId)}/sync", if (replace) obj("replace" to true) else null)
+    }
+    /** Connects without a page that leads back here: the person types this code at GitHub. */
+    suspend fun githubStartCode(): GithubCode? = github("POST", "/device").code
+    /** True until they have. Throws if they refused, or the code is too old. */
+    suspend fun githubPollCode(): Boolean = github("POST", "/device/poll").waiting
+    /** Which side stays, by [GithubClash.key]: `mine` or `theirs`. */
+    suspend fun githubAnswer(projectId: String, answers: Map<String, String>) {
+        github("POST", "/projects/${part(projectId)}/answers", obj("answers" to JsonObject(answers.mapValues { JsonPrimitive(it.value) })))
     }
     /** Only once the person says so: it lets the server delete the readable copy. */
     suspend fun githubKeySaved(projectId: String) { github("POST", "/projects/${part(projectId)}/key-saved") }

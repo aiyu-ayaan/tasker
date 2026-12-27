@@ -314,7 +314,28 @@ data class Github(
     val restore: GithubRestore? = null,
     val key: String? = null,
     val repos: List<GithubRepo> = emptyList(),
+    /** Connecting goes with a code instead of a sign-in page that leads back here. */
+    val device: Boolean = false,
+    /** Only with the answers about connecting that way. */
+    val code: GithubCode? = null,
+    val waiting: Boolean = false,
 )
+
+/** To be typed at [url]. [interval]: seconds between two questions whether that has happened. */
+@Serializable
+data class GithubCode(val userCode: String, val url: String, val interval: Int = 5)
+
+/** What came from GitHub (`way` = `in`) or went there; [what] is `added`, `changed` or `removed`. */
+@Serializable
+data class GithubFile(val name: String, val what: String, val way: String)
+
+/** Changed on two devices. Without [column] one of them has deleted it, and that side is null. */
+@Serializable
+data class GithubClash(val key: String, val part: String = "", val name: String = "", val column: String? = null, val mine: String? = null, val theirs: String? = null)
+
+/** [step]: `look`, `fetch`, `merge`, `send`, or null while nothing goes on. */
+@Serializable
+data class GithubBoth(val step: String? = null, val done: Int = 0, val total: Int = 0, val files: List<GithubFile> = emptyList(), val clashes: List<GithubClash> = emptyList())
 
 @Serializable
 data class GithubAccount(val login: String)
@@ -334,6 +355,8 @@ data class GithubSync(
     val turning: String? = null,
     /** Somebody else changed the copy, so nothing is written there until the person says to. */
     val changedThere: Boolean = false,
+    /** Only where the app runs for one person alone: changes of other devices are fetched too. */
+    val both: GithubBoth? = null,
 )
 
 /** `manual`, `time` with [hours] (1, 6, 24) or `changes` with [count] (10, 25, 100). */

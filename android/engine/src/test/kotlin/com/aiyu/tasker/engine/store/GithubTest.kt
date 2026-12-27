@@ -86,4 +86,42 @@ class GithubTest {
             scope.cancel(); server.close(); thread.close()
         }
     }
+
+    @Test
+    fun `connecting with a code, and answering what was changed twice`() {
+        val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        var polls = 0
+        var answered = ""
+        val sync = """{"projectId":"p","repo":"anna/g","both":{"step":null,"done":1,"total":4,"files":[{"name":"Roses","what":"added","way":"in"}],"clashes":[{"key":"task/a/title","part":"task","name":"Roses","column":"title","mine":"A","theirs":null}]}}"""
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.method + " " + request.url.encodedPath) {
+                "POST /api/github/device" -> MockResponse(200, body = """{"on":true,"device":true,"account":null,"syncs":[],"restore":null,"code":{"userCode":"ABCD-1234","url":"https://github.com/login/device","interval":5}}""")
+                "POST /api/github/device/poll" -> MockResponse(200, body = if (polls++ == 0) """{"on":true,"device":true,"account":null,"syncs":[],"restore":null,"waiting":true}""" else """{"on":true,"device":true,"account":{"login":"anna"},"syncs":[$sync],"restore":null}""")
+                "POST /api/github/projects/p/answers" -> { answered = request.body!!.utf8(); MockResponse(200, body = """{"on":true,"device":true,"account":{"login":"anna"},"syncs":[],"restore":null}""") }
+                else -> MockResponse(404, body = "{}")
+            }
+        }
+        server.start()
+        val scope = CoroutineScope(SupervisorJob() + thread)
+        try {
+            runBlocking(thread) {
+                val t = Tasker(MemoryStorage().apply { put("server", server.url("/").toString()) }, scope, OkHttpClient())
+                t.start()
+                assertEquals("ABCD-1234", t.githubStartCode()!!.userCode)
+                assertNull("the code is only for whoever asked", t.state.value.github!!.code)
+                assertTrue(t.githubPollCode())
+                assertFalse(t.githubPollCode())
+                val both = t.state.value.github!!.syncs.single().both!!
+                assertEquals("Roses", both.files.single().name)
+                assertNull(both.clashes.single().theirs)
+                t.githubAnswer("p", mapOf("task/a/title" to "mine"))
+                assertEquals("""{"answers":{"task/a/title":"mine"}}""", answered)
+            }
+        } finally {
+            scope.cancel()
+            server.close()
+            thread.close()
+        }
+    }
 }
