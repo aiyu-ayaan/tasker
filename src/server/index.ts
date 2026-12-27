@@ -58,7 +58,8 @@ if (!getMeta('bildspaltenVacuum')) {
   console.log(tx('index.databaseShrunkAfterMovingThe'));
 }
 purgeExpiredSessions(appDb);
-if (LOCAL_KEY && !serverOwner(appDb)) await createUser(appDb, { email: 'me@tasker.local', name: userInfo().username, password: null });
+// On Android the user is only a number the system gave the app.
+if (LOCAL_KEY && !serverOwner(appDb)) await createUser(appDb, { email: 'me@tasker.local', name: process.platform === 'android' ? 'Me' : userInfo().username, password: null });
 {
   // What was there before there were several accounts belongs to the owner of the server.
   const owner = serverOwner(appDb);
