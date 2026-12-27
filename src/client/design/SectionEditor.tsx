@@ -17,7 +17,7 @@ import { useDictation } from '../ui/dictation.js';
 import { DrawingEmbed, useDrawings } from '../ui/Drawings.js';
 import { named } from '@shared/notes.js';
 import { noteTitle } from '../ui/NotesNav.js';
-import { TOOL_ICON } from '../ui/icons.js';
+import { AI_ICON, TOOL_ICON } from '../ui/icons.js';
 import { uploadFiles, useUpload } from '../ui/imageDrop.js';
 import { imagesIn } from '../ui/imageFile.js';
 import { refLabel, refResolver, searchRefs, type RefTarget } from '../ui/refs.js';
@@ -1028,6 +1028,11 @@ export function SectionEditor({
     <div className={`sec-edit${focused ? ' focused' : ''}`} ref={hostBox}>
       {!reading && !locked && (
         <div className="sec-tools" role="toolbar" aria-label={tx('sectionEditor.insert')}>
+          {canAsk && (
+            <button type="button" title={tx('ai.ask')} aria-label={tx('ai.ask')} onMouseDown={run('ai')}>
+              {AI_ICON}
+            </button>
+          )}
           {dictation.supported && (
             <button type="button" className={dictation.active ? 'on' : ''} title={tx('sectionEditor.dictate')} {...dictation.press}>
               {TOOL_ICON.mic}

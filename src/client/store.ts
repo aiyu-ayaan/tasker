@@ -407,6 +407,8 @@ type State = {
   loadAgents: (quiet?: boolean) => Promise<void>;
   /** The project whose copy on GitHub is shown, or `'restore'`. */
   githubDialog: string | null;
+  /** The task or milestone the AI is asked about, and where on the screen that shows. */
+  asksAi: { kind: 'task' | 'milestone'; id: string; about: 'title' | 'desc'; place: { left: number; top: number; bottom: number } } | null;
   showGithub: (id: string | null) => void;
   /** Turns encryption of a project on or off. Throws if that did not work; then nothing has changed. */
   setEncryption: (id: string, on: boolean) => Promise<void>;
@@ -535,6 +537,7 @@ export const useStore = create<State>((set, get) => ({
     if (fresh && !quiet) get().say(tx('agents.toast', agents.connections.find((t) => t.id === fresh.tokenId)?.name ?? ''));
   },
   githubDialog: null,
+  asksAi: null,
   showGithub: (githubDialog) => set({ githubDialog }),
   setEncryption: async (id, on) => {
     const projects = get().boot?.projects ?? [];
@@ -2247,6 +2250,10 @@ export const roleIn = (s: State, projectId: string): Role => s.boot?.access[proj
 /** Whether one may change things in this project; without signing in only the text of its notes. */
 export const mayEdit = (s: State, projectId: string, what: 'all' | 'notes' = 'all'): boolean =>
   roleIn(s, projectId) !== 'view' && (what === 'notes' || !s.guest);
+
+/** Whether to offer the AI for what is in this project. Not in encrypted ones: their texts are not given to a provider. */
+export const mayAskAi = (s: State, projectId: string | null | undefined): boolean =>
+  !!s.boot?.ai && !!projectId && mayEdit(s, projectId) && !sealer.isSealed(projectId);
 
 /** Everything on the screen belongs to a project that may only be looked at. */
 export const viewOnly = (s: State): boolean => {

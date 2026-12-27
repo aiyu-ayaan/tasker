@@ -24,7 +24,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf, imageMarkdown } from '../api.js';
 import { Editable } from '../design/Editable.js';
 import { useLivePage, useOthers } from '../live.js';
-import { collapsedOf, shownNote, useStore } from '../store.js';
+import { collapsedOf, mayAskAi, shownNote, useStore } from '../store.js';
 import { noteTitle } from './NotesNav.js';
 import { PagesOf } from './PageLinks.js';
 import { PeopleInPane } from './People.js';
@@ -928,6 +928,17 @@ function Content({
    */
   const toSubtasks = useStore((s) => s.checklistToSubtasks);
   const qMenu = useMenu();
+  const canAsk = useStore((s) => !isArchived(item) && mayAskAi(s, item.projectId));
+  const askAbout = (el: HTMLElement, about: 'title' | 'desc'): void => {
+    const { left, top, bottom } = el.getBoundingClientRect();
+    useStore.setState({ asksAi: { kind, id: item.id, about, place: { left, top, bottom } } });
+  };
+  const askMenu = (el: HTMLElement): void => {
+    qMenu.openAt(el, [
+      { label: tx(item.desc.trim() ? 'ai.aboutDesc' : 'ai.aboutEmpty'), onSelect: () => askAbout(el, 'desc') },
+      { label: tx('ai.aboutTitle'), onSelect: () => askAbout(el, 'title'), disabled: !item.title.trim() },
+    ]);
+  };
   const fileInput = useRef<HTMLInputElement>(null);
   // Im Editor zählt der ungespeicherte Text: so viele Punkte würden umgewandelt.
   const [draftCount, setDraftCount] = useState(0);
@@ -1024,6 +1035,11 @@ function Content({
               }),
             )}
           </>
+        )}
+        {!inEditor && canAsk && (
+          <button type="button" className="d-tool" title={tx('ai.ask')} aria-label={tx('ai.ask')} onClick={(e) => askMenu(e.currentTarget)}>
+            {AI_ICON}
+          </button>
         )}
         {button(tx('inspector.uploadImage'), TOOL_ICON.image, () => fileInput.current?.click())}
         {button(
@@ -1222,6 +1238,11 @@ function Content({
             if (el) dressCode(el);
           }}>
           {parts.length === 0 && <p className="hint">{tx('inspector.clickToWriteADescription')}</p>}
+          {parts.length === 0 && canAsk && item.title.trim() && (
+            <button type="button" className="btn tiny" onClick={(e) => askAbout(e.currentTarget, 'desc')}>
+              {AI_ICON} {tx('ai.aboutEmpty')}
+            </button>
+          )}
           {parts.map((part, i) =>
             part.kind === 'html' ? (
               <div key={i} dangerouslySetInnerHTML={{ __html: part.html }} />
