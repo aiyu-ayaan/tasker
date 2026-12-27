@@ -19,6 +19,20 @@ const load = (): Promise<Mermaid> =>
 const drawn = new Map<string, Promise<string>>();
 let count = 0;
 
+/** The dates below a Gantt chart run into each other over a few weeks: those without room go. The same in `diagram/index.html` of Android. */
+function spaced(svg: Element): void {
+  for (const axis of svg.querySelectorAll('.grid')) {
+    let end = -Infinity;
+    for (const date of axis.querySelectorAll('.tick text')) {
+      const x = Number(date.getAttribute('x'));
+      // About 5.6 for each letter: it is written in the size 10.
+      const half = date.textContent!.length * 2.8;
+      if (x - half < end + 6) date.remove();
+      else end = x + half;
+    }
+  }
+}
+
 /** The drawing as an address of a picture. As a picture it can run nothing, load nothing and change no styles of the page. */
 export function diagramUrl(source: string): Promise<string> {
   let url = drawn.get(source);
@@ -29,6 +43,7 @@ export function diagramUrl(source: string): Promise<string> {
         const box = document.createElement('template');
         box.innerHTML = svg;
         const el = box.content.querySelector('svg')!;
+        spaced(el);
         // A picture has a size of its own, not that of what is around it.
         const [, , w, h] = (el.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number);
         if (w && h) {

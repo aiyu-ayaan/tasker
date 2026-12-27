@@ -20,6 +20,19 @@
       // The same settings as src/client/design/editor/diagram.ts.
       mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: 'default', fontFamily: 'system-ui, sans-serif', gantt: { useWidth: 720 } });
       let count = 0;
+      // Dates below a Gantt chart that would run into the one before go, as in diagram.ts.
+      function spaced(svg) {
+        for (const axis of svg.querySelectorAll('.grid')) {
+          let end = -Infinity;
+          for (const date of axis.querySelectorAll('.tick text')) {
+            const x = Number(date.getAttribute('x'));
+            // About 5.6 for each letter: it is written in the size 10.
+            const half = date.textContent.length * 2.8;
+            if (x - half < end + 6) date.remove();
+            else end = x + half;
+          }
+        }
+      }
       async function draw(source, dark, large) {
         const mine = ++count;
         document.body.className = (dark ? 'dark ' : '') + (large ? 'large' : '');
@@ -29,6 +42,7 @@
           const box = document.createElement('template');
           box.innerHTML = svg;
           const el = box.content.querySelector('svg');
+          spaced(el);
           const [, , w, h] = (el.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number);
           if (w && h) {
             el.setAttribute('width', String(Math.ceil(w)));

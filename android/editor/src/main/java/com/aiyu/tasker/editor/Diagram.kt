@@ -81,6 +81,8 @@ private fun Drawing(source: String, out: Outcome, large: Boolean, modifier: Modi
     }
     AndroidView({ context ->
         WebView(context).apply {
+            // Else the page takes its height from what is in it, and nothing stands in the middle.
+            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundColor(0)
             settings.apply {
                 javaScriptEnabled = true
