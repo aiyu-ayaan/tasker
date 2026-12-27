@@ -6,7 +6,6 @@ import android.view.WindowManager
 import com.aiyu.tasker.ui.LocalShell
 import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -17,7 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -32,7 +30,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.aiyu.tasker.ui.Shell
 import com.aiyu.tasker.ui.theme.clickHaptics
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Remembers where the screen was last touched or clicked: a menu opens there. */
 @Composable
@@ -79,16 +76,10 @@ fun Above(onClose: () -> Unit, dim: Boolean, onBack: () -> Unit = onClose, conte
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             WindowCompat.getInsetsController(window, view).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
         }
-        var pull by remember { mutableFloatStateOf(0f) }
-        val back by rememberUpdatedState(onBack)
-        PredictiveBackHandler { events ->
-            try { events.collect { pull = it.progress } } catch (cancel: CancellationException) { pull = 0f; throw cancel }
-            pull = 0f
-            back()
-        }
+        val shrink = Modifier.backShrink(onBack = onBack)
         Box(Modifier.fillMaxSize().clickHaptics()) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } })
-            content(Modifier.graphicsLayer { val s = 1f - .1f * pull; scaleX = s; scaleY = s })
+            content(shrink)
         }
     }
 

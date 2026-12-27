@@ -1,5 +1,6 @@
 package com.aiyu.tasker.library
 
+import com.aiyu.tasker.ui.parts.backShrink
 import com.aiyu.tasker.ui.parts.wheel
 import kotlin.math.pow
 import androidx.compose.foundation.*
@@ -57,9 +58,9 @@ fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder
     val path = generateSequence(folder) { f -> state.folders.find { it.id == f }?.parentId }.mapNotNull { f -> state.folders.find { it.id == f } }.toList().asReversed()
     val newFolder = stringResource(R.string.new_folder)
     val create = stringResource(R.string.create)
-    androidx.activity.compose.BackHandler(folder != null || picked.isNotEmpty()) { if (picked.isNotEmpty()) picked = emptySet() else onFolder(path.lastOrNull()?.parentId) }
+    val up = Modifier.backShrink(folder != null || picked.isNotEmpty()) { if (picked.isNotEmpty()) picked = emptySet() else onFolder(path.lastOrNull()?.parentId) }
     LazyVerticalGrid(
-        GridCells.Adaptive(if (isCompact()) 112.dp else 160.dp), Modifier.fillMaxSize(),
+        GridCells.Adaptive(if (isCompact()) 112.dp else 160.dp), up.fillMaxSize(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom()),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

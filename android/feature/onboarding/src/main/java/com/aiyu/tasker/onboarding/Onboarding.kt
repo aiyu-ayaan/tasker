@@ -1,6 +1,6 @@
 package com.aiyu.tasker.onboarding
 
-import androidx.activity.compose.BackHandler
+import com.aiyu.tasker.ui.parts.backShrink
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -57,11 +57,11 @@ fun Onboarding(tasker: Tasker, phase: Phase, resetToken: String?, onResetDone: (
         is Phase.Unreachable -> Step.Unreachable
         else -> if (atServer) Step.Server else Step.Landing
     }
-    BackHandler(step == Step.Server) { atServer = false }
+    val toStart = Modifier.backShrink(step == Step.Server) { atServer = false }
     Surface(Modifier.fillMaxSize()) {
         SharedTransitionLayout {
             AnimatedContent(
-                step, transitionSpec = { (fadeIn() + slideInVertically { it / 12 }) togetherWith fadeOut() },
+                step, toStart, transitionSpec = { (fadeIn() + slideInVertically { it / 12 }) togetherWith fadeOut() },
                 label = "onboarding",
             ) { at ->
                 CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalScene provides this) {

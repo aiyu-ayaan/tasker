@@ -1,5 +1,7 @@
 package com.aiyu.tasker.library
 
+import androidx.compose.foundation.layout.Box
+import com.aiyu.tasker.ui.parts.backShrink
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
@@ -218,10 +220,11 @@ private fun When(now: GithubWhen, enabled: Boolean = true, choose: (GithubWhen) 
 /** Asked in place of the screen, since what goes can not be brought back. */
 @Composable
 private fun Question(text: String, yes: Int, enabled: Boolean, replace: () -> Unit, cancel: () -> Unit) {
-    BackHandler(onBack = cancel)
-    Block(stringResource(R.string.github_replace_title)) { Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-    Button(replace, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled, colors = destructive()) { Text(stringResource(yes)) }
-    TextButton(cancel, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
+    Column(Modifier.backShrink(onBack = cancel), Arrangement.spacedBy(16.dp)) {
+        Block(stringResource(R.string.github_replace_title)) { Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        Button(replace, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled, colors = destructive()) { Text(stringResource(yes)) }
+        TextButton(cancel, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
+    }
 }
 
 @Composable
@@ -401,39 +404,41 @@ fun GithubRestoreScreen(state: TaskerState, onBack: () -> Unit) {
         }
     }
     val back = { if (picked != null && restore == null) picked = null else onBack() }
-    BackHandler(picked != null && restore == null) { picked = null }
-    SettingsPage(stringResource(R.string.github_restore), back, {
-        val chosen = picked
-        when {
-            github == null || !ready -> if (d.busy) Loading() else d.Say()
-            github.account == null -> ConnectGithub(stringResource(R.string.github_restore_lead))
-            restore != null -> Progress(restore, d)
-            chosen != null -> Bring(chosen) { picked = null }
-            else -> {
-                Quiet(stringResource(R.string.github_restore_lead))
-                SearchField(query, stringResource(R.string.github_find)) { query = it }
-                d.Say()
-                val all = repos
-                if (all == null) {
-                    if (d.busy) Loading()
-                    else {
-                        ConnectGithub(null, again = true)
-                        TextButton({ d.run { repos = t.githubRepos(); null } }) { Text(stringResource(R.string.try_again)) }
+    val toList = Modifier.backShrink(picked != null && restore == null) { picked = null }
+    Box(toList) {
+        SettingsPage(stringResource(R.string.github_restore), back, {
+            val chosen = picked
+            when {
+                github == null || !ready -> if (d.busy) Loading() else d.Say()
+                github.account == null -> ConnectGithub(stringResource(R.string.github_restore_lead))
+                restore != null -> Progress(restore, d)
+                chosen != null -> Bring(chosen) { picked = null }
+                else -> {
+                    Quiet(stringResource(R.string.github_restore_lead))
+                    SearchField(query, stringResource(R.string.github_find)) { query = it }
+                    d.Say()
+                    val all = repos
+                    if (all == null) {
+                        if (d.busy) Loading()
+                        else {
+                            ConnectGithub(null, again = true)
+                            TextButton({ d.run { repos = t.githubRepos(); null } }) { Text(stringResource(R.string.try_again)) }
+                        }
                     }
+                    val typed = query.trim()
+                    // shortcut: not lazy, so only the first 60; typing finds the rest.
+                    val found = all.orEmpty().filter { it.repo.contains(typed, ignoreCase = true) }.take(60)
+                    val free = RepoPath.matches(typed) && found.none { it.repo.equals(typed, ignoreCase = true) }
+                    if (free || found.isNotEmpty()) Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Column {
+                            if (free) Line(stringResource(R.string.github_use, typed), null) { picked = typed }
+                            for (r in found) Line(r.repo, listOfNotNull(stringResource(R.string.github_made_by_tasker).takeIf { r.tasker }, stringResource(if (r.private) R.string.github_private else R.string.github_public)).joinToString(" · ")) { picked = r.repo }
+                        }
+                    } else if (all != null) Quiet(stringResource(R.string.github_none))
                 }
-                val typed = query.trim()
-                // shortcut: not lazy, so only the first 60; typing finds the rest.
-                val found = all.orEmpty().filter { it.repo.contains(typed, ignoreCase = true) }.take(60)
-                val free = RepoPath.matches(typed) && found.none { it.repo.equals(typed, ignoreCase = true) }
-                if (free || found.isNotEmpty()) Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    Column {
-                        if (free) Line(stringResource(R.string.github_use, typed), null) { picked = typed }
-                        for (r in found) Line(r.repo, listOfNotNull(stringResource(R.string.github_made_by_tasker).takeIf { r.tasker }, stringResource(if (r.private) R.string.github_private else R.string.github_public)).joinToString(" · ")) { picked = r.repo }
-                    }
-                } else if (all != null) Quiet(stringResource(R.string.github_none))
             }
-        }
-    })
+        })
+    }
 }
 
 @Composable

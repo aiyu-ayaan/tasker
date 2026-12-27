@@ -1,5 +1,6 @@
 package com.aiyu.tasker
 
+import com.aiyu.tasker.ui.parts.backShrink
 import com.aiyu.tasker.library.EmptyTrashButton
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -7,7 +8,6 @@ import com.aiyu.tasker.ui.parts.atMost
 import com.aiyu.tasker.engine.logic.Shortcut
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.geometry.Offset
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -100,8 +100,7 @@ fun Home(state: TaskerState) {
     if (ws.projects.isEmpty() && state.boot!!.notes.isEmpty() && state.boot!!.sharedNotes.isEmpty()) return Surface {
         // Somebody new on this server may want to bring a project along instead of making one.
         if (Layer.GithubRestore in shell.layers) {
-            BackHandler { shell.close(Layer.GithubRestore) }
-            GithubRestoreScreen(state) { shell.close(Layer.GithubRestore) }
+            Box(Modifier.backShrink { shell.close(Layer.GithubRestore) }) { GithubRestoreScreen(state) { shell.close(Layer.GithubRestore) } }
         } else FirstProject(state)
     }
     val side = hasSidePane()
@@ -270,10 +269,9 @@ fun Home(state: TaskerState) {
                 val last = remember { mutableStateOf(viewer) }
                 if (viewer != null) last.value = viewer
                 CompositionLocalProvider(LocalShared provides shared, LocalScene provides this@AnimatedVisibility) {
-                    last.value?.let { Viewer(state, it, back) }
+                    // Composed after the screen underneath, so back closes the picture first.
+                    Box(Modifier.backShrink(viewer != null, back)) { last.value?.let { Viewer(state, it, back) } }
                 }
-                // Registered after those of the screen underneath, so back closes the picture first.
-                BackHandler(viewer != null, back)
             }
         }
     }

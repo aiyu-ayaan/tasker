@@ -1,5 +1,7 @@
 package com.aiyu.tasker
 
+import kotlinx.coroutines.coroutineScope
+import com.aiyu.tasker.ui.parts.BackEasing
 import android.animation.ValueAnimator
 import android.view.RoundedCorner
 import androidx.activity.BackEventCompat
@@ -19,6 +21,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val OUT = 250
+
 /** The back gesture as the finger makes it: the page follows, what one returns to shows behind it. */
 internal class BackSwipe<S>(val state: SeekableTransitionState<S>) {
     lateinit var scenes: Transition<S>
@@ -34,7 +38,10 @@ internal class BackSwipe<S>(val state: SeekableTransitionState<S>) {
     /** The way to the end after the finger let go: a quick second swipe waits for it, or the first one's step would be lost. */
     var settling: Job? = null
 
-    /** The platform's look for a full screen: down to 90 %, rounded, 8 dp to the side of the swipe; behind it, dimmed, the place before. */
+    /**
+     * The platform's look for a full screen: under the finger down to 90 %, rounded, 8 dp to the side of the swipe; after
+     * letting go it leaves in that direction and fades, while the place before comes forward and loses its dim.
+     */
     fun look(scene: S): Modifier = when {
         !held || aside -> Modifier
         scene == state.currentState -> Modifier.graphicsLayer {
@@ -42,12 +49,14 @@ internal class BackSwipe<S>(val state: SeekableTransitionState<S>) {
             val scale = 1f - .1f * p
             scaleX = scale
             scaleY = scale
-            translationX = (if (fromRight) -8 else 8).dp.toPx() * p
+            translationX = (if (fromRight) -1 else 1) * (8.dp.toPx() * p + 96.dp.toPx() * gone.value)
             alpha = 1f - gone.value
             shape = RoundedCornerShape(if (corner > 0f) corner else 28.dp.toPx())
             clip = p > 0f
         }
-        else -> Modifier.drawWithContent { drawContent(); drawRect(Color.Black, alpha = .3f * (1f - gone.value)) }
+        else -> Modifier
+            .graphicsLayer { val s = .95f + .05f * gone.value; scaleX = s; scaleY = s }
+            .drawWithContent { drawContent(); drawRect(Color.Black, alpha = .3f * (1f - gone.value)) }
     }
 
     /** The part at the side slides out with the finger. */
@@ -78,7 +87,8 @@ internal fun <S : Any> rememberBackSwipe(scene: S, enabled: Boolean, before: () 
         val (target, targetSide) = leadsTo()
         val moves = target != swipe.state.currentState
         val slides = !moves && targetSide != besides() && besides() != null
-        val shows = ValueAnimator.areAnimatorsEnabled() && (moves || slides)
+        // Also where the scene stays, as from one view to the first: the page answers the finger and fades through.
+        val shows = ValueAnimator.areAnimatorsEnabled()
         swipe.corner = view.rootWindowInsets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f
         try {
             events.collect { e ->
@@ -99,14 +109,26 @@ internal fun <S : Any> rememberBackSwipe(scene: S, enabled: Boolean, before: () 
             }
             throw cancel
         }
-        // Three buttons send no progress: then there is nothing to finish.
-        if (!swipe.held) return@PredictiveBackHandler goBack()
+        if (!shows) return@PredictiveBackHandler goBack()
+        // A quick flick or a button may send no progress at all: it gets the same way out, not a cut.
+        if (!swipe.held) {
+            swipe.held = true
+            swipe.aside = slides
+            if (moves) swipe.state.seekTo(.01f, target)
+        }
         swipe.settling = scope.launch {
-            swipe.gone.animateTo(1f, tween(150))
+            coroutineScope {
+                if (moves || slides) launch { swipe.pull.animateTo(1f, tween(OUT, easing = BackEasing)) }
+                swipe.gone.animateTo(1f, tween(if (moves || slides) OUT else OUT / 2, easing = BackEasing))
+            }
             goBack()
             if (moves) swipe.state.snapTo(target)
             // A part that closes shrinks away where it has slid to.
-            else if (targetSide == null) delay(400)
+            else if (slides && targetSide == null) delay(400)
+            if (!moves && !slides) {
+                swipe.pull.snapTo(0f)
+                swipe.gone.animateTo(0f, tween(OUT))
+            }
             swipe.held = false
             swipe.aside = false
             swipe.gone.snapTo(0f)
