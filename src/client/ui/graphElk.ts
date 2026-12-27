@@ -10,8 +10,7 @@
  * einer mittig unten: Von dort gehen die stillschweigenden Linien zu den
  * Unteraufgaben ab, nicht vom rechten, der „wenn fertig“ bedeutet.
  */
-import ELK from 'elkjs/lib/elk.bundled.js';
-import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
+import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { Pos } from '@shared/graphLayout.js';
 
 export type Sized = { id: string; width: number; height: number };
@@ -19,7 +18,19 @@ export type Layout = { nodes: Record<string, Pos>; edges: Record<string, Pos[]> 
 
 export const edgeKey = (source: string, target: string): string => `${source}>${target}`;
 
-const elk = new ELK();
+let engine: Promise<ELK> | undefined;
+/** In a worker: a large tree takes seconds, and the page would stand still meanwhile. Tests have none. */
+const loadElk = (): Promise<ELK> =>
+  (engine ??= (
+    typeof Worker === 'undefined'
+      ? import('elkjs/lib/elk.bundled.js').then(({ default: Elk }) => new Elk())
+      : Promise.all([import('elkjs/lib/elk-api.js'), import('elkjs/lib/elk-worker.min.js?url')]).then(
+          ([{ default: Elk }, { default: url }]) => new Elk({ workerFactory: () => new Worker(url) }),
+        )
+  ).catch((e: unknown) => {
+    engine = undefined;
+    throw e;
+  }));
 
 const OPTIONS: Record<string, string> = {
   'elk.algorithm': 'layered',
@@ -67,7 +78,7 @@ export async function elkLayout(
         targets: [`${l.target}:in`],
       })),
   };
-  const res = await elk.layout(graph);
+  const res = await (await loadElk()).layout(graph);
 
   const out: Layout = { nodes: {}, edges: {} };
   for (const c of res.children ?? []) out.nodes[c.id] = { x: Math.round(c.x ?? 0), y: Math.round(c.y ?? 0) };

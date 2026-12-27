@@ -2959,5 +2959,10 @@
   "overview.weeks": "Tasks finished per week",
   "overview.weeksHint": "Weeks start on Monday (UTC).",
   "overview.thisWeek": "This week",
-  "overview.week": "Week of {0}: {1}"
+  "overview.week": "Week of {0}: {1}",
+  "skillTree.pickPart": "Which part do you want to see?",
+  "skillTree.pickPartWhy": "This project and those below it have {0} cards together.",
+  "skillTree.partDone": "{0} of {1} done",
+  "skillTree.showAllParts": "Show all {0} cards",
+  "skillTree.otherPart": "← Another part"
 }

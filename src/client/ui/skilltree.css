@@ -737,3 +737,45 @@
   }
 }
 
+
+/* Hundreds of glowing, moving lines keep the graphics card busy without end. */
+.skt-large .skt-edge-flow,
+.skt-large .skt-node,
+.skt-large .skt-orbit {
+  animation: none;
+}
+.skt-large .skt-edge-flow {
+  filter: none;
+}
+
+.skt-pick {
+  overflow: auto;
+  padding: 24px;
+}
+.skt-pick h2 {
+  margin: 0 0 4px;
+}
+.skt-pick ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.skt-pick li button {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.skt-pick li button:hover {
+  background: var(--hover);
+}

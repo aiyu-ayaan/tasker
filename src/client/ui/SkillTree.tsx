@@ -76,7 +76,7 @@ type SkillNode = Node<
   'skill'
 >;
 type SkillEdge = Edge<
-  { route?: Pos[]; implied?: true; flow: LinkState; charging: number; chargeRev: boolean; chargeDelay: number },
+  { route?: Pos[]; implied?: true; flow: LinkState; still: boolean; charging: number; chargeRev: boolean; chargeDelay: number },
   'skill'
 >;
 
@@ -108,19 +108,66 @@ export default function SkillTree({ ws }: { ws: Workspace }) {
       </div>
     );
   }
+  return <Parts key={scope} ws={ws} projectId={scope} ids={ids} />;
+}
+
+/** More cards than this at once is slow to look at and slow to draw. */
+const LARGE = 250;
+
+/** A large project with sub-projects asks which of them to show: all at once are thousands of cards. */
+function Parts({ ws, projectId, ids }: { ws: Workspace; projectId: string; ids: string }) {
+  const [part, setPart] = useState<string | null>(null);
+  const [archived] = useShowArchived(projectId);
+  const parts = useMemo(() => {
+    const found = ids.split(' ').flatMap((id) => {
+      const tree = skillTree(ws, id, { archived });
+      const project = ws.project(id);
+      if (!project || !tree.items.length) return [];
+      const tasks = tree.items.filter((x) => isSkillTask(x) && !tree.outside.has(x.id));
+      return [{ project, cards: tree.items.length, tasks: tasks.length, done: tasks.filter((x) => tree.state.get(x.id) === 'done').length }];
+    });
+    return { found, cards: found.reduce((n, p) => n + p.cards, 0) };
+  }, [ws, ids, archived]);
+  const choose = parts.cards > LARGE && parts.found.length > 1;
+  if (choose && (!part || (part !== 'all' && !parts.found.some((p) => p.project.id === part))))
+    return (
+      <div className="skt-view skt-pick">
+        <h2>{tx('skillTree.pickPart')}</h2>
+        <p className="muted">{tx('skillTree.pickPartWhy', parts.cards)}</p>
+        <ul>
+          {parts.found.map((p) => (
+            <li key={p.project.id}>
+              <button onClick={() => setPart(p.project.id)}>
+                <b>
+                  <ProjectMark of={p.project} /> {p.project.name}
+                </b>
+                <span className="muted">{tx('skillTree.partDone', p.done, p.tasks)}</span>
+                <span className="mbar">
+                  <i style={{ width: `${p.tasks ? (p.done / p.tasks) * 100 : 0}%` }} />
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button className="btn" onClick={() => setPart('all')}>
+          {tx('skillTree.showAllParts', parts.cards)}
+        </button>
+      </div>
+    );
   return (
-    <ReactFlowProvider key={scope}>
-      <TreeView ws={ws} projectId={scope} ids={ids} />
+    <ReactFlowProvider key={choose ? part : ''}>
+      <TreeView ws={ws} projectId={projectId} ids={choose && part !== 'all' ? part! : ids} back={choose ? () => setPart(null) : undefined} />
     </ReactFlowProvider>
   );
 }
 
-function TreeView({ ws, projectId, ids }: { ws: Workspace; projectId: string; ids: string }) {
+function TreeView({ ws, projectId, ids, back }: { ws: Workspace; projectId: string; ids: string; back: (() => void) | undefined }) {
   const flow = useReactFlow();
   const menu = useMenu();
   const marked = useStore((s) => s.marked);
   const [archived, setArchived] = useShowArchived(projectId);
   const tree = useMemo(() => skillTree(ws, ids.split(' '), { archived }), [ws, ids, archived]);
+  const large = tree.items.length > LARGE;
   /** Ändert sich nur, wenn Knoten oder Verbindungen dazukommen oder wegfallen – dann wird neu angeordnet. */
   const structKey = useMemo(
     () => [...tree.items.map((x) => x.id), '|', ...tree.links.map((l) => edgeKey(l.source, l.target))].join(','),
@@ -207,10 +254,13 @@ function TreeView({ ws, projectId, ids }: { ws: Workspace; projectId: string; id
   useEffect(() => {
     if (shown || !nodes.length || nodes.some((n) => n.className === 'skt-pending')) return;
     const frame = requestAnimationFrame(() => {
-      void flow.fitView({ maxZoom: 1, padding: 0.12 }).then(() => setShown(true));
+      // All of a large tree would be too small to read and all of it drawn: it begins where the work is.
+      const from = large ? Math.max(0, tree.items.findIndex((x) => tree.state.get(x.id) !== 'done')) : 0;
+      const first = large ? { nodes: tree.items.slice(from, from + 12).map(({ id }) => ({ id })), minZoom: 0.5 } : {};
+      void flow.fitView({ maxZoom: 1, padding: 0.12, ...first }).then(() => setShown(true));
     });
     return () => cancelAnimationFrame(frame);
-  }, [nodes, shown, flow]);
+  }, [nodes, shown, flow, large, tree]);
 
   const edges = useMemo(
     () =>
@@ -235,13 +285,14 @@ function TreeView({ ws, projectId, ids }: { ws: Workspace; projectId: string; id
             route: layout?.edges[id],
             ...(l.implied ? { implied: true as const } : {}),
             flow: state,
+            still: large,
             charging: fx.edges.get(id)?.at ?? 0,
             chargeRev: !!fx.edges.get(id)?.rev,
             chargeDelay: fx.edges.get(id)?.delay ?? 0,
           },
         };
       }),
-    [tree, layout, fx],
+    [tree, layout, fx, large],
   );
 
   /* ---------------------------------------------------- Bedienung */
@@ -267,11 +318,12 @@ function TreeView({ ws, projectId, ids }: { ws: Workspace; projectId: string; id
   const empty = !tree.items.length;
 
   return (
-    <div className="skt-view" ref={root}>
+    <div className={`skt-view${large ? ' skt-large' : ''}`} ref={root}>
       <Bar
         tree={tree}
         archived={archived}
         setArchived={setArchived}
+        back={back}
       />
       <div className={`graph-board skt-board ${shown ? 'shown' : ''}`}>
         {empty ? (
@@ -287,6 +339,8 @@ function TreeView({ ws, projectId, ids }: { ws: Workspace; projectId: string; id
             edges={edges}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
+            // Measured once, all of them; then only what is in view is in the page.
+            onlyRenderVisibleElements={large && shown}
             onNodesChange={onNodesChange}
             onNodeClick={(_, n) => useStore.getState().mark(n.id)}
             onNodeDoubleClick={(_, n) => {
@@ -343,10 +397,12 @@ function Bar({
   tree,
   archived,
   setArchived,
+  back,
 }: {
   tree: Tree;
   archived: boolean;
   setArchived: (next: boolean) => void;
+  back: (() => void) | undefined;
 }) {
   const count = new Map<SkillState, number>();
   let tasks = 0;
@@ -359,6 +415,11 @@ function Bar({
   const done = count.get('done') ?? 0;
   return (
     <div className="skt-bar">
+      {back && (
+        <button className="fchip" onClick={back}>
+          {tx('skillTree.otherPart')}
+        </button>
+      )}
       <span className="skt-total">
         <span className="skt-total-n">
           {done}/{tasks}
@@ -757,7 +818,7 @@ function SkillEdgeView(p: EdgeProps<SkillEdge>) {
     <g className={`skt-edge ${state} ${implied ? 'implied' : 'dep'}`}>
       <path className="skt-edge-base" d={path} fill="none" />
       {state === 'flow' && <path className="skt-edge-flow" d={path} fill="none" />}
-      {state === 'flow' && !implied && (
+      {state === 'flow' && !implied && !p.data?.still && (
         <circle className="skt-spark" r={3}>
           <animateMotion dur="2.6s" repeatCount="indefinite" path={path} />
         </circle>
