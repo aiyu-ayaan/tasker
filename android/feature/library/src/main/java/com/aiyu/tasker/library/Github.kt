@@ -113,6 +113,7 @@ private fun Poll(active: Boolean) {
 @Composable
 private fun ConnectGithub(lead: String?, again: Boolean = false) {
     val t = LocalShell.current.tasker
+    if (t.state.collectAsState().value.github?.device == true) return ConnectByCode(lead, again)
     val uris = LocalUriHandler.current
     var failed by remember { mutableStateOf(false) }
     val button: @Composable () -> Unit = {
@@ -130,7 +131,7 @@ private fun ConnectGithub(lead: String?, again: Boolean = false) {
 }
 
 @Composable
-private fun Quiet(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+internal fun Quiet(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
 private fun Setup(state: TaskerState, projectId: String, done: (String?) -> Unit) {
@@ -312,7 +313,7 @@ private fun Running(sync: GithubSync, login: String, d: Doing, showKey: (key: St
         val error = sync.error
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp)) {
             when {
-                sync.running -> { Text(stringResource(R.string.github_sending)); LinearWavyProgressIndicator(Modifier.fillMaxWidth()) }
+                sync.running -> { Text(stringResource(sync.both?.step?.let(::stepText) ?: R.string.github_sending)); LinearWavyProgressIndicator(Modifier.fillMaxWidth()) }
                 error != null -> Text(error, color = MaterialTheme.colorScheme.error)
                 turning != null -> {}
                 at != null -> Text(stringResource(if (sync.changes > 0) R.string.github_sent_last else R.string.github_sent, ago(Instant.parse(at).toEpochMilli())))
@@ -328,13 +329,14 @@ private fun Running(sync: GithubSync, login: String, d: Doing, showKey: (key: St
             { d.run { t.githubSend(sync.projectId, replace = true); null } }, Modifier.heightIn(min = 48.dp), enabled = !d.busy && wait == 0,
             colors = destructive(),
         ) { Text(stringResource(R.string.github_replace_there)) }
-        else FilledTonalButton({ d.run { t.githubSend(sync.projectId); null } }, Modifier.heightIn(min = 48.dp), enabled = !d.busy && !sync.running && wait == 0) {
+        else if (sync.both?.clashes.isNullOrEmpty()) FilledTonalButton({ d.run { t.githubSend(sync.projectId); null } }, Modifier.heightIn(min = 48.dp), enabled = !d.busy && !sync.running && wait == 0) {
             Text(stringResource(if (error != null) R.string.try_again else R.string.github_send_now))
         }
-        if (wait > 0 && turning != "key") Quiet(pluralStringResource(R.plurals.github_wait, wait, wait))
+        if (wait > 0 && turning != "key" && sync.both?.clashes.isNullOrEmpty()) Quiet(pluralStringResource(R.plurals.github_wait, wait, wait))
         // A stored error has no flag for this; the words of `github.reconnect` on the server are all there is.
         if (error != null && "connect again" in error) ConnectGithub(null, again = true)
     }
+    if (!sync.running) sync.both?.clashes?.takeIf { it.isNotEmpty() }?.let { ClashChoices(sync.projectId, it) }
     d.Say()
     When(sync.send, enabled = !d.busy) { w -> d.run { t.githubWhen(sync.projectId, w); null } }
     if (!sync.encrypted && sync.repo.startsWith("$login/", ignoreCase = true)) OutlinedButton({ encrypt(false) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !d.busy && !sync.running) {
@@ -348,7 +350,7 @@ private fun Running(sync: GithubSync, login: String, d: Doing, showKey: (key: St
 
 /** Minutes, rounded up, until the server takes the button again; counts down while the screen is open. */
 @Composable
-private fun waiting(until: String?): Int {
+internal fun waiting(until: String?): Int {
     val t = LocalShell.current.tasker
     val end = until?.let { Instant.parse(it).toEpochMilli() } ?: 0L
     var now by remember(until) { mutableLongStateOf(System.currentTimeMillis()) }
@@ -361,7 +363,7 @@ private fun waiting(until: String?): Int {
 }
 
 @Composable
-private fun ago(at: Long): String =
+internal fun ago(at: Long): String =
     if (System.currentTimeMillis() - at < DateUtils.MINUTE_IN_MILLIS) stringResource(R.string.github_just_now)
     else DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
 
@@ -454,7 +456,7 @@ private fun Bring(repo: String, other: () -> Unit) {
     val d = rememberDoing()
     var key by rememberSaveable(repo) { mutableStateOf("") }
     var asked by rememberSaveable(repo) { mutableStateOf<String?>(null) }
-    var keep by rememberSaveable(repo) { mutableStateOf(false) }
+    var keep by rememberSaveable(repo) { mutableStateOf(t.state.value.account?.local == true) }
     var reconnect by remember { mutableStateOf(false) }
     Block(repo) {
         asked?.let { said ->

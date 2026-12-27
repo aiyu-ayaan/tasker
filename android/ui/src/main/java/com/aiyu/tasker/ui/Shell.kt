@@ -51,8 +51,10 @@ sealed interface Layer {
     data class Share(val id: String) : Layer
     data class Marks(val projectId: String) : Layer
     data class NewProject(val parentId: String?) : Layer
+    /** What the sync with GitHub is doing. */
+    data object GithubState : Layer
 
-    val sheet: Boolean get() = this is QuickAdd || this is Share || this is Marks || this is NewProject
+    val sheet: Boolean get() = this is QuickAdd || this is Share || this is Marks || this is NewProject || this is GithubState
 }
 
 /** A picture to look at in full. [key] ties it to the one that was tapped. */

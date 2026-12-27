@@ -380,6 +380,7 @@ private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, back: ()
                     actions = {
                         Fetching(state)
                         Offline(state)
+                        if (!bin) SyncRing(state)
                         if (!bin) PeopleHere(state)
                         if (!bin && state.scope != TaskerState.ALL && !state.mayEdit(state.scope)) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
                         if (state.canUndo) IconButton({ t.undo() }) { Icon(Icons.Rounded.Undo, stringResource(R.string.undo)) }
@@ -568,8 +569,11 @@ private fun FirstProject(state: TaskerState) = Column(Modifier.fillMaxSize().saf
     Text(stringResource(R.string.first_project_lead), color = MaterialTheme.colorScheme.onSurfaceVariant)
     NewProjectForm(null, ProjectMode.Both) {}
     GithubRestoreButton(state)
-    Small(stringResource(R.string.signed_in_as, state.account?.email.orEmpty()))
-    TextButton(rememberSignOut(state)) { Text(stringResource(R.string.sign_out)) }
+    if (state.account?.local == true) TextButton({ t.forgetServer() }) { Text(stringResource(R.string.on_device_leave)) }
+    else {
+        Small(stringResource(R.string.signed_in_as, state.account?.email.orEmpty()))
+        TextButton(rememberSignOut(state)) { Text(stringResource(R.string.sign_out)) }
+    }
     Dialogs(state)
 }
 
@@ -583,6 +587,7 @@ private fun Dialogs(state: TaskerState) {
         is Layer.Share -> ShareSheet(state, l.id) { shell.close(l) }
         is Layer.Marks -> MarksSheet(state, l.projectId) { shell.close(l) }
         is Layer.NewProject -> NewProject(state, l.parentId) { shell.close(l) }
+        Layer.GithubState -> GithubStateSheet(state) { shell.close(l) }
         else -> {}
     }
     val view = LocalView.current
