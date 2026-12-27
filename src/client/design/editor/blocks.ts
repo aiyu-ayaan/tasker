@@ -24,6 +24,8 @@ import {
   toggleOpen,
   toneOf,
 } from '@shared/pageBlocks.js';
+import { DIAGRAM } from '../../../shared/diagrams.js';
+import { fenceOf } from './codeBlocks.js';
 import { tx } from '../../../shared/i18n/index.js';
 import { inType, insertBlock, isFocused, toggleList, type EditorEnv } from './plugins.js';
 import { schema } from './schema.js';
@@ -369,7 +371,8 @@ export const insertEquation: Command = (state, dispatch) => {
   return true;
 };
 
-type Equation = { from: number; to: number; tex: string; block: boolean };
+/** Also a diagram: both are drawn from their source. */
+type Equation = { from: number; to: number; tex: string; block: boolean; diagram?: boolean };
 const found = new WeakMap<PMNode, Equation[]>();
 
 function equationsIn(doc: PMNode): Equation[] {
@@ -379,6 +382,7 @@ function equationsIn(doc: PMNode): Equation[] {
   found.set(doc, list);
   doc.descendants((node, pos) => {
     if (node.type === N.code_block && node.attrs['params'] === 'math') list.push({ from: pos, to: pos + node.nodeSize, tex: node.textContent, block: true });
+    if (node.type === N.code_block && fenceOf(node.attrs['params'] as string).toLowerCase() === DIAGRAM) list.push({ from: pos, to: pos + node.nodeSize, tex: node.textContent, block: true, diagram: true });
     if (!node.isTextblock) return true;
     node.forEach((child, offset, i) => {
       if (!child.isText || !M.code.isInSet(child.marks) || !i || i + 1 >= node.childCount) return;
@@ -391,11 +395,27 @@ function equationsIn(doc: PMNode): Equation[] {
   return list;
 }
 
+/** What stood at a place last, so that a diagram does not vanish with every letter. */
+const lastDrawn = new WeakMap<EditorView, Map<number, string>>();
+
 function equationDom(e: Equation): (view: EditorView, getPos: () => number | undefined) => HTMLElement {
   return (view, getPos) => {
     const el: HTMLElement = document.createElement(e.block ? 'div' : 'span');
     el.className = 'math-out';
-    if (!e.tex.trim()) el.textContent = tx('sectionEditor.emptyEquation');
+    if (!e.tex.trim()) el.textContent = tx(e.diagram ? 'diagrams.empty' : 'sectionEditor.emptyEquation');
+    else if (e.diagram) {
+      const places = lastDrawn.get(view) ?? new Map<number, string>();
+      lastDrawn.set(view, places);
+      const before = places.get(e.from);
+      void import('./diagram.js').then(async ({ drawDiagram, placeholder }) => {
+        placeholder(el, before);
+        // While somebody writes, only the pause is drawn.
+        if (before) await new Promise((go) => setTimeout(go, 300));
+        if (before && !el.isConnected) return;
+        const url = await drawDiagram(el, e.tex, before);
+        if (url) places.set(e.from, url);
+      });
+    }
     else {
       el.textContent = e.tex;
       void import('./katex.js').then(
@@ -429,7 +449,7 @@ export const equations = new Plugin({
           const attrs = { class: here && from <= e.to && to >= e.from ? 'math-src' : 'math-src away' };
           return [
             e.block ? Decoration.node(e.from, e.to, attrs) : Decoration.inline(e.from, e.to, attrs),
-            Decoration.widget(e.to, equationDom(e), { side: -1, key: `math${e.block}${e.tex}`, stopEvent: () => true, ignoreSelection: true }),
+            Decoration.widget(e.to, equationDom(e), { side: -1, key: `${e.diagram ? 'diagram' : 'math'}${e.block}${e.tex}`, stopEvent: () => true, ignoreSelection: true }),
           ];
         }),
       );

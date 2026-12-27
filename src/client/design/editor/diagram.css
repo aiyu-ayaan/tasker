@@ -1,0 +1,82 @@
+img.diagram {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  /* Drawn once, in dark on nothing; the dark theme turns the lightness around and keeps the hues. */
+  filter: var(--diagram-filter);
+}
+.book .pm div.math-out:has(> .diagram),
+.md .diagram-out {
+  position: relative;
+  margin: 0 0 12px;
+  text-align: center;
+}
+.diagram-large {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0;
+}
+:hover > .diagram-large,
+.diagram-large:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .diagram-large {
+    opacity: 1;
+  }
+}
+.bad > img.diagram {
+  opacity: 0.4;
+}
+.diagram-bad {
+  padding: 8px 0;
+  color: var(--bad);
+  font-family: var(--mono);
+  font-size: 0.85em;
+  text-align: left;
+  white-space: pre-wrap;
+}
+.diagram-dialog {
+  width: 96vw;
+  height: 94vh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.diagram-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+.diagram-area {
+  height: 100%;
+  overflow: auto;
+  padding: 24px;
+}
+.diagram-area img.diagram {
+  max-width: none;
+}
+.diagram-bar {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: 24px;
+  display: flex;
+  gap: 6px;
+}
+/* Above it are the language and the copy button. */
+.book .pm .diagram-large,
+.md .diagram-large {
+  top: auto;
+  bottom: 4px;
+}

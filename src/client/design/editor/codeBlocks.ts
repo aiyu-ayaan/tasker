@@ -2,6 +2,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { CODE_LANGUAGES, guessLanguage } from '../../../shared/codeLanguage.js';
+import { DIAGRAM } from '../../../shared/diagrams.js';
 import { tx } from '../../../shared/i18n/index.js';
 import { copy } from '../../copy.js';
 import type { Span } from './codeColours.js';
@@ -71,6 +72,14 @@ export function dressCode(root: HTMLElement): void {
     const fence = /\blanguage-(\S+)/.exec(code.className)?.[1] ?? '';
     pre.before(tools(labelOf(fence, text), () => text));
     pre.classList.add('code-box');
+    if (fence.toLowerCase() === DIAGRAM && text.trim()) {
+      const out = document.createElement('div');
+      out.className = 'diagram-out';
+      pre.after(out);
+      pre.hidden = true;
+      void import('./diagram.js').then(({ drawDiagram }) => drawDiagram(out, text));
+      continue;
+    }
     void loadColours().then((lib) => {
       const spans = lib.colours(text, colouredAs(fence, text));
       if (!spans) return;

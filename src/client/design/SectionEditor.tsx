@@ -66,6 +66,7 @@ import {
 } from './editor/blocks.js';
 import { schema } from './editor/schema.js';
 import { initProseMirrorDoc, ySyncPluginKey } from 'y-prosemirror';
+import { DIAGRAM } from '@shared/diagrams.js';
 import { loneAddress } from '@shared/links.js';
 import { LIVE_FIELD } from '@shared/live.js';
 import type { LivePage } from '../live.js';
@@ -118,6 +119,7 @@ const SLASH: Slash[] = [
   { id: 'callout', group: 'blocks', label: tx('sectionEditor.callout'), hint: '💡', keywords: ['callout', 'info', 'tip', 'warning', 'box'] },
   { id: 'code', group: 'blocks', label: tx('sectionEditor.codeBlock'), hint: '```', keywords: ['code', 'snippet', 'pre'] },
   { id: 'math', group: 'blocks', label: tx('sectionEditor.equation'), hint: '', keywords: ['equation', 'math', 'formula', 'tex', 'latex', 'katex'] },
+  { id: 'diagram', group: 'blocks', label: tx('diagrams.one'), hint: '', keywords: ['diagram', 'chart', 'mermaid', 'architecture', 'flow', 'graph', 'sequence'] },
   { id: 'question', group: 'blocks', label: tx('sectionEditor.openQuestion'), hint: '?', keywords: ['unclear', 'open', 'question'] },
   { id: 'pagelink', group: 'insert', label: tx('sectionEditor.linkToPage'), hint: '[[', keywords: ['page', 'link', 'mention'], inline: true },
   { id: 'page', group: 'insert', label: tx('sectionEditor.subpage'), hint: '', keywords: ['page', 'subpage', 'note', 'new'], inline: true },
@@ -665,7 +667,11 @@ export function SectionEditor({
     else if (id === 'h1' || id === 'h2' || id === 'h3') turnInto(N.heading, { level: Number(id[1]) })(state, dispatch);
     else if (id === 'code') turnInto(N.code_block)(state, dispatch);
     else if (id === 'math') turnInto(N.code_block, { params: 'math' })(state, dispatch);
-    else if (id === 'inlinemath') insertEquation(state, dispatch);
+    else if (id === 'diagram') {
+      turnInto(N.code_block, { params: DIAGRAM })(state, dispatch);
+      const { $from } = v.state.selection;
+      if (!$from.parent.textContent) v.dispatch(v.state.tr.insertText(tx('diagrams.start.flow')));
+    } else if (id === 'inlinemath') insertEquation(state, dispatch);
     else if (id.startsWith('columns')) makeColumns(Number(id.slice(7)))(state, dispatch);
     else if (id.startsWith('color ')) setColor(id.slice(6) || null)(state, dispatch);
     else if (id === 'button') return openForm(v, 'button');

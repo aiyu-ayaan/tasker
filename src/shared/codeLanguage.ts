@@ -3,7 +3,7 @@
 /** What the menu offers: the name behind ``` and the name shown. Any other can be typed. */
 export const CODE_LANGUAGES: [fence: string, name: string][] = [
   ['bash', 'Bash'], ['c', 'C'], ['cpp', 'C++'], ['csharp', 'C#'], ['css', 'CSS'], ['dockerfile', 'Dockerfile'], ['go', 'Go'],
-  ['ini', 'INI, TOML'], ['java', 'Java'], ['javascript', 'JavaScript'], ['json', 'JSON'], ['kotlin', 'Kotlin'], ['php', 'PHP'],
+  ['ini', 'INI, TOML'], ['java', 'Java'], ['javascript', 'JavaScript'], ['json', 'JSON'], ['kotlin', 'Kotlin'], ['mermaid', 'Mermaid'], ['php', 'PHP'],
   ['python', 'Python'], ['ruby', 'Ruby'], ['rust', 'Rust'], ['sql', 'SQL'], ['swift', 'Swift'], ['typescript', 'TypeScript'],
   ['xml', 'HTML, XML'], ['yaml', 'YAML'],
 ];

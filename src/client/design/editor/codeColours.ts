@@ -24,6 +24,12 @@ import yaml from 'highlight.js/lib/languages/yaml';
 /** Loaded only once a text contains a code block. */
 const LANGUAGES = { bash, c, cpp, csharp, css, dockerfile, go, ini, java, javascript, json, kotlin, php, python, ruby, rust, sql, swift, typescript, xml, yaml };
 for (const [name, language] of Object.entries(LANGUAGES)) hljs.registerLanguage(name, language);
+hljs.registerLanguage('mermaid', (lib) => ({
+  name: 'Mermaid',
+  keywords:
+    'flowchart graph subgraph end direction TD TB LR RL BT sequenceDiagram participant actor activate deactivate note loop alt else opt par and over erDiagram classDiagram class stateDiagram state mindmap gantt title section dateFormat pie timeline journey gitGraph commit branch checkout merge quadrantChart classDef style click C4Context C4Container C4Component',
+  contains: [lib.COMMENT('%%', '$'), lib.QUOTE_STRING_MODE],
+}));
 
 /** Longer blocks stay plain: the text is typed into. */
 const COLOURED = 20_000;

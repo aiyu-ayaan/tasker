@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 /** What the menu offers: the name behind ``` and the name shown. Any other can be typed. */
 val CODE_LANGUAGES = listOf(
     "bash" to "Bash", "c" to "C", "cpp" to "C++", "csharp" to "C#", "css" to "CSS", "dockerfile" to "Dockerfile", "go" to "Go",
-    "ini" to "INI, TOML", "java" to "Java", "javascript" to "JavaScript", "json" to "JSON", "kotlin" to "Kotlin", "php" to "PHP",
+    "ini" to "INI, TOML", "java" to "Java", "javascript" to "JavaScript", "json" to "JSON", "kotlin" to "Kotlin", "mermaid" to "Mermaid", "php" to "PHP",
     "python" to "Python", "ruby" to "Ruby", "rust" to "Rust", "sql" to "SQL", "swift" to "Swift", "typescript" to "TypeScript",
     "xml" to "HTML, XML", "yaml" to "YAML",
 )
