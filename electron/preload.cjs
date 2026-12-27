@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
 contextBridge.exposeInMainWorld('desktop', {
   strings: () => ipcRenderer.invoke('strings'),
   current: () => ipcRenderer.invoke('current'),
+  local: () => ipcRenderer.invoke('local'),
   connect: (address) => ipcRenderer.invoke('connect', address),
   // Answered only for the server's page; `info` is `null` where this install cannot update itself.
   updates: {

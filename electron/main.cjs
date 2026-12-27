@@ -1,5 +1,5 @@
-// Desktop client: a window onto a self-hosted Tasker server. No data lives here
-// except the server address; sync is the server's job.
+// Desktop client: a window onto a Tasker server. That is a self-hosted one, or for one person
+// the server that `local.cjs` starts on this computer.
 const { app, BrowserWindow, Menu, ipcMain, nativeTheme, net, session, shell } = require('electron');
 const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -9,6 +9,7 @@ const { signInOutside, signInUrl } = require('./signin.cjs');
 const { openWindow, pageInFront } = require('./window.cjs');
 const { installUpdates } = require('./updates.cjs');
 const { refreshIcon } = require('./icon.cjs');
+const { startLocal, stopLocal, folder } = require('./local.cjs');
 
 const SETUP_FILE = join(__dirname, 'setup.html');
 const SETUP_URL = pathToFileURL(SETUP_FILE).href;
@@ -47,6 +48,21 @@ function openExternal(url) {
 
 const showSetup = (error) => page.loadFile(SETUP_FILE, { query: error ? { error } : {} });
 
+/** Two of them would write to the same data without knowing of each other. */
+const alone = () => app.hasSingleInstanceLock() || app.requestSingleInstanceLock();
+
+async function showLocal() {
+  try {
+    await page.loadFile(join(__dirname, 'splash.html'));
+    const local = await startLocal(() => page?.isDestroyed() || void showSetup('desktop.localStopped'));
+    server = local.origin;
+    await page.loadURL(local.signIn);
+  } catch (e) {
+    console.error(e);
+    if (e.code !== 'ERR_ABORTED') await showSetup('desktop.localFailed');
+  }
+}
+
 async function showServer() {
   try {
     await page.loadFile(join(__dirname, 'splash.html'));
@@ -67,7 +83,7 @@ function createWindow() {
       sandbox: true,
     },
   }));
-  void (server ? showServer() : showSetup());
+  void (config.read().local ? showLocal() : server ? showServer() : showSetup());
 }
 
 // Applies to every window, including the detached inspector the web app opens.
@@ -115,7 +131,14 @@ installUpdates({
 ipcMain.handle('strings', (event) =>
   fromSetup(event) ? Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('desktop.'))) : {},
 );
-ipcMain.handle('current', (event) => (fromSetup(event) ? server : null));
+ipcMain.handle('current', (event) => (fromSetup(event) ? readServer() : null));
+ipcMain.handle('local', (event) => {
+  if (!fromSetup(event)) return null;
+  if (!alone()) return en['desktop.localRunning'];
+  config.write({ local: true });
+  void showLocal();
+  return null;
+});
 /** What keeps `origin` from being used, as a text to show; `null` if a Tasker server answers there. */
 async function check(origin) {
   try {
@@ -134,14 +157,19 @@ ipcMain.handle('connect', async (event, address) => {
   if (!origin) return en['desktop.invalidAddress'];
   const problem = (await check(origin)) && (await check(origin));
   if (problem) return problem;
+  stopLocal();
   server = origin;
-  config.write({ server });
+  config.write({ server, local: false });
   void showServer();
   return null;
 });
 
 void app.whenReady().then(() => {
   if (process.env.APPIMAGE) refreshIcon(process.env.XDG_DATA_HOME || join(app.getPath('home'), '.local/share'));
+  if (config.read().local && !alone()) return app.quit();
+  app.on('second-instance', () => {
+    if (page && !page.isDestroyed()) BrowserWindow.getAllWindows()[0]?.focus();
+  });
   server = readServer();
   const allowed = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write']);
   session.defaultSession.setPermissionRequestHandler((contents, permission, done) =>
@@ -150,7 +178,7 @@ void app.whenReady().then(() => {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
-      { label: en['desktop.menuServer'], submenu: [{ label: en['desktop.changeServer'], click: () => (page.isDestroyed() ? createWindow() : void showSetup()) }] },
+      { label: en['desktop.menuServer'], submenu: [{ label: en['desktop.changeServer'], click: () => (page.isDestroyed() ? createWindow() : void showSetup()) }, { label: en['desktop.dataFolder'], click: () => void shell.openPath(folder()) }] },
       { role: 'editMenu' },
       {
         label: en['desktop.menuView'],
@@ -172,4 +200,5 @@ void app.whenReady().then(() => {
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });
 
+app.on('will-quit', stopLocal);
 app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());

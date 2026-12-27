@@ -5,23 +5,51 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'" />
     <title>Tasker</title>
     <style>
-      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; --line: light-dark(#d5dbd9, #3a4442); --accent: light-dark(#1f7a63, #74c3a8); --on: light-dark(#fff, #10201b); }
       body { display: grid; place-items: center; min-height: 100vh; margin: 0; }
-      form { display: grid; gap: 12px; width: min(420px, 90vw); }
-      input, button { font: inherit; padding: 10px; }
-      p { margin: 0; opacity: 0.75; }
-      #error { color: #d9534f; opacity: 1; }
+      main { width: min(860px, 100vw - 48px); padding: 24px 0; box-sizing: border-box; }
+      h1 { margin: 0 0 4px; font-size: 1.6rem; }
+      h2 { margin: 0; font-size: 1.15rem; }
+      p { margin: 0; opacity: 0.8; line-height: 1.45; }
+      .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin: 20px 0 12px; }
+      .way { display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
+      ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; flex: 1; align-content: start; font-size: 0.93rem; }
+      li { padding-left: 22px; text-indent: -22px; }
+      li::before { content: '✓'; display: inline-block; width: 22px; text-indent: 0; color: var(--accent); font-weight: 700; }
+      li.no { opacity: 0.65; }
+      li.no::before { content: '–'; color: inherit; }
+      form { display: grid; gap: 8px; }
+      input, button { font: inherit; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); }
+      button { border-color: transparent; background: var(--accent); color: var(--on); font-weight: 600; cursor: pointer; }
+      button:disabled { opacity: 0.6; cursor: default; }
+      label { font-size: 0.9rem; }
+      #error { min-height: 1.45em; color: light-dark(#b3261e, #ff8a80); opacity: 1; }
     </style>
   </head>
   <body>
-    <form id="form">
+    <main>
       <h1 data-t="desktop.setupTitle"></h1>
       <p data-t="desktop.setupHint"></p>
-      <label for="address" data-t="desktop.serverAddress"></label>
-      <input id="address" type="url" required autofocus />
+      <div class="ways">
+        <section class="way">
+          <h2 data-t="desktop.localTitle"></h2>
+          <p data-t="desktop.localHint"></p>
+          <ul id="local-list"></ul>
+          <button id="local" type="button" data-t="desktop.localStart"></button>
+        </section>
+        <section class="way">
+          <h2 data-t="desktop.serverTitle"></h2>
+          <p data-t="desktop.serverHint"></p>
+          <ul id="server-list"></ul>
+          <form id="form">
+            <label for="address" data-t="desktop.serverAddress"></label>
+            <input id="address" type="url" required placeholder="https://tasker.example.com" />
+            <button id="go" type="submit" data-t="desktop.connect"></button>
+          </form>
+        </section>
+      </div>
       <p id="error" role="alert"></p>
-      <button id="go" type="submit" data-t="desktop.connect"></button>
-    </form>
+    </main>
     <script src="setup.js"></script>
   </body>
 </html>
