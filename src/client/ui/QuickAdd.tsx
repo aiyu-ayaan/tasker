@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Workspace } from '@shared/workspace.js';
 import { useBackClose } from '../back.js';
-import { projectFor, useStore } from '../store.js';
+import { mayAskAi, projectFor, useStore } from '../store.js';
 import { useDictation } from './dictation.js';
 import { LangChip } from './LangChip.js';
-import { TOOL_ICON } from './icons.js';
+import { AI_ICON, TOOL_ICON } from './icons.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /**
@@ -16,6 +16,8 @@ import { tx } from '../../shared/i18n/index.js';
 export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }) {
   const projectId = useStore((s) => projectFor(s, 'tasks'));
   const project = projectId ? ws.project(projectId) : undefined;
+  const canAsk = useStore((s) => mayAskAi(s, projectId));
+  const card = useRef<HTMLDivElement>(null);
   const godot = useStore((s) => s.addons.find((a) => a.projectId === projectId));
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,7 +45,7 @@ export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
 
-  const create = async (refine: boolean): Promise<void> => {
+  const create = async (then: 'refine' | 'ask' | null): Promise<void> => {
     const title = text.trim();
     if (!title || !project || busy) return;
     setBusy(true);
@@ -51,8 +53,12 @@ export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }
     const id = await s.addTask({ title, projectId: project.id });
     setBusy(false);
     if (!id) return;
+    const place = card.current?.getBoundingClientRect();
     onClose();
-    if (refine && godot) {
+    if (then === 'ask' && place) {
+      s.reveal(id);
+      useStore.setState({ asksAi: { kind: 'task', id, about: 'desc', place: { left: place.left, top: place.top, bottom: place.top } } });
+    } else if (then === 'refine' && godot) {
       await s.refineInGodot(id);
       s.say(tx('quickAdd.isInBacklogUnsortedAnd', title, godot.name));
     } else {
@@ -62,7 +68,7 @@ export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }
 
   return (
     <div className="search" onClick={onClose}>
-      <div className="search-card quick" role="dialog" aria-label={tx('quickAdd.newTask')} onClick={(e) => e.stopPropagation()}>
+      <div ref={card} className="search-card quick" role="dialog" aria-label={tx('quickAdd.newTask')} onClick={(e) => e.stopPropagation()}>
         <div className="search-field">
           <input
             ref={input}
@@ -76,7 +82,7 @@ export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return;
               e.preventDefault();
-              void create(e.ctrlKey || e.metaKey);
+              void create(e.ctrlKey || e.metaKey ? 'refine' : null);
             }}
           />
           {dictation.supported && <LangChip />}
@@ -106,12 +112,17 @@ export function QuickAdd({ ws, onClose }: { ws: Workspace; onClose: () => void }
           <span className="muted">
             <kbd>{tx('quickAdd.enter')}</kbd>{' '}{tx('quickAdd.toBacklogUnsorted')}
           </span>
+          {canAsk && (
+            <button className="btn tiny" disabled={busy || !text.trim()} onClick={() => void create('ask')}>
+              {AI_ICON} {tx('ai.createAndAsk')}
+            </button>
+          )}
           {godot && (
             <button
               className="btn tiny"
               disabled={busy || !text.trim()}
               title={tx('quickAdd.createAndSendTo', godot.name)}
-              onClick={() => void create(true)}
+              onClick={() => void create('refine')}
             >
               {tx('quickAdd.createAndRefineInGodot')}{' '}<kbd>{tx('quickAdd.ctrl')}</kbd>+<kbd>{tx('quickAdd.enter')}</kbd>
             </button>

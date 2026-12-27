@@ -7,7 +7,7 @@ import { implicitStatus, implicitWhy, ownImplicit } from '@shared/parentStatus.j
 import { doneCount, progressPct, total } from '@shared/progress.js';
 import type { Workspace } from '@shared/workspace.js';
 import { drawingsOf } from '../api.js';
-import { collapsedOf, useStore } from '../store.js';
+import { collapsedOf, mayAskAi, useStore } from '../store.js';
 import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useDragging, useZone } from './dnd.js';
 import { addChild, indent, outdent } from './actions.js';
@@ -399,6 +399,7 @@ export function TitleEdit({
     const projectId = s.boot?.tasks.find((t) => t.id === id)?.projectId;
     return s.addons.find((a) => a.projectId === projectId);
   });
+  const canAsk = useStore((s) => fresh && mayAskAi(s, s.boot?.tasks.find((t) => t.id === id)?.projectId));
   const dictation = useDictation((heard) => {
     const el = ref.current;
     if (!el) return;
@@ -450,6 +451,13 @@ export function TitleEdit({
     dictation.stop();
     const kept = await finish(value);
     if (kept && godot) await useStore.getState().refineInGodot(id);
+  };
+
+  /** Keeps the task and asks the AI for its description. */
+  const ask = async (el: HTMLElement): Promise<void> => {
+    dictation.stop();
+    const { left, top, bottom } = el.getBoundingClientRect();
+    if (await finish(ref.current?.value ?? '')) useStore.setState({ asksAi: { kind: 'task', id, about: 'desc', place: { left, top, bottom } } });
   };
 
   const shift = async (out: boolean, value: string): Promise<void> => {
@@ -512,7 +520,7 @@ export function TitleEdit({
       {...props}
     />
   );
-  if (!boxed && (!fresh || (!dictation.supported && !godot))) return input;
+  if (!boxed && (!fresh || (!dictation.supported && !godot && !canAsk))) return input;
   const dictate = dictation.supported && (fresh || boxed);
 
   // Die Knöpfe nehmen dem Feld den Fokus nicht – sonst wäre die Bearbeitung vorbei.
@@ -534,6 +542,12 @@ export function TitleEdit({
           {...dictation.press}
         >
           {TOOL_ICON.mic}
+        </button>
+      )}
+      {canAsk && (
+        <button type="button" className="title-edit-ai" title={tx('ai.createAndAsk')} onClick={(e) => void ask(e.currentTarget)}>
+          {AI_ICON}
+          {tx('ai.ask')}
         </button>
       )}
       {godot && (
