@@ -18,7 +18,7 @@
     <img id="out" alt="" hidden />
     <script>
       // The same settings as src/client/design/editor/diagram.ts.
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: 'neutral', fontFamily: 'system-ui, sans-serif', gantt: { useWidth: 720 } });
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: 'default', fontFamily: 'system-ui, sans-serif', gantt: { useWidth: 720 } });
       let count = 0;
       async function draw(source, dark, large) {
         const mine = ++count;

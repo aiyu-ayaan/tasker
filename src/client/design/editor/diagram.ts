@@ -6,7 +6,7 @@ let loading: Promise<Mermaid> | undefined;
 const load = (): Promise<Mermaid> =>
   (loading ??= import('mermaid').then(
     ({ default: mermaid }) => {
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: 'neutral', fontFamily: 'system-ui, sans-serif', gantt: { useWidth: 720 } });
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: 'default', fontFamily: 'system-ui, sans-serif', gantt: { useWidth: 720 } });
       return mermaid;
     },
     (e: unknown) => {
