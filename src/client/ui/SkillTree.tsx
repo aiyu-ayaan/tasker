@@ -255,9 +255,10 @@ function TreeView({ ws, projectId, ids, back }: { ws: Workspace; projectId: stri
     if (shown || !nodes.length || nodes.some((n) => n.className === 'skt-pending')) return;
     const frame = requestAnimationFrame(() => {
       // All of a large tree would be too small to read and all of it drawn: it begins where the work is.
-      const from = large ? Math.max(0, tree.items.findIndex((x) => tree.state.get(x.id) !== 'done')) : 0;
-      const first = large ? { nodes: tree.items.slice(from, from + 12).map(({ id }) => ({ id })), minZoom: 0.5 } : {};
-      void flow.fitView({ maxZoom: 1, padding: 0.12, ...first }).then(() => setShown(true));
+      const from = Math.max(0, tree.items.findIndex((x) => tree.state.get(x.id) !== 'done'));
+      const first = { nodes: tree.items.slice(from, from + 12).map(({ id }) => ({ id })), minZoom: 0.5 };
+      const fit = (part: object): Promise<boolean> => flow.fitView({ maxZoom: 1, padding: 0.12, ...part });
+      void (large ? fit(first) : fit({}).then((ok) => (flow.getZoom() < 0.35 ? fit(first) : ok))).then(() => setShown(true));
     });
     return () => cancelAnimationFrame(frame);
   }, [nodes, shown, flow, large, tree]);
@@ -364,7 +365,8 @@ function TreeView({ ws, projectId, ids, back }: { ws: Workspace; projectId: stri
             deleteKeyCode={null}
             zoomOnDoubleClick={false}
             colorMode={dark() ? 'dark' : 'light'}
-            minZoom={0.15}
+            // Far enough out for all of a large tree.
+            minZoom={0.04}
             maxZoom={1.6}
             proOptions={{ hideAttribution: true }}
           >
