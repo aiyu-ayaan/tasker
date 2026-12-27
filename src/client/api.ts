@@ -559,6 +559,7 @@ export const api = {
   githubPollCode: () => post<Github & { waiting: boolean }>('/api/github/device/poll', {}),
   githubLink: (project: string, body: GithubLinkBody) => request<Github & { key: string | null }>(`/api/github/projects/${project}`, { method: 'PUT', body: JSON.stringify(body) }),
   githubSend: (project: string, replace = false) => post<Github>(`/api/github/projects/${project}/sync`, { replace }),
+  githubAnswer: (project: string, answers: Record<string, 'mine' | 'theirs'>) => post<Github>(`/api/github/projects/${project}/answers`, { answers }),
   githubWhen: (project: string, when: GithubWhen) => request<Github>(`/api/github/projects/${project}`, { method: 'PATCH', body: JSON.stringify({ when }) }),
   githubStop: (project: string) => request<Github>(`/api/github/projects/${project}`, { method: 'DELETE' }),
   githubKey: (project: string) => request<Github & { key: string | null }>(`/api/github/projects/${project}/key`),

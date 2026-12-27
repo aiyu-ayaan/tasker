@@ -5925,6 +5925,39 @@ body:has(.bulk) .toast {
   text-align: center;
   user-select: all;
 }
+.gh-clashes,
+.gh-files ul {
+  max-height: 260px;
+  overflow: auto;
+}
+.gh-clashes small {
+  max-height: 6em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.gh-files {
+  margin: 10px 0;
+}
+.gh-files summary {
+  cursor: pointer;
+}
+.gh-files ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gh-files li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.gh-files small {
+  flex: none;
+  color: var(--muted);
+}
 .gh-repos {
   max-height: 220px;
   overflow: auto;

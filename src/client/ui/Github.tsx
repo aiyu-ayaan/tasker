@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { REPO, type Github, type GithubCode, type GithubRepo, type GithubSync, type GithubWhen } from '@shared/github.js';
+import { REPO, type Github, type GithubClash, type GithubCode, type GithubFile, type GithubRepo, type GithubSync, type GithubWhen } from '@shared/github.js';
 import { withSubProjects } from '@shared/projectMode.js';
 import { api, ApiError } from '../api.js';
 import { copy } from '../copy.js';
@@ -393,6 +393,65 @@ function useNow(ms: number): number {
   return now;
 }
 
+const COLUMNS = ['title', 'name', 'desc', 'status', 'changelog', 'rows', 'shapes'] as const;
+const columnName = (c: string): string => ((COLUMNS as readonly string[]).includes(c) ? tx(`githubUi.column.${c as (typeof COLUMNS)[number]}`) : c.replace(/_id$/, '').replaceAll('_', ' '));
+
+/** The same thing was changed on two devices: which one stays. */
+function Clashes({ id, clashes }: { id: string; clashes: GithubClash[] }) {
+  const [picked, setPicked] = useState<Record<string, 'mine' | 'theirs'>>({});
+  const { busy, error, run } = useAsk();
+  const all = clashes.every((c) => picked[c.key]);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(async () => take(await api.githubAnswer(id, picked)));
+      }}
+    >
+      <div className="gh-clashes">
+        {clashes.map((c) => (
+          <fieldset key={c.key}>
+            <legend>{[c.name, c.column && columnName(c.column)].filter(Boolean).join(': ')}</legend>
+            {(['mine', 'theirs'] as const).map((side) => (
+              <label key={side} className="gh-choice">
+                <input type="radio" name={c.key} checked={picked[c.key] === side} onChange={() => setPicked({ ...picked, [c.key]: side })} />
+                <span>
+                  {tx(`githubUi.${side}`)}
+                  <small>{c.column === null ? tx(c[side] === null ? 'githubUi.wasDeleted' : 'githubUi.wasChanged') : c[side] || tx('githubUi.empty')}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        ))}
+      </div>
+      <Problem text={error?.message} />
+      <div className="gh-actions">
+        <button className="btn primary" disabled={busy || !all}>
+          {tx('githubUi.answer')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** What came from GitHub and went there the last time. */
+function Files({ files }: { files: GithubFile[] }) {
+  if (!files.length) return null;
+  return (
+    <details className="gh-files">
+      <summary>{tx('githubUi.files', files.length)}</summary>
+      <ul>
+        {files.map((f, i) => (
+          <li key={i}>
+            <span>{f.name}</span>
+            <small>{tx(`githubUi.${f.way}.${f.what}`)}</small>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function State({ id, github, onKey }: { id: string; github: Github; onKey: (key: string, fresh: boolean) => void }) {
   const sync = github.syncs.find((s) => s.projectId === id)!;
   const [stopping, setStopping] = useState(false);
@@ -430,7 +489,10 @@ function State({ id, github, onKey }: { id: string; github: Github; onKey: (key:
       </p>
       <div role="status">
         {sync.running ? (
-          <p>{tx('githubUi.sending')}</p>
+          <p>
+            {running(sync)}
+            {!!sync.both?.total && ` ${tx('githubUi.progress', sync.both.done, sync.both.total)}`}
+          </p>
         ) : (
           !problem && !sync.turning && <p className="good">{sync.at ? tx(sync.changes ? 'githubUi.lastSent' : 'githubUi.upToDate', ago(sync.at)) : tx('githubUi.waiting')}</p>
         )}
@@ -444,6 +506,8 @@ function State({ id, github, onKey }: { id: string; github: Github; onKey: (key:
       ) : (
         <>
           <Problem text={error?.message ?? problem} />
+          {!sync.running && !!sync.both?.clashes.length && <Clashes key={sync.both.clashes.map((c) => c.key).join()} id={id} clashes={sync.both.clashes} />}
+          {sync.both && <Files files={sync.both.files} />}
           <WhenPick value={sync.when} disabled={busy} onChange={(when) => void run(async () => take(await api.githubWhen(id, when)))} />
         </>
       )}
@@ -483,7 +547,7 @@ function State({ id, github, onKey }: { id: string; github: Github; onKey: (key:
             <button className="btn danger-solid" disabled={busy} onClick={() => void run(async () => take(await api.githubSend(id, true)))}>
               {tx('githubUi.replaceThere')}
             </button>
-          ) : (
+          ) : !!sync.both?.clashes.length && !sync.running ? null : (
           <button className="btn primary" disabled={busy || sync.running || wait > 0} aria-describedby={wait > 0 ? 'gh-wait' : undefined} onClick={() => void run(async () => take(await api.githubSend(id)))}>
             {tx(problem ? 'githubUi.tryAgain' : 'githubUi.sendNow')}
           </button>
@@ -541,9 +605,11 @@ export function GithubSettings() {
   );
 }
 
+const running = (s: GithubSync): string => tx(s.both?.step ? `githubUi.step.${s.both.step}` : 'githubUi.sending');
+
 /** How a copy is doing, in one line. */
 function stateOf(s: GithubSync): string {
-  if (s.running) return tx('githubUi.sending');
+  if (s.running) return running(s);
   if (s.error) return s.error;
   if (s.turning) return tx(`githubUi.turning.${s.turning}`);
   return s.at ? tx(s.changes ? 'githubUi.lastSent' : 'githubUi.upToDate', ago(s.at)) : tx('githubUi.waiting');
