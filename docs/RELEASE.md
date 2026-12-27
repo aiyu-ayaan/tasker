@@ -12,7 +12,7 @@ A marker at the start of a commit subject on `master` asks for a release.
 
 A scope limits what is built: `!alpha(android)`, `!fix(docker,desktop)`.
 
-1. The marker opens a release PR (version, build number, `CHANGELOG.md`).
+1. The marker opens a release PR (version, build number, `CHANGELOG.md`, download links in the README).
 2. Merging that PR releases: images `ghcr.io/aiyu-ayaan/tasker` and `tasker-live`, AppImage, Windows installer,
    signed APK, tag and GitHub Release. To retry a failed one, run the workflow by hand with mode `release`.
 

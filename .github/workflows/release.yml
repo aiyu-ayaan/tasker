@@ -181,7 +181,8 @@ jobs:
       - name: Bump the version and the build number
         env:
           VERSION: ${{ needs.plan.outputs.version }}
-        run: node scripts/set-version.mjs "$VERSION" --bump-build
+          TARGETS: ${{ needs.plan.outputs.targets }}
+        run: node scripts/set-version.mjs "$VERSION" --bump-build "--targets=$TARGETS"
 
       # The merge commit says nothing about the marker's scope, so it is written down here.
       - name: Record what this release builds

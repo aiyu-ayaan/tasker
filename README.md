@@ -5,12 +5,15 @@
 # Tasker
 
 A self-hosted project manager with tasks, milestones, releases, a design book and notes.<br />
-It has web, desktop and native Android apps that keep working without a connection.
+It has web, desktop and native Android apps that keep working without a connection.<br />
+Working alone? The desktop app will also run without a server, from the next release on.
 
 [![Latest release](https://img.shields.io/github/v/release/aiyu-ayaan/tasker?include_prereleases&label=version&logo=github)](https://github.com/aiyu-ayaan/tasker/releases)
 [![License: MIT](https://img.shields.io/github/license/aiyu-ayaan/tasker)](LICENSE)
 
-[Download](#download) · [Run your server](#run-your-server) · [Features](#features) · [AI agents](#ai-agents) · [Screenshots](#screenshots) · [Develop](#development)
+**Download:** [Windows](https://github.com/aiyu-ayaan/tasker/releases/download/v0.0.1-alpha.5/Tasker-0.0.1-alpha.5-Setup.exe) · [Linux](https://github.com/aiyu-ayaan/tasker/releases/download/v0.0.1-alpha.5/Tasker-0.0.1-alpha.5.AppImage) · [Android](https://github.com/aiyu-ayaan/tasker/releases/download/v0.0.1-alpha.5/Tasker-0.0.1-alpha.5.apk) · [Docker](#run-your-server)
+
+[All downloads](#download) · [Run your server](#run-your-server) · [Features](#features) · [AI agents](#ai-agents) · [Screenshots](#screenshots) · [Develop](#development)
 
 <img src="docs/tasker-launch.gif" alt="Tasker launch film: from a stream chat to the finished app" width="288" />
 
@@ -51,6 +54,9 @@ images and TLS, see [Run your server](#run-your-server).
   export as PDF or Markdown
 - Nested note pages with links to tasks (`$142`); a page opens beside the plan, a task beside the page
 - Markdown with checklists, images, files and Excalidraw drawings
+- Diagrams written as text (Mermaid): flowcharts, architecture, sequences, databases and more, in a tab of their own with
+  folders; AI agents can write them too
+- Addresses become links, with a preview of the page behind them
 
 ### Working together
 
@@ -137,19 +143,35 @@ All data in the pictures is made up (`pnpm demo`).
 
 ## Download
 
-Get the apps from [Releases](https://github.com/aiyu-ayaan/tasker/releases). The Android app asks for the
-address of your server on first start. The desktop app asks how you want to use it:
+| Platform | Download | Needs |
+| --- | --- | --- |
+| Windows | [Installer (.exe)](https://github.com/aiyu-ayaan/tasker/releases/download/v0.0.1-alpha.5/Tasker-0.0.1-alpha.5-Setup.exe) | Windows 10 or newer, 64-bit |
+| Linux | [AppImage](https://github.com/aiyu-ayaan/tasker/releases/download/v0.0.1-alpha.5/Tasker-0.0.1-alpha.5.AppImage) | x86_64 |
+| Android | [APK](https://github.com/aiyu-ayaan/tasker/releases/download/v0.0.1-alpha.5/Tasker-0.0.1-alpha.5.apk) | Android 8.0 or newer |
+| Server | [Docker images](#run-your-server) | amd64 or arm64 |
+
+Older versions and release notes are under [Releases](https://github.com/aiyu-ayaan/tasker/releases). The Android app
+asks for the address of your server on first start.
+
+### With or without a server
+
+From the release after 0.0.1-alpha.5 on, the desktop app asks on first start how you want to use it. Up to that version
+it needs a server.
 
 | | On this computer | With a server |
 | --- | --- | --- |
 | For | One person, no account | Several people |
 | Your data | In a folder on this computer | On the server |
 | Tasks, plan, pages, diagrams, design book | Yes | Yes |
-| AI, GitHub sync, agents over MCP | Yes, set up in Settings | Yes, set up by the administrator |
+| AI, GitHub sync, agents over MCP | Yes, set up in Settings | Yes, AI and GitHub set up by the administrator |
 | Sharing, writing together, web and Android | No | Yes |
-| Automatic backups | No: copy the folder (menu Server, "Open the data folder") while Tasker is closed | Yes |
+| Automatic backups | No: close Tasker and copy its folder (menu Server, "Open the data folder of this computer") | Yes |
 
-They look for new releases at start and install them after you confirm (the AppImage, the Windows installer and the
+You can change this later in the menu Server. Projects do not move from one to the other by themselves.
+
+### Updates
+
+The apps look for new releases at start and install them after you confirm (the AppImage, the Windows installer and the
 APK). Switch that off, or pick the alpha, beta or stable channel, in Settings. The web app only says that the server
 has a newer version.
 
@@ -173,11 +195,11 @@ If it starts slowly, install `fuse3`.
 
 ### Windows
 
-Download `Tasker-<version>-Setup.exe` from the release.
+Download the [installer](https://github.com/aiyu-ayaan/tasker/releases/download/v0.0.1-alpha.5/Tasker-0.0.1-alpha.5-Setup.exe) and run it.
 
 ### Android (8.0 or newer)
 
-Download `Tasker-<version>.apk` from the release and allow installing it. What is still untried is
+Download the [APK](https://github.com/aiyu-ayaan/tasker/releases/download/v0.0.1-alpha.5/Tasker-0.0.1-alpha.5.apk) and allow installing it. What is still untried is
 listed in [issue #4](https://github.com/aiyu-ayaan/tasker/issues/4).
 
 ## Run your server
