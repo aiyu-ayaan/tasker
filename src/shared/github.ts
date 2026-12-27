@@ -32,6 +32,12 @@ export const githubRestoreBody = z.object({
 });
 export type GithubRestoreBody = z.input<typeof githubRestoreBody>;
 
+/** What happened to one thing with the last sending or fetching. `in`: it came from GitHub. */
+export type GithubFile = { name: string; what: 'added' | 'changed' | 'removed'; way: 'in' | 'out' };
+/** Changed here and on another device. `column` is `null` if one side has deleted it. */
+export type GithubClash = { key: string; part: string; name: string; column: string | null; mine: string | null; theirs: string | null };
+export const githubAnswersBody = z.object({ answers: z.record(z.string().max(300), z.enum(['mine', 'theirs'])) });
+
 export type GithubSync = {
   projectId: string;
   repo: string;
@@ -55,6 +61,8 @@ export type GithubSync = {
   next: string | null;
   /** Before then not even the button sends anything, so that GitHub does not take the person for a spammer. */
   waitUntil: string | null;
+  /** Only in the app for one person, where changes of other devices are fetched too. */
+  both?: { step: 'look' | 'fetch' | 'merge' | 'send' | null; done: number; total: number; files: GithubFile[]; clashes: GithubClash[] };
 };
 export type GithubRestore = { repo: string; done: number; total: number; projectId: string | null; error: string | null };
 /** `on`: the administrator has set it up. Otherwise clients show nothing of it. */

@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { githubLinkBody, githubRestoreBody, githubWhenBody } from '../shared/github.js';
+import { githubAnswersBody, githubLinkBody, githubRestoreBody, githubWhenBody } from '../shared/github.js';
 import { tx } from '../shared/i18n/index.js';
 import { isOwner, projectRole, userOf } from './access.js';
 import type { DbCtx } from './db.js';
@@ -61,7 +61,18 @@ export function githubRoutes(ctx: DbCtx, g: GithubSyncs): Hono {
     return b.success ? change(c, () => g.setWhen(mine(c)!, b.data.when)) : invalid(c);
   });
   /** A device that wakes up now and then asks for what is due; the rules are the same as for the server's own clock. */
-  app.post('/due', (c) => change(c, () => g.tick(userOf(c).id)));
+  app.post('/due', (c) =>
+    change(c, () => {
+      g.tick(userOf(c).id);
+      void g.look(userOf(c).id);
+    }),
+  );
+  /** Which side stays where two devices have changed the same thing. */
+  app.post('/projects/:id/answers', async (c) => {
+    if (!mine(c)) return missing(c);
+    const b = githubAnswersBody.safeParse(await c.req.json().catch(() => null));
+    return b.success ? change(c, () => g.answer(mine(c)!, b.data.answers)) : invalid(c);
+  });
   app.get('/projects/:id/key', (c) => {
     c.header('Cache-Control', 'no-store');
     return mine(c) ? change(c, () => ({ key: g.key(mine(c)!) })) : missing(c);

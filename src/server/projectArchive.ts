@@ -48,7 +48,7 @@ const OF_PROJECT = `project_id IN ${IDS}`;
 const project = { project_id: 'project' };
 
 /** In this order they are written and read. */
-const PARTS: Record<string, Part> = {
+export const PARTS: Record<string, Part> = {
   project: { table: schema.projects, where: `id IN ${IDS}`, kind: 'project', prefix: 'p', refs: { parent_id: 'project', cover_image_id: 'image', icon_image_id: 'image' } },
   category: { table: schema.categories, where: OF_PROJECT, prefix: 'c', refs: { ...project, cover_image_id: 'image' } },
   mark: { table: schema.marks, where: OF_PROJECT, kind: 'mark', prefix: 'k', refs: { ...project, cover_image_id: 'image' } },
@@ -103,7 +103,7 @@ function homes(rows: Rows): (part: string, row: Row) => string {
 }
 
 /** Passes every text of these projects through `turn`, in place. */
-async function turnTexts(rows: Rows, keys: Map<string, Key>, turn: (key: Key, project: string, value: string | number, label: boolean) => Promise<string | number>): Promise<void> {
+export async function turnTexts(rows: Rows, keys: Map<string, Key>, turn: (key: Key, project: string, value: string | number, label: boolean) => Promise<string | number>): Promise<void> {
   const homeOf = homes(rows);
   for (const [part, { kind }] of Object.entries(PARTS)) {
     for (const row of rows[part] ?? []) {
@@ -169,9 +169,9 @@ export const rowsToJson = (rows: Rows): string =>
 
 /* ---------------------------------------------------------------------- In */
 
-const damaged = (what: string): ArchiveError => new ArchiveError(tx('github.damaged', what));
+export const damaged = (what: string): ArchiveError => new ArchiveError(tx('github.damaged', what));
 const MAX_ROWS = 200_000;
-const ID = /^[\w-]{1,64}$/;
+export const ID = /^[\w-]{1,64}$/;
 const DAY = /^\d{4}-\d\d-\d\d$/;
 const JSON_COLUMNS: Record<string, z.ZodType> = {
   'project.label_covers': z.record(z.string().max(200), z.string().max(64)),
@@ -232,7 +232,7 @@ export function parseRows(json: string): Rows {
 }
 
 /** Nothing may lie below itself: whoever walks up would never arrive. */
-function checkTrees(rows: Rows): void {
+export function checkTrees(rows: Rows): void {
   for (const [part, p] of Object.entries(PARTS)) {
     if (p.refs?.['parent_id'] !== part) continue;
     const up = new Map(rows[part]!.map((r) => [r['id'], r['parent_id']]));
@@ -249,7 +249,7 @@ function checkTrees(rows: Rows): void {
 }
 
 /** Leaves out what belongs to something that is not there, and then what belongs to that. */
-function dropLoose(rows: Rows): void {
+export function dropLoose(rows: Rows): void {
   const at = new Map<string, string>();
   for (const [part, { prefix }] of Object.entries(PARTS)) if (prefix) for (const r of rows[part]!) at.set(String(r['id']), part);
   const found = (to: string, id: unknown): boolean => typeof id === 'string' && at.has(id) && (to === '*' || at.get(id) === to);
@@ -270,12 +270,12 @@ function dropLoose(rows: Rows): void {
 }
 
 /** Texts in which `$142` is a reference. In a title it could be an amount of money. */
-const WITH_REFS = new Set(['desc', 'changelog', 'before', 'after']);
+export const WITH_REFS = new Set(['desc', 'changelog', 'before', 'after']);
 /** Texts in which ids stand: links to pages, pictures and files. */
 const WITH_IDS = new Set([...WITH_REFS, 'label_covers', 'rows', 'shapes', 'preview_svg']);
 
 /** The numbers given out here, and to what. Also in the trash: what lies there must be able to come back. */
-function numbersHere(ctx: DbCtx): Map<number, string> {
+export function numbersHere(ctx: DbCtx): Map<number, string> {
   const out = new Map<number, string>();
   for (const text of ctx.sqlite.prepare('SELECT payload FROM trash').pluck().all() as string[]) for (const m of text.matchAll(/"ref":(\d+)/g)) out.set(Number(m[1]), '');
   for (const r of ctx.sqlite.prepare('SELECT id, ref FROM task WHERE ref IS NOT NULL UNION ALL SELECT id, ref FROM milestone WHERE ref IS NOT NULL').all() as { id: string; ref: number }[]) out.set(r.ref, r.id);
@@ -342,7 +342,7 @@ function renumber(ctx: DbCtx, rows: Rows, same = false): { rows: Rows; ids: Map<
   return { rows: out, ids };
 }
 
-const insertRows = (ctx: DbCtx, part: string, list: Row[]): void => {
+export const insertRows = (ctx: DbCtx, part: string, list: Row[]): void => {
   for (const r of list) {
     const columns = Object.keys(r);
     ctx.sqlite.prepare(`INSERT INTO "${part}" (${columns.map((c) => `"${c}"`).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).run(...Object.values(r));
