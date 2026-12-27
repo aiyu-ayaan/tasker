@@ -53,14 +53,14 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
 
     val tasks: LazyListScope.() -> Unit = {
         item(key = "now") { SectionTitle(stringResource(R.string.in_progress), Modifier.padding(horizontal = 12.dp), work.now.size.takeIf { it > 0 }?.toString()) }
-        items(work.now.take(NOW), { "t-${it.id}" }) { t -> Line(ws, t, state, many, Modifier.animateItem()) }
+        items(work.now.take(NOW), { "t-${it.id}" }) { t -> Line(ws, t, state, many, Modifier.animateItem(placementSpec = moves())) }
         if (work.now.size > NOW) item { TextButton({ shell.tasker.setView(View.Plan) }) { Text(stringResource(R.string.more_in_plan, work.now.size - NOW)) } }
         if (work.now.isEmpty()) item(key = "none") {
             if (work.next.isEmpty()) EmptyState(Icons.Rounded.TaskAlt, stringResource(R.string.no_tasks), stringResource(R.string.no_tasks_hint))
             else Text(stringResource(R.string.nothing_in_progress), Modifier.padding(horizontal = 12.dp, vertical = 8.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (work.next.isNotEmpty()) item(key = "next") { SectionTitle(stringResource(R.string.up_next), Modifier.padding(horizontal = 12.dp).padding(top = 8.dp)) }
-        items(work.next, { "t-${it.id}" }) { t -> Line(ws, t, state, many, Modifier.animateItem()) }
+        items(work.next, { "t-${it.id}" }) { t -> Line(ws, t, state, many, Modifier.animateItem(placementSpec = moves())) }
     }
     // Under the tasks the heading keeps its distance; beside them it stands on one line with theirs.
     fun LazyListScope.log(above: Dp) {
@@ -68,7 +68,7 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
         if (notes.isEmpty()) item(key = "nopages") { EmptyState(Icons.Rounded.Description, stringResource(R.string.no_pages), stringResource(R.string.no_pages_hint)) }
         for (d in days) {
             item(key = "d-${d.day}") { Text(dayLabel(d.day, d.ago), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
-            items(d.notes, { "n-${it.id}" }) { n -> PageEntry(ws, n, many, Modifier.animateItem()) }
+            items(d.notes, { "n-${it.id}" }) { n -> PageEntry(ws, n, many, Modifier.animateItem(placementSpec = moves())) }
         }
     }
     val inset = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom(96.dp))

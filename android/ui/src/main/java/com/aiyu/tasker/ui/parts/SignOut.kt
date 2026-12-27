@@ -1,5 +1,6 @@
 package com.aiyu.tasker.ui.parts
 
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +21,7 @@ fun rememberSignOut(state: TaskerState, before: () -> Unit = {}): () -> Unit {
     val go = { asking = false; before(); tasker.signOut() }
     if (asking) AlertDialog(
         { asking = false }, { TextButton(go) { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error) } },
+        Modifier.dialogBack { asking = false },
         dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.sign_out_waiting)) }, text = { Text(pluralStringResource(R.plurals.sign_out_waiting_text, open, open)) },
     )

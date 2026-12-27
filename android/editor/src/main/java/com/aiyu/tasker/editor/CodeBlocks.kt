@@ -1,5 +1,6 @@
 package com.aiyu.tasker.editor
 
+import com.aiyu.tasker.ui.parts.dialogBack
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -71,6 +72,7 @@ internal fun CodeHead(line: Line, state: EditorState) {
         var name by remember { mutableStateOf(fence) }
         AlertDialog(
             onDismissRequest = { typing = false },
+            modifier = Modifier.dialogBack { typing = false },
             title = { Text(stringResource(R.string.editor_code_other)) },
             text = { OutlinedTextField(name, { name = it }, singleLine = true) },
             confirmButton = { TextButton({ typing = false; choose(fenceName(name)) }, enabled = fenceName(name).isNotEmpty()) { Text(stringResource(com.aiyu.tasker.ui.R.string.save)) } },

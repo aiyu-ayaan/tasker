@@ -1,5 +1,6 @@
 package com.aiyu.tasker.editor
 
+import com.aiyu.tasker.ui.parts.dialogBack
 import androidx.annotation.StringRes
 import android.content.ClipboardManager
 import android.content.ClipData
@@ -350,6 +351,7 @@ private fun LinkDialog(now: String, close: () -> Unit, set: (String?) -> Unit) {
     var address by remember { mutableStateOf(now) }
     AlertDialog(
         onDismissRequest = close,
+        modifier = Modifier.dialogBack(close),
         title = { Text(stringResource(R.string.editor_link)) },
         text = { OutlinedTextField(address, { address = it }, label = { Text(stringResource(R.string.editor_link_address)) }, singleLine = true) },
         confirmButton = {
@@ -371,6 +373,7 @@ private fun EquationDialog(close: () -> Unit, set: (String) -> Unit) {
     var tex by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = close,
+        modifier = Modifier.dialogBack(close),
         title = { Text(stringResource(R.string.editor_equation_inline)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -393,6 +396,7 @@ private fun ButtonDialog(pages: Boolean, close: () -> Unit, set: (String, String
     val names = mapOf("task" to R.string.editor_button_task, "page" to R.string.editor_button_page, "todo" to R.string.editor_button_todo)
     AlertDialog(
         onDismissRequest = close,
+        modifier = Modifier.dialogBack(close),
         title = { Text(stringResource(R.string.editor_button)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {

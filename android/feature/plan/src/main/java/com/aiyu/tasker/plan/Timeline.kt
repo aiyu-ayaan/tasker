@@ -102,7 +102,7 @@ fun TimelineView(state: TaskerState, padding: PaddingValues) {
             LazyColumn(Modifier.weight(1f), list, PaddingValues(bottom = padding.calculateBottomPadding() + barRoom())) {
                 for (g in groups) {
                     item("g-${g.projectId}-${g.release?.id}") { GroupHead(groupName(ws, g, ids.size > 1), g, from, to, week, across) }
-                    items(g.rows, { it.milestone.id }) { x -> Line(ws, x, from, to, week, across, isBeside(state.selected, x.milestone.id), Modifier.animateItem()) }
+                    items(g.rows, { it.milestone.id }) { x -> Line(ws, x, from, to, week, across, isBeside(state.selected, x.milestone.id), Modifier.animateItem(placementSpec = moves())) }
                 }
             }
         }
@@ -115,7 +115,7 @@ fun TimelineView(state: TaskerState, padding: PaddingValues) {
                     if (!g.done) Small(stringResource(R.string.until, dateOf(dateFromWeeks(g.end).toString())))
                 }
             }
-            items(g.rows, { it.milestone.id }) { x -> Bar(ws, x, from, to, isBeside(state.selected, x.milestone.id), Modifier.animateItem()) }
+            items(g.rows, { it.milestone.id }) { x -> Bar(ws, x, from, to, isBeside(state.selected, x.milestone.id), Modifier.animateItem(placementSpec = moves())) }
         }
     }
     }

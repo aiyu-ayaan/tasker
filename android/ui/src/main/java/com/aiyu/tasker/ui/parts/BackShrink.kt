@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -16,6 +17,12 @@ import kotlinx.coroutines.launch
 
 /** Material's "emphasized decelerate": what follows a finger that has let go. */
 val BackEasing = CubicBezierEasing(.05f, .7f, .1f, 1f)
+
+/** How far a page goes with the finger: most of the way early on, as Android's own back preview does. */
+val PullEasing = CubicBezierEasing(0f, 0f, 0f, 1f)
+
+/** [backShrink] for a dialog of Material. Its handler has to be made inside the dialog's window, or the dialog takes the gesture first. */
+fun Modifier.dialogBack(onBack: () -> Unit): Modifier = composed { backShrink(onBack = onBack) }
 
 /**
  * The predictive back look for what closes in place: it shrinks under the finger, and after letting go it goes on fading
@@ -30,7 +37,7 @@ fun Modifier.backShrink(enabled: Boolean = true, onBack: () -> Unit): Modifier {
     PredictiveBackHandler(enabled) { events ->
         gone.snapTo(0f)
         try {
-            events.collect { fromRight = it.swipeEdge == BackEventCompat.EDGE_RIGHT; pull.snapTo(it.progress) }
+            events.collect { fromRight = it.swipeEdge == BackEventCompat.EDGE_RIGHT; pull.snapTo(PullEasing.transform(it.progress)) }
         } catch (cancel: CancellationException) {
             // This handler is cancelled already, so the way back needs a coroutine that is not.
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { pull.animateTo(0f) }

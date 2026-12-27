@@ -1,5 +1,10 @@
 package com.aiyu.tasker.ui
 
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -101,6 +106,13 @@ val LocalShell = staticCompositionLocalOf<Shell> { error("no shell") }
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalShared = compositionLocalOf<SharedTransitionScope?> { null }
 val LocalScene = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/** A pane is opening or closing, so that what stands beside it changes its width with every frame. */
+val LocalResizing = compositionLocalOf { false }
+
+/** For `animateItem`. Rows that get taller with a narrower list must not come from their old places: they would lie over each other. */
+@Composable
+fun moves(): FiniteAnimationSpec<IntOffset>? = if (LocalResizing.current) null else spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
 /** [Picture.key] of the picture that is open in full. */
 val LocalViewed = compositionLocalOf<String?> { null }
 

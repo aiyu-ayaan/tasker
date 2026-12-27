@@ -78,7 +78,7 @@ fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder
         if (folders.isNotEmpty()) item("h-folders", { GridItemSpan(maxLineSpan) }) { Part(stringResource(R.string.folders), folders.size, FOLDERS_SHOWN, allFolders) { allFolders = !allFolders } }
         // A phone has three columns: two of them would leave a hole beside each folder.
         items(if (allFolders) folders else folders.take(FOLDERS_SHOWN), { it.id }, { GridItemSpan(if (maxLineSpan < 4) maxLineSpan else 2) }) { f ->
-            Surface(Modifier.animateItem().clip(MaterialTheme.shapes.large).rightClick({ if (may) shell.menu(f.name) { folderMenu(shell, f) } }).combinedClickable(onLongClick = { if (may) shell.menu(f.name) { folderMenu(shell, f) } }) { onFolder(f.id) }, color = MaterialTheme.colorScheme.secondaryContainer) {
+            Surface(Modifier.animateItem(placementSpec = moves()).clip(MaterialTheme.shapes.large).rightClick({ if (may) shell.menu(f.name) { folderMenu(shell, f) } }).combinedClickable(onLongClick = { if (may) shell.menu(f.name) { folderMenu(shell, f) } }) { onFolder(f.id) }, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Folder, null)
                     Column(Modifier.weight(1f)) {
@@ -96,7 +96,7 @@ fun Images(state: TaskerState, padding: PaddingValues, folder: String?, onFolder
         itemsIndexed(images.orEmpty().let { if (allImages) it else it.take(IMAGES_SHOWN) }, { _, it -> it.id }) { i, img ->
             val url = t.imageUrl(img.id)
             val on = img.id in picked
-            Box(Modifier.animateItem().aspectRatio(1f)) {
+            Box(Modifier.animateItem(placementSpec = moves()).aspectRatio(1f)) {
                 AsyncImage(
                     t.imageUrl(img.id, small = true), img.name,
                     Modifier.fillMaxSize().padding(if (on) 8.dp else 0.dp).sharedPicture("pic-$url").clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)

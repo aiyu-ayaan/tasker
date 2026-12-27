@@ -36,7 +36,7 @@ fun Archive(state: TaskerState, padding: PaddingValues) {
         else if (page.entries.isEmpty()) item { EmptyState(Icons.Rounded.Inventory2, stringResource(if (query.isBlank()) R.string.archive_empty else R.string.nothing_found), if (query.isBlank()) stringResource(R.string.archive_hint) else null) }
         items(page?.entries.orEmpty(), { it.id }) { e ->
             ListItem(
-                { Text(titleOf(e.title)) }, Modifier.animateItem().clip(MaterialTheme.shapes.medium).marked(isBeside(state.selected, e.id)).clickable { t.select(e.id) },
+                { Text(titleOf(e.title)) }, Modifier.animateItem(placementSpec = moves()).clip(MaterialTheme.shapes.medium).marked(isBeside(state.selected, e.id)).clickable { t.select(e.id) },
                 supportingContent = { Text(listOfNotNull(state.ws?.project(e.projectId)?.name, e.milestoneTitle, e.parentTitle, dateOf(e.archivedAt)).joinToString(", ")) },
                 leadingContent = { Icon(if (e.kind == "milestone") Icons.Rounded.Flag else Icons.Rounded.TaskAlt, null) },
                 trailingContent = { if (state.mayEdit(e.projectId)) IconButton({ t.unarchive(e.kind, e.id) }) { Icon(Icons.Rounded.Unarchive, stringResource(R.string.restore)) } },
@@ -59,7 +59,7 @@ fun Trash(state: TaskerState, padding: PaddingValues) {
         items(list?.entries.orEmpty(), { it.id }) { e ->
             val foreverText = stringResource(R.string.delete_forever_task, titleOf(e.title))
             ListItem(
-                { Text(titleOf(e.title)) }, Modifier.animateItem(),
+                { Text(titleOf(e.title)) }, Modifier.animateItem(placementSpec = moves()),
                 supportingContent = { Text(listOfNotNull(state.ws?.project(e.projectId)?.name, e.where.ifEmpty { null }, e.taskCount.takeIf { it > 1 }?.let { pluralStringResource(R.plurals.n_tasks, it, it) }, dateOf(e.deletedAt)).joinToString(", ")) },
                 leadingContent = { if (e.color != null) Dot(hexColor(e.color)) else Icon(when (e.kind) { "milestone" -> Icons.Rounded.Flag; "note" -> Icons.Rounded.Description; "image" -> Icons.Rounded.Image; "release" -> Icons.Rounded.RocketLaunch; else -> Icons.Rounded.TaskAlt }, null) },
                 trailingContent = {

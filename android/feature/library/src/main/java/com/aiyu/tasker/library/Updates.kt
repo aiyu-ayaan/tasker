@@ -1,5 +1,6 @@
 package com.aiyu.tasker.library
 
+import com.aiyu.tasker.ui.parts.dialogBack
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.*
@@ -201,6 +202,7 @@ fun UpdatePrompt() {
     fun close() { closed = true; Updates.offered = true }
     AlertDialog(
         onDismissRequest = ::close,
+        modifier = Modifier.dialogBack(::close),
         title = { Text(stringResource(R.string.update_available, offer.version)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(stringResource(R.string.update_installed, Updates.installed(context))); Progress() } },
         confirmButton = { TextButton({ Updates.install(context) }, enabled = Updates.progress == null) { Text(stringResource(R.string.update_install)) } },

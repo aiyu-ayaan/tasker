@@ -220,20 +220,22 @@ fun Home(state: TaskerState) {
     // Turned or resized, the width of the part at the side stays while it leaves.
     var wide by remember { mutableIntStateOf(panes.beside) }
     if (panes.beside > 0) wide = panes.beside
+    val folding = updateTransition(fixed, "projects")
+    val opening = updateTransition(beside != null, "beside")
     val content: @Composable () -> Unit = {
         SharedTransitionLayout {
             val shared = this
-            CompositionLocalProvider(LocalViewed provides viewer?.let { it.images[it.index].key }) {
+            CompositionLocalProvider(LocalViewed provides viewer?.let { it.images[it.index].key }, LocalResizing provides (folding.currentState != folding.targetState || opening.currentState != opening.targetState)) {
                 Row(Modifier.background(MaterialTheme.colorScheme.surface).then(if (viewer != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                     if (rail) Rail(state, views, add, !side && (itemOpen != null || state.note != null)) {
                         if (panes.widths == Widths.Large) shell.tasker.setProjectsFolded(!state.projectsFolded) else scope.launch { drawer.open() }
                     }
-                    AnimatedVisibility(fixed, enter = expandHorizontally(), exit = shrinkHorizontally()) {
+                    folding.AnimatedVisibility({ it }, enter = expandHorizontally(), exit = shrinkHorizontally()) {
                         PermanentDrawerSheet(Modifier.width(300.dp).pane(stringResource(R.string.projects)), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Top)) { Drawer(state, chosen) }
                     }
                     // The rail has taken the inset at the start already.
                     Row(Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)) else Modifier)) {
-                        swipe.scenes.AnimatedContent(Modifier.weight(1f).then(if (rail) Modifier.pane(stringResource(R.string.pane_main)) else Modifier), transitionSpec = { swipeSpec(swipe.held) }) { scene ->
+                        swipe.scenes.AnimatedContent(Modifier.weight(1f).then(if (rail) Modifier.pane(stringResource(R.string.pane_main)) else Modifier), transitionSpec = { swipeSpec(swipe) }) { scene ->
                             // While a finger holds the page, nothing grows out of a row: the page goes back as a whole.
                             Box(swipe.look(scene)) {
                                 CompositionLocalProvider(LocalShared provides shared.takeUnless { swipe.held }, LocalScene provides this@AnimatedContent) {
@@ -249,7 +251,7 @@ fun Home(state: TaskerState) {
                                 }
                             }
                         }
-                        AnimatedVisibility(beside != null, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                        opening.AnimatedVisibility({ it }, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
                             var last by remember { mutableStateOf(beside) }
                             if (beside != null) last = beside
                             Surface(Modifier.width(wide.dp).fillMaxHeight().then(swipe.side).pane(stringResource(R.string.pane_side)), color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -588,7 +590,7 @@ private fun Dialogs(state: TaskerState) {
     }
     shell.prompt?.let { PromptDialog(it) { shell.prompt = null } }
     shell.confirm?.let { c ->
-        AlertDialog({ shell.confirm = null }, { TextButton({ shell.confirm = null; c.onDone() }) { Text(c.action, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ shell.confirm = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(c.title) }, text = { Text(c.text) })
+        AlertDialog({ shell.confirm = null }, { TextButton({ shell.confirm = null; c.onDone() }) { Text(c.action, color = MaterialTheme.colorScheme.error) } }, Modifier.dialogBack { shell.confirm = null }, dismissButton = { TextButton({ shell.confirm = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(c.title) }, text = { Text(c.text) })
     }
     ClashSheet(state)
     Notices(state)
@@ -600,7 +602,7 @@ private fun PromptDialog(p: Prompt, onClose: () -> Unit) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(p) { focus.requestFocus() }
     val done = { if (text.text.isNotBlank()) { onClose(); p.onDone(text.text.trim()) } }
-    AlertDialog(onClose, { TextButton(done, enabled = text.text.isNotBlank()) { Text(p.action) } }, dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } }, title = { Text(p.title) }, text = {
+    AlertDialog(onClose, { TextButton(done, enabled = text.text.isNotBlank()) { Text(p.action) } }, Modifier.dialogBack(onClose), dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } }, title = { Text(p.title) }, text = {
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text(p.placeholder) }, shape = MaterialTheme.shapes.medium, maxLines = 5)
     })
 }

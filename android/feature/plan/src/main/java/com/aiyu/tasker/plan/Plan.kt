@@ -78,7 +78,7 @@ fun Plan(state: TaskerState, padding: PaddingValues) {
         Modifier.fillMaxSize().then(drag.modifier), list,
         PaddingValues(start = x, end = x, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + barRoom()),
     ) {
-        items(rows, { it.id }, { it::class }) { r -> Row(state, ws, r, plan, families, folds, archived, Modifier.animateItem()) { archived = !archived } }
+        items(rows, { it.id }, { it::class }) { r -> Row(state, ws, r, plan, families, folds, archived, Modifier.animateItem(placementSpec = moves())) { archived = !archived } }
         if (rows.isEmpty()) item { EmptyState(Icons.Rounded.Checklist, stringResource(R.string.plan_empty), stringResource(R.string.no_tasks_hint)) }
     } } }
 }
@@ -254,9 +254,9 @@ private fun PlanCards(state: TaskerState, ws: Workspace, rows: List<OutlineRow>,
         verticalItemSpacing = 8.dp, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (r in rows) when {
-            r is OutlineRow.OfTask && r.task.parentId == null -> item(r.id, "card") { TaskCard(state, ws, r.task, Modifier.animateItem()) }
+            r is OutlineRow.OfTask && r.task.parentId == null -> item(r.id, "card") { TaskCard(state, ws, r.task, Modifier.animateItem(placementSpec = moves())) }
             r is OutlineRow.OfTask -> {}
-            else -> item(r.id, "head", StaggeredGridItemSpan.FullLine) { Row(state, ws, r, plan, emptyMap(), folds, archived, Modifier.animateItem(), toggleArchived) }
+            else -> item(r.id, "head", StaggeredGridItemSpan.FullLine) { Row(state, ws, r, plan, emptyMap(), folds, archived, Modifier.animateItem(placementSpec = moves()), toggleArchived) }
         }
     }
 }

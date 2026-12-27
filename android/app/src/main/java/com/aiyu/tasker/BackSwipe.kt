@@ -2,6 +2,7 @@ package com.aiyu.tasker
 
 import kotlinx.coroutines.coroutineScope
 import com.aiyu.tasker.ui.parts.BackEasing
+import com.aiyu.tasker.ui.parts.PullEasing
 import android.animation.ValueAnimator
 import android.view.RoundedCorner
 import androidx.activity.BackEventCompat
@@ -35,6 +36,8 @@ internal class BackSwipe<S>(val state: SeekableTransitionState<S>) {
     /** The part at the side goes, not the page in the middle. */
     var aside by mutableStateOf(false)
     var corner = 0f
+    /** Where the page one returns to lies. A page keeps its place for good, so each gesture has to go below the last one. */
+    var floor = 0f
     /** The way to the end after the finger let go: a quick second swipe waits for it, or the first one's step would be lost. */
     var settling: Job? = null
 
@@ -64,8 +67,9 @@ internal class BackSwipe<S>(val state: SeekableTransitionState<S>) {
 }
 
 /** Without motion of its own while a finger holds the page: [BackSwipe.look] draws it. */
-internal fun swipeSpec(held: Boolean): ContentTransform =
-    if (held) (EnterTransition.None togetherWith fadeOut(tween(300), targetAlpha = .99f)).apply { targetContentZIndex = -1f }
+internal fun swipeSpec(swipe: BackSwipe<*>): ContentTransform =
+    // It only has to last, not to be seen: less than this, and what lies below shows through.
+    if (swipe.held) (EnterTransition.None togetherWith fadeOut(tween(300), targetAlpha = .9999f)).apply { targetContentZIndex = swipe.floor }
     else fadeIn() togetherWith fadeOut()
 
 /**
@@ -90,13 +94,14 @@ internal fun <S : Any> rememberBackSwipe(scene: S, enabled: Boolean, before: () 
         // Also where the scene stays, as from one view to the first: the page answers the finger and fades through.
         val shows = ValueAnimator.areAnimatorsEnabled()
         swipe.corner = view.rootWindowInsets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f
+        swipe.floor--
         try {
             events.collect { e ->
                 if (!shows) return@collect
                 swipe.held = true
                 swipe.aside = slides
                 swipe.fromRight = e.swipeEdge == BackEventCompat.EDGE_RIGHT
-                swipe.pull.snapTo(e.progress)
+                swipe.pull.snapTo(PullEasing.transform(e.progress))
                 if (moves) swipe.state.seekTo(e.progress.coerceIn(.01f, .99f), target)
             }
         } catch (cancel: CancellationException) {
