@@ -24,7 +24,7 @@
     "loadtest": "tsx live/loadtest.ts",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "desktop": "electron .",
-    "build:desktop": "esbuild src/server/index.ts --bundle --platform=node --format=esm --external:better-sqlite3 --external:@node-rs/argon2 --external:@resvg/resvg-js --outfile=dist/desktop/server.mjs --banner:js=\"import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);\" && node -e \"require('fs').copyFileSync('package.json', 'dist/desktop/package.json')\"",
+    "build:desktop": "esbuild src/server/index.ts --bundle --platform=node --format=esm --external:better-sqlite3 --external:@node-rs/argon2 --external:@resvg/resvg-js --outfile=dist/desktop/server.mjs --banner:js=\"import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);\" && node -e \"require('fs').copyFileSync('package.json', 'dist/desktop/package.json')\" && node scripts/built-in.mjs",
     "desktop:dist": "pnpm build && pnpm build:desktop && electron-builder",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
@@ -117,6 +117,7 @@
     "extraResources": [
       { "from": "dist/client", "to": "local/dist/client" },
       { "from": "dist/desktop/server.mjs", "to": "local/dist/desktop/server.mjs" },
+      { "from": "dist/desktop/built-in.json", "to": "local/dist/desktop/built-in.json" },
       { "from": "db/migrations", "to": "local/db/migrations" },
       { "from": "dist/desktop/package.json", "to": "local/package.json" },
       { "from": "node_modules/better-sqlite3", "to": "local/node_modules/better-sqlite3", "filter": ["package.json", "LICENSE", "lib/**", "prebuilds/${platform}-${arch}.node"] },

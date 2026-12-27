@@ -1,7 +1,7 @@
 // Tasker for one person: the same server as elsewhere, started by the app and reachable from this computer only.
 const { app, utilityProcess } = require('electron');
 const { randomBytes } = require('node:crypto');
-const { existsSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const { createServer } = require('node:net');
 const { join } = require('node:path');
 
@@ -12,6 +12,15 @@ const PORT = 38975;
 const ROOT = app.isPackaged ? join(process.resourcesPath, 'local') : join(__dirname, '..');
 
 const folder = () => join(app.getPath('userData'), 'local');
+
+/** What the build brought along. Without the file (a build from source) there is nothing. */
+const builtIn = () => {
+  try {
+    return JSON.parse(readFileSync(join(ROOT, 'dist/desktop/built-in.json'), 'utf8'));
+  } catch {
+    return {};
+  }
+};
 
 const free = (port) =>
   new Promise((done) => {
@@ -40,6 +49,7 @@ async function startLocal(onEnd) {
     serviceName: 'Tasker',
     stdio: 'inherit',
     env: {
+      ...builtIn(),
       ...env,
       NODE_ENV: 'production',
       HOST,
