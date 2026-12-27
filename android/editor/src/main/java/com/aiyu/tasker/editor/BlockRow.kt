@@ -93,7 +93,7 @@ internal fun BlockRow(block: Block, above: Block?, below: Block?, state: EditorS
     // Some of these measure themselves by the room they get, which a row of equal heights cannot ask about.
     val whole: (@Composable () -> Unit)? = line.synced?.takeIf { !services.nested }?.let { id -> { SyncedBlock(line, id, state, services) } }
         ?: line.file?.let { f -> { FileBlock(line, f, state, services) } }
-        ?: if (line.isMath) ({ MathBlock(line, state, services) }) else if (line.type == "embed") ({ Embed(line, state, services) }) else null
+        ?: if (line.isMath) ({ MathBlock(line, state, services) }) else if (line.type == "embed") ({ Embed(line, state, services) }) else if (line.isDiagram) ({ LineField(line, state, services) }) else null
     if (whole != null) return Box(around.padding(start = INDENT * line.frames.count { it is Frame.Bullet && it.column == null })) { whole() }
     // A column that begins with something else than text has an empty first line.
     if (line.column && line.text.length <= line.sign && state.path != line.path && boxed != null && boxOf(below) == boxed) return Spacer(around)

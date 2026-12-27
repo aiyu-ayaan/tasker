@@ -15,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -221,6 +222,8 @@ private fun TextField(source: EditorSource, services: EditorServices, placeholde
     val state = rememberEditor(source, services)
     val readOnly = !state.writable
     val blocks = rememberBlocks(state)
+    // A title that is still being written is saved when it is left, and the AI goes by it.
+    val focus = LocalFocusManager.current
     Column(modifier) {
         blocks.forEachIndexed { i, b ->
             // The empty line at the end is only there for writing.
@@ -230,7 +233,7 @@ private fun TextField(source: EditorSource, services: EditorServices, placeholde
         Transfer(services, Modifier.padding(top = 8.dp))
         Questions(state, services)
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.padding(top = 8.dp))
-        else if (state.writable && services.canAskAi) TextButton({ state.ask() }) {
+        else if (state.writable && services.canAskAi) TextButton({ focus.clearFocus(); state.ask() }) {
             Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (state.isEmpty && services.aiTitle != null) R.string.ai_describe else R.string.ai_ask))

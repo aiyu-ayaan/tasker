@@ -1868,7 +1868,9 @@ class Tasker(
         s = s.copy(settings = json.decodeFromJsonElement(type, JsonObject(json.encodeToJsonElement(type, before).jsonObject + changes)))
         scope.launch {
             try {
-                s = s.copy(settings = json.decodeFromJsonElement(type, net.send("PATCH", "/api/settings", JsonObject(changes))))
+                // The answer first: `s.copy(x = <waits>)` would write back everything as it was before the wait.
+                val saved = json.decodeFromJsonElement(type, net.send("PATCH", "/api/settings", JsonObject(changes)))
+                s = s.copy(settings = saved)
             } catch (_: ApiException) {
                 s = s.copy(settings = before)
                 say(Notice.Text.SettingsFailed)
@@ -1974,7 +1976,9 @@ class Tasker(
     /* ---- AI agents */
 
     private suspend fun agents(method: String, path: String = "", body: JsonObject? = null) {
-        s = s.copy(agents = json.decodeFromJsonElement(AgentSettings.serializer(), net.send(method, "/api/agents$path", body)))
+        // The answer first, as in [setSettings].
+        val now = json.decodeFromJsonElement(AgentSettings.serializer(), net.send(method, "/api/agents$path", body))
+        s = s.copy(agents = now)
     }
 
     /** [quiet]: says nothing about new requests. */

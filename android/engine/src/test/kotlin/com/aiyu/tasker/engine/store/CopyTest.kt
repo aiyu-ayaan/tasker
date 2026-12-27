@@ -69,6 +69,8 @@ class CopyTest {
                 return when (path) {
                     "/api/me", "/api/login" -> MockResponse(200, okhttp3.Headers.headersOf("Set-Cookie", "tasker_session=x; Path=/; Max-Age=3600"), """{"account":{"id":"$who","email":"$who@b.c"}}""")
                     "/api/settings", "/api/logout" -> MockResponse(200, body = "{}")
+                    // Later than everything else.
+                    "/api/agents" -> MockResponse.Builder().body("{}").headersDelay(400, java.util.concurrent.TimeUnit.MILLISECONDS).build()
                     "/api/trash" -> MockResponse(200, body = """{"entries":[{"id":"x","kind":"task","title":"Binned"}]}""")
                     "/api/bootstrap" -> MockResponse(200, body = buildJsonObject {
                         putJsonArray("projects") {
@@ -198,6 +200,14 @@ class CopyTest {
         queue.writeText("\u0000")
         val c = begun()
         until("starts", c) { c.state.value.boot != null }
+    }
+
+    @Test
+    fun `an answer that comes late does not bring back what was before it`() = run {
+        val t = begun()
+        until("loaded", t) { t.titles == listOf("First") && t.state.value.agents == null }
+        until("the agents too", t) { t.state.value.agents != null }
+        assertFalse("still says that it is fetching", t.state.value.fetching)
     }
 
     @Test
