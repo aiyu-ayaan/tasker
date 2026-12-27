@@ -193,6 +193,32 @@ for (const encrypted of [false, true]) {
     });
 
     // Encrypted, the other one has another key, so it does not open at all.
+    it('goes on by itself after a time offline, and at once after connecting again', async () => {
+      await a.edit('task', t.id, { title: 'Written offline' });
+      hub.instead = () => {
+        throw new Error('no network');
+      };
+      await a.push();
+      assert.match((await a.both()).error, /reached/);
+      hub.instead = null;
+      await a.pull();
+      assert.equal((await a.both()).error, null);
+      await b.pull();
+      assert.equal(b.row('task', t.id).title, 'Written offline');
+
+      await a.edit('task', t.id, { title: 'Written while revoked' });
+      hub.instead = () => new Response(JSON.stringify({ message: 'Bad credentials' }), { status: 401 });
+      await a.push();
+      assert.match((await a.both()).error, /connect again/i);
+      hub.instead = null;
+      await a.go('POST', '/api/github/device');
+      clock += 6000;
+      await a.go('POST', '/api/github/device/poll');
+      await a.sync.idle();
+      assert.equal((await a.both()).error, null);
+      await b.pull();
+      assert.equal(b.row('task', t.id).title, 'Written while revoked');
+    });
     if (!encrypted) it('does not take another project for this one', async () => {
       const other = await a.make('project', { name: 'Other' });
       await a.go('DELETE', `/api/github/projects/${p}`);

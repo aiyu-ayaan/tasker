@@ -458,6 +458,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   /** Something is wrong that only the person can put right. */
   const isStuck = (s: Sync): boolean => s.failures < 0;
 
+  const isOffline = (e: unknown): boolean => e instanceof GithubError && e.message === tx('github.unreachable');
   const changedThere = (s: Sync): boolean => s.error === tx('github.changedThere', s.repo);
 
   /** Until when not even the button sends anything. */
@@ -508,8 +509,8 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
         ctx.sqlite
           .prepare('UPDATE github_sync SET error = ?, failures = CASE WHEN ? THEN -1 ELSE max(failures, 0) + ? END WHERE project_id = ?')
           .run(known(e) ? (e as Error).message : tx('github.failed'), g?.stuck ? 1 : 0,
-            // Tasker's own limit is no failure: much was sent, and more goes in an hour.
-            g?.until && !g.status ? 0 : 1, project);
+            // Tasker's own limit is no failure: much was sent, and more goes in an hour. Nor is being offline in the app for one person, which looks again anyway.
+            (g?.until && !g.status) || (o.alone && isOffline(e)) ? 0 : 1, project);
       } finally {
         running.delete(project);
         if (both.has(project)) progress(project, { step: null });
@@ -579,7 +580,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
         const repo = repoOf.get(s.repo) ?? (await api.repo(s.repo));
         if (repo) repoOf.set(s.repo, repo);
         const head = repo && (await api.head(repo));
-        if (head && s.tip?.split(' ').includes(head)) continue;
+        if (head && !s.error && s.tip?.split(' ').includes(head)) continue;
       } catch (e) {
         if (e instanceof GithubError && e.until) takeBreak(s.user_id, e.until);
         // Offline is nothing to tell. What only the person can put right is told by the sending.
@@ -630,7 +631,9 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
       .prepare('INSERT INTO github_account (user_id, login, sealed) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET login = excluded.login, sealed = excluded.sealed')
       .run(user, a.login, sealSecret(ctx, tokenOf(user), a.token));
     // What only failed because of that goes on by itself.
+    const stuck = syncs().filter((s) => s.user_id === user && isStuck(s));
     ctx.sqlite.prepare('UPDATE github_sync SET failures = 1 WHERE user_id = ? AND failures < 0').run(user);
+    if (o.alone) for (const s of stuck) if (s.turning !== 'key') void send(s.project_id, true, s.mode === 'manual');
   };
   /* The device flow of GitHub: no secret and no address to come back to. */
   const codes = new Map<string, { device: string; interval: number; next: number; until: number }>();
