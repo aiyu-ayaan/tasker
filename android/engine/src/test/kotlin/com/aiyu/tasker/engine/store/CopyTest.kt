@@ -38,6 +38,9 @@ class CopyTest {
     private val asked = CopyOnWriteArrayList<Pair<String, String?>>()
     private val sealed = com.aiyu.tasker.engine.seal.newKey()
     @Volatile private var hidden = false
+    /** Somebody makes a project as soon as the app listens. */
+    @Volatile private var late = false
+    @Volatile private var listened = false
 
     private fun task(id: String, title: String, version: Int = 1, project: String = "p", desc: String = "") =
         buildJsonObject { put("id", id); put("projectId", project); put("title", title); put("version", version); put("ref", 1); put("desc", desc) }
@@ -69,16 +72,23 @@ class CopyTest {
                 return when (path) {
                     "/api/me", "/api/login" -> MockResponse(200, okhttp3.Headers.headersOf("Set-Cookie", "tasker_session=x; Path=/; Max-Age=3600"), """{"account":{"id":"$who","email":"$who@b.c"}}""")
                     "/api/settings", "/api/logout" -> MockResponse(200, body = "{}")
+                    "/api/events" -> if (!late) MockResponse(404, body = "{}") else {
+                        listened = true
+                        val news = "event: ready\ndata: {}\n\ndata: {\"event\":{\"type\":\"upsert\",\"kind\":\"project\",\"object\":{\"id\":\"n\",\"name\":\"New\"}}}\n\n"
+                        // Stays open after that: connecting again would load everything anyway.
+                        MockResponse.Builder().body(news + " ".repeat(100)).throttleBody(news.length.toLong(), 60, java.util.concurrent.TimeUnit.SECONDS).build()
+                    }
                     // Later than everything else.
                     "/api/agents" -> MockResponse.Builder().body("{}").headersDelay(400, java.util.concurrent.TimeUnit.MILLISECONDS).build()
                     "/api/trash" -> MockResponse(200, body = """{"entries":[{"id":"x","kind":"task","title":"Binned"}]}""")
                     "/api/bootstrap" -> MockResponse(200, body = buildJsonObject {
                         putJsonArray("projects") {
                             addJsonObject { put("id", "p"); put("name", "Open") }
+                            if (late && listened) addJsonObject { put("id", "n"); put("name", "New") }
                             if (hidden) addJsonObject { put("id", "s"); put("sealed", true); put("name", sealText(SealKey(sealed), "s", "Hidden project")) }
                         }
                         put("tasks", JsonArray(if (who == "u") tasks.toList() else emptyList()))
-                        putJsonObject("access") { putJsonObject("p") { put("role", "owner") } }
+                        putJsonObject("access") { putJsonObject("p") { put("role", "owner") }; if (late && listened) putJsonObject("n") { put("role", "owner") } }
                         if (hidden) putJsonObject("keys") { put("s", toBase64Url(sealed)) }
                     }.toString())
                     else -> MockResponse(404, body = "{}")
@@ -208,6 +218,14 @@ class CopyTest {
         until("loaded", t) { t.titles == listOf("First") && t.state.value.agents == null }
         until("the agents too", t) { t.state.value.agents != null }
         assertFalse("still says that it is fetching", t.state.value.fetching)
+    }
+
+    @Test
+    fun `a project made elsewhere is mine without a restart`() = run {
+        late = true
+        val t = begun()
+        until("heard of", t) { t.state.value.boot?.projects.orEmpty().any { it.id == "n" } }
+        until("and open for writing", t, 5_000) { t.state.value.owns("n") }
     }
 
     @Test

@@ -550,7 +550,11 @@ class Tasker(
         fun text(key: String) = (e[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
         val kind = KINDS[text("kind")]
         when (text("type")) {
-            "upsert" -> if (kind != null) know(kind.put(boot, kind.read(e.getValue("object"))))
+            "upsert" -> if (kind != null) {
+                know(kind.put(boot, kind.read(e.getValue("object"))))
+                // A project made elsewhere: only loading says what one may do in it.
+                if (text("kind") == "project" && (e["object"] as? JsonObject)?.get("id")?.jsonPrimitive?.content !in boot.access) reloadSoon()
+            }
             "delete" -> if (kind != null) {
                 val id = text("id")
                 know(kind.drop(boot, id))
@@ -562,12 +566,16 @@ class Tasker(
             "agents" -> scope.launch { runCatching { loadAgents() } }
             "access", "dwell", "reload", "drawings" -> {
                 peopleAsked.clear()
-                reloading?.cancel()
-                reloading = scope.launch {
-                    delay(RELOAD_MS)
-                    load()
-                }
+                reloadSoon()
             }
+        }
+    }
+
+    private fun reloadSoon() {
+        reloading?.cancel()
+        reloading = scope.launch {
+            delay(RELOAD_MS)
+            load()
         }
     }
 
