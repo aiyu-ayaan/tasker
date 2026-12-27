@@ -373,6 +373,7 @@ private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, back: ()
                         else if (menu) IconButton(openDrawer) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) }
                     },
                     actions = {
+                        Fetching(state)
                         Offline(state)
                         if (!bin) PeopleHere(state)
                         if (!bin && state.scope != TaskerState.ALL && !state.mayEdit(state.scope)) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
@@ -506,6 +507,17 @@ private fun FilterChips(state: TaskerState) {
             f.markId?.let { id -> state.ws?.mark(id)?.let { chip("${it.emoji} ${it.name}", f.copy(markId = null)) } }
             f.tag?.let { chip("#$it", f.copy(tag = null)) }
         }
+    }
+}
+
+/** What shows is the copy until the server has answered. A quick answer shows nothing, so that it does not flicker. */
+@Composable
+private fun Fetching(state: TaskerState) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(state.fetching) { if (state.fetching) delay(300); shown = state.fetching }
+    val hint = stringResource(R.string.fetching)
+    AnimatedVisibility(shown) {
+        CircularProgressIndicator(Modifier.padding(8.dp).size(20.dp).semantics { contentDescription = hint }, strokeWidth = 2.5.dp)
     }
 }
 

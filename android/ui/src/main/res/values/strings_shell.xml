@@ -56,6 +56,7 @@
     </plurals>
     <string name="more">More actions</string>
     <string name="offline">Offline</string>
+    <string name="fetching">Getting the newest state from the server</string>
     <string name="offline_hint">Changes from other devices are not arriving right now.</string>
     <plurals name="waiting_n">
         <item quantity="one">%d change is waiting to be sent.</item>

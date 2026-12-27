@@ -178,7 +178,7 @@ class Tasker(
     private suspend fun connecting(ended: Boolean) {
         close()
         sealer.clear()
-        s = fresh(Phase.Starting).copy(view = s.view, file = s.file, notice = s.notice)
+        s = fresh(Phase.Starting).copy(view = s.view, file = s.file, notice = s.notice, connecting = true)
         // Without a session nobody has said who this is.
         if (s.file == null && net.server?.let(cookies::loadForRequest).orEmpty().isNotEmpty()) storage.get("user")?.let { recall(it) }
         try {
@@ -197,7 +197,9 @@ class Tasker(
                 // What waits stays on the device, for when the same person signs in again.
                 s = fresh(Phase.SignedOut(address, how.open, storage.get("email").orEmpty(), ended, how.providers, how.pending)).copy(notice = s.notice)
             } else enter(account?.let { json.decodeFromJsonElement(Account.serializer(), it) })
+            s = s.copy(connecting = false)
         } catch (e: ApiException) {
+            s = s.copy(connecting = false)
             if (s.boot == null) s = s.copy(phase = Phase.Unreachable(address, if (e.status == 0) "" else e.message.orEmpty()))
             else alone()
             watch()

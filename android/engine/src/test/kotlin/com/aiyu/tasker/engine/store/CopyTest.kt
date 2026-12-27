@@ -237,10 +237,12 @@ class CopyTest {
         until("shown at once", b) { b.titles == listOf("First") }
         assertTrue("${(System.nanoTime() - from) / 1_000_000} ms", System.nanoTime() - from < 2_000_000_000)
         assertFalse(b.state.value.starting || b.state.value.live)
+        assertTrue("says that it is still asking", b.state.value.fetching)
         rename(b, "t", "Meanwhile")
         until("written down", b) { "Meanwhile" in kept("queue") }
         hangs = false
         until("catches up by itself", b, 30_000) { asked.size == 1 && b.state.value.waiting == 0 }
+        until("and is done asking", b) { !b.state.value.fetching }
     }
 
     @Test

@@ -104,6 +104,8 @@ data class TaskerState(
     val ws: Workspace? = null,
     val settings: Settings = Settings(),
     val loading: Boolean = false,
+    /** The server is being asked who this is; what shows meanwhile is the copy. */
+    val connecting: Boolean = false,
     val error: String? = null,
     /** A project, or `all`. */
     val scope: String = ALL,
@@ -171,6 +173,9 @@ data class TaskerState(
     /** Nothing to show yet, and an answer is on its way: the time of the splash screen. */
     val starting: Boolean
         get() = phase is Phase.Starting || phase is Phase.Open && boot == null && error == null
+
+    /** What shows may be older than what the server has: an answer is on its way. */
+    val fetching: Boolean get() = connecting || loading
 
     fun role(projectId: String?): String = boot?.access?.get(projectId)?.role ?: "view"
     fun mayEdit(projectId: String?): Boolean = role(projectId) != "view"
