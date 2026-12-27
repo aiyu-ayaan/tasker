@@ -5947,6 +5947,9 @@ body:has(.bulk) .toast {
   padding: 0;
   list-style: none;
 }
+.gh-files h4 {
+  margin: 10px 0 0;
+}
 .gh-files li {
   display: flex;
   justify-content: space-between;

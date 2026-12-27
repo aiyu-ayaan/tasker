@@ -246,7 +246,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     if (merged.clashes.length) {
       const text = (x: string | number | null): string | null => (x === null ? null : String(x));
       progress(id, { clashes: merged.clashes.map((c) => ({ key: clashKey(c), part: c.part, name: names.get(`${c.part} ${c.id}`) ?? '', column: c.column, mine: text(c.mine), theirs: text(c.theirs) })) });
-      throw stuck(tx('github.clashes', merged.clashes.length));
+      throw stuck(merged.clashes.length === 1 ? tx('github.clash') : tx('github.clashes', merged.clashes.length));
     }
     const changes = await applyMerged(ctx, {
       user: s.user_id, id, stamp, mine, merged: merged.rows, fetch: reader(api, repo.full_name, files, key),
@@ -595,7 +595,8 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     void send(project, true);
   }
   // The questions are only in memory; they come up again with the first look.
-  if (o.alone) for (const s of syncs()) if (isStuck(s) && s.error?.startsWith(tx('github.clashes', '\0').split('\0')[0]!)) ctx.sqlite.prepare('UPDATE github_sync SET failures = 0, error = NULL WHERE project_id = ?').run(s.project_id);
+  const isClash = (s: Sync): boolean => s.error === tx('github.clash') || !!s.error?.endsWith(tx('github.clashes', '\0').split('\0')[1]!);
+  if (o.alone) for (const s of syncs()) if (isStuck(s) && isClash(s)) ctx.sqlite.prepare('UPDATE github_sync SET failures = 0, error = NULL WHERE project_id = ?').run(s.project_id);
   const looking = o.alone ? setInterval(() => void look(), o.every ?? MINUTE).unref() : null;
   if (o.alone) void look();
 

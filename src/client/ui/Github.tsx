@@ -440,14 +440,22 @@ function Files({ files }: { files: GithubFile[] }) {
   return (
     <details className="gh-files">
       <summary>{tx('githubUi.files', files.length)}</summary>
-      <ul>
-        {files.map((f, i) => (
-          <li key={i}>
-            <span>{f.name}</span>
-            <small>{tx(`githubUi.${f.way}.${f.what}`)}</small>
-          </li>
-        ))}
-      </ul>
+      {(['in', 'out'] as const).map((way) => {
+        const some = files.filter((f) => f.way === way);
+        return some.length ? (
+          <div key={way}>
+            <h4>{tx(way === 'in' ? 'githubUi.filesIn' : 'githubUi.filesOut')}</h4>
+            <ul>
+              {some.map((f, i) => (
+                <li key={i}>
+                  <span>{f.name || tx('githubUi.empty')}</span>
+                  <small>{tx(`githubUi.${way}.${f.what}`)}</small>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null;
+      })}
     </details>
   );
 }
@@ -511,7 +519,7 @@ function State({ id, github, onKey }: { id: string; github: Github; onKey: (key:
           <WhenPick value={sync.when} disabled={busy} onChange={(when) => void run(async () => take(await api.githubWhen(id, when)))} />
         </>
       )}
-      {wait > 0 && ask !== 'replace' && !sync.turning && !sync.changedThere && (
+      {wait > 0 && !sync.both?.clashes.length && ask !== 'replace' && !sync.turning && !sync.changedThere && (
         <p id="gh-wait" className="pf-hint">
           {tx('githubUi.again', relative.format(wait, 'minute'))}
         </p>
