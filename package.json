@@ -25,6 +25,7 @@
     "test": "tsx --test \"src/**/*.test.ts\"",
     "desktop": "electron .",
     "build:desktop": "esbuild src/server/index.ts --bundle --platform=node --format=esm --external:better-sqlite3 --external:@node-rs/argon2 --external:@resvg/resvg-js --outfile=dist/desktop/server.mjs --banner:js=\"import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);\" && node -e \"require('fs').copyFileSync('package.json', 'dist/desktop/package.json')\" && node scripts/built-in.mjs",
+    "android:server": "node scripts/android-server.mjs",
     "desktop:dist": "pnpm build && pnpm build:desktop && electron-builder",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
