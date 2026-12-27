@@ -238,9 +238,9 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     // Where it stands among the projects is the business of each device.
     for (const rows of [base, theirs]) for (const p of rows['project'] ?? []) if (p['id'] === id) p['sort_order'] = root['sort_order']!;
     const sent = structuredClone(theirs);
-    freeNumbers(ctx, base, theirs);
+    const ours = freeNumbers(ctx, base, mine.rows, theirs);
     progress(id, { step: 'merge' });
-    const merged = mergeRows(base, mine.rows, theirs, answers.get(id));
+    const merged = mergeRows(base, ours, theirs, answers.get(id));
     const namesIn = (...of: Rows[]): Map<string, string> => new Map(of.flatMap((rows) => Object.entries(rows).flatMap(([part, list]) => list.map((r) => [`${part} ${r['id']}`, String(r['title'] || r['name'] || r['term'] || '')] as const))));
     const names = namesIn(theirs, mine.rows);
     if (merged.clashes.length) {

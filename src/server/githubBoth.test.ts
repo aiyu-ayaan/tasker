@@ -139,6 +139,25 @@ for (const encrypted of [false, true]) {
       assert.ok((await b.make('task', { projectId: p, title: 'Next' })).ref > Math.max(...refs));
     });
 
+    it('gives a new number also when the other one has taken it for something from here', async () => {
+      const x = await a.make('task', { projectId: p, title: 'From A' });
+      const y = await b.make('task', { projectId: p, title: 'From B' });
+      await b.push();
+      await a.push();
+      const taken = a.row('task', y.id).ref === y.ref ? a.row('task', x.id).ref : a.row('task', y.id).ref;
+      // Meanwhile that number is given out here, and a text names the thing by its number from before.
+      const z = await b.make('task', { projectId: p, title: 'Also from B', desc: `After $${y.ref}` });
+      assert.equal(z.ref, taken);
+      await a.go('DELETE', `/api/kind/task/${t.id}`);
+      await a.push();
+      await b.pull();
+      await a.pull();
+      await alike();
+      assert.equal(new Set([x, y, z].map((i) => b.row('task', i.id).ref)).size, 3);
+      assert.equal(a.row('task', z.id).desc, `After $${a.row('task', y.id).ref}`);
+      assert.equal(b.row('task', t.id), undefined);
+    });
+
     it('puts into the trash what was deleted there, and keeps what was put below it', async () => {
       const m = await a.make('milestone', { projectId: p, title: 'Beds' });
       await a.push();

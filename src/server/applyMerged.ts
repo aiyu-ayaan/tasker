@@ -26,34 +26,49 @@ export function stampOf(ctx: DbCtx, id: string): string {
 }
 
 /**
- * Both sides give out numbers by themselves. What is new in `theirs` and has one that something else has here gets
- * another one, also in the texts that they wrote since `base`.
+ * Both sides give out numbers by themselves. Where one is given twice, the thing from `theirs` gets another one. What both
+ * have goes by the number from there. Texts follow, on both sides. Changes `theirs`, and gives back `mine` as it is to be merged.
  */
-export function freeNumbers(ctx: DbCtx, base: Rows, theirs: Rows): void {
+export function freeNumbers(ctx: DbCtx, base: Rows, mine: Rows, theirs: Rows): Rows {
+  const numbered = (rows: Rows): Row[] => [...(rows['milestone'] ?? []), ...(rows['task'] ?? [])].filter((r) => typeof r['ref'] === 'number');
+  const before = new Set(numbered(base).map((r) => r['id']));
+  const there = numbered(theirs);
+  const known = new Set(there.map((r) => r['id']));
   const here = numbersHere(ctx);
-  const mine = new Map([...here].map(([ref, id]) => [id, ref]));
-  const before = new Set(['task', 'milestone'].flatMap((part) => (base[part] ?? []).map((r) => r['id'])));
-  const numbered = [...theirs['milestone']!, ...theirs['task']!].filter((r) => typeof r['ref'] === 'number');
   const seq = ctx.sqlite.prepare('SELECT next FROM ref_seq WHERE id = 1').pluck().get() as number;
-  let next = numbered.reduce((n, r) => Math.max(n, Number(r['ref']) + 1), seq);
+  let next = there.reduce((n, r) => Math.max(n, Number(r['ref']) + 1), seq);
   const moved = new Map<number, number>();
-  for (const r of numbered) {
-    if (before.has(r['id']!)) continue;
-    const ref = r['ref'] as number;
-    const had = mine.get(String(r['id']));
-    if (had === undefined ? !here.has(ref) : had === ref) continue;
-    r['ref'] = had ?? next++;
-    moved.set(ref, r['ref']);
+  for (const r of there) {
+    const holder = here.get(r['ref'] as number);
+    // Without a name: in the trash. What was deleted here and is still there has its own number in it.
+    if (holder === undefined || (holder ? known.has(holder) : before.has(r['id']!))) continue;
+    moved.set(r['ref'] as number, next);
+    r['ref'] = next++;
   }
-  if (!moved.size) return;
-  for (const [part, list] of Object.entries(theirs)) {
-    const old = new Map((base[part] ?? []).map((r) => [r['id'], r]));
-    for (const r of list)
-      for (const [c, value] of Object.entries(r)) {
-        if (!WITH_REFS.has(c) || typeof value !== 'string' || (r['id'] !== undefined && old.get(r['id'])?.[c] === value)) continue;
-        r[c] = value.replace(REF_PATTERN, (all, pre: string, n: string) => (moved.has(Number(n)) ? `${pre}$${moved.get(Number(n))}` : all));
-      }
+  const follow = (rows: Rows, to: Map<number, number>): void => {
+    if (!to.size) return;
+    for (const [part, list] of Object.entries(rows)) {
+      const old = new Map((base[part] ?? []).map((r) => [r['id'], r]));
+      for (const r of list)
+        for (const [c, value] of Object.entries(r)) {
+          // What was there already cannot mean something that got its number later.
+          if (!WITH_REFS.has(c) || typeof value !== 'string' || (r['id'] !== undefined && old.get(r['id'])?.[c] === value)) continue;
+          r[c] = value.replace(REF_PATTERN, (all, pre: string, n: string) => (to.has(Number(n)) ? `${pre}$${to.get(Number(n))}` : all));
+        }
+    }
+  };
+  follow(theirs, moved);
+  const view = structuredClone(mine);
+  const now = new Map(there.map((r) => [r['id'], r['ref'] as number]));
+  const renamed = new Map<number, number>();
+  for (const r of numbered(view)) {
+    const to = now.get(r['id']!);
+    if (to === undefined || to === r['ref']) continue;
+    renamed.set(r['ref'] as number, to);
+    r['ref'] = to;
   }
+  follow(view, renamed);
+  return view;
 }
 
 /** Puts right what no longer fits together after two sides have changed it. */
@@ -171,6 +186,8 @@ export async function applyMerged(
       ctx.sqlite.pragma('defer_foreign_keys = ON');
       const run = (sql: string, ...p: unknown[]): number => ctx.sqlite.prepare(sql).run(...p).changes;
       const where = (part: string, r: Row): [string, unknown[]] => [keyColumns(part, r).map((c) => `"${c}" IS ?`).join(' AND '), keyColumns(part, r).map((c) => r[c])];
+      // Two things may change numbers with each other, and no number may stand there twice, not even for a moment.
+      for (const c of changes) if (c.what === 'changed' && 'ref' in at(now, c) && at(was, c)['ref'] !== at(now, c)['ref']) run(`UPDATE "${c.part}" SET ref = NULL WHERE id = ?`, c.id);
       for (const c of changes) {
         if (c.what === 'removed') continue;
         const r: Row = { ...at(toWrite, c), ...stored.get(c.id) };
