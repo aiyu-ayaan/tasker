@@ -38,7 +38,7 @@ const web = (url) => {
 
 /* ---- npm: what the server and the pages use, and Electron */
 
-function npm() {
+function npm(names) {
   // Not from `pnpm licenses`: with the hoisted linker it names folders that do not exist.
   const read = (dir) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   const found = new Map();
@@ -57,9 +57,9 @@ function npm() {
     found.set(dir, p);
     for (const d of Object.keys({ ...p.dependencies, ...p.optionalDependencies })) visit(dir, d, d in (p.optionalDependencies ?? {}));
   };
-  for (const d of Object.keys(read(ROOT).dependencies)) visit(ROOT, d, false);
+  for (const d of names ?? Object.keys(read(ROOT).dependencies)) visit(ROOT, d, false);
   const electron = join(ROOT, 'node_modules/electron');
-  found.set(electron, read(electron));
+  if (!names) found.set(electron, read(electron));
   return [...found].map(([dir, p]) => {
     const licence = typeof p.license === 'string' ? p.license : (p.license?.type ?? p.licenses?.map((l) => l.type).join(' OR '));
     const repo = typeof p.repository === 'string' ? p.repository.replace(/^(github:)?([\w-]+\/[\w.-]+)$/, 'https://github.com/$2') : p.repository?.url;
@@ -130,7 +130,8 @@ function android() {
 const parts = {
   app: npm(),
   live: cargo('live', 'x86_64-unknown-linux-gnu'),
-  android: [...android(), ...cargo('android/ydoc/rust', 'aarch64-linux-android')],
+  // Mermaid lies in the assets of the editor.
+  android: [...android(), ...cargo('android/ydoc/rust', 'aarch64-linux-android'), ...npm(['mermaid'])],
 };
 // The Apache licence is the same words everywhere, so one copy serves whoever came without it. Others name their authors.
 const apache = texts.findIndex((t) => /^\s*Apache License\s+Version 2\.0, January 2004/.test(t) && /END OF TERMS AND CONDITIONS/.test(t));

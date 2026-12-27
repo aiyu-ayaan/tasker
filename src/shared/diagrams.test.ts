@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
 import { diagramLevel, diagramsIn, FOLDER_ICON } from './diagrams.js';
 
@@ -22,4 +23,9 @@ it('shows pages above diagrams as folders, one level at a time', () => {
   assert.deepEqual(seen(null), [['a3', 'empty0'], ['a0', 'lost0']]);
   assert.deepEqual(seen('a'), [['b2'], ['b0']]);
   assert.deepEqual(seen('b'), [[], ['c0', 'c1']]);
+});
+
+it('Android draws with the same Mermaid', () => {
+  const same = readFileSync('node_modules/mermaid/dist/mermaid.min.js').equals(readFileSync('android/editor/src/main/assets/diagram/mermaid.min.js'));
+  assert.ok(same, 'copy node_modules/mermaid/dist/mermaid.min.js to android/editor/src/main/assets/diagram/');
 });
