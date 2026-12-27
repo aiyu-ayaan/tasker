@@ -32,6 +32,7 @@ import { BulkBar } from './ui/BulkBar.js';
 import { BadgeDrawingEditor } from './ui/Drawings.js';
 import { MultiDetail } from './ui/MultiDetail.js';
 import { Sidebar } from './ui/Sidebar.js';
+import { SideGrip } from './ui/SideGrip.js';
 import { Gallery } from './ui/Gallery.js';
 import { Timeline } from './ui/Timeline.js';
 import { ArchiveBar, ArchiveView, TrashBar, TrashView } from './ui/archive.js';
@@ -489,6 +490,7 @@ function Shell({
           onManageMarks={() => state.openMarks()}
           onHelp={() => setDialog('help')}
         />}
+        {account && !FILE && <SideGrip />}
 
         <main className="main">
           <header className="mhead">

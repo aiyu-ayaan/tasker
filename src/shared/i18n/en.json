@@ -13,6 +13,7 @@
   "app.undoCtrlZ": "Undo (Ctrl+Z)",
   "app.undo": "Undo",
   "app.nothingSelected": "Nothing selected.",
+  "app.sidebarWidth": "Width of the sidebar",
   "app.expandSidebar": "Expand sidebar ( [ )",
   "app.expandSidebar2": "Expand sidebar",
   "app.changesFromOtherDevicesAre": "Changes from other devices are not arriving right now.",
