@@ -928,6 +928,11 @@
 .book .pm a {
   color: var(--info);
 }
+.pm .address {
+  color: var(--info);
+  text-decoration: underline;
+  cursor: pointer;
+}
 .book .pm .ProseMirror-gapcursor {
   display: none;
   pointer-events: none;

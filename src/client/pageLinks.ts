@@ -14,6 +14,13 @@ export function installPageLinks(): void {
       a.click();
       return;
     }
+    // Nor addresses that stand there. Whoever marks text there does not want to leave.
+    const url = link ? (link.isContentEditable ? link.href : null) : e.target.closest<HTMLElement>('[data-url]')?.dataset['url'];
+    if (url && /^https?:/i.test(url) && !pageIdOf(link?.getAttribute('href') ?? '') && window.getSelection()?.isCollapsed !== false) {
+      e.preventDefault();
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
     const id = pageIdOf(link?.getAttribute('href') ?? '');
     const { boot, reveal } = useStore.getState();
     if (!id || !boot?.notes.some((n) => n.id === id)) return;

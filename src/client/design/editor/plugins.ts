@@ -12,6 +12,7 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { ligatureAt } from '@shared/ligatures.js';
 import { termHits } from '@shared/glossary.js';
 import { todayStamp } from '@shared/designStats.js';
+import { addressesIn } from '@shared/links.js';
 import { LIVE_FIELD } from '@shared/live.js';
 import { redoCommand, undoCommand, ySyncPlugin, ySyncPluginKey, yUndoPlugin } from 'y-prosemirror';
 import type { LiveDoc } from '../../liveSocket.js';
@@ -457,12 +458,14 @@ function decorate(doc: PMNode, env: EditorEnv, focused: boolean): DecorationSet 
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
     if (node.type.spec.code) return false;
+    // Was kein Text ist (Verweise, Bilder, Umbrüche), zählt als ein Zeichen – wie in ProseMirror.
+    let text = '';
+    node.forEach((child) => {
+      text += child.isText && !child.marks.some((m) => m.type === M.code || m.type === M.link) ? child.text : '￼'.repeat(child.nodeSize);
+    });
+    // Only drawn as links: the text stays as it was written. No <a>, or typing in it would make a real one.
+    for (const a of addressesIn(text)) decos.push(Decoration.inline(pos + 1 + a.from, pos + 1 + a.to, { class: 'address', 'data-url': a.href, role: 'link' }));
     if (names.length) {
-      // Was kein Text ist (Verweise, Bilder, Umbrüche), zählt als ein Zeichen – wie in ProseMirror.
-      let text = '';
-      node.forEach((child) => {
-        text += child.isText && !child.marks.some((m) => m.type === M.code || m.type === M.link) ? child.text : '￼'.repeat(child.nodeSize);
-      });
       for (const hit of termHits(text, names, seen)) {
         const def = terms.find((t) => t.term === hit.term);
         decos.push(
