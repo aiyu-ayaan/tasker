@@ -21,6 +21,7 @@ import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.store.Place
 import com.aiyu.tasker.engine.text.*
+import kotlinx.serialization.json.JsonPrimitive
 import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.parts.*
@@ -104,6 +105,11 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
             override val nested get() = nested
             override val textId = pageId ?: ownerId
             override val canAskAi get() = textId != null && shell.tasker.canAskAi(projectId)
+            override val aiTitle get() = ownerId?.let { state.ws?.item(it) }?.title
+            override fun useTitle(title: String) {
+                val id = ownerId ?: return
+                shell.tasker.patch(if (state.ws?.task(id) != null) "task" else "milestone", id, mapOf("title" to JsonPrimitive(title)))
+            }
             override val aiLeft get() = boot?.ai?.left
             override suspend fun askAi(action: String, text: String, more: String, onText: (String) -> Unit) = shell.tasker.askAi(textId!!, action, text, more, onText)
             override fun canShow(id: String) = id != pageId && state.boot?.notes?.any { it.id == id } == true

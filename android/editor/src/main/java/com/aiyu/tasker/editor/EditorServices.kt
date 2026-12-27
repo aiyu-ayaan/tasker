@@ -55,6 +55,9 @@ interface EditorServices {
     val canAskAi: Boolean
     /** The id of the page, task, milestone, release or section the text belongs to. */
     val textId: String?
+    /** The title of the task or milestone the text belongs to; `null` for everything else. */
+    val aiTitle: String?
+    fun useTitle(title: String)
     /** Prompts today; `null` is unlimited. */
     val aiLeft: Int?
     /** `onText` gets the answer piece by piece. `true`: it became too long and stops in the middle. */

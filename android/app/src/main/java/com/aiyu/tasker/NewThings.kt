@@ -16,6 +16,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.store.*
+import com.aiyu.tasker.engine.text.aiSpot
+import com.aiyu.tasker.engine.text.linesOf
+import com.aiyu.tasker.engine.text.parseMarkdown
 import com.aiyu.tasker.library.Sheet
 import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
@@ -38,12 +41,14 @@ fun QuickAdd(state: TaskerState, onClose: () -> Unit) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     val dictate = rememberDictation { text = listOf(text, it).filter(String::isNotBlank).joinToString(" ") }
     val godot = state.boot?.addons?.find { it.projectId == place.projectId }
-    fun add(open: Boolean, refine: Boolean = false) {
+    fun add(open: Boolean, refine: Boolean = false, ask: Boolean = false) {
         val lines = text.trim().lines()
         shell.scope.attempt(shell) {
             val id = t.addTask(lines.first().take(500), place, fields("desc" to js(lines.drop(1).joinToString("\n").trim()), "prio" to JsonPrimitive(prio), "tags" to js(tags)))
             if (refine) t.refineInGodot(id, null)
             if (open) t.select(id)
+            // The sheet waits in the task until its text can be written in.
+            if (ask) parseMarkdown(text.trim().lines().drop(1).joinToString("\n").trim()).let { d -> linesOf(d).last().let { l -> shell.ai.open(id, aiSpot(d, l.path, l.text.length, l.text.length)) } }
         }
         onClose()
     }
@@ -56,9 +61,10 @@ fun QuickAdd(state: TaskerState, onClose: () -> Unit) {
             AssistChip({ shell.menu(prioText) { (0..3).map { p -> MenuItem.Entry(stringResource(prioLabel(p)), { PrioMark(p) }, p == prio) { prio = p } } } }, { Text(if (prio == 0) prioText else stringResource(prioLabel(prio))) }, leadingIcon = { PrioMark(prio) })
             AssistChip({ place.projectId?.let { id -> shell.menu(labels) { tagMenu(ws, id, tags) { g, on -> tags = if (on) (tags + g).distinct() else tags - g } } } }, { Text(if (tags.isEmpty()) labels else tags.joinToString()) }, leadingIcon = { Icon(Icons.Rounded.Sell, null, Modifier.size(18.dp)) })
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Button({ add(false) }, enabled = text.isNotBlank() && project != null) { Text(stringResource(R.string.create)) }
             TextButton({ add(true) }, enabled = text.isNotBlank() && project != null) { Text(stringResource(R.string.create_open)) }
+            if (project != null && t.canAskAi(project.id)) TextButton({ add(true, ask = true) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.create_ask_ai)) }
             if (godot != null) TextButton({ add(false, true) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.create_refine)) }
         }
     }

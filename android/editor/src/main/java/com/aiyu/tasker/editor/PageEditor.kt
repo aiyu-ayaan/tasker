@@ -5,9 +5,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -226,5 +230,10 @@ private fun TextField(source: EditorSource, services: EditorServices, placeholde
         Transfer(services, Modifier.padding(top = 8.dp))
         Questions(state, services)
         if (state.writable && state.path != null) EditorBar(state, services, Modifier.padding(top = 8.dp))
+        else if (state.writable && services.canAskAi) TextButton({ state.ask() }) {
+            Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (state.isEmpty && services.aiTitle != null) R.string.ai_describe else R.string.ai_ask))
+        }
     }
 }

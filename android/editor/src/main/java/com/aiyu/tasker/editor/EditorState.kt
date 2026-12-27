@@ -406,11 +406,14 @@ internal class EditorState {
         }
     }
 
+    val isEmpty: Boolean get() = lines.all { it.type == "paragraph" && it.text.isBlank() }
+
     /** What the AI is to be asked about. Set by the bar; the question itself is kept in `Shell.ai`, which outlives this. */
     var asking by mutableStateOf<AiSpot?>(null)
     fun ask() {
         catchUp()
-        val at = path ?: return
+        // Nobody stands in the text: it is about the whole, and the answer goes to the end.
+        val at = path ?: return lines.last().let { l -> asking = aiSpot(doc, l.path, l.text.length, l.text.length) }
         asking = selection.let { aiSpot(doc, at, it.start, it.end) }
     }
     /** `false`: nothing was changed, because what was asked about is not there any more. */

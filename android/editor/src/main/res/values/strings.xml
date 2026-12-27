@@ -165,6 +165,9 @@
     <string name="ai_mistakes">Find mistakes</string>
     <string name="ai_continue">Continue writing</string>
     <string name="ai_summarize_page">Summarize the page</string>
+    <string name="ai_describe">Write the description</string>
+    <string name="ai_title">Improve the title</string>
+    <string name="ai_use_title">Use as title</string>
     <string name="ai_outline">Write an outline</string>
     <string name="ai_friendly">Friendly</string>
     <string name="ai_professional">Professional</string>
