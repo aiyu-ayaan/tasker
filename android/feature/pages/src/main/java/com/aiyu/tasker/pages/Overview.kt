@@ -76,12 +76,14 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
     val left = rememberLazyListState()
     val right = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 760.dp && parts.tasks && pages) Row(Modifier.widthIn(max = 1200.dp).align(Alignment.TopCenter)) {
-            LazyColumn(Modifier.weight(1f), left, inset, content = tasks)
-            LazyColumn(Modifier.weight(1f), right, inset) { log(0.dp) }
-        } else LazyColumn(Modifier.fillMaxSize(), left, inset) {
-            if (parts.tasks) tasks()
-            if (pages) log(8.dp)
+        val two = maxWidth >= 760.dp && parts.tasks && pages
+        // The first column is the same one either way, so that its rows are not made anew.
+        Row(if (two) Modifier.widthIn(max = 1200.dp).align(Alignment.TopCenter) else Modifier) {
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), left, inset) {
+                if (parts.tasks) tasks()
+                if (pages && !two) log(8.dp)
+            }
+            if (two) LazyColumn(Modifier.weight(1f), right, inset) { log(0.dp) }
         }
     }
 }

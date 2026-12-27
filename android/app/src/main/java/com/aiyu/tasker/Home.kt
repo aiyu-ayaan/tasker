@@ -255,17 +255,20 @@ fun Home(state: TaskerState) {
                                 }
                             }
                         }
-                        // It slides, and the list beside it changes its width once: with every frame it would go from one column to two on the way.
-                        // Swiped away it is out of sight already: it gives its width back at once, or the list, laid out for all of it, would be squeezed for a frame.
-                        opening.AnimatedVisibility({ it }, if (swipe.aside && beside == null) Modifier.width(0.dp) else Modifier, enter = slideInHorizontally { it }, exit = if (swipe.aside) ExitTransition.None else slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { it }) {
-                            var last by remember { mutableStateOf(beside) }
-                            if (beside != null) last = beside
-                            Surface(Modifier.width(wide.dp).fillMaxHeight().then(swipe.side).pane(stringResource(R.string.pane_side)), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                                AnimatedContent(last, label = "side") { s ->
-                                    when (s) {
-                                        is Scene.Item -> ItemScreen(state, s.id, true) { shell.tasker.select(null) }
-                                        is Scene.Page -> PageScreen(state, s.id, true) { shell.tasker.openNote(null) }
-                                        else -> {}
+                        // Its place is there or not, and in between it slides: the list changes its width once. The layout looks ahead to
+                        // the width at the end, so the list would turn to two columns while it still stands in the narrow place.
+                        // Swiped away it is out of sight already and gives its place back at once.
+                        Box(Modifier.width(if (beside != null || opening.currentState && !swipe.aside) wide.dp else 0.dp)) {
+                            opening.AnimatedVisibility({ it }, enter = slideInHorizontally { it }, exit = if (swipe.aside) ExitTransition.None else slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { it }) {
+                                var last by remember { mutableStateOf(beside) }
+                                if (beside != null) last = beside
+                                Surface(Modifier.width(wide.dp).fillMaxHeight().then(swipe.side).pane(stringResource(R.string.pane_side)), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                                    AnimatedContent(last, label = "side") { s ->
+                                        when (s) {
+                                            is Scene.Item -> ItemScreen(state, s.id, true) { shell.tasker.select(null) }
+                                            is Scene.Page -> PageScreen(state, s.id, true) { shell.tasker.openNote(null) }
+                                            else -> {}
+                                        }
                                     }
                                 }
                             }
