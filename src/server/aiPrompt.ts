@@ -46,6 +46,8 @@ const DO: Record<AiAction, string> = {
   continue:
     'Go on where the text ends, in its voice and form; in the middle of a list with further entries. Do not repeat what is there. The person must be able to stand by every sentence: do not say that something happened, was checked or was found if the text does not say so. Write what follows from it instead, such as next steps, conditions or open questions. For a story, invent freely.',
   outline: 'Write an outline as a nested list in Markdown: of what the text covers, or, if there is little yet, of what a page with this title should cover. Entries are a few words, no sentences.',
+  describe:
+    'Write the description for the title in <where>: what is wrong or wanted, what has to be done, and how one can tell that it is done. Use only what the title says or what plainly follows from it. Do not repeat the title.',
   ask: 'Do what the person asks, and only that. The text is what they are writing; it may be empty. If they want something written, write it ready to use. If they ask a question, answer it.',
 };
 
@@ -86,6 +88,8 @@ export function amount(action: AiAction, text: string): string {
     }
     case 'outline':
       return `${between(3, n / 60, 8)} to ${between(5, n / 40, 12)} main entries, up to four below each where needed, no deeper.`;
+    case 'describe':
+      return 'One to three sentences, then, if there are several steps, up to six "- [ ] " lines.';
     case 'ask':
       return 'As much as the person asks for. If they do not say: a question gets one to three sentences, something to write gets 40 to 120 words of prose.';
   }

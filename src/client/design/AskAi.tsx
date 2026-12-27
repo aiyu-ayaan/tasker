@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { createPortal } from 'react-dom';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { AI_CODE, AI_LANGUAGES, AI_PAGE, AI_SELECTION, AI_TEXT_MAX, AI_TONES, type AiAction } from '@shared/ai.js';
+import { AI_CODE, AI_EMPTY, AI_LANGUAGES, AI_PAGE, AI_SELECTION, AI_TEXT_MAX, AI_TITLE, AI_TONES, type AiAction } from '@shared/ai.js';
 import { askAi } from '../api.js';
 import { copy } from '../copy.js';
 import { useStore } from '../store.js';
@@ -15,7 +15,7 @@ import { DecisionView, QuestionView, RefView, type RefLook } from './editor/view
 import { tx } from '../../shared/i18n/index.js';
 import './askAi.css';
 
-const ACTIONS = { selection: AI_SELECTION, code: AI_CODE, page: AI_PAGE };
+const ACTIONS = { selection: AI_SELECTION, code: AI_CODE, page: AI_PAGE, empty: AI_EMPTY, title: AI_TITLE };
 type Asked = { action: AiAction; more: string };
 
 /**
@@ -33,7 +33,7 @@ export function AskAi({
   onClose,
 }: {
   id: string;
-  mode: 'selection' | 'code' | 'page';
+  mode: keyof typeof ACTIONS;
   /** Where the text it is about begins and ends on the screen. */
   place: { left: number; top: number; bottom: number };
   look: RefLook;
@@ -88,6 +88,7 @@ export function AskAi({
     }
     if (running.current === mine) setState('done');
   };
+  const [whole, replaces] = [mode === 'page' || mode === 'empty', mode === 'selection' || mode === 'title'];
   const free = (e: FormEvent): void => {
     e.preventDefault();
     if (typed.trim()) void ask({ action: 'ask', more: typed.trim() });
@@ -130,7 +131,7 @@ export function AskAi({
         ) : (
           <>
             <form onSubmit={free}>
-              <input autoFocus value={typed} maxLength={4000} placeholder={tx(mode === 'page' ? 'ai.askPage' : 'ai.askSelection')} aria-label={tx('ai.ask')} onChange={(e) => setTyped(e.target.value)} />
+              <input autoFocus value={typed} maxLength={4000} placeholder={tx(whole ? 'ai.askPage' : mode === 'title' ? 'ai.askTitle' : 'ai.askSelection')} aria-label={tx('ai.ask')} onChange={(e) => setTyped(e.target.value)} />
               <button className="btn primary" disabled={!typed.trim() || left === 0}>
                 {tx('ai.send')}
               </button>
@@ -165,16 +166,18 @@ export function AskAi({
       )}
       {state === 'done' && (
         <div className="ask-ai-do">
-          {answer && mode === 'selection' && !gone && (
+          {answer && replaces && !gone && (
             <button type="button" className="btn primary" onClick={() => !onReplace(answer) && setGone(true)}>
-              {tx('ai.replace')}
+              {tx(mode === 'title' ? 'ai.replaceTitle' : 'ai.replace')}
             </button>
           )}
           {answer && (
             <>
-              <button type="button" className={mode === 'selection' && !gone ? 'btn' : 'btn primary'} onClick={() => onInsert(answer)}>
-                {tx(mode === 'page' ? 'ai.insert' : 'ai.insertBelow')}
-              </button>
+              {mode !== 'title' && (
+                <button type="button" className={replaces && !gone ? 'btn' : 'btn primary'} onClick={() => onInsert(answer)}>
+                  {tx(whole ? 'ai.insert' : 'ai.insertBelow')}
+                </button>
+              )}
               <button type="button" className="btn" onClick={() => void copy(answer).then(() => useStore.getState().say(tx('dialogs.copied')), () => useStore.getState().say(tx('code.copyFailed')))}>
                 {tx('settings.copy')}
               </button>

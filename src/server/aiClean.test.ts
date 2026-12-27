@@ -62,4 +62,7 @@ it('says how much to write, by the length of the text', () => {
   assert.equal(wordsIn("don't stop, 3 times"), 4);
   assert.equal(wordsIn('今天我们发布'), 3);
   assert.match(promptFor({ action: 'ask', text: '', more: 'x', where: { kind: 'note', title: 'Trip' } }).prompt, /<where>a page of notes, titled: Trip<\/where>\n\nAsked for: x/);
+  // An empty description has only its title to go by.
+  assert.match(promptFor({ action: 'describe', text: '', more: '', where: { kind: 'task', title: 'Fix login' } }).prompt, /the description of a task, titled: Fix login/);
+  assert.match(promptFor({ action: 'describe', text: '', more: '' }).instructions, /Write the description for the title/);
 });

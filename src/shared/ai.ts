@@ -8,7 +8,11 @@ export const AI_SELECTION = ['improve', 'fix', 'rewrite', 'shorter', 'longer', '
 export const AI_CODE = ['explain', 'mistakes'] as const;
 /** For the whole page. */
 export const AI_PAGE = ['continue', 'summarize', 'outline'] as const;
-export const AI_ACTIONS = [...AI_SELECTION, 'mistakes', 'continue', 'outline', 'ask'] as const;
+/** For a description with nothing in it yet; the title says what it is about. */
+export const AI_EMPTY = ['describe', 'outline'] as const;
+/** For a title. */
+export const AI_TITLE = ['improve', 'fix', 'shorter', 'rewrite', 'translate'] as const;
+export const AI_ACTIONS = [...AI_SELECTION, 'mistakes', 'continue', 'outline', 'describe', 'ask'] as const;
 export type AiAction = (typeof AI_ACTIONS)[number];
 /** These need a word more: which tone, which language, what is asked. */
 export const AI_WANTS: Partial<Record<AiAction, true>> = { tone: true, translate: true, ask: true };
