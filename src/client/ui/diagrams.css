@@ -9,6 +9,24 @@
   gap: 12px;
   margin-bottom: 16px;
 }
+/* The buttons stay together at the end. */
+.diagrams > header > :first-child {
+  margin-right: auto;
+}
+.diagrams > header nav button {
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.diagrams > header nav button:hover {
+  text-decoration: underline;
+}
+.diagrams > header nav [aria-current] {
+  font-weight: 600;
+}
 .diagrams > header p {
   max-width: 70ch;
   margin: 0;
@@ -22,7 +40,20 @@
   padding: 0;
   list-style: none;
 }
+.diagrams .diagram-folders {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  margin-bottom: 14px;
+}
+.diagram-folders .diagram-name {
+  border-top: 0;
+}
+.diagram-more {
+  position: absolute;
+  right: 6px;
+  bottom: 8px;
+}
 .diagrams li {
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -44,7 +75,7 @@
   display: grid;
   gap: 2px;
   width: 100%;
-  padding: 10px 14px;
+  padding: 10px 48px 10px 14px;
   border: 0;
   border-top: 1px solid var(--line);
   background: none;

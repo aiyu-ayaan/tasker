@@ -1,3 +1,5 @@
+import type { Note } from './model.js';
+
 /** The word behind ``` that makes a code block a diagram. */
 export const DIAGRAM = 'mermaid';
 
@@ -15,4 +17,29 @@ export function diagramsIn(text: string): string[] {
     } else if (m) open = { fence: m[2]!, indent: m[1]!.length, lines: [], diagram: m[3]!.toLowerCase() === DIAGRAM };
   }
   return out.filter(Boolean);
+}
+
+/** The icon that makes a page a folder in the tab Diagrams even while no diagram is below it. */
+export const FOLDER_ICON = '📁';
+
+type Page = Pick<Note, 'id' | 'parentId' | 'icon' | 'desc' | 'order'>;
+
+/**
+ * One level of the tab Diagrams. Folders are nothing of their own: a page with diagrams somewhere below it is one, and
+ * it is a card as well when it holds a diagram itself.
+ */
+export function diagramLevel<T extends Page>(notes: T[], at: string | null): { folders: { note: T; count: number }[]; cards: { note: T; source: string; i: number; of: number }[] } {
+  const ids = new Set(notes.map((n) => n.id));
+  const kids = new Map<string | null, T[]>();
+  for (const n of notes) {
+    // Shared without the page above it.
+    const above = n.parentId && ids.has(n.parentId) ? n.parentId : null;
+    kids.set(above, [...(kids.get(above) ?? []), n]);
+  }
+  const below = (id: string): number => (kids.get(id) ?? []).reduce((sum, n) => sum + diagramsIn(n.desc).length + below(n.id), 0);
+  const here = (kids.get(at) ?? []).sort((a, b) => a.order - b.order);
+  return {
+    folders: here.map((note) => ({ note, count: below(note.id) })).filter((f) => f.count || f.note.icon === FOLDER_ICON),
+    cards: here.flatMap((note) => diagramsIn(note.desc).map((source, i, all) => ({ note, source, i, of: all.length }))),
+  };
 }

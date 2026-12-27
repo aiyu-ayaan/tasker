@@ -310,7 +310,7 @@ type State = {
   /** `false` if the server did not take it (conflict or error). */
   patch: (kind: Kind, id: string, changes: Record<string, unknown>) => Promise<boolean>;
   /** Creates a note page and opens it. Without a project it goes to the current one. */
-  addNote: (input?: { projectId?: string; parentId?: string | null; title?: string; desc?: string }, open?: boolean) => Promise<string | null>;
+  addNote: (input?: { projectId?: string; parentId?: string | null; title?: string; desc?: string; icon?: string }, open?: boolean) => Promise<string | null>;
   /** Legt eine Aufgabe an und gibt ihre ID zurück – für „danach gleich umbenennen“. */
   addTask: (input: Record<string, unknown>) => Promise<string | null>;
   /** A new task has its number (`$142`) only from the server: resolves when that has it. */
