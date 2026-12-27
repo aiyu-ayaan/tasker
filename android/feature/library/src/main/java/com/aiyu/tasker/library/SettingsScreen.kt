@@ -68,7 +68,7 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null
             if (account != null) Entry(account.name.ifEmpty { account.email }, account.email, { Avatar(account.avatar.ifEmpty { account.name.take(1) }, size = 48.dp) }, to(Part.Profile))
             else Entry(stringResource(R.string.your_name), stringResource(R.string.guest_name_hint), Icons.Rounded.Person, to(Part.Profile))
         }
-        if (account != null && (known == null || known.password || hasConnections(known))) Group {
+        if (account != null && !account.local && (known == null || known.password || hasConnections(known))) Group {
             if (known != null && hasConnections(known)) Entry(stringResource(R.string.connected), providerNames(known), Icons.Rounded.Link, to(Part.Connected))
             if (known?.password != false) Entry(stringResource(R.string.password), stringResource(R.string.password_hint), Icons.Rounded.Lock, to(Part.Password))
         }
@@ -83,7 +83,8 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null
             }
         }
         Group {
-            Entry(stringResource(if (account != null) R.string.server_sign_out else R.string.server), (state.phase as? Phase.Open)?.server.orEmpty(), Icons.Rounded.Dns, to(Part.Server))
+            if (account?.local == true) Entry(stringResource(R.string.on_device), stringResource(R.string.on_device_short), Icons.Rounded.PhoneAndroid, to(Part.Server))
+            else Entry(stringResource(if (account != null) R.string.server_sign_out else R.string.server), (state.phase as? Phase.Open)?.server.orEmpty(), Icons.Rounded.Dns, to(Part.Server))
             if (account != null && state.boot?.dwell != null) Entry(stringResource(R.string.usage), stringResource(R.string.usage_hint), Icons.Rounded.Feedback, to(Part.Usage))
             Entry(stringResource(R.string.updates), stringResource(R.string.updates_hint), Icons.Rounded.SystemUpdate, to(Part.Updates))
             Entry(stringResource(R.string.about), stringResource(R.string.about_hint), Icons.Rounded.Info, to(Layer.About))
@@ -105,7 +106,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
         Part.Import -> R.string.codecks
         Part.Usage -> R.string.usage
         Part.Updates -> R.string.updates
-        Part.Server -> if (account != null) R.string.server_sign_out else R.string.server
+        Part.Server -> if (account?.local == true) R.string.on_device else if (account != null) R.string.server_sign_out else R.string.server
     }
     SettingsPage(stringResource(title), onBack, {
         when (part) {
@@ -151,6 +152,10 @@ private fun GuestName() {
 private fun Server(state: TaskerState) {
     val shell = LocalShell.current
     val t = shell.tasker
+    if (state.account?.local == true) return Block(stringResource(R.string.about_single_user)) {
+        Text(stringResource(R.string.on_device_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilledTonalButton({ shell.layers.clear(); t.forgetServer() }) { Text(stringResource(R.string.on_device_leave)) }
+    }
     Block((state.phase as? Phase.Open)?.server.orEmpty()) {
         state.account?.let { a ->
             Text(stringResource(R.string.signed_in_as, a.email), color = MaterialTheme.colorScheme.onSurfaceVariant)

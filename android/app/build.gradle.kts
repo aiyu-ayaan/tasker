@@ -53,7 +53,15 @@ android {
 
     buildFeatures { compose = true }
 
+    // The server for one person alone. Without `pnpm android:server` before, the app builds as well and does not offer it.
+    sourceSets["main"].run {
+        jniLibs.srcDir(rootProject.file("../dist/android/jniLibs"))
+        assets.srcDir(rootProject.file("../dist/android/assets"))
+    }
+
     packaging {
+        // Node is a program, not a library: it has to lie on the disk as a file to be started.
+        jniLibs.useLegacyPackaging = true
         resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.version", "/META-INF/*.kotlin_module", "DebugProbesKt.bin")
     }
 

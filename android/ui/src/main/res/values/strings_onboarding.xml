@@ -2,6 +2,8 @@
     <string name="landing_title">Your plan, on your own server</string>
     <string name="landing_lead">Tasks, releases and pages for a few people who build something together.</string>
     <string name="landing_connect">Connect to a server</string>
+    <string name="landing_alone">Use it alone on this device</string>
+    <string name="landing_alone_hint">No server and no account. GitHub can keep your projects up to date between devices.</string>
     <string name="landing_hero">The Tasker mark</string>
     <string name="server_title">Where is your Tasker?</string>
     <string name="server_lead">Enter the address you open in the browser.</string>

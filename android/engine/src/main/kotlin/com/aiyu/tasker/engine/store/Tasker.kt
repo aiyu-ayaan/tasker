@@ -29,6 +29,7 @@ import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
@@ -80,6 +81,7 @@ class Tasker(
     private val storage: Storage, private val scope: CoroutineScope, http: OkHttpClient, words: SealWords = SealWords(),
     /** Where the copy for working without a connection lies; null: there is none. Must not go into backups. */
     files: File? = null,
+    private val local: LocalServer? = null,
 ) {
     private val now = MutableStateFlow(TaskerState())
     val state: StateFlow<TaskerState> get() = now
@@ -117,11 +119,40 @@ class Tasker(
             collapsed = folds,
         )
         net.server = storage.get("server")?.toHttpUrlOrNull()
-        if (net.server == null) s = s.copy(phase = Phase.NoServer) else retry()
+        if (net.server == null && !onDevice) s = s.copy(phase = Phase.NoServer) else retry()
     }
 
     /** As one would write it, without the slash at the end. */
     private val address: String get() = net.server.toString().trimEnd('/')
+
+    /** This build can also run for one person alone, without a server elsewhere. */
+    val canWorkAlone: Boolean get() = local?.available == true
+    /** It does. */
+    val onDevice: Boolean get() = storage.get("local") != null && canWorkAlone
+
+    /** The server on this device takes the place of one elsewhere. */
+    suspend fun workAlone() {
+        storage.put("local", "1")
+        connect()
+    }
+
+    /** Starts the server on this device, and gives the way to sign in there. */
+    private suspend fun startOwn(): LocalServer.Running {
+        val own = try { local!!.start() } catch (e: IOException) { throw ApiException(e.message.orEmpty(), 0) }
+        net.server = own.origin.toHttpUrlOrNull()
+        storage.put("server", net.server.toString())
+        return own
+    }
+
+    /** It takes a moment to answer, and longer the first time. */
+    private suspend fun signInOwn(own: LocalServer.Running) {
+        var left = 300
+        while (runCatching { net.send("GET", "/api/health") }.isFailure) {
+            if (--left == 0) throw ApiException("", 0)
+            delay(100)
+        }
+        net.answer(net.request("/api/local?key=${own.key}").build()) { }
+    }
 
     /** Checks `/api/health`; https is tried first if the address has no scheme. Throws if there is no Tasker. */
     suspend fun useServer(address: String) {
@@ -146,6 +177,9 @@ class Tasker(
 
     fun forgetServer() {
         close()
+        connecting?.cancel()
+        local?.stop()
+        storage.put("local", null)
         storage.put("server", null)
         net.server = null
         s = fresh(Phase.NoServer)
@@ -179,9 +213,14 @@ class Tasker(
         close()
         sealer.clear()
         s = fresh(Phase.Starting).copy(view = s.view, file = s.file, notice = s.notice, connecting = true)
+        val own = try { if (onDevice && s.file == null) startOwn() else null } catch (e: ApiException) {
+            s = s.copy(connecting = false, phase = Phase.Unreachable("", e.message.orEmpty()))
+            return
+        }
         // Without a session nobody has said who this is.
         if (s.file == null && net.server?.let(cookies::loadForRequest).orEmpty().isNotEmpty()) storage.get("user")?.let { recall(it) }
         try {
+            own?.let { signInOwn(it) }
             val account = try {
                 // A server that does not answer at all must not keep one waiting.
                 val me = withTimeoutOrNull(ANSWER_MS) { net.send("GET", "/api/me") } ?: throw ApiException("", 0)
@@ -2056,6 +2095,8 @@ class Tasker(
      * loaded. False if it is worth another try later.
      */
     suspend fun githubDue(): Boolean = withContext(scope.coroutineContext.minusKey(Job)) {
+        // Woken up for this alone, the server on this device has yet to start.
+        if (onDevice) connecting?.join()
         if (net.server == null || s.file != null) return@withContext true
         try {
             github("POST", "/due")

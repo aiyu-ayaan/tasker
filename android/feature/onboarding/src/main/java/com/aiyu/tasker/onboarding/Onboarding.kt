@@ -66,7 +66,7 @@ fun Onboarding(tasker: Tasker, phase: Phase, resetToken: String?, onResetDone: (
             ) { at ->
                 CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalScene provides this) {
                     when (at) {
-                        Step.Landing -> Landing { atServer = true }
+                        Step.Landing -> Landing(tasker) { atServer = true }
                         Step.Server -> ServerForm(tasker)
                         Step.SignIn -> (phase as? Phase.SignedOut)?.let { AccountForm(tasker, it, resetToken, onResetDone) { atServer = true } }
                         Step.Unreachable -> (phase as? Phase.Unreachable)?.let { Unreachable(tasker, it) { atServer = true } }
@@ -78,15 +78,24 @@ fun Onboarding(tasker: Tasker, phase: Phase, resetToken: String?, onResetDone: (
 }
 
 @Composable
-private fun Landing(onConnect: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+private fun Landing(tasker: Tasker, onConnect: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+    val starting = tasker.state.collectAsState().value.connecting
+    val scope = rememberCoroutineScope()
     val wide = maxWidth > maxHeight
     val text = @Composable { modifier: Modifier ->
         Column(modifier.padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.landing_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
             Text(stringResource(R.string.landing_lead), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(12.dp))
-            Button(onConnect, modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) {
+            val size = Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(min = 56.dp)
+            Button(onConnect, modifier = size, enabled = !starting, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.landing_connect), style = MaterialTheme.typography.titleMedium)
+            }
+            if (tasker.canWorkAlone) {
+                FilledTonalButton({ scope.launch { tasker.workAlone() } }, modifier = size, enabled = !starting, shapes = ButtonDefaults.shapes()) {
+                    if (starting) LoadingIndicator(Modifier.size(32.dp)) else Text(stringResource(R.string.landing_alone), style = MaterialTheme.typography.titleMedium)
+                }
+                Text(stringResource(R.string.landing_alone_hint), Modifier.widthIn(max = 420.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
     }

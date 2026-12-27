@@ -154,6 +154,10 @@
     <string name="convert_refs">Convert Codecks links</string>
     <string name="refs_found">%1$d links in %2$d texts can be converted.</string>
     <string name="server">Server</string>
+    <string name="on_device">On this device</string>
+    <string name="on_device_short">For you alone, without a server</string>
+    <string name="on_device_hint">Everything is stored in this app. If you uninstall it, only what GitHub keeps is left. You can use a server instead and come back later: what is here stays.</string>
+    <string name="on_device_leave">Use a server instead</string>
     <string name="server_sign_out">Server and signing out</string>
     <string name="other_server">Use another server</string>
     <string name="seal_locked">Encrypted</string>

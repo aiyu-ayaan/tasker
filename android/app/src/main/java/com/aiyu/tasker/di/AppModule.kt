@@ -2,6 +2,7 @@ package com.aiyu.tasker.di
 
 import android.content.Context
 import androidx.core.content.edit
+import com.aiyu.tasker.NodeServer
 import com.aiyu.tasker.engine.seal.SealWords
 import com.aiyu.tasker.engine.store.Storage
 import com.aiyu.tasker.engine.store.Tasker
@@ -37,16 +38,19 @@ object AppModule {
 
     /** One for the process: it holds the connection and survives turning the phone. */
     @Provides @Singleton
-    fun tasker(@ApplicationContext context: Context, storage: Storage, client: OkHttpClient): Tasker =
-        Tasker(
-            storage, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), client,
+    fun tasker(@ApplicationContext context: Context, storage: Storage, client: OkHttpClient): Tasker {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        return Tasker(
+            storage, scope, client,
             SealWords(
                 locked = context.getString(R.string.seal_locked), copy = context.getString(R.string.seal_copy), drawing = context.getString(R.string.seal_drawing),
                 needsKey = context.getString(R.string.seal_needs_key), changed = context.getString(R.string.seal_changed),
             ),
             // Neither in backups nor taken along to another phone.
             File(context.noBackupFilesDir, "copy"),
+            NodeServer(context, scope),
         ).also { it.start() }
+    }
 
     @Provides @Singleton
     fun shell(tasker: Tasker): Shell = Shell(tasker)
