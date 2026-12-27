@@ -24,6 +24,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 | `pnpm demo` | like `dev`, on `data/demo.db` with example data (`src/server/seedDemo.ts`) |
 | `pnpm check` | TypeScript |
 | `pnpm test` | node:test via tsx |
+| `pnpm github-sim [encrypted]` | GitHub in memory and two single-user devices to try the sync, control page on :39200 (needs `pnpm build:client`) |
 | `pnpm build` / `pnpm start` | production build and run |
 | `pnpm desktop` | Electron client |
 | `pnpm docker:up` / `docker:down` / `docker:logs` | Compose |
