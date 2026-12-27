@@ -255,8 +255,9 @@ fun Home(state: TaskerState) {
                                 }
                             }
                         }
+                        // It slides, and the list beside it changes its width once: with every frame it would go from one column to two on the way.
                         // Swiped away it is out of sight already: it gives its width back at once, or the list, laid out for all of it, would be squeezed for a frame.
-                        opening.AnimatedVisibility({ it }, if (swipe.aside && beside == null) Modifier.width(0.dp) else Modifier, enter = expandHorizontally() + fadeIn(), exit = if (swipe.aside) ExitTransition.None else shrinkHorizontally() + fadeOut()) {
+                        opening.AnimatedVisibility({ it }, if (swipe.aside && beside == null) Modifier.width(0.dp) else Modifier, enter = slideInHorizontally { it }, exit = if (swipe.aside) ExitTransition.None else slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { it }) {
                             var last by remember { mutableStateOf(beside) }
                             if (beside != null) last = beside
                             Surface(Modifier.width(wide.dp).fillMaxHeight().then(swipe.side).pane(stringResource(R.string.pane_side)), color = MaterialTheme.colorScheme.surfaceContainerLow) {

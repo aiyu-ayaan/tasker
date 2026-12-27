@@ -22,6 +22,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private const val OUT = 250
+/** The part at the side leaves ever faster, so that it is out of sight just when the list takes its width. */
+internal val SideOut = tween<Float>(200, easing = FastOutLinearInEasing)
 
 /** The back gesture as the finger makes it: the page follows, what one returns to shows behind it. */
 internal class BackSwipe<S>(val state: SeekableTransitionState<S>) {
@@ -122,8 +124,9 @@ internal fun <S : Any> rememberBackSwipe(scene: S, enabled: Boolean, before: () 
         }
         swipe.settling = scope.launch {
             coroutineScope {
-                if (moves || slides) launch { swipe.pull.animateTo(1f, tween(OUT, easing = BackEasing)) }
-                swipe.gone.animateTo(1f, tween(if (moves || slides) OUT else OUT / 2, easing = BackEasing))
+                val spec = if (slides) SideOut else tween(if (moves) OUT else OUT / 2, easing = BackEasing)
+                if (moves || slides) launch { swipe.pull.animateTo(1f, spec) }
+                swipe.gone.animateTo(1f, spec)
             }
             goBack()
             if (moves) swipe.state.snapTo(target)
