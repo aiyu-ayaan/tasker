@@ -2747,6 +2747,7 @@
   "github.otherContent": "{0} exists already and has other files in it. Choose another name.",
   "github.replace": "{0} already holds a project from Tasker. Replace it with this one?",
   "github.restoring": "A project is being restored already.",
+  "github.alreadyHere": "This project is on this device already. Turn off \"Keep this copy up to date from now on\" to get a second one, or delete the one here first.",
   "github.noProject": "There is no Tasker project in {0}.",
   "github.keyNeeded": "This copy is encrypted. Enter its key.",
   "github.wrongKey": "This key does not fit. Check it for typing mistakes.",

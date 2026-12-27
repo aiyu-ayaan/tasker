@@ -1,12 +1,18 @@
 /**
  * Merges the rows of an archive (`projectArchive.ts`) as two copies have them, against what both had before. Nothing is
- * lost without being named: where both changed the same field, mine stays and the clash is reported.
+ * lost without being named: where both changed the same field, the clash is reported and waits for an answer.
  */
+import { mergeText } from '../shared/mergeText.js';
 import type { Row, Rows } from './projectArchive.js';
 
 export type Clash = { part: string; id: string; /** `null`: deleted on one side, changed on the other. */ column: string | null; mine: Row[string]; theirs: Row[string] };
-/** What becomes different for mine. */
-export type Merged = { rows: Rows; clashes: Clash[]; changes: { part: string; id: string; what: 'added' | 'changed' | 'removed' }[] };
+export type RowChange = { part: string; id: string; what: 'added' | 'changed' | 'removed' };
+export type Side = 'mine' | 'theirs';
+/** By `clashKey`. */
+export type Answers = ReadonlyMap<string, Side>;
+export const clashKey = (c: Pick<Clash, 'part' | 'id' | 'column'>): string => `${c.part} ${c.id} ${c.column ?? ''}`;
+/** `changes`: what becomes different for mine. */
+export type Merged = { rows: Rows; clashes: Clash[]; changes: RowChange[] };
 
 /** Tables whose rows are not named by an `id`. `null`: by all they hold. */
 const KEYS: Record<string, string[] | null> = {
@@ -16,58 +22,87 @@ const KEYS: Record<string, string[] | null> = {
   milestone_log: ['milestone_id', 'at'],
   section_log: null,
 };
+export const keyColumns = (part: string, r: Row): string[] => (part in KEYS ? KEYS[part]! : ['id']) ?? Object.keys(r).sort();
 /** Counted up by both sides; the higher one goes on. */
 const RISING = new Set(['version', 'updated_at']);
+/** Each device has its own: whether it encrypts a project, and how long the encrypted files are. */
+const OWN = new Set(['sealed', 'size']);
+/** Follows from something else, or is not worth a question: mine stays, unless the person chose theirs for this row. */
+const QUIET = /(^|_)order$|_at$|^(width|height|mime)$/;
+const TEXTS = new Set(['desc', 'changelog']);
 
-const keyOf = (part: string, r: Row): string => {
-  const by = part in KEYS ? KEYS[part]! : ['id'];
-  return (by ?? Object.keys(r).sort()).map((c) => String(r[c])).join(' ');
-};
+const keyOf = (part: string, r: Row): string => keyColumns(part, r).map((c) => String(r[c])).join(' ');
 const byKey = (part: string, list: Row[] = []): Map<string, Row> => new Map(list.map((r) => [keyOf(part, r), r]));
-const same = (a: Row, b: Row): boolean => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((c) => RISING.has(c) || (a[c] ?? null) === (b[c] ?? null));
+const columnsOfBoth = (a: Row, b: Row): Set<string> => new Set([...Object.keys(a), ...Object.keys(b)]);
+/** The columns in which they differ, leaving out what does not count. */
+export const differing = (a: Row, b: Row): string[] => [...columnsOfBoth(a, b)].filter((c) => !RISING.has(c) && !OWN.has(c) && (a[c] ?? null) !== (b[c] ?? null));
+const same = (a: Row, b: Row): boolean => !differing(a, b).length;
 
-export function mergeRows(base: Rows, mine: Rows, theirs: Rows): Merged {
-  const out: Merged = { rows: {}, clashes: [], changes: [] };
+/** What has to happen to `from` for it to become `to`. */
+export function diffRows(from: Rows, to: Rows): RowChange[] {
+  const out: RowChange[] = [];
+  for (const part of new Set([...Object.keys(from), ...Object.keys(to)])) {
+    const [a, b] = [byKey(part, from[part]), byKey(part, to[part])];
+    for (const [id, r] of a) if (!b.has(id)) out.push({ part, id, what: 'removed' });
+      else if (!same(r, b.get(id)!)) out.push({ part, id, what: 'changed' });
+    for (const id of b.keys()) if (!a.has(id)) out.push({ part, id, what: 'added' });
+  }
+  return out;
+}
+
+export function mergeRows(base: Rows, mine: Rows, theirs: Rows, answers: Answers = new Map()): Merged {
+  const rows: Rows = {};
+  const clashes: Clash[] = [];
+  /** What the person said, or nothing: then it is a question. */
+  const ask = (c: Clash): Side => {
+    const said = answers.get(clashKey(c));
+    if (!said) clashes.push(c);
+    return said ?? 'mine';
+  };
   for (const part of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
     const [was, ours, other] = [byKey(part, base[part]), byKey(part, mine[part]), byKey(part, theirs[part])];
     const list: Row[] = [];
     for (const id of new Set([...ours.keys(), ...other.keys()])) {
       const [b, m, t] = [was.get(id), ours.get(id), other.get(id)];
       if (!m || !t) {
-        const one = (m ?? t)!;
+        const left = (m ?? t)!;
         // New on one side; or deleted on the other, which only counts if this one was left alone.
-        if (b && same(b, one)) {
-          if (m) out.changes.push({ part, id, what: 'removed' });
-          continue;
-        }
-        if (b) out.clashes.push({ part, id, column: null, mine: m ? 'changed' : null, theirs: t ? 'changed' : null });
-        if (t) out.changes.push({ part, id, what: 'added' });
-        list.push(one);
+        if (b && same(b, left)) continue;
+        const side = b ? ask({ part, id, column: null, mine: m ? 'changed' : null, theirs: t ? 'changed' : null }) : null;
+        if (!side || side === (m ? 'mine' : 'theirs')) list.push(left);
+        // Unanswered it is not applied, but it must not look deleted either.
+        else if (!answers.has(clashKey({ part, id, column: null }))) list.push(left);
         continue;
       }
       const row: Row = { ...m };
-      let changed = false;
-      for (const c of new Set([...Object.keys(m), ...Object.keys(t)])) {
+      const quiet: string[] = [];
+      let theirsChosen = false;
+      for (const c of columnsOfBoth(m, t)) {
         const [x, y, z] = [m[c] ?? null, t[c] ?? null, b?.[c] ?? null];
-        if (x === y) continue;
-        const take = RISING.has(c) ? y! > x! : b !== undefined && x === z;
-        if (take) {
-          row[c] = y;
-          changed ||= !RISING.has(c);
-        } else if (!RISING.has(c) && !(b !== undefined && y === z)) out.clashes.push({ part, id, column: c, mine: x, theirs: y });
+        if (x === y || OWN.has(c)) continue;
+        if (RISING.has(c)) {
+          if (y! > x!) row[c] = y;
+        } else if (b && x === z) row[c] = y;
+        else if (b && y === z) continue;
+        else if (QUIET.test(c)) quiet.push(c);
+        else {
+          if (b && TEXTS.has(c) && typeof x === 'string' && typeof y === 'string') {
+            const both = mergeText(String(z ?? ''), x, y);
+            if (!both.lost) {
+              row[c] = both.text;
+              continue;
+            }
+          }
+          if (ask({ part, id, column: c, mine: x, theirs: y }) === 'theirs') {
+            row[c] = y;
+            theirsChosen = true;
+          }
+        }
       }
-      if (changed) out.changes.push({ part, id, what: 'changed' });
+      if (theirsChosen) for (const c of quiet) row[c] = t[c] ?? null;
       list.push(row);
     }
-    out.rows[part] = list;
-    // Numbers are given out on each side by itself, so two new things may carry the same one.
-    const numbers = new Map<number, string>();
-    for (const r of list) {
-      if (typeof r['ref'] !== 'number') continue;
-      const first = numbers.get(r['ref']);
-      if (first) out.clashes.push({ part, id: String(r['id']), column: 'ref', mine: first, theirs: r['ref'] });
-      else numbers.set(r['ref'], String(r['id']));
-    }
+    rows[part] = list;
   }
-  return out;
+  return { rows, clashes, changes: diffRows(mine, rows) };
 }

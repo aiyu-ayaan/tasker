@@ -645,7 +645,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
       };
       const job = async (): Promise<void> => {
         try {
-          const id = await importProject(ctx, user, rows, fetchOne, (done, total) => Object.assign(mine, { done, total }));
+          const id = await importProject(ctx, user, rows, fetchOne, (done, total) => Object.assign(mine, { done, total }), !!o.alone && b.keep);
           if (b.keep && !used()) {
             store(id, user, repo.full_name, repo.private, secret && bare(secret).match(/.{1,4}/g)!.join('-'), { mode: 'time', hours: 1 });
             // Whoever else still sends there shows with the first sending.

@@ -1,7 +1,7 @@
 /** Two copies of a project that both went on since they were last the same. */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mergeRows } from './mergeRows.js';
+import { clashKey, mergeRows } from './mergeRows.js';
 
 const task = (id: string, o: Record<string, string | number | null> = {}) => ({ id, ref: 1, title: id, desc: '', version: 1, ...o });
 
@@ -38,8 +38,25 @@ describe('merge of two copies', () => {
     assert.deepEqual(got.rows['task_tag']!.map((r) => r['tag']).sort(), ['keep', 'mine', 'theirs']);
   });
 
-  it('says when both sides gave out the same number', () => {
-    const got = mergeRows({ task: [] }, { task: [task('a', { ref: 7 })] }, { task: [task('b', { ref: 7 })] });
-    assert.deepEqual(got.clashes, [{ part: 'task', id: 'b', column: 'ref', mine: 'a', theirs: 7 }]);
+  it('keeps both changes of one text where they do not meet, and asks where they do', () => {
+    const base = { task: [task('a', { desc: 'one\ntwo\nthree' })] };
+    const apart = mergeRows(base, { task: [task('a', { desc: 'ONE\ntwo\nthree' })] }, { task: [task('a', { desc: 'one\ntwo\nTHREE' })] });
+    assert.deepEqual([apart.rows['task']![0]!['desc'], apart.clashes], ['ONE\ntwo\nTHREE', []]);
+    const met = mergeRows(base, { task: [task('a', { desc: 'one\nmine\nthree' })] }, { task: [task('a', { desc: 'one\ntheirs\nthree' })] });
+    assert.equal(met.clashes.length, 1);
+  });
+
+  it('does as the person says', () => {
+    const base = { task: [task('a'), task('b')] };
+    const mine = { task: [task('a', { title: 'mine', done_at: 'x' })] };
+    const theirs = { task: [task('a', { title: 'theirs', done_at: 'y' }), task('b', { title: 'new' })] };
+    const said = (side: 'mine' | 'theirs') => mergeRows(base, mine, theirs, new Map(mergeRows(base, mine, theirs).clashes.map((c) => [clashKey(c), side])));
+    assert.deepEqual([said('mine').rows, said('mine').clashes, said('mine').changes], [mine, [], []]);
+    assert.deepEqual([said('theirs').rows, said('theirs').clashes], [theirs, []]);
+  });
+
+  it('leaves to each device what is its own, and does not ask about the order', () => {
+    const got = mergeRows({ task: [task('a', { sort_order: 1 })] }, { task: [task('a', { sort_order: 2, sealed: 1, size: 9 })] }, { task: [task('a', { sort_order: 3, sealed: 0, size: 5 })] });
+    assert.deepEqual([got.rows['task'], got.clashes, got.changes], [[task('a', { sort_order: 2, sealed: 1, size: 9 })], [], []]);
   });
 });

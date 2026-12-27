@@ -274,8 +274,19 @@ const WITH_REFS = new Set(['desc', 'changelog', 'before', 'after']);
 /** Texts in which ids stand: links to pages, pictures and files. */
 const WITH_IDS = new Set([...WITH_REFS, 'label_covers', 'rows', 'shapes', 'preview_svg']);
 
-/** Gives everything a new id, wherever it is named. */
-function renumber(ctx: DbCtx, rows: Rows): { rows: Rows; ids: Map<string, string> } {
+/** The numbers given out here, and to what. Also in the trash: what lies there must be able to come back. */
+function numbersHere(ctx: DbCtx): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const text of ctx.sqlite.prepare('SELECT payload FROM trash').pluck().all() as string[]) for (const m of text.matchAll(/"ref":(\d+)/g)) out.set(Number(m[1]), '');
+  for (const r of ctx.sqlite.prepare('SELECT id, ref FROM task WHERE ref IS NOT NULL UNION ALL SELECT id, ref FROM milestone WHERE ref IS NOT NULL').all() as { id: string; ref: number }[]) out.set(r.ref, r.id);
+  return out;
+}
+
+/**
+ * Gives everything a new id, wherever it is named. `same`: it is to be the same project as in another Tasker, so ids stay,
+ * and numbers wherever they are free.
+ */
+function renumber(ctx: DbCtx, rows: Rows, same = false): { rows: Rows; ids: Map<string, string> } {
   const ids = new Map<string, string>();
   const at = new Map<string, string>();
   for (const [part, { prefix }] of Object.entries(PARTS)) {
@@ -284,15 +295,24 @@ function renumber(ctx: DbCtx, rows: Rows): { rows: Rows; ids: Map<string, string
       const id = String(r['id']);
       if (!ID.test(id) || ids.has(id)) throw damaged(`${part}.id`);
       // The store recognises pictures by the letter.
-      ids.set(id, part === 'image' ? `b${newId('x').slice(1)}` : newId(prefix));
+      if (same && ctx.sqlite.prepare(`SELECT 1 FROM "${part}" WHERE id = ?`).get(id)) throw new ArchiveError(tx('github.alreadyHere'));
+      ids.set(id, same ? id : part === 'image' ? `b${newId('x').slice(1)}` : newId(prefix));
       at.set(id, part);
     }
   }
-  // shortcut: always new numbers, also on a server where the old ones are free; keep them once somebody moves servers and misses it.
+  // shortcut: a copy gets new numbers, also on a server where the old ones are free; keep them once somebody moves servers and misses it.
   const refs = new Map<number, number>();
+  const numbered = [...rows['milestone']!, ...rows['task']!].sort((a, b) => Number(a['ref'] ?? 0) - Number(b['ref'] ?? 0));
   let next = ctx.sqlite.prepare('SELECT next FROM ref_seq WHERE id = 1').pluck().get() as number;
-  for (const r of [...rows['milestone']!, ...rows['task']!].sort((a, b) => Number(a['ref'] ?? 0) - Number(b['ref'] ?? 0))) {
-    if (typeof r['ref'] === 'number') refs.set(r['ref'], next);
+  if (same) next = Math.max(next, Number(numbered.at(-1)?.['ref'] ?? 0) + 1);
+  const taken = same ? numbersHere(ctx) : null;
+  for (const r of numbered) {
+    const old = r['ref'];
+    if (typeof old === 'number' && taken && !taken.has(old)) {
+      taken.set(old, String(r['id']));
+      continue;
+    }
+    if (typeof old === 'number') refs.set(old, next);
     r['ref'] = next++;
   }
   ctx.sqlite.prepare('UPDATE ref_seq SET next = ? WHERE id = 1').run(next);
@@ -332,12 +352,13 @@ const insertRows = (ctx: DbCtx, part: string, list: Row[]): void => {
 /**
  * Makes a new project out of an archive, for this person. `fetch` gives the bytes of a picture or
  * file by its name in the archive; what is missing there is left out. All of it is made, or nothing.
+ * `same`: it goes on as the same project on several devices, see `renumber`.
  */
-export async function importProject(ctx: DbCtx, userId: string, given: Rows, fetch: (name: string) => Promise<Buffer | null>, step?: (done: number, total: number) => void): Promise<string> {
+export async function importProject(ctx: DbCtx, userId: string, given: Rows, fetch: (name: string) => Promise<Buffer | null>, step?: (done: number, total: number) => void, same = false): Promise<string> {
   checkTrees(given);
   const [first] = given['project']!;
   dropLoose(given);
-  const { rows, ids } = renumber(ctx, given);
+  const { rows, ids } = renumber(ctx, given, same);
   const root = rows['project']!.find((p) => p['id'] === ids.get(String(first!['id'])))!;
   // Everything hangs below the one project, whatever was written there.
   for (const p of rows['project']!) if (p !== root && p['parent_id'] === null) p['parent_id'] = root['id']!;
