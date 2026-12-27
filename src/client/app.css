@@ -2741,6 +2741,45 @@ button.prop:hover {
   color: var(--muted);
 }
 
+/* Blocks with a sign, as in the editor (design.css). */
+.md blockquote.callout {
+  padding: 10px 14px;
+  border-left: 0;
+  border-radius: 8px;
+  background: var(--sunk);
+  color: inherit;
+}
+.md blockquote.callout > :last-child {
+  margin-bottom: 0;
+}
+.md li.toggle {
+  list-style: none;
+}
+.md .toggle-arrow {
+  display: inline-block;
+  width: 10px;
+  margin-left: -18px;
+  color: var(--muted);
+}
+.md ul.page-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding-left: 0;
+  list-style: none;
+}
+.md ul.page-cols > li {
+  flex: 1 1 calc((420px - 100%) * 999);
+  min-width: 0;
+  max-width: 100%;
+}
+.md ul.page-cols > li > ul {
+  list-style-type: disc;
+}
+.md ul.page-cols > li > p:first-child {
+  font-weight: 600;
+}
+
 /* Blockiert-Block (`!> Grund`): wie ein Zitat, aber rot – dezenter Grund, roter Text. */
 .md blockquote.md-blocked {
   padding: 6px 10px 6px 12px;

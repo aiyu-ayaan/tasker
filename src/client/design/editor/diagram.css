@@ -6,7 +6,7 @@ img.diagram {
   /* Drawn once, in dark on nothing; the dark theme turns the lightness around and keeps the hues. */
   filter: var(--diagram-filter);
 }
-.book .pm div.math-out:has(> .diagram),
+:is(.book, .live-text) .pm div.math-out:has(> .diagram),
 .md .diagram-out {
   position: relative;
   margin: 0 0 12px;
@@ -75,7 +75,11 @@ img.diagram {
   gap: 6px;
 }
 /* Above it are the language and the copy button. */
-.book .pm .diagram-large,
+:is(.book, .live-text) .pm .code-tools ~ .math-out:has(> .diagram),
+.md .diagram-out {
+  padding-top: 28px;
+}
+:is(.book, .live-text) .pm .diagram-large,
 .md .diagram-large {
   top: auto;
   bottom: 4px;

@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { type HeadingSection, toggleChecklistItem } from '@shared/checklist.js';
 import { BLOCK_RE, blockNotes } from '@shared/blockNotes.js';
-import { isOwnHref, ownClass } from '@shared/pageBlocks.js';
+import { isCallout, isColumn, isOwnHref, ownClass, signLength, toggleOpen } from '@shared/pageBlocks.js';
 import { questions } from '@shared/questions.js';
 import type { Drawing } from '../api.js';
 import { linkRefs, type RefResolver } from './refs.js';
@@ -75,6 +75,7 @@ function markdownDom(
   if (resolve) linkRefs(root, resolve);
   markKeys(root);
   markBlocks(root);
+  markPageBlocks(root);
 
   // Im Text zählt eine Checkbox im Blockiert-Block nicht mit – hier also auch nicht.
   let i = 0;
@@ -299,6 +300,35 @@ function markBlocks(root: DocumentFragment): void {
     head.textContent = tx('markdown.blocked');
     head.title = tx('markdown.blockedClickToLift');
     p.replaceWith(head);
+  }
+}
+
+/** The first words in an entry or a quote. */
+const firstText = (el: Element): Text | null => {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) if (n.data.trim()) return n;
+  return null;
+};
+
+/** Toggles, columns and callouts look as they do in the editor (`pageBlocks.ts`). All of a toggle shows: here nobody opens it. */
+function markPageBlocks(root: DocumentFragment): void {
+  for (const quote of root.querySelectorAll('blockquote:not(.md-blocked)')) if (isCallout(firstText(quote)?.data ?? '')) quote.classList.add('callout');
+  for (const list of root.querySelectorAll('ul')) {
+    const entries = [...list.children].map((li) => ({ li, text: firstText(li) }));
+    if (entries.length && entries.every(({ text }) => text && isColumn(text.data))) {
+      list.classList.add('page-cols');
+      for (const { text } of entries) text!.data = text!.data.slice(signLength(text!.data));
+      continue;
+    }
+    for (const { li, text } of entries) {
+      if (!text || toggleOpen(text.data) === null) continue;
+      li.classList.add('toggle');
+      const arrow = document.createElement('span');
+      arrow.className = 'toggle-arrow';
+      arrow.textContent = text.data[0]!;
+      text.data = text.data.slice(1);
+      text.before(arrow);
+    }
   }
 }
 
