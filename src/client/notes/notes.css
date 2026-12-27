@@ -472,3 +472,12 @@
 .live-text .pm {
   min-height: 6em;
 }
+.live-text .sec-edit .sec-tools {
+  position: static;
+  width: max-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  opacity: 1;
+  pointer-events: auto;
+}
