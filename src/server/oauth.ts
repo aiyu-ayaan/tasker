@@ -126,15 +126,20 @@ export const driveToken = async (ctx: DbCtx, refresh: string, get: typeof fetch)
   (await tokens(ctx, 'google', get, { grant_type: 'refresh_token', refresh_token: refresh })).access_token as string;
 
 export type GithubGrant = { login: string; token: string };
-/** The token for somebody's repositories, after they have agreed. It lasts until they take it back. */
-export async function repoGrant(ctx: DbCtx, code: string, verifier: string, get: typeof fetch = fetch): Promise<GithubGrant> {
-  const { access_token: token, scope } = await redeemCode(ctx, 'github', code, verifier, get);
-  if (typeof token !== 'string') throw new OAuthError(tx('oauth.failed'));
+/** What a token GitHub has given out is good for. */
+export async function grantOf(token: string, scope: unknown, get: typeof fetch = fetch): Promise<GithubGrant> {
   // On the page of GitHub people can take away what was asked for.
   if (!String(scope ?? '').split(/[\s,]+/).includes('repo')) throw new OAuthError(tx('github.notAllowed'));
   const me = await ask('github', get, 'https://api.github.com/user', { headers: { accept: 'application/json', authorization: `Bearer ${token}`, 'user-agent': 'Tasker' } });
   if (typeof me.login !== 'string') throw new OAuthError(tx('oauth.failed'));
   return { login: me.login, token };
+}
+
+/** The token for somebody's repositories, after they have agreed. It lasts until they take it back. */
+export async function repoGrant(ctx: DbCtx, code: string, verifier: string, get: typeof fetch = fetch): Promise<GithubGrant> {
+  const { access_token: token, scope } = await redeemCode(ctx, 'github', code, verifier, get);
+  if (typeof token !== 'string') throw new OAuthError(tx('oauth.failed'));
+  return grantOf(token, scope, get);
 }
 
 /** Who came back. Asked over TLS directly from the provider, so no signature has to be checked. */

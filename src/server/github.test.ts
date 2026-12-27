@@ -36,6 +36,8 @@ class FakeGithub {
   heads = new Map<string, string>();
   scope = 'repo';
   token = 'gho_secret';
+  /** What the device flow answers instead of a token. */
+  pending: string | null = null;
   calls: string[] = [];
   /** Answers in place of GitHub, when it gives something. */
   instead: ((method: string, path: string) => Response | null) | null = null;
@@ -92,6 +94,8 @@ class FakeGithub {
     const url = new URL(String(input));
     const method = init.method ?? 'GET';
     const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    if (url.href === 'https://github.com/login/device/code') return json({ device_code: 'dev', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device', expires_in: 900, interval: 5 });
+    if (url.href === 'https://github.com/login/oauth/access_token' && this.pending) return json({ error: this.pending });
     if (url.href === 'https://github.com/login/oauth/access_token') return json({ access_token: this.token, scope: this.scope });
     assert.equal(url.host, 'api.github.com');
     this.calls.push(`${method} ${url.pathname}`);
@@ -244,6 +248,24 @@ beforeEach(async () => {
 });
 
 describe('github sync', () => {
+  it('connects with a code, without an app of one’s own', async () => {
+    const own = startGithub(ctx, bus, { fetch: hub.fetch, every: 3600_000, now: () => clock, clientId: 'public-id', alone: true });
+    cleanup.push(() => own.stop());
+    ctx.sqlite.prepare("DELETE FROM setting WHERE key LIKE 'oauth.github.%' OR key = 'github.sync'").run();
+    app = buildApp(ctx, bus, { fetch: hub.fetch, github: own });
+    assert.equal((await state()).device, true);
+    const start = await send('POST', '/api/github/device');
+    assert.equal(start.body.code.userCode, 'ABCD-1234');
+    hub.pending = 'authorization_pending';
+    later(1);
+    assert.equal((await send('POST', '/api/github/device/poll')).body.waiting, true);
+    hub.pending = null;
+    later(1);
+    const done = (await send('POST', '/api/github/device/poll')).body;
+    assert.deepEqual([done.waiting, done.account], [false, { login: 'anna-hub' }]);
+    assert.equal((await send('POST', '/api/github/device/poll')).status, 400);
+  });
+
   it('is there only when an administrator has turned it on', async () => {
     const bob = await signUp('bob');
     assert.equal((await send('PUT', '/api/admin/github', { on: false }, bob)).status, 403);

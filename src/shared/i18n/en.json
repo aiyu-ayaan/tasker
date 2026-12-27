@@ -2756,6 +2756,7 @@
   "githubUi.title": "Keep “{0}” on GitHub",
   "githubUi.what": "Tasker keeps a copy of this project on GitHub and brings it up to date by itself.",
   "githubUi.whatRestore": "Bring back a project that was kept on GitHub.",
+  "github.codeExpired": "The code is no longer valid. Start again.",
   "githubUi.asks": "GitHub asks whether Tasker may write to your repositories. GitHub only offers this for all of them at once. Tasker only touches the ones you choose here.",
   "githubUi.connect": "Connect GitHub",
   "githubUi.connectAgain": "Connect again",

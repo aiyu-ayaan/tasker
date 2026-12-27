@@ -124,7 +124,7 @@ else if (restored) void forgetLive(appDb, live.live);
 // Whatever started the server (Docker, for instance) starts it again, and that puts the backup in place.
 const backups = startBackups(appDb, { restart: () => setTimeout(() => process.exit(0), 1000) });
 
-const github = startGithub(appDb, appEvents);
+const github = startGithub(appDb, appEvents, { clientId: process.env['TASKER_GITHUB_CLIENT_ID']?.trim(), alone: !!LOCAL_KEY });
 
 const app = buildApp(appDb, appEvents, {
   ...(live ? { live: live.live } : {}),

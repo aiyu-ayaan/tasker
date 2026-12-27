@@ -58,7 +58,9 @@ export type GithubSync = {
 };
 export type GithubRestore = { repo: string; done: number; total: number; projectId: string | null; error: string | null };
 /** `on`: the administrator has set it up. Otherwise clients show nothing of it. */
-export type Github = { on: boolean; account: { login: string } | null; syncs: GithubSync[]; restore: GithubRestore | null };
+export type GithubCode = { userCode: string; url: string; /** Seconds between two questions. */ interval: number };
+/** `device`: connecting goes with a code. */
+export type Github = { on: boolean; device?: boolean; account: { login: string } | null; syncs: GithubSync[]; restore: GithubRestore | null };
 export type GithubRepo = { repo: string; private: boolean; /** Tasker has made it. */ tasker: boolean };
 /** What an administrator sees. No names of repositories: they are the business of their owners. */
 export type GithubAdmin = { on: boolean; /** Signing in with GitHub is set up. */ ready: boolean; people: number; projects: number; failing: number };

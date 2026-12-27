@@ -29,6 +29,8 @@ export function githubRoutes(ctx: DbCtx, g: GithubSyncs): Hono {
     }
   };
 
+  app.post('/device', (c) => change(c, async () => ({ code: await g.startCode(userOf(c).id) })));
+  app.post('/device/poll', (c) => change(c, async () => ({ waiting: await g.pollCode(userOf(c).id) })));
   app.delete('/account', (c) => change(c, () => g.disconnect(userOf(c).id)));
   app.get('/repos', (c) => change(c, async () => ({ repos: await g.repos(userOf(c).id) })));
   app.post('/restore', async (c) => {

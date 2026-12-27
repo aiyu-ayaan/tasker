@@ -2,14 +2,14 @@ import { createHash, createHmac, randomInt } from 'node:crypto';
 import { promisify } from 'node:util';
 import { brotliCompress, brotliDecompressSync, constants } from 'node:zlib';
 import { z } from 'zod';
-import type { Github, GithubAdmin, GithubRepo, GithubRestore, GithubWhen, githubLinkBody, githubRestoreBody } from '../shared/github.js';
+import type { Github, GithubAdmin, GithubCode, GithubRepo, GithubRestore, GithubWhen, githubLinkBody, githubRestoreBody } from '../shared/github.js';
 import { importKey, openBytes, sealBytes, type Bytes, type Key } from '../shared/sealed.js';
 import { tx } from '../shared/i18n/index.js';
 import { isOwner } from './access.js';
 import type { DbCtx } from './db.js';
 import type { EventBus } from './events.js';
 import { GithubError, gitHash, githubApi, type Change, type Entry, type GithubApi, type Repo } from './githubApi.js';
-import { enabledProviders } from './oauth.js';
+import { enabledProviders, grantOf, OAuthError } from './oauth.js';
 import { ArchiveError, exportProject, importProject, parseRows, rowsToJson, treeOf, type Archive } from './projectArchive.js';
 import { readablePages } from './projectPages.js';
 import { openSecret, sealSecret } from './secrets.js';
@@ -84,7 +84,7 @@ const keyOf = (project: string): string => `github.sync.${project}`;
 
 export type GithubSyncs = ReturnType<typeof startGithub>;
 
-export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch | undefined; every?: number; pause?: number; now?: () => number } = {}) {
+export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch | undefined; every?: number; pause?: number; now?: () => number; /** Of the OAuth app of the project, for signing in with a code. */ clientId?: string | undefined; /** One person on their own computer: on without being turned on. */ alone?: boolean } = {}) {
   const get = o.fetch ?? fetch;
   /** Between two things made at GitHub. It asks for one second at least. */
   const pause = o.pause ?? 1500;
@@ -92,8 +92,11 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   const all = <T>(sql: string, ...p: unknown[]): T[] => ctx.sqlite.prepare(sql).all(...p) as T[];
   const one = <T>(sql: string, ...p: unknown[]): T | undefined => ctx.sqlite.prepare(sql).get(...p) as T | undefined;
 
-  const ready = (): boolean => enabledProviders(ctx).includes('github');
-  const on = (): boolean => ready() && getSetting(ctx, 'github.sync') === '1';
+  const ownApp = (): boolean => enabledProviders(ctx).includes('github');
+  /** Signing in with a code. An app set up here goes first. */
+  const byCode = (): boolean => !!o.clientId && !ownApp();
+  const ready = (): boolean => ownApp() || !!o.clientId;
+  const on = (): boolean => ready() && (getSetting(ctx, 'github.sync') ?? (o.alone ? '1' : '0')) === '1';
 
   const accountOf = (user: string) => one<{ login: string; sealed: string; not_before: string | null }>('SELECT login, sealed, not_before FROM github_account WHERE user_id = ?', user);
 
@@ -454,6 +457,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     const a = accountOf(user);
     return {
       on: true,
+      ...(byCode() ? { device: true } : {}),
       account: a ? { login: a.login } : null,
       syncs: all<Sync>('SELECT * FROM github_sync WHERE user_id = ?', user).map((s) => ({
         projectId: s.project_id, repo: s.repo, private: !!s.private, encrypted: !!s.sealed_key, at: s.at, error: s.error, running: running.has(s.project_id), turning: s.turning, changedThere: changedThere(s),
@@ -471,6 +475,50 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
     // What only failed because of that goes on by itself.
     ctx.sqlite.prepare('UPDATE github_sync SET failures = 1 WHERE user_id = ? AND failures < 0').run(user);
   };
+  /* The device flow of GitHub: no secret and no address to come back to. */
+  const codes = new Map<string, { device: string; interval: number; next: number; until: number }>();
+  const atGithub = async (path: string, body: Record<string, string>): Promise<Record<string, unknown>> => {
+    try {
+      const res = await get(`https://github.com/login/${path}`, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString(), signal: AbortSignal.timeout(30_000) });
+      return (await res.json()) as Record<string, unknown>;
+    } catch {
+      throw new GithubError(tx('github.unreachable'));
+    }
+  };
+
+  const startCode = async (user: string): Promise<GithubCode> => {
+    if (!byCode()) throw new GithubError(tx('github.unreachable'));
+    const a = await atGithub('device/code', { client_id: o.clientId!, scope: 'repo' });
+    if (typeof a['device_code'] !== 'string' || typeof a['user_code'] !== 'string') throw new GithubError(tx('github.unreachable'));
+    const interval = Number(a['interval']) || 5;
+    const until = now() + (Number(a['expires_in']) || 900) * 1000;
+    codes.set(user, { device: a['device_code'], interval, next: now() + interval * 1000, until });
+    return { userCode: a['user_code'], url: String(a['verification_uri']), interval };
+  };
+
+  /** `true`: the person has not agreed yet. Asking GitHub too often is held back here. */
+  const pollCode = async (user: string): Promise<boolean> => {
+    const c = codes.get(user);
+    if (!c || c.until < now()) throw new GithubError(tx('github.codeExpired'));
+    if (now() < c.next) return true;
+    c.next = now() + c.interval * 1000;
+    const a = await atGithub('oauth/access_token', { client_id: o.clientId!, device_code: c.device, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' });
+    if (a['error'] === 'authorization_pending') return true;
+    if (a['error'] === 'slow_down') {
+      c.interval += 5;
+      c.next += 5000;
+      return true;
+    }
+    codes.delete(user);
+    if (typeof a['access_token'] !== 'string') throw new GithubError(tx(a['error'] === 'access_denied' ? 'github.notAllowed' : 'github.codeExpired'));
+    try {
+      connect(user, await grantOf(a['access_token'], a['scope'], get));
+    } catch (e) {
+      throw e instanceof OAuthError ? new GithubError(e.message) : e;
+    }
+    return false;
+  };
+
   const disconnect = (user: string): void => {
     ctx.sqlite.prepare('DELETE FROM github_sync WHERE user_id = ?').run(user);
     ctx.sqlite.prepare('DELETE FROM github_account WHERE user_id = ?').run(user);
@@ -639,7 +687,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   };
 
   return {
-    on, state, connect, disconnect, link, unlink, key, repos, restore, forgetRestore, send, sendNow, keySaved, setWhen, admin, turn, tick,
+    on, state, connect, startCode, pollCode, disconnect, link, unlink, key, repos, restore, forgetRestore, send, sendNow, keySaved, setWhen, admin, turn, tick,
     owns: (user: string, project: string): boolean => !!syncOf(project) && syncOf(project)!.user_id === user,
     idle: (): Promise<unknown> => line,
     stop: (): void => {
