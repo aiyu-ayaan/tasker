@@ -1,7 +1,7 @@
 import { avatarOf } from './imageFile.js';
 import { isPicture } from '../../shared/avatar.js';
 import { Face } from '../Face.js';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { CodecksRefsResult, CodecksSummary } from '@shared/api.js';
 import { FONTS, type Font, type Settings } from '@shared/model.js';
 import { api, type Account, type Connections } from '../api.js';
@@ -17,13 +17,17 @@ import { ProviderIcon } from '../ProviderIcon.js';
 import { tx } from '../../shared/i18n/index.js';
 import { message, Row } from './setParts.js';
 
+// Only where the desktop app runs the server: elsewhere they stand in the admin panel.
+const AiSetUp = lazy(() => Promise.all([import('../admin/Ai.js'), import('../admin/admin.css')]).then(([m]) => ({ default: m.Ai })));
+const GithubSetUp = lazy(() => Promise.all([import('../admin/Github.js'), import('../admin/admin.css')]).then(([m]) => ({ default: m.Github })));
+
 /** The settings: sections at the side, one of them open. */
 
-type Section = 'account' | 'appearance' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'github' | 'import' | 'dwell';
+type Section = 'account' | 'appearance' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'github' | 'import' | 'dwell' | 'ai';
 
 const GROUPS: { title: 'general' | 'workspace'; sections: Section[] }[] = [
   { title: 'general', sections: ['appearance', 'planning', 'shortcuts', 'dwell', 'about'] },
-  { title: 'workspace', sections: ['agents', 'github', 'import'] },
+  { title: 'workspace', sections: ['ai', 'agents', 'github', 'import'] },
 ];
 
 const SUB: Record<Section, string> = {
@@ -36,6 +40,7 @@ const SUB: Record<Section, string> = {
   github: tx('githubUi.settingsSub'),
   import: tx('settings.importSub'),
   dwell: tx('dwell.sub'),
+  ai: tx('settings.aiAloneSub'),
 };
 
 type AccountProps = { account: Account; onAccount: (account: Account) => void; onLogout: () => void };
@@ -53,6 +58,12 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
     if (location.hash === '#agents') history.replaceState(history.state, '', location.pathname + location.search);
   }, []);
   const asks = useStore((s) => pendingIn(s.agents).length);
+  const say = useStore((s) => s.say);
+  /** Switched on or off here, the rest of the app has to know. */
+  const sayAndLoad = useCallback((text: string): void => {
+    say(text);
+    void useStore.getState().loadGithub();
+  }, [say]);
   const [licences, setLicences] = useState(false);
   useBackClose(onClose);
   const github = useStore((s) => !!s.github?.on);
@@ -97,7 +108,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
               </span>
               <span className="set-who">
                 <b>{account.name}</b>
-                <small>{account.email}</small>
+                {!account.local && <small>{account.email}</small>}
               </span>
             </>,
             'set-me',
@@ -105,7 +116,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
           {GROUPS.map((g) => (
             <div key={g.title} className="set-group">
               <h3>{tx(`settings.${g.title}`)}</h3>
-              {g.sections.filter((s) => (s !== 'github' || github) && (s !== 'dwell' || dwell)).map((s) =>
+              {g.sections.filter((s) => (s !== 'github' || github || account.local) && (s !== 'ai' || account.local) && (s !== 'dwell' || dwell)).map((s) =>
                 entry(
                   s,
                   <>
@@ -136,7 +147,23 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
           {section === 'about' && <About licences={licences} setLicences={setLicences} />}
           {section === 'agents' && <Agents />}
           {section === 'dwell' && <DwellSettings />}
-          {section === 'github' && <GithubSettings />}
+          {section === 'ai' && (
+            <Suspense>
+              <div className="admin">
+                <AiSetUp say={say} alone />
+              </div>
+            </Suspense>
+          )}
+          {section === 'github' && (
+            <Suspense>
+              {account.local && (
+                <div className="admin">
+                  <GithubSetUp say={sayAndLoad} alone />
+                </div>
+              )}
+              {github && <GithubSettings />}
+            </Suspense>
+          )}
           {section === 'import' && (
             <>
               <h3>{tx('dialogs.importFromCodecks')}</h3>
@@ -221,9 +248,9 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
       <Row label={tx('dialogs.name')}>
         <NameInput value={account.name} onCommit={(name) => save({ name })} />
       </Row>
-      <Row label={tx('dialogs.email')} hint={other && !other.password ? '' : tx('dialogs.theEmailIsYourSign')}>
+      {!account.local && <Row label={tx('dialogs.email')} hint={other && !other.password ? '' : tx('dialogs.theEmailIsYourSign')}>
         <span className="muted">{account.email}</span>
-      </Row>
+      </Row>}
 
       {providers.length > 0 && <h3>{tx('settings.connected')}</h3>}
       {providers.map((p) => {
@@ -243,6 +270,7 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
         );
       })}
 
+      {!account.local && <>
       <h3>{tx('dialogs.password')}</h3>
       {other && !other.password ? <p className="pf-hint">{tx('settings.noPassword')}</p> : <PasswordForm />}
 
@@ -252,6 +280,7 @@ function AccountPane({ account, onAccount, onLogout }: AccountProps) {
           {tx('dialogs.signOut')}
         </button>
       </Row>
+      </>}
     </>
   );
 }

@@ -14,7 +14,7 @@ import { loadServices, serviceOf, type Service } from './aiServices.js';
 export type Act = (what: () => Promise<AiAdmin>, said?: string) => Promise<AiAdmin | null>;
 
 /** Where the answers come from, and who may ask how often. Until it is switched on nobody sees any of it. */
-export function Ai({ say }: { say: Say }) {
+export function Ai({ say, alone = false }: { say: Say; alone?: boolean }) {
   const [ai, setAi] = useState<AiAdmin | null>(null);
   const act = useCallback<Act>(
     (what, said = tx('settings.saved')) =>
@@ -36,12 +36,12 @@ export function Ai({ say }: { say: Say }) {
 
   return (
     <>
-      <Row label={tx('admin.aiOn')} hint={tx(ai.on && !ai.providers.some((p) => p.on) ? 'admin.aiNeedsProvider' : 'admin.aiOnHint')}>
-        <Switch label={tx('admin.aiOn')} on={ai.on} set={(on) => void act(() => api.setAi(on))} />
+      <Row label={tx(alone ? 'settings.aiAloneOn' : 'admin.aiOn')} hint={tx(ai.on && !ai.providers.some((p) => p.on) ? 'admin.aiNeedsProvider' : 'admin.aiOnHint')}>
+        <Switch label={tx(alone ? 'settings.aiAloneOn' : 'admin.aiOn')} on={ai.on} set={(on) => void act(() => api.setAi(on))} />
       </Row>
       <Providers all={ai.providers} act={act} />
-      <AiGroups ai={ai} act={act} />
-      <AiPeople ai={ai} act={act} />
+      {!alone && <AiGroups ai={ai} act={act} />}
+      {!alone && <AiPeople ai={ai} act={act} />}
       <AiUsage stamp={ai} />
     </>
   );

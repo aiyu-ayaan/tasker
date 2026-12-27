@@ -358,7 +358,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
       label: tx('rowMenu.newSubproject'),
       onSelect: () => void store.addProject(tx('rowMenu.subprojectName'), p.mode, p.id).then((id) => id && store.setEditProject(id)),
     },
-    { label: tx('share.menu'), onSelect: () => store.setSharing(p.id) },
+    ...(store.local ? [] : [{ label: tx('share.menu'), onSelect: () => store.setSharing(p.id) }]),
     // With copies on GitHub it is on their page. Without, what is encrypted still has to be reached, and what lies in it.
     ...(notePath(ws.projects, p.id).some((x) => x.sealed) && !store.github?.on ? [{ label: tx('sealing.menu'), onSelect: () => store.showEncryption(p.id) }] : []),
     ...(store.github?.on ? [{ label: tx('githubUi.menu'), onSelect: () => store.showGithub(p.id) }] : []),

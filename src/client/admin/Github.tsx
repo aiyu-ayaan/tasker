@@ -7,7 +7,7 @@ import type { Say } from './Admin.js';
 import { ProviderForm } from './SignIn.js';
 
 /** Whether people may keep their projects on GitHub, and what it takes. */
-export function Github({ say }: { say: Say }) {
+export function Github({ say, alone = false }: { say: Say; alone?: boolean }) {
   const [info, setInfo] = useState<GithubAdmin | null>(null);
   const [server, setServer] = useState<ServerInfo | null>(null);
   useEffect(() => {
@@ -36,7 +36,7 @@ export function Github({ say }: { say: Say }) {
 
   return (
     <>
-      {info.ready ? (
+      {info.ready && !alone ? (
         <p className="pf-hint">
           {tx('admin.githubReady')} <a href="#signIn">{tx('admin.githubChange')}</a>
         </p>
@@ -58,18 +58,21 @@ export function Github({ say }: { say: Say }) {
           </div>
         </section>
       )}
-      <Row label={tx('admin.githubOn')} hint={tx(info.ready ? 'admin.githubOnHint' : 'admin.githubOnBlocked')}>
+      <Row label={tx(alone ? 'settings.githubAloneOn' : 'admin.githubOn')} hint={tx(info.ready ? (alone ? 'settings.githubAloneHint' : 'admin.githubOnHint') : 'admin.githubOnBlocked')}>
         <input
           type="checkbox"
           role="switch"
           className="set-switch"
-          aria-label={tx('admin.githubOn')}
+          aria-label={tx(alone ? 'settings.githubAloneOn' : 'admin.githubOn')}
           checked={info.on && info.ready}
           disabled={!info.ready}
-          onChange={(e) => void api.turnGithub(e.target.checked).then(setInfo, failed)}
+          onChange={(e) => void api.turnGithub(e.target.checked).then((now) => {
+            setInfo(now);
+            if (alone) say(tx('settings.saved'));
+          }, failed)}
         />
       </Row>
-      <div className="admin-grid">
+      {!alone && <div className="admin-grid">
         <section className="admin-card">
           <h3>{tx('admin.githubMeans')}</h3>
           <ul>
@@ -92,7 +95,7 @@ export function Github({ say }: { say: Say }) {
             </Row>
           ))}
         </section>
-      </div>
+      </div>}
     </>
   );
 }

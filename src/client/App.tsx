@@ -126,6 +126,7 @@ export function App() {
           }
         }
         void localCopy.signedIn(r.account);
+        useStore.setState({ local: !!r.account?.local });
         setAccount(r.account);
         // How connecting an account elsewhere went; without anyone signed in, the sign-in screen says it.
         const news = oauthNews();

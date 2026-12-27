@@ -398,6 +398,8 @@ type State = {
   /** Takes oneself off the list of a project or page somebody else shared. */
   leave: (id: string) => Promise<void>;
   setSharing: (id: string | null) => void;
+  /** The desktop app runs the server for one person: nobody to share with. */
+  local: boolean;
   showEncryption: (id: string | null) => void;
   /** `null` until asked, and without a session of one's own. */
   github: Github | null;
@@ -523,6 +525,7 @@ export const useStore = create<State>((set, get) => ({
     }
   },
   setSharing: (sharing) => set({ sharing }),
+  local: false,
   showEncryption: (encryption) => set({ encryption }),
   github: null,
   // Without an answer the feature just stays away.

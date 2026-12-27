@@ -30,7 +30,7 @@ export function noteMenu(note: Note): MenuItem[] {
     .filter((n) => n.projectId === note.projectId && n.parentId === note.parentId)
     .sort((a, b) => a.order - b.order);
   const above = beside[beside.findIndex((n) => n.id === note.id) - 1];
-  const share: MenuItem[] = roleIn(s, note.projectId) === 'owner'
+  const share: MenuItem[] = s.local ? [] : roleIn(s, note.projectId) === 'owner'
     ? [{ label: tx('share.menu'), onSelect: () => s.setSharing(note.id) }]
     : [{ label: tx('share.copyLink'), onSelect: () => void copyLink(note.id) }];
   if (!mayEdit(s, note.projectId)) return share;

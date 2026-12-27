@@ -40,7 +40,7 @@ import { sealer } from './sealer.js';
  */
 export const CLIENT_ID = Math.random().toString(36).slice(2, 10);
 
-export type Account = { id: string; email: string; name: string; avatar: string; admin: boolean; owner: boolean };
+export type Account = { id: string; email: string; name: string; avatar: string; admin: boolean; owner: boolean; /** The desktop app runs the server for one person: no sign-in and nobody to share with. */ local?: boolean };
 
 /** An account elsewhere to sign in with; the names stand in `login.with.*`. */
 export type Provider = 'google' | 'github' | 'microsoft';
