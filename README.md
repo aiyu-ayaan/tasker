@@ -137,8 +137,17 @@ All data in the pictures is made up (`pnpm demo`).
 
 ## Download
 
-Get the apps from [Releases](https://github.com/aiyu-ayaan/tasker/releases). The desktop and Android apps ask for the
-address of your server on first start.
+Get the apps from [Releases](https://github.com/aiyu-ayaan/tasker/releases). The Android app asks for the
+address of your server on first start. The desktop app asks how you want to use it:
+
+| | On this computer | With a server |
+| --- | --- | --- |
+| For | One person, no account | Several people |
+| Your data | In a folder on this computer | On the server |
+| Tasks, plan, pages, diagrams, design book | Yes | Yes |
+| AI, GitHub sync, agents over MCP | Yes, set up in Settings | Yes, set up by the administrator |
+| Sharing, writing together, web and Android | No | Yes |
+| Automatic backups | No: copy the folder (menu Server, "Open the data folder") while Tasker is closed | Yes |
 
 They look for new releases at start and install them after you confirm (the AppImage, the Windows installer and the
 APK). Switch that off, or pick the alpha, beta or stable channel, in Settings. The web app only says that the server

@@ -24,7 +24,8 @@
     "loadtest": "tsx live/loadtest.ts",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "desktop": "electron .",
-    "desktop:dist": "electron-builder",
+    "build:desktop": "esbuild src/server/index.ts --bundle --platform=node --format=esm --external:better-sqlite3 --external:@node-rs/argon2 --external:@resvg/resvg-js --outfile=dist/desktop/server.mjs --banner:js=\"import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);\" && node -e \"require('fs').copyFileSync('package.json', 'dist/desktop/package.json')\"",
+    "desktop:dist": "pnpm build && pnpm build:desktop && electron-builder",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
@@ -112,6 +113,16 @@
       "src/shared/updates.mjs",
       "package.json",
       "!node_modules/**"
+    ],
+    "extraResources": [
+      { "from": "dist/client", "to": "local/dist/client" },
+      { "from": "dist/desktop/server.mjs", "to": "local/dist/desktop/server.mjs" },
+      { "from": "db/migrations", "to": "local/db/migrations" },
+      { "from": "dist/desktop/package.json", "to": "local/package.json" },
+      { "from": "node_modules/better-sqlite3", "to": "local/node_modules/better-sqlite3", "filter": ["package.json", "LICENSE", "lib/**", "prebuilds/${platform}-${arch}.node"] },
+      { "from": "node_modules/@node-rs", "to": "local/node_modules/@node-rs" },
+      { "from": "node_modules/@resvg", "to": "local/node_modules/@resvg" },
+      { "from": "node_modules/@excalidraw/excalidraw/dist/prod/fonts", "to": "local/node_modules/@excalidraw/excalidraw/dist/prod/fonts", "filter": ["!Xiaolai/**"] }
     ],
     "icon": "electron/icon.png",
     "linux": {
