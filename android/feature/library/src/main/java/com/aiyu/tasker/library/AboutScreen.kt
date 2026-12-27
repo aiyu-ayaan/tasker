@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,9 +34,16 @@ private const val SOURCE = "https://github.com/$REPOSITORY"
 fun AboutScreen(onBack: (() -> Unit)?) {
     val context = LocalContext.current
     val shell = LocalShell.current
+    val alone = shell.tasker.state.collectAsState().value.account?.local == true
     val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
     SettingsPage(stringResource(R.string.about), onBack, {
-        Block("Tasker") { Text(stringResource(R.string.about_version, info.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(info).toInt())) }
+        Block("Tasker") {
+            Text(stringResource(R.string.about_version, info.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(info).toInt()))
+            if (alone) {
+                Text(stringResource(R.string.about_single_user), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.about_single_user_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }, {
         SectionTitle(stringResource(R.string.about_developer))
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {

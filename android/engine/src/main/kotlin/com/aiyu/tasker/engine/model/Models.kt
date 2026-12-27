@@ -274,7 +274,15 @@ data class Settings(
 /* ------------------------------------------------------------ What the server answers */
 
 @Serializable
-data class Account(val id: String, val email: String, val name: String = "", val avatar: String = "", val admin: Boolean = false)
+data class Account(
+    val id: String,
+    val email: String,
+    val name: String = "",
+    val avatar: String = "",
+    val admin: Boolean = false,
+    /** The server runs for one person alone, without accounts and sharing. */
+    val local: Boolean = false,
+)
 
 /** An avatar that begins like this is the address of a picture, anything else is an emoji. As in `src/shared/avatar.ts`. */
 const val AVATARS = "/api/avatars/"

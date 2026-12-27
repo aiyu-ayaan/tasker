@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { version, buildNumber } from '../../../package.json';
 import { REPO } from '../../shared/updates.mjs';
 import { tx } from '../../shared/i18n/index.js';
+import { useStore } from '../store.js';
 import { Licences } from './Licences.js';
 import { Row } from './setParts.js';
 import { UpdateSettings } from './Updates.js';
@@ -22,6 +23,7 @@ function Link({ label, hint, href }: { label: string; hint: string; href: string
 export function About({ licences, setLicences }: { licences: boolean; setLicences: (open: boolean) => void }) {
   const opener = useRef<HTMLButtonElement>(null);
   const read = useRef(false);
+  const local = useStore((s) => s.local);
   useEffect(() => {
     if (read.current && !licences) opener.current?.focus();
     read.current = licences;
@@ -34,6 +36,11 @@ export function About({ licences, setLicences }: { licences: boolean; setLicence
         <Row label={tx('settings.version')}>
           <span className="muted">{tx('about.versionBuild', version, buildNumber)}</span>
         </Row>
+        {local && (
+          <Row label={tx('about.edition')} hint={tx('about.singleUserHint')}>
+            <span className="muted">{tx('about.singleUser')}</span>
+          </Row>
+        )}
 
         <UpdateSettings />
 
