@@ -321,6 +321,14 @@ const backspaceQuestion: Command = (state, dispatch) => {
   return setBlockType(N.paragraph)(state, dispatch);
 };
 
+/** Ctrl+A inside code takes the code, not the whole page. */
+export const selectCode: Command = (state, dispatch) => {
+  const { $from, $to } = state.selection;
+  if (!$from.parent.type.spec.code || !$from.sameParent($to)) return false;
+  dispatch?.(state.tr.setSelection(TextSelection.create(state.doc, $from.start(), $from.end())));
+  return true;
+};
+
 /** Together with others only one's own steps are undone. */
 const together = (alone: Command, live: Command): Command => (state, dispatch, view) =>
   (ySyncPluginKey.getState(state) ? live : alone)(state, dispatch, view);
@@ -328,6 +336,7 @@ const together = (alone: Command, live: Command): Command => (state, dispatch, v
 export function designKeymap(env: EditorEnv): Plugin[] {
   return [
     keymap({
+      'Mod-a': selectCode,
       'Mod-z': together(undo, undoCommand),
       'Shift-Mod-z': together(redo, redoCommand),
       'Mod-y': together(redo, redoCommand),
