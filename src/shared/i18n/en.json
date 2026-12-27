@@ -2408,6 +2408,7 @@
   "notes.backTo": "Back to “{0}”",
   "notes.icon": "Icon",
   "notes.otherIcon": "Or paste an emoji",
+  "notes.searchEmoji": "Search or paste an emoji",
   "notes.removeIcon": "Remove icon",
   "notes.path": "Path of the page",
   "notes.edited": "Edited {0}",

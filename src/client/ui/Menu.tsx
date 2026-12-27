@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { useBackClose } from '../back.js';
 import { useStore } from '../store.js';
+import { EmojiPicker } from './EmojiPicker.js';
 
 /**
  * Das Aufklappmenü aus dem Prototyp. Es hängt an einem Knopf, klemmt sich an
@@ -11,6 +12,8 @@ import { useStore } from '../store.js';
  */
 export type MenuItem =
   | { sep: true }
+  /** Every emoji, with a search. */
+  | { emoji: string; onPick: (emoji: string) => void }
   | { head: string }
   /** Eine Zeile kleiner Knöpfe statt untereinander – im Prototyp die Priorität. */
   | { label: string; chips: { label: string; on?: boolean; onSelect: () => void }[] }
@@ -91,7 +94,7 @@ export function useMenu(): Menu {
 const buttonsOf = (level: HTMLElement): HTMLButtonElement[] =>
   [
     ...level.querySelectorAll<HTMLButtonElement>(
-      ':scope > .ctx-i, :scope > .ctx-wrap > .ctx-i, :scope > .ctx-chips > button',
+      ':scope > .ctx-i, :scope > .ctx-wrap > .ctx-i, :scope > .ctx-chips > button, :scope > .ctx-emoji > .ctx-emoji-grid > button',
     ),
   ].filter((b) => !b.disabled);
 
@@ -282,6 +285,19 @@ function Items({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
                 const value = e.currentTarget.value.trim();
                 if (!value) return;
                 item.onSubmit(value);
+                onClose();
+              }}
+            />
+          );
+        }
+
+        if ('emoji' in item) {
+          return (
+            <EmojiPicker
+              key={i}
+              current={item.emoji}
+              onPick={(e) => {
+                item.onPick(e);
                 onClose();
               }}
             />

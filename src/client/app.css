@@ -3885,6 +3885,38 @@ button.prop:hover {
   border-color: var(--accent);
 }
 
+/* A fixed height: the submenu is placed before the list has arrived. */
+.ctx-emoji {
+  width: 300px;
+}
+
+.ctx-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  align-content: start;
+  height: 220px;
+  overflow: auto;
+}
+
+.ctx-emoji-grid button {
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.ctx-emoji-grid button:hover,
+.ctx-emoji-grid button:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.ctx-emoji-grid button.on {
+  background: var(--accent);
+}
+
 .ctx-wrap {
   position: relative;
 }
