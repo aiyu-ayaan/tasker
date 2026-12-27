@@ -69,10 +69,10 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
     val save = stringResource(R.string.save)
     val forever = stringResource(R.string.delete_forever)
     val foreverText = stringResource(R.string.delete_forever_project, p.name)
-    return listOf(
+    return listOfNotNull(
         open,
         MenuItem.Entry(stringResource(R.string.new_subproject)) { shell.open(Layer.NewProject(id)) },
-        MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) },
+        MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) }.takeIf { state.account?.local != true },
     ) + listOfNotNull(
         // `onPage` first: beside a rail it also takes away the screens that lie over the view.
         MenuItem.Entry(stringResource(R.string.github_keep)) { onPage(); shell.open(Layer.GithubKeep(id)) }.takeIf { state.github?.on == true },
@@ -125,15 +125,17 @@ fun noteMenu(shell: Shell, id: String, addPage: (Project?, Note?) -> Unit): List
     val note = notes.find { it.id == id } ?: return emptyList()
     val t = shell.tasker
     val copy = rememberCopy()
-    val share = if (state.owns(note.projectId)) MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) }
+    // Nobody else reaches the server of one person alone.
+    val share = if (state.account?.local == true) null
+    else if (state.owns(note.projectId)) MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) }
     else MenuItem.Entry(stringResource(R.string.copy_link)) { copy(t.api.shareLink(id)) }
-    if (!state.mayEdit(note.projectId)) return listOf(share)
+    if (!state.mayEdit(note.projectId)) return listOfNotNull(share)
     val sub = MenuItem.Entry(stringResource(R.string.add_subpage)) { addPage(null, note) }
     // Its place and the trash are a matter of the project, which is not open here.
-    if (state.file == id) return listOf(sub, share)
+    if (state.file == id) return listOfNotNull(sub, share)
     val beside = notes.filter { it.projectId == note.projectId && it.parentId == note.parentId }.sortedBy { it.order }
     val above = beside.getOrNull(beside.indexOf(note) - 1)
-    return listOf(
+    return listOfNotNull(
         sub, share, MenuItem.Line,
         MenuItem.Entry(stringResource(R.string.move_up), enabled = t.canMoveBy(id, -1)) { t.moveBy(id, -1) },
         MenuItem.Entry(stringResource(R.string.move_down), enabled = t.canMoveBy(id, 1)) { t.moveBy(id, 1) },

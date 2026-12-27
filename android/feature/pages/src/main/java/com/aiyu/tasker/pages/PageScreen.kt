@@ -91,7 +91,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                     } else PeopleHere(state)
                     if (!canWrite) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
                     if (beside) IconButton({ shell.tasker.step { shell.tasker.setView(View.Notes); shell.tasker.openNote(id) } }) { Icon(Icons.Rounded.OpenInFull, stringResource(R.string.full_size)) }
-                    IconButton({ if (owns) shell.open(Layer.Share(id)) else copy(shell.tasker.api.shareLink(id)) }) { Icon(Icons.Rounded.Share, stringResource(if (owns) R.string.share_menu else R.string.copy_link)) }
+                    if (state.account?.local != true) IconButton({ if (owns) shell.open(Layer.Share(id)) else copy(shell.tasker.api.shareLink(id)) }) { Icon(Icons.Rounded.Share, stringResource(if (owns) R.string.share_menu else R.string.copy_link)) }
                     IconButton({ shell.menu(menuTitle) { noteMenu(shell, id) { p, n -> addPage(shell, p?.id ?: n!!.projectId, n?.id) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                 },
                 colors = if (beside) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors(),

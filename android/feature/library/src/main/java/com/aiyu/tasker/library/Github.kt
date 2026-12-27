@@ -94,7 +94,7 @@ fun GithubKeepScreen(state: TaskerState, projectId: String, onBack: () -> Unit) 
         // Only the web client turns it on and off: that takes writing every text and file anew.
         if (github != null && shown == null) Block(stringResource(R.string.github_sealing)) {
             Text(stringResource(if (t.isSealed(projectId)) R.string.github_sealing_on else R.string.github_sealing_off))
-            Quiet(stringResource(R.string.github_sealing_where))
+            if (state.account?.local != true) Quiet(stringResource(R.string.github_sealing_where))
         }
     })
 }

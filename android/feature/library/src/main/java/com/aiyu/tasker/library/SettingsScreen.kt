@@ -76,8 +76,11 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null
             Entry(stringResource(R.string.appearance), stringResource(R.string.appearance_hint), Icons.Rounded.Palette, to(Part.Appearance))
             if (account != null) {
                 val asks = state.agents?.pending?.size ?: 0
-                if (state.agents == null) Entry(stringResource(R.string.tokens), stringResource(R.string.tokens_short), Icons.Rounded.Key, to(Part.Tokens))
-                else Entry(stringResource(R.string.agents), if (asks > 0) pluralStringResource(R.plurals.agents_waiting, asks, asks) else stringResource(R.string.agents_short), { BadgedBox({ if (asks > 0) Badge { Text(asks.toString()) } }) { Icon(Icons.Rounded.SmartToy, null) } }, to(Part.Tokens))
+                // The server in this app answers to this app only.
+                if (!account.local) {
+                    if (state.agents == null) Entry(stringResource(R.string.tokens), stringResource(R.string.tokens_short), Icons.Rounded.Key, to(Part.Tokens))
+                    else Entry(stringResource(R.string.agents), if (asks > 0) pluralStringResource(R.plurals.agents_waiting, asks, asks) else stringResource(R.string.agents_short), { BadgedBox({ if (asks > 0) Badge { Text(asks.toString()) } }) { Icon(Icons.Rounded.SmartToy, null) } }, to(Part.Tokens))
+                }
                 if (state.github?.on == true) Entry(stringResource(R.string.github_sync), stringResource(R.string.github_sync_hint), Icons.Rounded.CloudSync, to(Part.Github))
                 Entry(stringResource(R.string.codecks), stringResource(R.string.codecks_short), Icons.Rounded.FileUpload, to(Part.Import))
             }
