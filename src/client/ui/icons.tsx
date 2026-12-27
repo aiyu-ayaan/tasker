@@ -176,7 +176,13 @@ const RANK: Record<string, number> = {
   open: 6,
 };
 
-/** Ein durchgehender Balken, ein Abschnitt je Checklisten-Punkt und Blatt-Aufgabe. */
+/** The narrowest bar has room for this many pieces of their own; more would run out of it. */
+const MAX_PIECES = 18;
+
+/**
+ * Ein durchgehender Balken, ein Abschnitt je Checklisten-Punkt und Blatt-Aufgabe.
+ * With many of them one per colour, as wide as its share (`SegBar` in `Status.kt` does the same).
+ */
 export function SegBar({ segments, className = '' }: { segments: Segment[]; className?: string }) {
   if (!segments.length) return null;
 
@@ -194,9 +200,9 @@ export function SegBar({ segments, className = '' }: { segments: Segment[]; clas
 
   return (
     <span className={`segbar ${className}`} title={title} role="img" aria-label={title}>
-      {classes.map((c, i) => (
-        <span key={i} className={`sg ${c}`} />
-      ))}
+      {classes.length > MAX_PIECES
+        ? Object.entries(counts).map(([c, n]) => <span key={c} className={`sg ${c}`} style={{ flexGrow: n }} />)
+        : classes.map((c, i) => <span key={i} className={`sg ${c}`} />)}
     </span>
   );
 }
