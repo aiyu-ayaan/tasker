@@ -14,6 +14,7 @@ const REPO = 'https://packages.termux.dev/apt/termux-main/';
 const cache = join(homedir(), '.cache/tasker-android-node');
 const ABIS = { 'arm64-v8a': ['aarch64', 'aarch64-linux-android26'], x86_64: ['x86_64', 'x86_64-linux-android26'] };
 const LIBS = ['libz.so.1', 'libcares.so', 'libsqlite3.so', 'libcrypto.so.', 'libssl.so.', 'libicui18n.so.', 'libicuuc.so.', 'libicudata.so.', 'libc++_shared.so'];
+const PACKAGES = ['nodejs-lts', 'libc++', 'openssl', 'c-ares', 'libicu', 'libsqlite', 'zlib'];
 const abis = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ABIS);
 
 const run = (cmd, args, cwd) => promisify(execFile)(cmd, args, { cwd });
@@ -32,7 +33,7 @@ async function node(arch, lib) {
   const all = new Map(index.split('\n\n').map((b) => Object.fromEntries([...b.matchAll(/^([\w-]+): (.*)$/gm)].map((m) => [m[1], m[2]]))).map((p) => [p.Package, p]));
   const files = mkdtempSync(join(tmpdir(), 'tasker-node-'));
   await Promise.all(
-    ['nodejs-lts', 'libc++', 'openssl', 'c-ares', 'libicu', 'libsqlite', 'zlib'].map(async (name) => {
+    PACKAGES.map(async (name) => {
       const p = all.get(name);
       const deb = join(cache, p.SHA256 + '.deb');
       if (!existsSync(deb)) {
@@ -46,6 +47,9 @@ async function node(arch, lib) {
   );
   const usr = join(files, 'data/data/com.termux/files/usr');
   const there = readdirSync(join(usr, 'lib'));
+  // For `pnpm licences`. Node's text names what it is built from too.
+  const about = PACKAGES.map((name) => ({ name, version: all.get(name).Version, url: all.get(name).Homepage }));
+  writeFileSync(join(out, 'licences.json'), JSON.stringify({ about, node: readFileSync(join(usr, 'share/doc/nodejs-lts/copyright'), 'utf8') }));
   const found = LIBS.map((l) => there.find((f) => f === l || (l.endsWith('.') && f.startsWith(l) && /^\d+$/.test(f.slice(l.length)))) ?? fail(`no ${l}`));
   for (const [from, to] of [[join(usr, 'bin/node'), 'libnode.so'], ...found.map((f) => [join(usr, 'lib', f), plain(f)])]) {
     let data = readFileSync(realpathSync(from)).toString('latin1');

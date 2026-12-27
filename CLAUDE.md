@@ -30,7 +30,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 | `pnpm docker:up` / `docker:down` / `docker:logs` | Compose |
 | `pnpm dev:live` / `dev:live:stop` | live server for `pnpm dev` (Docker; needs `LIVE_SECRET` in `.env`) |
 | `cargo test` in `live/` | Rust tests; `cargo build` there also enables `src/server/live.test.ts` |
-| `pnpm licences` | writes `src/shared/licences/licences.json` anew; after changing a dependency (needs cargo and the Android SDK) |
+| `pnpm android:server [abi…]` | packs Node and the server into `dist/android` for the Android app (needs the NDK); the APK takes it along if it is there |
+| `pnpm licences` | writes `src/shared/licences/licences.json` anew; after changing a dependency (needs cargo, the Android SDK and `dist/android`) |
 | `pnpm ai-services` | fetches the AI services, models and prices for `/admin` anew (`aiServices.json`); before each release |
 | `pnpm loadtest [people] [seconds] [rough]` | many editors in one note; needs `cargo build --release` |
 

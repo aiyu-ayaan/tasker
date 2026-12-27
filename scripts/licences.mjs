@@ -1,7 +1,7 @@
 /**
  * Writes `src/shared/licences/licences.json`: every library the apps ship, with the licence texts they come with.
  * Reads only what is installed (node_modules, the cargo registry, the libraries of Gradle) and never guesses: a licence that
- * cannot be read is listed as unknown. Run `pnpm licences` after changing a dependency, on a computer that builds all parts.
+ * cannot be read is listed as unknown. Run `pnpm android:server` and `pnpm licences` after changing a dependency, on a computer that builds all parts.
  * shortcut: of native npm packages only the one for this platform is listed, until pnpm installs all of them.
  */
 import { execFileSync } from 'node:child_process';
@@ -125,13 +125,23 @@ function android() {
   });
 }
 
+/** Node and its libraries, which `pnpm android:server` packs. Its own text has those of ICU, OpenSSL, zlib and c-ares. */
+function onDevice() {
+  const { about, node } = JSON.parse(readFileSync(join(ROOT, 'dist/android/licences.json'), 'utf8'));
+  const known = { 'nodejs-lts': ['Node.js', 'MIT'], 'libc++': ['libc++', 'Apache-2.0 WITH LLVM-exception', 'llvm'], openssl: ['OpenSSL', 'Apache-2.0'], 'c-ares': ['c-ares', 'MIT'], libicu: ['ICU', 'Unicode-3.0'], libsqlite: ['SQLite', 'Public domain'], zlib: ['zlib', 'Zlib'] };
+  return about.map(({ name, version, url }) => {
+    const [title, licence, dir] = known[name];
+    return { name: title, version, licence, url: web(url), texts: dir ? addedTexts({ dir }) : name === 'libsqlite' ? [] : text(node) };
+  });
+}
+
 /* ---- Together */
 
 const parts = {
   app: npm(),
   live: cargo('live', 'x86_64-unknown-linux-gnu'),
   // Mermaid lies in the assets of the editor.
-  android: [...android(), ...cargo('android/ydoc/rust', 'aarch64-linux-android'), ...npm(['mermaid'])],
+  android: [...android(), ...onDevice(), ...cargo('android/ydoc/rust', 'aarch64-linux-android'), ...npm(['mermaid'])],
 };
 // The Apache licence is the same words everywhere, so one copy serves whoever came without it. Others name their authors.
 const apache = texts.findIndex((t) => /^\s*Apache License\s+Version 2\.0, January 2004/.test(t) && /END OF TERMS AND CONDITIONS/.test(t));

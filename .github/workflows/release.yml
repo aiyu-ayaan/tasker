@@ -343,6 +343,17 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
       - run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
       - run: cargo install cargo-ndk --locked
+      # The server for one person alone. Only for phones of today: each processor adds about 35 MB, and without it the app
+      # does not offer to work alone.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable && pnpm install --frozen-lockfile && pnpm android:server arm64-v8a
+        working-directory: .
+        env:
+          DWELL_URL: ${{ secrets.DWELL_URL }}
+          DWELL_APP_KEY: ${{ secrets.DWELL_APP_KEY }}
+          TASKER_GITHUB_CLIENT_ID: ${{ secrets.OAUTH_GITHUB_CLIENT_ID }}
       # The same keystore.properties a local release build reads (app/build.gradle.kts).
       - name: Keystore
         env:
