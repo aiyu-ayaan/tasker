@@ -42,6 +42,7 @@ import { SearchButton, SearchPalette } from './ui/Search.js';
 import { PeopleHere, PresentContext } from './ui/People.js';
 import { usePresence } from './presence.js';
 import { AskItem } from './ui/AskItem.js';
+import { Diagrams } from './ui/Diagrams.js';
 import { LinkCard } from './ui/LinkCard.js';
 import { QuickAdd } from './ui/QuickAdd.js';
 import { useWheelScrollX } from './ui/wheelX.js';
@@ -561,6 +562,7 @@ function Shell({
           )}
           {view === 'plan' && <Outline ws={ws} view="plan" />}
           {view === 'timeline' && <Timeline ws={ws} />}
+          {view === 'diagrams' && <Diagrams />}
           {view === 'bilder' && <Gallery />}
           {view === 'archive' && <ArchiveView />}
           {view === 'trash' && <TrashView ws={ws} />}
@@ -697,7 +699,7 @@ function Tabs({
   }, [view]);
   return (
     <nav className="tabs" aria-label={tx('app.view')} ref={nav}>
-      {TABS.filter((v) => !FILE || (v !== 'bilder' && v !== 'archive')).filter((v) => tasks || !onlyTasks(v)).map((v) => (
+      {TABS.filter((v) => !FILE || (v !== 'diagrams' && v !== 'bilder' && v !== 'archive')).filter((v) => tasks || !onlyTasks(v)).map((v) => (
         <Tab key={v} view={v} on={view === v} onClick={() => onSelect(v)} />
       ))}
       {ink && (

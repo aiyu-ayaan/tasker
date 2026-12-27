@@ -1,0 +1,62 @@
+.diagrams {
+  padding: 16px;
+}
+.diagrams > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.diagrams > header p {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--muted);
+}
+.diagrams ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.diagrams li {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.diagram-face {
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: 220px;
+  padding: 12px;
+  overflow: hidden;
+}
+.diagram-face img.diagram {
+  max-height: 196px;
+  width: auto;
+}
+.diagram-name {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.diagram-name:hover {
+  background: var(--hover);
+}
+.diagram-name span {
+  color: var(--muted);
+  font-size: 0.85em;
+}
