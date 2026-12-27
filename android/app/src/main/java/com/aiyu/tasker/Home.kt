@@ -222,10 +222,14 @@ fun Home(state: TaskerState) {
     if (panes.beside > 0) wide = panes.beside
     val folding = updateTransition(fixed, "projects")
     val opening = updateTransition(beside != null, "beside")
+    val resizing = folding.currentState != folding.targetState || opening.currentState != opening.targetState
+    // The last step of the width counts too, and it comes together with the end.
+    var settled by remember { mutableStateOf(true) }
+    LaunchedEffect(resizing) { if (resizing) settled = false else { delay(200); settled = true } }
     val content: @Composable () -> Unit = {
         SharedTransitionLayout {
             val shared = this
-            CompositionLocalProvider(LocalViewed provides viewer?.let { it.images[it.index].key }, LocalResizing provides (folding.currentState != folding.targetState || opening.currentState != opening.targetState)) {
+            CompositionLocalProvider(LocalViewed provides viewer?.let { it.images[it.index].key }, LocalResizing provides (resizing || !settled)) {
                 Row(Modifier.background(MaterialTheme.colorScheme.surface).then(if (viewer != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                     if (rail) Rail(state, views, add, !side && (itemOpen != null || state.note != null)) {
                         if (panes.widths == Widths.Large) shell.tasker.setProjectsFolded(!state.projectsFolded) else scope.launch { drawer.open() }
@@ -251,7 +255,8 @@ fun Home(state: TaskerState) {
                                 }
                             }
                         }
-                        opening.AnimatedVisibility({ it }, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                        // Swiped away it is out of sight already: closing it once more would only squeeze the list again.
+                        opening.AnimatedVisibility({ it }, enter = expandHorizontally() + fadeIn(), exit = if (swipe.aside) ExitTransition.None else shrinkHorizontally() + fadeOut()) {
                             var last by remember { mutableStateOf(beside) }
                             if (beside != null) last = beside
                             Surface(Modifier.width(wide.dp).fillMaxHeight().then(swipe.side).pane(stringResource(R.string.pane_side)), color = MaterialTheme.colorScheme.surfaceContainerLow) {

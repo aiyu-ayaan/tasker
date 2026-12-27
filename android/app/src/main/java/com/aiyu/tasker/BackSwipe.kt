@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val OUT = 250
@@ -128,8 +127,8 @@ internal fun <S : Any> rememberBackSwipe(scene: S, enabled: Boolean, before: () 
             }
             goBack()
             if (moves) swipe.state.snapTo(target)
-            // A part that closes shrinks away where it has slid to.
-            else if (slides && targetSide == null) delay(400)
+            // Until it is gone: back in its place it would flash.
+            else if (slides && targetSide == null) repeat(3) { withFrameNanos {} }
             if (!moves && !slides) {
                 swipe.pull.snapTo(0f)
                 swipe.gone.animateTo(0f, tween(OUT))
