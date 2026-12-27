@@ -123,6 +123,13 @@ describe('Editor: the blocks of the / menu', () => {
     assert.equal(parseMarkdown(odd).textContent, 'see a] b');
   });
 
+  it('makes a checklist of every selected line, and of no other', () => {
+    const doc = parseMarkdown('one\n\ntwo\n\nthree');
+    let state = EditorState.create({ doc, selection: TextSelection.create(doc, 2, 8) });
+    toggleList(N.bullet_list, false)(state, (tr) => (state = state.apply(tr)));
+    assert.equal(serializeMarkdown(state.doc), '- [ ] one\n- [ ] two\n\nthree');
+  });
+
   it('columns keep every entry a column', () => {
     assert.equal(run('', '', makeColumns(2)), '- ▥ Column 1\n- ▥ Column 2');
     const two = '- ▥ One\n\n  Body\n\n  - a\n  - b\n\n- ▥ Two';

@@ -617,7 +617,7 @@
   content: '';
   position: absolute;
   left: -20px;
-  top: 0.42em;
+  top: calc((1lh - 12px) / 2);
   width: 12px;
   height: 12px;
   border: 1.5px solid var(--line-strong);
@@ -633,7 +633,7 @@
   content: '';
   position: absolute;
   left: -20px;
-  top: 0.42em;
+  top: calc((1lh - 12px) / 2);
   width: 12px;
   height: 12px;
   background: var(--surface);

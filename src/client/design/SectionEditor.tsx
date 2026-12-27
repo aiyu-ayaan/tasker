@@ -417,7 +417,7 @@ export function SectionEditor({
     }
     const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼');
     let next: Menu | null = null;
-    const slash = /(?:^|\s)\/((?:[\p{L}\d][\p{L}\d ]{0,20})?)$/u.exec(before);
+    const slash = /(?:^|\s)\/((?:[\p{L}\d][\p{L}\d -]{0,20})?)$/u.exec(before);
     const bracket = /(?:^|[^!])\[\[([^\[\]\n￼]{0,60})$/.exec(before);
     const person = /(?:^|\s)@((?:[\p{L}\d][^\n￼@]{0,30})?)$/u.exec(before);
     const dollar = /(^|[^\w$])\$([^\s$￼]{0,40})$/.exec(before);

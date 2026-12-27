@@ -105,7 +105,10 @@ export function toggleList(type: NodeType, checked: boolean | null = null): Comm
     if (checked !== null && dispatch) {
       const $p = tr.doc.resolve(tr.mapping.map($from.pos));
       const di = inType($p, N.list_item);
-      if (di >= 0) tr.setNodeMarkup($p.before(di), null, { checked: false });
+      // Several blocks at once become an entry each.
+      if (di > 0) tr.doc.nodesBetween($p.pos, Math.max($p.pos, tr.mapping.map(state.selection.to)), (n, pos, parent) => {
+        if (parent === $p.node(di - 1)) tr.setNodeMarkup(pos, null, { ...n.attrs, checked: false });
+      });
     }
     dispatch?.(tr.scrollIntoView());
     return true;
