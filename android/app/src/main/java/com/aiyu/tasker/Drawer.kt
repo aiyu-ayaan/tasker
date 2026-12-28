@@ -25,6 +25,7 @@ import com.aiyu.tasker.engine.logic.*
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.store.*
 import com.aiyu.tasker.pages.addPage
+import com.aiyu.tasker.pages.askPage
 import com.aiyu.tasker.plan.FoldButton
 import com.aiyu.tasker.ui.*
 import com.aiyu.tasker.ui.R
@@ -81,7 +82,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
                 // Beside a rail the two buttons stand without a gap between them.
                 val folds = pages.isNotEmpty() || node.kids.isNotEmpty()
                 if (adds || folds) Row(horizontalArrangement = Arrangement.spacedBy(if (rail) 0.dp else 12.dp)) {
-                    if (adds) IconButton({ addPage(shell, p.id, null); onDone() }, drag.exempt) { Icon(Icons.Rounded.Add, stringResource(R.string.new_page_in, p.name)) }
+                    if (adds) { val add = stringResource(R.string.new_page_in, p.name); IconButton({ askPage(shell, add, p.id, null, onDone) }, drag.exempt) { Icon(Icons.Rounded.Add, add) } }
                     if (folds) FoldButton(closed, p.name) { t.setCollapsed(p.id, it) }
                 }
             }
@@ -152,7 +153,7 @@ private fun Me(account: Account?, asks: Int, open: (Layer) -> Unit) = Row(Modifi
 internal fun SettingsIcon(asks: Int) = BadgedBox({ if (asks > 0) Badge { Text(asks.toString()) } }) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
 
 private fun pageMenu(n: Note, shell: Shell, onDone: () -> Unit) =
-    shell.menu(n.title) { noteMenu(shell, n.id) { p, x -> addPage(shell, p?.id ?: x!!.projectId, x?.id); onDone() } }
+    shell.menu(n.title) { noteMenu(shell, n.id) { p, x, c -> addPage(shell, p?.id ?: x!!.projectId, x?.id, c); onDone() } }
 
 private fun LazyListScope.page(node: TreeNode<Note>, depth: Int, state: TaskerState, shell: Shell, drag: DragList, onDone: () -> Unit) {
     val n = node.note

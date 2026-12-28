@@ -28,6 +28,7 @@ class TaskerApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = tasker.hurry()
+            override fun onStop(owner: LifecycleOwner) = tasker.flushCanvases()
         })
         ProcessLifecycleOwner.get().lifecycleScope.launch {
             tasker.state.map { it.dueWanted }.filterNotNull().distinctUntilChanged().collect { scheduleGithubDue(this@TaskerApp, it) }

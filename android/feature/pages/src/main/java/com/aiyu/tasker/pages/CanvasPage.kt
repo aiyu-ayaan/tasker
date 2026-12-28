@@ -1,0 +1,544 @@
+package com.aiyu.tasker.pages
+
+import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.viewinterop.AndroidView
+import coil3.compose.AsyncImage
+import com.aiyu.tasker.engine.canvas.*
+import com.aiyu.tasker.engine.canvas.Tool
+import com.aiyu.tasker.engine.logic.*
+import com.aiyu.tasker.engine.model.*
+import com.aiyu.tasker.engine.store.*
+import com.aiyu.tasker.ui.*
+import com.aiyu.tasker.ui.R
+import com.aiyu.tasker.ui.parts.*
+import com.aiyu.tasker.ui.theme.hexColor
+import com.aiyu.tasker.ui.theme.tagHue
+import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+private val COLORS = listOf("", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#7048e8", "#c2255c", "#868e96")
+private val MARKERS = listOf("#ffd43b", "#8ce99a", "#74c0fc", "#faa2c1", "#ffa94d", "#b197fc")
+private val STICKIES = listOf("#ffe08a", "#b2f2bb", "#a5d8ff", "#fcc2d7", "#ffd8a8", "#d0bfff")
+private val PENS = listOf(1.5, 3.0, 5.0, 9.0)
+private val SIZES = mapOf(Tool.Pen to PENS, Tool.Pencil to listOf(2.0, 4.0, 7.0, 12.0), Tool.Marker to listOf(10.0, 18.0, 28.0, 44.0), Tool.Shape to PENS)
+private val RUBBERS = listOf(8.0, 16.0, 32.0, 64.0)
+private const val MAX_CARDS = 300
+/** How each canvas was last seen, until the app is closed. */
+private val cameras = HashMap<String, Camera>()
+
+private val Tool.label: Int get() = when (this) {
+    Tool.Select -> R.string.cv_select; Tool.Hand -> R.string.cv_hand; Tool.Pen -> R.string.cv_pen; Tool.Pencil -> R.string.cv_pencil; Tool.Marker -> R.string.cv_marker
+    Tool.Eraser -> R.string.cv_eraser; Tool.Shape -> R.string.cv_shape; Tool.Text -> R.string.cv_text; Tool.Sticky -> R.string.cv_sticky
+}
+private val ShapeKind.label: Int get() = when (this) {
+    ShapeKind.Line -> R.string.cv_shape_line; ShapeKind.Arrow -> R.string.cv_shape_arrow; ShapeKind.Rect -> R.string.cv_shape_rect
+    ShapeKind.Ellipse -> R.string.cv_shape_ellipse; ShapeKind.Triangle -> R.string.cv_shape_triangle; ShapeKind.Diamond -> R.string.cv_shape_diamond
+}
+private val PaperKind.label: Int get() = when (this) {
+    PaperKind.Blank -> R.string.cv_paper_blank; PaperKind.Dots -> R.string.cv_paper_dots; PaperKind.Grid -> R.string.cv_paper_grid; PaperKind.Lines -> R.string.cv_paper_lines
+}
+
+/** What is being written. [id]: null for something new. */
+private class Writing(val id: String?, val item: Placed) { var text = ""; var height = 0.0 }
+
+/** All that a canvas shows on this device. Its [surface] says what a contact does; `Canvas.tsx` has the same. */
+@Stable
+private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : SurfaceEvents {
+    var camera by mutableStateOf(Camera())
+    var selected by mutableStateOf(emptySet<String>())
+    var writing by mutableStateOf<Writing?>(null)
+    var tools by mutableStateOf(CanvasTools.read(shell.tasker.canvasTools))
+        private set
+    var ruler by mutableStateOf<Triple<Float, Float, Float>?>(null)
+    /** Counts what the others did. */
+    var moved by mutableIntStateOf(0)
+    var view: InkView? = null
+    var others: Others? = null
+    val surface = CanvasSurface(doc, this).also { it.tools = tools }
+
+    fun change(to: CanvasTools) {
+        tools = to
+        surface.tools = to
+        shell.tasker.canvasTools = to.write()
+        view?.look(false)
+    }
+    fun pick(tool: Tool) {
+        finish()
+        if (tool != Tool.Select) surface.select(emptySet())
+        change(tools.copy(tool = tool))
+    }
+
+    override fun look(base: Boolean) { view?.look(base) }
+    override fun camera(c: Camera) { camera = c; cameras[doc.id] = c }
+    override fun selected(ids: Set<String>) { selected = ids }
+    override fun penSeen() = change(tools.copy(penSeen = true))
+    override fun point(at: Pt?) { others?.point(at) }
+    override fun stroke(id: String, ink: Ink?) { others?.stroke(id, ink) }
+    override fun write(at: Pt, id: String?) {
+        val there = id?.let(doc.items::get) as? Placed
+        val z = doc.top
+        writing = Writing(id, there ?: if (tools.tool == Tool.Sticky) Sticky(z, at.x - 90, at.y - 90, 180.0, 180.0, "", tools.sticky) else Words(z, at.x, at.y - 14, 280.0, 28.0, "", "", 18.0))
+            .also { it.text = wordsOf(it.item); it.height = it.item.h }
+    }
+    /** What was written lies on the canvas from now on; nothing written, nothing stays. */
+    fun finish() {
+        val w = writing ?: return
+        writing = null
+        val now = w.text.trimEnd().take(MAX_WORDS)
+        if (now.isEmpty()) return doc.edit(if (w.id != null) mapOf(w.id to null) else emptyMap())
+        if (w.id != null && now == wordsOf(w.item)) return
+        doc.edit(mapOf((w.id ?: itemId()) to when (val i = w.item) { is Sticky -> i.copy(text = now, h = max(i.w, w.height)); is Words -> i.copy(text = now, h = w.height); else -> return }))
+    }
+    override fun open(id: String) {
+        val card = doc.items[id] as? Card ?: return
+        val to = card.page ?: shell.tasker.state.value.ws?.let { ws -> ws.tasks.find { it.ref == card.ref }?.id ?: ws.milestones.find { it.ref == card.ref }?.id } ?: return
+        shell.tasker.reveal(to)
+    }
+
+    val chosen: List<Pair<String, CanvasItem>> get() = doc.list.filter { it.first in selected }
+    fun remove() { doc.edit(selected.associateWith { null }); surface.select(emptySet()) }
+    fun paste(items: List<CanvasItem>) {
+        var z = doc.top
+        val edit = items.associate { itemId() to moved(it, 24.0, 24.0).at(z++) }
+        doc.edit(edit)
+        change(tools.copy(tool = Tool.Select))
+        surface.select(edit.keys)
+    }
+    fun recolor(c: String) = doc.edit(chosen.mapNotNull { (id, i) -> i.colored(c)?.let { id to it } }.toMap())
+    fun lay(front: Boolean) {
+        val all = chosen
+        val lowest = min(0.0, doc.list.firstOrNull()?.second?.z ?: 0.0)
+        doc.edit(all.mapIndexed { n, (id, i) -> id to i.at(if (front) doc.top + n else lowest - all.size + n) }.toMap())
+    }
+    fun addImage(m: ImageEntry) {
+        val k = min(1.0, 480.0 / max(1, m.width))
+        val w = m.width * k
+        val h = m.height * k
+        var (x, y) = surface.middle
+        // Not exactly onto the last one, which would be hidden then.
+        while (doc.items.values.any { it is Photo && kotlin.math.abs(it.x + it.w / 2 - x) < 12 && kotlin.math.abs(it.y + it.h / 2 - y) < 12 }) { x += 24; y += 24 }
+        add(Photo(doc.top, x - w / 2, y - h / 2, w, h, Photo.IMAGES + m.id))
+    }
+    fun addCard(to: String) = surface.middle.let { add(Card(doc.top, it.x - 130, it.y - 28, 260.0, 56.0, to)) }
+    private fun add(item: CanvasItem) {
+        val id = itemId()
+        doc.edit(mapOf(id to item))
+        change(tools.copy(tool = Tool.Select))
+        surface.select(setOf(id))
+    }
+
+    fun key(code: Int, e: KeyEvent): Boolean {
+        val may = surface.mayWrite
+        if (code == KeyEvent.KEYCODE_SPACE) { surface.space = true; return true }
+        val dx = when (code) { KeyEvent.KEYCODE_DPAD_RIGHT -> 1; KeyEvent.KEYCODE_DPAD_LEFT -> -1; else -> 0 }
+        val dy = when (code) { KeyEvent.KEYCODE_DPAD_DOWN -> 1; KeyEvent.KEYCODE_DPAD_UP -> -1; else -> 0 }
+        if (dx != 0 || dy != 0) {
+            val by = if (e.isShiftPressed) 32.0 else 4.0
+            if (may && selected.isNotEmpty()) doc.edit(chosen.associate { (id, i) -> id to moved(i, dx * by, dy * by) }) else surface.scroll(dx * 80.0, dy * 80.0)
+            return true
+        }
+        if (e.isCtrlPressed) {
+            when (code) {
+                KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS -> surface.zoom(camera.k * 1.25)
+                KeyEvent.KEYCODE_MINUS -> surface.zoom(camera.k * .8)
+                KeyEvent.KEYCODE_0 -> surface.zoom(1.0)
+                KeyEvent.KEYCODE_C -> copied = chosen.map { it.second }
+                KeyEvent.KEYCODE_Z -> if (may) { if (e.isShiftPressed) doc.redo() else doc.undo() }
+                KeyEvent.KEYCODE_Y -> if (may) doc.redo()
+                KeyEvent.KEYCODE_V -> if (may && copied.isNotEmpty()) paste(copied)
+                KeyEvent.KEYCODE_D -> if (may && selected.isNotEmpty()) paste(chosen.map { it.second })
+                KeyEvent.KEYCODE_A -> if (may) { change(tools.copy(tool = Tool.Select)); surface.select(doc.list.filter { it.second !is Paper }.map { it.first }) }
+                else -> return false
+            }
+            return true
+        }
+        if (!may) return false
+        when (code) {
+            KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> if (selected.isEmpty()) return false else remove()
+            KeyEvent.KEYCODE_ESCAPE -> if (selected.isEmpty()) return false else surface.select(emptySet())
+            else -> pick(KEYS[code] ?: return false)
+        }
+        return true
+    }
+
+    companion object {
+        /** So that it can be put onto another canvas. */
+        var copied: List<CanvasItem> = emptyList()
+        val KEYS = mapOf(
+            KeyEvent.KEYCODE_V to Tool.Select, KeyEvent.KEYCODE_H to Tool.Hand, KeyEvent.KEYCODE_P to Tool.Pen, KeyEvent.KEYCODE_B to Tool.Pencil, KeyEvent.KEYCODE_M to Tool.Marker,
+            KeyEvent.KEYCODE_E to Tool.Eraser, KeyEvent.KEYCODE_S to Tool.Shape, KeyEvent.KEYCODE_T to Tool.Text, KeyEvent.KEYCODE_N to Tool.Sticky,
+        )
+    }
+}
+private fun wordsOf(i: Placed): String = when (i) { is Words -> i.text; is Sticky -> i.text; else -> "" }
+
+/** A page that is an endless surface. [people] gets who else is here, for the bar above. */
+@Composable
+internal fun CanvasPage(state: TaskerState, note: Note, canWrite: Boolean, modifier: Modifier, bottom: Dp, people: (List<PersonRow>) -> Unit) {
+    val shell = LocalShell.current
+    var doc by remember(note.id) { mutableStateOf<CanvasDoc?>(null) }
+    DisposableEffect(note.id) {
+        val d = shell.tasker.joinCanvas(note.id)
+        doc = d
+        onDispose { d.leave() }
+    }
+    doc?.let { d -> key(d) { Board(state, note, d, canWrite, modifier, bottom, people) } } ?: Box(modifier)
+}
+
+@Composable
+private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Boolean, modifier: Modifier, bottom: Dp, people: (List<PersonRow>) -> Unit) {
+    val shell = LocalShell.current
+    val b = remember { Board(shell, doc, note) }
+    val version by doc.version.collectAsState()
+    val may = canWrite && doc.state == CanvasDoc.State.Ready
+    val density = LocalDensity.current.density
+    val ink = MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.primary
+    val list = remember(version) { doc.list }
+    val pictures = rememberImagePicker(note.projectId) { b.addImage(it) }
+
+    LaunchedEffect(version) {
+        b.view?.look(true)
+        // What somebody else has deleted is not selected any more.
+        if (b.selected.any { it !in doc.items }) b.surface.select(b.selected.filter { it in doc.items })
+    }
+    SideEffect { b.surface.mayWrite = may }
+    var ready by remember { mutableStateOf(false) }
+    // What was there arrives a moment later.
+    LaunchedEffect(ready, doc.state) { if (ready && doc.state == CanvasDoc.State.Ready && note.id !in cameras) b.surface.showAll() }
+
+    val live = state.boot?.live == true && !state.unsent(note.id)
+    val show by rememberUpdatedState(people)
+    DisposableEffect(live) {
+        val o = if (live) shell.tasker.joinOthers(doc) { b.moved++; b.view?.look(false) } else null
+        b.others = o
+        b.view?.others = o
+        onDispose { b.others = null; b.view?.others = null; show(emptyList()); o?.leave() }
+    }
+    val here = remember(b.moved, live) { b.others?.here.orEmpty() }
+    LaunchedEffect(here) { show(here.map { (p, _) -> PersonRow(p, false, jump = { b.others?.placeOf(p.id)?.let(b.surface::goTo) }) }) }
+    // Somebody's face was tapped, maybe in another view.
+    LaunchedEffect(shell.jump, here) { b.others?.placeOf(shell.jump ?: return@LaunchedEffect)?.let { b.surface.goTo(it); shell.jump = null } }
+    DisposableEffect(Unit) { onDispose { b.finish(); b.surface.stop() } }
+    BackHandler(b.writing != null || b.selected.isNotEmpty()) { if (b.writing != null) b.finish() else b.surface.select(emptySet()) }
+
+    val paper = remember(version) { doc.list.lastOrNull { it.second is Paper } }
+    val kind = (paper?.second as? Paper)?.kind ?: PaperKind.Dots
+    val lines = MaterialTheme.colorScheme.outlineVariant
+    BoxWithConstraints(modifier.clipToBounds().drawBehind { pattern(kind, b.camera, lines) }) {
+        val (width, height) = maxWidth to maxHeight
+        val seen = remember(b.camera, width, height) { Box(b.camera.x, b.camera.y, width.value / b.camera.k, height.value / b.camera.k).wider(60.0) }
+        for ((id, i) in list) if (i is Placed && id != b.writing?.id && seen.meets(doc.boxOf(i))) key(id) { Thing(i, b, state, ink) }
+        val label = stringResource(R.string.cv_surface)
+        AndroidView(
+            { context -> InkView(context).also { v ->
+                v.surface = b.surface
+                v.others = b.others
+                v.onBegin = b::finish
+                v.onKey = b::key
+                v.contentDescription = label
+                b.view = v
+                v.addOnLayoutChangeListener { _, l, t, r, m, _, _, _, _ -> if (r > l && m > t && !ready) { cameras[note.id]?.let(b.surface::see); ready = true } }
+            } },
+            Modifier.fillMaxSize(),
+            update = { it.ink = ink.toArgb(); it.accent = accent.toArgb() },
+        )
+        b.writing?.let { w -> key(w) { Writer(w, b, ink, height) } }
+        for ((p, _) in here) b.others?.placeOf(p.id)?.let { at ->
+            val name = personName(p)
+            val hue = tagHue(name).toFloat()
+            Row(Modifier.graphicsLayer { translationX = ((at.x - b.camera.x) * b.camera.k * density).toFloat(); translationY = ((at.y - b.camera.y) * b.camera.k * density).toFloat() }) {
+                Icon(CanvasIcons.pointer, null, Modifier.size(18.dp), tint = Color.hsl(hue, .6f, .45f))
+                Text(name, Modifier.padding(top = 14.dp).background(Color.hsl(hue, .6f, .32f), RoundedCornerShape(2.dp, 6.dp, 6.dp, 6.dp)).padding(horizontal = 6.dp, vertical = 1.dp), Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
+        val say = when (doc.state) { CanvasDoc.State.Loading -> R.string.cv_loading; CanvasDoc.State.Failed -> R.string.cv_failed; CanvasDoc.State.Locked -> R.string.cv_locked; else -> null }
+        if (say != null) Text(stringResource(say), Modifier.align(Alignment.Center).padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val r = b.ruler
+        if (r != null && may) RulerBar(b, r, width, height)
+        SideEffect { b.surface.ruler = if (r == null || !may) null else b.surface.world(Pt(width.value / 2.0 + r.first, height.value / 2.0 + r.second)).let { Ruler(it.x, it.y, r.third.toDouble()) } }
+        ZoomBar(b, doc, may, Modifier.align(Alignment.TopCenter).padding(8.dp))
+        if (may) Column(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            Options(b, version)
+            Tools(b, note, paper, kind, pictures)
+        }
+    }
+}
+
+/** The pattern gets coarser before it turns into a grey area. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.pattern(kind: PaperKind, at: Camera, color: Color) {
+    if (kind == PaperKind.Blank) return
+    var units = 32.0
+    while (units * at.k < 14) units *= 4
+    val step = (units * at.k * density).toFloat()
+    fun first(v: Double): Float = (-(v - kotlin.math.floor(v / units) * units) * at.k * density).toFloat()
+    val xs = generateSequence(first(at.x)) { it + step }.takeWhile { it <= size.width }.toList()
+    val ys = generateSequence(first(at.y)) { it + step }.takeWhile { it <= size.height }.toList()
+    drawIntoCanvas { c ->
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color.toArgb(); strokeCap = android.graphics.Paint.Cap.ROUND }
+        if (kind == PaperKind.Dots) {
+            paint.strokeWidth = 2 * density
+            val points = FloatArray(xs.size * ys.size * 2)
+            var n = 0
+            for (y in ys) for (x in xs) { points[n++] = x; points[n++] = y }
+            c.nativeCanvas.drawPoints(points, paint)
+        } else {
+            paint.strokeWidth = density
+            for (y in ys) c.nativeCanvas.drawLine(0f, y, size.width, y, paint)
+            if (kind == PaperKind.Grid) for (x in xs) c.nativeCanvas.drawLine(x, 0f, x, size.height, paint)
+        }
+    }
+}
+
+/** In its own size, then moved and enlarged like the ink. Letters are as large as on every other device, whatever the system says. */
+private fun Modifier.lies(i: Placed, b: Board): Modifier = graphicsLayer {
+    val k = b.camera.k
+    transformOrigin = TransformOrigin(0f, 0f)
+    scaleX = k.toFloat()
+    scaleY = k.toFloat()
+    translationX = ((i.x - b.camera.x) * k * density).toFloat()
+    translationY = ((i.y - b.camera.y) * k * density).toFloat()
+}.wrapContentSize(Alignment.TopStart, unbounded = true).width(i.w.coerceIn(1.0, 8000.0).dp)
+
+@Composable
+private fun letters(size: Double): TextUnit = with(Density(LocalDensity.current.density, LocalDensity.current.fontScale)) { size.coerceIn(1.0, 2000.0).dp.toSp() }
+
+private val StickyInk = Color(0xFF2B2B2B)
+@Composable
+private fun wordStyle(i: Placed, ink: Color) = LocalTextStyle.current.copy(
+    color = if (i is Words && i.color.isNotEmpty()) hexColor(i.color) else if (i is Sticky) StickyInk else ink,
+    fontSize = letters(if (i is Words) i.size else i.w / 11), lineHeight = 1.4.em,
+)
+private fun Modifier.words(i: Placed): Modifier = if (i is Sticky) shadow(i).heightIn(min = i.h.coerceAtMost(8000.0).dp).padding((i.w / 11 * .7).coerceAtMost(500.0).dp) else this
+private fun Modifier.shadow(i: Sticky): Modifier = graphicsLayer { shadowElevation = 3.dp.toPx(); shape = RoundedCornerShape(3.dp) }.background(hexColor(i.color.ifEmpty { STICKIES[0] }), RoundedCornerShape(3.dp))
+
+/** What lies below the ink. */
+@Composable
+private fun Thing(i: Placed, b: Board, state: TaskerState, ink: Color) = when (i) {
+    is Words, is Sticky -> Text(wordsOf(i), Modifier.lies(i, b).words(i), style = wordStyle(i, ink))
+    is Photo -> AsyncImage(b.shell.tasker.imageUrl(i.id), null, Modifier.lies(i, b).height(i.h.coerceIn(1.0, 8000.0).dp).clip4(), contentScale = ContentScale.FillBounds)
+    is Card -> {
+        val ws = state.ws
+        val page = i.page?.let { id -> state.pages.find { it.id == id } }
+        val task = i.ref?.let { n -> ws?.tasks?.find { it.ref == n } }
+        val milestone = if (task == null) i.ref?.let { n -> ws?.milestones?.find { it.ref == n } } else null
+        val done = task?.let { it.status == SetStatus.Done } ?: milestone?.isDone() ?: false
+        val name = page?.title?.ifBlank { stringResource(R.string.untitled_page) } ?: task?.title ?: milestone?.title ?: i.ref?.let { i.to } ?: stringResource(R.string.untitled_page)
+        val size = letters(i.h / 4)
+        Row(
+            Modifier.lies(i, b).height(i.h.coerceIn(1.0, 4000.0).dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape((i.h / 5).dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape((i.h / 5).dp)).padding(horizontal = (i.h / 4).dp),
+            Arrangement.spacedBy((i.h / 7).dp), Alignment.CenterVertically,
+        ) {
+            Text(page?.let { it.icon.ifEmpty { "📄" } } ?: if (done) "✓" else "○", fontSize = size)
+            Text(name, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textDecoration = if (done) TextDecoration.LineThrough else null)
+        }
+    }
+}
+private fun Modifier.clip4(): Modifier = graphicsLayer { clip = true; shape = RoundedCornerShape(4.dp) }
+
+@Composable
+private fun Writer(w: Writing, b: Board, ink: Color, window: Dp) {
+    var value by remember { mutableStateOf(TextFieldValue(w.text, TextRange(w.text.length))) }
+    val focus = remember { FocusRequester() }
+    val density = LocalDensity.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    // The keyboard does not lie over what one writes.
+    val keyboard = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    LaunchedEffect(keyboard) {
+        val below = b.surface.window(Pt(w.item.x, w.item.y + w.height)).y - (window - keyboard).value + 130
+        if (keyboard > 0.dp && below > 0) b.surface.scroll(0.0, below)
+    }
+    val hint = stringResource(R.string.cv_write_here)
+    val style = wordStyle(w.item, ink)
+    Box(Modifier.lies(w.item, b).onSizeChanged { w.height = it.height / density.density.toDouble() }.words(w.item)) {
+        if (value.text.isEmpty()) Text(hint, style = style, color = style.color.copy(alpha = .5f))
+        BasicTextField(value, { if (it.text.length <= MAX_WORDS) { value = it; w.text = it.text } }, Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint }, textStyle = style, cursorBrush = SolidColor(style.color))
+    }
+}
+
+/** Lies on the window, not on the canvas, so that it stays when the view moves. Ink that begins next to it follows its edge. */
+@Composable
+private fun RulerBar(b: Board, r: Triple<Float, Float, Float>, width: Dp, height: Dp) {
+    val degrees = ((r.third * 180 / PI).roundToInt() % 180 + 180) % 180
+    val help = stringResource(R.string.cv_ruler_help, degrees)
+    val turn = stringResource(R.string.cv_turn)
+    val long = max(width.value, height.value).dp * 2
+    val line = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        Modifier.graphicsLayer {
+            translationX = (width.toPx() - long.toPx()) / 2 + r.first * density
+            translationY = height.toPx() / 2 + (r.second - RULER_HALF.toFloat()) * density
+            rotationZ = (r.third * 180 / PI).toFloat()
+        }.wrapContentSize(Alignment.TopStart, unbounded = true).size(long, RULER_HALF.dp * 2)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = .85f)).border(1.dp, MaterialTheme.colorScheme.outline)
+            .drawBehind {
+                var x = 0f
+                while (x < size.width) { drawLine(line, Offset(x, 0f), Offset(x, 7.dp.toPx()), 1.dp.toPx()); drawLine(line, Offset(x, size.height - 7.dp.toPx()), Offset(x, size.height), 1.dp.toPx()); x += 10.dp.toPx() }
+            }
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, _, rotation ->
+                    val now = b.ruler ?: return@detectTransformGestures
+                    val c = kotlin.math.cos(now.third)
+                    val s = kotlin.math.sin(now.third)
+                    b.ruler = Triple(now.first + (pan.x * c - pan.y * s) / density, now.second + (pan.x * s + pan.y * c) / density, now.third + (rotation * PI / 180).toFloat())
+                }
+            }
+            .semantics { contentDescription = help; customActions = listOf(CustomAccessibilityAction(turn) { b.ruler = r.copy(third = r.third + (PI / 12).toFloat()); true }) },
+        Alignment.Center,
+    ) { Text("$degrees°", Modifier.background(MaterialTheme.colorScheme.surface, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium) }
+}
+
+/* ---- The bars */
+
+@Composable
+private fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Surface(modifier, CircleShape, MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+}
+@Composable
+private fun Act(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) = IconButton(onClick, enabled = enabled) { Icon(icon, label) }
+@Composable
+private fun Toggle(on: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) = FilledTonalIconToggleButton(on, { onClick() }, colors = IconButtonDefaults.filledTonalIconToggleButtonColors(containerColor = Color.Transparent)) { Icon(icon, label) }
+@Composable
+private fun Gap() = VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp))
+
+@Composable
+private fun ZoomBar(b: Board, doc: CanvasDoc, may: Boolean, modifier: Modifier) = Bar(modifier) {
+    if (may) {
+        Act(CanvasIcons.undo, stringResource(R.string.cv_undo), doc.canUndo, doc::undo)
+        Act(CanvasIcons.redo, stringResource(R.string.cv_redo), doc.canRedo, doc::redo)
+        Gap()
+    }
+    val k = b.camera.k
+    Act(CanvasIcons.minus, stringResource(R.string.cv_zoom_out), k > MIN_ZOOM) { b.surface.zoom(k * .8) }
+    val reset = stringResource(R.string.cv_zoom_reset)
+    TextButton({ b.surface.zoom(1.0) }, Modifier.semantics { contentDescription = reset }, contentPadding = PaddingValues(4.dp)) { Text(stringResource(R.string.cv_percent, (k * 100).roundToInt()), maxLines = 1) }
+    Act(CanvasIcons.plus, stringResource(R.string.cv_zoom_in), k < MAX_ZOOM) { b.surface.zoom(k * 1.25) }
+    Act(CanvasIcons.all, stringResource(R.string.cv_zoom_all), onClick = b.surface::showAll)
+}
+
+@Composable
+private fun Tools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: PaperKind, pictures: () -> Unit) = Bar {
+    val shell = b.shell
+    val t = b.tools
+    val cards = stringResource(R.string.cv_card)
+    val papers = stringResource(R.string.cv_paper)
+    for (tool in listOf(Tool.Pen, Tool.Pencil, Tool.Marker, Tool.Eraser, Tool.Select, Tool.Hand, Tool.Shape, Tool.Text, Tool.Sticky)) Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { b.pick(tool) }
+    Act(CanvasIcons.image, stringResource(R.string.cv_image), onClick = pictures)
+    Act(CanvasIcons.card, cards) { shell.menu(cards) { cardItems(b, note) } }
+    Gap()
+    Toggle(b.ruler != null, CanvasIcons.ruler, stringResource(R.string.cv_ruler)) { b.ruler = if (b.ruler == null) Triple(0f, 0f, -.2f) else null }
+    Toggle(t.inkToShape, CanvasIcons.magic, stringResource(R.string.cv_ink_to_shape)) { b.change(t.copy(inkToShape = !t.inkToShape)) }
+    Toggle(t.fingerDraws, CanvasIcons.finger, stringResource(R.string.cv_touch_draws)) { b.change(t.copy(touchDraws = !t.fingerDraws)) }
+    Act(CanvasIcons.paper, papers) {
+        shell.menu(papers) { PaperKind.entries.map { k -> MenuItem.Entry(stringResource(k.label), check = k == kind) { b.doc.edit(mapOf((paper?.first ?: paperId(note.id)) to Paper(0.0, k))) } } }
+    }
+}
+
+@Composable
+private fun cardItems(b: Board, note: Note): List<MenuItem> {
+    val state by b.shell.tasker.state.collectAsState()
+    val untitled = stringResource(R.string.untitled_page)
+    // shortcut: only the first 300 tasks; the menu has to search on its own once projects with more need it.
+    val all = state.pages.filter { it.projectId == note.projectId && it.id != note.id }.map { n -> MenuItem.Entry("${n.icon.ifEmpty { "📄" }} ${n.title.ifBlank { untitled }}") { b.addCard("/s/${n.id}") } } +
+        state.ws?.tasks.orEmpty().asSequence().filter { it.projectId == note.projectId && it.ref != null && !it.doc && it.status != SetStatus.Done }.take(MAX_CARDS).map { MenuItem.Entry("$${it.ref} ${it.title}") { b.addCard("$${it.ref}") } }
+    return if (all.isEmpty()) listOf(MenuItem.Head(stringResource(R.string.cv_no_cards))) else listOf(MenuItem.Filter(stringResource(R.string.cv_find_card))) + all
+}
+
+/** The row above the tools: what the tool in hand can be set to, or what can be done with what is selected. */
+@Composable
+private fun Options(b: Board, version: Int) {
+    val t = b.tools
+    if (b.selected.isNotEmpty()) return Bar {
+        val chosen = remember(b.selected, version) { b.chosen.map { it.second } }
+        Text(stringResource(R.string.cv_selected, b.selected.size), Modifier.padding(horizontal = 10.dp), style = MaterialTheme.typography.labelMedium)
+        Act(CanvasIcons.trash, stringResource(R.string.cv_delete), onClick = b::remove)
+        Act(CanvasIcons.copy, stringResource(R.string.cv_duplicate)) { b.paste(chosen) }
+        Act(CanvasIcons.front, stringResource(R.string.cv_front)) { b.lay(true) }
+        Act(CanvasIcons.back, stringResource(R.string.cv_back)) { b.lay(false) }
+        if (chosen.any { it is Drawn || it is Words || it is Sticky }) { Gap(); Colors(if (chosen.all { it is Sticky }) STICKIES else COLORS, null, null) { b.recolor(it) } }
+    }
+    when (t.tool) {
+        Tool.Select, Tool.Hand, Tool.Text -> {}
+        Tool.Sticky -> Bar { Colors(STICKIES, t.sticky, null) { b.change(t.copy(sticky = it)) } }
+        Tool.Eraser -> Bar {
+            for (part in listOf(false, true)) FilterChip(t.part == part, { b.change(t.copy(part = part)) }, { Text(stringResource(if (part) R.string.cv_erase_part else R.string.cv_erase_stroke)) }, Modifier.padding(horizontal = 4.dp))
+            Gap()
+            Sizes(RUBBERS, t.rubber) { b.change(t.copy(rubber = it)) }
+        }
+        else -> Bar {
+            val style = t.style(t.tool)!!
+            if (t.tool == Tool.Shape) {
+                for (k in ShapeKind.entries) Toggle(t.kind == k, CanvasIcons.of(k), stringResource(k.label)) { b.change(t.copy(kind = k)) }
+                FilterChip(t.fill, { b.change(t.copy(fill = !t.fill)) }, { Text(stringResource(R.string.cv_fill)) }, Modifier.padding(horizontal = 4.dp))
+                Gap()
+            }
+            Sizes(SIZES.getValue(t.tool), style.size) { b.change(t.with(t.tool, style.copy(size = it))) }
+            Gap()
+            Colors(if (t.tool == Tool.Marker) MARKERS else COLORS, style.color, b.shell) { b.change(t.with(t.tool, style.copy(color = it))) }
+        }
+    }
+}
+
+/** [own]: also a colour that is not in the row. */
+@Composable
+private fun Colors(colors: List<String>, now: String?, own: Shell?, pick: (String) -> Unit) {
+    val other = stringResource(R.string.cv_own_color)
+    val hint = stringResource(R.string.cv_own_color_hint)
+    for (c in colors + listOfNotNull(now.takeIf { it != null && it !in colors })) {
+        val label = if (c.isEmpty()) stringResource(R.string.cv_color_ink) else stringResource(R.string.cv_color, c)
+        IconButton({ pick(c) }, Modifier.width(40.dp).semantics { contentDescription = label; selected = now == c }) {
+            Box(Modifier.size(28.dp).then(if (now == c) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier).padding(4.dp).background(if (c.isEmpty()) MaterialTheme.colorScheme.onSurface else hexColor(c), CircleShape))
+        }
+    }
+    if (own != null) Act(CanvasIcons.plus, other) { own.menu(other) { listOf(MenuItem.Input(hint, now.orEmpty()) { v -> v.trim().let { if (it.startsWith("#")) it else "#$it" }.lowercase().takeIf(Regex("#[0-9a-f]{6}")::matches)?.let(pick) }) } }
+}
+
+@Composable
+private fun Sizes(sizes: List<Double>, now: Double, pick: (Double) -> Unit) {
+    for (n in sizes) {
+        val label = stringResource(R.string.cv_size, if (n % 1 == 0.0) n.toInt().toString() else n.toString())
+        val on = n == now
+        IconButton({ pick(n) }, Modifier.width(40.dp).semantics { contentDescription = label; selected = on }) {
+            Box(Modifier.size(32.dp).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, CircleShape), Alignment.Center) {
+                Box(Modifier.size((4 + n / sizes.last() * 14).dp).background(if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+            }
+        }
+    }
+}

@@ -56,10 +56,12 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
     val open = MenuItem.Entry(stringResource(R.string.open)) { t.setScope(id); onPage() }
     val copyLink = MenuItem.Entry(stringResource(R.string.copy_link)) { copy(t.api.shareLink(id)) }
     // As `addPage`, which lives with the pages.
-    val newPage = MenuItem.Entry(stringResource(R.string.new_page)) { shell.scope.attempt(shell) { t.openNote(t.addNote(id, null)) }; onPage() }
+    fun make(label: String, canvas: Boolean) = MenuItem.Entry(label) { shell.scope.attempt(shell) { t.openNote(t.addNote(id, null, canvas = canvas)) }; onPage() }
         .takeIf { state.mayEdit(id) && (p.mode != ProjectMode.Tasks || state.pages.any { it.projectId == id }) }
+    val newPage = make(stringResource(R.string.new_page), false)
+    val newCanvas = make(stringResource(R.string.cv_new), true)
     if (!state.owns(id)) return listOfNotNull(
-        open, newPage, copyLink, MenuItem.Line,
+        open, newPage, newCanvas, copyLink, MenuItem.Line,
         MenuItem.Entry(stringResource(R.string.leave), danger = true, enabled = state.account != null && ws.project(p.parentId) == null) { t.leaveShared(id) },
     )
     val has = state.boot?.let { projectContent(it, id) }
@@ -110,7 +112,7 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
         }),
         MenuItem.Line,
         MenuItem.Entry(stringResource(R.string.new_task)) { t.setScope(id); t.setView(View.Plan); shell.open(Layer.QuickAdd) },
-    ) + listOfNotNull(newPage) + listOf(
+    ) + listOfNotNull(newPage, newCanvas) + listOf(
         MenuItem.Line,
         MenuItem.Entry(stringResource(R.string.to_trash), danger = true, enabled = ws.projects.size > 1) { t.trash("project", id) },
         MenuItem.Entry(forever, danger = true, enabled = ws.projects.size > 1) { shell.confirm = Confirm(forever, foreverText, forever) { t.destroy("project", id) } },
@@ -119,7 +121,7 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
 
 /** `noteMenu` in `src/client/ui/NotesNav.tsx`. */
 @Composable
-fun noteMenu(shell: Shell, id: String, addPage: (Project?, Note?) -> Unit): List<MenuItem> {
+fun noteMenu(shell: Shell, id: String, addPage: (Project?, Note?, Boolean) -> Unit): List<MenuItem> {
     val state by shell.tasker.state.collectAsState()
     val notes = state.boot?.notes.orEmpty()
     val note = notes.find { it.id == id } ?: return emptyList()
@@ -130,13 +132,14 @@ fun noteMenu(shell: Shell, id: String, addPage: (Project?, Note?) -> Unit): List
     else if (state.owns(note.projectId)) MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) }
     else MenuItem.Entry(stringResource(R.string.copy_link)) { copy(t.api.shareLink(id)) }
     if (!state.mayEdit(note.projectId)) return listOfNotNull(share)
-    val sub = MenuItem.Entry(stringResource(R.string.add_subpage)) { addPage(null, note) }
+    val sub = MenuItem.Entry(stringResource(R.string.add_subpage)) { addPage(null, note, false) }
+    val subCanvas = MenuItem.Entry(stringResource(R.string.cv_add_subcanvas)) { addPage(null, note, true) }
     // Its place and the trash are a matter of the project, which is not open here.
-    if (state.file == id) return listOfNotNull(sub, share)
+    if (state.file == id) return listOfNotNull(sub, subCanvas, share)
     val beside = notes.filter { it.projectId == note.projectId && it.parentId == note.parentId }.sortedBy { it.order }
     val above = beside.getOrNull(beside.indexOf(note) - 1)
     return listOfNotNull(
-        sub, share, MenuItem.Line,
+        sub, subCanvas, share, MenuItem.Line,
         MenuItem.Entry(stringResource(R.string.move_up), enabled = t.canMoveBy(id, -1)) { t.moveBy(id, -1) },
         MenuItem.Entry(stringResource(R.string.move_down), enabled = t.canMoveBy(id, 1)) { t.moveBy(id, 1) },
         MenuItem.Entry(stringResource(R.string.page_in), enabled = above != null) { above?.let { t.placeNote(id, it.id) } },

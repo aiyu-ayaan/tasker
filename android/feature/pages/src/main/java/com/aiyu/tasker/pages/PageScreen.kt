@@ -11,6 +11,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Share
@@ -27,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aiyu.tasker.editor.*
 import com.aiyu.tasker.engine.logic.*
@@ -42,7 +45,15 @@ import kotlinx.serialization.json.JsonPrimitive
 
 private val PageIcons = listOf("📄", "📝", "💡", "📌", "📚", "🎯", "🗓️", "🧠", "🛒", "🏠", "💼", "⭐")
 
-fun addPage(shell: Shell, projectId: String, parentId: String?) = shell.scope.attempt(shell) { shell.tasker.openNote(shell.tasker.addNote(projectId, parentId)) }
+fun addPage(shell: Shell, projectId: String, parentId: String?, canvas: Boolean = false) = shell.scope.attempt(shell) { shell.tasker.openNote(shell.tasker.addNote(projectId, parentId, canvas = canvas)) }
+
+/** Asks whether it is to be a page or a canvas. */
+fun askPage(shell: Shell, title: String, projectId: String, parentId: String?, onDone: () -> Unit = {}) = shell.menu(title) {
+    listOf(
+        MenuItem.Entry(stringResource(R.string.new_page), { Icon(Icons.Rounded.Description, null) }) { addPage(shell, projectId, parentId); onDone() },
+        MenuItem.Entry(stringResource(R.string.cv_new), { Icon(Icons.Rounded.Gesture, null) }) { addPage(shell, projectId, parentId, true); onDone() },
+    )
+}
 
 /** One page: written together with everybody else who has it open. [beside]: it stands in the side pane. */
 @Composable
@@ -55,7 +66,10 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     val alone = state.file == id
     val canWrite = state.mayEdit(note.projectId)
     val owns = state.owns(note.projectId)
-    val live = rememberLivePage(id, state.boot?.live == true)
+    val canvas = note.isCanvas
+    // A canvas has no text to write in together; who is there comes from its own room.
+    val live = if (canvas) null else rememberLivePage(id, state.boot?.live == true)
+    var drawing by remember(id) { mutableStateOf(emptyList<PersonRow>()) }
     val people = live?.state?.collectAsState()?.value
     val services = rememberEditorServices(note.projectId, pageId = id)
     val source = if (live != null) EditorSource.Live(live) else rememberText(note, canWrite && !(state.boot?.live == true && state.unsent(id)))
@@ -76,7 +90,17 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
         contentWindowInsets = runsToTheEdge(),
         topBar = {
             TopAppBar(
-                title = {},
+                title = {
+                    if (canvas) {
+                        val rename = stringResource(R.string.rename)
+                        val save = stringResource(R.string.save)
+                        Text(
+                            "${note.icon} $menuTitle".trim(),
+                            if (canWrite) Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = rename) { shell.prompt = Prompt(rename, note.title, action = save) { shell.tasker.patch("note", id, mapOf("title" to JsonPrimitive(it.take(500)))) } }.padding(8.dp) else Modifier,
+                            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
                 navigationIcon = {
                     if (!alone) Row {
                         if (beside && state.sideBefore()) PreviousButton()
@@ -84,7 +108,8 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                     }
                 },
                 actions = {
-                    if (alone) {
+                    if (alone && canvas) Faces(drawing)
+                    else if (alone) {
                         val here = people?.people.orEmpty()
                         val busy = whoWrites(here)
                         Faces(here.map { p -> PersonRow(p, p.id in busy, jump = p.caret?.let { c -> { jumps.tryEmit(c.path) } }) })
@@ -92,7 +117,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                     if (!canWrite) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
                     if (beside) IconButton({ shell.tasker.step { shell.tasker.setView(View.Notes); shell.tasker.openNote(id) } }) { Icon(Icons.Rounded.OpenInFull, stringResource(R.string.full_size)) }
                     if (state.account?.local != true) IconButton({ if (owns) shell.open(Layer.Share(id)) else copy(shell.tasker.api.shareLink(id)) }) { Icon(Icons.Rounded.Share, stringResource(if (owns) R.string.share_menu else R.string.copy_link)) }
-                    IconButton({ shell.menu(menuTitle) { noteMenu(shell, id) { p, n -> addPage(shell, p?.id ?: n!!.projectId, n?.id) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
+                    IconButton({ shell.menu(menuTitle) { noteMenu(shell, id) { p, n, c -> addPage(shell, p?.id ?: n!!.projectId, n?.id, c) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                 },
                 colors = if (beside) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors(),
             )
@@ -100,6 +125,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     ) { padding ->
         // The inset the content was not given: after the text, so that it can scroll clear of the gesture bar.
         val below = if (isCompact()) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        if (canvas) return@Scaffold CanvasPage(state, note, canWrite, Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize(), below) { drawing = it }
         Centred(720.dp, edge, Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) { x -> PageEditor(
             source, services, Modifier.fillMaxSize(),
             PaddingValues(start = x, end = x, bottom = 120.dp + below),
@@ -120,7 +146,8 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { shell.tasker.openNote(k.id) }.heightIn(min = 48.dp).padding(horizontal = 12.dp),
                         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                     ) { Text(k.icon.ifEmpty { "📄" }); Text(k.title.ifBlank { stringResource(R.string.untitled_page) }) }
-                    if (canWrite) TextButton({ addPage(shell, note.projectId, id) }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_subpage)) }
+                    val sub = stringResource(R.string.add_subpage)
+                    if (canWrite) TextButton({ askPage(shell, sub, note.projectId, id) }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(sub) }
                 }
             },
         ) }

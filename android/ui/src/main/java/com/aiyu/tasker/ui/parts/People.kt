@@ -122,7 +122,7 @@ fun whoWrites(people: List<Person>): Set<Int> {
 }
 
 @Composable
-private fun personName(p: Person) = when {
+fun personName(p: Person) = when {
     !p.guest -> p.name
     p.name.isBlank() -> stringResource(R.string.guest_n, p.id)
     else -> stringResource(R.string.guest_named, p.name)

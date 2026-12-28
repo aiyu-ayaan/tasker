@@ -434,6 +434,7 @@ private fun addAction(state: TaskerState, view: View): (() -> Unit)? {
     val page = t.projectFor(false)?.takeIf(state::mayEdit)
     val title = stringResource(R.string.create)
     val newTask = stringResource(R.string.new_task); val newPage = stringResource(R.string.new_page); val newProject = stringResource(R.string.new_project)
+    val newCanvas = stringResource(R.string.cv_new)
     if (task == null && page == null) return null
     return {
         // In the plan it is always a task; elsewhere one chooses.
@@ -441,6 +442,7 @@ private fun addAction(state: TaskerState, view: View): (() -> Unit)? {
             listOfNotNull(
                 MenuItem.Entry(newTask, { Icon(Icons.Rounded.TaskAlt, null) }) { shell.open(Layer.QuickAdd) }.takeIf { task != null },
                 MenuItem.Entry(newPage, { Icon(Icons.Rounded.Description, null) }) { addPage(shell, page!!, null) },
+                MenuItem.Entry(newCanvas, { Icon(Icons.Rounded.Gesture, null) }) { addPage(shell, page!!, null, true) },
                 MenuItem.Entry(newProject, { Icon(Icons.Rounded.CreateNewFolder, null) }) { shell.open(Layer.NewProject(null)) }.takeIf { state.account != null },
             )
         }
