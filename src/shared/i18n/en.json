@@ -2781,6 +2781,7 @@
   "github.locked": "This project is encrypted and its key does not open on this server, so it cannot be copied.",
   "github.damaged": "The files in the repository cannot be read ({0}). They may have been changed by hand.",
   "github.otherTasks": "Other tasks",
+  "github.drawings": "Drawings",
   "github.unreachable": "GitHub could not be reached. Tasker tries again by itself.",
   "github.waitAMoment": "It was sent only a moment ago. You can sync again in {0} min, so that GitHub does not take you for a spammer.",
   "github.tooManyNew": "You have made several repositories within an hour. Wait a little before the next one, so that GitHub does not take you for a spammer.",

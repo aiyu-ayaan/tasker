@@ -11,6 +11,8 @@ import { EventBus } from './events.js';
 import { FakeGithub } from './fakeGithub.js';
 import { startGithub, type GithubSyncs } from './github.js';
 import { imageBytes, putImage } from './images.js';
+import { packPoints } from '../shared/canvas.js';
+import { pack } from './packing.js';
 import { diffRows } from './mergeRows.js';
 import { exportProject } from './projectArchive.js';
 
@@ -137,6 +139,47 @@ for (const encrypted of [false, true]) {
       assert.equal(new Set(refs).size, 3);
       assert.equal(a.row('task', z.id).desc, `See $${refs[1]} and $${t.ref}`);
       assert.ok((await b.make('task', { projectId: p, title: 'Next' })).ref > Math.max(...refs));
+    });
+
+    it('puts what both drew and wrote on a canvas together, without a question', async () => {
+      const board = await a.make('note', { projectId: p, title: 'Board', type: 'canvas' });
+      const sticky = (text: string, y: number) => ({ t: 'sticky', z: 1, x: 0, y, w: 200, h: 200, color: '#ffe08a', text });
+      const ink = { t: 'ink', z: 2, tool: 'pen', color: '', size: 3, ...packPoints([{ x: 0, y: 0, w: 1 }, { x: 90, y: 40, w: 0.5 }]) };
+      const put = (d: Device, id: string, item: object | null, text: string) => d.go('POST', `/api/canvas/${board.id}`, { items: [{ id, data: item && JSON.stringify(item) }], text });
+      await put(a, 'iaaaaaaaaaaaa', sticky('first', 0), 'first');
+      await put(a, 'ibbbbbbbbbbbb', ink, 'first');
+      await a.push();
+      await b.pull();
+      assert.equal(b.row('note', board.id).type, 'canvas');
+      await put(a, 'icccccccccccc', sticky('from A', 300), 'first\n\nfrom A');
+      await put(b, 'idddddddddddd', sticky(`from B, about $${t.ref}`, 600), 'first\n\nfrom B');
+      // The same stroke, moved here and taken away there: it stays.
+      await put(a, 'ibbbbbbbbbbbb', { ...ink, color: '#ff0000' }, 'first\n\nfrom A');
+      await put(b, 'ibbbbbbbbbbbb', null, 'first\n\nfrom B');
+      await a.push();
+      await b.pull();
+      await b.push();
+      await a.pull();
+      await alike();
+      assert.equal(a.row('note', board.id).desc, `first\n\nfrom A\n\nfrom B, about $${t.ref}`);
+      assert.deepEqual(a.ctx.sqlite.prepare('SELECT id FROM canvas_item ORDER BY id').pluck().all(), ['iaaaaaaaaaaaa', 'ibbbbbbbbbbbb', 'icccccccccccc', 'idddddddddddd']);
+      const files = hub.files('anna-hub/garden');
+      if (encrypted) return assert.ok(![...files.keys()].some((f) => f.endsWith('.svg')));
+      const svg = hub.read('anna-hub/garden', `files/${board.id}.svg`).toString();
+      assert.match(svg, /from A.*fill="#ff0000"/s);
+      assert.match(hub.read('anna-hub/garden', 'pages/Board.md').toString(), new RegExp(`!\\[\\]\\(\\.\\./files/${board.id}\\.svg\\)`));
+    });
+
+    it('takes a drawing along, and shows it in the readable copy', async () => {
+      const d = await a.go('POST', '/api/drawings', { taskId: t.id, name: 'Plan [1]' });
+      a.ctx.sqlite.prepare('UPDATE drawing SET preview_svg = ? WHERE id = ?').run(pack('<svg xmlns="http://www.w3.org/2000/svg"/>'), d.id);
+      await a.push();
+      await b.pull();
+      assert.equal(b.row('drawing', d.id).name, 'Plan [1]');
+      await alike();
+      if (encrypted) return;
+      assert.match(hub.read('anna-hub/garden', `files/${d.id}.svg`).toString(), /^<svg/);
+      assert.match(hub.read('anna-hub/garden', 'tasks/Garden.md').toString(), new RegExp(`!\\[Plan 1\\]\\(\\.\\./files/${d.id}\\.svg\\)`));
     });
 
     it('gives a new number also when the other one has taken it for something from here', async () => {

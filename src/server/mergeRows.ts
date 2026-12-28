@@ -3,6 +3,7 @@
  * lost without being named: where both changed the same field, the clash is reported and waits for an answer.
  */
 import { mergeText } from '../shared/mergeText.js';
+import { canvasText, readItem } from '../shared/canvas.js';
 import type { Row, Rows } from './projectArchive.js';
 
 export type Clash = { part: string; id: string; /** `null`: deleted on one side, changed on the other. */ column: string | null; mine: Row[string]; theirs: Row[string] };
@@ -85,7 +86,8 @@ export function mergeRows(base: Rows, mine: Rows, theirs: Rows, answers: Answers
           if (y! > x!) row[c] = y;
         } else if (b && x === z) row[c] = y;
         else if (b && y === z) continue;
-        else if (QUIET.test(c)) quiet.push(c);
+        // Follows from what lies on the canvas, see below.
+        else if (QUIET.test(c) || (c === 'desc' && m['type'] === 'canvas')) quiet.push(c);
         else {
           if (b && TEXTS.has(c) && typeof x === 'string' && typeof y === 'string') {
             const both = mergeText(String(z ?? ''), x, y);
@@ -105,5 +107,10 @@ export function mergeRows(base: Rows, mine: Rows, theirs: Rows, answers: Answers
     }
     rows[part] = list;
   }
+  // What both wrote on a canvas is in its text now, the same on each device.
+  const changed = new Set(diffRows(mine, rows).concat(diffRows(theirs, rows)).filter((c) => c.part === 'canvas_item').map((c) => c.id));
+  const touched = new Set([...(mine['canvas_item'] ?? []), ...(rows['canvas_item'] ?? [])].filter((r) => changed.has(String(r['id']))).map((r) => r['note_id']));
+  for (const n of rows['note'] ?? [])
+    if (touched.has(n['id']!)) n['desc'] = canvasText((rows['canvas_item'] ?? []).flatMap((r) => (r['note_id'] === n['id'] ? (readItem(String(r['data'])) ?? []) : [])));
   return { rows, clashes, changes: diffRows(mine, rows) };
 }
