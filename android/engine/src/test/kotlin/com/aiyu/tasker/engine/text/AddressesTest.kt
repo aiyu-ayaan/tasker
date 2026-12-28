@@ -23,4 +23,12 @@ class AddressesTest {
         assertEquals(listOf("https://a.example"), inLine("- see https://a.example"))
         assertEquals(emptyList<String>(), inLine("[https://a.example](https://b.example) `https://c.example`\n\n```\nhttps://d.example\n```"))
     }
+
+    @Test fun aLineThatIsNothingButALink() {
+        fun of(md: String) = linesOf(parseMarkdown(md)).first().loneLink
+        assertEquals("https://a.example/x?v=1", of("https://a.example/x?v=1"))
+        assertEquals("https://www.a.example", of("www.a.example"))
+        assertEquals("https://a.example", of("[A page](https://a.example)"))
+        for (md in listOf("see https://a.example", "[A](https://a.example) and more", "[A](https://a.example) [B](https://b.example)", "[A](/s/abc)", "`https://a.example`", "# https://a.example", "text")) assertEquals(md, null, of(md))
+    }
 }

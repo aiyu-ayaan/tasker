@@ -29,3 +29,12 @@ fun addressesIn(text: String): List<Span> = ADDRESS.findAll(text).mapNotNull { m
 /** Those of a line that are no link and no code yet. They are only drawn as links: the text stays as it was written. */
 val Line.addresses: List<Span> get() =
     if (type == "code_block") emptyList() else addressesIn(text).filter { a -> spans.none { (it.type == "link" || it.type == "code") && it.from < a.to && a.from < it.to } }
+
+/** The web address, if the line is one link and nothing else: its card is shown below. */
+val Line.loneLink: String? get() {
+    if (type != "paragraph" || spans.any { it.type == "code" }) return null
+    val links = spans.filter { it.type == "link" } + addresses
+    val href = links.mapNotNull { (it.attrs["href"] as? JsonPrimitive)?.content }.distinct().singleOrNull() ?: return null
+    val rest = text.filterIndexed { i, _ -> links.none { i in it.from until it.to } }
+    return href.takeIf { rest.isBlank() && it.startsWith("http", ignoreCase = true) }
+}

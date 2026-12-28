@@ -42,7 +42,7 @@ sealed interface Layer {
     data class Graph(val projectId: String, val focusId: String?) : Layer
     data class Viewer(val images: List<Picture>, val index: Int) : Layer
     /** The drawings of a task or milestone, on the web app of the server. */
-    data class DrawingEditor(val ownerId: String) : Layer
+    data class DrawingEditor(val ownerId: String, val name: String) : Layer
     /** Keeping a project on GitHub, and bringing one back from there. */
     data class GithubKeep(val projectId: String) : Layer
     data object GithubRestore : Layer

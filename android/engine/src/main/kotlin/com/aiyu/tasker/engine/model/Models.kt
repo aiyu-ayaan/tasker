@@ -40,6 +40,14 @@ enum class ProjectMode {
     @SerialName("notes") Notes,
 }
 
+/** What new pages of a project are offered as. */
+@Serializable
+enum class NoteTypes {
+    @SerialName("both") Both,
+    @SerialName("page") Page,
+    @SerialName("canvas") Canvas,
+}
+
 /** What can be changed through `/api/kind/<kind>/<id>`. */
 sealed interface Entity {
     val id: String
@@ -71,6 +79,7 @@ data class Project(
     val coverImageId: String? = null,
     val labelCovers: Map<String, String> = emptyMap(),
     val mode: ProjectMode = ProjectMode.Both,
+    val noteTypes: NoteTypes = NoteTypes.Both,
     val parentId: String? = null,
 ) : Entity
 
@@ -380,6 +389,13 @@ data class Member(val id: String, val name: String = "", val avatar: String = ""
 /** `url` is the address for the text, `/api/files/…`. */
 @Serializable
 data class FileEntry(val id: String, val name: String = "", val mime: String = "", val size: Long = 0, val url: String)
+
+/** What the page behind a link says about itself. `image` is a data address. */
+@Serializable
+data class LinkPreview(val title: String, val description: String = "", val site: String = "", val image: String? = null)
+
+@Serializable
+data class PreviewAnswer(val preview: LinkPreview? = null)
 
 @Serializable
 data class ApiToken(

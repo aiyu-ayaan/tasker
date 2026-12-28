@@ -105,7 +105,7 @@ internal fun BlockRow(block: Block, above: Block?, below: Block?, state: EditorS
                 else -> Unit
             }
         }
-        Box(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f)) {
             when {
                 line.type == "horizontal_rule" -> HorizontalDivider(Modifier.padding(vertical = 12.dp).tapToWrite(state, line))
                 line.type == "paragraph" && line.frames.isEmpty() && line.text == TOC -> Contents(line, state)
@@ -114,6 +114,7 @@ internal fun BlockRow(block: Block, above: Block?, below: Block?, state: EditorS
                 line.buttons.isNotEmpty() && state.path != line.path -> Buttons(line, state, services)
                 else -> LineField(line, state, services, placeholder = if (line.column) stringResource(R.string.editor_column_n, (line.frames.last() as Frame.Bullet).column!! + 1) else placeholder)
             }
+            line.loneLink?.let { LinkCard(it, services) }
         }
     }
 }

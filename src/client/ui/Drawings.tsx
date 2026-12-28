@@ -89,12 +89,25 @@ export function useDrawings(owner: DrawingOwner, desc: string): DrawingsApi {
   };
 }
 
+/** `?drawing=<name>`: the Android app shows only the editor, and hears from `#closed` that it is done. */
+const asked = new URLSearchParams(location.search).get('drawing');
+
 /**
  * Der Editor für die Zeichnung, die das Abzeichen an einer Zeile geöffnet hat.
  * Er holt die Szene selbst, weil der Besitzer nicht im Inspektor stehen muss.
  */
 export function BadgeDrawingEditor() {
   const { drawingOpen, openDrawing, say } = useStore();
+  const ready = useStore((s) => !!s.boot);
+  useEffect(() => {
+    const id = location.pathname.split('/')[2];
+    if (!ready || !asked || !id) return;
+    openDrawing({ owner: { kind: useStore.getState().boot!.milestones.some((m) => m.id === id) ? 'milestone' : 'task', id }, id: asked });
+  }, [ready, openDrawing]);
+  const close = (): void => {
+    openDrawing(null);
+    if (asked) history.replaceState(history.state, '', '#closed');
+  };
   const [drawing, setDrawing] = useState<Drawing | null>(null);
 
   useEffect(() => {
@@ -104,7 +117,7 @@ export function BadgeDrawingEditor() {
     void (async () => {
       try {
         const { drawings } = await api.drawings(drawingOpen.owner);
-        const d = drawings.find((x) => x.id === drawingOpen.id);
+        const d = drawings.find((x) => x.id === drawingOpen.id || x.name === drawingOpen.id);
         if (!alive) return;
         if (d) setDrawing(d);
         else openDrawing(null);
@@ -119,7 +132,7 @@ export function BadgeDrawingEditor() {
     };
   }, [drawingOpen, openDrawing, say]);
 
-  return drawing ? <DrawingEditor drawing={drawing} onClose={() => openDrawing(null)} /> : null;
+  return drawing ? <DrawingEditor drawing={drawing} onClose={close} /> : null;
 }
 
 /**

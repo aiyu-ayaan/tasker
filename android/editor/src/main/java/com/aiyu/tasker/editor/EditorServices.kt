@@ -3,6 +3,7 @@ package com.aiyu.tasker.editor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.aiyu.tasker.engine.live.LivePage
+import com.aiyu.tasker.engine.model.LinkPreview
 import com.aiyu.tasker.engine.model.Member
 import com.aiyu.tasker.engine.model.Term
 import com.aiyu.tasker.engine.text.FileLink
@@ -51,6 +52,8 @@ interface EditorServices {
     fun person(id: String): Member?
     fun searchPeople(query: String): List<Member>
     fun openUrl(url: String)
+    /** What is behind a link; `null` if nothing is known or it may not be asked for. */
+    suspend fun preview(url: String): LinkPreview?
     /** An administrator has set up the AI, and this text may be given to it. */
     val canAskAi: Boolean
     /** The id of the page, task, milestone, release or section the text belongs to. */

@@ -41,7 +41,7 @@ private var open = 0
  * session of the app, and nothing from another origin may load in it.
  */
 @Composable
-fun DrawingEditor(ownerId: String, onBack: () -> Unit) {
+fun DrawingEditor(ownerId: String, name: String, onBack: () -> Unit) {
     val tasker = LocalShell.current.tasker
     var web by remember { mutableStateOf<WebView?>(null) }
     var inPage by remember { mutableStateOf(false) }
@@ -70,14 +70,14 @@ fun DrawingEditor(ownerId: String, onBack: () -> Unit) {
     BackHandler(inPage) { web?.goBack() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) }
+            IconButton(onBack) { Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = MaterialTheme.colorScheme.onSurface) }
             Text(stringResource(R.string.drawing_editor_hint), Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
         if (progress < 100 && !failed) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
         if (failed) Text(stringResource(R.string.load_failed), Modifier.padding(16.dp), MaterialTheme.colorScheme.error)
         else AndroidView({ context ->
             open++
-            webView(context, tasker, { progress = it }, ::pick, { inPage = it }) { failed = true }.also { web = it; it.loadUrl(tasker.absolute("/all/$ownerId")) }
+            webView(context, tasker, { progress = it }, ::pick, { inPage = it }, onBack) { failed = true }.also { web = it; it.loadUrl(tasker.absolute("/all/$ownerId?drawing=${Uri.encode(name)}")) }
         }, Modifier.fillMaxSize(), onRelease = { view ->
             // Not posted to the view: one that is on no screen would not run it.
             Handler(Looper.getMainLooper()).postDelayed({
@@ -89,7 +89,7 @@ fun DrawingEditor(ownerId: String, onBack: () -> Unit) {
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-private fun webView(context: android.content.Context, tasker: Tasker, onProgress: (Int) -> Unit, pick: (ValueCallback<Array<Uri>>, many: Boolean) -> Unit, onHistory: (Boolean) -> Unit, onGone: () -> Unit) = WebView(context).apply {
+private fun webView(context: android.content.Context, tasker: Tasker, onProgress: (Int) -> Unit, pick: (ValueCallback<Array<Uri>>, many: Boolean) -> Unit, onHistory: (Boolean) -> Unit, onClosed: () -> Unit, onGone: () -> Unit) = WebView(context).apply {
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     settings.apply {
         javaScriptEnabled = true
@@ -106,7 +106,10 @@ private fun webView(context: android.content.Context, tasker: Tasker, onProgress
     }
     fun allowed(url: Uri) = tasker.isOurs(url.toString()) || url.scheme == "data" || url.scheme == "blob"
     webViewClient = object : WebViewClient() {
-        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = onHistory(view.canGoBack())
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+            // The page says so when its editor was closed.
+            if (url?.endsWith("#closed") == true) onClosed() else onHistory(view.canGoBack())
+        }
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = !tasker.isOurs(request.url.toString())
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             if (allowed(request.url)) null else WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))

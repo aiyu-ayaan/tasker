@@ -1244,8 +1244,8 @@ class Tasker(
         return (fits.find { it.id == current } ?: fits.firstOrNull())?.id ?: current
     }
 
-    fun addProject(name: String, mode: ProjectMode, parentId: String? = null): String {
-        val id = create("project", obj("name" to name, "mode" to mode.name.lowercase(), "parentId" to parentId))
+    fun addProject(name: String, mode: ProjectMode, parentId: String? = null, noteTypes: NoteTypes = NoteTypes.Both): String {
+        val id = create("project", obj("name" to name, "mode" to mode.name.lowercase(), "noteTypes" to noteTypes.name.lowercase(), "parentId" to parentId))
         if (parentId != null) setCollapsed(parentId, false)
         setScope(id)
         setView(if (mode == ProjectMode.Notes) View.Notes else View.Plan)
@@ -1863,12 +1863,11 @@ class Tasker(
     val mayBeSealed: Boolean get() = sealer.any
 
     /** A drawing needs something it belongs to, so this one brings its own task, whose ID is the answer. */
-    suspend fun newDrawing(projectId: String, title: String): String {
+    suspend fun newDrawing(projectId: String, title: String): Pair<String, String> {
         // The brackets would end the reference in the text.
         val name = title.filter { it != '[' && it != ']' }.trim()
         val id = addTask(name, Place(projectId = projectId), obj("desc" to "![[zeichnung:$name]]"))
-        addDrawing(id, name)
-        return id
+        return id to addDrawing(id, name)
     }
 
     /** Creates a drawing for a task or milestone and answers with its name. */
@@ -1885,6 +1884,18 @@ class Tasker(
 
     fun imageUrl(id: String, small: Boolean = false): String = absolute("/api/bilder/${part(id)}${if (small) "?v=klein" else ""}")
     /** Texts of an encrypted project are not given to a provider. */
+    private val previews = java.util.concurrent.ConcurrentHashMap<String, PreviewAnswer>()
+    /** The server answers only a few at a time, and a page may be full of links. */
+    private val asking = kotlinx.coroutines.sync.Semaphore(4)
+
+    /** For the card at a link. None in encrypted projects, because the server would learn the address, and none for guests. */
+    suspend fun preview(projectId: String, url: String): LinkPreview? {
+        if (sealer.isSealed(projectId) || s.account == null) return null
+        previews[url]?.let { return it.preview }
+        asking.acquire()
+        return try { api.preview(url).also { previews[url] = PreviewAnswer(it) } } catch (_: ApiException) { null } finally { asking.release() }
+    }
+
     fun canAskAi(projectId: String): Boolean = s.boot?.ai != null && !sealer.isSealed(projectId)
     /** Asks the AI about a text in this page or item. `onText` gets each piece, not on the thread of the surface. Answers whether it was cut. */
     suspend fun askAi(id: String, action: String, text: String, more: String, onText: (String) -> Unit): Boolean {

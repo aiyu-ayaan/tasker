@@ -103,6 +103,7 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
             override fun person(id: String) = people.find { it.id == id }
             override fun searchPeople(query: String) = people.filter { it.name.contains(query.trim(), ignoreCase = true) }
             override val nested get() = nested
+            override suspend fun preview(url: String) = shell.tasker.preview(projectId, url)
             override val textId = pageId ?: ownerId
             override val canAskAi get() = textId != null && shell.tasker.canAskAi(projectId)
             override val aiTitle get() = ownerId?.let { state.ws?.item(it) }?.title
@@ -136,7 +137,7 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
                 val url = remember(drawings, name, dark) { shell.tasker.drawingUrl(ownerId, name, dark) }
                 Column(modifier, Arrangement.spacedBy(4.dp)) {
                     Whole(url, name, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).sharedPicture("pic-$url").clickable { shell.open(Layer.Viewer(listOf(Picture(url, name, "pic-$url")), 0)) })
-                    if (canCreateDrawing) TextButton({ shell.open(Layer.DrawingEditor(ownerId)) }) { Icon(Icons.Rounded.Draw, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.drawing_edit, name)) }
+                    if (canCreateDrawing) TextButton({ shell.open(Layer.DrawingEditor(ownerId, name)) }) { Icon(Icons.Rounded.Draw, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.drawing_edit, name)) }
                     else Small(name)
                 }
             }

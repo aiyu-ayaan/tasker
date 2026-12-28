@@ -50,7 +50,7 @@ fun Drawings(state: TaskerState, padding: PaddingValues) {
         if (project != null) item("bar", { GridItemSpan(maxLineSpan) }) {
             Box { FilledTonalButton({
                 shell.prompt = Prompt(new, placeholder = hint, action = create) { name ->
-                    if (name.any { it !in "[] " }) shell.scope.attempt(shell) { shell.open(Layer.DrawingEditor(t.newDrawing(project, name))) }
+                    if (name.any { it !in "[] " }) shell.scope.attempt(shell) { t.newDrawing(project, name).let { (owner, called) -> shell.open(Layer.DrawingEditor(owner, called)) } }
                 }
             }) { Icon(Icons.Rounded.Draw, null); Spacer(Modifier.width(8.dp)); Text(new) } }
         }
@@ -59,7 +59,7 @@ fun Drawings(state: TaskerState, padding: PaddingValues) {
             Column(Modifier.animateItem(placementSpec = moves()).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer)) {
                 // Who may only look goes to the text that shows it.
                 val edit = stringResource(R.string.drawing_edit, d.name)
-                Box(Modifier.fillMaxWidth().aspectRatio(4 / 3f).clickable(onClickLabel = edit) { if (state.mayEdit(d.projectId)) shell.open(Layer.DrawingEditor(d.ownerId)) else t.reveal(d.ownerId) }.padding(8.dp), Alignment.Center) {
+                Box(Modifier.fillMaxWidth().aspectRatio(4 / 3f).clickable(onClickLabel = edit) { if (state.mayEdit(d.projectId)) shell.open(Layer.DrawingEditor(d.ownerId, d.name)) else t.reveal(d.ownerId) }.padding(8.dp), Alignment.Center) {
                     // An empty drawing has no picture yet: then only its name shows.
                     var there by remember(d) { mutableStateOf(false) }
                     if (!there) Small(d.name)

@@ -15,6 +15,7 @@ class ApiException(
 /** The routes only one dialog needs. The rest is behind `Tasker`. */
 interface TaskerApi {
     suspend fun changePassword(current: String, next: String)
+    suspend fun preview(url: String): LinkPreview?
     suspend fun tokens(): List<ApiToken>
     suspend fun createToken(name: String): ApiToken
     suspend fun revokeToken(id: String)

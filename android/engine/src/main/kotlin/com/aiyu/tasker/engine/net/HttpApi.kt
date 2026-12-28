@@ -8,6 +8,7 @@ internal class HttpApi(private val http: Http) : TaskerApi {
         http.send("POST", "/api/password", obj("current" to current, "next" to next))
     }
 
+    override suspend fun preview(url: String): LinkPreview? = http.get<PreviewAnswer>("/api/preview?url=${part(url)}").preview
     override suspend fun tokens(): List<ApiToken> = list("/api/tokens", "tokens")
     override suspend fun createToken(name: String): ApiToken = http.post("/api/tokens", obj("name" to name))
     override suspend fun revokeToken(id: String) {
