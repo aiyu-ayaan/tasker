@@ -1,0 +1,11 @@
+id = "com.aiyu.tasker"
+name = "Tasker"
+tagline = "Self-hosted project manager for teams"
+category = "productivity"
+website = "https://github.com/aiyu-ayaan/tasker"
+video = "https://github.com/aiyu-ayaan/tasker/blob/master/tasker-launch-v2.mp4"
+
+[files]
+android = ["Tasker-*.apk"]
+linux = ["Tasker-*.AppImage"]
+windows = ["Tasker-*-Setup.exe"]
