@@ -94,6 +94,9 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
   with its project; new things go to the open one, and marks, releases and the design book stay per project.
 - `project.mode` (`both`, `tasks`, `notes`) decides which tabs show; `shownParts` in `src/shared/projectMode.ts`
   also shows a half that has content, so nothing gets hidden.
+  `project.noteTypes` (`both`, `page`, `canvas`) decides the same way which kinds of pages are offered (`takesNote`; `ProjectMode.kt`).
+- What is behind a link that has a line to itself is drawn below it (`loneLink`, `cardBelow`, `LinkCard.kt`), never stored, and never in
+  encrypted projects or for guests, because the server fetches it (`preview.ts`, public addresses only).
 - Updates: `src/shared/updates.mjs` picks the release for the page and Electron (`electron/updates.cjs`); `AppUpdate.kt`
   in the Android engine holds the same rules. Change both.
 - The splash screens (`src/client/public/splash.css` for web and desktop, `ic_splash.xml` and `Splash.kt` for Android) build
