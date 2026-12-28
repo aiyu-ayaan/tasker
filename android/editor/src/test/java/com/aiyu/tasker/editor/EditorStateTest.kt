@@ -23,7 +23,7 @@ private class FakePage(text: String) : LivePage {
         state.value = state.value.let { it.copy(doc = Edits.replace(it.doc!!, listOf(0), at, at, letters).doc, remote = it.remote + 1, caret = it.caret?.let { c -> if (at < c.offset) c.copy(offset = c.offset + letters.length) else c }) }
     }
     override fun setCaret(caret: Caret?) { state.value = state.value.copy(caret = caret) }
-    override fun setPlace(at: String) {}
+    override fun setPlace(at: String?) {}
     override fun undo() {}
     override fun redo() {}
     override fun leave() {}
