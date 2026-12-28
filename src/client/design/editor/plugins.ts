@@ -12,7 +12,7 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { ligatureAt } from '@shared/ligatures.js';
 import { termHits } from '@shared/glossary.js';
 import { todayStamp } from '@shared/designStats.js';
-import { addressesIn } from '@shared/links.js';
+import { addressesIn, loneAddress } from '@shared/links.js';
 import { LIVE_FIELD } from '@shared/live.js';
 import { redoCommand, undoCommand, ySyncPlugin, ySyncPluginKey, yUndoPlugin } from 'y-prosemirror';
 import type { LiveDoc } from '../../liveSocket.js';
@@ -44,6 +44,8 @@ export type EditorEnv = {
   synced?: { slots: EmbedRegistry; shows: (id: string) => boolean };
   /** The language button of a code block was pressed. */
   onCodeLanguage: (button: HTMLElement, at: () => number | undefined) => void;
+  /** Draws what is behind a link that has a line to itself; `null` where none may be asked for. */
+  linkCard?: (() => ((url: string) => HTMLElement) | null) | undefined;
 };
 
 /* ------------------------------------------------------------- Befehle */
@@ -467,9 +469,13 @@ function decorate(doc: PMNode, env: EditorEnv, focused: boolean): DecorationSet 
   const terms = env.terms();
   const names = terms.map((t) => t.term);
   const seen = new Set<string>();
+  const card = env.linkCard?.();
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
     if (node.type.spec.code) return false;
+    const url = card && loneLink(node);
+    // Drawn, not stored, like the links themselves.
+    if (url) decos.push(Decoration.widget(pos + node.nodeSize, () => card(url), { side: -1, key: `card ${url}`, ignoreSelection: true, stopEvent: () => true }));
     // Was kein Text ist (Verweise, Bilder, Umbrüche), zählt als ein Zeichen – wie in ProseMirror.
     let text = '';
     node.forEach((child) => {
@@ -510,6 +516,20 @@ function decorate(doc: PMNode, env: EditorEnv, focused: boolean): DecorationSet 
     decos.push(Decoration.node(0, doc.firstChild.nodeSize, { class: 'ph', 'data-ph': env.guide() }));
   }
   return DecorationSet.create(doc, decos);
+}
+
+/** The web address, if the line is one link and nothing else. */
+export function loneLink(node: PMNode): string | null {
+  if (node.type !== N.paragraph) return null;
+  let href: string | null = null;
+  let only = true;
+  node.forEach((child) => {
+    const link = child.marks.find((m) => m.type === M.link)?.attrs['href'] as string | undefined;
+    if (link ? href !== null && href !== link : !child.isText || child.text!.trim() || child.marks.some((m) => m.type === M.code)) only = false;
+    if (link) href = link;
+  });
+  const url = only && href ? (href as string) : node.childCount === 1 && node.firstChild!.isText && !node.firstChild!.marks.length ? loneAddress(node.textContent) : null;
+  return url && /^https?:/i.test(url) ? url : null;
 }
 
 const linkedTag = (pos: number, ref: number): Decoration =>

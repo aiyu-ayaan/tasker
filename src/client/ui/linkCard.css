@@ -38,3 +38,59 @@
   color: var(--muted);
   -webkit-line-clamp: 3;
 }
+
+/* Below a line that is only a link. */
+.link-below:not(:empty) {
+  max-width: 620px;
+  margin: 6px 0 14px;
+}
+.link-below a {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+  text-decoration: none;
+  cursor: pointer;
+}
+.link-below a:hover {
+  border-color: var(--accent);
+}
+.link-below a > span {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+.link-below small,
+.link-below span > span {
+  color: var(--muted);
+}
+.link-below b,
+.link-below span > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.link-below img {
+  flex: none;
+  width: 34%;
+  max-width: 210px;
+  min-height: 100px;
+  max-height: 140px;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+@media print {
+  .link-below {
+    display: none;
+  }
+}

@@ -8,15 +8,52 @@ const WAIT_MS = 450;
 const WIDTH = 320;
 /** What was asked already, so that the same link does not ask again while the app is open. */
 const known = new Map<string, Promise<Preview | null>>();
+/** The server answers only a few at a time, and a page may be full of links. */
+let running = 0;
+const queue: (() => void)[] = [];
+const inTurn = async <T,>(work: () => Promise<T>): Promise<T> => {
+  if (running >= 4) await new Promise<void>((go) => queue.push(go));
+  else running++;
+  try {
+    return await work();
+  } finally {
+    const next = queue.shift();
+    if (next) next();
+    else running--;
+  }
+};
 const ask = (url: string): Promise<Preview | null> => {
   let p = known.get(url);
   if (!p) {
-    p = api.preview(url).then((r) => r.preview);
+    p = inTurn(() => api.preview(url)).then((r) => r.preview);
     known.set(url, p);
     p.catch(() => known.delete(url));
   }
   return p;
 };
+
+/** Below a line that is only a link: what is behind it. Stays empty if the page tells nothing. */
+export function cardBelow(url: string): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'link-below';
+  box.contentEditable = 'false';
+  const fill = async (): Promise<void> => {
+    // Left again, or still being typed.
+    if (!box.isConnected) return;
+    const card = await ask(url).catch(() => null);
+    if (!card) return;
+    const make = (tag: string, text: string): HTMLElement => Object.assign(document.createElement(tag), { textContent: text });
+    const a = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener noreferrer', draggable: false });
+    const words = document.createElement('span');
+    words.append(make('small', card.site), make('b', card.title));
+    if (card.description) words.append(make('span', card.description));
+    a.append(words);
+    if (card.image) a.append(Object.assign(document.createElement('img'), { src: card.image, alt: '' }));
+    box.replaceChildren(a);
+  };
+  window.setTimeout(() => void fill(), known.has(url) ? 0 : 700);
+  return box;
+}
 
 /**
  * Shows what is behind a link while the mouse rests on it. Only inside `data-previews`: texts of
@@ -38,6 +75,8 @@ export function LinkCard() {
       hide();
       const url = link && (link.dataset['url'] ?? (link as HTMLAnchorElement).href);
       if (!link || !url || !/^https?:/i.test(url) || new URL(url).origin === location.origin) return;
+      // It is shown there already.
+      if (link.closest('.link-below') || link.closest('p')?.nextElementSibling?.matches('.link-below:not(:empty)')) return;
       on = link;
       timer = window.setTimeout(() => {
         ask(url).then(

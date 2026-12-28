@@ -71,6 +71,7 @@ import { loneAddress } from '@shared/links.js';
 import { LIVE_FIELD } from '@shared/live.js';
 import type { LivePage } from '../live.js';
 import { DecisionView, EmbedRegistry, EmbedView, QuestionView, RefView, type RefLook } from './editor/views.js';
+import { cardBelow } from '../ui/LinkCard.js';
 import { tx } from '../../shared/i18n/index.js';
 
 const N = schema.nodes;
@@ -280,8 +281,8 @@ export function SectionEditor({
   const [inTable, setInTable] = useState(false);
 
   // Was die Erweiterungen nachschlagen, immer zum neuesten Stand.
-  const latest = useRef({ book, ws, stubs, page, notes, canUpload, onNewPage, people, canAsk });
-  latest.current = { book, ws, stubs, page, notes, canUpload, onNewPage, people, canAsk };
+  const latest = useRef({ book, ws, stubs, page, notes, canUpload, onNewPage, people, canAsk, previews });
+  latest.current = { book, ws, stubs, page, notes, canUpload, onNewPage, people, canAsk, previews };
 
   const resolve = (n: number): RefTarget | null => {
     const l = latest.current;
@@ -314,6 +315,7 @@ export function SectionEditor({
     },
     person: (id) => latest.current.people.find((p) => p.id === id)?.name || null,
     synced: { slots: registry, shows: (id) => id !== latest.current.page.id && !!latest.current.notes?.some((n) => n.id === id) },
+    linkCard: () => (latest.current.previews ? cardBelow : null),
     onCodeLanguage: (button, at) => view.current?.editable && languages.openAt(button, () => languageMenu(at)),
   };
 
@@ -995,7 +997,7 @@ export function SectionEditor({
       s.title = l.title;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book.terms, ws, notes, people, page.title]);
+  }, [book.terms, ws, notes, people, page.title, previews]);
 
   useLayoutEffect(() => {
     const v = view.current;
