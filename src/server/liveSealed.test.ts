@@ -6,7 +6,10 @@ import path, { join as pathJoin } from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { LiveSocket, type LiveDoc, type Pages } from '../client/liveSocket.js';
+import { readSign, writeSign } from '../client/canvas/others.js';
 import { sealingOf } from '../client/sealedLive.js';
+import { packPoints, type Ink } from '../shared/canvas.js';
+import { pointsOf } from '../shared/ink.js';
 import { LIVE_FIELD } from '../shared/live.js';
 import type { Note, Task } from '../shared/model.js';
 import type { StoredText } from '../shared/sealedFields.js';
@@ -105,6 +108,24 @@ describe('in an encrypted project', { skip: BIN ? false : 'live server not built
     const version = ctx.sqlite.prepare('SELECT version FROM note WHERE id = ?').pluck().get(page.id);
     assert.equal(version, page.version, 'renaming must still work while somebody types');
     for (const f of readdirSync(dir)) assert.ok(!readFileSync(path.join(dir, f)).includes('plainlyreadable'), f);
+  });
+
+  it('on a canvas one sees the longest stroke while it is drawn, and neither server can read it', async () => {
+    const canvas = create(ctx, 'note', { projectId: page.projectId, title: await sealText(key, page.projectId, 'Board'), type: 'canvas' }) as Note;
+    // A canvas has no text, so nothing in its room needs a key: only what the cursor says is sealed.
+    const [a, b] = [anna, anna].map((u) => socket(u, { on: { sealing: () => null } }).join(canvas.id)) as [LiveDoc, LiveDoc];
+    await until('both are there', () => a.synced && b.synced);
+    const points = Array.from({ length: 6000 }, (_, i) => ({ x: 90_000 + i * 1.7, y: -90_000 + Math.sin(i / 9) * 400, w: (i % 100) / 100 }));
+    const ink = { t: 'ink', z: 1, tool: 'pen', color: '#1971c2', size: 3, ...packPoints(points) } as Ink;
+    const said = writeSign({ at: { x: 100_198, y: -90_000 }, stroke: { id: 'iabcdefghijkl', ink } });
+    a.setCursor(await sealText(key, page.projectId, said));
+    await until('the stroke', () => !!b.others[0]?.cursor);
+    const cursor = b.others[0]!.cursor as string;
+    assert.ok(!cursor.includes('1971c2'));
+    const sign = readSign(await openWhole(key, page.projectId, cursor, ''));
+    assert.deepEqual(sign?.at, { x: 100_198, y: -90_000 });
+    assert.ok(pointsOf(sign!.stroke!.ink).length > 100);
+    for (const f of readdirSync(dir)) assert.ok(!readFileSync(path.join(dir, f)).includes('1971c2'), f);
   });
 
   it('many who open a new page at once build it once', async () => {
