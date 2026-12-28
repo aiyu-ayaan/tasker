@@ -55,7 +55,7 @@ import kotlin.math.roundToInt
 
 private val COLORS = listOf("", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#7048e8", "#c2255c", "#868e96")
 private val MARKERS = listOf("#ffd43b", "#8ce99a", "#74c0fc", "#faa2c1", "#ffa94d", "#b197fc")
-private val STICKIES = listOf("#ffe08a", "#b2f2bb", "#a5d8ff", "#fcc2d7", "#ffd8a8", "#d0bfff")
+internal val STICKIES = listOf("#ffe08a", "#b2f2bb", "#a5d8ff", "#fcc2d7", "#ffd8a8", "#d0bfff")
 private val PENS = listOf(1.5, 3.0, 5.0, 9.0)
 private val SIZES = mapOf(Tool.Pen to PENS, Tool.Pencil to listOf(2.0, 4.0, 7.0, 12.0), Tool.Marker to listOf(10.0, 18.0, 28.0, 44.0), Tool.Shape to PENS)
 private val RUBBERS = listOf(8.0, 16.0, 32.0, 64.0)
@@ -91,7 +91,11 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
     var moved by mutableIntStateOf(0)
     var view: InkView? = null
     var others: Others? = null
-    val surface = CanvasSurface(doc, this).also { it.tools = tools }
+    val surface = CanvasSurface(doc, this).also { s ->
+        s.tools = tools
+        // Asked for when a stroke begins: it lies on the window, and either may have moved.
+        s.ruler = { ruler?.let { (x, y, angle) -> s.middle.let { Ruler(it.x + x / s.camera.k, it.y + y / s.camera.k, angle.toDouble()) } } }
+    }
 
     fun change(to: CanvasTools) {
         tools = to
@@ -293,8 +297,7 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
         if (say != null) Text(stringResource(say), Modifier.align(Alignment.Center).padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         val r = b.ruler
         if (r != null && may) RulerBar(b, r, width, height)
-        SideEffect { b.surface.ruler = if (r == null || !may) null else b.surface.world(Pt(width.value / 2.0 + r.first, height.value / 2.0 + r.second)).let { Ruler(it.x, it.y, r.third.toDouble()) } }
-        ZoomBar(b, doc, may, Modifier.align(Alignment.TopCenter).padding(8.dp))
+        ZoomBar(b, doc, may, version, Modifier.align(Alignment.TopCenter).padding(8.dp))
         if (may) Column(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
             Options(b, version)
             Tools(b, note, paper, kind, pictures)
@@ -381,9 +384,12 @@ private fun Writer(w: Writing, b: Board, ink: Color, window: Dp) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     // The keyboard does not lie over what one writes.
     val keyboard = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    // And afterwards everything is where it was.
+    var shifted by remember { mutableDoubleStateOf(0.0) }
+    DisposableEffect(Unit) { onDispose { if (shifted > 0) b.surface.scroll(0.0, -shifted) } }
     LaunchedEffect(keyboard) {
         val below = b.surface.window(Pt(w.item.x, w.item.y + w.height)).y - (window - keyboard).value + 130
-        if (keyboard > 0.dp && below > 0) b.surface.scroll(0.0, below)
+        if (keyboard > 0.dp && below > 0) { b.surface.scroll(0.0, below); shifted += below }
     }
     val hint = stringResource(R.string.cv_write_here)
     val style = wordStyle(w.item, ink)
@@ -439,7 +445,7 @@ private fun Toggle(on: Boolean, icon: ImageVector, label: String, onClick: () ->
 private fun Gap() = VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp))
 
 @Composable
-private fun ZoomBar(b: Board, doc: CanvasDoc, may: Boolean, modifier: Modifier) = Bar(modifier) {
+private fun ZoomBar(b: Board, doc: CanvasDoc, may: Boolean, @Suppress("unused") version: Int, modifier: Modifier) = Bar(modifier) {
     if (may) {
         Act(CanvasIcons.undo, stringResource(R.string.cv_undo), doc.canUndo, doc::undo)
         Act(CanvasIcons.redo, stringResource(R.string.cv_redo), doc.canRedo, doc::redo)

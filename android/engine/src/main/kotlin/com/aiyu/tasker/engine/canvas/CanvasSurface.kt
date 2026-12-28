@@ -81,7 +81,7 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
         private set
     var tools = CanvasTools()
     var mayWrite = false
-    var ruler: Ruler? = null
+    var ruler: () -> Ruler? = { null }
     /** Everything moves the view, while a key is held. */
     var space = false
     var selected: Set<String> = emptySet()
@@ -303,7 +303,12 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
                 far = max(far, dist(at, from))
                 if (far > TAP) see(view.copy(x = view.x - (at.x - from.x) / view.k, y = view.y - (at.y - from.y) / view.k))
             }
-            override fun up() { if (far <= TAP && id != null && doc.items[id] is Card) tell.open(id) }
+            override fun up() {
+                if (far > TAP) return
+                // Drawing may be for the pen alone; a tap can still write.
+                if (from.by == By.Finger && mayWrite && (tools.tool == Tool.Text || tools.tool == Tool.Sticky)) writes(contact(from)).up()
+                else if (id != null && doc.items[id] is Card) tell.open(id)
+            }
             override fun cancel() = see(view)
         }
     }
@@ -312,7 +317,7 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
         val style = tools.style(tool)!!
         val z = doc.top
         val k = camera.k
-        val snap = ruler?.along(first, RULER_HALF / k, RULER_NEAR / k)
+        val snap = ruler()?.along(first, RULER_HALF / k, RULER_NEAR / k)
         val points = ArrayList<InkPoint>()
         val id = itemId()
         var last = first
