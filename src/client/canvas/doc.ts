@@ -269,7 +269,7 @@ export function canvasesAgain(): void {
   });
 }
 
-if (typeof window !== 'undefined') {
+if (typeof document !== 'undefined') {
   window.addEventListener('online', () => open.forEach((d) => d.unsent && void d.flush()));
   document.addEventListener('visibilitychange', () => document.hidden && open.forEach((d) => d.unsent && void d.flush()));
   window.addEventListener('beforeunload', (e) => {
