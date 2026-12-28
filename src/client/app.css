@@ -506,30 +506,6 @@
   background: var(--surface);
 }
 
-.mode-pick {
-  flex-wrap: nowrap;
-}
-
-.mode-pick button {
-  flex: 1;
-  white-space: nowrap;
-}
-
-/* Only while a project is being created. */
-.new-proj-box .mode-pick {
-  display: none;
-  margin-top: 6px;
-}
-
-.new-proj-box:focus-within .mode-pick {
-  display: flex;
-}
-
-.new-proj-box .mode-pick button {
-  padding: 4px 2px;
-  font-size: 12px;
-}
-
 .nav-i.dz-before {
   box-shadow: inset 0 2px 0 var(--accent);
 }

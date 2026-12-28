@@ -1,0 +1,64 @@
+.new-proj-box {
+  position: relative;
+}
+.new-proj-box .new-proj {
+  padding-right: 36px;
+}
+/* Only while a project is being created. */
+.new-proj-set {
+  position: absolute;
+  top: 6px;
+  right: 3px;
+  display: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.new-proj-box:focus-within .new-proj-set,
+.new-proj-box.open .new-proj-set {
+  display: grid;
+}
+.new-proj-set:hover,
+.new-proj-set[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--ink);
+}
+.new-proj-kind {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  padding: 6px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.new-proj-kind label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  cursor: pointer;
+}
+.new-proj-kind .seg {
+  display: flex;
+  flex-wrap: nowrap;
+}
+.new-proj-kind .seg button {
+  flex: 1;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+.new-proj-box.first {
+  width: min(100%, 340px);
+  margin-inline: auto;
+  text-align: left;
+}
+.new-proj-box.first .new-proj {
+  border-color: var(--line);
+}

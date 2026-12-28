@@ -687,6 +687,7 @@ const COLUMN: Record<string, string> = {
   doneAt: 'done_at',
   sectionId: 'section_id',
   labelCovers: 'label_covers',
+  noteTypes: 'note_types',
 };
 const col = (field: string): string => COLUMN[field] ?? field;
 
@@ -2831,7 +2832,7 @@ function groupValues<R, V>(
 
 type ProjectRow = {
   id: string; version: number; name: string; color: string; icon: string | undefined; icon_image_id: string | null | undefined; sort_order: number; cover_image_id: string | null;
-  label_covers: string | null; mode: Project['mode'] | undefined;
+  label_covers: string | null; mode: Project['mode'] | undefined; note_types: Project['noteTypes'] | undefined;
   parent_id: string | null; sealed: number | undefined;
 };
 type MarkRow = {
@@ -2904,6 +2905,7 @@ const toProject = (r: ProjectRow): Project => ({
   coverImageId: r.cover_image_id ?? null,
   labelCovers: parseJson(r.label_covers ?? '{}', {}),
   mode: r.mode ?? 'both',
+  noteTypes: r.note_types ?? 'both',
   parentId: r.parent_id ?? null,
   sealed: !!r.sealed,
 });

@@ -91,8 +91,7 @@ const loadNotes = () => import('./notes/Notes.js');
 const DesignBook = lazy(loadDesign);
 const Notes = lazy(loadNotes);
 import { LayoutSwitch } from './ui/Cards.js';
-import { ModePick } from './ui/ModePick.js';
-import type { ProjectMode } from '@shared/model.js';
+import { NewProject } from './ui/NewProject.js';
 import { tx } from '../shared/i18n/index.js';
 import { ProviderIcon } from './ProviderIcon.js';
 
@@ -419,7 +418,7 @@ function Shell({
           </div>
           <h1>{tx('app.noProjectYet')}</h1>
           <p className="muted lead-sm">{tx('app.createOneToGetStarted')}</p>
-          <FirstProject />
+          <NewProject first />
           {state.github?.on && (
             <button className="btn gh-restore" onClick={() => state.showGithub('restore')}>
               <ProviderIcon of="github" /> {tx('githubUi.restore')}
@@ -634,22 +633,6 @@ function Shell({
       {/* Mobil: ein Tipp neben die offene Seitenleiste schließt sie. */}
       <div className="scrim" onClick={state.toggleSide} />
     </PresentContext.Provider>
-  );
-}
-
-/** The very first project: what it is for, then its name. */
-function FirstProject() {
-  const [mode, setMode] = useState<ProjectMode>('both');
-  return (
-    <>
-      <ModePick value={mode} onChange={setMode} />
-      <NewThing
-        label={tx('app.project')}
-        placeholder={tx('app.projectName')}
-        startOpen
-        onCreate={async (name) => void (await useStore.getState().addProject(name, mode))}
-      />
-    </>
   );
 }
 

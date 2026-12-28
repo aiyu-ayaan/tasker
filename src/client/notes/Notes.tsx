@@ -21,7 +21,8 @@ import { copyLink } from '../ui/Share.js';
 import { CHECK_ICON, DOC_ICON, EXPAND_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { PageTasks, TaskItem } from '../ui/PageLinks.js';
-import { newNoteItems, noteMenu, noteTitle, pageName } from '../ui/NotesNav.js';
+import { askNewNote, newNoteItems, noteMenu, noteTitle, pageName } from '../ui/NotesNav.js';
+import { CanvasPreview } from '../canvas/Preview.js';
 import '../design/design.css';
 import './notes.css';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
@@ -116,6 +117,11 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
   };
   const showTasks = !alone && parts.tasks;
   const showPages = parts.notes || notes.length > 0;
+  const kinds = newNoteItems({});
+  const onlyCanvas = kinds.length === 1 && kinds[0]!.type === 'canvas';
+  // Without tasks there is room to see what is on the canvases.
+  const boards = showTasks ? [] : recent.filter((n) => n.type === 'canvas');
+  const written = showTasks ? recent : recent.filter((n) => n.type !== 'canvas');
   return (
     <div className={`notes-log ${showTasks && showPages ? 'home' : ''}`}>
       <header className="notes-top">
@@ -127,8 +133,8 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
             </button>
           )}
           {canAdd && showPages && (
-            <button className="btn primary" aria-haspopup="menu" onClick={(e) => menu.openAt(e.currentTarget, newNoteItems({}), e.detail === 0)}>
-              {tx('notes.newPage')}
+            <button className="btn primary" aria-haspopup="menu" onClick={(e) => askNewNote(menu, e, {})}>
+              {onlyCanvas ? tx('canvas.new') : tx('notes.newPage')}
             </button>
           )}
         </span>
@@ -153,8 +159,32 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
       {showPages && (
         <div className="home-pages">
           {showTasks && <h2 className="notes-h">{tx('notes.pages')}</h2>}
-          {!recent.length && <p className="notes-intro">{tx('notes.intro')}</p>}
-          {notesByDay(recent).map(({ day, ago, notes: entries }) => (
+          {!recent.length && <p className="notes-intro">{onlyCanvas ? tx('canvas.intro') : tx('notes.intro')}</p>}
+          {boards.length > 0 && (
+            <ul className="boards">
+              {boards.map((n) => (
+                <li key={n.id}>
+                  <button className="board" onClick={() => open(n.id)}>
+                    <CanvasPreview id={n.id} />
+                    <span>
+                      <b className={pageName(n) ? '' : 'muted'} style={n.id === moving ? { viewTransitionName: 'note-title' } : undefined}>
+                        {noteTitle(n)}
+                      </b>
+                      <time dateTime={n.updatedAt}>{when(n.updatedAt)}</time>
+                    </span>
+                    {!oneProject && (
+                      <small>
+                        <ProjectMark of={ws.project(n.projectId)} />
+                        {ws.project(n.projectId)?.name}
+                      </small>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {boards.length > 0 && written.length > 0 && <h2 className="notes-h">{tx('modePick.notes')}</h2>}
+          {notesByDay(written).map(({ day, ago, notes: entries }) => (
             <section key={day} className="log-day">
               <h2>
                 <time dateTime={day}>{dayLabel(day, ago)}</time>
@@ -353,7 +383,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           </button>
         ))}
         {canAdd && (
-          <button className="muted" aria-haspopup="menu" onClick={(e) => menu.openAt(e.currentTarget, newNoteItems({ projectId: note.projectId, parentId: note.id }), e.detail === 0)}>
+          <button className="muted" aria-haspopup="menu" onClick={(e) => askNewNote(menu, e, { projectId: note.projectId, parentId: note.id })}>
             + {tx('notes.addSubpage')}
           </button>
         )}

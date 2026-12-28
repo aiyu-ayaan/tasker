@@ -15,7 +15,7 @@ test('encryption is in the menu of a project only while its GitHub page cannot o
   const offers = (sealed: boolean, on: boolean | null, within = false): string[] => {
     useStore.setState({ github: on === null ? null : { on, account: null, syncs: [], restore: null } });
     const above = { id: 'a', parentId: null, sealed: true } as unknown as Project;
-    const p = { id: 'p', name: 'P', icon: '', color: '#000', mode: 'both', parentId: within ? 'a' : null, order: 1, sealed } as unknown as Project;
+    const p = { id: 'p', name: 'P', icon: '', color: '#000', mode: 'both', noteTypes: 'both', parentId: within ? 'a' : null, order: 1, sealed } as unknown as Project;
     const items = projectMenu({ projects: [above, p], project: () => null } as unknown as Workspace, p);
     return items.flatMap((i) => ('label' in i && [tx('sealing.menu'), tx('githubUi.menu')].includes(i.label!) ? [i.label!] : []));
   };

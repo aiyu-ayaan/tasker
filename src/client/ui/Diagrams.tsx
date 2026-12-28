@@ -3,6 +3,7 @@ import { DIAGRAM, diagramLevel, FOLDER_ICON } from '@shared/diagrams.js';
 import type { Note } from '@shared/model.js';
 import { notePath } from '@shared/notes.js';
 import { mayEdit, projectFor, scopeProjectIds, useStore } from '../store.js';
+import { takesNote } from '@shared/projectMode.js';
 import { tx } from '../../shared/i18n/index.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import { noteMenu, noteTitle } from './NotesNav.js';
@@ -28,7 +29,7 @@ export function Diagrams() {
   const at = scoped.find((n) => n.id === s.folder) ?? null;
   const { folders, cards } = useMemo(() => diagramLevel(scoped, at?.id ?? null), [scoped, at]);
   const projectId = at?.projectId ?? projectFor(s, 'notes');
-  const may = !!projectId && mayEdit(s, projectId, 'notes');
+  const may = !!projectId && mayEdit(s, projectId, 'notes') && takesNote(s.boot?.projects.find((p) => p.id === projectId), 'page');
   const add = (kind: (typeof KINDS)[number]): void =>
     void s.addNote({ ...(projectId ? { projectId } : {}), parentId: at?.id ?? null, title: tx(`diagrams.kind.${kind}`), desc: `\`\`\`${DIAGRAM}\n${tx(`diagrams.start.${kind}`)}\n\`\`\`\n` });
   const addFolder = (title: string): void => {

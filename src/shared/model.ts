@@ -34,6 +34,7 @@ export type Maturity = (typeof MATURITY)[number];
 
 export const PROJECT_MODES = ['both', 'tasks', 'notes'] as const;
 export type ProjectMode = (typeof PROJECT_MODES)[number];
+export const NOTE_TYPES = ['both', 'page', 'canvas'] as const;
 
 export type Project = {
   id: string;
@@ -55,6 +56,8 @@ export type Project = {
   labelCovers: Record<string, string>;
   /** What the project was created for – see `shownParts`. */
   mode: ProjectMode;
+  /** What its pages may be – see `takesNote`. */
+  noteTypes: (typeof NOTE_TYPES)[number];
   /** The project it sits under. It may be one the reader does not see; then it stands at the top. */
   parentId: string | null;
   /** Encrypted: the server only has sealed texts. */

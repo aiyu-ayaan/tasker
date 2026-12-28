@@ -15,9 +15,9 @@ import { FILE } from './file.js';
 import { dayKey } from '@shared/burnup.js';
 import type { AddonPresence, ChangeEvent, RefineState } from '@shared/events.js';
 import { mergeText } from '@shared/mergeText.js';
-import { FONTS, isArchived, type Font, type Milestone, type Note, type ProjectMode, type Task } from '@shared/model.js';
+import { FONTS, isArchived, type Font, type Milestone, type Note, type Task } from '@shared/model.js';
 import { notePath } from '@shared/notes.js';
-import { shownParts, withSubProjects } from '@shared/projectMode.js';
+import { shownParts, withSubProjects, type ProjectKind } from '@shared/projectMode.js';
 import {
   container,
   doneCandidates,
@@ -319,7 +319,7 @@ type State = {
   addTask: (input: Record<string, unknown>) => Promise<string | null>;
   /** A new task has its number (`$142`) only from the server: resolves when that has it. */
   numbered: (id: string | null) => Promise<Task | null>;
-  addProject: (name: string, mode?: ProjectMode, parentId?: string | null) => Promise<string | null>;
+  addProject: (name: string, kind?: ProjectKind, parentId?: string | null) => Promise<string | null>;
   /** Projekt, dessen Name gerade in der Seitenleiste bearbeitet wird. */
   editProject: string | null;
   setEditProject: (id: string | null) => void;
@@ -1090,11 +1090,11 @@ export const useStore = create<State>((set, get) => ({
     return t?.ref ? t : null;
   },
 
-  addProject: async (name, mode = 'both', parentId = null) => {
-    const id = make('project', { name, mode, parentId });
+  addProject: async (name, kind = { mode: 'both', noteTypes: 'both' }, parentId = null) => {
+    const id = make('project', { name, ...kind, parentId });
     if (parentId) get().setCollapsed(parentId, false);
     get().setScope(id);
-    set({ view: mode === 'notes' ? 'notes' : 'plan', toast: tx('store.projectCreated', name) });
+    set({ view: kind.mode === 'notes' ? 'notes' : 'plan', toast: tx('store.projectCreated', name) });
     return id;
   },
 

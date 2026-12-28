@@ -28,3 +28,14 @@ export function shownParts(d: Content, projects: Project[]): { tasks: boolean; n
     projects.some((p) => p.mode !== other || projectContent(d, p.id)[part]);
   return { tasks: has('tasks', 'notes'), notes: has('notes', 'tasks') };
 }
+
+export type ProjectKind = Pick<Project, 'mode' | 'noteTypes'>;
+
+/** The mode after one half was switched on or off; `null` if it has to stay: nothing would be left, or it has something in it, which would show anyway. */
+export function switched(mode: ProjectMode, part: 'tasks' | 'notes', has?: { tasks: boolean; notes: boolean }): ProjectMode | null {
+  if (mode !== 'both') return mode === part ? null : 'both';
+  return has?.[part] ? null : part === 'tasks' ? 'notes' : 'tasks';
+}
+
+/** Whether new pages of this kind are offered. What is there already always shows. */
+export const takesNote = (p: Pick<Project, 'noteTypes'> | null | undefined, type: 'page' | 'canvas'): boolean => !p || p.noteTypes !== (type === 'page' ? 'canvas' : 'page');

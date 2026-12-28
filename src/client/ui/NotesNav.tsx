@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Note } from '@shared/model.js';
 import { named, noteTree, placeNote, type NoteDrop, type NoteNode } from '@shared/notes.js';
-import { mayEdit, pageAlone, roleIn, shownNote, useStore } from '../store.js';
+import { takesNote } from '@shared/projectMode.js';
+import { mayEdit, pageAlone, projectFor, roleIn, shownNote, useStore } from '../store.js';
 import { copyLink } from './Share.js';
 import { withTransition } from '../motion.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON } from './icons.js';
@@ -24,12 +25,19 @@ const move = (id: string, targetId: string, where: NoteDrop): void => {
 };
 
 /** A page or a canvas: that is chosen when it is made. The canvas gets an icon, by which older apps know that it is not empty. */
-export const newNoteItems = (input: { projectId?: string; parentId?: string }): MenuItem[] => {
-  const { addNote } = useStore.getState();
+export const newNoteItems = (input: { projectId?: string; parentId?: string }) => {
+  const s = useStore.getState();
+  const project = s.boot?.projects.find((p) => p.id === (input.projectId ?? projectFor(s, 'notes')));
   return [
-    { label: `📄 ${tx('canvas.page')}`, onSelect: () => void addNote(input) },
-    { label: `🖌️ ${tx('canvas.name')}`, onSelect: () => void addNote({ ...input, type: 'canvas', icon: '🖌️' }) },
-  ];
+    { type: 'page' as const, label: `📄 ${tx('canvas.page')}`, onSelect: () => void s.addNote(input) },
+    { type: 'canvas' as const, label: `🖌️ ${tx('canvas.name')}`, onSelect: () => void s.addNote({ ...input, type: 'canvas', icon: '🖌️' }) },
+  ].filter((i) => takesNote(project, i.type));
+};
+/** Asks only where the project takes both. */
+export const askNewNote = (menu: ReturnType<typeof useMenu>, e: React.MouseEvent<HTMLElement>, input: { projectId?: string; parentId?: string }): void => {
+  const items = newNoteItems(input);
+  if (items.length === 1) items[0]!.onSelect();
+  else menu.openAt(e.currentTarget, items, e.detail === 0);
 };
 
 export function noteMenu(note: Note): MenuItem[] {
@@ -43,7 +51,8 @@ export function noteMenu(note: Note): MenuItem[] {
     ? [{ label: tx('share.menu'), onSelect: () => s.setSharing(note.id) }]
     : [{ label: tx('share.copyLink'), onSelect: () => void copyLink(note.id) }];
   if (!mayEdit(s, note.projectId)) return share;
-  const sub: MenuItem = { label: tx('notes.addSubpage'), sub: newNoteItems({ projectId: note.projectId, parentId: note.id }) };
+  const kinds = newNoteItems({ projectId: note.projectId, parentId: note.id });
+  const sub: MenuItem = { label: tx('notes.addSubpage'), ...(kinds.length === 1 ? { onSelect: kinds[0]!.onSelect } : { sub: kinds }) };
   // Its place and the trash are a matter of the project, which is not open here.
   if (pageAlone(s)) return [sub, ...share];
   return [

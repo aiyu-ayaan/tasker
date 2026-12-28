@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATALOG_COLUMN_TYPES, FONTS, MATURITY, MILESTONE_STATUS, PROJECT_MODES, TASK_STATUS } from './model.js';
+import { CATALOG_COLUMN_TYPES, FONTS, MATURITY, MILESTONE_STATUS, NOTE_TYPES, PROJECT_MODES, TASK_STATUS } from './model.js';
 import { sealedFor } from './sealed.js';
 import { FIELDS, type TextKind } from './sealedFields.js';
 import { tx } from './i18n/index.js';
@@ -122,7 +122,7 @@ export const catalogRows = z
   .max(2000);
 
 export const createSchemas = {
-  project: z.object({ name: title, color: z.string().max(32).optional(), icon: icon.optional(), mode: z.enum(PROJECT_MODES).optional(), parentId: id.nullable().optional() }),
+  project: z.object({ name: title, color: z.string().max(32).optional(), icon: icon.optional(), mode: z.enum(PROJECT_MODES).optional(), noteTypes: z.enum(NOTE_TYPES).optional(), parentId: id.nullable().optional() }),
   mark: z.object({ projectId: id, emoji: text(8, 1), name: title }),
   group: z.object({ projectId: id, title }),
   // `name` ist die Versionsbezeichnung („0.4.0“). Die Kanäle bringt das neue
@@ -189,6 +189,7 @@ export const patchSchemas = {
       // Bilder der Labels an Abschnitten des Designbuchs – immer die ganze Zuordnung.
       labelCovers: z.record(tag, id),
       mode: z.enum(PROJECT_MODES),
+      noteTypes: z.enum(NOTE_TYPES).describe('What new pages are offered as: text pages, canvases or both'),
       parentId: id.nullable(),
     })
     .partial(),

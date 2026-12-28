@@ -4,7 +4,7 @@ import { Face } from '../Face.js';
 import { useEffect, useRef, useState } from 'react';
 import { withSubProjects } from '@shared/projectMode.js';
 import { effectiveTags } from '@shared/inherit.js';
-import { isDone, SHOWN_STATUS, type Project, type ProjectMode, type Task } from '@shared/model.js';
+import { isDone, SHOWN_STATUS, type Project, type Task } from '@shared/model.js';
 import { isLooseRoot, marksOf } from '@shared/outline.js';
 import { ownStatus } from '@shared/parentStatus.js';
 import { noteTree, type TreeNode } from '@shared/notes.js';
@@ -15,8 +15,8 @@ import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON, SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
 import { useMenu } from './Menu.js';
-import { ModePick } from './ModePick.js';
-import { newNoteItems, PageTree } from './NotesNav.js';
+import { NewProject } from './NewProject.js';
+import { askNewNote, PageTree } from './NotesNav.js';
 import { projectMenu } from './rowMenu.js';
 import { bookLabels, setCover } from './Cards.js';
 import { ProviderIcon } from '../ProviderIcon.js';
@@ -104,7 +104,7 @@ export function Sidebar({
     const pages = notes.some((n) => n.projectId === p.id);
     const current = scope === p.id;
     const canAdd = (pages || p.mode !== 'tasks') && mayEdit(state, p.id);
-    const addPage = (e: React.MouseEvent<HTMLElement>): void => menu.openAt(e.currentTarget, newNoteItems({ projectId: p.id }), e.detail === 0);
+    const addPage = (e: React.MouseEvent<HTMLElement>): void => askNewNote(menu, e, { projectId: p.id });
     // Until somebody folds or unfolds it, a project shows its pages while it is the one at hand.
     const unfolded = !(state.collapsed[p.id] ?? !(current || kids.length > 0 || openPage?.projectId === p.id));
     const below = kids.length > 0 || pages || (current && canAdd);
@@ -365,32 +365,6 @@ export function Sidebar({
       </div>
       {menu.node}
     </nav>
-  );
-}
-
-/** The field for a new project; while it is in use, the choice of what the project is for stands above it. */
-function NewProject() {
-  const [mode, setMode] = useState<ProjectMode>('both');
-  return (
-    <div className="new-proj-box">
-      <ModePick value={mode} onChange={setMode} />
-      <input
-        className="new-proj"
-        placeholder={tx('sidebar.newProject')}
-        aria-label={tx('sidebar.createNewProject')}
-        autoComplete="off"
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter') return;
-          const input = e.currentTarget;
-          const name = input.value.trim();
-          if (!name) return;
-          input.value = '';
-          input.blur();
-          setMode('both');
-          void useStore.getState().addProject(name, mode);
-        }}
-      />
-    </div>
   );
 }
 

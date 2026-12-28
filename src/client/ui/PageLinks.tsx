@@ -13,6 +13,7 @@ import { useMenu, type Menu } from './Menu.js';
 import { NewThing } from './NewThing.js';
 import { noteTitle } from './NotesNav.js';
 import { refResolver, type RefTarget } from './refs.js';
+import { takesNote } from '@shared/projectMode.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /** Notes and tasks know of each other through the `$142` in the text of a page – shown here from both sides. */
@@ -94,7 +95,7 @@ export function PagesOf({ ws, item }: { ws: Workspace; item: Task | Milestone })
   const pages = notesByRef(all).get(item.ref) ?? [];
   const project = ws.project(item.projectId);
   const canAdd =
-    !DETACHED && mayEdit(state, item.projectId) && (project?.mode !== 'tasks' || all.some((n) => n.projectId === item.projectId));
+    !DETACHED && mayEdit(state, item.projectId) && takesNote(project, 'page') && (project?.mode !== 'tasks' || all.some((n) => n.projectId === item.projectId));
   if (!pages.length && !canAdd) return null;
   return (
     <section className="d-section pages-sec">

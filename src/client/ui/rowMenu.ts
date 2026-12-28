@@ -3,7 +3,7 @@ import {
   isArchived,
   isDone,
   TASK_STATUS,
-  PROJECT_MODES,
+  NOTE_TYPES,
   type Group,
   type Milestone,
   type Prio,
@@ -23,11 +23,11 @@ import {
   type OutlineView,
 } from '@shared/outline.js';
 import { planRelease, releaseLabel, releaseStatus } from '@shared/release.js';
-import { projectContent } from '@shared/projectMode.js';
+import { projectContent, switched } from '@shared/projectMode.js';
 import type { Workspace } from '@shared/workspace.js';
 import { roleIn, collapsedOf, useStore } from '../store.js';
 import { copyLink } from './Share.js';
-import { MODE_LABEL } from './ModePick.js';
+import { NOTE_TYPE_LABEL } from './NewProject.js';
 import {
   addAndEdit,
   addChild,
@@ -355,7 +355,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
     { label: tx('rowMenu.open'), onSelect: () => store.setScope(p.id) },
     {
       label: tx('rowMenu.newSubproject'),
-      onSelect: () => void store.addProject(tx('rowMenu.subprojectName'), p.mode, p.id).then((id) => id && store.setEditProject(id)),
+      onSelect: () => void store.addProject(tx('rowMenu.subprojectName'), { mode: p.mode, noteTypes: p.noteTypes }, p.id).then((id) => id && store.setEditProject(id)),
     },
     ...(store.local ? [] : [{ label: tx('share.menu'), onSelect: () => store.setSharing(p.id) }]),
     // With copies on GitHub it is on their page. Without, what is encrypted still has to be reached, and what lies in it.
@@ -384,12 +384,15 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
     {
       label: tx('modePick.projectFor'),
       // A half that has something in it stays – it would show anyway.
-      sub: PROJECT_MODES.map((m) => ({
-        label: MODE_LABEL[m],
-        check: p.mode === m,
-        disabled: (m === 'notes' && has.tasks) || (m === 'tasks' && has.notes),
-        onSelect: () => void store.patch('project', p.id, { mode: m }),
-      })),
+      sub: [
+        ...(['tasks', 'notes'] as const).map((part) => {
+          const mode = switched(p.mode, part, has);
+          return { label: tx(part === 'tasks' ? 'modePick.tasks' : 'modePick.pages'), check: p.mode === 'both' || p.mode === part, disabled: !mode, onSelect: () => void (mode && store.patch('project', p.id, { mode })) };
+        }),
+        ...(p.mode === 'tasks' && !has.notes
+          ? []
+          : [{ head: tx('modePick.pages') }, ...NOTE_TYPES.map((t) => ({ label: NOTE_TYPE_LABEL[t], check: p.noteTypes === t, onSelect: () => void store.patch('project', p.id, { noteTypes: t }) }))]),
+      ],
     },
     { sep: true },
     { label: tx('rowMenu.moveUp'), disabled: i <= 0, onSelect: () => void moveProjectBy(p, -1) },
