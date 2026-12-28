@@ -40,8 +40,8 @@ interface LivePage {
      */
     fun edit(doc: DocNode, base: Int): Boolean
     fun setCaret(caret: Caret?)
-    /** Instead of a caret, in the room of a project: see `Where`. */
-    fun setPlace(at: String)
+    /** Instead of a caret, in a room without a text: of a project (see `Where`) or a canvas (see `Others`). */
+    fun setPlace(at: String?)
     fun undo()
     fun redo()
     fun leave()

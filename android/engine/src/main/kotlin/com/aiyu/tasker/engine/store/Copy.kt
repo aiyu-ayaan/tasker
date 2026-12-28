@@ -1,5 +1,6 @@
 package com.aiyu.tasker.engine.store
 
+import com.aiyu.tasker.engine.canvas.CanvasRow
 import com.aiyu.tasker.engine.live.Pages
 import com.aiyu.tasker.engine.model.Bootstrap
 import com.aiyu.tasker.engine.net.json
@@ -45,6 +46,7 @@ internal class Copy(private val root: File?, private val storage: Storage) : Pag
             if (dir == at) guard = key
             File(at, PAGES).list().orEmpty()
         }
+        ink += withContext(io) { File(at, INK).list().orEmpty() }.filter(PLAIN::matches)
         known += pages.map { it.substringBefore('.') }
         unsent += pages.filter { it.endsWith(UNSENT) }.map { it.removeSuffix(UNSENT) }
     }
@@ -73,6 +75,7 @@ internal class Copy(private val root: File?, private val storage: Storage) : Pag
         user = null
         known.clear()
         unsent.clear()
+        ink.clear()
     }
 
     /** Nothing of this account stays. */
@@ -129,7 +132,39 @@ internal class Copy(private val root: File?, private val storage: Storage) : Pag
         scope.launch { for (end in listOf("", UNSENT)) File(at, "$PAGES/$id$end").delete() }
     }
 
+    /* ---- Canvases */
+
+    /** Canvases with something on them the server does not have. */
+    val ink = LinkedHashSet<String>()
+
+    /** All of a canvas, or with `waits` only what is not sent. `sealed`: it must not lie here readable. */
+    fun keepCanvas(id: String, rows: List<CanvasRow>, waits: Boolean, sealed: Boolean) {
+        val at = File(dir ?: return, "${if (waits) INK else CANVAS}/$id")
+        if (!PLAIN.matches(id)) return
+        if (waits && (if (rows.isEmpty()) ink.remove(id) else ink.add(id))) onUnsent()
+        val key = guard
+        scope.launch {
+            // Without a key an encrypted one stays in the memory only.
+            if (rows.isEmpty() || sealed && key == null) at.delete()
+            else runCatching {
+                val text = json.encodeToString(ROWS, rows)
+                put(at, if (key == null) text else toBase64Url(sealBytes(key, "canvas.$id", text.toByteArray())))
+            }
+        }
+    }
+    suspend fun readCanvas(id: String, waits: Boolean): List<CanvasRow>? {
+        if (!PLAIN.matches(id)) return null
+        val text = read("${if (waits) INK else CANVAS}/$id") ?: return null
+        val key = guard
+        return withContext(Dispatchers.Default) {
+            runCatching { json.decodeFromString(ROWS, if (text.startsWith("[") || key == null) text else openBytes(key, "canvas.$id", fromBase64Url(text)).decodeToString()) }.getOrNull()
+        }
+    }
+
     private companion object {
+        const val CANVAS = "canvas"
+        const val INK = "ink"
+        val ROWS = ListSerializer(CanvasRow.serializer())
         const val PAGES = "pages"
         const val UNSENT = ".unsent"
         val PLAIN = Regex("[A-Za-z0-9_-]{1,64}")

@@ -453,7 +453,7 @@ private fun random(n: Int): String = String(CharArray(n) { LETTERS[rng.nextInt(6
 /** As `ID_PREFIX` in `src/shared/api.ts`. */
 private val PREFIX = mapOf(
     "project" to "p", "mark" to "k", "group" to "g", "release" to "r", "stage" to "s", "heading" to "h",
-    "milestone" to "m", "task" to "t", "pillar" to "v", "term" to "w", "catalog" to "y", "note" to "n",
+    "milestone" to "m", "task" to "t", "pillar" to "v", "term" to "w", "catalog" to "y", "note" to "n", "canvas" to "i",
 )
 
 /** An id in the shape of the server's own (`newId`). */

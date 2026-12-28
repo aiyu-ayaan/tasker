@@ -260,7 +260,7 @@ internal class LiveDoc(override val id: String, private val socket: LiveSocket) 
         point(if (caret == null || line == null) null else YNative.cursor(page, caret.path.toIntArray(), Edits.toDocOffset(line, caret.offset)))
     }
 
-    override fun setPlace(at: String) { if (!closed) point(at) }
+    override fun setPlace(at: String?) { if (!closed) point(at) }
 
     private fun point(at: String?) {
         if (at == cursor) return

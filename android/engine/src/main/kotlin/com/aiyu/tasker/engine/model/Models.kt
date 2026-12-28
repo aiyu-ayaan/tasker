@@ -249,12 +249,16 @@ data class Note(
     override val version: Int = 1,
     val projectId: String,
     val parentId: String? = null,
+    /** `page` or `canvas`. The text of a canvas is only the words on it, and cannot be written. */
+    val type: String = "page",
     val icon: String = "",
     val title: String = "",
     val desc: String = "",
     val order: Double = 0.0,
     val updatedAt: String = "",
-) : Entity
+) : Entity {
+    val isCanvas: Boolean get() = type == "canvas"
+}
 
 @Serializable
 data class Settings(

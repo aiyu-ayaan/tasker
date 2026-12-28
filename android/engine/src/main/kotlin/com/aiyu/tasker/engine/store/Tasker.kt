@@ -1,5 +1,6 @@
 package com.aiyu.tasker.engine.store
 
+import com.aiyu.tasker.engine.canvas.*
 import com.aiyu.tasker.engine.live.LiveKey
 import com.aiyu.tasker.engine.live.LivePage
 import com.aiyu.tasker.engine.live.LiveSealing
@@ -195,6 +196,7 @@ class Tasker(
         trashBase = null
         outbox.clear()
         copy.close()
+        canvases.clear()
         return TaskerState(
             phase, scope = s.scope, view = View.Notes, planLayout = s.planLayout, hideDone = s.hideDone, projectsFolded = s.projectsFolded, collapsed = folds,
         )
@@ -335,8 +337,8 @@ class Tasker(
 
     private fun count() {
         // What was written in a page somebody has deleted waits for its return, but there is nothing to be done about it.
-        val here = base?.takeIf { copy.unsent.isNotEmpty() }?.let { b -> KINDS.values.flatMapTo(HashSet()) { k -> k.of(b).map { it.id } } }
-        s = s.copy(waiting = outbox.changes.count { it.sent == null } + refused.size + copy.unsent.count { here == null || it in here })
+        val here = base?.takeIf { copy.unsent.isNotEmpty() || copy.ink.isNotEmpty() }?.let { b -> KINDS.values.flatMapTo(HashSet()) { k -> k.of(b).map { it.id } } }
+        s = s.copy(waiting = outbox.changes.count { it.sent == null } + refused.size + copy.unsent.count { here == null || it in here } + copy.ink.count { here == null || it in here })
     }
 
     /** Refused, and not yet known whether it becomes a question. */
@@ -554,7 +556,7 @@ class Tasker(
                 override fun ready() = connected(true)
                 override fun lost() { s = s.copy(live = false) }
                 override fun refused() = check()
-            }, storage.get("guestName").orEmpty(), wrote, ::sealingFor, copy.takeIf { s.file == null && it.user != null }) { id -> s.boot?.projects?.any { it.id == id } == true }
+            }, storage.get("guestName").orEmpty(), wrote, ::sealingFor, copy.takeIf { s.file == null && it.user != null }, ::textless)
         } else {
             var again = false
             stream = scope.launch {
@@ -567,9 +569,12 @@ class Tasker(
         }
     }
 
-    /** Whether a document is encrypted, and with what. The room of a project itself holds no text. */
+    /** The rooms of projects and canvases hold no text, only people. */
+    private fun textless(id: String): Boolean = s.boot?.run { projects.any { it.id == id } || notes.any { it.id == id && it.isCanvas } } == true
+
+    /** Whether a document is encrypted, and with what. */
     private fun sealingFor(id: String): LiveKey {
-        val project = sealer.projectOf(id)?.takeIf { it != id } ?: return LiveKey.None
+        val project = sealer.projectOf(id)?.takeUnless { textless(id) } ?: return LiveKey.None
         return LiveKey.Of(LiveSealing(project, sealer.keyOf(project) ?: return LiveKey.Locked, id, sealer.words.removed))
     }
 
@@ -612,6 +617,7 @@ class Tasker(
             "addons" -> know(boot.copy(addons = e["addons"]!!.jsonArray.map { json.decodeFromJsonElement(AddonPresence.serializer(), it) }))
             "godot" -> s = s.copy(refines = s.refines + (text("taskId") to (text("state") to text("message").ifEmpty { null })))
             "agents" -> scope.launch { runCatching { loadAgents() } }
+            "canvas" -> canvases[text("noteId")]?.heard((e["items"] as? JsonArray)?.let { json.decodeFromJsonElement(ListSerializer(CanvasRow.serializer()), it) })
             "access", "dwell", "reload", "drawings" -> {
                 peopleAsked.clear()
                 reloadSoon()
@@ -913,6 +919,7 @@ class Tasker(
                 this.scope.launch { sortOut(again, again.refusal ?: return@launch) }
             }
             socket?.deliver(copy.unsent.toList())
+            canvasesAgain()
             opened?.also { opened = null }?.invoke()
             if (s.view == View.Archive) loadArchive(false)
             if (s.view == View.Trash || s.trash != null) loadTrash()
@@ -1246,8 +1253,9 @@ class Tasker(
         return id
     }
 
-    fun addNote(projectId: String, parentId: String? = null, title: String = "", desc: String = "", open: Boolean = true): String {
-        val id = create("note", obj("projectId" to projectId, "parentId" to parentId, "title" to title, "desc" to desc))
+    fun addNote(projectId: String, parentId: String? = null, title: String = "", desc: String = "", open: Boolean = true, canvas: Boolean = false): String {
+        val kind = if (canvas) arrayOf("type" to "canvas", "icon" to "🖌️") else emptyArray()
+        val id = create("note", obj("projectId" to projectId, "parentId" to parentId, "title" to title, "desc" to desc, *kind))
         if (open) reveal(id)
         return id
     }
@@ -2166,6 +2174,48 @@ class Tasker(
         // What somebody else writes until it is sent is merged in then.
         if (merged.text != theirs) patch(kindName, id, mapOf("desc" to JsonPrimitive(merged.text)))
     }
+
+    /* ---- Canvases */
+
+    private val canvases = HashMap<String, CanvasDoc>()
+    private val canvasHost = object : CanvasHost {
+        override val scope get() = this@Tasker.scope
+        override fun isNew(id: String) = s.unsent(id)
+        override fun locked(id: String) = sealer.projectOf(id)?.let { sealer.keyOf(it) == null } == true
+        override suspend fun load(id: String) = net.decode(ListSerializer(CanvasRow.serializer()), net.send("GET", "/api/canvas/${part(id)}").jsonObject.getValue("items"))
+        override suspend fun send(id: String, items: List<CanvasRow>, text: String?) {
+            val rows = items.map { obj("id" to it.id, "data" to it.data) }
+            net.send("POST", "/api/canvas/${part(id)}", if (text == null) obj("items" to rows) else obj("items" to rows, "text" to text))
+        }
+        override suspend fun kept(id: String, waits: Boolean) = if (s.file != null) null else copy.readCanvas(id, waits)
+        override fun keep(id: String, rows: List<CanvasRow>, waits: Boolean) {
+            // Not known where it belongs, it counts as encrypted.
+            if (s.file == null) copy.keepCanvas(id, rows, waits, sealer.any && (sealer.projectOf(id) != null || sealer.homeOf(id) == null))
+        }
+        override fun failed(e: ApiException) = fail(e)
+    }
+
+    /** One for each canvas, however many show it. Has to be left again. */
+    fun joinCanvas(id: String): CanvasDoc = canvases.getOrPut(id) { CanvasDoc(id, canvasHost) { d -> canvases.remove(d.id, d) } }.join()
+
+    /** Whoever else is at the canvas. null without a live server. Has to be left again. */
+    fun joinOthers(doc: CanvasDoc, changed: () -> Unit): Others? = joinPage(doc.id)?.let { page ->
+        fun <T> keyed(plain: T, with: (SealKey, String) -> T?): T? = sealer.projectOf(doc.id)?.let { p -> sealer.keyOf(p)?.let { with(it, p) } } ?: plain.takeIf { sealer.projectOf(doc.id) == null }
+        Others(page, doc, scope, { said -> keyed(said) { key, p -> sealText(key, p, said) } }, { said -> keyed(said) { key, p -> runCatching { openWhole(key, p, said, "") }.getOrNull() } }, changed)
+    }
+
+    /** Something may have been missed, or a key has come. What the last time left goes out. */
+    private fun canvasesAgain() {
+        for (d in canvases.values.toList()) scope.launch { d.fetch() }
+        for (id in copy.ink.toList()) if (id !in canvases) joinCanvas(id).leave()
+    }
+    /** What is not sent goes out now: the app may be about to end. */
+    fun flushCanvases() { for (d in canvases.values.toList()) if (d.unsent) scope.launch { d.flush() } }
+
+    /** The tools on a canvas, as they were left. */
+    var canvasTools: String?
+        get() = storage.get("canvasTools")
+        set(v) = storage.put("canvasTools", v)
 
     val guestName: String get() = storage.get("guestName").orEmpty()
     fun setGuestName(name: String) {

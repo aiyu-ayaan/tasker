@@ -31,6 +31,7 @@ private val FIELDS = mapOf(
     "note" to listOf("title", "desc", "icon"),
     "drawing" to listOf("name", "svg"),
     "folder" to listOf("name"),
+    "canvas" to listOf("data"),
 )
 
 /** Numbers in catalogs are content as well. Sealed they are texts, marked so that they become numbers again. */
@@ -201,6 +202,8 @@ internal class Sealer(val words: SealWords = SealWords()) {
             "kind" -> if (b != null) within(b, a!!) else whole(o["projectId"].string() ?: o["releaseId"].string(), a!!)
             "drawings" -> if (a != null) within(a, "drawing") else whole(o["taskId"].string() ?: o["milestoneId"].string(), "drawing")
             "bildordner" -> whole(a?.takeIf { it != "einsortieren" } ?: o["projectId"].string(), "folder")
+            "canvas" -> JsonObject(o + ("items" to JsonArray(o.getValue("items").jsonArray.map { fields(a, "canvas", it)!! })) +
+                (o["text"]?.let { mapOf("text" to (fields(a, "note", JsonObject(mapOf("desc" to it))) as JsonObject).getValue("desc")) }.orEmpty()))
             "duplicate" -> whole(o["id"].string(), "task")
             "steps" -> JsonObject(o + ("steps" to JsonArray(o.getValue("steps").jsonArray.map { s ->
                 s.jsonObject.let { if (it["op"].string() == "patch") within(it["id"].string(), it["kind"].string()!!, it) else it }
