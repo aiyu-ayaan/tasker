@@ -95,7 +95,7 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 - `project.mode` (`both`, `tasks`, `notes`) decides which tabs show; `shownParts` in `src/shared/projectMode.ts`
   also shows a half that has content, so nothing gets hidden.
   `project.noteTypes` (`both`, `page`, `canvas`) decides the same way which kinds of pages are offered (`takesNote`; `ProjectMode.kt`).
-- What is behind a link that has a line to itself is drawn below it (`loneLink`, `cardBelow`, `LinkCard.kt`), never stored, and never in
+- What is behind a link that has a line to itself is drawn below it (`loneLinks`, `dressLinks`, `cardBelow`, `LinkCard.kt`), never stored, and never in
   encrypted projects or for guests, because the server fetches it (`preview.ts`, public addresses only).
 - Updates: `src/shared/updates.mjs` picks the release for the page and Electron (`electron/updates.cjs`); `AppUpdate.kt`
   in the Android engine holds the same rules. Change both.

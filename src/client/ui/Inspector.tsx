@@ -62,6 +62,7 @@ import { markdownParts, blockClick, checkboxClick, questionClick, subtaskClick }
 import { focusAtEnd, insertCommand, useSmartEditor } from './editor.js';
 import { replaceText } from './caretMenu.js';
 import { useDictation } from './dictation.js';
+import { dressLinks } from './LinkCard.js';
 import { fillPreviews } from './previews.js';
 import { LangChip } from './LangChip.js';
 import { refClick, useRefResolver } from './refs.js';
@@ -1236,7 +1237,9 @@ function Content({
           {item.title || <em>{placeholder}</em>}
         </h2>
         <div className="md" data-previews={previews ? '' : undefined} ref={(el) => {
-            if (el) dressCode(el);
+            if (!el) return;
+            dressCode(el);
+            if (previews) dressLinks(el);
           }}>
           {parts.length === 0 && <p className="hint">{tx('inspector.clickToWriteADescription')}</p>}
           {parts.length === 0 && canAsk && item.title.trim() && (

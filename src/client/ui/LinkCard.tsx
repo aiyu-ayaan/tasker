@@ -37,6 +37,7 @@ export function cardBelow(url: string): HTMLElement {
   const box = document.createElement('div');
   box.className = 'link-below';
   box.contentEditable = 'false';
+  if (new URL(url).origin === location.origin) return box;
   const fill = async (): Promise<void> => {
     // Left again, or still being typed.
     if (!box.isConnected) return;
@@ -53,6 +54,21 @@ export function cardBelow(url: string): HTMLElement {
   };
   window.setTimeout(() => void fill(), known.has(url) ? 0 : 700);
   return box;
+}
+
+/** The same in a text that is only read. Its HTML may be new or still the one from before. */
+export function dressLinks(el: HTMLElement): void {
+  for (const p of el.querySelectorAll('p')) {
+    if (p.nextElementSibling?.matches('.link-below')) continue;
+    const lines: Node[][] = [[]];
+    for (const n of p.childNodes) if (n.nodeName === 'BR') lines.push([]);
+    else lines.at(-1)!.push(n);
+    const cards = lines.flatMap((line) => {
+      const [a, more] = line.filter((n) => n.textContent!.trim() || n.nodeName !== '#text');
+      return !more && a instanceof HTMLAnchorElement && /^https?:/i.test(a.getAttribute('href') ?? '') ? [cardBelow(a.href)] : [];
+    });
+    p.after(...cards);
+  }
 }
 
 /**

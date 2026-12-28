@@ -114,7 +114,7 @@ internal fun BlockRow(block: Block, above: Block?, below: Block?, state: EditorS
                 line.buttons.isNotEmpty() && state.path != line.path -> Buttons(line, state, services)
                 else -> LineField(line, state, services, placeholder = if (line.column) stringResource(R.string.editor_column_n, (line.frames.last() as Frame.Bullet).column!! + 1) else placeholder)
             }
-            line.loneLink?.let { LinkCard(it, services) }
+            for (url in line.loneLinks) LinkCard(url, services)
         }
     }
 }

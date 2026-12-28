@@ -30,11 +30,16 @@ fun addressesIn(text: String): List<Span> = ADDRESS.findAll(text).mapNotNull { m
 val Line.addresses: List<Span> get() =
     if (type == "code_block") emptyList() else addressesIn(text).filter { a -> spans.none { (it.type == "link" || it.type == "code") && it.from < a.to && a.from < it.to } }
 
-/** The web address, if the line is one link and nothing else: its card is shown below. */
-val Line.loneLink: String? get() {
-    if (type != "paragraph" || spans.any { it.type == "code" }) return null
+/** The web addresses of the lines in it that are one link and nothing else: their cards are shown below. */
+val Line.loneLinks: List<String> get() {
+    if (type != "paragraph") return emptyList()
     val links = spans.filter { it.type == "link" } + addresses
-    val href = links.mapNotNull { (it.attrs["href"] as? JsonPrimitive)?.content }.distinct().singleOrNull() ?: return null
-    val rest = text.filterIndexed { i, _ -> links.none { i in it.from until it.to } }
-    return href.takeIf { rest.isBlank() && it.startsWith("http", ignoreCase = true) }
+    var from = 0
+    return text.split('\n').mapNotNull { row ->
+        val at = from until from + row.length
+        from = at.last + 2
+        val here = links.filter { it.from < at.last + 1 && it.to > at.first }
+        val href = here.mapNotNull { (it.attrs["href"] as? JsonPrimitive)?.content }.distinct().singleOrNull()
+        href?.takeIf { it.startsWith("http", ignoreCase = true) && at.all { i -> text[i].isWhitespace() || here.any { l -> i in l.from until l.to } } }
+    }
 }

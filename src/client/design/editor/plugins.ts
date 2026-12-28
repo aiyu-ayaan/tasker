@@ -473,9 +473,8 @@ function decorate(doc: PMNode, env: EditorEnv, focused: boolean): DecorationSet 
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
     if (node.type.spec.code) return false;
-    const url = card && loneLink(node);
     // Drawn, not stored, like the links themselves.
-    if (url) decos.push(Decoration.widget(pos + node.nodeSize, () => card(url), { side: -1, key: `card ${url}`, ignoreSelection: true, stopEvent: () => true }));
+    if (card) for (const url of loneLinks(node)) decos.push(Decoration.widget(pos + node.nodeSize, () => card(url), { side: -1, key: `card ${url}`, ignoreSelection: true, stopEvent: () => true }));
     // Was kein Text ist (Verweise, Bilder, Umbrüche), zählt als ein Zeichen – wie in ProseMirror.
     let text = '';
     node.forEach((child) => {
@@ -518,18 +517,23 @@ function decorate(doc: PMNode, env: EditorEnv, focused: boolean): DecorationSet 
   return DecorationSet.create(doc, decos);
 }
 
-/** The web address, if the line is one link and nothing else. */
-export function loneLink(node: PMNode): string | null {
-  if (node.type !== N.paragraph) return null;
-  let href: string | null = null;
-  let only = true;
-  node.forEach((child) => {
-    const link = child.marks.find((m) => m.type === M.link)?.attrs['href'] as string | undefined;
-    if (link ? href !== null && href !== link : !child.isText || child.text!.trim() || child.marks.some((m) => m.type === M.code)) only = false;
-    if (link) href = link;
+/** The web addresses of the lines that are one link and nothing else. */
+export function loneLinks(node: PMNode): string[] {
+  if (node.type !== N.paragraph) return [];
+  const lines: PMNode[][] = [[]];
+  node.forEach((child) => void (child.type === N.hard_break ? lines.push([]) : lines.at(-1)!.push(child)));
+  return lines.flatMap((line) => {
+    const hrefs = new Set<string>();
+    let rest = '';
+    for (const child of line) {
+      const link = child.marks.find((m) => m.type === M.link)?.attrs['href'] as string | undefined;
+      if (link) hrefs.add(link);
+      else if (!child.isText || child.marks.some((m) => m.type === M.code)) return [];
+      else rest += child.text;
+    }
+    const url = hrefs.size ? (hrefs.size === 1 && !rest.trim() ? [...hrefs][0]! : null) : loneAddress(rest);
+    return url && /^https?:/i.test(url) ? [url] : [];
   });
-  const url = only && href ? (href as string) : node.childCount === 1 && node.firstChild!.isText && !node.firstChild!.marks.length ? loneAddress(node.textContent) : null;
-  return url && /^https?:/i.test(url) ? url : null;
 }
 
 const linkedTag = (pos: number, ref: number): Decoration =>
