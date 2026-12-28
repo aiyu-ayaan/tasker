@@ -83,6 +83,11 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
   `src/shared/pageBlocks.ts` and `PageBlocks.kt` hold the same rules. No own node types: an older client would delete them from a live page.
 - A page with an empty title is shown under its first heading (setting `headingTitles`). The name is derived on the
   client (`named` in `src/shared/notes.ts`, `Notes.kt`), never stored: show it, but edit and save `note.title` as it is.
+- A note is a page or a canvas (`note.type`, chosen when it is made). What lies on a canvas are items of their own (`src/shared/canvas.ts`),
+  sent one by one; `desc` is only the text in them, made by the device that changes them (`canvasText`; `mergeRows.ts` after a merge). Ink, tools and palm
+  rules are the same in `src/shared/ink.ts` with `src/client/canvas/` and in the package `engine/canvas` of the Android app: change both.
+  Its room on the live server has no text (`textless`): the cursor there carries the place and the stroke being drawn (`others.ts`,
+  `Others.kt`), at most `MAX_CURSOR` bytes in `live/src/main.rs`. Drawings (Excalidraw, the view `drawings`) are something else.
 - Which page belongs to which task is not stored: it is read from the `$142` in the text (`notesByRef`, `refsIn`).
 - Projects nest through `parentId`. All of a tree has one owner, access is inherited downwards (`projectPath`), and only
   the owner places a project. A project shows the content of its sub-projects too (`scopeProjectIds`), each marked
