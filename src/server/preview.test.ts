@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer, get as httpGet, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { it } from 'node:test';
-import { isPublic, previewOf, reach, readPage, type Fetched, type Get } from './preview.js';
+import { isPublic, previewOf, reach, read, readPage, type Fetched, type Get } from './preview.js';
 
 const answer = (body: string | Buffer, more: Partial<Fetched> = {}): Fetched => ({ status: 200, type: 'text/html; charset=utf-8', to: null, body: async () => Buffer.from(body as string), ...more });
 
@@ -46,4 +46,25 @@ it('leaves out pictures that are too large or can hold scripts, and pages that a
   for (const p of [{ type: 'image/svg+xml' }, { type: 'image/png', body: async () => null }, { type: 'image/png', status: 404 }]) assert.equal((await previewOf('https://a.example/', withPicture(p)))!.image, null);
   assert.equal(await previewOf('https://a.example/', async () => answer('{}', { type: 'application/json' })), null);
   assert.equal(await previewOf('https://a.example/', async () => answer('<p>nothing</p>')), null);
+});
+
+it('reads as far as the head of a page goes, and no further', async () => {
+  const head = `<head><script>${'x'.repeat(900_000)}</script><meta property="og:title" content="Late"></he`;
+  let sent = 0;
+  const server = createServer((_q, r) => {
+    r.write(head);
+    setTimeout(() => {
+      r.write('ad>');
+      const more = setInterval(() => (sent++, r.write('y'.repeat(100_000))), 5);
+      r.on('close', () => clearInterval(more));
+    }, 20);
+  });
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  const { port } = server.address() as AddressInfo;
+  // The fetcher refuses this machine, so only its way of reading is tried.
+  const res = await new Promise<IncomingMessage>((go) => httpGet(`http://127.0.0.1:${port}/`, go));
+  const got = (await read(res, 3 * 1024 * 1024, false))!.toString();
+  server.close();
+  assert.equal(readPage(got).title, 'Late');
+  assert.ok(got.length < 1_500_000 && sent < 10);
 });

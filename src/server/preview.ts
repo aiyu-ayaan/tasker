@@ -38,8 +38,8 @@ const publicOnly: LookupFunction = (host, options, done) =>
 export type Fetched = { status: number; type: string; to: string | null; body: () => Promise<Buffer | null> };
 export type Get = (url: URL, accept: string, max: number, whole: boolean, signal: AbortSignal) => Promise<Fetched>;
 
-/** `whole`: what is longer than `max` counts as nothing. Otherwise its beginning is enough. */
-async function read(res: IncomingMessage, max: number, whole: boolean): Promise<Buffer | null> {
+/** `whole`: what is longer than `max` counts as nothing. Otherwise its beginning up to the end of the head is enough. */
+export async function read(res: IncomingMessage, max: number, whole: boolean): Promise<Buffer | null> {
   const packed = { gzip: createGunzip, br: createBrotliDecompress, deflate: createInflate }[String(res.headers['content-encoding'])];
   const from = packed ? res.pipe(packed()) : res;
   res.on('error', (e) => from.destroy(e));
@@ -47,8 +47,10 @@ async function read(res: IncomingMessage, max: number, whole: boolean): Promise<
   let size = 0;
   try {
     for await (const chunk of from as AsyncIterable<Buffer>) {
+      const seam = parts.at(-1)?.subarray(-6) ?? Buffer.alloc(0);
       parts.push(chunk);
       size += chunk.length;
+      if (!whole && /<\/head>/i.test(Buffer.concat([seam, chunk]).toString('latin1'))) break;
       if (size > max) return whole ? null : Buffer.concat(parts).subarray(0, max);
     }
     return Buffer.concat(parts);
@@ -101,7 +103,8 @@ export function readPage(html: string): { title: string; description: string; si
   };
 }
 
-const PAGE_MAX = 512 * 1024;
+/** Large sites have a megabyte of scripts before their title. */
+const PAGE_MAX = 3 * 1024 * 1024;
 const IMAGE_MAX = 600 * 1024;
 
 /** Follows a few redirects; each step is checked like the first. */
