@@ -63,7 +63,7 @@ export function NewProject({ first = false }: { first?: boolean }) {
         {SLIDERS}
       </button>
       {open && (
-        <div className="new-proj-kind" role="group" aria-label={tx('modePick.projectFor')} onMouseDown={(e) => e.preventDefault()}>
+        <div className="new-proj-kind" ref={(el) => el?.scrollIntoView({ block: 'nearest' })} role="group" aria-label={tx('modePick.projectFor')} onMouseDown={(e) => e.preventDefault()}>
           {PARTS.map(([part, label]) => {
             const other = switched(kind.mode, part);
             return (

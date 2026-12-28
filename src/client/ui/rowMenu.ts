@@ -412,6 +412,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
     { sep: true },
     {
       label: tx('rowMenu.newTaskInThePlan'),
+      disabled: p.mode === 'notes' && !has.tasks,
       onSelect: () => {
         store.setScope(p.id);
         store.setView('plan');
