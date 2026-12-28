@@ -3,7 +3,7 @@ import type { Kind } from './api.js';
 /** Which fields of the data hold text that an encrypted project seals. Clients seal by it, the server checks by it. */
 
 /** `log`: an entry in the history of a section. `trash`: what the trash calls an entry, and where it was; the server may have put both together from several texts. */
-export type TextKind = Kind | 'drawing' | 'log' | 'trash' | 'folder' | 'image' | 'file';
+export type TextKind = Kind | 'drawing' | 'log' | 'trash' | 'folder' | 'image' | 'file' | 'canvas';
 
 export const FIELDS: Record<TextKind, readonly string[]> = {
   project: ['name', 'icon'],
@@ -24,6 +24,7 @@ export const FIELDS: Record<TextKind, readonly string[]> = {
   folder: ['name'],
   image: ['name'],
   file: ['name'],
+  canvas: ['data'],
 };
 
 /** One place that holds text. `label`: the server compares it, so it is sealed with `sealName`. */

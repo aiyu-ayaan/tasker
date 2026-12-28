@@ -545,7 +545,7 @@ export function startGithub(ctx: DbCtx, bus: EventBus, o: { fetch?: typeof fetch
   };
   const stop = bus.subscribe(({ event: e }, to) => {
     if (telling || 'user' in to || !to.projects.length || e.type === 'addons' || e.type === 'godot' || e.type === 'settings') return;
-    const what = e.type === 'upsert' ? String((e.object as { id?: unknown }).id) : e.type === 'delete' ? e.id : e.type === 'drawings' ? `drawings ${e.ownerId}` : e.type;
+    const what = e.type === 'upsert' ? String((e.object as { id?: unknown }).id) : e.type === 'delete' ? e.id : e.type === 'drawings' ? `drawings ${e.ownerId}` : e.type === 'canvas' ? `canvas ${e.noteId}` : e.type;
     for (const { project_id: p } of all<Sync>('SELECT project_id FROM github_sync')) if (treeOf(ctx, p).some((id) => to.projects.includes(id))) changed(p, what);
   });
   // What no event has told, for example from while the server was off. Nothing new costs GitHub no request.

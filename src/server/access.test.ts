@@ -187,6 +187,8 @@ describe('access', () => {
       'POST /kind/:kind/:id/archive': [[`/kind/task/${id}/archive`]],
       'POST /kind/:kind/:id/restore': [[`/kind/task/${id}/restore`]],
       'GET /people/:projectId': [[`/people/${x.p['id']}`]],
+      'GET /canvas/:id': [[`/canvas/${x.made['note']?.['id']}`]],
+      'POST /canvas/:id': [[`/canvas/${x.made['note']?.['id']}`, { items: [] }]],
       'GET /share/:id': [[`/share/${x.p['id']}`], [`/share/${x.made['note']?.['id']}`]],
       'PUT /share/:id': [[`/share/${x.p['id']}`, { level: 'everyone', role: 'edit' }]],
       'POST /share/:id/people': [[`/share/${x.p['id']}/people`, { email: 'bob@example.com', role: 'edit' }]],

@@ -1,3 +1,4 @@
+import { canvasItem } from '../shared/canvas.js';
 import { getTableColumns } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
@@ -72,6 +73,7 @@ export const PARTS: Record<string, Part> = {
   term: { table: schema.terms, where: OF_PROJECT, kind: 'term', prefix: 'v', refs: project },
   catalog: { table: schema.catalogs, where: OF_PROJECT, kind: 'catalog', prefix: 'w', refs: project },
   note: { table: schema.notes, where: OF_PROJECT, kind: 'note', prefix: 'n', refs: { ...project, parent_id: 'note' } },
+  canvas_item: { table: schema.canvasItems, where: `note_id IN ${within('note')}`, kind: 'canvas', prefix: 'i', refs: { note_id: 'note' } },
   section_log: { table: schema.sectionLog, where: `task_id IN ${within('task')}`, kind: 'log', refs: { task_id: 'task' } },
   task_tag: { table: schema.taskTags, where: `task_id IN ${within('task')}`, refs: { task_id: 'task' } },
   dependency: {
@@ -98,8 +100,8 @@ export const treeOf = (ctx: DbCtx, id: string): string[] =>
 /** What an item of this row belongs to: a project, for its key. */
 function homes(rows: Rows): (part: string, row: Row) => string {
   const by = new Map<string, string>();
-  for (const part of ['task', 'milestone', 'release']) for (const r of rows[part] ?? []) by.set(String(r['id']), String(r['project_id']));
-  return (part, row) => (part === 'project' ? String(row['id']) : String(row['project_id'] ?? by.get(String(row['task_id'] ?? row['milestone_id'] ?? row['release_id']))));
+  for (const part of ['task', 'milestone', 'release', 'note']) for (const r of rows[part] ?? []) by.set(String(r['id']), String(r['project_id']));
+  return (part, row) => (part === 'project' ? String(row['id']) : String(row['project_id'] ?? by.get(String(row['task_id'] ?? row['milestone_id'] ?? row['release_id'] ?? row['note_id']))));
 }
 
 /** Passes every text of these projects through `turn`, in place. */
@@ -170,7 +172,7 @@ export const rowsToJson = (rows: Rows): string =>
 /* ---------------------------------------------------------------------- In */
 
 export const damaged = (what: string): ArchiveError => new ArchiveError(tx('github.damaged', what));
-const MAX_ROWS = 200_000;
+const MAX_ROWS = 1_000_000;
 export const ID = /^[\w-]{1,64}$/;
 const DAY = /^\d{4}-\d\d-\d\d$/;
 const JSON_COLUMNS: Record<string, z.ZodType> = {
@@ -178,6 +180,7 @@ const JSON_COLUMNS: Record<string, z.ZodType> = {
   'catalog.columns': catalogColumns,
   'catalog.rows': catalogRows,
   'milestone.end_changes': z.array(z.record(z.string(), z.unknown())).max(10_000),
+  'canvas_item.data': canvasItem,
   'drawing.shapes': z.union([z.array(z.unknown()), z.object({ elements: z.array(z.unknown()) }).loose()]),
 };
 const packed = new Set(['drawing.shapes', 'drawing.preview_svg']);
@@ -270,7 +273,7 @@ export function dropLoose(rows: Rows): void {
 }
 
 /** Texts in which `$142` is a reference. In a title it could be an amount of money. */
-export const WITH_REFS = new Set(['desc', 'changelog', 'before', 'after']);
+export const WITH_REFS = new Set(['desc', 'changelog', 'before', 'after', 'data']);
 /** Texts in which ids stand: links to pages, pictures and files. */
 const WITH_IDS = new Set([...WITH_REFS, 'label_covers', 'rows', 'shapes', 'preview_svg']);
 

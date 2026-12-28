@@ -28,7 +28,7 @@ const RISING = new Set(['version', 'updated_at']);
 /** Each device has its own: whether it encrypts a project, and how long the encrypted files are. */
 const OWN = new Set(['sealed', 'size']);
 /** Follows from something else, or is not worth a question: mine stays, unless the person chose theirs for this row. */
-const QUIET = /(^|_)order$|_at$|^(width|height|mime)$/;
+const QUIET = /(^|_)order$|_at$|^(width|height|mime|data)$/;
 const TEXTS = new Set(['desc', 'changelog']);
 
 const keyOf = (part: string, r: Row): string => keyColumns(part, r).map((c) => String(r[c])).join(' ');
@@ -68,7 +68,8 @@ export function mergeRows(base: Rows, mine: Rows, theirs: Rows, answers: Answers
         const left = (m ?? t)!;
         // New on one side; or deleted on the other, which only counts if this one was left alone.
         if (b && same(b, left)) continue;
-        const side = b ? ask({ part, id, column: null, mine: m ? 'changed' : null, theirs: t ? 'changed' : null }) : null;
+        // A stroke somebody changed stays; nobody could answer a question about one of a thousand.
+        const side = b && part !== 'canvas_item' ? ask({ part, id, column: null, mine: m ? 'changed' : null, theirs: t ? 'changed' : null }) : null;
         if (!side || side === (m ? 'mine' : 'theirs')) list.push(left);
         // Unanswered it is not applied, but it must not look deleted either.
         else if (!answers.has(clashKey({ part, id, column: null }))) list.push(left);

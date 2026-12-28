@@ -145,6 +145,6 @@ export function notesByRef(notes: Note[]): Map<number, Note[]> {
   return map;
 }
 
-/** Nothing in it to keep: no name, icon, text or page below. A shared one stays, somebody may have the link. */
+/** Nothing in it to keep: no name, icon, text or page below. A shared one stays, somebody may have the link. So does a canvas: its ink is not in the text. */
 export const isBlankPage = (note: Note, all: Note[], shared: string[]): boolean =>
-  !note.title.trim() && !note.icon && !note.desc.trim() && !all.some((n) => n.parentId === note.id) && !shared.includes(note.id);
+  note.type !== 'canvas' && !note.title.trim() && !note.icon && !note.desc.trim() && !all.some((n) => n.parentId === note.id) && !shared.includes(note.id);

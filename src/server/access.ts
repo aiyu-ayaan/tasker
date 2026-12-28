@@ -203,6 +203,7 @@ export function heard(ctx: DbCtx, who: Viewer, file: string | null, event: Chang
     return (event.type === 'upsert' ? mine.length === within.length : mine.length > 0) ? event : null;
   }
   if (!within.includes(page.projectId) || !noteRole(ctx, who, page.id)) return null;
+  if (event.type === 'canvas') return pathOf(ctx, event.noteId).some((n) => n.id === page.id) ? event : null;
   if (event.type === 'reload' || (event.type === 'delete' && event.kind === 'note')) return { type: 'reload', reason: '' };
   if (event.type !== 'upsert' || event.kind !== 'note') return null;
   const note = event.object as Note;
@@ -276,6 +277,8 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'PATCH /drawings/:id': 'edit',
   'DELETE /drawings/:id': 'edit',
   'GET /zeichnungsbild': 'view',
+  'GET /canvas/:id': 'view',
+  'POST /canvas/:id': 'edit',
   'GET /events': 'self',
   'POST /ai': 'edit',
   'GET /preview': 'self',
@@ -341,6 +344,8 @@ export const GUEST_ROUTES = [
   'GET /files/:id',
   'GET /design/verlauf/:id',
   'GET /design/stand/:projectId',
+  'GET /canvas/:id',
+  'POST /canvas/:id',
   'PATCH /kind/:kind/:id',
 ];
 
@@ -377,6 +382,8 @@ function intent(route: string, c: Context, body: unknown): { text: boolean; subp
   return {
     text:
       route === 'POST /ai' ||
+      // What lies on a canvas is the text of that page.
+      route === 'POST /canvas/:id' ||
       (route === 'PATCH /kind/:kind/:id' && isText(kind, b.changes)) ||
       (route === 'POST /steps' && steps.length > 0 && steps.every((s) => s?.op === 'patch' && isText(s.kind, s.changes))),
     subpage: route === 'POST /kind/:kind' && kind === 'note' && typeof b.parentId === 'string' ? b.parentId : null,

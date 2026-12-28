@@ -776,6 +776,7 @@
   "drawingEditor.delete": "Delete",
   "drawingEditor.done": "Done",
   "drawingEditor.loadingEditor": "Loading editor …",
+  "canvas.noText": "This page is a canvas. Its text comes from what lies on it and cannot be changed by itself.",
   "drawings.tab": "Drawings",
   "drawings.new": "New drawing",
   "drawings.intro": "Every drawing of this project. Each belongs to a task, a milestone or a section of the design book. A new one gets a task of its own.",

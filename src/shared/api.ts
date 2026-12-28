@@ -8,7 +8,7 @@ import { tx } from './i18n/index.js';
 
 const id = z.string().min(1).max(64);
 /** Text up to a length. Sealed it is longer: up to four times, plus what it refers to. */
-const text = (max: number, min = 0) =>
+export const text = (max: number, min = 0) =>
   z
     .string()
     .min(min)
@@ -169,6 +169,7 @@ export const createSchemas = {
     projectId: id,
     /** The page it sits under; must belong to the same project. */
     parentId: id.nullable().optional(),
+    type: z.enum(['page', 'canvas']).optional().describe('canvas = an endless surface to draw on; only people draw there. It cannot be changed later'),
     icon: icon.optional(),
     title: title.optional(),
     desc: desc.optional(),

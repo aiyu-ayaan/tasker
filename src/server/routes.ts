@@ -49,6 +49,8 @@ import { accessOfAgent, ask, capsFor, claimForAgent, seen, settingsLink, type Ag
 import { accessInfo, addPerson, fileOf, openFile, peopleIn, removePerson, setLink, shareInfo } from './shares.js';
 import type { DbCtx } from './db.js';
 import { dwellFor } from './dwell.js';
+import { canvasBody } from '../shared/canvas.js';
+import { changeCanvas, loadCanvas } from './canvas.js';
 import { drawable, renderDrawing } from './drawingImage.js';
 import { createDrawing, drawingPreview, loadDrawings, patchDrawing, removeDrawing } from './drawings.js';
 import { AddonHub, type HubTimes } from './addons.js';
@@ -134,6 +136,9 @@ const INTAKE_TAG = 'ai-created';
 
 /** Längere Kante eines Zeichnungsbilds, wenn der Client keine nennt. */
 const DRAWING_EDGE = 1600;
+
+/** Up to so many characters the items of a canvas travel with the news of them. */
+const CANVAS_EVENT = 100_000;
 
 /** So long writing may pause while a client seals texts anew. */
 const HOLD_MS = 60_000;
@@ -1054,6 +1059,28 @@ export function dataRoutes(
       event: () => ({ type: 'reload', reason: tx('routes.drawingDeleted') }),
     }),
   );
+
+  /* -------------------------------------------------------------- Canvas */
+
+  app.get('/canvas/:id', (c) => run(c, bus, () => ({ items: loadCanvas(ctx, c.req.param('id')) })));
+
+  app.post('/canvas/:id', async (c) => {
+    const body = canvasBody.safeParse(await json(c));
+    if (!body.success) return fail(c, body.error);
+    const noteId = c.req.param('id');
+    const { items } = body.data;
+    const small = items.reduce((n, i) => n + (i.data?.length ?? 0), 0) < CANVAS_EVENT;
+    return run(
+      c,
+      bus,
+      () => {
+        const note = changeCanvas(ctx, noteId, body.data);
+        if (note) publish(c, bus, { type: 'upsert', kind: 'note', object: note });
+        return { ok: true };
+      },
+      { event: () => ({ type: 'canvas', noteId, ...(small ? { items } : {}) }) },
+    );
+  });
 
   /* ------------------------------------------------------- Objektrouten */
 

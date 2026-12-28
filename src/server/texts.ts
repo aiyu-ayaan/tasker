@@ -23,12 +23,12 @@ const LIVE = new Set<TextKind>(['note', 'task', 'milestone', 'release']);
 const TABLE: Record<Exclude<TextKind, 'trash'>, string> = {
   project: 'project', mark: 'mark', group: '"group"', release: '"release"', stage: 'release_stage', heading: 'release_heading', milestone: 'milestone',
   task: 'task', pillar: 'pillar', term: 'term', catalog: 'catalog', note: 'note', drawing: 'drawing', log: 'section_log',
-  folder: 'image_folder', image: 'image', file: 'file',
+  folder: 'image_folder', image: 'image', file: 'file', canvas: 'canvas_item',
 };
 /** The parts of an entry in the trash that hold text. */
 const IN_TRASH = {
   tasks: 'task', marks: 'mark', groups: 'group', releases: 'release', stages: 'stage', headings: 'heading', milestones: 'milestone',
-  drawings: 'drawing', pillars: 'pillar', terms: 'term', catalogs: 'catalog', notes: 'note', sectionLog: 'log',
+  drawings: 'drawing', pillars: 'pillar', terms: 'term', catalogs: 'catalog', notes: 'note', canvas: 'canvas', sectionLog: 'log',
 } as const;
 
 /** The texts of a row, shaped as in requests. */
@@ -104,7 +104,8 @@ function itemsOf(ctx: DbCtx, ids: string[]): Item[] {
   );
   const releases = all(`SELECT * FROM "release" WHERE project_id IN ${IDS}`, given);
   const [t, m, r] = [tasks, milestones, releases].map((rows) => JSON.stringify(rows.map((x) => x['id'])));
-  const home = new Map([...tasks, ...milestones, ...releases].map((x) => [x['id'], String(x['project_id'])]));
+  const notes = all(`SELECT id, project_id FROM note WHERE project_id IN ${IDS}`, given);
+  const home = new Map([...tasks, ...milestones, ...releases, ...notes].map((x) => [x['id'], String(x['project_id'])]));
   const tags = new Map<unknown, unknown[]>();
   for (const x of all(`SELECT task_id, tag FROM task_tag WHERE task_id IN ${IDS} ORDER BY tag`, t)) {
     tags.set(x['task_id'], [...(tags.get(x['task_id']) ?? []), x['tag']]);
@@ -133,6 +134,7 @@ function itemsOf(ctx: DbCtx, ids: string[]): Item[] {
     ...releases.map(item('release', 'id')),
     ...all(`SELECT * FROM drawing WHERE task_id IN ${IDS}`, t).map(item('drawing', 'task_id')),
     ...all(`SELECT * FROM drawing WHERE milestone_id IN ${IDS}`, m).map(item('drawing', 'milestone_id')),
+    ...all(`SELECT * FROM canvas_item WHERE note_id IN ${IDS}`, JSON.stringify(notes.map((x) => x['id']))).map(item('canvas', 'note_id')),
     ...all(`SELECT * FROM section_log WHERE kind <> 'maturity' AND task_id IN ${IDS}`, t).map(item('log', 'task_id')),
     ...(['stage', 'heading'] as const).flatMap((k) => all(`SELECT * FROM ${TABLE[k]} WHERE release_id IN ${IDS}`, r).map(item(k, 'release_id'))),
     ...(['mark', 'group', 'pillar', 'term', 'catalog', 'note', 'folder', 'image', 'file'] as const).flatMap((k) =>

@@ -1,4 +1,5 @@
 import type { Kind } from './api.js';
+import type { CanvasChange } from './canvas.js';
 import type { Settings } from './model.js';
 
 /**
@@ -25,6 +26,8 @@ export type ChangeEvent =
   | { type: 'dwell' }
   /** Zeichnungen einer Aufgabe haben sich geändert (Name, Anzahl, Inhalt). */
   | { type: 'drawings'; ownerId: string }
+  /** Items of a canvas. Without `items` there are many: ask for the whole canvas. */
+  | { type: 'canvas'; noteId: string; items?: CanvasChange[] }
   /** Welche Editor-Addons gerade verbunden sind – immer die ganze Liste. */
   | { type: 'addons'; addons: AddonPresence[] }
   /** Wie es um einen Auftrag „In Godot verfeinern“ steht. */

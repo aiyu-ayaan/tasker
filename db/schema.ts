@@ -419,6 +419,8 @@ export const notes = sqliteTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     parentId: text('parent_id').references((): AnySQLiteColumn => notes.id, { onDelete: 'cascade' }),
+    /** Chosen when it is made. The `desc` of a canvas holds the words on it, for everything that reads pages. */
+    type: text('type', { enum: ['page', 'canvas'] }).notNull().default('page'),
     icon: text('icon').notNull().default(''),
     title: text('title').notNull().default(''),
     desc: text('desc').notNull().default(''),
@@ -426,6 +428,20 @@ export const notes = sqliteTable(
     ...tracked,
   },
   (t) => [index('note_project_idx').on(t.projectId), index('note_parent_idx').on(t.parentId)],
+);
+
+/** What lies on a canvas, one row for each stroke, text or picture (`src/shared/canvas.ts`). */
+export const canvasItems = sqliteTable(
+  'canvas_item',
+  {
+    id: text('id').primaryKey(),
+    noteId: text('note_id')
+      .notNull()
+      .references(() => notes.id, { onDelete: 'cascade' }),
+    data: text('data').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('canvas_item_note_idx').on(t.noteId)],
 );
 
 /**

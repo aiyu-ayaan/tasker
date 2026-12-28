@@ -871,6 +871,8 @@ export function patch(
       if (fields['columns'] !== undefined) fields['columns'] = JSON.stringify(fields['columns']);
       if (fields['rows'] !== undefined) fields['rows'] = JSON.stringify(fields['rows']);
     }
+    // It follows from what lies on the canvas, so the next stroke would undo it.
+    if (kind === 'note' && current['type'] === 'canvas' && fields['desc'] !== undefined && fields['desc'] !== current['desc']) throw new Error(tx('canvas.noText'));
     if (kind === 'note' && typeof fields['parentId'] === 'string') {
       checkNoteParent(ctx, id, String(current['project_id']), fields['parentId']);
     }
@@ -1949,6 +1951,7 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
     const catalogs = owned('catalog');
     // A page takes its subpages along.
     const notes = kind === 'note' ? subnotes(ctx, id) : owned('note');
+    const noteIds = [...notes.map((x) => x['id'] as string), ...(kind === 'note' ? [id] : [])];
     // Die Kanäle gehen mit ihrem Release – beim Projekt die aller seiner Releases.
     const releases = owned('"release"');
     const releaseIds = [...releases.map((r) => r['id'] as string), ...(kind === 'release' ? [id] : [])];
@@ -1983,6 +1986,7 @@ export function remove(ctx: DbCtx, kind: Kind, id: string): { trashId: string } 
       terms,
       catalogs,
       notes,
+      canvas: noteIds.length ? rowsFor(ctx, 'canvas_item', 'note_id', noteIds) : [],
       sectionPillars: [
         ...(taskIds.length ? rowsFor(ctx, 'section_pillar', 'task_id', taskIds) : []),
         ...(kind === 'pillar' ? rowsFor(ctx, 'section_pillar', 'pillar_id', [id]) : []),
@@ -2124,6 +2128,7 @@ type TrashPayload = {
   terms?: Record<string, unknown>[];
   catalogs?: Record<string, unknown>[];
   notes?: Record<string, unknown>[];
+  canvas?: Record<string, unknown>[];
   sectionPillars?: Record<string, unknown>[];
   sectionLog?: Record<string, unknown>[];
   sectionLinks?: { id: string; section_id: string }[];
@@ -2251,6 +2256,7 @@ export function restoreTrash(
     insertRows(ctx, 'term', p.terms ?? []);
     insertRows(ctx, 'catalog', p.catalogs ?? []);
     insertRows(ctx, 'note', parentsFirst(p.notes ?? []));
+    insertRows(ctx, 'canvas_item', p.canvas ?? []);
     // Säulen eines Abschnitts nur, solange es Abschnitt und Säule noch gibt.
     insertRows(
       ctx,
@@ -2862,12 +2868,12 @@ type CatalogRow = {
 };
 
 type NoteRow = {
-  id: string; version: number; project_id: string; parent_id: string | null; icon: string; title: string;
+  id: string; version: number; project_id: string; parent_id: string | null; type: 'page' | 'canvas'; icon: string; title: string;
   desc: string; sort_order: number; updated_at: string;
 };
 const toNote = (r: NoteRow): Note => ({
   id: r.id, version: r.version, projectId: r.project_id, parentId: r.parent_id, icon: r.icon, title: r.title,
-  desc: r.desc, order: r.sort_order, updatedAt: r.updated_at,
+  type: r.type, desc: r.desc, order: r.sort_order, updatedAt: r.updated_at,
 });
 
 const toPillar = (r: PillarRow): Pillar => ({

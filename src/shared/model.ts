@@ -276,6 +276,8 @@ export type Note = {
   version: number;
   projectId: string;
   parentId: string | null;
+  /** Missing in what a device kept from before there were canvases: a page. */
+  type?: 'page' | 'canvas';
   icon: string;
   title: string;
   desc: string;

@@ -32,6 +32,17 @@ describe('merge of two copies', () => {
     assert.deepEqual(got.changes, [{ part: 'task', id: 'gone', what: 'removed' }, { part: 'task', id: 'edited', what: 'added' }, { part: 'task', id: 'theirs', what: 'added' }]);
   });
 
+  it('never asks about what lies on a canvas', () => {
+    const item = (id: string, data: string) => ({ id, note_id: 'n', data });
+    const got = mergeRows(
+      { canvas_item: [item('both', '1'), item('gone', '1'), item('kept', '1')] },
+      { canvas_item: [item('both', '2'), item('kept', '1')] },
+      { canvas_item: [item('both', '3'), item('gone', '2')] },
+    );
+    assert.deepEqual(got.clashes, []);
+    assert.deepEqual(got.rows['canvas_item'], [item('both', '2'), item('gone', '2')]);
+  });
+
   it('knows rows without an id of their own', () => {
     const tag = (t: string) => ({ task_id: 'a', tag: t });
     const got = mergeRows({ task_tag: [tag('old'), tag('keep')] }, { task_tag: [tag('keep'), tag('mine')] }, { task_tag: [tag('old'), tag('keep'), tag('theirs')] });
