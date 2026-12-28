@@ -134,6 +134,7 @@ private fun viewName(v: View) = when (v) {
     View.Plan -> R.string.view_plan
     View.Timeline -> R.string.view_timeline
     View.Design -> R.string.view_design
+    View.Drawings -> R.string.view_drawings
     View.Images -> R.string.view_images
     View.Archive -> R.string.view_archive
     View.Trash -> R.string.view_trash

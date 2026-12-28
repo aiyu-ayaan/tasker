@@ -65,6 +65,7 @@ internal val View.icon: ImageVector get() = when (this) {
     View.Plan -> Icons.Rounded.Checklist
     View.Timeline -> Icons.Rounded.CalendarMonth
     View.Design -> Icons.Rounded.AutoStories
+    View.Drawings -> Icons.Rounded.Draw
     View.Images -> Icons.Rounded.Image
     View.Archive -> Icons.Rounded.Inventory2
     View.Trash -> Icons.Rounded.Delete
@@ -75,6 +76,7 @@ internal val View.label: Int get() = when (this) {
     View.Plan -> R.string.view_plan
     View.Timeline -> R.string.view_timeline
     View.Design -> R.string.view_design
+    View.Drawings -> R.string.view_drawings
     View.Images -> R.string.view_images
     View.Archive -> R.string.view_archive
     View.Trash -> R.string.view_trash
@@ -88,7 +90,7 @@ private fun viewsOf(state: TaskerState): List<View> {
     val ws = state.ws ?: return emptyList()
     val boot = state.boot ?: return emptyList()
     val parts = remember(boot, state.projectIds) { shownParts(boot, ws.projects.filter { it.id in state.projectIds }) }
-    return remember(parts, state.file) { listOfNotNull(View.Notes, View.SkillTree.takeIf { parts.tasks }, View.Plan.takeIf { parts.tasks }, View.Timeline.takeIf { parts.tasks }, View.Design.takeIf { parts.tasks }, View.Images, View.Archive.takeIf { parts.tasks }) }
+    return remember(parts, state.file) { listOfNotNull(View.Notes, View.SkillTree.takeIf { parts.tasks }, View.Plan.takeIf { parts.tasks }, View.Timeline.takeIf { parts.tasks }, View.Design.takeIf { parts.tasks }, View.Drawings.takeIf { parts.tasks }, View.Images, View.Archive.takeIf { parts.tasks }) }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -414,6 +416,7 @@ private fun Main(state: TaskerState, menu: Boolean, add: (() -> Unit)?, back: ()
                     View.Plan -> Plan(state, padding)
                     View.Timeline -> TimelineView(state, padding)
                     View.Design -> DesignBook(state, padding) { id -> ItemScreen(state, id, false, null) }
+                    View.Drawings -> Drawings(state, padding)
                     View.Images -> Images(state, padding, folder) { folder = it }
                     View.Archive -> Archive(state, padding)
                     View.Trash -> Trash(state, padding)

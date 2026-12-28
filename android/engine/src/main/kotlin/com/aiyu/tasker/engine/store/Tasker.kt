@@ -1862,11 +1862,20 @@ class Tasker(
     /** Whether a file may come sealed. The players of the system cannot open it: they need it downloaded. */
     val mayBeSealed: Boolean get() = sealer.any
 
+    /** A drawing needs something it belongs to, so this one brings its own task, whose ID is the answer. */
+    suspend fun newDrawing(projectId: String, title: String): String {
+        // The brackets would end the reference in the text.
+        val name = title.filter { it != '[' && it != ']' }.trim()
+        val id = addTask(name, Place(projectId = projectId), obj("desc" to "![[zeichnung:$name]]"))
+        addDrawing(id, name)
+        return id
+    }
+
     /** Creates a drawing for a task or milestone and answers with its name. */
-    suspend fun addDrawing(ownerId: String): String {
+    suspend fun addDrawing(ownerId: String, called: String? = null): String {
         outbox.flushed()
         // Sealed, the server cannot find a name that is still free.
-        val wanted = if (sealer.projectOf(ownerId) == null) null else s.boot?.drawings.orEmpty().filter { (it.taskId ?: it.milestoneId) == ownerId }.map { it.name }.let { taken ->
+        val wanted = called ?: if (sealer.projectOf(ownerId) == null) null else s.boot?.drawings.orEmpty().filter { (it.taskId ?: it.milestoneId) == ownerId }.map { it.name }.let { taken ->
             generateSequence(1) { it + 1 }.map { n -> sealer.words.drawing + if (n == 1) "" else " $n" }.first { it !in taken }
         }
         val name = api.addDrawing(if (s.ws?.milestone(ownerId) != null) "milestone" else "task", ownerId, wanted).name

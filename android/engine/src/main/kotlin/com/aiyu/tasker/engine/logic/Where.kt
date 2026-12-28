@@ -14,7 +14,7 @@ data class Present(val person: Person, val where: Where?)
 
 private val NAMES = mapOf(
     View.Notes to "notes", View.SkillTree to "skilltree", View.Plan to "plan", View.Timeline to "timeline",
-    View.Design to "design", View.Images to "bilder", View.Archive to "archive", View.Trash to "trash",
+    View.Design to "design", View.Drawings to "drawings", View.Images to "bilder", View.Archive to "archive", View.Trash to "trash",
 )
 /** The name it has in the web client too. */
 val View.id: String get() = NAMES.getValue(this)

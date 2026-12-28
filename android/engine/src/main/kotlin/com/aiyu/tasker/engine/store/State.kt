@@ -34,7 +34,7 @@ sealed interface Phase {
 }
 
 /** The tabs of a project, as on the desktop. */
-enum class View { Notes, SkillTree, Plan, Timeline, Design, Images, Archive, Trash }
+enum class View { Notes, SkillTree, Plan, Timeline, Design, Drawings, Images, Archive, Trash }
 
 enum class Layout { List, Cards }
 
