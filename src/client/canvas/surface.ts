@@ -1,6 +1,7 @@
 import { packPoints, SHAPES, type CanvasItem, type Ink, type InkPoint } from '@shared/canvas.js';
-import { alongRuler, boxOf, boxOfAll, caught, dist, hits, inBox, moved, overlap, rub, shapeOf, simplify, type Box, type Pt } from '@shared/ink.js';
+import { alongRuler, boxOf, boxOfAll, caught, dist, even, hits, inBox, moved, overlap, rub, shapeOf, type Box, type Pt } from '@shared/ink.js';
 import { itemId, type CanvasDoc, type Edit } from './doc.js';
+import type { Sign } from './others.js';
 import { isDrawn, loopPath, paint, type Drawn } from './paint.js';
 
 /** Everything between the pen and the canvas: which contact counts, what it does, and how the canvas is seen. */
@@ -43,6 +44,10 @@ const PALM_MS = 500;
 /** A contact as large as this is no fingertip. In CSS pixels. */
 const PALM_SIZE = 70;
 const TAP = 5;
+/** How far the head of an arrow and the edge of the ink reach beyond the box of an item. */
+const BEYOND = 40;
+/** As much as the server takes in one stroke. */
+const MAX_POINTS = 20_000;
 
 export type Events = {
   view: (v: View) => void;
@@ -51,6 +56,8 @@ export type Events = {
   write: (at: Pt, id: string | null) => void;
   open: (id: string) => void;
   penSeen: () => void;
+  /** Where the pointer is, for the others here, and the stroke it draws. */
+  tell: (sign: Partial<Sign>) => void;
 };
 
 type Contact = { x: number; y: number; w: number; t: number; id: number; type: string; shift: boolean };
@@ -63,6 +70,8 @@ export class Surface {
   view: View = { x: 0, y: 0, k: 1 };
   settings: Settings = START;
   mayWrite = false;
+  /** What others are drawing right now. */
+  drawing: () => Ink[] = () => [];
   ruler: { x: number; y: number; angle: number } | null = null;
   selected: ReadonlySet<string> = new Set();
   private ink = '#000';
@@ -87,6 +96,8 @@ export class Surface {
   private readonly live: CanvasRenderingContext2D;
   private readonly off: (() => void)[] = [];
   space = false;
+  /** What has just begun leaves the selection as it is. */
+  private keeps = false;
 
   constructor(
     private readonly box: HTMLElement,
@@ -141,6 +152,7 @@ export class Surface {
       c.width = Math.round(this.width * dpr);
       c.height = Math.round(this.height * dpr);
     }
+    this.drawn = null;
     this.themed();
   }
   /** The colours may be others now. */
@@ -167,20 +179,62 @@ export class Surface {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(s * k, 0, 0, s * k, -x * k * s, -y * k * s);
   }
-  // shortcut: every frame draws all strokes in view anew; draw into tiles once pages with many thousand strokes in view get slow.
+  /** What the lower canvas shows, so that only what became different is drawn. `x`, `y`: where it begins, in its own pixels. */
+  private drawn: { x: number; y: number; k: number; w: number; h: number; ink: string; items: Map<string, Drawn> } | null = null;
   private drawBase(): void {
-    this.clear(this.base);
-    const seen: Box = { x: this.view.x, y: this.view.y, w: this.width / this.view.k, h: this.height / this.view.k };
-    const all = this.doc.list.map(([, i]) => i).filter((i): i is Drawn => isDrawn(i) && overlap(boxOf(i), seen));
+    const { width: w, height: h } = this.base.canvas;
+    const { k } = this.view;
+    const s = (w / this.width) * k;
+    // Whole pixels, so that what is there can be moved along with the view.
+    const [x, y] = [Math.round(this.view.x * s), Math.round(this.view.y * s)];
+    const items = new Map(this.doc.list.filter((e): e is [string, Drawn] => isDrawn(e[1])));
+    const was = this.drawn;
+    this.drawn = { x, y, k, w, h, ink: this.ink, items };
+    if (!was || was.k !== k || was.w !== w || was.h !== h || was.ink !== this.ink) return this.drawPart(0, 0, w, h);
+    const [dx, dy] = [was.x - x, was.y - y];
+    if (Math.abs(dx) >= w || Math.abs(dy) >= h) return this.drawPart(0, 0, w, h);
+    if (dx || dy) {
+      this.base.setTransform(1, 0, 0, 1, 0, 0);
+      this.base.globalCompositeOperation = 'copy';
+      this.base.drawImage(this.base.canvas, dx, dy);
+      this.base.globalCompositeOperation = 'source-over';
+      if (dx) this.drawPart(dx > 0 ? 0 : w + dx, 0, Math.abs(dx), h);
+      if (dy) this.drawPart(0, dy > 0 ? 0 : h + dy, w, Math.abs(dy));
+    }
+    const other: Box[] = [];
+    for (const [id, i] of items) if (was.items.get(id) !== i) other.push(boxOf(i));
+    for (const [id, i] of was.items) if (items.get(id) !== i) other.push(boxOf(i));
+    if (!other.length) return;
+    const b = boxOfAll(other);
+    const [l, t] = [Math.max(0, Math.floor((b.x - BEYOND) * s - x)), Math.max(0, Math.floor((b.y - BEYOND) * s - y))];
+    const [r, u] = [Math.min(w, Math.ceil((b.x + b.w + BEYOND) * s - x)), Math.min(h, Math.ceil((b.y + b.h + BEYOND) * s - y))];
+    if (r > l && u > t) this.drawPart(l, t, r - l, u - t);
+  }
+  /** Draws a part of the lower canvas anew, given in its pixels. */
+  // shortcut: a zoom draws all strokes in view anew with every frame; keep them as tiles if that gets slow with many thousands.
+  private drawPart(l: number, t: number, w: number, h: number): void {
+    const { x, y, items } = this.drawn!;
+    const s = (this.base.canvas.width / this.width) * this.view.k;
+    this.base.setTransform(1, 0, 0, 1, 0, 0);
+    this.base.save();
+    this.base.beginPath();
+    this.base.rect(l, t, w, h);
+    this.base.clip();
+    this.base.clearRect(l, t, w, h);
+    this.base.setTransform(s, 0, 0, s, -x, -y);
+    const seen: Box = { x: (x + l) / s - BEYOND, y: (y + t) / s - BEYOND, w: w / s + 2 * BEYOND, h: h / s + 2 * BEYOND };
+    const all = [...items.values()].filter((i) => overlap(boxOf(i), seen));
     const marker = (i: Drawn): boolean => i.t === 'ink' && i.tool === 'marker';
     // A highlighter never covers what is written.
     for (const i of all) if (marker(i)) paint(this.base, i, this.ink);
     for (const i of all) if (!marker(i)) paint(this.base, i, this.ink);
+    this.base.restore();
   }
   private drawLive(): void {
     const ctx = this.live;
     const { k } = this.view;
     this.clear(ctx);
+    for (const i of this.drawing()) paint(ctx, i, this.ink);
     if (this.draws) paint(ctx, this.draws, this.ink);
     ctx.lineWidth = 1.5 / k;
     ctx.strokeStyle = this.accent;
@@ -219,6 +273,10 @@ export class Surface {
     const w = this.world(at);
     const to = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k));
     this.setView({ k: to, x: w.x - at.x / to, y: w.y - at.y / to });
+  }
+  /** Brings a place into the middle. */
+  goTo(p: Pt): void {
+    this.setView({ ...this.view, x: p.x - this.width / 2 / this.view.k, y: p.y - this.height / 2 / this.view.k });
   }
   showAll(): void {
     const all = this.doc.list.filter(([, i]) => i.t !== 'paper').map(([, i]) => boxOf(i));
@@ -326,6 +384,13 @@ export class Surface {
   }
 
   private begin(e: PointerEvent, at: Pt): Action {
+    this.keeps = false;
+    const action = this.starts(e, at);
+    // What the button of the pen had selected stays only until something else is begun.
+    if (!this.keeps && this.selected.size) this.select([]);
+    return action;
+  }
+  private starts(e: PointerEvent, at: Pt): Action {
     const { tool } = this.settings;
     if (e.button === 1 || this.space || (e.pointerType === 'touch' && !this.touchDraws) || tool === 'hand' || !this.mayWrite) return this.pans(at);
     const c = this.contact(e);
@@ -359,6 +424,7 @@ export class Surface {
     const action = this.actions.get(e.pointerId);
     if (!action) return e.pointerType === 'touch' ? undefined : this.hover(this.world(this.local(e)));
     if (e.pointerType === 'pen') this.penAt = e.timeStamp;
+    this.tell.tell({ at: this.world(this.local(e)) });
     const all = e.getCoalescedEvents?.() ?? [];
     action.move((all.length ? all : [e]).map((x) => this.contact(x)), (e.getPredictedEvents?.() ?? []).slice(0, 2).map((x) => this.contact(x)));
   }
@@ -384,6 +450,7 @@ export class Surface {
     this.look('live');
   }
   private hover(p: Pt | null): void {
+    this.tell.tell({ at: p });
     const rubber = p && this.mayWrite && this.settings.tool === 'eraser' ? { at: p, r: this.reach } : null;
     if (!rubber && !this.rubber) return;
     this.rubber = rubber;
@@ -393,6 +460,7 @@ export class Surface {
   /* --------------------------------------------------------- What it does */
 
   private pans(from: Pt): Action {
+    this.keeps = true;
     const view = this.view;
     let far = 0;
     const id = this.find(this.world(from), 4 / view.k);
@@ -417,22 +485,22 @@ export class Surface {
     const { k } = this.view;
     const snap = this.ruler && alongRuler(first, this.ruler, RULER_HALF / k, RULER_NEAR / k);
     const points: InkPoint[] = [];
+    const id = itemId();
     let last = first;
     const add = (c: Contact, to = points): void => {
       const p = snap ? snap(c) : c;
       const before = to.at(-1);
       let { w } = c;
       if (c.type !== 'pen') {
-        // Without pressure the speed makes the line alive: fast is thin.
+        // Without pressure the speed makes the line alive: fast is a little thinner.
         const speed = c === first ? 0 : (dist(c, last) * k) / Math.max(1, c.t - last.t);
-        w = Math.max(0.25, 0.75 - speed * 0.16);
+        w = Math.max(0.4, 0.7 - speed * 0.1);
       }
-      if (!before) return void to.push({ x: p.x, y: p.y, w });
-      // A little of the way it had, against the shaking of hand and sensor.
-      const next = snap ? { x: p.x, y: p.y, w } : { x: before.x + (p.x - before.x) * 0.72, y: before.y + (p.y - before.y) * 0.72, w: before.w + (w - before.w) * 0.35 };
-      if (dist(next, before) * k >= 0.8) to.push(next);
+      if (!before || dist(p, before) * k >= 0.8) to.push({ x: p.x, y: p.y, w });
     };
-    const item = (p: InkPoint[]): Ink => ({ t: 'ink', z, tool, ...style, pts: packPoints(p) });
+    // A mouse gives whole pixels, a pen much finer steps.
+    const soft = (first.type === 'pen' ? 1.6 : first.type === 'mouse' ? 4.5 : 2.6) / k;
+    const item = (p: InkPoint[]): Ink => ({ t: 'ink', z, tool, ...style, ...packPoints(even(p, 3 / k, soft).slice(0, MAX_POINTS)) });
     add(first);
     this.draws = item(points);
     return {
@@ -445,16 +513,19 @@ export class Surface {
         const ahead = guess.length ? [...points] : points;
         for (const c of guess) add(c, ahead);
         this.draws = item(ahead);
+        this.tell.tell({ stroke: { id, ink: this.draws as Ink } });
         this.look('live');
       },
       up: () => {
         this.draws = null;
-        if (points.length > 1 && !snap) points.push({ x: last.x, y: last.y, w: points.at(-1)!.w });
+        this.tell.tell({ stroke: null });
+        if (points.length > 1 && !snap && dist(last, points.at(-1)!)) points.push({ x: last.x, y: last.y, w: points.at(-1)!.w });
         const found = this.settings.inkToShape && tool !== 'marker' ? shapeOf(points) : null;
-        this.doc.edit(new Map([[itemId(), found ? { t: 'shape', z, ...found, ...style, fill: false } : item(simplify(points, 0.12 / k))]]));
+        this.doc.edit(new Map([[id, found ? { t: 'shape', z, ...found, ...style, fill: false } : item(points)]]));
       },
       cancel: () => {
         this.draws = null;
+        this.tell.tell({ stroke: null });
         this.look('live');
       },
     };
@@ -539,6 +610,7 @@ export class Surface {
   }
 
   private selects(first: Contact): Action {
+    this.keeps = true;
     const { k } = this.view;
     const near = (first.type === 'touch' ? 14 : 7) / k;
     const box = this.selection;

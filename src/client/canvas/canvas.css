@@ -323,7 +323,7 @@ textarea.cv-sticky {
   background:
     repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 10px) top / 100% 7px no-repeat,
     repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 10px) bottom / 100% 7px no-repeat,
-    color-mix(in srgb, var(--surface) 78%, transparent);
+    color-mix(in srgb, color-mix(in srgb, var(--ink) 16%, var(--surface)) 82%, transparent);
   color: var(--ink);
   cursor: move;
   touch-action: none;
@@ -334,4 +334,38 @@ textarea.cv-sticky {
   background: var(--surface);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+/* Somebody else's pointer. It glides, as its place comes only ten times a second. */
+.cv-other {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 0.1s linear;
+}
+.cv-other svg {
+  display: block;
+  fill: hsl(var(--h) 60% 45%);
+  stroke: #fff;
+  stroke-linejoin: round;
+}
+.cv-other span {
+  position: absolute;
+  top: 14px;
+  left: 12px;
+  padding: 1px 6px;
+  border-radius: 2px 6px 6px;
+  background: hsl(var(--h) 60% 32%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-other {
+    transition: none;
+  }
 }

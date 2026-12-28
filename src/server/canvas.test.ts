@@ -46,7 +46,7 @@ const mk = async (kind: string, input: unknown): Promise<Any> => {
   return res.body;
 };
 const id = (c: string): string => `i${c.repeat(12)}`;
-const ink: CanvasItem = { t: 'ink', z: 1, tool: 'pen', color: '', size: 3, pts: packPoints([{ x: 1, y: 2, w: 0.5 }, { x: 4.5, y: -2, w: 1 }]) };
+const ink: CanvasItem = { t: 'ink', z: 1, tool: 'pen', color: '', size: 3, ...packPoints([{ x: 1, y: 2, w: 0.5 }, { x: 4.5, y: -2, w: 1 }]) };
 const words = (text: string, y = 0): CanvasItem => ({ t: 'text', z: 2, x: 0, y, w: 100, h: 20, text, color: '', size: 16 });
 const row = (c: string, item: CanvasItem | null) => ({ id: id(c), data: item && JSON.stringify(item) });
 const draw = (body: unknown, app = anna, note = canvas) => send(app, 'POST', `/canvas/${note['id']}`, body);
@@ -120,7 +120,7 @@ describe('a canvas', () => {
 
   it('sends many items as news without them', async () => {
     const pts = packPoints(Array.from({ length: 9000 }, (_, i) => ({ x: i * 50, y: i % 2 ? 900 : 0, w: 1 })));
-    await draw({ items: [row('a', { ...ink, pts } as CanvasItem)] });
+    await draw({ items: [row('a', { ...ink, ...pts } as CanvasItem)] });
     assert.deepEqual(events[0]?.[0], { type: 'canvas', noteId: canvas['id'] });
   });
 
@@ -173,9 +173,9 @@ describe('a canvas', () => {
 });
 
 describe('the items', () => {
-  it('keeps the points of a stroke to a tenth', () => {
-    const points = [{ x: 10.04, y: -3, w: 0 }, { x: 10.31, y: 5.55, w: 0.333 }, { x: -1e6, y: 0, w: 2 }];
-    assert.deepEqual(unpackPoints(packPoints(points)), [{ x: 10, y: -3, w: 0 }, { x: 10.3, y: 5.6, w: 0.33 }, { x: -1e6, y: 0, w: 1 }]);
+  it('keeps the points of a stroke to a hundredth', () => {
+    const points = [{ x: 10.004, y: -3, w: 0 }, { x: 10.31, y: 5.556, w: 0.333 }, { x: -1e6, y: 0, w: 2 }];
+    assert.deepEqual(unpackPoints(packPoints(points)), [{ x: 10, y: -3, w: 0 }, { x: 10.31, y: 5.56, w: 0.33 }, { x: -1e6, y: 0, w: 1 }]);
   });
 
   it('reads the words from top to bottom, with references and pictures', () => {

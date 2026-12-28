@@ -35,6 +35,8 @@ const MAX_CONTROL: usize = 64 * 1024 * 1024;
 /// Open texts per connection: the design book opens every section at once, and each project is a room too.
 /// shortcut: a longer book leaves the rest unopened; open only the visible sections when that happens.
 const MAX_DOCS: usize = 512;
+/// On a canvas the stroke that is being drawn comes along, `src/client/canvas/others.ts`.
+const MAX_CURSOR: usize = 4000;
 const PING: Duration = Duration::from_secs(25);
 const SILENCE: Duration = Duration::from_secs(70);
 
@@ -354,7 +356,7 @@ enum Said {
 
 fn on_text(app: &Arc<App>, conn: &Arc<Conn>, text: &str) -> bool {
     match serde_json::from_str(text) {
-        Ok(Said::Cursor { doc, at }) if at.as_ref().is_none_or(|a| a.len() <= 200) => {
+        Ok(Said::Cursor { doc, at }) if at.as_ref().is_none_or(|a| a.len() <= MAX_CURSOR) => {
             app.to_room(&doc, Msg::Cursor { conn: conn.id, at }, false);
         }
         // Whoever is signed in has a name already.

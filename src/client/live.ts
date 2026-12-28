@@ -28,11 +28,15 @@ const showWaiting = (id: string, waits: boolean): void => {
   else waiting.delete(id);
   useStore.setState({ waitingTexts: waiting.size });
 };
+/** The rooms of projects and canvases hold no text, only people. */
+const textless = (id: string): boolean => {
+  const { boot } = useStore.getState();
+  return !!boot && (boot.projects.some((p) => p.id === id) || boot.notes.some((n) => n.id === id && n.type === 'canvas'));
+};
 const pages: Pages = {
   read: async (id) => (mayCopy() ? localCopy.readPage(id) : []),
   keep: async (id, page, waits) => {
-    // The room of a project itself holds no text.
-    if (!mayCopy() || useStore.getState().boot?.projects.some((p) => p.id === id)) return false;
+    if (!mayCopy() || textless(id)) return false;
     // Readable only if it is known to be from a project that is not encrypted.
     if (!localCopy.guarded && !page.project && sealer.any && (sealer.projectOf(id) || !sealer.homeOf(id))) return false;
     const kept = await localCopy.keepPage(id, page, waits);
@@ -57,8 +61,7 @@ export function liveSocket(): LiveSocket {
     event: (e) => hearChange(e as Envelope),
     sealing: (id) => {
       const project = sealer.projectOf(id);
-      // The room of a project itself holds no text.
-      if (!project || project === id) return null;
+      if (!project || project === id || textless(id)) return null;
       const key = sealer.keyOf(project);
       return key ? sealingOf(key, project, id) : 'locked';
     },

@@ -211,7 +211,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
   const kids = notes.filter((n) => n.parentId === note.id).sort((a, b) => a.order - b.order);
   const state = useStore();
   const canvas = note.type === 'canvas';
-  const live = useLivePage(state.boot?.live && note.version && !canvas ? note.id : null);
+  const live = useLivePage(state.boot?.live && note.version ? note.id : null);
   const canWrite = mayEdit(state, note.projectId, 'notes');
   const canAdd = mayEdit(state, note.projectId);
   const owns = roleIn(state, note.projectId) === 'owner';
@@ -262,7 +262,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
             </button>
           ))}
         <span className="docbar-sp" />
-        {live && <LiveBar page={live.page} full={live.full} />}
+        {live && <LiveBar page={live.page} full={live.full} {...(canvas ? { canWrite } : {})} />}
         {beside && <PeopleInPane />}
         <small className="notes-edited">{tx('notes.edited', when(note.updatedAt))}</small>
         {!canWrite && <small>{tx('share.viewOnly')}</small>}
@@ -326,7 +326,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
 
       </div>
 
-      {canvas && <Canvas note={note} canWrite={canWrite} />}
+      {canvas && <Canvas note={note} canWrite={canWrite} live={live?.page ?? null} />}
       {!canvas && book && (
         <SectionEditor
           live={live}

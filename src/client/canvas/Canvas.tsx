@@ -2,16 +2,20 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { PAPERS, paperId, SHAPES, type CanvasItem } from '@shared/canvas.js';
 import { moved } from '@shared/ink.js';
 import type { Note } from '@shared/model.js';
+import type { Pt } from '@shared/ink.js';
 import { refsIn } from '@shared/refs.js';
 import { tx } from '@shared/i18n/index.js';
 import { imageUrl } from '../api.js';
+import { nameOf, type LiveDoc } from '../liveSocket.js';
 import { useStore } from '../store.js';
+import { tagHue } from '../ui/colors.js';
 import { useUpload } from '../ui/imageDrop.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { noteTitle } from '../ui/NotesNav.js';
 import { refLabel, useRefResolver } from '../ui/refs.js';
 import { CARD_ICON, CV_ICON, SHAPE_ICON } from './icons.js';
 import { CanvasDoc, itemId, type Edit } from './doc.js';
+import { Others } from './others.js';
 import { MAX_ZOOM, MIN_ZOOM, RULER_HALF, START, Surface, type InkTool, type Settings, type Tool, type View } from './surface.js';
 import './canvas.css';
 
@@ -50,7 +54,8 @@ const TOOLS: { tool: Tool; key: string }[] = [
 
 type Writing = { id: string | null; item: Extract<CanvasItem, { t: 'text' | 'sticky' }> };
 
-export function Canvas({ note, canWrite }: { note: Note; canWrite: boolean }) {
+/** `live`: its room on the live server, if there is one. */
+export function Canvas({ note, canWrite, live }: { note: Note; canWrite: boolean; live: LiveDoc | null }) {
   const [doc, setDoc] = useState<CanvasDoc | null>(null);
   useEffect(() => {
     const d = CanvasDoc.join(note.id);
@@ -60,10 +65,10 @@ export function Canvas({ note, canWrite }: { note: Note; canWrite: boolean }) {
       d.leave();
     };
   }, [note.id]);
-  return doc ? <Board key={note.id} doc={doc} note={note} canWrite={canWrite} /> : <div className="cv" />;
+  return doc ? <Board key={note.id} doc={doc} note={note} canWrite={canWrite} live={live} /> : <div className="cv" />;
 }
 
-function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: boolean }) {
+function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note; canWrite: boolean; live: LiveDoc | null }) {
   useSyncExternalStore(doc.subscribe, () => doc.version);
   const box = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLCanvasElement>(null);
@@ -72,6 +77,9 @@ function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: 
   const above = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const surface = useRef<Surface | null>(null);
+  const others = useRef<Others | null>(null);
+  const [where, setWhere] = useState<ReadonlyMap<number, Pt>>(new Map());
+  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
   const [settings, setSettings] = useState(readSettings);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [writing, setWriting] = useState<Writing | null>(null);
@@ -132,6 +140,7 @@ function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: 
     const s = new Surface(box.current!, base.current!, live.current!, doc, {
       view: (v) => {
         views.set(doc.id, v);
+        if (others.current?.at.size) setView(v);
         const t = `scale(${v.k}) translate(${-v.x}px, ${-v.y}px)`;
         for (const el of [below.current, above.current]) if (el) el.style.transform = t;
         placePaper(v);
@@ -141,6 +150,7 @@ function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: 
       write: (at, id) => tell.current.writeAt(at, id),
       open: (id) => tell.current.openCard(id),
       penSeen: () => tell.current.change({ penSeen: true }),
+      tell: (sign) => others.current?.tell(sign),
     });
     surface.current = s;
     const seen = views.get(doc.id);
@@ -149,6 +159,25 @@ function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: 
     return () => s.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc]);
+  useEffect(() => {
+    const s = surface.current;
+    if (!page || !s) return;
+    const o = new Others(doc.id, page, (id) => doc.items.has(id), () => {
+      setWhere(new Map(o.at));
+      setView(s.view);
+      s.look('live');
+    });
+    others.current = o;
+    s.drawing = () => o.drawing;
+    page.jumpTo = (cursor) => void o.read(cursor).then((sign) => sign?.at && s.goTo(sign.at));
+    return () => {
+      page.jumpTo = null;
+      s.drawing = () => [];
+      others.current = null;
+      o.stop();
+      setWhere(new Map());
+    };
+  }, [page, doc]);
   // What was there arrives a moment later.
   const shown = useRef(views.has(doc.id));
   useEffect(() => {
@@ -192,15 +221,20 @@ function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: 
 
   /* ------------------------------------------------------- What is added */
 
+  /** Back to the canvas, unless something else was chosen: the keys work there. */
+  const focus = (): void => void requestAnimationFrame(() => document.activeElement === document.body && box.current?.focus({ preventScroll: true }));
+
   const addImages = async (list: FileList | File[] | null, at = surface.current!.middle): Promise<void> => {
     const done = await upload(list);
     if (!done.length) return;
-    let [z, x] = [doc.top, at.x];
+    let [z, x, y] = [doc.top, at.x, at.y];
+    // Not exactly onto the last one, which would be hidden then.
+    while (doc.list.some(([, i]) => i.t === 'image' && Math.abs(i.x + i.w / 2 - x) < 12 && Math.abs(i.y + i.h / 2 - y) < 12)) [x, y] = [x + 24, y + 24];
     const edit: Edit = new Map();
     for (const m of done) {
       const k = Math.min(1, 480 / m.width);
       const [w, h] = [m.width * k, m.height * k];
-      edit.set(itemId(), { t: 'image', z: z++, x: x - w / 2, y: at.y - h / 2, w, h, src: `/api/bilder/${m.id}` });
+      edit.set(itemId(), { t: 'image', z: z++, x: x - w / 2, y: y - h / 2, w, h, src: `/api/bilder/${m.id}` });
       x += w + 20;
     }
     doc.edit(edit);
@@ -211,6 +245,7 @@ function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: 
     doc.edit(new Map([[id, { t: 'card', z: doc.top, x: x - 130, y: y - 28, w: 260, h: 56, to }]]));
     change({ tool: 'select' });
     surface.current!.select([id]);
+    focus();
   };
   const cardMenu = (): MenuItem[] => {
     const { boot } = useStore.getState();
@@ -302,6 +337,7 @@ function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: 
 
   const finish = (text: string, h: number): void => {
     if (!writing) return;
+    focus();
     const { id, item } = writing;
     setWriting(null);
     const now = text.trimEnd();
@@ -344,6 +380,19 @@ function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: 
       <div className="cv-above" ref={above}>
         {writing && <Writer key={writing.id ?? 'new'} item={writing.item} done={finish} />}
       </div>
+      {page?.others.map((p) => {
+        const at = where.get(p.id);
+        return (
+          at && (
+            <div key={p.id} className="cv-other" aria-hidden="true" style={{ transform: `translate(${(at.x - view.x) * view.k}px, ${(at.y - view.y) * view.k}px)`, '--h': tagHue(nameOf(p)) } as React.CSSProperties}>
+              <svg width="16" height="16" viewBox="0 0 16 16">
+                <path d="M1 1l13 5-5.500 2.500L6 14z" />
+              </svg>
+              <span>{nameOf(p)}</span>
+            </div>
+          )
+        );
+      })}
       {say && <p className="cv-say">{say}</p>}
       {settings.ruler && may && <Ruler surface={surface.current} />}
       {may && (
@@ -353,6 +402,7 @@ function Board({ doc, note, canWrite }: { doc: CanvasDoc; note: Note; canWrite: 
             change={change}
             some={selected.size}
             recolor={recolor}
+            colored={chosen().some(([, i]) => 'color' in i)}
             stickies={chosen().every(([, i]) => i.t === 'sticky')}
             actions={[
               { icon: CV_ICON.copy, label: tx('canvas.duplicate'), run: () => paste(chosen().map(([, i]) => i)) },
@@ -458,14 +508,18 @@ function Colors({ colors, now, pick, own }: { colors: string[]; now: string | nu
 }
 
 /** The row above the tools: what the tool in hand can be set to, or what can be done with what is selected. */
-function Options({ settings, change, some, recolor, stickies, actions }: { settings: Settings; change: (to: Partial<Settings>) => void; some: number; recolor: (c: string) => void; stickies: boolean; actions: { icon: React.ReactNode; label: string; run: () => void }[] }) {
+function Options({ settings, change, some, recolor, colored, stickies, actions }: { settings: Settings; change: (to: Partial<Settings>) => void; some: number; recolor: (c: string) => void; colored: boolean; stickies: boolean; actions: { icon: React.ReactNode; label: string; run: () => void }[] }) {
   const { tool, styles, eraser, shape } = settings;
-  if (tool === 'select')
+  if (tool === 'select' || some)
     return some ? (
       <div className="cv-opts">
         <small>{tx('canvas.selected', some)}</small>
-        <Colors colors={stickies ? STICKIES : COLORS} now={null} pick={recolor} />
-        <i />
+        {colored && (
+          <>
+            <Colors colors={stickies ? STICKIES : COLORS} now={null} pick={recolor} />
+            <i />
+          </>
+        )}
         {actions.map((a) => (
           <Button key={a.label} label={a.label} onClick={a.run}>
             {a.icon}

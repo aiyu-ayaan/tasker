@@ -7,7 +7,8 @@ import { People } from '../ui/People.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /** Who else is at this page, and whether what is written arrives. */
-export function LiveBar({ page, full }: { page: LiveDoc; full: boolean }) {
+/** `canWrite`: what the page itself cannot tell, because it is a canvas. */
+export function LiveBar({ page, full, canWrite = page.role === 'edit' }: { page: LiveDoc; full: boolean; canWrite?: boolean }) {
   const live = useStore((s) => s.live);
   const signedOut = useStore((s) => s.signedOut);
   const guest = useStore((s) => s.guest);
@@ -27,7 +28,7 @@ export function LiveBar({ page, full }: { page: LiveDoc; full: boolean }) {
           {signedOut ? tx('live.signedOut') : page.synced ? tx('live.reconnecting') : tx('live.connecting')}
         </small>
       )}
-      {guest && page.role === 'edit' && <GuestName />}
+      {guest && canWrite && <GuestName />}
       {alone && slot && others.length > 0 && createPortal(<PeopleAt page={page} others={others} />, slot)}
     </>
   );

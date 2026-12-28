@@ -28,25 +28,111 @@ export function around(points: Pt[], by = 0): Box {
 }
 export const boxOfAll = (boxes: Box[]): Box => around(boxes.flatMap((b) => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y + b.h }]));
 
-/** Points between those a slow mouse gives, on a curve through all of them (Catmull-Rom). */
-export function smooth(points: InkPoint[], step = 3): InkPoint[] {
-  if (points.length < 3) return points;
-  const out: InkPoint[] = [points[0]!];
+/**
+ * Points between those that are there, on a curve through all of them. Centripetal Catmull-Rom: unlike the plain one it
+ * makes no bumps where some points are close together and others far apart.
+ */
+export function smooth(points: InkPoint[], step = 3, most = 64): InkPoint[] {
+  const out: InkPoint[] = points.slice(0, 1);
   for (let i = 0; i + 1 < points.length; i++) {
     const [p0, p1, p2, p3] = [points[i - 1] ?? points[i]!, points[i]!, points[i + 1]!, points[i + 2] ?? points[i + 1]!];
-    const n = Math.min(24, Math.ceil(dist(p1, p2) / step));
-    for (let k = 1; k < n; k++) {
-      const t = k / n;
-      const at = (a: number, b: number, c: number, d: number): number => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-      out.push({ x: at(p0.x, p1.x, p2.x, p3.x), y: at(p0.y, p1.y, p2.y, p3.y), w: p1.w + (p2.w - p1.w) * t });
+    const d = dist(p1, p2);
+    const n = Math.min(most, Math.ceil(d / step));
+    if (n > 1) {
+      const b = Math.sqrt(d);
+      const [a, c] = [Math.sqrt(dist(p0, p1)) || b, Math.sqrt(dist(p2, p3)) || b];
+      const curve = (v0: number, v1: number, v2: number, v3: number): ((t: number) => number) => {
+        const m1 = v2 - v1 + b * ((v1 - v0) / a - (v2 - v0) / (a + b));
+        const m2 = v2 - v1 + b * ((v3 - v2) / c - (v3 - v1) / (b + c));
+        return (t) => (2 * (v1 - v2) + m1 + m2) * t * t * t + (3 * (v2 - v1) - 2 * m1 - m2) * t * t + m1 * t + v1;
+      };
+      const [x, y] = [curve(p0.x, p1.x, p2.x, p3.x), curve(p0.y, p1.y, p2.y, p3.y)];
+      for (let k = 1; k < n; k++) out.push({ x: x(k / n), y: y(k / n), w: p1.w + ((p2.w - p1.w) * k) / n });
     }
     out.push(p2);
   }
   return out;
 }
 
+/**
+ * A stroke without the steps of the sensor and the shaking of the hand: points at even distances (`step`), each the mean
+ * of those around it. `soft`: how far around it that reaches; the width changes over a longer way. The ends stay.
+ */
+export function even(points: InkPoint[], step: number, soft: number): InkPoint[] {
+  if (points.length < 3) return points;
+  const all: InkPoint[] = [points[0]!];
+  let left = step;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a, b] = [points[i]!, points[i + 1]!];
+    const d = dist(a, b);
+    let at = left;
+    for (; at < d; at += step) all.push({ x: a.x + ((b.x - a.x) * at) / d, y: a.y + ((b.y - a.y) * at) / d, w: a.w + ((b.w - a.w) * at) / d });
+    left = at - d;
+  }
+  all.push(points.at(-1)!);
+  const last = all.length - 1;
+  const mean = (i: number, far: number, get: (p: InkPoint) => number): number => {
+    // As far to one side as to the other, or the ends would be drawn inwards.
+    const n = Math.min(i, last - i, Math.ceil((far * 2.5) / step));
+    let [sum, weights] = [0, 0];
+    for (let k = -n; k <= n; k++) {
+      const g = Math.exp(-((k * step) ** 2) / (2 * far * far));
+      sum += g * get(all[i + k]!);
+      weights += g;
+    }
+    return sum / weights;
+  };
+  return all.map((_, i) => ({ x: mean(i, soft, (p) => p.x), y: mean(i, soft, (p) => p.y), w: mean(i, soft * 4, (p) => p.w) }));
+}
+
 /** The radius of the ink at a point. A marker is as wide everywhere. */
 export const radius = (i: Pick<Ink, 'tool' | 'size'>, w: number): number => (i.size / 2) * (i.tool === 'marker' ? 1 : 0.25 + 0.75 * w);
+
+/**
+ * The edge of a stroke: rings and dots that all turn the same way, to be filled together once. One ring goes along both
+ * sides for as long as the stroke bends gently. Where it turns sharply a new one begins, with a dot at the joint.
+ */
+export function outline(ink: Ink, step = 1.5): { rings: Pt[][]; dots: { x: number; y: number; r: number }[] } {
+  const all = smooth(pointsOf(ink), step);
+  const p = all.filter((q, i) => !i || dist(q, all[i - 1]!) > 1e-3);
+  const [rings, dots]: [Pt[][], { x: number; y: number; r: number }[]] = [[], []];
+  const dot = (q: InkPoint): void => void dots.push({ x: q.x, y: q.y, r: radius(ink, q.w) });
+  dot(p[0]!);
+  let [there, back]: [Pt[], Pt[]] = [[], []];
+  const side = (q: InkPoint, nx: number, ny: number): void => {
+    const r = radius(ink, q.w);
+    there.push({ x: q.x + nx * r, y: q.y + ny * r });
+    back.push({ x: q.x - nx * r, y: q.y - ny * r });
+  };
+  const close = (): void => {
+    rings.push([...there, ...back.reverse()]);
+    [there, back] = [[], []];
+  };
+  let [ox, oy, before] = [0, 0, 0];
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [a, b] = [p[i]!, p[i + 1]!];
+    const len = dist(a, b);
+    const [nx, ny] = [(b.y - a.y) / len, (a.x - b.x) / len];
+    const turn = Math.abs(Math.atan2(ox * ny - oy * nx, ox * nx + oy * ny));
+    if (!i) side(a, nx, ny);
+    else if (turn < 0.5 && turn * radius(ink, a.w) < 0.8 * Math.min(len, before)) {
+      const m = Math.hypot(ox + nx, oy + ny);
+      side(a, (ox + nx) / m, (oy + ny) / m);
+    } else {
+      side(a, ox, oy);
+      close();
+      dot(a);
+      side(a, nx, ny);
+    }
+    [ox, oy, before] = [nx, ny, len];
+  }
+  if (p.length > 1) {
+    side(p.at(-1)!, ox, oy);
+    close();
+    dot(p.at(-1)!);
+  }
+  return { rings, dots };
+}
 
 /** The corners of the line of shapes, closed unless it is a line or an arrow. An ellipse has none. */
 export function corners(s: Extract<CanvasItem, { t: 'shape' }>): Pt[] {
@@ -77,7 +163,7 @@ const boxes = new WeakMap<CanvasItem, Box>();
 const lines = new WeakMap<CanvasItem, InkPoint[]>();
 export function pointsOf(i: Ink): InkPoint[] {
   let p = lines.get(i);
-  if (!p) lines.set(i, (p = unpackPoints(i.pts)));
+  if (!p) lines.set(i, (p = unpackPoints(i)));
   return p;
 }
 /** Where an item lies. The paper lies nowhere. */
@@ -129,7 +215,7 @@ export function rub(i: Ink, a: Pt, b: Pt, r: number): Ink[] | null {
   const box = boxOf(i);
   if (!overlap(box, { x: path.x - r, y: path.y - r, w: path.w + 2 * r, h: path.h + 2 * r })) return null;
   // Closer together than the eraser is wide, so that it cannot slip between two points.
-  const points = smooth(pointsOf(i), Math.max(1, r / 2));
+  const points = smooth(pointsOf(i), Math.max(1, r / 2), 4000);
   const parts: InkPoint[][] = [[]];
   let touched = false;
   for (const p of points) {
@@ -138,7 +224,7 @@ export function rub(i: Ink, a: Pt, b: Pt, r: number): Ink[] | null {
       if (parts.at(-1)!.length) parts.push([]);
     } else parts.at(-1)!.push(p);
   }
-  return touched ? parts.filter((p) => p.length > 1).map((p) => ({ ...i, pts: packPoints(p) })) : null;
+  return touched ? parts.filter((p) => p.length > 1).map((p) => ({ ...i, ...packPoints(p) })) : null;
 }
 
 /** Moves by `dx`, `dy` and then makes it larger or smaller by `k`, seen from `from`. */
@@ -149,7 +235,7 @@ export function moved(i: CanvasItem, dx: number, dy: number, k = 1, from: Pt = {
     case 'paper':
       return i;
     case 'ink':
-      return { ...i, size: i.size * k, pts: packPoints(pointsOf(i).map((p) => ({ x: x(p.x), y: y(p.y), w: p.w }))) };
+      return { ...i, size: i.size * k, ...packPoints(pointsOf(i).map((p) => ({ x: x(p.x), y: y(p.y), w: p.w }))) };
     case 'shape':
       return { ...i, x: x(i.x), y: y(i.y), x2: x(i.x2), y2: y(i.y2), size: i.size * k };
     default: {
@@ -157,26 +243,6 @@ export function moved(i: CanvasItem, dx: number, dy: number, k = 1, from: Pt = {
       return to.t === 'text' ? { ...to, size: to.size * k } : to;
     }
   }
-}
-
-/** Leaves out points that say nothing new (Douglas-Peucker). */
-export function simplify<P extends Pt>(points: P[], off: number): P[] {
-  if (points.length < 3) return points;
-  const keep = new Set([0, points.length - 1]);
-  const stack: [number, number][] = [[0, points.length - 1]];
-  while (stack.length) {
-    const [from, to] = stack.pop()!;
-    let [far, at] = [off, -1];
-    for (let i = from + 1; i < to; i++) {
-      const d = distTo(points[i]!, points[from]!, points[to]!);
-      if (d > far) [far, at] = [d, i];
-    }
-    if (at > 0) {
-      keep.add(at);
-      stack.push([from, at], [at, to]);
-    }
-  }
-  return points.filter((_, i) => keep.has(i));
 }
 
 export type Found = { kind: 'line' | 'rect' | 'ellipse' | 'triangle' | 'diamond'; x: number; y: number; x2: number; y2: number };

@@ -21,8 +21,8 @@ export const SHAPES = ['line', 'arrow', 'rect', 'ellipse', 'triangle', 'diamond'
 export const PAPERS = ['blank', 'dots', 'grid', 'lines'] as const;
 
 export const canvasItem = z.discriminatedUnion('t', [
-  /** `pts`: x, y and width factor (0 to 100) one after the other, whole numbers; x and y in tenths, after the first point as the way from the one before. */
-  z.object({ t: z.literal('ink'), ...z0, tool: z.enum(INK_TOOLS), color, size: length, pts: z.array(z.number().int()).min(3).max(60_000).refine((p) => p.length % 3 === 0) }),
+  /** `pts`: x, y and width factor (0 to 100) one after the other, whole numbers; x and y in parts of a unit (`per`, tenths without it), after the first point as the way from the one before. */
+  z.object({ t: z.literal('ink'), ...z0, tool: z.enum(INK_TOOLS), color, size: length, per: z.union([z.literal(10), z.literal(100)]).optional(), pts: z.array(z.number().int()).min(3).max(60_000).refine((p) => p.length % 3 === 0) }),
   /** From one corner or end to the other. */
   z.object({ t: z.literal('shape'), ...z0, kind: z.enum(SHAPES), x: place, y: place, x2: place, y2: place, color, size: length, fill: z.boolean() }),
   z.object({ t: z.literal('text'), ...z0, ...box, text: words, color, size: length }),
@@ -83,24 +83,27 @@ export function canvasText(items: Iterable<CanvasItem>): string {
 
 export type InkPoint = { x: number; y: number; w: number };
 
-export function packPoints(points: InkPoint[]): number[] {
+/** So fine that nothing of it shows at the largest zoom. */
+const PER = 100;
+/** The fields of a stroke that hold its points. */
+export function packPoints(points: InkPoint[]): { per: 100; pts: number[] } {
   const out: number[] = [];
   let [px, py] = [0, 0];
   for (const p of points) {
-    const [x, y] = [Math.round(p.x * 10), Math.round(p.y * 10)];
+    const [x, y] = [Math.round(p.x * PER), Math.round(p.y * PER)];
     out.push(x - px, y - py, Math.round(Math.min(1, Math.max(0, p.w)) * 100));
     [px, py] = [x, y];
   }
-  return out;
+  return { per: PER, pts: out };
 }
 
-export function unpackPoints(pts: number[]): InkPoint[] {
+export function unpackPoints({ pts, per = 10 }: { pts: number[]; per?: number }): InkPoint[] {
   const out: InkPoint[] = [];
   let [x, y] = [0, 0];
   for (let i = 0; i + 2 < pts.length; i += 3) {
     x += pts[i]!;
     y += pts[i + 1]!;
-    out.push({ x: x / 10, y: y / 10, w: pts[i + 2]! / 100 });
+    out.push({ x: x / per, y: y / per, w: pts[i + 2]! / 100 });
   }
   return out;
 }

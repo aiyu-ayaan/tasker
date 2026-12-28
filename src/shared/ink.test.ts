@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { packPoints, type Ink } from './canvas.js';
-import { alongRuler, boxOf, caught, hits, moved, pointsOf, rub, shapeOf, smooth, type Pt } from './ink.js';
+import { packPoints, unpackPoints, type Ink } from './canvas.js';
+import { alongRuler, boxOf, caught, even, hits, moved, outline, pointsOf, rub, shapeOf, smooth, type Pt } from './ink.js';
 
-const ink = (points: Pt[], size = 2): Ink => ({ t: 'ink', z: 0, tool: 'pen', color: '', size, pts: packPoints(points.map((p) => ({ ...p, w: 1 }))) });
+const ink = (points: Pt[], size = 2): Ink => ({ t: 'ink', z: 0, tool: 'pen', color: '', size, ...packPoints(points.map((p) => ({ ...p, w: 1 }))) });
 const line = ink([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }]);
 /** Along these corners, a little shaky as by hand. */
 const drawn = (corners: Pt[], shake = 1): Pt[] =>
@@ -23,6 +23,11 @@ describe('ink', () => {
     assert.ok(hits(frame, { x: 0, y: 50 }, 3));
     assert.ok(!hits(frame, { x: 50, y: 50 }, 3));
     assert.ok(hits({ ...frame, fill: true }, { x: 50, y: 50 }, 3));
+  });
+
+  it('is rubbed out in the middle also if it has only its two ends', () => {
+    const long = ink([{ x: 0, y: 0 }, { x: 5000, y: 0 }]);
+    for (const x of [30, 2503, 4990]) assert.equal(rub(long, { x, y: -20 }, { x, y: 20 }, 2)?.length, 2, `at ${x}`);
   });
 
   it('is rubbed out in the middle and leaves two ends, also between two far points', () => {
@@ -65,5 +70,33 @@ describe('a shape drawn by hand', () => {
     assert.equal(kind(Array.from({ length: 60 }, (_, i) => ({ x: i * 3, y: 20 * Math.sin(i / 3) }))), null);
     assert.equal(kind([{ x: 0, y: 0 }, { x: 3, y: 1 }, { x: 5, y: 0 }]), null);
     assert.equal(kind(Array.from({ length: 80 }, (_, i) => ({ x: (i / 2) * Math.cos(i / 5), y: (i / 2) * Math.sin(i / 5) }))), null);
+  });
+});
+
+describe('the edge of a stroke', () => {
+  /** A circle as a mouse gives it: whole pixels, and a width that jumps. */
+  const mouse = Array.from({ length: 180 }, (_, i) => ({ x: Math.round(100 * Math.cos(i / 29)), y: Math.round(100 * Math.sin(i / 29)), w: 0.5 + (i % 3) * 0.1 }));
+  const wobble = (p: Pt[]): number => Math.max(...p.map((q) => Math.abs(Math.hypot(q.x, q.y) - 100)));
+
+  it('is even although the points of a mouse are not', () => {
+    const soft = even(mouse, 3, 4.5);
+    assert.ok(wobble(mouse) > 0.5);
+    assert.ok(wobble(soft) < 0.45, `${wobble(soft)}`);
+    assert.deepEqual([soft[0]!.x, soft.at(-1)!.y], [mouse[0]!.x, mouse.at(-1)!.y]);
+    assert.ok(soft.slice(10, -10).every((p) => Math.abs(p.w - 0.6) < 0.01));
+  });
+
+  it('is one ring for a gentle bend, and begins anew at a sharp turn', () => {
+    const { rings, dots } = outline({ ...ink([]), size: 6, ...packPoints(even(mouse, 3, 4.5)) });
+    assert.deepEqual([rings.length, dots.length], [1, 2]);
+    // Both sides lie as far from the middle as the ink is wide.
+    assert.ok(rings[0]!.every((p) => Math.abs(Math.abs(Math.hypot(p.x, p.y) - 100) - 3 * (0.25 + 0.75 * 0.6)) < 0.7));
+    assert.equal(outline(ink([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 0, y: 1 }])).rings.length > 1, true);
+    assert.equal(outline(ink([{ x: 5, y: 5 }])).dots.length, 1);
+  });
+
+  it('keeps hundredths, and reads the tenths of before', () => {
+    assert.deepEqual(unpackPoints(packPoints([{ x: 1.23, y: -4.56, w: 0.5 }])), [{ x: 1.23, y: -4.56, w: 0.5 }]);
+    assert.deepEqual(unpackPoints({ pts: [12, -45, 50] }), [{ x: 1.2, y: -4.5, w: 0.5 }]);
   });
 });

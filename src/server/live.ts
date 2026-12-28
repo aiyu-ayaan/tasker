@@ -94,6 +94,8 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
   type Question = { q: number; t: string; doc: string; users?: (string | null)[]; state?: string | null; text?: string | null; was?: string; docs?: string[] };
 
   const isProject = (id: string): boolean => !!ctx.sqlite.prepare('SELECT 1 FROM project WHERE id = ?').get(id);
+  /** Its items are stored one by one (`canvas.ts`), so its room has no text either: only the people and where their pens are. */
+  const isCanvas = (id: string): boolean => !!ctx.sqlite.prepare("SELECT 1 FROM note WHERE id = ? AND type = 'canvas'").get(id);
 
   const answer = (m: Question): unknown => {
     if (m.t === 'held') {
@@ -109,13 +111,14 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
           const who = id === null ? null : { id };
           // The room of a project has no text, only the people in it and where each of them is.
           if (isProject(m.doc)) return projectRole(ctx, who, m.doc) ? 1 : 0;
+          if (isCanvas(m.doc)) return noteRole(ctx, who, m.doc) ? 1 : 0;
           const found = textOf(ctx, m.doc);
           const role = !found ? null : found.kind === 'note' ? noteRole(ctx, who, m.doc) : projectRole(ctx, who, found.projectId);
           return allows(role, 'edit') ? 2 : allows(role, 'view') ? 1 : 0;
         }),
       };
     }
-    if (isProject(m.doc)) return { data: null, text: '' };
+    if (isProject(m.doc) || isCanvas(m.doc)) return { data: null, text: '' };
     const stored = (kind: TextKind, object: ReturnType<typeof storeText>): void => {
       texts.set(object.id, object.desc);
       bus.publish({ type: 'upsert', kind, object } as ChangeEvent, ORIGIN, { projects: [object.projectId] });

@@ -6,7 +6,10 @@ import { join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import * as Y from 'yjs';
+import { readSign, writeSign } from '../client/canvas/others.js';
 import { LiveSocket, type LiveDoc, type Pages } from '../client/liveSocket.js';
+import { packPoints } from '../shared/canvas.js';
+import { pointsOf } from '../shared/ink.js';
 import { LIVE_FIELD } from '../shared/live.js';
 import type { Note, Task } from '../shared/model.js';
 import { claim } from './access.js';
@@ -190,6 +193,25 @@ describe('through both servers', { skip: BIN ? false : 'live server not built (c
     assert.equal(a.role, 'view');
     b.setCursor('{"v":"timeline"}');
     await until('where', () => a.others[0]?.cursor === '{"v":"timeline"}');
+  });
+
+  it('in the room of a canvas one sees the pens of the others and what they draw, also as a viewer', async () => {
+    const canvas = create(ctx, 'note', { projectId: note.projectId, title: 'Board', type: 'canvas' }) as Note;
+    setLink(ctx, canvas.id, 'everyone', 'view');
+    const [a, guest] = [socket(anna).join(canvas.id), socket(null, { file: canvas.id }).join(canvas.id)];
+    const stranger = socket(bob).join(note.projectId);
+    await until('both are in', () => a.synced && guest.synced && stranger.gone && a.others.length === 1);
+    // Longer than any place in a text.
+    const points = Array.from({ length: 5000 }, (_, i) => ({ x: i * 3, y: 200 * Math.sin(i / 40), w: 0.5 }));
+    const said = writeSign({ at: { x: 4, y: 5 }, stroke: { id: 'iabcdefghijkl', ink: { t: 'ink', z: 1, tool: 'pen', color: '', size: 3, ...packPoints(points) } } });
+    assert.ok(said.length < 2900, `${said.length}`);
+    a.setCursor(said);
+    await until('the stroke', () => guest.others[0]?.cursor === said);
+    const got = readSign(guest.others[0]!.cursor!)!;
+    assert.deepEqual([got.at, got.stroke?.id], [{ x: 4, y: 5 }, 'iabcdefghijkl']);
+    const all = pointsOf(got.stroke!.ink);
+    assert.deepEqual([all[0]!.x, all.at(-1)!.x], [0, 4999 * 3]);
+    assert.equal(descOf(ctx, canvas.id), '');
   });
 
   it('a design book with many sections opens over one connection, which stays', async () => {
