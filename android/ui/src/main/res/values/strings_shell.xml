@@ -78,10 +78,10 @@
     <string name="new_project">New project</string>
     <string name="new_project_in">New sub-project of %1$s</string>
     <string name="project_name">Project name</string>
-    <string name="project_for">What is it for?</string>
-    <string name="mode_both">Tasks and pages</string>
-    <string name="mode_tasks">Only tasks</string>
-    <string name="mode_notes">Only pages</string>
+    <string name="project_for">What goes in it?</string>
+    <string name="note_types_both">Both</string>
+    <string name="note_types_page">Notes</string>
+    <string name="note_types_canvas">Canvas</string>
     <string name="create">Create</string>
     <string name="first_project">Your first project</string>
     <string name="first_project_lead">Choose what it holds, then give it a name.</string>

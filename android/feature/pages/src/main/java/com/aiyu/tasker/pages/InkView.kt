@@ -181,7 +181,7 @@ internal class InkView(context: Context) : FrameLayout(context) {
 }
 
 /** As `paint.ts`. Everything is drawn from its own corner, as a path only knows numbers of 32 bits. */
-private class Painter {
+internal class Painter {
     private class Shown(val path: Path, val x: Double, val y: Double)
     private val paths = WeakHashMap<Ink, Shown>()
     private val grains = HashMap<Int, Shader>()

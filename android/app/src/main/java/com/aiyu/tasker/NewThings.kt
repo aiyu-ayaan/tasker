@@ -1,5 +1,14 @@
 package com.aiyu.tasker
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.aiyu.tasker.engine.logic.switched
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -74,22 +83,44 @@ fun QuickAdd(state: TaskerState, onClose: () -> Unit) {
 fun NewProject(state: TaskerState, parentId: String?, onClose: () -> Unit) {
     val parent = state.ws?.project(parentId)
     Sheet(if (parent == null) stringResource(R.string.new_project) else stringResource(R.string.new_project_in, parent.name), onClose) {
-        NewProjectForm(parentId, parent?.mode ?: ProjectMode.Both, onClose)
+        NewProjectForm(parent, onClose)
         if (parent == null) GithubRestoreButton(state, onClose)
     }
 }
 
+/** The name is all that is asked. What goes in it is behind the icon, as most take everything. [parent]: what lies under a project begins like it. */
 @Composable
-fun NewProjectForm(parentId: String?, first: ProjectMode, onDone: () -> Unit) {
+fun NewProjectForm(parent: Project?, onDone: () -> Unit) {
     val shell = LocalShell.current
-    var name by shell.draft(Layer.NewProject(parentId), "name", "")
-    var mode by shell.draft(Layer.NewProject(parentId), "mode", first)
-    Text(stringResource(R.string.project_for), style = MaterialTheme.typography.titleSmall)
-    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        ProjectMode.entries.forEachIndexed { i, m -> ToggleButton(m == mode, { mode = m }, shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); 2 -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() }) { Text(stringResource(m.label)) } }
+    val layer = Layer.NewProject(parent?.id)
+    var name by shell.draft(layer, "name", "")
+    var mode by shell.draft(layer, "mode", parent?.mode ?: ProjectMode.Both)
+    var types by shell.draft(layer, "types", parent?.noteTypes ?: NoteTypes.Both)
+    var open by shell.draft(layer, "open", false)
+    val create = { if (name.isNotBlank()) { shell.scope.attempt(shell) { shell.tasker.addProject(name.trim(), mode, parent?.id, types) }; onDone() } }
+    OutlinedTextField(
+        name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.project_name)) }, singleLine = true, shape = MaterialTheme.shapes.medium,
+        trailingIcon = { FilledTonalIconToggleButton(open, { open = it }, colors = IconButtonDefaults.filledTonalIconToggleButtonColors(containerColor = Color.Transparent)) { Icon(Icons.Rounded.Tune, stringResource(R.string.project_for)) } },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { create() },
+    )
+    AnimatedVisibility(open) {
+        Column {
+            for (tasks in listOf(true, false)) {
+                val next = mode.switched(tasks)
+                val on = mode != if (tasks) ProjectMode.Notes else ProjectMode.Tasks
+                Row(Modifier.fillMaxWidth().toggleable(on, enabled = next != null, role = Role.Switch) { mode = next!! }.heightIn(min = 56.dp).padding(horizontal = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(stringResource(if (tasks) R.string.tasks else R.string.pages), style = MaterialTheme.typography.bodyLarge)
+                    Switch(on, null, enabled = next != null)
+                }
+            }
+            AnimatedVisibility(mode != ProjectMode.Tasks) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                    NoteTypes.entries.forEachIndexed { i, k -> ToggleButton(k == types, { types = k }, Modifier.weight(1f), shapes = when (i) { 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes(); 2 -> ButtonGroupDefaults.connectedTrailingButtonShapes(); else -> ButtonGroupDefaults.connectedMiddleButtonShapes() }) { Text(stringResource(k.label), maxLines = 1) } }
+                }
+            }
+        }
     }
-    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.project_name)) }, singleLine = true, shape = MaterialTheme.shapes.medium)
-    Button({ shell.scope.attempt(shell) { shell.tasker.addProject(name.trim(), mode, parentId) }; onDone() }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) }
+    Button(create, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) }
 }
 
 /** The other way to a new project; also for the first one. */

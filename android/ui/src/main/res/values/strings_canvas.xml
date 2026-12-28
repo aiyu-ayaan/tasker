@@ -1,5 +1,6 @@
 <resources>
     <string name="cv_new">New canvas</string>
+    <string name="cv_untitled">Untitled canvas</string>
     <string name="cv_add_subcanvas">Add canvas below</string>
     <string name="cv_loading">Loading the canvas…</string>
     <string name="cv_failed">The canvas could not be loaded.</string>

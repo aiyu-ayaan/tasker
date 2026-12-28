@@ -67,7 +67,7 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
         if (parts.tasks) item(key = "pages") { SectionTitle(stringResource(R.string.pages), Modifier.padding(horizontal = 12.dp).padding(top = above)) }
         if (notes.isEmpty()) item(key = "nopages") { EmptyState(Icons.Rounded.Description, stringResource(R.string.no_pages), stringResource(R.string.no_pages_hint)) }
         for (d in days) {
-            item(key = "d-${d.day}") { Text(dayLabel(d.day, d.ago), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
+            item(key = "d-${d.day}") { DayTitle(d.day, d.ago) }
             items(d.notes, { "n-${it.id}" }) { n -> PageEntry(ws, n, many, Modifier.animateItem(placementSpec = moves())) }
         }
     }
@@ -76,6 +76,7 @@ fun Overview(state: TaskerState, padding: PaddingValues) {
     val left = rememberLazyListState()
     val right = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (!parts.tasks) return@BoxWithConstraints Boards(ws, notes, many, inset, maxWidth)
         val two = maxWidth >= 760.dp && parts.tasks && pages
         // The first column is the same one either way, so that its rows are not made anew.
         Row(if (two) Modifier.widthIn(max = 1200.dp).align(Alignment.TopCenter) else Modifier) {
@@ -95,7 +96,10 @@ private fun Line(ws: Workspace, t: Task, state: TaskerState, project: Boolean, m
 }
 
 @Composable
-private fun PageEntry(ws: Workspace, n: Note, project: Boolean, modifier: Modifier) {
+internal fun DayTitle(day: LocalDate, ago: Int) = Text(dayLabel(day, ago), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+
+@Composable
+internal fun PageEntry(ws: Workspace, n: Note, project: Boolean, modifier: Modifier) {
     val shell = LocalShell.current
     val text = remember(n.desc, ws) { excerpt(n.desc, ws) }
     val tasks = remember(n.desc, ws) { refsIn(n.desc).distinct().mapNotNull { r -> ws.tasks.find { it.ref == r && !ws.isDoc(it) } } }
@@ -103,7 +107,7 @@ private fun PageEntry(ws: Workspace, n: Note, project: Boolean, modifier: Modifi
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(n.icon.ifEmpty { "📄" })
-                Text(n.title.ifBlank { stringResource(R.string.untitled_page) }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(n.title.ifBlank { stringResource(if (n.type == "canvas") R.string.cv_untitled else R.string.untitled_page) }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Small(timeOf(n.updatedAt))
             }
             if (text.isNotEmpty()) Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)

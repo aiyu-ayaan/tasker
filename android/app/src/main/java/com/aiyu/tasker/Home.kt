@@ -330,7 +330,7 @@ private fun Over(state: TaskerState, layer: Layer, back: () -> Unit) = when (lay
     Layer.About -> AboutScreen(back)
     Layer.Licences -> LicencesScreen(back)
     is Layer.Graph -> GraphScreen(state, layer.projectId, layer.focusId, back)
-    is Layer.DrawingEditor -> DrawingEditor(layer.ownerId, back)
+    is Layer.DrawingEditor -> DrawingEditor(layer.ownerId, layer.name, back)
     is Layer.GithubKeep -> GithubKeepScreen(state, layer.projectId, back)
     Layer.GithubRestore -> GithubRestoreScreen(state, back)
     else -> {}
@@ -439,13 +439,14 @@ private fun addAction(state: TaskerState, view: View): (() -> Unit)? {
     val newTask = stringResource(R.string.new_task); val newPage = stringResource(R.string.new_page); val newProject = stringResource(R.string.new_project)
     val newCanvas = stringResource(R.string.cv_new)
     if (task == null && page == null) return null
+    val into = state.ws?.project(page)
     return {
         // In the plan it is always a task; elsewhere one chooses.
         if (view == View.Plan && task != null || page == null) shell.open(Layer.QuickAdd) else shell.menu(title) {
             listOfNotNull(
                 MenuItem.Entry(newTask, { Icon(Icons.Rounded.TaskAlt, null) }) { shell.open(Layer.QuickAdd) }.takeIf { task != null },
-                MenuItem.Entry(newPage, { Icon(Icons.Rounded.Description, null) }) { addPage(shell, page!!, null) },
-                MenuItem.Entry(newCanvas, { Icon(Icons.Rounded.Gesture, null) }) { addPage(shell, page!!, null, true) },
+                MenuItem.Entry(newPage, { Icon(Icons.Rounded.Description, null) }) { addPage(shell, page!!, null) }.takeIf { into.takesNote(false) },
+                MenuItem.Entry(newCanvas, { Icon(Icons.Rounded.Gesture, null) }) { addPage(shell, page!!, null, true) }.takeIf { into.takesNote(true) },
                 MenuItem.Entry(newProject, { Icon(Icons.Rounded.CreateNewFolder, null) }) { shell.open(Layer.NewProject(null)) }.takeIf { state.account != null },
             )
         }
@@ -576,7 +577,7 @@ private fun FirstProject(state: TaskerState) = Column(Modifier.fillMaxSize().saf
     TaskerMark(Modifier.size(56.dp))
     Text(stringResource(R.string.first_project), style = MaterialTheme.typography.displaySmall)
     Text(stringResource(R.string.first_project_lead), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    NewProjectForm(null, ProjectMode.Both) {}
+    NewProjectForm(null) {}
     GithubRestoreButton(state)
     if (state.account?.local == true) TextButton({ t.forgetServer() }) { Text(stringResource(R.string.on_device_leave)) }
     else {
@@ -622,7 +623,7 @@ private fun PromptDialog(p: Prompt, onClose: () -> Unit) {
     LaunchedEffect(p) { focus.requestFocus() }
     val done = { if (text.text.isNotBlank()) { onClose(); p.onDone(text.text.trim()) } }
     AlertDialog(onClose, { TextButton(done, enabled = text.text.isNotBlank()) { Text(p.action) } }, Modifier.dialogBack(onClose), dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } }, title = { Text(p.title) }, text = {
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text(p.placeholder) }, shape = MaterialTheme.shapes.medium, maxLines = 5)
+        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), placeholder = { Text(p.placeholder) }, shape = MaterialTheme.shapes.medium, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions { done() })
     })
 }
 

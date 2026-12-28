@@ -47,12 +47,14 @@ private val PageIcons = listOf("📄", "📝", "💡", "📌", "📚", "🎯", "
 
 fun addPage(shell: Shell, projectId: String, parentId: String?, canvas: Boolean = false) = shell.scope.attempt(shell) { shell.tasker.openNote(shell.tasker.addNote(projectId, parentId, canvas = canvas)) }
 
-/** Asks whether it is to be a page or a canvas. */
-fun askPage(shell: Shell, title: String, projectId: String, parentId: String?, onDone: () -> Unit = {}) = shell.menu(title) {
-    listOf(
+/** Asks whether it is to be a page or a canvas, where the project takes both. */
+fun askPage(shell: Shell, title: String, projectId: String, parentId: String?, onDone: () -> Unit = {}) {
+    val kinds = listOf(false, true).filter(shell.tasker.state.value.ws?.project(projectId)::takesNote)
+    if (kinds.size == 1) { addPage(shell, projectId, parentId, kinds[0]); return onDone() }
+    shell.menu(title) { listOf(
         MenuItem.Entry(stringResource(R.string.new_page), { Icon(Icons.Rounded.Description, null) }) { addPage(shell, projectId, parentId); onDone() },
         MenuItem.Entry(stringResource(R.string.cv_new), { Icon(Icons.Rounded.Gesture, null) }) { addPage(shell, projectId, parentId, true); onDone() },
-    )
+    ) }
 }
 
 /** One page: written together with everybody else who has it open. [beside]: it stands in the side pane. */
@@ -76,7 +78,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     val copy = rememberCopy()
     val jumps = remember(id) { MutableSharedFlow<List<Int>>(extraBufferCapacity = 1) }
     val kids = remember(notes, id) { notes.filter { it.parentId == id }.sortedBy { it.order } }
-    val menuTitle = shownTitle.ifBlank { stringResource(R.string.untitled_page) }
+    val menuTitle = shownTitle.ifBlank { stringResource(if (note.type == "canvas") R.string.cv_untitled else R.string.untitled_page) }
     // Somebody's face was tapped, maybe in another view: their place comes into view once it is known.
     val target = people?.people?.find { it.id == shell.jump }?.caret?.path
     LaunchedEffect(target) { if (target != null) { jumps.emit(target); shell.jump = null } }
@@ -135,7 +137,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                     if (!alone) Path(state, notes, note)
                     if (people?.full == true) Text(stringResource(R.string.page_full), color = MaterialTheme.colorScheme.error)
                     PageIcon(note, canWrite)
-                    TitleField(note.title, shownTitle.ifBlank { stringResource(R.string.untitled_page) }, canWrite, "page") { shell.tasker.patch("note", id, mapOf("title" to JsonPrimitive(it.take(500)))) }
+                    TitleField(note.title, menuTitle, canWrite, "page") { shell.tasker.patch("note", id, mapOf("title" to JsonPrimitive(it.take(500)))) }
                     Small(stringResource(R.string.edited_at, dateTime(note.updatedAt)))
                 }
             },

@@ -5,6 +5,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.aiyu.tasker.engine.logic.switched
+import com.aiyu.tasker.engine.logic.takesNote
+import com.aiyu.tasker.engine.model.NoteTypes
 import com.aiyu.tasker.engine.logic.notePath
 import com.aiyu.tasker.engine.logic.projectContent
 import com.aiyu.tasker.engine.model.Note
@@ -20,11 +23,11 @@ import com.aiyu.tasker.ui.theme.hexColor
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
-val ProjectMode.label: Int
+val NoteTypes.label: Int
     get() = when (this) {
-        ProjectMode.Both -> R.string.mode_both
-        ProjectMode.Tasks -> R.string.mode_tasks
-        ProjectMode.Notes -> R.string.mode_notes
+        NoteTypes.Both -> R.string.note_types_both
+        NoteTypes.Page -> R.string.note_types_page
+        NoteTypes.Canvas -> R.string.note_types_canvas
     }
 
 private val ProjectColors = listOf(
@@ -57,7 +60,7 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
     val copyLink = MenuItem.Entry(stringResource(R.string.copy_link)) { copy(t.api.shareLink(id)) }
     // As `addPage`, which lives with the pages.
     fun make(label: String, canvas: Boolean) = MenuItem.Entry(label) { shell.scope.attempt(shell) { t.openNote(t.addNote(id, null, canvas = canvas)) }; onPage() }
-        .takeIf { state.mayEdit(id) && (p.mode != ProjectMode.Tasks || state.pages.any { it.projectId == id }) }
+        .takeIf { state.mayEdit(id) && p.takesNote(canvas) && (p.mode != ProjectMode.Tasks || state.pages.any { it.projectId == id }) }
     val newPage = make(stringResource(R.string.new_page), false)
     val newCanvas = make(stringResource(R.string.cv_new), true)
     if (!state.owns(id)) return listOfNotNull(
@@ -97,10 +100,12 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
             }
         }),
         MenuItem.Entry(stringResource(R.string.project_for), sub = {
-            ProjectMode.entries.map { m ->
+            listOf(true, false).map { tasks ->
                 // A half that has something in it stays: it would show anyway.
-                val blocked = (m == ProjectMode.Notes && has?.tasks == true) || (m == ProjectMode.Tasks && has?.notes == true)
-                MenuItem.Entry(stringResource(m.label), check = p.mode == m, enabled = !blocked) { t.patch("project", id, mapOf("mode" to JsonPrimitive(m.name.lowercase()))) }
+                val next = p.mode.switched(tasks, has)
+                MenuItem.Entry(stringResource(if (tasks) R.string.tasks else R.string.pages), check = p.mode != if (tasks) ProjectMode.Notes else ProjectMode.Tasks, enabled = next != null) { t.patch("project", id, mapOf("mode" to JsonPrimitive(next!!.name.lowercase()))) }
+            } + if (p.mode == ProjectMode.Tasks && has?.notes != true) emptyList() else listOf(MenuItem.Head(stringResource(R.string.pages))) + NoteTypes.entries.map { k ->
+                MenuItem.Entry(stringResource(k.label), check = p.noteTypes == k) { t.patch("project", id, mapOf("noteTypes" to JsonPrimitive(k.name.lowercase()))) }
             }
         }),
         MenuItem.Line,
@@ -132,8 +137,9 @@ fun noteMenu(shell: Shell, id: String, addPage: (Project?, Note?, Boolean) -> Un
     else if (state.owns(note.projectId)) MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) }
     else MenuItem.Entry(stringResource(R.string.copy_link)) { copy(t.api.shareLink(id)) }
     if (!state.mayEdit(note.projectId)) return listOfNotNull(share)
-    val sub = MenuItem.Entry(stringResource(R.string.add_subpage)) { addPage(null, note, false) }
-    val subCanvas = MenuItem.Entry(stringResource(R.string.cv_add_subcanvas)) { addPage(null, note, true) }
+    val project = state.ws?.project(note.projectId)
+    val sub = MenuItem.Entry(stringResource(R.string.add_subpage)) { addPage(null, note, false) }.takeIf { project.takesNote(false) }
+    val subCanvas = MenuItem.Entry(stringResource(R.string.cv_add_subcanvas)) { addPage(null, note, true) }.takeIf { project.takesNote(true) }
     // Its place and the trash are a matter of the project, which is not open here.
     if (state.file == id) return listOfNotNull(sub, subCanvas, share)
     val beside = notes.filter { it.projectId == note.projectId && it.parentId == note.parentId }.sortedBy { it.order }
