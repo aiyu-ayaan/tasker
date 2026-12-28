@@ -229,7 +229,7 @@ function Shell({
     if (account && import.meta.env.PROD) void keepApp().then(() => Promise.all([loadDesign(), loadNotes(), loadGraph(), loadTree(), import('./design/LiveText.js')])).catch(console.warn);
   }, [account?.id]);
 
-  const waits = state.waiting + (offline ? state.waitingTexts : 0);
+  const waits = state.waiting + (offline ? state.waitingTexts : 0) + (offline ? state.waitingInk : 0);
   const answered = !!ws || !!error;
   useEffect(() => {
     if (answered) void hideSplash();
@@ -345,7 +345,7 @@ function Shell({
 
   async function logout() {
     await flushed();
-    const waiting = unsent() + state.clashes.length + useStore.getState().waitingTexts;
+    const waiting = unsent() + state.clashes.length + useStore.getState().waitingTexts + useStore.getState().waitingInk;
     if (waiting && !confirm(tx('app.signOutWaiting', waiting))) return;
     await forgetCopy();
     await api.logout().catch(() => undefined);

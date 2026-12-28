@@ -16,7 +16,7 @@ import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON, SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
 import { useMenu } from './Menu.js';
 import { ModePick } from './ModePick.js';
-import { PageTree } from './NotesNav.js';
+import { newNoteItems, PageTree } from './NotesNav.js';
 import { projectMenu } from './rowMenu.js';
 import { bookLabels, setCover } from './Cards.js';
 import { ProviderIcon } from '../ProviderIcon.js';
@@ -104,7 +104,7 @@ export function Sidebar({
     const pages = notes.some((n) => n.projectId === p.id);
     const current = scope === p.id;
     const canAdd = (pages || p.mode !== 'tasks') && mayEdit(state, p.id);
-    const addPage = (): void => void state.addNote({ projectId: p.id });
+    const addPage = (e: React.MouseEvent<HTMLElement>): void => menu.openAt(e.currentTarget, newNoteItems({ projectId: p.id }), e.detail === 0);
     // Until somebody folds or unfolds it, a project shows its pages while it is the one at hand.
     const unfolded = !(state.collapsed[p.id] ?? !(current || kids.length > 0 || openPage?.projectId === p.id));
     const below = kids.length > 0 || pages || (current && canAdd);
@@ -152,6 +152,7 @@ export function Sidebar({
                   className="nav-more note-add"
                   title={tx('notes.newPageIn', p.name)}
                   aria-label={tx('notes.newPageIn', p.name)}
+                  aria-haspopup="menu"
                   onClick={addPage}
                 >
                   +
@@ -168,7 +169,7 @@ export function Sidebar({
               {pages && <PageTree projectId={p.id} depth={depth} />}
               {!pages && canAdd && (
                 // At the depth of the pages it makes.
-                <button className="nav-i muted page-new" style={{ '--d': depth + 1 } as React.CSSProperties} onClick={addPage}>
+                <button className="nav-i muted page-new" style={{ '--d': depth + 1 } as React.CSSProperties} aria-haspopup="menu" onClick={addPage}>
                   <span className="note-ico" aria-hidden="true">
                     +
                   </span>

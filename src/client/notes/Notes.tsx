@@ -10,6 +10,7 @@ import type { Workspace } from '@shared/workspace.js';
 import { refsAsText, useRefResolver } from '../ui/refs.js';
 import { useBook } from '../design/data.js';
 import { Editable } from '../design/Editable.js';
+import { Canvas } from '../canvas/Canvas.js';
 import { SectionEditor } from '../design/SectionEditor.js';
 import { useLivePage } from '../live.js';
 import { LiveBar } from './LiveBar.js';
@@ -20,7 +21,7 @@ import { copyLink } from '../ui/Share.js';
 import { CHECK_ICON, DOC_ICON, EXPAND_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { PageTasks, TaskItem } from '../ui/PageLinks.js';
-import { noteMenu, noteTitle, pageName } from '../ui/NotesNav.js';
+import { newNoteItems, noteMenu, noteTitle, pageName } from '../ui/NotesNav.js';
 import '../design/design.css';
 import './notes.css';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
@@ -86,7 +87,7 @@ const MAX_NOW = 12;
 
 /** The overview: what is being worked on beside what was written last. */
 function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string | null }) {
-  const { addNote, reveal, setView, setDialog } = useStore.getState();
+  const { reveal, setView, setDialog } = useStore.getState();
   const resolve = useRefResolver();
   const menu = useMenu();
   const state = useStore();
@@ -126,7 +127,7 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
             </button>
           )}
           {canAdd && showPages && (
-            <button className="btn primary" onClick={() => void addNote()}>
+            <button className="btn primary" aria-haspopup="menu" onClick={(e) => menu.openAt(e.currentTarget, newNoteItems({}), e.detail === 0)}>
               {tx('notes.newPage')}
             </button>
           )}
@@ -209,15 +210,15 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
   const project = ws.project(note.projectId);
   const kids = notes.filter((n) => n.parentId === note.id).sort((a, b) => a.order - b.order);
   const state = useStore();
-  const live = useLivePage(state.boot?.live && note.version ? note.id : null);
+  const canvas = note.type === 'canvas';
+  const live = useLivePage(state.boot?.live && note.version && !canvas ? note.id : null);
   const canWrite = mayEdit(state, note.projectId, 'notes');
   const canAdd = mayEdit(state, note.projectId);
   const owns = roleIn(state, note.projectId) === 'owner';
-  const addSubpage = (): void => void addNote({ projectId: note.projectId, parentId: note.id });
 
   // A fresh page starts in its title.
   useEffect(() => {
-    if (!note.title && !note.desc) root.current?.querySelector<HTMLElement>('.doc-title')?.focus();
+    if (!canvas && !note.title && !note.desc) root.current?.querySelector<HTMLElement>('.doc-title')?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -245,7 +246,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
   const iconMenu = (): MenuItem[] => iconItems(ICONS, note.icon, setIcon);
 
   return (
-    <article className="doc" ref={root}>
+    <article className={canvas ? 'doc canvas-doc' : 'doc'} ref={root}>
       <div className="notes-main">
       <nav className="notes-path" aria-label={tx('notes.path')}>
         {!pageAlone(state) && (
@@ -295,6 +296,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
         )}
       </nav>
 
+      <div className={canvas ? 'canvas-head' : undefined}>
       {!canWrite && note.icon && <span className="notes-icon">{note.icon}</span>}
       {canWrite && <button
         className={`notes-icon ${note.icon ? '' : 'none'}`}
@@ -322,7 +324,10 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
         />
       </div>
 
-      {book && (
+      </div>
+
+      {canvas && <Canvas note={note} canWrite={canWrite} />}
+      {!canvas && book && (
         <SectionEditor
           live={live}
           page={{ ...note, kind: 'note', num: '' }}
@@ -338,7 +343,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
 
       </div>
 
-      <aside className="notes-subs">
+      {!canvas && <aside className="notes-subs">
         {!pageAlone(state) && <PageTasks ws={ws} note={note} onAdd={canAdd && (!live || live.canWrite) ? (n) => addRef.current?.(n) : null} />}
         {kids.length > 0 && <h2 className="notes-h">{tx('notes.subpages')}</h2>}
         {kids.map((n) => (
@@ -348,11 +353,11 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           </button>
         ))}
         {canAdd && (
-          <button className="muted" onClick={addSubpage}>
+          <button className="muted" aria-haspopup="menu" onClick={(e) => menu.openAt(e.currentTarget, newNoteItems({ projectId: note.projectId, parentId: note.id }), e.detail === 0)}>
             + {tx('notes.addSubpage')}
           </button>
         )}
-      </aside>
+      </aside>}
       {menu.node}
     </article>
   );

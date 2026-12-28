@@ -24,6 +24,7 @@ import type { Github, GithubAdmin, GithubCode, GithubLinkBody, GithubRepo, Githu
 import type { ServerHealth } from '@shared/health.js';
 import type { AddonPresence } from '@shared/events.js';
 import type { ChangelogData } from '@shared/changelog.js';
+import type { CanvasBody, CanvasRow } from '@shared/canvas.js';
 import { CLIENT_HEADER } from '@shared/events.js';
 import type { Data, Mark, Milestone, Task } from '@shared/model.js';
 import type { RefStub } from '@shared/refs.js';
@@ -582,6 +583,9 @@ export const api = {
 
   /** „Papierkorb leeren“ – nur was die Ansicht gerade zeigt. */
   emptyTrash: (ids: string[], key?: string) => post<Purged>('/api/trash/purge', { ids }, key),
+
+  canvas: (noteId: string) => request<{ items: CanvasRow[] }>(`/api/canvas/${noteId}`),
+  changeCanvas: (noteId: string, body: CanvasBody) => post<{ ok: true }>(`/api/canvas/${noteId}`, body),
 
   drawings: (owner: DrawingOwner) =>
     request<{ drawings: Drawing[] }>(`/api/drawings?${OWNER_KEY[owner.kind]}=${encodeURIComponent(owner.id)}`),

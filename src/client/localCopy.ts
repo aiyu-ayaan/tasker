@@ -1,3 +1,4 @@
+import type { CanvasChange } from '@shared/canvas.js';
 import type { Settings } from '@shared/model.js';
 import type { Account, Bootstrap } from './api.js';
 import type { Unsettled } from './clash.js';
@@ -306,12 +307,53 @@ export class LocalCopy {
     const found = (user && (await this.then((s) => s.list(`text/${user}/`)))) || [];
     return [...new Set(found.map(([place]) => place.split('/')[2] as string))];
   }
+  /* ---------------------------------------------------------- Canvases */
+
+  /** `waits`: only what this tab has not sent yet; nothing in it: all of it has arrived. Otherwise the whole canvas. */
+  async keepCanvas(id: string, items: CanvasChange[], waits: boolean, sealed: boolean): Promise<boolean> {
+    const { user } = this;
+    if (!user || (sealed && !this.guard)) return false;
+    const place = waits ? `ink/${user}/${id}/${this.tab}` : `canvas/${user}/${id}`;
+    let done = false;
+    await this.then(async (s) => {
+      await (waits && !items.length ? s.remove(place) : s.put(place, await this.shut(items)));
+      done = true;
+    });
+    return done;
+  }
+  async readCanvas(id: string): Promise<CanvasChange[] | null> {
+    const { user } = this;
+    return user ? (((await this.then(async (s) => this.opened(await s.get(`canvas/${user}/${id}`)))) as CanvasChange[] | undefined) ?? null) : null;
+  }
+  /** What tabs that are closed by now have left, and may still be written by one that is open. Forgotten here: whoever takes it keeps it as its own. */
+  async takeInk(id: string): Promise<CanvasChange[]> {
+    const { user } = this;
+    if (!user) return [];
+    const found = await this.then(async (s) => {
+      const all: CanvasChange[] = [];
+      for (const [place, value] of await s.list(`ink/${user}/${id}/`)) {
+        all.push(...(((await this.opened(value)) as CanvasChange[] | undefined) ?? []));
+        const mine = `ink/${user}/${id}/${this.tab}`;
+        if (all.length) await s.put(mine, await this.shut(all));
+        if (place !== mine) await s.remove(place);
+      }
+      return all;
+    });
+    return found ?? [];
+  }
+  async waitingInk(): Promise<string[]> {
+    const { user } = this;
+    const found = (user && (await this.then((s) => s.list(`ink/${user}/`)))) || [];
+    return [...new Set(found.map(([place]) => place.split('/')[2] as string))];
+  }
+
   /** Removes readable pages of what is encrypted by now. What waits goes when it is sent. */
   async dropReadable(sealed: (id: string) => boolean): Promise<void> {
     const { user } = this;
     if (!user) return;
     await this.then(async (s) => {
       for (const [place, page] of await s.list(`page/${user}/`)) if (!(page as SavedPage).project && !(page as SavedPage).shut && sealed(place.split('/')[2] as string)) await s.remove(place);
+      for (const [place, canvas] of await s.list(`canvas/${user}/`)) if (!isShut(canvas) && sealed(place.split('/')[2] as string)) await s.remove(place);
     });
   }
 
@@ -328,7 +370,7 @@ export class LocalCopy {
       if (!user) return;
       await s.remove(`boot/${user}`);
       await s.remove(`guard/${user}`);
-      for (const area of ['change', 'page', 'text']) for (const [place] of await s.list(`${area}/${user}/`)) await s.remove(place);
+      for (const area of ['change', 'page', 'text', 'canvas', 'ink']) for (const [place] of await s.list(`${area}/${user}/`)) await s.remove(place);
     });
   }
 }

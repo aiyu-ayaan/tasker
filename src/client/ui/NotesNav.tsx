@@ -23,6 +23,15 @@ const move = (id: string, targetId: string, where: NoteDrop): void => {
   void s.patch('note', id, place);
 };
 
+/** A page or a canvas: that is chosen when it is made. The canvas gets an icon, by which older apps know that it is not empty. */
+export const newNoteItems = (input: { projectId?: string; parentId?: string }): MenuItem[] => {
+  const { addNote } = useStore.getState();
+  return [
+    { label: `📄 ${tx('canvas.page')}`, onSelect: () => void addNote(input) },
+    { label: `🖌️ ${tx('canvas.name')}`, onSelect: () => void addNote({ ...input, type: 'canvas', icon: '🖌️' }) },
+  ];
+};
+
 export function noteMenu(note: Note): MenuItem[] {
   const s = useStore.getState();
   const all = s.boot?.notes ?? [];
@@ -34,11 +43,11 @@ export function noteMenu(note: Note): MenuItem[] {
     ? [{ label: tx('share.menu'), onSelect: () => s.setSharing(note.id) }]
     : [{ label: tx('share.copyLink'), onSelect: () => void copyLink(note.id) }];
   if (!mayEdit(s, note.projectId)) return share;
-  const sub: MenuItem = { label: tx('notes.addSubpage'), onSelect: () => void s.addNote({ projectId: note.projectId, parentId: note.id }) };
+  const sub: MenuItem = { label: tx('notes.addSubpage'), sub: newNoteItems({ projectId: note.projectId, parentId: note.id }) };
   // Its place and the trash are a matter of the project, which is not open here.
   if (pageAlone(s)) return [sub, ...share];
   return [
-    { label: tx('notes.addSubpage'), onSelect: () => void s.addNote({ projectId: note.projectId, parentId: note.id }) },
+    sub,
     ...share,
     { sep: true },
     // Dragging does the same; these two work with keyboard and touch.
@@ -60,7 +69,7 @@ export function noteMenu(note: Note): MenuItem[] {
 /** The pages of one project, under its row in the sidebar. `depth` is that of the project. */
 export function PageTree({ projectId, depth: top }: { projectId: string; depth: number }) {
   const state = useStore();
-  const { collapsed, setCollapsed, addNote } = state;
+  const { collapsed, setCollapsed } = state;
   const openId = shownNote(state)?.id;
   const menu = useMenu();
   const [dragging, setDragging] = useState<string | null>(null);
@@ -146,7 +155,8 @@ export function PageTree({ projectId, depth: top }: { projectId: string; depth: 
             className="nav-more note-add"
             title={tx('notes.addSubpageTo', title)}
             aria-label={tx('notes.addSubpageTo', title)}
-            onClick={() => void addNote({ projectId: note.projectId, parentId: note.id })}
+            aria-haspopup="menu"
+            onClick={(e) => menu.openAt(e.currentTarget, newNoteItems({ projectId: note.projectId, parentId: note.id }), e.detail === 0)}
           >
             +
           </button>}

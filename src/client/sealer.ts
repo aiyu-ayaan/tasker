@@ -202,7 +202,14 @@ export class Sealer {
     if (area === 'kind') await (b ? fields(b, a as Kind, o['changes']) : fields(o['projectId'] ?? o['releaseId'], a as Kind, o));
     else if (area === 'drawings') await (a ? fields(a, 'drawing', o['changes']) : fields(o['taskId'] ?? o['milestoneId'], 'drawing', o));
     else if (area === 'bildordner') await fields(a ?? o['projectId'], 'folder', o);
-    else if (area === 'duplicate') await fields(o['id'], 'task', o);
+    else if (area === 'canvas') {
+      for (const item of o['items'] as Fields[]) if (item['data'] !== null) await fields(a, 'canvas', item);
+      if ('text' in o) {
+        const words = { desc: o['text'] };
+        await fields(a, 'note', words);
+        o['text'] = words.desc;
+      }
+    } else if (area === 'duplicate') await fields(o['id'], 'task', o);
     else if (area === 'steps') {
       for (const s of o['steps'] as Fields[]) if (s['op'] === 'patch') await fields(s['id'], s['kind'] as Kind, s['changes']);
     } else if (area === 'bulk') {

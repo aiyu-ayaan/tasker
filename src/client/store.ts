@@ -5,6 +5,7 @@ import type { Github } from '@shared/github.js';
 import { decrypt, encrypt } from './encryption.js';
 import { startOpening } from './sealedFiles.js';
 import { checklistToSubtasks, deleteDrawing } from './sealedWork.js';
+import { canvasesAgain, canvasHeard } from './canvas/doc.js';
 import { sealer } from './sealer.js';
 import { applyFont, applyTheme } from './theme.js';
 import { VIEWS, type View } from './where.js';
@@ -169,6 +170,8 @@ type State = {
   waiting: number;
   /** In how many texts there is something the server does not have. */
   waitingTexts: number;
+  /** Canvases with something on them the server does not have. */
+  waitingInk: number;
   /** False if it did not work. */
   load: () => Promise<boolean>;
   setScope: (scope: string) => void;
@@ -311,7 +314,7 @@ type State = {
   /** `false` if the server did not take it (conflict or error). */
   patch: (kind: Kind, id: string, changes: Record<string, unknown>) => Promise<boolean>;
   /** Creates a note page and opens it. Without a project it goes to the current one. */
-  addNote: (input?: { projectId?: string; parentId?: string | null; title?: string; desc?: string; icon?: string }, open?: boolean) => Promise<string | null>;
+  addNote: (input?: { projectId?: string; parentId?: string | null; type?: 'page' | 'canvas'; title?: string; desc?: string; icon?: string }, open?: boolean) => Promise<string | null>;
   /** Legt eine Aufgabe an und gibt ihre ID zurück – für „danach gleich umbenennen“. */
   addTask: (input: Record<string, unknown>) => Promise<string | null>;
   /** A new task has its number (`$142`) only from the server: resolves when that has it. */
@@ -567,6 +570,7 @@ export const useStore = create<State>((set, get) => ({
 
   waiting: 0,
   waitingTexts: 0,
+  waitingInk: 0,
   load: async () => {
     set({ loading: true, error: null });
     try {
@@ -597,6 +601,7 @@ export const useStore = create<State>((set, get) => ({
         boot, ws, settings, scope, lastProject, loading: false, multi, locked: sealer.locked, addons: boot.addons ?? [],
         ...(noteGone ? { note: null } : {}),
       });
+      canvasesAgain();
       void api
         .fixFiles(strays.filter((f) => mayEdit(get(), f.projectId)), (filesLeft) => set({ filesLeft }))
         .then(() => (strays.length && get().imagesLoaded ? get().loadImages() : null));
@@ -1338,6 +1343,9 @@ export const useStore = create<State>((set, get) => ({
         return;
       case 'agents':
         void get().loadAgents();
+        return;
+      case 'canvas':
+        canvasHeard(event.noteId, event.items);
         return;
       case 'access':
       case 'dwell':
