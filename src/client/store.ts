@@ -74,6 +74,7 @@ export const VIEW_LABEL: Record<View, string> = {
   timeline: tx('store.timeline'),
   notes: tx('store.overview'),
   diagrams: tx('diagrams.tab'),
+  drawings: tx('drawings.tab'),
   bilder: tx('store.images'),
   archive: tx('store.archive'),
   trash: tx('store.trash'),
@@ -88,7 +89,7 @@ export const VIEW_LABEL: Record<View, string> = {
  * Releases, Plan und Backlog sind seit dem 20.12.2026 ein Reiter, der Plan; das Designbuch
  * („Design“, früher „Doku“) steht hinter dem Zeitplan (Wunsch des Nutzers).
  */
-export const TABS: View[] = ['notes', 'skilltree', 'plan', 'timeline', 'design', 'diagrams', 'bilder', 'archive'];
+export const TABS: View[] = ['notes', 'skilltree', 'plan', 'timeline', 'design', 'diagrams', 'drawings', 'bilder', 'archive'];
 
 /** Views that leave room for a page beside them. */
 export const PANE_VIEWS: View[] = ['plan', 'timeline', 'skilltree'];

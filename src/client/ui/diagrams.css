@@ -91,3 +91,9 @@
   color: var(--muted);
   font-size: 0.85em;
 }
+.drawing-face .drawing-embed {
+  margin: 0;
+}
+.drawing-face .draw-prev {
+  max-height: 170px;
+}

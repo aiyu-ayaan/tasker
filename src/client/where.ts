@@ -7,6 +7,7 @@ export const VIEWS = [
   'timeline',
   'notes',
   'diagrams',
+  'drawings',
   'bilder',
   'archive',
   'trash',
