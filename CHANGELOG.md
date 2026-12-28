@@ -1,3 +1,33 @@
+## v0.0.1-alpha.7 (2026-12-28)
+
+- fix(android): an icon that is on shows against its ground ($4133)
+- !alpha: canvas pages with pen support, cards for links, a choice of what a project holds, a page for drawings
+- fix: cards of links also in finished descriptions, and for each line of a paragraph (#63, $3926)
+- fix(web): boards keep their width, the choices of a new project come into view ($4133)
+- docs: what a project takes, and cards of links ($4133, $3926)
+- feat(android): what goes in a project, and an overview of canvases ($4133)
+- fix(android): undo, ruler and writing with a finger on a canvas ($4120)
+- feat(android): the card of a link with a line to itself, and drawings open their editor at once (#63, $3926, $4124)
+- feat(web): a project holds tasks, notes, canvases or any mix, chosen behind one icon ($4133)
+- feat(web): a link with a line to itself shows its card below (#63, $3926)
+- fix(server): the preview of a link is read as far as the head of its page goes (#63, $3926)
+- fix: the tools of a canvas use the whole width and wrap on narrow screens ($4119)
+- docs: the rules of canvas pages ($4116)
+- test: a pen on an encrypted canvas is seen live and read by no server ($4129)
+- feat(android): a page for the drawings of a project ($4124)
+- test(android): the page of the editor tests leaves its place like the real one ($4129)
+- feat(android): canvas pages with pen tools, ruler, cards, pictures and live pens ($4120)
+- feat(android): the engine of canvas pages: ink, palm rejection, sending, live pens ($4120)
+- feat: canvases and drawings in the copy on GitHub, merged without questions ($4119)
+- feat: smooth ink, live pens on the canvas, and fixes from the hand test ($4129, $4130)
+- fix: the canvas code loads without a page ($4119)
+- feat: canvas pages with pen, pencil, highlighter, eraser, lasso, ruler and shapes ($4119)
+- feat: canvas pages on the server ($4118)
+- fix: a long drawing name keeps to one line ($4124)
+- feat: drawings get a page of their own ($4124)
+- docs: update the Aiyu Store listing
+- chore: update tasker-launch video file
+
 ## v0.0.1-alpha.6 (2026-12-27)
 
 - feat: add TypeScript configuration for agent plugin
