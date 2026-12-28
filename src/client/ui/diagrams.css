@@ -97,3 +97,9 @@
 .drawing-face .draw-prev {
   max-height: 170px;
 }
+/* The task below names it already, and a long name would be cut off. */
+.drawing-face .draw-cap {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
