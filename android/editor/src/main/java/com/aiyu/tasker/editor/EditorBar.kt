@@ -1,5 +1,6 @@
 package com.aiyu.tasker.editor
 
+import com.aiyu.tasker.ui.parts.toggleColors
 import com.aiyu.tasker.ui.parts.dialogBack
 import androidx.annotation.StringRes
 import android.content.ClipboardManager
@@ -419,7 +420,7 @@ private fun Tool(@StringRes label: Int, icon: ImageVector, enabled: Boolean = tr
 
 @Composable
 private fun Toggle(@StringRes label: Int, icon: ImageVector, on: Boolean, run: () -> Unit) =
-    FilledIconToggleButton(on, { run() }, shapes = IconButtonDefaults.toggleableShapes(), colors = IconButtonDefaults.filledIconToggleButtonColors(containerColor = Color.Transparent)) { Icon(icon, stringResource(label)) }
+    FilledIconToggleButton(on, { run() }, shapes = IconButtonDefaults.toggleableShapes(), colors = toggleColors()) { Icon(icon, stringResource(label)) }
 
 @Composable
 private fun Menu(@StringRes label: Int, icon: ImageVector, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {

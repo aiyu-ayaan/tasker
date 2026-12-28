@@ -440,7 +440,7 @@ private fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() 
 @Composable
 private fun Act(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) = IconButton(onClick, enabled = enabled) { Icon(icon, label) }
 @Composable
-private fun Toggle(on: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) = FilledTonalIconToggleButton(on, { onClick() }, colors = IconButtonDefaults.filledTonalIconToggleButtonColors(containerColor = Color.Transparent)) { Icon(icon, label) }
+private fun Toggle(on: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) = FilledTonalIconToggleButton(on, { onClick() }, colors = toggleColors()) { Icon(icon, label) }
 @Composable
 private fun Gap() = VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp))
 

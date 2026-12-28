@@ -100,7 +100,7 @@ fun NewProjectForm(parent: Project?, onDone: () -> Unit) {
     val create = { if (name.isNotBlank()) { shell.scope.attempt(shell) { shell.tasker.addProject(name.trim(), mode, parent?.id, types) }; onDone() } }
     OutlinedTextField(
         name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.project_name)) }, singleLine = true, shape = MaterialTheme.shapes.medium,
-        trailingIcon = { FilledTonalIconToggleButton(open, { open = it }, colors = IconButtonDefaults.filledTonalIconToggleButtonColors(containerColor = Color.Transparent)) { Icon(Icons.Rounded.Tune, stringResource(R.string.project_for)) } },
+        trailingIcon = { FilledTonalIconToggleButton(open, { open = it }, colors = toggleColors()) { Icon(Icons.Rounded.Tune, stringResource(R.string.project_for)) } },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { create() },
     )
     AnimatedVisibility(open) {

@@ -163,7 +163,7 @@ private fun LazyListScope.page(node: TreeNode<Note>, depth: Int, state: TaskerSt
             state.note == n.id, depth, { shell.tasker.openNote(n.id); onDone() }, { if (!drag.holds(n.id)) pageMenu(n, shell, onDone) },
             modifier = Modifier.dropMark(drag, n.id, 16.dp * depth).moveActions(shell, n.id, state.mayEdit(n.projectId) && state.file != n.id),
         ) {
-            Text(n.icon.ifEmpty { "📄" }); Text(n.title.ifBlank { stringResource(R.string.untitled_page) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(n.icon.ifEmpty { "📄" }); Text(n.title.ifBlank { stringResource(if (n.type == "canvas") R.string.cv_untitled else R.string.untitled_page) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (node.kids.isNotEmpty()) FoldButton(closed, n.title) { shell.tasker.setCollapsed(n.id, it) }
         }
     }
