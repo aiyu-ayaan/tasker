@@ -137,4 +137,11 @@
     <string name="pane_rail">العروض</string>
     <string name="pane_main">الجزء الرئيسي</string>
     <string name="pane_side">مفتوح بجانبه</string>
+    <string name="view_drawings">الرسومات</string>
+    <string name="about_single_user">نسخة المستخدم الواحد</string>
+    <string name="about_single_user_hint">لك وحدك: لا حسابات ولا مشاركة. يتم تخزين كل شيء على هذا الجهاز وعلى GitHub إذا قمت بتشغيله.</string>
+    <string name="fetching">الحصول على أحدث حالة من الخادم</string>
+    <string name="note_types_both">كلاهما</string>
+    <string name="note_types_page">ملحوظات</string>
+    <string name="note_types_canvas">قماش</string>
 </resources>

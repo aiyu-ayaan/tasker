@@ -41,4 +41,11 @@
     <string name="whose_taken">يوجد بالفعل حساب بهذا البريد الإلكتروني. سجّل الدخول إليه مرة واحدة لربط %1$s. إذا لم يكن له كلمة مرور، سجّل الدخول بالطريقة المعتادة، ثم اربط %1$s في الإعدادات.</string>
     <string name="whose_connect">ربط وتسجيل الدخول</string>
     <string name="whose_new">أنا جديد هنا: إنشاء حساب</string>
+    <string name="landing_title_both">خطتك، في يديك</string>
+    <string name="landing_lead_both">المهام والإصدارات والصفحات، لك وحدك أو لعدد قليل من الأشخاص الذين يقومون ببناء شيء ما معًا.</string>
+    <string name="alone_down_title">لم يبدأ تاسكر</string>
+    <string name="alone_down">الجزء الذي يحتفظ بمشاريعك على هذا الجهاز لا يجيب. لا شيء مما كتبته مفقود.</string>
+    <string name="alone_leave">العودة إلى صفحة البداية</string>
+    <string name="landing_alone">استخدامه وحده على هذا الجهاز</string>
+    <string name="landing_alone_hint">لا يوجد خادم ولا حساب. يمكن لـ GitHub إبقاء مشاريعك محدثة بين الأجهزة.</string>
 </resources>

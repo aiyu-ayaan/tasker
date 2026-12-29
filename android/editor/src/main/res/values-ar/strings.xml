@@ -172,4 +172,11 @@
     <string name="ai_casual">عفوي</string>
     <string name="ai_direct">مباشر</string>
     <string name="editor_cannot_read">تعذرت القراءة</string>
+    <string name="editor_diagram">رسم بياني</string>
+    <string name="editor_diagram_alt">الرسم البياني: %1$s</string>
+    <string name="editor_diagram_large">عرض كبير</string>
+    <string name="editor_diagram_bad">لا يمكن رسم هذا بعد: %1$s</string>
+    <string name="ai_describe">اكتب الوصف</string>
+    <string name="ai_title">تحسين العنوان</string>
+    <string name="ai_use_title">استخدم كعنوان</string>
 </resources>

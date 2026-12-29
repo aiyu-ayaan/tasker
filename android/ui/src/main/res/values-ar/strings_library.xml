@@ -177,4 +177,13 @@
     <string name="usage_send_hint">أبلغ عن مشكلة، أو أخبر بفكرة، أو قدّم تقييماً.</string>
     <string name="usage_write">كتابة</string>
     <string name="usage_restart">أغلق التطبيق وافتحه مرة أخرى للكتابة إلى هذا الخادم.</string>
+    <string name="on_device">على هذا الجهاز</string>
+    <string name="on_device_name">اسمك في تاسكر</string>
+    <string name="on_device_short">لك وحدك، دون خادم</string>
+    <string name="on_device_hint">يتم تخزين كل شيء في هذا التطبيق. إذا قمت بإلغاء تثبيته، فلن يتبقى سوى ما يحتفظ به GitHub. يمكنك استخدام خادم بدلاً من ذلك والعودة لاحقًا: ما هو موجود هنا يبقى.</string>
+    <string name="on_device_leave">استخدم خادمًا بدلاً من ذلك</string>
+    <string name="new_drawing">رسم جديد</string>
+    <string name="drawing_name">اسم الرسم</string>
+    <string name="no_drawings">لا توجد رسومات بعد</string>
+    <string name="no_drawings_hint">أنشئ واحدًا هنا، أو أضف واحدًا إلى وصف المهمة. واحد جديد يحصل على مهمة خاصة به.</string>
 </resources>

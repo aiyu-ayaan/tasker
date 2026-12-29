@@ -7,4 +7,5 @@
     <string name="clear_selection">مسح التحديد</string>
     <string name="group_selected">تجميع تحت مهمة جديدة</string>
     <string name="session_ended_text">انتهت جلستك. سجّل الدخول مرة أخرى للمتابعة.</string>
+    <string name="create_ask_ai">إنشاء واسأل الذكاء الاصطناعي</string>
 </resources>
