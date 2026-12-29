@@ -4,7 +4,8 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Access, Item, ProjectState, Seen } from '../types'
 
 const PANE = 'tasker'
-const MINUTE = 60_000
+/** How late a change made elsewhere (web, phone, another session) may show. */
+const EVERY = 10_000
 const seen = atom(
   { plugin: 'tasker-agent', key: 'seen' } as const,
   { access: null, state: null } as Seen,
@@ -58,10 +59,15 @@ function line({ access, state }: Seen): string | undefined {
   return `Tasker: ${parts.filter(Boolean).join(' · ')}`
 }
 
+let looks = 0
+
 async function refresh($: EngineInterface, cwd: string): Promise<Seen> {
+  const look = ++looks
   const access = await ask<Access>($, 'my_access')
   const project = access && (await projectOf($, cwd, access.projects))
   const state = project ? await ask<ProjectState>($, 'project_state', { projectId: project.id }) : null
+  // A later look is under way or done: its answer is the newer one.
+  if (look !== looks) return read($, seen)
   const now: Seen = { access, state }
   let before: Seen = now
   await update($, seen, old => {
@@ -88,13 +94,7 @@ export const register: Register = on => {
       description: 'Show the Tasker project of this folder; with a name, choose it',
     })
     void refresh($, e.cwd)
-    // Every minute only while an answer is awaited, else every five.
-    let minutes = 0
-    $.clock.every(MINUTE, () => {
-      void read($, seen).then(now => {
-        if (++minutes % 5 === 0 || waiting(now.access).length) return refresh($, e.cwd)
-      })
-    })
+    $.clock.every(EVERY, () => void refresh($, e.cwd))
     return started
   })
 

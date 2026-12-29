@@ -81,3 +81,13 @@ test('a server that does not know the tools shows nothing', async ($, on) => {
   expect(said.status).toBe(undefined)
   expect(said.toasts.length).toBe(0)
 })
+
+test('a change made elsewhere shows within seconds', async ($, on) => {
+  const answers: Record<string, unknown> = { my_access: access({ projects: [shop] }), project_state: state }
+  const { said, clock } = world(on, answers)
+  await $.session.start(start)
+  await clock.settle()
+  answers['project_state'] = { ...state, inProgress: [] }
+  await clock.advance(10_000)
+  expect(said.status).toBe('Tasker: Shop · 0 in progress · 1 unclear')
+})
