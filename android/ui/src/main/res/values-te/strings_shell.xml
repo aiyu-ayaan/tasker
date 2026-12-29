@@ -77,9 +77,6 @@
     <string name="new_project_in">%1$s యొక్క కొత్త ఉప-ప్రాజెక్ట్</string>
     <string name="project_name">ప్రాజెక్ట్ పేరు</string>
     <string name="project_for">ఇది దేని కోసం?</string>
-    <string name="mode_both">పనులు మరియు పేజీలు</string>
-    <string name="mode_tasks">పనులు మాత్రమే</string>
-    <string name="mode_notes">పేజీలు మాత్రమే</string>
     <string name="create">సృష్టించు</string>
     <string name="first_project">మీ మొదటి ప్రాజెక్ట్</string>
     <string name="first_project_lead">ఇది ఏమి కలిగి ఉంటుందో ఎంచుకుని, ఆపై దానికి పేరు ఇవ్వండి.</string>

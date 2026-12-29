@@ -77,9 +77,6 @@
     <string name="new_project_in">%1$s için yeni alt proje</string>
     <string name="project_name">Proje adı</string>
     <string name="project_for">Ne için?</string>
-    <string name="mode_both">Görevler ve sayfalar</string>
-    <string name="mode_tasks">Yalnızca görevler</string>
-    <string name="mode_notes">Yalnızca sayfalar</string>
     <string name="create">Oluştur</string>
     <string name="first_project">İlk projen</string>
     <string name="first_project_lead">İçinde ne olacağını seç, ardından bir ad ver.</string>

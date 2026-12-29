@@ -1,7 +1,7 @@
 <resources>
     <string name="tasks">کام</string>
     <string name="drafts">ڈرافٹ سنگ میل</string>
-    <string name="side_quests">سائیڈ quests</string>
+    <string name="side_quests">ضمنی مہمات</string>
     <string name="ideas">خیالات</string>
     <string name="plan_empty">ابھی تک کوئی منصوبہ بندی نہیں ہوئی۔</string>
     <string name="hint_no_releases">ابھی تک کوئی ریلیز نہیں۔ ایک ریلیز وہ سنگ میل رکھتی ہے جو آپ ایک ساتھ بھیجنا چاہتے ہیں۔</string>

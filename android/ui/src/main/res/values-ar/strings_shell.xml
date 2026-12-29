@@ -77,9 +77,6 @@
     <string name="new_project_in">مشروع فرعي جديد لـ %1$s</string>
     <string name="project_name">اسم المشروع</string>
     <string name="project_for">فيمَ يُستخدم؟</string>
-    <string name="mode_both">المهام والصفحات</string>
-    <string name="mode_tasks">المهام فقط</string>
-    <string name="mode_notes">الصفحات فقط</string>
     <string name="create">إنشاء</string>
     <string name="first_project">مشروعك الأول</string>
     <string name="first_project_lead">اختر ما يحتويه، ثم أعطه اسماً.</string>

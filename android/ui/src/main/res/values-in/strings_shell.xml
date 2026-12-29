@@ -77,9 +77,6 @@
     <string name="new_project_in">Subproyek baru dari %1$s</string>
     <string name="project_name">Nama proyek</string>
     <string name="project_for">Untuk apa ini?</string>
-    <string name="mode_both">Tugas dan halaman</string>
-    <string name="mode_tasks">Hanya tugas</string>
-    <string name="mode_notes">Hanya halaman</string>
     <string name="create">Buat</string>
     <string name="first_project">Proyek pertama Anda</string>
     <string name="first_project_lead">Pilih isinya, lalu beri nama.</string>

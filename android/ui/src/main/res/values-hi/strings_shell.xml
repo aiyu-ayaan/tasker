@@ -77,9 +77,6 @@
     <string name="new_project_in">%1$s का नया उप-प्रोजेक्ट</string>
     <string name="project_name">प्रोजेक्ट का नाम</string>
     <string name="project_for">यह किस लिए है?</string>
-    <string name="mode_both">कार्य और पृष्ठ</string>
-    <string name="mode_tasks">केवल कार्य</string>
-    <string name="mode_notes">केवल पृष्ठ</string>
     <string name="create">बनाएँ</string>
     <string name="first_project">आपका पहला प्रोजेक्ट</string>
     <string name="first_project_lead">चुनें कि इसमें क्या होगा, फिर इसे एक नाम दें।</string>

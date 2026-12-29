@@ -77,9 +77,6 @@
     <string name="new_project_in">Dự án con mới của %1$s</string>
     <string name="project_name">Tên dự án</string>
     <string name="project_for">Dùng cho việc gì?</string>
-    <string name="mode_both">Tác vụ và trang</string>
-    <string name="mode_tasks">Chỉ tác vụ</string>
-    <string name="mode_notes">Chỉ trang</string>
     <string name="create">Tạo</string>
     <string name="first_project">Dự án đầu tiên của bạn</string>
     <string name="first_project_lead">Chọn nội dung dự án sẽ chứa, rồi đặt tên cho nó.</string>
