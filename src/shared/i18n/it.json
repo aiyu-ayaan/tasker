@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "Sincronizzazione dell'immagine non riuscita:",
   "images.imageCouldNotBeCopied": "Impossibile copiare l'immagine {0} da {1}:",
   "images.imageCouldNotBeDeleted": "Impossibile eliminare l'immagine {0} dallo store:",
+  "index.trashExpired": "Cestino: {0} eliminati definitivamente dopo {1} giorni.",
+  "index.trashFailed": "Impossibile svuotare il cestino:",
   "index.abortImagesAreStillIn": "INTERRUZIONE: {0} immagini sono ancora nel database e non nello store. ",
   "index.startOnceWithTheVersion": "Inizia una volta con la versione precedente alla rimozione delle colonne dell'immagine, in modo che vengano spostate.",
   "index.databaseShrunkAfterMovingThe": "Il database si è ridotto dopo aver spostato le immagini.",

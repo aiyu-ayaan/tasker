@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "Synchronizacja obrazów nie powiodła się:",
   "images.imageCouldNotBeCopied": "Nie udało się skopiować obrazu {0} z {1}:",
   "images.imageCouldNotBeDeleted": "Nie udało się usunąć obrazu {0} z magazynu:",
+  "index.trashExpired": "Kosz: {0} usunięto na stałe po {1} dniach.",
+  "index.trashFailed": "Nie udało się opróżnić kosza:",
   "index.abortImagesAreStillIn": "PRZERWANO: {0} obrazów nadal znajduje się w bazie danych, a nie w magazynie. ",
   "index.startOnceWithTheVersion": "Uruchom raz z wersją sprzed usunięcia kolumn obrazów, aby zostały przeniesione.",
   "index.databaseShrunkAfterMovingThe": "Baza danych została zmniejszona po przeniesieniu obrazów.",

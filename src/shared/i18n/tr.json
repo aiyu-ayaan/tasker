@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "Görüntü senkronizasyonu başarısız oldu:",
   "images.imageCouldNotBeCopied": "{0} resmi, {1} kaynağından kopyalanamadı:",
   "images.imageCouldNotBeDeleted": "{0} adlı resim mağazadan silinemedi:",
+  "index.trashExpired": "Çöp kutusu: {0} öğe {1} gün sonra kalıcı olarak silindi.",
+  "index.trashFailed": "Çöp kutusu boşaltılamadı:",
   "index.abortImagesAreStillIn": "ABORT: {0} görsel hâlâ veritabanında, mağazada değil. ",
   "index.startOnceWithTheVersion": "Resim sütunları kaldırılmadan önce sürümle bir kez başlayın, böylece taşınırlar.",
   "index.databaseShrunkAfterMovingThe": "Görüntüler taşındıktan sonra veritabanı küçüldü.",

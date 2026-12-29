@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "ছবি সিঙ্ক ব্যর্থ হয়েছে:",
   "images.imageCouldNotBeCopied": "ছবি {0} {1} থেকে কপি করা যায়নি:",
   "images.imageCouldNotBeDeleted": "ছবি {0} স্টোর থেকে মুছে ফেলা যায়নি:",
+  "index.trashExpired": "ট্র্যাশ: {1} দিন পরে {0}টি স্থায়ীভাবে মুছে ফেলা হয়েছে।",
+  "index.trashFailed": "ট্র্যাশ খালি করা যায়নি:",
   "index.abortImagesAreStillIn": "বাতিল: {0}টি ছবি এখনো ডেটাবেসে আছে এবং স্টোরে নেই। ",
   "index.startOnceWithTheVersion": "ছবির কলামগুলো সরানোর আগের সংস্করণ দিয়ে একবার শুরু করুন, যাতে সেগুলো সরানো হয়।",
   "index.databaseShrunkAfterMovingThe": "ছবিগুলো সরানোর পর ডেটাবেস সংকুচিত হয়েছে।",

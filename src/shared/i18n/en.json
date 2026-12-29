@@ -1928,6 +1928,8 @@
   "index.currentPasswordIsWrong": "Current password is wrong.",
   "index.nameIsMissing": "Name is missing.",
   "index.notFound": "Not found.",
+  "index.trashExpired": "Trash: {0} deleted for good after {1} days.",
+  "index.trashFailed": "The trash could not be cleared:",
   "index.taskerIsRunningOnHttp": "Tasker is running on http://{0}:{1} (database: {2})",
   "mcp.openOpenReadyReadyPlanning": "open = open, ready = ready (planning finished), progress = in progress, done = done. Unclear and Blocked are not statuses: a task is unclear while its description contains an open question (line `- ? question`; answered with an indented line `→ answer` below it), and blocked while it contains a blocked block (lines starting with `!> `, followed by the reason)",
   "mcp.taskDoesNotExistOr": "Task {0} does not exist (or it is archived).",

@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "Falha na sincronização da imagem:",
   "images.imageCouldNotBeCopied": "A imagem {0} não pôde ser copiada de {1}:",
   "images.imageCouldNotBeDeleted": "A imagem {0} não pôde ser excluída da loja:",
+  "index.trashExpired": "Lixeira: {0} excluídos definitivamente após {1} dias.",
+  "index.trashFailed": "Não foi possível esvaziar a lixeira:",
   "index.abortImagesAreStillIn": "ABORT: {0} imagens ainda estão no banco de dados e não no armazenamento. ",
   "index.startOnceWithTheVersion": "Comece uma vez com a versão anterior às colunas da imagem serem removidas, para que sejam movidas.",
   "index.databaseShrunkAfterMovingThe": "O banco de dados foi reduzido após mover as imagens.",

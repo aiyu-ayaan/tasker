@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "ਤਸਵੀਰ ਸਿੰਕ ਅਸਫਲ ਰਿਹਾ:",
   "images.imageCouldNotBeCopied": "ਤਸਵੀਰ {0} ਨੂੰ {1} ਤੋਂ ਕਾਪੀ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ:",
   "images.imageCouldNotBeDeleted": "ਤਸਵੀਰ {0} ਨੂੰ ਸਟੋਰ ਵਿੱਚੋਂ ਮਿਟਾਇਆ ਨਹੀਂ ਜਾ ਸਕਿਆ:",
+  "index.trashExpired": "ਰੱਦੀ: {1} ਦਿਨਾਂ ਬਾਅਦ {0} ਪੱਕੇ ਤੌਰ 'ਤੇ ਮਿਟਾਏ ਗਏ।",
+  "index.trashFailed": "ਰੱਦੀ ਖਾਲੀ ਨਹੀਂ ਕੀਤੀ ਜਾ ਸਕੀ:",
   "index.abortImagesAreStillIn": "ਰੱਦ ਕਰੋ: {0} ਤਸਵੀਰਾਂ ਅਜੇ ਵੀ ਡੇਟਾਬੇਸ ਵਿੱਚ ਹਨ ਅਤੇ ਸਟੋਰ ਵਿੱਚ ਨਹੀਂ ਹਨ। ",
   "index.startOnceWithTheVersion": "ਤਸਵੀਰ ਕਾਲਮ ਹਟਾਏ ਜਾਣ ਤੋਂ ਪਹਿਲਾਂ ਵਾਲੇ ਸੰਸਕਰਣ ਨਾਲ ਇੱਕ ਵਾਰ ਸ਼ੁਰੂ ਕਰੋ, ਤਾਂ ਜੋ ਉਹ ਭੇਜੀਆਂ ਜਾਣ।",
   "index.databaseShrunkAfterMovingThe": "ਤਸਵੀਰਾਂ ਭੇਜਣ ਤੋਂ ਬਾਅਦ ਡੇਟਾਬੇਸ ਸੁੰਗੜ ਗਿਆ।",

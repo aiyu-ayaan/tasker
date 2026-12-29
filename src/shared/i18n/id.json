@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "Sinkronisasi gambar gagal:",
   "images.imageCouldNotBeCopied": "Gambar {0} tidak dapat disalin dari {1}:",
   "images.imageCouldNotBeDeleted": "Gambar {0} tidak dapat dihapus dari penyimpanan:",
+  "index.trashExpired": "Sampah: {0} dihapus permanen setelah {1} hari.",
+  "index.trashFailed": "Sampah tidak dapat dikosongkan:",
   "index.abortImagesAreStillIn": "BATALKAN: {0} gambar masih ada di database dan tidak disimpan. ",
   "index.startOnceWithTheVersion": "Mulailah sekali dengan versi sebelum kolom gambar dihapus, sehingga dapat dipindahkan.",
   "index.databaseShrunkAfterMovingThe": "Basis data menyusut setelah memindahkan gambar.",

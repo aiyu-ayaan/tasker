@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "La synchronisation des images a échoué :",
   "images.imageCouldNotBeCopied": "L'image {0} n'a pas pu être copiée à partir de {1} :",
   "images.imageCouldNotBeDeleted": "L'image {0} n'a pas pu être supprimée du magasin :",
+  "index.trashExpired": "Corbeille : {0} supprimés définitivement après {1} jours.",
+  "index.trashFailed": "Impossible de vider la corbeille :",
   "index.abortImagesAreStillIn": "ABORT : {0} images sont toujours dans la base de données et non dans le magasin. ",
   "index.startOnceWithTheVersion": "Commencez une fois avec la version avant la suppression des colonnes d'image, afin qu'elles soient déplacées.",
   "index.databaseShrunkAfterMovingThe": "La base de données a été réduite après le déplacement des images.",

@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "Error al sincronizar imágenes:",
   "images.imageCouldNotBeCopied": "No se pudo copiar la imagen {0} desde {1}:",
   "images.imageCouldNotBeDeleted": "No se pudo eliminar la imagen {0} del almacén:",
+  "index.trashExpired": "Papelera: {0} eliminados definitivamente tras {1} días.",
+  "index.trashFailed": "No se pudo vaciar la papelera:",
   "index.abortImagesAreStillIn": "ABORTADO: {0} imágenes siguen en la base de datos y no en el almacén. ",
   "index.startOnceWithTheVersion": "Inicia una vez con la versión anterior a la eliminación de las columnas de imágenes para que se muevan.",
   "index.databaseShrunkAfterMovingThe": "Base de datos reducida tras mover las imágenes.",

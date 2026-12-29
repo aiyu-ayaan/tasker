@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "છબી સમન્વયન નિષ્ફળ થયું:",
   "images.imageCouldNotBeCopied": "{1} માંથી છબી {0} કૉપિ કરી શકાઈ નથી:",
   "images.imageCouldNotBeDeleted": "છબી {0} સ્ટોરમાંથી કાઢી શકાઈ નથી:",
+  "index.trashExpired": "ટ્રેશ: {1} દિવસ પછી {0} કાયમ માટે કાઢી નાખ્યા.",
+  "index.trashFailed": "ટ્રેશ ખાલી કરી શકાયું નહીં:",
   "index.abortImagesAreStillIn": "રદ કરો: {0} છબીઓ હજુ પણ ડેટાબેઝમાં છે અને સ્ટોરમાં નથી. ",
   "index.startOnceWithTheVersion": "ઇમેજ કૉલમ્સ દૂર કરવામાં આવે તે પહેલાં સંસ્કરણ સાથે એકવાર પ્રારંભ કરો, જેથી તેઓ ખસેડવામાં આવે.",
   "index.databaseShrunkAfterMovingThe": "છબીઓ ખસેડ્યા પછી ડેટાબેઝ સંકોચાઈ ગયો.",

@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "تصویر کی مطابقت پذیری ناکام ہو گئی:",
   "images.imageCouldNotBeCopied": "تصویر {0} کو {1} سے کاپی نہیں کیا جا سکا:",
   "images.imageCouldNotBeDeleted": "تصویر {0} کو اسٹور سے حذف نہیں کیا جا سکا:",
+  "index.trashExpired": "ردی کی ٹوکری: {1} دن بعد {0} ہمیشہ کے لیے حذف کیے گئے۔",
+  "index.trashFailed": "ردی کی ٹوکری خالی نہیں ہو سکی:",
   "index.abortImagesAreStillIn": "منسوخ: {0} تصاویر ابھی بھی ڈیٹا بیس میں ہیں اور اسٹور میں نہیں ہیں۔ ",
   "index.startOnceWithTheVersion": "تصویر کے کالمز ہٹائے جانے سے پہلے والے ورژن کے ساتھ ایک بار شروع کریں، تاکہ وہ منتقل ہو جائیں۔",
   "index.databaseShrunkAfterMovingThe": "تصاویر منتقل کرنے کے بعد ڈیٹا بیس سکڑ گیا۔",

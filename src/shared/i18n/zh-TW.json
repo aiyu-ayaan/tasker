@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "圖片同步失敗：",
   "images.imageCouldNotBeCopied": "無法從 {1} 複製圖片 {0}：",
   "images.imageCouldNotBeDeleted": "無法從儲存區刪除圖片 {0}：",
+  "index.trashExpired": "垃圾桶：{1} 天後已永久刪除 {0} 項。",
+  "index.trashFailed": "無法清空垃圾桶：",
   "index.abortImagesAreStillIn": "中止：仍有 {0} 張圖片留在資料庫中而尚未移至儲存區。",
   "index.startOnceWithTheVersion": "請先以移除圖片欄位前的版本啟動一次，讓圖片完成遷移。",
   "index.databaseShrunkAfterMovingThe": "移動圖片後資料庫已壓縮。",

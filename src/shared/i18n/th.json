@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "การซิงค์รูปภาพล้มเหลว:",
   "images.imageCouldNotBeCopied": "ไม่สามารถคัดลอกรูปภาพ {0} จาก {1}:",
   "images.imageCouldNotBeDeleted": "ไม่สามารถลบรูปภาพ {0} ออกจากคลังเก็บได้:",
+  "index.trashExpired": "ถังขยะ: ลบ {0} รายการอย่างถาวรหลังจาก {1} วัน",
+  "index.trashFailed": "ล้างถังขยะไม่สำเร็จ:",
   "index.abortImagesAreStillIn": "ยกเลิก: ยังมี {0} รูปภาพอยู่ในฐานข้อมูลและยังไม่อยู่ในคลังเก็บ ",
   "index.startOnceWithTheVersion": "ให้เปิดใช้งานหนึ่งครั้งด้วยเวอร์ชันก่อนที่จะลบคอลัมน์รูปภาพ เพื่อให้ระบบย้ายไฟล์ให้เรียบร้อย",
   "index.databaseShrunkAfterMovingThe": "ลดขนาดฐานข้อมูลหลังจากย้ายรูปภาพแล้ว",

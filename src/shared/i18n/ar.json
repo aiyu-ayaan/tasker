@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "فشلت مزامنة الصور:",
   "images.imageCouldNotBeCopied": "تعذر نسخ الصورة {0} من {1}:",
   "images.imageCouldNotBeDeleted": "تعذر حذف الصورة {0} من المخزن:",
+  "index.trashExpired": "سلة المهملات: حُذف {0} نهائيًا بعد {1} يومًا.",
+  "index.trashFailed": "تعذّر إفراغ سلة المهملات:",
   "index.abortImagesAreStillIn": "إجهاض: لا تزال {0} صور في قاعدة البيانات وليست في المخزن. ",
   "index.startOnceWithTheVersion": "ابدأ مرة واحدة بالإصدار الذي يسبق إزالة أعمدة الصور، حتى يتم نقلها.",
   "index.databaseShrunkAfterMovingThe": "تم تقليص حجم قاعدة البيانات بعد نقل الصور.",

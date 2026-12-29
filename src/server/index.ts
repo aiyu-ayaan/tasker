@@ -19,6 +19,7 @@ import { flattenSections } from './design.js';
 import { adoptAll, kickSync, sweepStore, syncImages } from './images.js';
 import { imageStore } from './imageStore.js';
 import { serverOwner, createResetLink, createUser, listUsers, purgeExpiredSessions } from './auth.js';
+import { startTrash } from './trash.js';
 import { tx } from '../shared/i18n/index.js';
 
 warnIfNotPersistent();
@@ -126,6 +127,8 @@ else if (restored) void forgetLive(appDb, live.live);
 const backups = startBackups(appDb, { restart: () => setTimeout(() => process.exit(0), 1000) });
 
 const github = startGithub(appDb, appEvents, { clientId: process.env['TASKER_GITHUB_CLIENT_ID']?.trim(), alone: !!LOCAL_KEY });
+// What has lain in the trash for 30 days goes for good.
+startTrash(appDb, appEvents);
 
 const app = buildApp(appDb, appEvents, {
   ...(live ? { live: live.live } : {}),

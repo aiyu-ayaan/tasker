@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "图像同步失败：",
   "images.imageCouldNotBeCopied": "无法从 {1} 复制图像 {0}：",
   "images.imageCouldNotBeDeleted": "无法从存储中删除图片 {0}：",
+  "index.trashExpired": "回收站：{1} 天后已永久删除 {0} 项。",
+  "index.trashFailed": "无法清空回收站：",
   "index.abortImagesAreStillIn": "中止：{0} 个图像仍在数据库中，而不是在存储中。 ",
   "index.startOnceWithTheVersion": "从图像列被删除之前的版本开始一次，以便它们被移动。",
   "index.databaseShrunkAfterMovingThe": "移动图像后数据库缩小了。",

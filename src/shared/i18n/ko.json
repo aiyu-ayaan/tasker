@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "이미지 동기화 실패:",
   "images.imageCouldNotBeCopied": "이미지 {0}을(를) {1}에서 복사할 수 없습니다:",
   "images.imageCouldNotBeDeleted": "이미지 {0}을(를) 스토어에서 삭제할 수 없습니다:",
+  "index.trashExpired": "휴지통: {1}일이 지난 {0}개를 영구 삭제했습니다.",
+  "index.trashFailed": "휴지통을 비울 수 없습니다:",
   "index.abortImagesAreStillIn": "중단: {0} 이미지가 아직 데이터베이스에 있고 저장소에는 없습니다. ",
   "index.startOnceWithTheVersion": "이미지 열이 제거되기 전 버전으로 한 번 시작하면 이동됩니다.",
   "index.databaseShrunkAfterMovingThe": "이미지를 이동한 후 데이터베이스가 축소되었습니다.",

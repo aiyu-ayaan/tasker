@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "छवि समन्वयन विफल:",
   "images.imageCouldNotBeCopied": "छवि {0} को {1} से कॉपी नहीं किया जा सका:",
   "images.imageCouldNotBeDeleted": "छवि {0} को स्टोर से हटाया नहीं जा सका:",
+  "index.trashExpired": "ट्रैश: {1} दिन बाद {0} स्थायी रूप से हटाए गए।",
+  "index.trashFailed": "ट्रैश खाली नहीं किया जा सका:",
   "index.abortImagesAreStillIn": "निरस्त करें: {0} छवियां अभी भी डेटाबेस में हैं, स्टोर में नहीं। ",
   "index.startOnceWithTheVersion": "छवि कॉलम हटाए जाने से पहले संस्करण के साथ एक बार शुरुआत करें, ताकि वे स्थानांतरित हो जाएं।",
   "index.databaseShrunkAfterMovingThe": "छवियों को स्थानांतरित करने के बाद डेटाबेस सिकुड़ गया।",

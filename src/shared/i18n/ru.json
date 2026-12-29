@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "Синхронизация изображений не удалась:",
   "images.imageCouldNotBeCopied": "Изображение {0} не удалось скопировать из {1}:",
   "images.imageCouldNotBeDeleted": "Изображение {0} не удалось удалить из магазина:",
+  "index.trashExpired": "Корзина: {0} удалено навсегда через {1} дней.",
+  "index.trashFailed": "Не удалось очистить корзину:",
   "index.abortImagesAreStillIn": "ПРЕКРАЩЕНИЕ: изображения {0} все еще находятся в базе данных, а не в магазине. ",
   "index.startOnceWithTheVersion": "Начните с версии до удаления столбцов изображений, чтобы они были перемещены.",
   "index.databaseShrunkAfterMovingThe": "База данных сжалась после перемещения изображений.",

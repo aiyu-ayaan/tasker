@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "ಚಿತ್ರ ಸಿಂಕ್ ವಿಫಲವಾಗಿದೆ:",
   "images.imageCouldNotBeCopied": "ಚಿತ್ರ {0} ಅನ್ನು {1} ನಿಂದ ನಕಲು ಮಾಡಲಾಗಲಿಲ್ಲ:",
   "images.imageCouldNotBeDeleted": "ಚಿತ್ರ {0} ಅನ್ನು ಸ್ಟೋರ್‌ನಿಂದ ಅಳಿಸಲಾಗಲಿಲ್ಲ:",
+  "index.trashExpired": "ಕಸದ ಬುಟ್ಟಿ: {1} ದಿನಗಳ ನಂತರ {0} ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗಿದೆ.",
+  "index.trashFailed": "ಕಸದ ಬುಟ್ಟಿಯನ್ನು ಖಾಲಿ ಮಾಡಲಾಗಲಿಲ್ಲ:",
   "index.abortImagesAreStillIn": "ಸ್ಥಗಿತಗೊಳಿಸಿ: {0} ಚಿತ್ರಗಳು ಇನ್ನೂ ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿವೆ ಮತ್ತು ಸ್ಟೋರ್‌ನಲ್ಲಿಲ್ಲ. ",
   "index.startOnceWithTheVersion": "ಚಿತ್ರದ ಕಾಲಮ್‌ಗಳನ್ನು ತೆಗೆದುಹಾಕುವ ಮೊದಲು ಆವೃತ್ತಿಯೊಂದಿಗೆ ಒಮ್ಮೆ ಪ್ರಾರಂಭಿಸಿ, ಆದ್ದರಿಂದ ಅವುಗಳು ಚಲಿಸುತ್ತವೆ.",
   "index.databaseShrunkAfterMovingThe": "ಚಿತ್ರಗಳನ್ನು ಸರಿಸಿದ ನಂತರ ಡೇಟಾಬೇಸ್ ಕುಗ್ಗಿದೆ.",

@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "画像の同期に失敗しました:",
   "images.imageCouldNotBeCopied": "画像 {0} を {1} からコピーできませんでした:",
   "images.imageCouldNotBeDeleted": "画像 {0} をストアから削除できませんでした:",
+  "index.trashExpired": "ゴミ箱: {1}日経過した{0}件を完全に削除しました。",
+  "index.trashFailed": "ゴミ箱を空にできませんでした:",
   "index.abortImagesAreStillIn": "中止: {0} 個の画像がまだデータベースにあり、ストアにはありません。 ",
   "index.startOnceWithTheVersion": "画像列が削除される前のバージョンで一度開始すると、画像列が移動されます。",
   "index.databaseShrunkAfterMovingThe": "画像を移動するとデータベースが縮小しました。",

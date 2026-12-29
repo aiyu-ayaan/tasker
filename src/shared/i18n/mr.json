@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "इमेज सिंक अयशस्वी:",
   "images.imageCouldNotBeCopied": "प्रतिमा {0} {1} वरून कॉपी करणे शक्य नाही:",
   "images.imageCouldNotBeDeleted": "प्रतिमा {0} स्टोअरमधून हटवता आली नाही:",
+  "index.trashExpired": "ट्रॅश: {1} दिवसांनंतर {0} कायमचे हटवले.",
+  "index.trashFailed": "ट्रॅश रिकामा करता आला नाही:",
   "index.abortImagesAreStillIn": "रद्द करा: {0} प्रतिमा अजूनही डेटाबेसमध्ये आहेत आणि स्टोअरमध्ये नाहीत. ",
   "index.startOnceWithTheVersion": "प्रतिमा स्तंभ काढण्यापूर्वी आवृत्तीसह एकदा प्रारंभ करा, जेणेकरून ते हलविले जातील.",
   "index.databaseShrunkAfterMovingThe": "प्रतिमा हलवल्यानंतर डेटाबेस संकुचित झाला.",

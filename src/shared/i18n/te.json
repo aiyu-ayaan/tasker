@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "చిత్రం సింక్ విఫలమైంది:",
   "images.imageCouldNotBeCopied": "చిత్రం {0}ను {1} నుండి కాపీ చేయడం సాధ్యం కాలేదు:",
   "images.imageCouldNotBeDeleted": "స్టోర్ నుండి చిత్రం {0}ను తొలగించడం సాధ్యం కాలేదు:",
+  "index.trashExpired": "ట్రాష్: {1} రోజుల తర్వాత {0} శాశ్వతంగా తొలగించబడ్డాయి.",
+  "index.trashFailed": "ట్రాష్‌ను ఖాళీ చేయడం సాధ్యం కాలేదు:",
   "index.abortImagesAreStillIn": "నిలిపివేత: {0} చిత్రాలు ఇంకా డేటాబేస్‌లో ఉన్నాయి మరియు స్టోర్‌లో లేవు. ",
   "index.startOnceWithTheVersion": "చిత్ర నిలువు వరుసలు తొలగించబడకముందు ఉన్న వెర్షన్‌తో ఒకసారి ప్రారంభించండి, తద్వారా అవి తరలించబడతాయి.",
   "index.databaseShrunkAfterMovingThe": "చిత్రాలను తరలించిన తర్వాత డేటాబేస్ కుదించబడింది.",

@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "Đồng bộ ảnh thất bại:",
   "images.imageCouldNotBeCopied": "Không thể sao chép ảnh {0} từ {1}:",
   "images.imageCouldNotBeDeleted": "Không thể xóa ảnh {0} khỏi kho lưu trữ:",
+  "index.trashExpired": "Thùng rác: đã xóa vĩnh viễn {0} mục sau {1} ngày.",
+  "index.trashFailed": "Không thể dọn thùng rác:",
   "index.abortImagesAreStillIn": "HỦY BỎ: {0} ảnh vẫn còn trong cơ sở dữ liệu mà chưa có trong kho lưu trữ. ",
   "index.startOnceWithTheVersion": "Hãy khởi chạy một lần với phiên bản trước khi các cột ảnh bị xóa, để chúng được di chuyển.",
   "index.databaseShrunkAfterMovingThe": "Đã thu gọn cơ sở dữ liệu sau khi di chuyển các ảnh.",

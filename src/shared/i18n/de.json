@@ -1896,6 +1896,8 @@
   "images.imageSyncFailed": "Bild-Synchronisierung fehlgeschlagen:",
   "images.imageCouldNotBeCopied": "Bild {0} konnte nicht von {1} kopiert werden:",
   "images.imageCouldNotBeDeleted": "Bild {0} konnte nicht aus dem Speicher gelöscht werden:",
+  "index.trashExpired": "Papierkorb: {0} nach {1} Tagen endgültig gelöscht.",
+  "index.trashFailed": "Der Papierkorb konnte nicht geleert werden:",
   "index.abortImagesAreStillIn": "ABBRUCH: {0} Bilder liegen noch in der Datenbank und nicht im Speicher. ",
   "index.startOnceWithTheVersion": "Starte einmal mit der Version vor dem Entfernen der Bildspalten, damit sie verschoben werden.",
   "index.databaseShrunkAfterMovingThe": "Datenbank nach dem Verschieben der Bilder verkleinert.",
