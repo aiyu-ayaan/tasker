@@ -74,6 +74,7 @@
     <string name="theme_dark">డార్క్</string>
     <string name="appearance">రూపం</string>
     <string name="appearance_hint">థీమ్, ఫాంట్, పేజీల పేర్లు</string>
+    <string name="language">భాష</string>
     <string name="theme">థీమ్</string>
     <string name="font">టెక్స్ట్‌ల కోసం ఫాంట్</string>
     <string name="heading_titles">పేజీలకు వాటి మొదటి శీర్షిక పేరు పెట్టు</string>

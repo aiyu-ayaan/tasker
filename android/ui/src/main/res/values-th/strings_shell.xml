@@ -77,9 +77,6 @@
     <string name="new_project_in">โปรเจกต์ย่อยใหม่ของ %1$s</string>
     <string name="project_name">ชื่อโปรเจกต์</string>
     <string name="project_for">ใช้สำหรับอะไร?</string>
-    <string name="mode_both">งานและหน้าเอกสาร</string>
-    <string name="mode_tasks">เฉพาะงาน</string>
-    <string name="mode_notes">เฉพาะหน้าเอกสาร</string>
     <string name="create">สร้าง</string>
     <string name="first_project">โปรเจกต์แรกของคุณ</string>
     <string name="first_project_lead">เลือกสิ่งที่จะเก็บไว้ในโปรเจกต์ แล้วตั้งชื่อ</string>

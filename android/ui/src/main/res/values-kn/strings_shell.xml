@@ -78,9 +78,6 @@
     <string name="new_project_in">%1$s ನ ಹೊಸ ಉಪ-ಯೋಜನೆ</string>
     <string name="project_name">ಯೋಜನೆಯ ಹೆಸರು</string>
     <string name="project_for">ಇದು ಯಾವುದಕ್ಕಾಗಿ?</string>
-    <string name="mode_both">ಕಾರ್ಯಗಳು ಮತ್ತು ಪುಟಗಳು</string>
-    <string name="mode_tasks">ಕಾರ್ಯಗಳು ಮಾತ್ರ</string>
-    <string name="mode_notes">ಪುಟಗಳು ಮಾತ್ರ</string>
     <string name="create">ರಚಿಸಿ</string>
     <string name="first_project">ನಿಮ್ಮ ಮೊದಲ ಯೋಜನೆ</string>
     <string name="first_project_lead">ಅದು ಏನನ್ನು ಹೊಂದಿರುತ್ತದೆ ಎಂಬುದನ್ನು ಆಯ್ಕೆಮಾಡಿ, ನಂತರ ಅದಕ್ಕೆ ಹೆಸರನ್ನು ನೀಡಿ.</string>

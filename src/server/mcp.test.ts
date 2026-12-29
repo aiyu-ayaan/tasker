@@ -9,12 +9,14 @@ import { join } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import type { Envelope } from '../shared/events.js';
-import type { Task } from '../shared/model.js';
+import { PAGE_JOBS, type Task } from '../shared/model.js';
+import { savedLinks } from '../shared/pageJobs.js';
 import type { User } from './auth.js';
 import { addUser, own } from './testing.js';
 import { createDbCtx, type DbCtx } from './db.js';
 import { EventBus } from './events.js';
 import { apiFor, handleMcp } from './mcp.js';
+import { GUIDE } from './mcpGuide.js';
 import { dataRoutes } from './routes.js';
 import { create } from './repo.js';
 import { createToken, listTokens, revokeToken, tokenUser } from './tokens.js';
@@ -278,5 +280,17 @@ describe('Werkzeuge', () => {
     assert.match(file.data.markdown, /^\[notes\.pdf\]\(\/api\/files\/[\w-]+\.pdf\)$/);
     const fields = (await call('guide', { topic: 'fields' })).data;
     assert.ok(fields.note.create.properties.parentId && fields.catalog.update.properties.rows);
+    assert.ok(fields.note.create.properties.job.enum.includes('links') && fields.note.update.properties.job);
+  });
+
+  it('knows what a page does, and changes it', async () => {
+    const page = (await call('create_item', { kind: 'note', fields: { projectId, title: 'Read later', job: 'links', desc: '- [ ] https://a.example' } })).data;
+    assert.equal(page.job, 'links');
+    await call('update_item', { kind: 'note', id: page.id, append: '- [ ] https://b.example' });
+    const now = (await call('get_item', { kind: 'note', id: page.id })).data;
+    assert.deepEqual(savedLinks(now.desc).map((l) => l.url), ['https://a.example', 'https://b.example']);
+    assert.equal((await call('update_item', { kind: 'note', id: page.id, changes: { job: 'plain' } })).data.job, 'plain');
+    assert.equal((await call('create_item', { kind: 'note', fields: { projectId, title: 'Other' } })).data.job, '');
+    for (const job of PAGE_JOBS) assert.ok(GUIDE.pages.includes(`\`${job}\``), job);
   });
 });

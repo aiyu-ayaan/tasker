@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 import { toggleMark } from 'prosemirror-commands';
 import { closeHistory } from 'prosemirror-history';
+import { addLinks } from '@shared/pageJobs.js';
 import { EditorState, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
@@ -79,6 +80,8 @@ const M = schema.marks;
 
 /** Wie lange nach dem letzten Tastendruck gespeichert wird. */
 const SAVE_MS = 700;
+/** How long after the last letter others here get the text. */
+const TELL_MS = 400;
 
 /** Neu angelegte Aufgaben blinken kurz in der Liste (U5). */
 export const freshTasks = new Map<string, number>();
@@ -214,6 +217,9 @@ export function SectionEditor({
   addRef,
   emptyRef,
   beginRef,
+  editRef,
+  onText,
+  savesLinks = false,
 }: {
   page: EditorPage;
   book: Book;
@@ -232,6 +238,12 @@ export function SectionEditor({
   /** Gets a question whether nothing is written here. */
   emptyRef?: React.MutableRefObject<(() => boolean) | null>;
   beginRef?: React.RefObject<((start: string) => void) | null>;
+  /** Filled in here: changes the text as Markdown, in one step to undo. */
+  editRef?: React.RefObject<((change: (md: string) => string) => void) | null>;
+  /** Gets the text as Markdown, a moment after it changed. */
+  onText?: (md: string) => void;
+  /** Addresses that are pasted become entries of the list of links. */
+  savesLinks?: boolean;
 }) {
   const ws = useStore((s) => s.ws);
   const notes = useStore((s) => s.boot?.notes);
@@ -723,6 +735,30 @@ export function SectionEditor({
     };
   }
 
+  if (editRef) {
+    editRef.current = (change) => {
+      const v = view.current;
+      if (!v || lockedNow.current) return;
+      const md = serializeMarkdown(v.state.doc);
+      const next = change(md);
+      if (next === md) return;
+      // A button of the bar is gone after this: without the caret in the text, Ctrl+Z would miss the change.
+      const at = document.activeElement;
+      if (at === document.body || at?.closest('.job-bar')) v.focus();
+      applyDoc(v, withTrailingLine(parseMarkdown(next)), true);
+      flush();
+    };
+  }
+  const tellTimer = useRef<number | undefined>(undefined);
+  const tellRef = useRef(onText);
+  tellRef.current = onText;
+  const savesRef = useRef(savesLinks);
+  savesRef.current = savesLinks;
+  const tell = (wait: number): void => {
+    window.clearTimeout(tellTimer.current);
+    if (tellRef.current) tellTimer.current = window.setTimeout(() => view.current && tellRef.current?.(serializeMarkdown(view.current.state.doc)), wait);
+  };
+
   if (emptyRef) {
     emptyRef.current = () => !!view.current && !serializeMarkdown(view.current.state.doc).trim();
   }
@@ -834,12 +870,22 @@ export function SectionEditor({
         const next = v.state.apply(tr);
         v.updateState(next);
         if (aiSpot.current && tr.docChanged) aiSpot.current = moved(aiSpot.current, tr);
-        if (tr.docChanged) schedule();
+        if (tr.docChanged) {
+          schedule();
+          tell(TELL_MS);
+        }
         readMenu(next);
         if (!theirs) readBubble(v);
         setInTable(isInTable(next));
       },
       handleKeyDown(_v, e) {
+        // Where done entries stand last or are hidden, Backspace must not join a line to one that is not above it on screen.
+        const { empty, $from } = _v.state.selection;
+        if (e.key === 'Backspace' && empty && !$from.parentOffset && $from.parent.content.size && _v.dom.closest('.job-sorts')) {
+          const above = Selection.findFrom(_v.state.doc.resolve($from.before()), -1, true);
+          const done = (pos: number): boolean => !!(_v.nodeDOM(pos) as Element | null)?.closest('li.todo.on');
+          if (above && done(above.$from.before()) !== done($from.before())) return true;
+        }
         const m = menuRef.current;
         if (!m || !m.items.length) return false;
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -906,9 +952,21 @@ export function SectionEditor({
           void takeFiles(files);
           return true;
         }
-        // An address pasted over a text links that text.
-        const url = loneAddress(e.clipboardData?.getData('text/plain') ?? '');
+        const pasted = e.clipboardData?.getData('text/plain') ?? '';
         const { from, to, empty, $from, $to } = v.state.selection;
+        const all = pasted.trim().split(/\s+/).map(loneAddress);
+        // Not into a line that has words already: there the address belongs to them. The end of a saved link is where
+        // the caret stays after one, so the next one counts too.
+        const line = $from.parent;
+        const afterLink = $from.parentOffset === line.content.size && line.childCount === 1 && line.firstChild!.marks.some((m) => m.type.name === 'link');
+        if (savesRef.current && empty && (!line.textContent.trim() || afterLink) && !line.type.spec.code && all.every((u) => u && /^https?:/i.test(u))) {
+          const md = serializeMarkdown(v.state.doc);
+          const next = addLinks(md, all.map((u) => ({ url: u! })));
+          if (next !== md) applyDoc(v, withTrailingLine(parseMarkdown(next)), true);
+          return true;
+        }
+        // An address pasted over a text links that text.
+        const url = loneAddress(pasted);
         if (!url || empty || !$from.sameParent($to) || $from.parent.type.spec.code || loneAddress(v.state.doc.textBetween(from, to, ' '))) return false;
         v.dispatch(v.state.tr.removeMark(from, to, M.link).addMark(from, to, M.link.create({ href: url })));
         return true;
@@ -938,6 +996,7 @@ export function SectionEditor({
       },
     });
     view.current = v;
+    tell(0);
     // Somebody clicked into the text before it had arrived: the caret stays where it was.
     if (caret.current !== null) {
       const at = Math.min(caret.current, v.state.doc.content.size);
@@ -947,6 +1006,7 @@ export function SectionEditor({
     }
     return () => {
       window.clearTimeout(timer.current);
+      window.clearTimeout(tellTimer.current);
       if (together) {
         if (v.hasFocus()) caret.current = v.state.selection.head;
         v.destroy();

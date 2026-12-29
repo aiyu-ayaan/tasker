@@ -111,8 +111,10 @@ internal fun PageEntry(ws: Workspace, n: Note, project: Boolean, modifier: Modif
                 Small(timeOf(n.updatedAt))
             }
             if (text.isNotEmpty()) Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-            if (project || tasks.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val waits = waitingIn(n)
+            if (project || tasks.isNotEmpty() || waits != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (project) ws.project(n.projectId)?.let { ProjectMark(it); Small(it.name) }
+                waits?.let { Small(it) }
                 if (tasks.isNotEmpty()) Small(stringResource(R.string.tasks_done, tasks.count { it.isDone() }, tasks.size))
             }
         }

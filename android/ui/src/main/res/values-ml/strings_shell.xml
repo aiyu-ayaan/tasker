@@ -78,9 +78,6 @@
     <string name="new_project_in">%1$s-ന്റെ പുതിയ ഉപ-പ്രൊജക്റ്റ്</string>
     <string name="project_name">പ്രൊജക്റ്റിന്റെ പേര്</string>
     <string name="project_for">ഇത് എന്തിനാണ്?</string>
-    <string name="mode_both">ടാസ്കുകളും പേജുകളും</string>
-    <string name="mode_tasks">ടാസ്കുകൾ മാത്രം</string>
-    <string name="mode_notes">പേജുകൾ മാത്രം</string>
     <string name="create">സൃഷ്ടിക്കുക</string>
     <string name="first_project">നിങ്ങളുടെ ആദ്യ പ്രൊജക്റ്റ്</string>
     <string name="first_project_lead">അതിൽ എന്താണ് ഉൾക്കൊള്ളുന്നതെന്ന് തിരഞ്ഞെടുത്ത് ഒരു പേര് നൽകുക.</string>

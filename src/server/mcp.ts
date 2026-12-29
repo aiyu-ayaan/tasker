@@ -71,5 +71,7 @@ export async function handleBridge(data: Hono, user: User, req: Request, agent: 
   const url = new URL(req.url);
   url.pathname = url.pathname.replace(/^\/mcp\/api/, '');
   if (!BRIDGE[req.method]?.test(url.pathname)) return Response.json({ error: tx('routes.notFound') }, { status: 404 });
-  return dataAs(data, user, agent).fetch(new Request(url, req));
+  // Not `new Request(url, req)`: hono's request is not undici's, and Node 26 refuses it.
+  const init = { method: req.method, headers: req.headers, body: req.body, signal: req.signal, duplex: 'half' };
+  return dataAs(data, user, agent).fetch(new Request(url, init));
 }

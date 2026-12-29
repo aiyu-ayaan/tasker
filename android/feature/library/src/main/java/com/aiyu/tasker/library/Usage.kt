@@ -32,33 +32,51 @@ import io.github.aiyuayaan.dwell.feedback.FeedbackOptions
 import kotlinx.coroutines.delay
 
 /**
- * Usage data and feedback, as `src/client/dwell.ts`. The library starts only once a server with a Dwell is known, and
- * takes one address for as long as the app runs: with another server it rests until the next start.
+ * Usage data and feedback, as `src/client/dwell.ts`. The library asks its server for settings as soon as it starts, so
+ * it starts only after a yes or for the feedback form. It takes one address for as long as the app runs: with another
+ * server it rests until the next start.
  */
 internal object Usage {
     private const val SAID = "said"
     private var target: String? = null
 
     private fun targetOf(s: DwellState) = "${s.url} ${s.appKey}"
-    fun ready(s: DwellState?): Boolean = s != null && targetOf(s) == target
+    /** The library runs for this server, or can still be started for it. */
+    fun ready(s: DwellState?): Boolean = s != null && (target == null || targetOf(s) == target)
 
-    suspend fun follow(context: Context, tasker: Tasker, state: DwellState?, me: String) {
+    private fun start(context: Context, s: DwellState) {
+        if (target != null) return
+        Dwell.start(context, DwellConfig(s.url, s.appKey))
+        target = targetOf(s)
+    }
+
+    private fun tell(context: Context, state: DwellState, me: String) {
         val kept = context.getSharedPreferences("dwell", Context.MODE_PRIVATE)
-        fun remember(said: String?) = kept.edit().putString(SAID, said).apply()
-        if (state != null && target == null) {
-            Dwell.start(context, DwellConfig(state.url, state.appKey))
-            target = targetOf(state)
-        }
-        if (state == null || !ready(state)) {
-            tasker.onCount = null
-            if (target != null) { Dwell.setConsent(false); remember(null) }
-            return
-        }
         val step = dwellSteps(kept.getString(SAID, null), me, state)
         if (step.reset) Dwell.reset()
         step.consent?.let(Dwell::setConsent)
-        remember(step.said)
-        val counts = state.analytics && state.agreed == true
+        kept.edit().putString(SAID, step.said).apply()
+    }
+
+    /** Before the feedback form shows. */
+    fun open(context: Context, state: DwellState, me: String) {
+        start(context, state)
+        if (ready(state)) tell(context, state, me)
+    }
+
+    suspend fun follow(context: Context, tasker: Tasker, state: DwellState?, me: String) {
+        val counts = state != null && state.analytics && state.agreed == true
+        if (counts) start(context, state!!)
+        if (state == null || !ready(state)) {
+            tasker.onCount = null
+            if (target != null) {
+                Dwell.setConsent(false)
+                context.getSharedPreferences("dwell", Context.MODE_PRIVATE).edit().remove(SAID).apply()
+            }
+            return
+        }
+        if (target == null) { tasker.onCount = null; return }
+        tell(context, state, me)
         tasker.onCount = if (counts) Dwell::track else null
         if (counts && state.linked) try { tasker.dwellToken()?.let(Dwell::identify) } catch (_: ApiException) { /* At the next start. */ }
     }
@@ -94,7 +112,7 @@ fun BoxScope.DwellPrompt(state: TaskerState) {
         fun answer(agreed: Boolean) { answered = true; t.shareUsage(agreed) }
         Question(stringResource(R.string.usage_consent_title), stringResource(R.string.usage_consent_text), stringResource(R.string.usage_no), { answer(false) }, stringResource(R.string.usage_yes)) { answer(true) }
     } else if (rating) {
-        Question(stringResource(R.string.usage_rate_title), stringResource(R.string.usage_rate_text), stringResource(R.string.usage_not_now), { rating = false }, stringResource(R.string.usage_rate)) { rating = false; form = true }
+        Question(stringResource(R.string.usage_rate_title), stringResource(R.string.usage_rate_text), stringResource(R.string.usage_not_now), { rating = false }, stringResource(R.string.usage_rate)) { rating = false; dwell?.let { Usage.open(context, it, me) }; form = true }
     }
     if (form) DwellFeedbackDialog({ form = false }, options = FeedbackOptions(kind = FeedbackKind.RATING))
 }
@@ -118,6 +136,8 @@ internal fun UsageSettings(state: TaskerState) {
     val t = LocalShell.current.tasker
     val dwell = state.boot?.dwell ?: return
     var form by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val me = state.account?.id ?: return
     val clear = ListItemDefaults.colors(containerColor = Color.Transparent)
     if (dwell.analytics) ListItem(
         { Text(stringResource(R.string.usage_share)) },
@@ -129,7 +149,7 @@ internal fun UsageSettings(state: TaskerState) {
         ListItem(
             { Text(stringResource(R.string.usage_send)) },
             supportingContent = { Text(stringResource(if (ready) R.string.usage_send_hint else R.string.usage_restart)) },
-            trailingContent = { FilledTonalButton({ form = true }, enabled = ready) { Text(stringResource(R.string.usage_write)) } }, colors = clear,
+            trailingContent = { FilledTonalButton({ Usage.open(context, dwell, me); form = true }, enabled = ready) { Text(stringResource(R.string.usage_write)) } }, colors = clear,
         )
     }
     if (form) DwellFeedbackDialog({ form = false })

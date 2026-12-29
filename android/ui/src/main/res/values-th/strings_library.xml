@@ -75,6 +75,7 @@
     <string name="theme_dark">มืด</string>
     <string name="appearance">รูปลักษณ์</string>
     <string name="appearance_hint">ธีม แบบอักษร ชื่อหน้า</string>
+    <string name="language">ภาษา</string>
     <string name="theme">ธีม</string>
     <string name="font">แบบอักษรสำหรับข้อความ</string>
     <string name="heading_titles">ตั้งชื่อหน้าตามหัวข้อแรก</string>

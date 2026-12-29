@@ -1,0 +1,1 @@
+ALTER TABLE `note` ADD `job` text DEFAULT '' NOT NULL;

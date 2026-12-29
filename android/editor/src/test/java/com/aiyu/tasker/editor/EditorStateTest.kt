@@ -1,5 +1,6 @@
 package com.aiyu.tasker.editor
 
+import com.aiyu.tasker.engine.logic.doneLast
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.aiyu.tasker.engine.live.LivePage
@@ -104,6 +105,17 @@ class EditorStateTest {
         page.other(0, "x")
         e.absorb(page.state.value)
         assertEquals(START + "xabc", e.input.text)
+    }
+
+    /** Done entries are shown last: Backspace must not move the words of an open line into one of them. */
+    @Test fun backspaceNeverJoinsAnOpenLineIntoADoneOne() {
+        val e = EditorState().apply { writable = true; load("- [x] a\n- [x] b\n- [ ] c") }
+        e.focus(e.lines.first { it.text == "c" }.path, 0)
+        repeat(3) {
+            e.order = doneLast(e.lines, false).map { l -> l.path }
+            e.typed(e.path!!, TextFieldValue(e.input.text.removePrefix(START), TextRange(0)), e.turn)
+        }
+        assertEquals(listOf("a", "b", "c"), e.lines.map { it.text }.filter { it.isNotEmpty() })
     }
 
     @Test fun typingOverASelectionOfLinesReplacesItInOneStep() {

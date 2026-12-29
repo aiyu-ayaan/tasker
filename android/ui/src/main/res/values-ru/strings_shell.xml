@@ -83,9 +83,6 @@
     <string name="new_project_in">Новый подпроект в «%1$s»</string>
     <string name="project_name">Название проекта</string>
     <string name="project_for">Для чего он?</string>
-    <string name="mode_both">Задачи и страницы</string>
-    <string name="mode_tasks">Только задачи</string>
-    <string name="mode_notes">Только страницы</string>
     <string name="create">Создать</string>
     <string name="first_project">Ваш первый проект</string>
     <string name="first_project_lead">Выберите, что в нём будет, и дайте ему название.</string>

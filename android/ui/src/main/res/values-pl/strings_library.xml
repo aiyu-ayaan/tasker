@@ -84,6 +84,7 @@
     <string name="theme_dark">Ciemny</string>
     <string name="appearance">Wygląd</string>
     <string name="appearance_hint">Motyw, czcionka, nazwy stron</string>
+    <string name="language">Język</string>
     <string name="theme">Motyw</string>
     <string name="font">Czcionka tekstów</string>
     <string name="heading_titles">Nazywaj strony według pierwszego nagłówka</string>

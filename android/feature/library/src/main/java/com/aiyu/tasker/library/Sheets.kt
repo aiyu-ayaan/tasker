@@ -62,16 +62,19 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
         val i = info ?: return@Sheet Loading()
         OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.share_email)) }, singleLine = true, shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
         AnimatedVisibility(email.isNotBlank()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RolePick(role, true) { role = it }; Spacer(Modifier.weight(1f))
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                RolePick(role, true) { role = it }
                 Button({ act { api.sharePerson(id, email.trim(), role).also { email = ""; shell.tasker.count("share_made", mapOf("level" to "person"), id) } } }, enabled = !busy) { Text(stringResource(R.string.add)) }
             }
         }
-        for (p in i.people) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(p.avatar.ifEmpty { p.name.take(1) })
-            Column(Modifier.weight(1f)) { Text(p.name.ifEmpty { p.email }); Small(p.email) }
+        for (p in i.people) Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(p.avatar.ifEmpty { p.name.take(1) })
+                Column(Modifier.weight(1f)) { Text(p.name.ifEmpty { p.email }); Small(p.email) }
+                IconButton({ act { api.unsharePerson(id, p.id) } }, enabled = !busy) { Icon(Icons.Rounded.Close, stringResource(R.string.remove_person, p.name)) }
+            }
+            // On a line of its own: beside the name there is no room for the longer languages.
             RolePick(p.role, !busy) { r -> act { api.sharePerson(id, p.email, r) } }
-            IconButton({ act { api.unsharePerson(id, p.id) } }, enabled = !busy) { Icon(Icons.Rounded.Close, stringResource(R.string.remove_person, p.name)) }
         }
         SectionTitle(stringResource(R.string.general_access))
         for ((level, title, hint) in listOf(Triple("restricted", R.string.lv_restricted, R.string.lv_restricted_hint), Triple("account", R.string.lv_account, R.string.lv_account_hint), Triple("everyone", R.string.lv_everyone, R.string.lv_everyone_hint)))
@@ -79,7 +82,7 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
                 RadioButton(i.level == level, { act { api.setShareLink(id, level, i.role).also { if (level != "restricted") shell.tasker.count("share_made", mapOf("level" to level), id) } } }, enabled = !busy)
                 Column(Modifier.weight(1f)) { Text(stringResource(title)); Text(stringResource(hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             }
-        if (i.level != "restricted") Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.link_may), Modifier.weight(1f)); RolePick(i.role, !busy) { r -> act { api.setShareLink(id, i.level, r) } } }
+        if (i.level != "restricted") FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.link_may), Modifier.padding(end = 12.dp)); RolePick(i.role, !busy) { r -> act { api.setShareLink(id, i.level, r) } } }
         if (i.level == "everyone" && i.role == "edit") Text(stringResource(R.string.everyone_edit_warning), color = MaterialTheme.colorScheme.error)
         if (i.inherited.isNotEmpty()) Text(stringResource(R.string.also_through, i.inherited.joinToString { it.title }), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledTonalButton({ copy(api.shareLink(id)) }, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Link, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.copy_link)) }

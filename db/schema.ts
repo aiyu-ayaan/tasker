@@ -423,6 +423,8 @@ export const notes = sqliteTable(
     parentId: text('parent_id').references((): AnySQLiteColumn => notes.id, { onDelete: 'cascade' }),
     /** Chosen when it is made. The `desc` of a canvas holds the words on it, for everything that reads pages. */
     type: text('type', { enum: ['page', 'canvas'] }).notNull().default('page'),
+    /** What a page does (`src/shared/pageJobs.ts`): '' = nothing yet, `plain` = it was asked and is to stay an ordinary page. */
+    job: text('job', { enum: ['', 'plain', 'links', 'todo', 'meeting', 'journal'] }).notNull().default(''),
     icon: text('icon').notNull().default(''),
     title: text('title').notNull().default(''),
     desc: text('desc').notNull().default(''),

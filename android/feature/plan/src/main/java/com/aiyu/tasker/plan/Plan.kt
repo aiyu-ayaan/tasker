@@ -198,7 +198,7 @@ private fun ReleaseHead(state: TaskerState, ws: Workspace, r: Release, plan: Sch
                 LinearWavyProgressIndicator({ if (stats.total == 0) 0f else stats.done.toFloat() / stats.total }, Modifier.weight(1f))
                 Small("${stats.done}/${stats.total}", color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
-            Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
+            FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
                 Small(stringResource(status.label), color = MaterialTheme.colorScheme.onSecondaryContainer)
                 if (end != null && status != ReleaseStatus.Released) Small(stringResource(R.string.until, dateOf(dateFromWeeks(end).toString())), color = if (lines.any { it.late }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSecondaryContainer)
                 val stages = ws.releaseStages(r.id)

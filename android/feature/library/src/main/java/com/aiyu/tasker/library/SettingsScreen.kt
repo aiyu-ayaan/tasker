@@ -75,7 +75,12 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null
             if (known?.password != false) Entry(stringResource(R.string.password), stringResource(R.string.password_hint), Icons.Rounded.Lock, to(Part.Password))
         }
         Group {
+            val context = LocalContext.current
+            val shown = LocalConfiguration.current.locales[0]
+            val currentLanguage = remember(shown) { AppLocale.current(context) }
+            val languageHint = if (currentLanguage.isEmpty()) stringResource(R.string.theme_system) else AppLocale.nativeName(currentLanguage)
             Entry(stringResource(R.string.appearance), stringResource(R.string.appearance_hint), Icons.Rounded.Palette, to(Part.Appearance))
+            Entry(stringResource(R.string.language), languageHint, Icons.Rounded.Language, to(Part.Language))
             if (account != null) {
                 val asks = state.agents?.pending?.size ?: 0
                 // The server in this app answers to this app only.
@@ -106,6 +111,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
         Part.Connected -> R.string.connected
         Part.Password -> R.string.password
         Part.Appearance -> R.string.appearance
+        Part.Language -> R.string.language
         Part.Tokens -> if (state.agents == null) R.string.tokens else R.string.agents
         Part.Github -> R.string.github_sync
         Part.Import -> R.string.codecks
@@ -119,6 +125,7 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
             Part.Connected -> Connected(state.connections)
             Part.Password -> Password()
             Part.Appearance -> Appearance(state.settings)
+            Part.Language -> Language()
             Part.Tokens -> state.agents.let { if (it == null) Tokens() else Agents(state, it) }
             Part.Github -> GithubSettings(state)
             Part.Import -> Codecks()
@@ -188,16 +195,15 @@ private fun Appearance(settings: Settings) {
             supportingContent = { Text(stringResource(R.string.heading_titles_hint)) }, trailingContent = { Switch(settings.headingTitles, null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }
-    LanguageBlock()
 }
 
 @Composable
-private fun LanguageBlock() {
+private fun Language() {
     val activity = LocalActivity.current
     val context = LocalContext.current
     val shown = LocalConfiguration.current.locales[0]
     val current = remember(shown) { AppLocale.current(context) }
-    Block("Language") {
+    Block(null) {
         Column(Modifier.selectableGroup()) {
             for (tag in listOf("") + AppLocale.tags) {
                 val native = if (tag.isEmpty()) stringResource(R.string.theme_system) else AppLocale.nativeName(tag)

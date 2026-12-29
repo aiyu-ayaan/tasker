@@ -6,6 +6,7 @@ const { ICON } = require('./icon.cjs');
 const { t } = require('./i18n.cjs');
 
 const BAR = 36;
+const looks = new Set();
 const systemColor = () => (nativeTheme.shouldUseDarkColors ? '#1a1e1f' : '#ffffff');
 
 /** `did-change-theme-color` reports #RRGGBB. */
@@ -58,6 +59,7 @@ function openWindow({ width, height, webPreferences, webContents }) {
     look();
   });
   nativeTheme.on('updated', look);
+  looks.add(look);
   // The title of the bar's own page would replace the one of the page shown.
   win.on('page-title-updated', (event) => event.preventDefault());
   win.webContents.on('did-finish-load', look);
@@ -66,6 +68,7 @@ function openWindow({ width, height, webPreferences, webContents }) {
   // The page can close itself; the window is not to stay behind as an empty frame.
   page.on('destroyed', () => win.isDestroyed() || win.destroy());
   win.on('closed', () => {
+    looks.delete(look);
     nativeTheme.off('updated', look);
     if (!page.isDestroyed()) page.close();
   });
@@ -86,4 +89,8 @@ ipcMain.on('menu', (event, x, y) => {
 /** The page of the window in front. The roles of Electron's menu would reload the bar instead. */
 const pageInFront = () => BrowserWindow.getFocusedWindow()?.contentView.children[0]?.webContents;
 
-module.exports = { openWindow, pageInFront };
+const refreshLooks = () => {
+  for (const look of looks) look();
+};
+
+module.exports = { openWindow, pageInFront, refreshLooks };

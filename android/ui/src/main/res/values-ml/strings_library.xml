@@ -75,6 +75,7 @@
     <string name="theme_dark">ഇരുട്ട്</string>
     <string name="appearance">രൂപം</string>
     <string name="appearance_hint">തീം, ഫോണ്ട്, പേജുകളുടെ പേരുകൾ</string>
+    <string name="language">ഭാഷ</string>
     <string name="theme">തീം</string>
     <string name="font">ടെക്സ്റ്റുകൾക്കുള്ള ഫോണ്ട്</string>
     <string name="heading_titles">ആദ്യ തലക്കെട്ടിന് അനുസരിച്ച് പേജുകൾക്ക് പേരിടുക</string>

@@ -55,8 +55,9 @@ private fun Access(title: String, now: @Composable () -> List<String>?, enabled:
 }
 
 @Composable
-private fun Line(title: String, depth: Int = 0, control: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 16.dp * depth.coerceAtMost(5)), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-    Text(title, Modifier.weight(1f)); Box(Modifier.weight(1f), Alignment.CenterEnd) { control() }
+private fun Line(title: String, depth: Int = 0, control: @Composable () -> Unit) = FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp * depth.coerceAtMost(5)), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+    // A button that does not fit beside its title goes below it, instead of being squeezed.
+    Text(title, Modifier.padding(end = 12.dp)); control()
 }
 
 /** What the AI agents of a person may do: their requests, the default, and each connection project by project. */

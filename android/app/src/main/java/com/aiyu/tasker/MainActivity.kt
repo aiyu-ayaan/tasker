@@ -29,6 +29,8 @@ import com.aiyu.tasker.library.DwellPrompt
 import com.aiyu.tasker.library.UpdatePrompt
 import com.aiyu.tasker.onboarding.Onboarding
 import com.aiyu.tasker.ui.LocalShell
+import com.aiyu.tasker.pages.TakeShared
+import com.aiyu.tasker.ui.Shared
 import com.aiyu.tasker.ui.Shell
 import com.aiyu.tasker.ui.parts.LocalPresent
 import com.aiyu.tasker.ui.parts.rememberPresent
@@ -69,7 +71,7 @@ class MainActivity : ComponentActivity() {
                         val phase = shown
                         // Signed out, or another server: what was asked there goes with it.
                         LaunchedEffect(phase is Phase.Open) { if (phase !is Phase.Open) shell.ai.keep(emptyList()) }
-                        if (phase is Phase.Open) CompositionLocalProvider(LocalPresent provides rememberPresent(state)) { Home(state) } else if (phase !is Phase.Starting) Onboarding(tasker, phase, resetToken) { resetToken = null }
+                        if (phase is Phase.Open) CompositionLocalProvider(LocalPresent provides rememberPresent(state)) { Home(state); TakeShared(state) } else if (phase !is Phase.Starting) Onboarding(tasker, phase, resetToken) { resetToken = null }
 
                         // Only at the start: signing in later has its own signs of loading.
                         var started by rememberSaveable { mutableStateOf(false) }
@@ -117,6 +119,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(intent: Intent) {
+        if (intent.action == Intent.ACTION_SEND) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.take(100_000)
+            if (!text.isNullOrEmpty()) shell.shared = Shared(text, intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty().take(500))
+            return
+        }
         val link = intent.dataString ?: return
         val token = intent.data?.fragment?.takeIf { it.startsWith("reset=") }?.removePrefix("reset=")
         if (token != null) resetToken = token else tasker.openLink(link)

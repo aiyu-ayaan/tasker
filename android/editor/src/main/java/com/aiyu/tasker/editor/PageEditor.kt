@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiyu.tasker.engine.live.LivePage
 import com.aiyu.tasker.engine.logic.TermFinder
+import com.aiyu.tasker.engine.logic.doneLast
+import com.aiyu.tasker.engine.text.serializeMarkdown
 import com.aiyu.tasker.engine.text.Frame
 import com.aiyu.tasker.engine.text.Line
 import com.aiyu.tasker.engine.text.shownLines
@@ -52,10 +54,27 @@ internal fun blocksOf(lines: List<Line>): List<Block> {
     return out
 }
 
+/** The text of a page for what stands around the editor: read as Markdown, and changed as such. */
+@Stable
+class PageText {
+    var md by mutableStateOf<String?>(null)
+        internal set
+    internal var change: ((String) -> String) -> Unit = {}
+    fun edit(change: (String) -> String) = this.change(change)
+}
+
+/** Where the done entries of checklists show. */
+enum class DoneEntries { InPlace, Last, Hidden }
+
 /** Who cannot write cannot open a toggle either, so there everything shows. */
 @Composable
-private fun rememberBlocks(state: EditorState): List<Block> =
-    remember(state.lines, state.writable) { blocksOf(if (state.writable) shownLines(state.lines) else state.lines) }
+private fun rememberBlocks(state: EditorState, done: DoneEntries = DoneEntries.InPlace): List<Block> =
+    remember(state.lines, state.writable, done) {
+        val lines = if (state.writable) shownLines(state.lines) else state.lines
+        val sorted = if (done == DoneEntries.InPlace) lines else doneLast(lines, done == DoneEntries.Hidden)
+        state.order = sorted.map { it.path }.takeIf { done != DoneEntries.InPlace }
+        blocksOf(sorted)
+    }
 
 @Composable
 private fun rememberEditor(source: EditorSource, services: EditorServices): EditorState {
@@ -119,9 +138,16 @@ fun PageEditor(
     /** Lines to bring into view, as paths. */
     jumps: Flow<List<Int>> = emptyFlow(),
     list: LazyListState = rememberLazyListState(),
+    text: PageText? = null,
+    done: DoneEntries = DoneEntries.InPlace,
+    /** Addresses that are pasted become entries of the list of links. */
+    savesLinks: Boolean = false,
 ) {
     val state = rememberEditor(source, services)
-    val blocks = rememberBlocks(state)
+    SideEffect { state.savesLinks = savesLinks; text?.change = state::edit }
+    val arrived = source !is EditorSource.Live || source.page.state.collectAsStateWithLifecycle().value.doc != null
+    if (text != null) LaunchedEffect(state, state.lines, arrived) { if (arrived) { if (text.md != null) delay(PAUSE_MS); text.md = serializeMarkdown(state.doc) } }
+    val blocks = rememberBlocks(state, done)
     val before = if (header != null) 1 else 0
     val scope = rememberCoroutineScope()
     state.scrollTo = { to -> blocks.indexOfFirst { b -> b.lines[0].path == to }.takeIf { it >= 0 }?.let { scope.launch { list.animateScrollToItem(it + before) } } }

@@ -23,16 +23,17 @@ const GithubSetUp = lazy(() => Promise.all([import('../admin/Github.js'), import
 
 /** The settings: sections at the side, one of them open. */
 
-type Section = 'account' | 'appearance' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'github' | 'import' | 'dwell' | 'ai';
+type Section = 'account' | 'appearance' | 'language' | 'planning' | 'shortcuts' | 'about' | 'agents' | 'github' | 'import' | 'dwell' | 'ai';
 
 const GROUPS: { title: 'general' | 'workspace'; sections: Section[] }[] = [
-  { title: 'general', sections: ['appearance', 'planning', 'shortcuts', 'dwell', 'about'] },
+  { title: 'general', sections: ['appearance', 'language', 'planning', 'shortcuts', 'dwell', 'about'] },
   { title: 'workspace', sections: ['ai', 'agents', 'github', 'import'] },
 ];
 
 const SUB: Record<Section, string> = {
   account: tx('settings.accountSub'),
   appearance: tx('settings.appearanceSub'),
+  language: tx('settings.languageSub'),
   planning: tx('settings.planningSub'),
   shortcuts: tx('dialogs.shortcutsWorkWhenTheList'),
   about: tx('settings.aboutSub'),
@@ -139,6 +140,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
           </header>
           {section === 'account' && <AccountPane {...of} />}
           {section === 'appearance' && <Appearance />}
+          {section === 'language' && <Language />}
           {section === 'planning' && <Planning />}
           {section === 'shortcuts' && (
             <div className="set-help">
@@ -352,22 +354,6 @@ function Appearance() {
   const { settings, setTheme, setFont, setHeadingTitles } = useStore();
   return (
     <>
-      <Row label="Language" hint={tx('settings.themeHint')}>
-        <select
-          aria-label="Language"
-          value={getLocaleChoice()}
-          onChange={(e) => {
-            void setLocale(e.target.value).then(() => location.reload());
-          }}
-        >
-          <option value="">{tx('icons.system')}</option>
-          {LANGUAGES.map((tag) => (
-            <option key={tag} value={tag}>
-              {languageName(tag)}
-            </option>
-          ))}
-        </select>
-      </Row>
       <Row label={tx('settings.theme')} hint={tx('settings.themeHint')}>
         <div className="seg" role="radiogroup" aria-label={tx('settings.theme')}>
           {(['system', 'light', 'dark'] as Settings['theme'][]).map((t) => (
@@ -404,6 +390,27 @@ function Appearance() {
         ))}
       </div>
     </>
+  );
+}
+
+function Language() {
+  return (
+    <Row label={tx('settings.language')} hint={tx('settings.languageHint')}>
+      <select
+        aria-label={tx('settings.language')}
+        value={getLocaleChoice()}
+        onChange={(e) => {
+          void setLocale(e.target.value).then(() => location.reload());
+        }}
+      >
+        <option value="">{tx('icons.system')}</option>
+        {LANGUAGES.map((tag) => (
+          <option key={tag} value={tag}>
+            {languageName(tag)}
+          </option>
+        ))}
+      </select>
+    </Row>
   );
 }
 

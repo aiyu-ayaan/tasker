@@ -12,7 +12,7 @@ Everything belongs to a **project**. Projects nest (\`parentId\`); a project sho
 - Tasks and milestones share one sequence of numbers. \`$142\` in any text links to number 142.
 
 **Writing**
-- **note**: a page in Markdown with an icon. Pages nest to any depth through \`parentId\`, always within one project.
+- **note**: a page in Markdown with an icon. Pages nest to any depth through \`parentId\`, always within one project. Its \`job\` says what it does for its reader: \`links\`, \`todo\`, \`meeting\` or \`journal\`; see \`guide\` with topic "pages" before you write a list of links, a to-do list, meeting notes or a journal.
 - **Design book**: tasks with \`doc: true\` are its sections, numbered in up to three levels, with \`maturity\` idee (idea), entwurf (draft), fest (settled) or verworfen (dropped). A task says with \`sectionId\` which section it carries out. **pillar**: a principle that sections serve. **term**: an entry of the glossary. **catalog**: a table of typed columns, shown in a text with \`![[katalog:Name]]\`.
 
 **Rules**
@@ -59,6 +59,25 @@ A code block \`mermaid\` is drawn in pages and descriptions. The tab **Diagrams*
 - **When the code changes**, change the source on that page, so that one diagram stays true.
 - **Which kind**: \`flowchart\` with \`subgraph\` for the parts of a system, \`C4Context\` for its surroundings, \`sequenceDiagram\` for what happens in a request, \`erDiagram\` for the database, \`classDiagram\`, \`stateDiagram-v2\`, \`mindmap\`, \`gantt\`, \`timeline\`, \`journey\`, \`gitGraph\`, \`kanban\`, \`requirementDiagram\`, \`quadrantChart\`, \`pie\`, \`xychart-beta\`, \`sankey-beta\`, \`block-beta\`.
 - **So that it draws**: put labels with brackets, colons or slashes in quotes (\`api["API (REST)"]\`), do not use \`end\` as the id of a node, and keep it below about 30 nodes; split larger ones into several pages. Links and scripts inside a diagram do not work.`,
+
+  pages: `# Pages with a job
+
+A text page (\`note\`) can do something for its reader. The field \`job\` says what; the text stays ordinary Markdown and has to be written as below, or the job finds nothing in it. Set it with \`create_item\` or \`update_item\`. A canvas has none.
+
+| \`job\` | How to write the text | What the apps do with it |
+|---|---|---|
+| \`links\` | one link per entry, nothing else in the entry: \`- [ ] [Title](https://…)\` | a card for each link, unopened ones first, one of them is suggested at each visit; ticked means opened |
+| \`todo\` | \`- [ ] open\`, \`- [x] done\` | done entries go below the open ones and can be folded away; the overview says how many are open |
+| \`meeting\` | fields as \`Date:\` and \`People:\` at the top, then headings, one of them \`## Action items\` with \`- [ ] …\` below it | one press turns the open action items into tasks of the project |
+| \`journal\` | the page itself holds no days: each day is a subpage (\`parentId\`) with the title \`YYYY-MM-DD\` | opens or makes the page of today, and offers what was left open on the last day |
+| empty | anything | the app offers a job once the page looks like one |
+| \`plain\` | anything | the person said no, or wants an ordinary page: do not change it unless asked |
+
+- **To save a link**, look for a page with \`job: links\` in that project first (\`list_items\` with kind \`note\`) and add it with \`append\` in \`update_item\`. Do not save an address twice. Do not tick links: only the person opens them.
+- **To add to a to-do list**, append an entry. Keep the order that is there: the apps sort only what they show, not the text.
+- **Action items as tasks**: make a task for each (\`create_many\`), then replace the entry with \`- $142\`, the number of the task. An entry with a number is not offered again.
+- **For a journal**, look for the subpage of that day before you make one: there is one per day.
+- **To use a page again**, read it and make a new one with the same \`job\` and headings, without what was written in it.`,
 
   migrate: `# Moving a folder of projects into Tasker
 

@@ -77,9 +77,6 @@
     <string name="new_project_in">%1$s의 새 하위 프로젝트</string>
     <string name="project_name">프로젝트 이름</string>
     <string name="project_for">무엇을 위한 프로젝트인가요?</string>
-    <string name="mode_both">작업 및 페이지</string>
-    <string name="mode_tasks">작업만</string>
-    <string name="mode_notes">페이지만</string>
     <string name="create">만들기</string>
     <string name="first_project">첫 번째 프로젝트</string>
     <string name="first_project_lead">담을 내용을 선택한 뒤 이름을 지어 주세요.</string>

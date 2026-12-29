@@ -88,6 +88,9 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
   rules are the same in `src/shared/ink.ts` with `src/client/canvas/` and in the package `engine/canvas` of the Android app: change both.
   Its room on the live server has no text (`textless`): the cursor there carries the place and the stroke being drawn (`others.ts`,
   `Others.kt`), at most `MAX_CURSOR` bytes in `live/src/main.rs`. Drawings (Excalidraw, the view `drawings`) are something else.
+- What a page does for its reader (`note.job`: links, to-do, meeting, journal; `plain` = asked and refused) is noticed and carried out by
+  `src/shared/pageJobs.ts` with `src/client/notes/PageJobs.tsx`, and by `PageJobs.kt` with `JobBar.kt`: change both. The text stays plain
+  Markdown and is only changed by functions from Markdown to Markdown; done entries last is a matter of display, never of the text.
 - Which page belongs to which task is not stored: it is read from the `$142` in the text (`notesByRef`, `refsIn`).
 - Projects nest through `parentId`. All of a tree has one owner, access is inherited downwards (`projectPath`), and only
   the owner places a project. A project shows the content of its sub-projects too (`scopeProjectIds`), each marked

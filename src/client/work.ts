@@ -115,7 +115,7 @@ function fresh(boot: Bootstrap, kind: Kind, given: Fields & { id: string }): Ent
     case 'catalog':
       return { ...common, name: '', columns: [], rows: [], view: 'table', ...input } as Entity;
     case 'note':
-      return { ...common, parentId: null, type: 'page', icon: '', title: '', desc: '', order: after(inProject(boot.notes)), updatedAt: new Date().toISOString(), ...input } as Entity;
+      return { ...common, parentId: null, type: 'page', job: '', icon: '', title: '', desc: '', order: after(inProject(boot.notes)), updatedAt: new Date().toISOString(), ...input } as Entity;
   }
 }
 

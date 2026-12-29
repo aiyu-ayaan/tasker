@@ -84,6 +84,7 @@
     <string name="theme_dark">Тёмная</string>
     <string name="appearance">Оформление</string>
     <string name="appearance_hint">Тема, шрифт, названия страниц</string>
+    <string name="language">Язык</string>
     <string name="theme">Тема</string>
     <string name="font">Шрифт для текстов</string>
     <string name="heading_titles">Называть страницы по первому заголовку</string>

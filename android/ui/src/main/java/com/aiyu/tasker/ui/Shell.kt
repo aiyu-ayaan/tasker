@@ -37,7 +37,7 @@ sealed interface Layer {
     data object About : Layer
     data object Licences : Layer
     /** One entry of the settings, with its options. */
-    data class SettingsPart(val part: Part) : Layer { enum class Part { Profile, Connected, Password, Appearance, Tokens, Github, Import, Usage, Server, Updates } }
+    data class SettingsPart(val part: Part) : Layer { enum class Part { Profile, Connected, Password, Appearance, Language, Tokens, Github, Import, Usage, Server, Updates } }
     /** The dependency board of a project, showing what hangs together with [focusId]. */
     data class Graph(val projectId: String, val focusId: String?) : Layer
     data class Viewer(val images: List<Picture>, val index: Int) : Layer
@@ -62,6 +62,9 @@ data class Picture(val url: String, val title: String, val key: String, val id: 
 
 /** Asks for one line of text. */
 data class Prompt(val title: String, val value: String = "", val placeholder: String = "", val action: String, val onDone: (String) -> Unit)
+
+/** Text that another app shared with this one. */
+data class Shared(val text: String, val title: String)
 
 /** Asks before something that cannot be undone. */
 data class Confirm(val title: String, val text: String, val action: String, val onDone: () -> Unit)
@@ -95,6 +98,8 @@ class Shell(val tasker: Tasker) {
     fun <T> draft(owner: Any, name: String, first: T): MutableState<T> = drafts.getOrPut(owner to name) { mutableStateOf(first) } as MutableState<T>
     var prompt by mutableStateOf<Prompt?>(null)
     var confirm by mutableStateOf<Confirm?>(null)
+    /** Waits here until somebody is signed in and there is something to save it in. */
+    var shared by mutableStateOf<Shared?>(null)
     /** The person whose place in the open text is to come into view, by `Person.id`. */
     var jump by mutableStateOf<Int?>(null)
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATALOG_COLUMN_TYPES, FONTS, MATURITY, MILESTONE_STATUS, NOTE_TYPES, PROJECT_MODES, TASK_STATUS } from './model.js';
+import { CATALOG_COLUMN_TYPES, FONTS, MATURITY, MILESTONE_STATUS, NOTE_JOBS, NOTE_TYPES, PROJECT_MODES, TASK_STATUS } from './model.js';
 import { sealedFor } from './sealed.js';
 import { FIELDS, type TextKind } from './sealedFields.js';
 import { tx } from './i18n/index.js';
@@ -109,6 +109,12 @@ export const refineStatusBody = z
 /** One emoji, or empty. Joined emoji are longer than they look. */
 const icon = text(16).describe('One emoji, or empty');
 
+const job = z
+  .enum(NOTE_JOBS)
+  .describe(
+    'What a text page does for its reader: links = saved links to open later, todo = a to-do list, meeting = notes whose action items become tasks, journal = one subpage per day. Empty = an ordinary page, plain = one that is never to be offered a job. See the guide, topic "pages", for how to write each',
+  );
+
 export const catalogColumns = z
   .array(z.object({ id: z.string().min(1).max(40), name: text(100), type: z.enum(CATALOG_COLUMN_TYPES) }))
   .max(40);
@@ -170,6 +176,7 @@ export const createSchemas = {
     /** The page it sits under; must belong to the same project. */
     parentId: id.nullable().optional(),
     type: z.enum(['page', 'canvas']).optional().describe('canvas = an endless surface to draw on; only people draw there. It cannot be changed later'),
+    job: job.optional(),
     icon: icon.optional(),
     title: title.optional(),
     desc: desc.optional(),
@@ -255,7 +262,7 @@ export const patchSchemas = {
   catalog: z
     .object({ name: title, columns: catalogColumns, rows: catalogRows, view: z.enum(['table', 'cards']) })
     .partial(),
-  note: z.object({ title, desc, icon, parentId: id.nullable(), order: z.number() }).partial(),
+  note: z.object({ title, desc, icon, job, parentId: id.nullable(), order: z.number() }).partial(),
 } satisfies Record<Kind, z.ZodType>;
 
 /** Jede Änderung nennt die Version, auf der sie beruht – sonst 409. */

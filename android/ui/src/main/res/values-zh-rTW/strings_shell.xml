@@ -77,9 +77,6 @@
     <string name="new_project_in">%1$s 的新子專案</string>
     <string name="project_name">專案名稱</string>
     <string name="project_for">用途為何？</string>
-    <string name="mode_both">任務與頁面</string>
-    <string name="mode_tasks">僅任務</string>
-    <string name="mode_notes">僅頁面</string>
     <string name="create">建立</string>
     <string name="first_project">您的第一個專案</string>
     <string name="first_project_lead">選擇它包含的內容，然後為它命名。</string>

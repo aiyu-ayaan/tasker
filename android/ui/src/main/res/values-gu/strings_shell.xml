@@ -77,9 +77,6 @@
     <string name="new_project_in">%1$s નો નવો પેટા-પ્રોજેક્ટ</string>
     <string name="project_name">પ્રોજેક્ટનું નામ</string>
     <string name="project_for">તે શેના માટે છે?</string>
-    <string name="mode_both">કાર્યો અને પૃષ્ઠો</string>
-    <string name="mode_tasks">ફક્ત કાર્યો</string>
-    <string name="mode_notes">ફક્ત પૃષ્ઠો</string>
     <string name="create">બનાવો</string>
     <string name="first_project">તમારો પ્રથમ પ્રોજેક્ટ</string>
     <string name="first_project_lead">તેમાં શું રાખવું તે પસંદ કરો, પછી તેને નામ આપો.</string>

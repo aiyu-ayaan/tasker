@@ -11,6 +11,7 @@ import { knowDwell, useStore } from './store.js';
 const SAID = 'tasker.dwell';
 let started: { target: string; dwell: Promise<Dwell> } | null = null;
 let counts = false;
+let who = '';
 
 const clientOf = (s: DwellState): Promise<Dwell> => {
   const target = `${s.url} ${s.appKey}`;
@@ -36,6 +37,7 @@ export function dwellSteps(before: string | null, me: string, s: Pick<DwellState
 
 /** At the start, and whenever the answer or the setup changes. */
 export async function followDwell(s: DwellState | null | undefined, me: string): Promise<void> {
+  who = me;
   counts = !!s?.analytics && s.agreed === true;
   // Switched off on the server: what was agreed to ends here too.
   if (!s) {
@@ -43,16 +45,22 @@ export async function followDwell(s: DwellState | null | undefined, me: string):
     started = null;
     return;
   }
+  // The library asks its server for settings as soon as it starts: before a yes it does not start.
+  if (!counts && !started) return;
   const dwell = await clientOf(s);
+  tell(dwell, s, me);
+  if (counts && s.linked) {
+    const { token } = await api.dwellToken().catch(() => ({ token: null }));
+    if (token && counts) dwell.identify(token);
+  }
+}
+
+function tell(dwell: Dwell, s: DwellState, me: string): void {
   const step = dwellSteps(localStorage.getItem(SAID), me, s);
   if (step.reset) dwell.reset();
   if (step.consent !== null) dwell.setConsent(step.consent);
   if (step.said) localStorage.setItem(SAID, step.said);
   else localStorage.removeItem(SAID);
-  if (counts && s.linked) {
-    const { token } = await api.dwellToken().catch(() => ({ token: null }));
-    if (token && counts) dwell.identify(token);
-  }
 }
 
 /** `about`: ids of what it happened in. Of an encrypted project nothing is counted. */
@@ -65,6 +73,8 @@ export async function giveFeedback(kind?: 'rating'): Promise<void> {
   const s = useStore.getState().boot?.dwell;
   if (!s?.feedback) return;
   const [dwell, { openFeedback }] = await Promise.all([clientOf(s), import('dwell-sdk/feedback')]);
+  // The form may be what starts the library: an earlier yes it has kept must not outlive a later no.
+  tell(dwell, s, who);
   openFeedback(dwell, kind ? { kind } : {});
 }
 

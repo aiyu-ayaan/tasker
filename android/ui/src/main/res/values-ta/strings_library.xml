@@ -74,6 +74,7 @@
     <string name="theme_dark">இருள்</string>
     <string name="appearance">தோற்றம்</string>
     <string name="appearance_hint">தீம், எழுத்துரு, பக்கங்களின் பெயர்கள்</string>
+    <string name="language">மொழி</string>
     <string name="theme">தீம்</string>
     <string name="font">உரைகளுக்கான எழுத்துரு</string>
     <string name="heading_titles">பக்கங்களின் முதல் தலைப்புக்குப் பின் பெயரிடுங்கள்</string>

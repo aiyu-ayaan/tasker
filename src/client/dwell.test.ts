@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
 Object.assign(globalThis, { location: { pathname: '/', search: '', hash: '' }, localStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined }, sessionStorage: { getItem: () => null } });
-const { dwellSteps } = await import('./dwell.js');
+const { dwellSteps, followDwell } = await import('./dwell.js');
 const { changesOf } = await import('../shared/dwell.js');
 
 it('tells the library an answer once, and never one person’s to another', () => {
@@ -31,4 +31,18 @@ it('a change is counted by what was done, never by what was written', () => {
     { action: 'edit', kind: 'task', field: 'title', count: 1 },
     { action: 'trash', kind: 'note', count: 2 },
   ]);
+});
+
+it('vor einem Ja erfährt das Dwell nichts', async () => {
+  const asked: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: unknown) => (asked.push(String(url)), new Response('{}'))) as typeof fetch;
+  try {
+    const setup = { url: 'https://dwell.example', appKey: 'key', analytics: true, feedback: true, linked: false, askFeedback: false };
+    for (const agreed of [null, false]) await followDwell({ ...setup, agreed }, 'a');
+    await new Promise((r) => setTimeout(r, 500));
+    assert.deepEqual(asked, []);
+  } finally {
+    globalThis.fetch = real;
+  }
 });

@@ -77,9 +77,6 @@
     <string name="new_project_in">%1$s の新しいサブプロジェクト</string>
     <string name="project_name">プロジェクト名</string>
     <string name="project_for">用途は？</string>
-    <string name="mode_both">タスクとページ</string>
-    <string name="mode_tasks">タスクのみ</string>
-    <string name="mode_notes">ページのみ</string>
     <string name="create">作成</string>
     <string name="first_project">最初のプロジェクト</string>
     <string name="first_project_lead">含める内容を選んで、名前を付けてください。</string>

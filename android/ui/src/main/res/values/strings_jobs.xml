@@ -1,0 +1,57 @@
+<resources>
+    <!-- Pages with a job. English only for now, see $4144 in Tasker. -->
+    <string name="job_links">Links</string>
+    <string name="job_todo">To-do list</string>
+    <string name="job_meeting">Meeting</string>
+    <string name="job_journal">Journal</string>
+    <string name="job_plain">Ordinary page</string>
+    <string name="job_this_page_is">This page is</string>
+    <string name="job_use_again">Use this again</string>
+    <string name="job_date">Date</string>
+    <string name="job_people">People</string>
+    <string name="job_notes">Notes</string>
+    <string name="job_decisions">Decisions</string>
+    <string name="job_action_items">Action items</string>
+    <string name="job_another">Another page like the last ones here: %1$s?</string>
+    <string name="job_offer_links">Make this a link list?</string>
+    <string name="job_offer_todo">Make this a to-do list?</string>
+    <plurals name="job_offer_tasks">
+        <item quantity="one">Turn %1$d action item into a task?</item>
+        <item quantity="other">Turn %1$d action items into tasks?</item>
+    </plurals>
+    <string name="job_yes">Yes</string>
+    <string name="job_no">No</string>
+    <string name="job_fill_in">Fill in</string>
+    <string name="job_skip">Skip</string>
+    <string name="job_links_empty">Paste a link, or share one to Tasker, and it is saved here.</string>
+    <string name="job_all_opened">You have opened every link here.</string>
+    <plurals name="job_not_opened">
+        <item quantity="one">%1$d link not opened yet</item>
+        <item quantity="other">%1$d links not opened yet</item>
+    </plurals>
+    <string name="job_another_one">Another one</string>
+    <string name="job_done_of">%1$d of %2$d done</string>
+    <string name="job_show_done">Show done</string>
+    <string name="job_hide_done">Hide done</string>
+    <plurals name="job_still_open">
+        <item quantity="one">%1$d to-do open</item>
+        <item quantity="other">%1$d to-dos open</item>
+    </plurals>
+    <plurals name="job_actions_open">
+        <item quantity="one">%1$d open action item</item>
+        <item quantity="other">%1$d open action items</item>
+    </plurals>
+    <string name="job_make_tasks">Make tasks of them</string>
+    <plurals name="job_left_open">
+        <item quantity="one">%1$d thing left open on the last day</item>
+        <item quantity="other">%1$d things left open on the last day</item>
+    </plurals>
+    <string name="job_open_today">Open today</string>
+    <string name="job_start_today">Start today</string>
+    <string name="job_bring_over">Bring them over</string>
+    <string name="job_save_to">Save to</string>
+    <string name="job_new_links_page">New page for links</string>
+    <string name="job_saved_links">Saved links</string>
+    <string name="job_link_saved">Link saved in “%1$s”</string>
+    <string name="job_nowhere">There is no project here that you can write in.</string>
+</resources>

@@ -74,6 +74,7 @@
     <string name="theme_dark">Dunkel</string>
     <string name="appearance">Darstellung</string>
     <string name="appearance_hint">Design, Schriftart, Seitennamen</string>
+    <string name="language">Sprache</string>
     <string name="theme">Farbschema</string>
     <string name="font">Schriftart für Texte</string>
     <string name="heading_titles">Seiten nach ihrer ersten Überschrift benennen</string>

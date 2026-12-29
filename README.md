@@ -19,7 +19,7 @@ Working alone? The desktop app will also run without a server, from the next rel
 
 </div>
 
-Tasker is in alpha. Expect rough edges and back up your data.
+Back up your data before you update.
 
 ![The plan of a project: a release, its milestone and tasks](docs/screenshots/web-plan.png)
 
@@ -218,10 +218,10 @@ images, add `docker-compose.override.yml`:
 ```yaml
 services:
   tasker:
-    image: ghcr.io/aiyu-ayaan/tasker:alpha
+    image: ghcr.io/aiyu-ayaan/tasker:latest
     pull_policy: always
   live:
-    image: ghcr.io/aiyu-ayaan/tasker-live:alpha
+    image: ghcr.io/aiyu-ayaan/tasker-live:latest
     pull_policy: always
 ```
 

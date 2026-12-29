@@ -16,6 +16,7 @@ import type {
   Catalog,
   Maturity,
   Note,
+  NoteJob,
   Pillar,
   Term,
 } from '../shared/model.js';
@@ -2470,9 +2471,9 @@ function signRow(ctx: DbCtx, r: Omit<TrashRowData, 'sig'>): string {
 const sameText = (a: string, b: string): boolean =>
   a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-/** Läuft beim Start: alles, was die Frist überschritten hat, ist endgültig weg. */
-export function expireTrash(ctx: DbCtx, days = TRASH_DAYS): number {
-  const limit = new Date(Date.now() - days * 864e5).toISOString();
+/** Alles, was die Frist überschritten hat, ist endgültig weg. Wann das läuft, steht in `trash.ts`. */
+export function expireTrash(ctx: DbCtx, days = TRASH_DAYS, now = Date.now()): number {
+  const limit = new Date(now - days * 864e5).toISOString();
   return ctx.sqlite.transaction(() => {
     const rows = ctx.sqlite
       .prepare('SELECT kind, payload FROM trash WHERE deleted_at < ?')
@@ -2869,12 +2870,12 @@ type CatalogRow = {
 };
 
 type NoteRow = {
-  id: string; version: number; project_id: string; parent_id: string | null; type: 'page' | 'canvas'; icon: string; title: string;
+  id: string; version: number; project_id: string; parent_id: string | null; type: 'page' | 'canvas'; job: NoteJob; icon: string; title: string;
   desc: string; sort_order: number; updated_at: string;
 };
 const toNote = (r: NoteRow): Note => ({
   id: r.id, version: r.version, projectId: r.project_id, parentId: r.parent_id, icon: r.icon, title: r.title,
-  type: r.type, desc: r.desc, order: r.sort_order, updatedAt: r.updated_at,
+  type: r.type, job: r.job, desc: r.desc, order: r.sort_order, updatedAt: r.updated_at,
 });
 
 const toPillar = (r: PillarRow): Pillar => ({

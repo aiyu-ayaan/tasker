@@ -80,7 +80,7 @@ const messages = () => catalog;
 
 /** Looks up a message in the active catalog (falling back to English) and fills `{0}` placeholders. */
 function t(key, ...args) {
-  const text = catalog[key] ?? en[key] ?? key;
+  const text = catalog[key] || en[key] || key;
   return text.replace(/\{(\d+)\}/g, (m, i) => String(args[Number(i)] ?? m));
 }
 
