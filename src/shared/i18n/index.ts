@@ -177,6 +177,44 @@ export function languageName(tag: string): string {
   }
 }
 
+const format = (template: string, args: readonly unknown[]): string =>
+  template.replace(/\{(\d+)\}/g, (m, i) => String(args[Number(i)] ?? m));
+
+const pluralRulesCache = new Map<string, Intl.PluralRules>();
+
+function getPluralRules(tag: string): Intl.PluralRules {
+  let rules = pluralRulesCache.get(tag);
+  if (!rules) {
+    try {
+      rules = new Intl.PluralRules(tag);
+    } catch {
+      rules = new Intl.PluralRules('en');
+    }
+    pluralRulesCache.set(tag, rules);
+  }
+  return rules;
+}
+
+/** Returns the CLDR plural category (`zero`, `one`, `two`, `few`, `many`, `other`) for `count`. */
+export function pluralCategory(count: number, tag: string = activeLanguage): Intl.LDMLPluralRule {
+  return getPluralRules(tag).select(count);
+}
+
 export function tx(key: Key, ...args: unknown[]): string {
-  return (table[key] ?? en[key]).replace(/\{(\d+)\}/g, (m, i) => String(args[Number(i)] ?? m));
+  return format(table[key] ?? en[key], args);
+}
+
+/**
+ * Formats a pluralized message by looking up `${baseKey}_${category}` (`zero`/`one`/`two`/`few`/`many`/`other`),
+ * falling back to `${baseKey}_other`, then `${baseKey}` in the active catalog and English.
+ * `{0}` receives `count`, and `{1}`, `{2}`, ... receive `args`.
+ */
+export function txPlural(baseKey: string, count: number, ...args: unknown[]): string {
+  const category = pluralCategory(count);
+  const candidates = [`${baseKey}_${category}`, `${baseKey}_other`, baseKey] as Key[];
+  const template =
+    candidates.map((k) => table[k]).find((v) => v !== undefined) ??
+    candidates.map((k) => en[k]).find((v) => v !== undefined) ??
+    baseKey;
+  return format(template, [count, ...args]);
 }

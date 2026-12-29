@@ -8,9 +8,11 @@ import {
   getLocaleChoice,
   isRtl,
   languageName,
+  pluralCategory,
   resolveLanguage,
   setLocale,
   tx,
+  txPlural,
 } from './index.js';
 
 describe('i18n infrastructure', () => {
@@ -90,5 +92,26 @@ describe('i18n infrastructure', () => {
     assert.ok(languageName('es').length > 0);
     assert.equal(tx('settings.title'), 'Settings');
     assert.equal(tx('settings.connectedAs', 'a@b.c'), 'You can sign in as a@b.c.');
+  });
+
+  it('selects CLDR plural categories for complex languages and formats txPlural', async () => {
+    assert.equal(pluralCategory(1, 'en'), 'one');
+    assert.equal(pluralCategory(2, 'en'), 'other');
+    assert.equal(pluralCategory(0, 'ar'), 'zero');
+    assert.equal(pluralCategory(1, 'ar'), 'one');
+    assert.equal(pluralCategory(2, 'ar'), 'two');
+    assert.equal(pluralCategory(3, 'ar'), 'few');
+    assert.equal(pluralCategory(11, 'ar'), 'many');
+    assert.equal(pluralCategory(1, 'ru'), 'one');
+    assert.equal(pluralCategory(2, 'ru'), 'few');
+    assert.equal(pluralCategory(5, 'ru'), 'many');
+    assert.equal(pluralCategory(1, 'pl'), 'one');
+    assert.equal(pluralCategory(2, 'pl'), 'few');
+    assert.equal(pluralCategory(5, 'pl'), 'many');
+    assert.equal(pluralCategory(0, 'hi'), 'one');
+    assert.equal(pluralCategory(2, 'hi'), 'other');
+
+    // Falls back cleanly to base key when _one/_other variants are not defined
+    assert.equal(txPlural('diagrams.count', 5), 'Diagrams: 5');
   });
 });
