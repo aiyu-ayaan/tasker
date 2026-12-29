@@ -7,4 +7,5 @@
     <string name="clear_selection">انتخاب صاف کریں</string>
     <string name="group_selected">نئے ٹاسک کے تحت گروپ کریں</string>
     <string name="session_ended_text">آپ کا سیشن ختم ہو گیا ہے۔ جاری رکھنے کے لیے دوبارہ سائن ان کریں۔</string>
+    <string name="create_ask_ai">AI بنائیں اور پوچھیں۔</string>
 </resources>

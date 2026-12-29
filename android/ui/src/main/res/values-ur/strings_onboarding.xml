@@ -41,4 +41,11 @@
     <string name="whose_taken">اس ای میل کے ساتھ پہلے سے ایک اکاؤنٹ موجود ہے۔ %1$s کو منسلک کرنے کے لیے اس میں ایک بار سائن ان کریں۔ اگر اس کا کوئی پاس ورڈ نہیں ہے، تو اپنے معمول کے طریقے سے سائن ان کریں، پھر ترتیبات میں %1$s کو منسلک کریں۔</string>
     <string name="whose_connect">منسلک کریں اور سائن ان کریں</string>
     <string name="whose_new">میں یہاں نیا ہوں: اکاؤنٹ بنائیں</string>
+    <string name="landing_title_both">آپ کا منصوبہ، آپ کے اپنے ہاتھ میں</string>
+    <string name="landing_lead_both">کام، ریلیز اور صفحات، آپ کے لیے یا چند لوگوں کے لیے جو مل کر کچھ بناتے ہیں۔</string>
+    <string name="alone_down_title">ٹاسکر شروع نہیں ہوا۔</string>
+    <string name="alone_down">آپ کے پروجیکٹس کو اس ڈیوائس پر رکھنے والا حصہ جواب نہیں دیتا۔ آپ نے جو کچھ بھی لکھا ہے وہ ضائع نہیں ہوا۔</string>
+    <string name="alone_leave">ابتدائی صفحہ پر واپس جائیں۔</string>
+    <string name="landing_alone">اسے اس ڈیوائس پر اکیلے استعمال کریں۔</string>
+    <string name="landing_alone_hint">کوئی سرور اور کوئی اکاؤنٹ نہیں۔ GitHub آپ کے پروجیکٹس کو آلات کے درمیان اپ ٹو ڈیٹ رکھ سکتا ہے۔</string>
 </resources>
