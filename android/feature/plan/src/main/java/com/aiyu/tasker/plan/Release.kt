@@ -150,9 +150,9 @@ private fun ChangelogBlock(state: TaskerState, ws: Workspace, r: Release, may: B
     if (log.undecided.isNotEmpty()) {
         Hint(pluralStringResource(R.plurals.undecided, log.undecided.size, log.undecided.size))
         Column {
-            for (x in log.undecided) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(titleOf(x.title), Modifier.weight(1f))
-                if (may) {
+            for (x in log.undecided) FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(titleOf(x.title), Modifier.padding(end = 8.dp))
+                if (may) Row {
                     TextButton({ t.patch("task", x.id, mapOf("changelog" to JsonPrimitive(x.title))) }) { Text(stringResource(R.string.take_title)) }
                     TextButton({ t.patch("task", x.id, mapOf("changelogSkip" to JsonPrimitive(true))) }) { Text(stringResource(R.string.technical)) }
                 }

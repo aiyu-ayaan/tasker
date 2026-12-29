@@ -82,8 +82,8 @@ fun EmptyState(icon: ImageVector, title: String, text: String? = null, modifier:
     }
 
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, count: String? = null, action: (@Composable () -> Unit)? = null) = Row(
-    modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+fun SectionTitle(text: String, modifier: Modifier = Modifier, count: String? = null, action: (@Composable () -> Unit)? = null) = FlowRow(
+    modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically,
 ) {
     Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     if (count != null) Text(count, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
