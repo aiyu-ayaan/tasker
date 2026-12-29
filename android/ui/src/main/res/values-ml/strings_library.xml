@@ -178,4 +178,13 @@
     <string name="usage_send_hint">ഒരു പ്രശ്നം റിപ്പോർട്ട് ചെയ്യുക, ഒരു ആശയം പറയുക അല്ലെങ്കിൽ റേറ്റിംഗ് നൽകുക.</string>
     <string name="usage_write">എഴുതുക</string>
     <string name="usage_restart">ഈ സെർവറിലേക്ക് എഴുതാൻ ആപ്പ് അടച്ച് വീണ്ടും തുറക്കുക.</string>
+    <string name="on_device">ഈ ഉപകരണത്തിൽ</string>
+    <string name="on_device_name">ടാസ്‌കറിൽ നിങ്ങളുടെ പേര്</string>
+    <string name="on_device_short">നിങ്ങൾക്കായി മാത്രം, ഒരു സെർവർ ഇല്ലാതെ</string>
+    <string name="on_device_hint">എല്ലാം ഈ ആപ്പിൽ സംഭരിച്ചിരിക്കുന്നു. നിങ്ങൾ ഇത് അൺഇൻസ്റ്റാൾ ചെയ്താൽ, GitHub സൂക്ഷിക്കുന്നത് മാത്രമേ അവശേഷിക്കുന്നുള്ളൂ. പകരം നിങ്ങൾക്ക് ഒരു സെർവർ ഉപയോഗിക്കാനും പിന്നീട് തിരികെ വരാനും കഴിയും: ഇവിടെയുള്ളത് നിലനിൽക്കും.</string>
+    <string name="on_device_leave">പകരം ഒരു സെർവർ ഉപയോഗിക്കുക</string>
+    <string name="new_drawing">പുതിയ ഡ്രോയിംഗ്</string>
+    <string name="drawing_name">ഡ്രോയിംഗിൻ്റെ പേര്</string>
+    <string name="no_drawings">ഇതുവരെ ഡ്രോയിംഗുകളൊന്നുമില്ല</string>
+    <string name="no_drawings_hint">ഇവിടെ ഒരെണ്ണം സൃഷ്‌ടിക്കുക, അല്ലെങ്കിൽ ഒരു ടാസ്‌ക്കിൻ്റെ വിവരണത്തിലേക്ക് ഒരെണ്ണം ചേർക്കുക. പുതിയ ഒരാൾക്ക് സ്വന്തമായി ഒരു ചുമതല ലഭിക്കുന്നു.</string>
 </resources>

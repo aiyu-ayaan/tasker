@@ -137,4 +137,11 @@
     <string name="pane_rail">દ્રશ્યો</string>
     <string name="pane_main">મુખ્ય ભાગ</string>
     <string name="pane_side">બાજુમાં ખોલેલ</string>
+    <string name="view_drawings">રેખાંકનો</string>
+    <string name="about_single_user">સિંગલ-યુઝર વર્ઝન</string>
+    <string name="about_single_user_hint">તમારા એકલા માટે: કોઈ એકાઉન્ટ્સ અને કોઈ શેરિંગ નહીં. જો તમે તેને ચાલુ કરો તો આ ઉપકરણ અને GitHub પર બધું સંગ્રહિત છે.</string>
+    <string name="fetching">સર્વરમાંથી નવીનતમ સ્થિતિ મેળવી રહ્યાં છીએ</string>
+    <string name="note_types_both">બંને</string>
+    <string name="note_types_page">નોંધો</string>
+    <string name="note_types_canvas">કેનવાસ</string>
 </resources>

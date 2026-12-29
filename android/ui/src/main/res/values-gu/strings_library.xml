@@ -177,4 +177,13 @@
     <string name="usage_send_hint">સમસ્યાની જાણ કરો, વિચાર જણાવો અથવા રેટિંગ આપો.</string>
     <string name="usage_write">લખો</string>
     <string name="usage_restart">આ સર્વર પર લખવા માટે ઍપ બંધ કરો અને ફરી ખોલો.</string>
+    <string name="on_device">આ ઉપકરણ પર</string>
+    <string name="on_device_name">Tasker માં તમારું નામ</string>
+    <string name="on_device_short">તમારા માટે એકલા, સર્વર વિના</string>
+    <string name="on_device_hint">આ એપમાં બધું જ સંગ્રહિત છે. જો તમે તેને અનઇન્સ્ટોલ કરો છો, તો GitHub જે રાખે છે તે જ બાકી રહે છે. તમે તેના બદલે સર્વરનો ઉપયોગ કરી શકો છો અને પછીથી પાછા આવી શકો છો: અહીં જે છે તે રહે છે.</string>
+    <string name="on_device_leave">તેના બદલે સર્વરનો ઉપયોગ કરો</string>
+    <string name="new_drawing">નવું ચિત્ર</string>
+    <string name="drawing_name">ડ્રોઇંગનું નામ</string>
+    <string name="no_drawings">હજુ સુધી કોઈ રેખાંકનો નથી</string>
+    <string name="no_drawings_hint">અહીં એક બનાવો, અથવા કાર્યના વર્ણનમાં એક ઉમેરો. નવાને પોતાનું કાર્ય મળે છે.</string>
 </resources>

@@ -138,4 +138,11 @@
     <string name="pane_rail">ವೀಕ್ಷಣೆಗಳು</string>
     <string name="pane_main">ಮುಖ್ಯ ಭಾಗ</string>
     <string name="pane_side">ಪಕ್ಕದಲ್ಲಿ ತೆರೆಯಲಾಗಿದೆ</string>
+    <string name="view_drawings">ರೇಖಾಚಿತ್ರಗಳು</string>
+    <string name="about_single_user">ಏಕ-ಬಳಕೆದಾರ ಆವೃತ್ತಿ</string>
+    <string name="about_single_user_hint">ನಿಮಗಾಗಿ ಮಾತ್ರ: ಖಾತೆಗಳಿಲ್ಲ ಮತ್ತು ಹಂಚಿಕೆಯಿಲ್ಲ. ನೀವು ಅದನ್ನು ಆನ್ ಮಾಡಿದರೆ ಎಲ್ಲವನ್ನೂ ಈ ಸಾಧನದಲ್ಲಿ ಮತ್ತು GitHub ನಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಗುತ್ತದೆ.</string>
+    <string name="fetching">ಸರ್ವರ್‌ನಿಂದ ಹೊಸ ಸ್ಥಿತಿಯನ್ನು ಪಡೆಯಲಾಗುತ್ತಿದೆ</string>
+    <string name="note_types_both">ಎರಡೂ</string>
+    <string name="note_types_page">ಟಿಪ್ಪಣಿಗಳು</string>
+    <string name="note_types_canvas">ಕ್ಯಾನ್ವಾಸ್</string>
 </resources>

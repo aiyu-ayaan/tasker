@@ -172,4 +172,11 @@
     <string name="ai_casual">અનૌપચારિક</string>
     <string name="ai_direct">સીધું</string>
     <string name="editor_cannot_read">વાંચી શકાતું નથી</string>
+    <string name="editor_diagram">ડાયાગ્રામ</string>
+    <string name="editor_diagram_alt">ડાયાગ્રામ: %1$s</string>
+    <string name="editor_diagram_large">મોટા બતાવો</string>
+    <string name="editor_diagram_bad">આ હજુ સુધી દોરી શકાતું નથી: %1$s</string>
+    <string name="ai_describe">વર્ણન લખો</string>
+    <string name="ai_title">શીર્ષક સુધારો</string>
+    <string name="ai_use_title">શીર્ષક તરીકે ઉપયોગ કરો</string>
 </resources>

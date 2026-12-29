@@ -172,4 +172,11 @@
     <string name="ai_casual">సాధారణ</string>
     <string name="ai_direct">సూటిగా</string>
     <string name="editor_cannot_read">చదవలేకపోతోంది</string>
+    <string name="editor_diagram">రేఖాచిత్రం</string>
+    <string name="editor_diagram_alt">రేఖాచిత్రం: %1$s</string>
+    <string name="editor_diagram_large">పెద్దగా చూపించు</string>
+    <string name="editor_diagram_bad">ఇది ఇంకా డ్రా చేయబడలేదు: %1$s</string>
+    <string name="ai_describe">వివరణ వ్రాయండి</string>
+    <string name="ai_title">టైటిల్‌ని మెరుగుపరచండి</string>
+    <string name="ai_use_title">శీర్షికగా ఉపయోగించండి</string>
 </resources>

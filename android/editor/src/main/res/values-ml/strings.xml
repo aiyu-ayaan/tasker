@@ -173,4 +173,11 @@
     <string name="ai_casual">സാധാരണ</string>
     <string name="ai_direct">നേരിട്ടുള്ളത്</string>
     <string name="editor_cannot_read">വായിക്കാൻ കഴിയില്ല</string>
+    <string name="editor_diagram">ഡയഗ്രം</string>
+    <string name="editor_diagram_alt">ഡയഗ്രം: %1$s</string>
+    <string name="editor_diagram_large">വലുതായി കാണിക്കുക</string>
+    <string name="editor_diagram_bad">ഇത് ഇനിയും വരയ്ക്കാൻ കഴിയില്ല: %1$s</string>
+    <string name="ai_describe">വിവരണം എഴുതുക</string>
+    <string name="ai_title">തലക്കെട്ട് മെച്ചപ്പെടുത്തുക</string>
+    <string name="ai_use_title">തലക്കെട്ടായി ഉപയോഗിക്കുക</string>
 </resources>

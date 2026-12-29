@@ -41,4 +41,11 @@
     <string name="whose_taken">ਇਸ ਈਮੇਲ ਵਾਲਾ ਖਾਤਾ ਪਹਿਲਾਂ ਹੀ ਮੌਜੂਦ ਹੈ। %1$s ਨੂੰ ਜੋੜਨ ਲਈ ਇੱਕ ਵਾਰ ਉਸ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ। ਜੇ ਇਸਦਾ ਕੋਈ ਪਾਸਵਰਡ ਨਹੀਂ ਹੈ, ਤਾਂ ਆਮ ਵਾਂਗ ਸਾਈਨ ਇਨ ਕਰੋ, ਫਿਰ ਸੈਟਿੰਗਾਂ ਵਿੱਚ %1$s ਨੂੰ ਜੋੜੋ।</string>
     <string name="whose_connect">ਜੋੜੋ ਅਤੇ ਸਾਈਨ ਇਨ ਕਰੋ</string>
     <string name="whose_new">ਮੈਂ ਇੱਥੇ ਨਵਾਂ ਹਾਂ: ਖਾਤਾ ਬਣਾਓ</string>
+    <string name="landing_title_both">ਤੁਹਾਡੀ ਯੋਜਨਾ, ਤੁਹਾਡੇ ਆਪਣੇ ਹੱਥਾਂ ਵਿੱਚ</string>
+    <string name="landing_lead_both">ਕਾਰਜ, ਰੀਲੀਜ਼ ਅਤੇ ਪੰਨੇ, ਤੁਹਾਡੇ ਇਕੱਲੇ ਜਾਂ ਕੁਝ ਲੋਕਾਂ ਲਈ ਜੋ ਇਕੱਠੇ ਕੁਝ ਬਣਾਉਂਦੇ ਹਨ।</string>
+    <string name="alone_down_title">ਟਾਸਕਰ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋਇਆ</string>
+    <string name="alone_down">ਉਹ ਹਿੱਸਾ ਜੋ ਤੁਹਾਡੇ ਪ੍ਰੋਜੈਕਟਾਂ ਨੂੰ ਇਸ ਡਿਵਾਈਸ \'ਤੇ ਰੱਖਦਾ ਹੈ ਜਵਾਬ ਨਹੀਂ ਦਿੰਦਾ. ਜੋ ਕੁਝ ਵੀ ਤੁਸੀਂ ਲਿਖਿਆ ਹੈ ਉਹ ਗੁਆਚਿਆ ਨਹੀਂ ਹੈ।</string>
+    <string name="alone_leave">ਸ਼ੁਰੂਆਤੀ ਪੰਨੇ \'ਤੇ ਵਾਪਸ ਜਾਓ</string>
+    <string name="landing_alone">ਇਸ ਨੂੰ ਇਸ ਡਿਵਾਈਸ \'ਤੇ ਇਕੱਲੇ ਵਰਤੋ</string>
+    <string name="landing_alone_hint">ਕੋਈ ਸਰਵਰ ਅਤੇ ਕੋਈ ਖਾਤਾ ਨਹੀਂ। GitHub ਡਿਵਾਈਸਾਂ ਵਿਚਕਾਰ ਤੁਹਾਡੇ ਪ੍ਰੋਜੈਕਟਾਂ ਨੂੰ ਅੱਪ ਟੂ ਡੇਟ ਰੱਖ ਸਕਦਾ ਹੈ।</string>
 </resources>

@@ -41,4 +41,11 @@
     <string name="whose_taken">এই ইমেইলে ইতিমধ্যেই একটি অ্যাকাউন্ট আছে। %1$s সংযুক্ত করতে একবার তাতে সাইন ইন করুন। যদি এর কোনো পাসওয়ার্ড না থাকে, সাধারণভাবে যেভাবে সাইন ইন করেন সেভাবে করুন, তারপর সেটিংসে %1$s সংযুক্ত করুন।</string>
     <string name="whose_connect">সংযুক্ত করে সাইন ইন করুন</string>
     <string name="whose_new">আমি এখানে নতুন: একটি অ্যাকাউন্ট তৈরি করুন</string>
+    <string name="landing_title_both">আপনার পরিকল্পনা, আপনার নিজের হাতে</string>
+    <string name="landing_lead_both">টাস্ক, রিলিজ এবং পৃষ্ঠাগুলি, আপনার একা বা কিছু লোকের জন্য যারা একসাথে কিছু তৈরি করে।</string>
+    <string name="alone_down_title">টাস্কর শুরু হয়নি</string>
+    <string name="alone_down">এই ডিভাইসে আপনার প্রকল্পগুলি রাখে এমন অংশটি উত্তর দেয় না। আপনার লেখা কিছুই হারিয়ে যায়নি।</string>
+    <string name="alone_leave">শুরু পৃষ্ঠায় ফিরে যান</string>
+    <string name="landing_alone">এই ডিভাইসে এটি একা ব্যবহার করুন</string>
+    <string name="landing_alone_hint">কোন সার্ভার এবং কোন অ্যাকাউন্ট নেই. GitHub ডিভাইসগুলির মধ্যে আপনার প্রকল্পগুলি আপ টু ডেট রাখতে পারে।</string>
 </resources>

@@ -8,4 +8,5 @@
     <string name="clear_selection">തിരഞ്ഞെടുപ്പ് മായ്ക്കുക</string>
     <string name="group_selected">പുതിയൊരു ടാസ്കിന് കീഴിൽ കൂട്ടിച്ചേർക്കുക</string>
     <string name="session_ended_text">നിങ്ങളുടെ സെഷൻ അവസാനിച്ചു. തുടരാൻ വീണ്ടും സൈൻ ഇൻ ചെയ്യുക.</string>
+    <string name="create_ask_ai">സൃഷ്ടിച്ച് AI-യോട് ചോദിക്കുക</string>
 </resources>

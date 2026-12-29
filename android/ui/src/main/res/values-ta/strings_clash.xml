@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">\"%1$s\" இரண்டு இடங்களில் மாற்றப்பட்டது</string>
+    <string name="clash_hint">%1$s: இரண்டு பதிப்புகளும் ஒரே விஷயத்தை மாற்றியுள்ளன. அது எதுவாக இருக்கும்?</string>
+    <string name="clash_gone">“%1$s” இப்போது இல்லை</string>
+    <string name="clash_gone_hint">நீங்கள் மாற்றும் போது அது நீக்கப்பட்டது அல்லது வேறு இடத்தில் காப்பகப்படுத்தப்பட்டது. உங்கள் மாற்றத்துடன் வைத்துக் கொள்ளலாமா அல்லது அப்படியே விட்டுவிடலாமா?</string>
+    <string name="clash_not_in_trash">இது நீங்கள் திறக்கக்கூடிய குப்பையில் இல்லை, எனவே அதை இங்கிருந்து கொண்டு வர முடியாது. உங்கள் பதிப்பு நகலெடுக்கப்படலாம்.</string>
+    <string name="clash_mine">உங்கள் பதிப்பு</string>
+    <string name="clash_theirs">மற்ற பதிப்பு</string>
+    <string name="clash_keep_mine">என்னுடையதை வைத்துக்கொள்</string>
+    <string name="clash_keep_theirs">மற்றதை வைத்திருங்கள்</string>
+    <string name="clash_keep_both">இரண்டையும் வைத்துக் கொள்ளுங்கள்</string>
+    <string name="clash_anew">புதிதாக எழுதுங்கள்</string>
+    <string name="clash_save_anew">இதை சேமிக்கவும்</string>
+    <string name="clash_keep">வைத்துக்கொள்ளுங்கள்</string>
+    <string name="clash_leave_deleted">அதை நீக்கி விடுங்கள்</string>
+    <string name="clash_later">பிறகு முடிவு செய்யுங்கள்</string>
+    <string name="clash_waiting">பதிப்புகளுக்கு இடையே முடிவு செய்யுங்கள் (%1$d)</string>
+    <string name="clash_more">%1$d இதற்குப் பிறகு முடிவு செய்ய வேண்டும்</string>
+    <string name="clash_copy_of">நகல்: %1$s</string>
+    <string name="clash_copy_other">அதை நகலெடுக்கவும்</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">விளக்கம்</string>
+    <string name="clash_place">இடம்</string>
+    <string name="clash_other">மற்ற விவரங்கள்</string>
+    <string name="clash_status">நிலை</string>
+    <string name="clash_group">குழு</string>
+    <string name="clash_project">திட்டம்</string>
+    <string name="clash_labels">லேபிள்கள்</string>
+    <string name="clash_yes">ஆம்</string>
+    <string name="clash_no">இல்லை</string>
+</resources>

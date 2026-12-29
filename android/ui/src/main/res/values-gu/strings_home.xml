@@ -7,4 +7,5 @@
     <string name="clear_selection">પસંદગી સાફ કરો</string>
     <string name="group_selected">નવા કાર્ય હેઠળ જૂથબદ્ધ કરો</string>
     <string name="session_ended_text">તમારું સત્ર સમાપ્ત થઈ ગયું છે. આગળ વધવા માટે ફરી સાઇન ઇન કરો.</string>
+    <string name="create_ask_ai">AI બનાવો અને પૂછો</string>
 </resources>

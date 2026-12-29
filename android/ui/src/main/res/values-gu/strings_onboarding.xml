@@ -41,4 +41,11 @@
     <string name="whose_taken">આ ઇમેઇલ સાથે પહેલેથી જ એક ખાતું છે. %1$s કનેક્ટ કરવા માટે તેમાં એકવાર સાઇન ઇન કરો. જો તેમાં કોઈ પાસવર્ડ ન હોય, તો તમે સામાન્ય રીતે કરો છો તેમ સાઇન ઇન કરો, પછી સેટિંગ્સમાં %1$s કનેક્ટ કરો.</string>
     <string name="whose_connect">કનેક્ટ કરો અને સાઇન ઇન કરો</string>
     <string name="whose_new">હું અહીં નવો છું: ખાતું બનાવો</string>
+    <string name="landing_title_both">તમારી યોજના, તમારા પોતાના હાથમાં</string>
+    <string name="landing_lead_both">કાર્યો, પ્રકાશનો અને પૃષ્ઠો, તમારા એકલા માટે અથવા થોડા લોકો માટે કે જેઓ સાથે મળીને કંઈક બનાવે છે.</string>
+    <string name="alone_down_title">ટાસ્કર શરૂ થયું નથી</string>
+    <string name="alone_down">તમારા પ્રોજેક્ટ્સને આ ઉપકરણ પર રાખે છે તે ભાગ જવાબ આપતો નથી. તમે જે લખ્યું છે તે કંઈ ખોવાઈ ગયું નથી.</string>
+    <string name="alone_leave">પ્રારંભ પૃષ્ઠ પર પાછા જાઓ</string>
+    <string name="landing_alone">આ ઉપકરણ પર તેનો એકલા ઉપયોગ કરો</string>
+    <string name="landing_alone_hint">કોઈ સર્વર નથી અને કોઈ એકાઉન્ટ નથી. GitHub તમારા પ્રોજેક્ટ્સને ઉપકરણો વચ્ચે અદ્યતન રાખી શકે છે.</string>
 </resources>

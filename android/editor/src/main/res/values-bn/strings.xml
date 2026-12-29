@@ -172,4 +172,11 @@
     <string name="ai_casual">স্বাভাবিক</string>
     <string name="ai_direct">সরাসরি</string>
     <string name="editor_cannot_read">পড়া যাচ্ছে না</string>
+    <string name="editor_diagram">ডায়াগ্রাম</string>
+    <string name="editor_diagram_alt">চিত্র: %1$s</string>
+    <string name="editor_diagram_large">বড় দেখান</string>
+    <string name="editor_diagram_bad">এটি এখনও আঁকা যাবে না: %1$s</string>
+    <string name="ai_describe">বর্ণনা লিখুন</string>
+    <string name="ai_title">শিরোনাম উন্নত করুন</string>
+    <string name="ai_use_title">শিরোনাম হিসাবে ব্যবহার করুন</string>
 </resources>

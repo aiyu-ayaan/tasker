@@ -173,4 +173,11 @@
     <string name="ai_casual">ಸಹಜ</string>
     <string name="ai_direct">ನೇರ</string>
     <string name="editor_cannot_read">ಓದಲಾಗುತ್ತಿಲ್ಲ</string>
+    <string name="editor_diagram">ರೇಖಾಚಿತ್ರ</string>
+    <string name="editor_diagram_alt">ರೇಖಾಚಿತ್ರ: %1$s</string>
+    <string name="editor_diagram_large">ದೊಡ್ಡದಾಗಿ ತೋರಿಸಿ</string>
+    <string name="editor_diagram_bad">ಇದನ್ನು ಇನ್ನೂ ಎಳೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ: %1$s</string>
+    <string name="ai_describe">ವಿವರಣೆಯನ್ನು ಬರೆಯಿರಿ</string>
+    <string name="ai_title">ಶೀರ್ಷಿಕೆಯನ್ನು ಸುಧಾರಿಸಿ</string>
+    <string name="ai_use_title">ಶೀರ್ಷಿಕೆಯಾಗಿ ಬಳಸಿ</string>
 </resources>

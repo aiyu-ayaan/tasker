@@ -8,4 +8,5 @@
     <string name="clear_selection">ಆಯ್ಕೆ ತೆರವುಗೊಳಿಸಿ</string>
     <string name="group_selected">ಹೊಸ ಕಾರ್ಯದ ಅಡಿಯಲ್ಲಿ ಗುಂಪು ಮಾಡಿ</string>
     <string name="session_ended_text">ನಿಮ್ಮ ಸೆಷನ್ ಕೊನೆಗೊಂಡಿದೆ. ಮುಂದುವರಿಯಲು ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.</string>
+    <string name="create_ask_ai">AI ಅನ್ನು ರಚಿಸಿ ಮತ್ತು ಕೇಳಿ</string>
 </resources>

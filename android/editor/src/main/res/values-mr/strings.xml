@@ -172,4 +172,11 @@
     <string name="ai_casual">सहज</string>
     <string name="ai_direct">थेट</string>
     <string name="editor_cannot_read">वाचता येत नाही</string>
+    <string name="editor_diagram">आकृती</string>
+    <string name="editor_diagram_alt">आकृती: %1$s</string>
+    <string name="editor_diagram_large">मोठे दाखवा</string>
+    <string name="editor_diagram_bad">हे अद्याप काढले जाऊ शकत नाही: %1$s</string>
+    <string name="ai_describe">वर्णन लिहा</string>
+    <string name="ai_title">शीर्षक सुधारा</string>
+    <string name="ai_use_title">शीर्षक म्हणून वापरा</string>
 </resources>

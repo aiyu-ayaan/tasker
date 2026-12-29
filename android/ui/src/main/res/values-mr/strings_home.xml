@@ -7,4 +7,5 @@
     <string name="clear_selection">निवड साफ करा</string>
     <string name="group_selected">नवीन कार्याखाली गट करा</string>
     <string name="session_ended_text">तुमचे सत्र संपले आहे. पुढे जाण्यासाठी पुन्हा साइन इन करा.</string>
+    <string name="create_ask_ai">AI तयार करा आणि विचारा</string>
 </resources>

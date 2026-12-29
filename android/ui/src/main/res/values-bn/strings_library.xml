@@ -177,4 +177,13 @@
     <string name="usage_send_hint">সমস্যা জানান, ধারণা দিন অথবা রেটিং দিন।</string>
     <string name="usage_write">লিখুন</string>
     <string name="usage_restart">এই সার্ভারে লিখতে অ্যাপটি বন্ধ করে আবার খুলুন।</string>
+    <string name="on_device">এই ডিভাইসে</string>
+    <string name="on_device_name">Tasker আপনার নাম</string>
+    <string name="on_device_short">আপনার জন্য একা, একটি সার্ভার ছাড়া</string>
+    <string name="on_device_hint">এই অ্যাপে সবকিছু সংরক্ষিত আছে। আপনি যদি এটি আনইনস্টল করেন তবে শুধুমাত্র গিটহাব যা রাখে তা অবশিষ্ট থাকে। আপনি পরিবর্তে একটি সার্ভার ব্যবহার করতে পারেন এবং পরে ফিরে আসতে পারেন: এখানে যা আছে তা থেকে যায়।</string>
+    <string name="on_device_leave">পরিবর্তে একটি সার্ভার ব্যবহার করুন</string>
+    <string name="new_drawing">নতুন অঙ্কন</string>
+    <string name="drawing_name">আঁকার নাম</string>
+    <string name="no_drawings">এখনও কোন অঙ্কন</string>
+    <string name="no_drawings_hint">এখানে একটি তৈরি করুন, অথবা একটি টাস্কের বিবরণে একটি যোগ করুন। একটি নতুন তার নিজস্ব একটি কাজ পায়.</string>
 </resources>

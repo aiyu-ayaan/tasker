@@ -177,4 +177,13 @@
     <string name="usage_send_hint">किसी समस्या की रिपोर्ट करें, कोई विचार बताएँ या रेटिंग दें।</string>
     <string name="usage_write">लिखें</string>
     <string name="usage_restart">इस सर्वर पर लिखने के लिए ऐप बंद करें और फिर से खोलें।</string>
+    <string name="on_device">इस डिवाइस पर</string>
+    <string name="on_device_name">टास्कर में आपका नाम</string>
+    <string name="on_device_short">अकेले आपके लिए, बिना सर्वर के</string>
+    <string name="on_device_hint">इस ऐप में सबकुछ स्टोर है. यदि आप इसे अनइंस्टॉल करते हैं, तो केवल GitHub जो रखता है वह बचता है। आप इसके बजाय सर्वर का उपयोग कर सकते हैं और बाद में वापस आ सकते हैं: जो यहां है वह रहता है।</string>
+    <string name="on_device_leave">इसके बजाय सर्वर का उपयोग करें</string>
+    <string name="new_drawing">नई ड्राइंग</string>
+    <string name="drawing_name">ड्राइंग का नाम</string>
+    <string name="no_drawings">अभी तक कोई चित्र नहीं</string>
+    <string name="no_drawings_hint">यहां एक बनाएं, या किसी कार्य के विवरण में एक जोड़ें। नये को अपना एक कार्य मिल जाता है।</string>
 </resources>

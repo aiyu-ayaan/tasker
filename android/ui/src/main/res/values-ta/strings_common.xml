@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">டாஸ்கர்</string>
+    <string name="back">மீண்டும்</string>
+    <string name="close">மூடு</string>
+    <string name="cancel">ரத்து செய்</string>
+    <string name="apply">விண்ணப்பிக்கவும்</string>
+    <string name="selected">தேர்ந்தெடுக்கப்பட்டது</string>
+    <string name="untitled">பெயரிடப்படாதது</string>
+    <string name="undo">செயல்தவிர்</string>
+    <string name="show">காட்டு</string>
+    <string name="try_again">மீண்டும் முயற்சிக்கவும்</string>
+    <string name="status_open">திற</string>
+    <string name="status_ready">தயார்</string>
+    <string name="status_progress">நடந்து கொண்டிருக்கிறது</string>
+    <string name="status_done">முடிந்தது</string>
+    <string name="status_unclear">தெளிவற்றது</string>
+    <string name="status_blocked">தடுக்கப்பட்டது</string>
+    <string name="prio_high">உயர்</string>
+    <string name="prio_medium">நடுத்தர</string>
+    <string name="prio_low">குறைந்த</string>
+    <string name="prio_none">முன்னுரிமை இல்லை</string>
+</resources>

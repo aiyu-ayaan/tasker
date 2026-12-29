@@ -7,4 +7,5 @@
     <string name="clear_selection">ఎంపికను క్లియర్ చేయి</string>
     <string name="group_selected">కొత్త పని కింద సమూహపరుచు</string>
     <string name="session_ended_text">మీ సెషన్ ముగిసింది. కొనసాగించడానికి మళ్ళీ సైన్ ఇన్ చేయండి.</string>
+    <string name="create_ask_ai">AIని సృష్టించండి మరియు అడగండి</string>
 </resources>

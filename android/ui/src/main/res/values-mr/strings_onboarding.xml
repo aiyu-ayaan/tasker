@@ -41,4 +41,11 @@
     <string name="whose_taken">या ईमेलसह आधीच एक खाते आहे. %1$s जोडण्यासाठी त्यात एकदा साइन इन करा. त्याला पासवर्ड नसल्यास, तुम्ही नेहमीप्रमाणे साइन इन करा, नंतर सेटिंग्जमध्ये %1$s जोडा.</string>
     <string name="whose_connect">जोडा आणि साइन इन करा</string>
     <string name="whose_new">मी येथे नवीन आहे: खाते तयार करा</string>
+    <string name="landing_title_both">तुमची योजना, तुमच्याच हातात</string>
+    <string name="landing_lead_both">कार्ये, प्रकाशन आणि पृष्ठे, तुमच्या एकट्यासाठी किंवा काही लोकांसाठी जे एकत्र काहीतरी तयार करतात.</string>
+    <string name="alone_down_title">टास्कर सुरू झाला नाही</string>
+    <string name="alone_down">या डिव्हाइसवर आपले प्रकल्प ठेवणारा भाग उत्तर देत नाही. तुम्ही लिहिलेले काहीही हरवले नाही.</string>
+    <string name="alone_leave">प्रारंभ पृष्ठावर परत या</string>
+    <string name="landing_alone">या डिव्हाइसवर ते एकटे वापरा</string>
+    <string name="landing_alone_hint">सर्व्हर नाही आणि खाते नाही. GitHub डिव्हाइसेस दरम्यान तुमचे प्रोजेक्ट अद्ययावत ठेवू शकते.</string>
 </resources>

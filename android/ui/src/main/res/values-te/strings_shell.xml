@@ -137,4 +137,11 @@
     <string name="pane_rail">వీక్షణలు</string>
     <string name="pane_main">ప్రధాన భాగం</string>
     <string name="pane_side">పక్కన తెరిచినది</string>
+    <string name="view_drawings">డ్రాయింగ్‌లు</string>
+    <string name="about_single_user">సింగిల్-యూజర్ వెర్షన్</string>
+    <string name="about_single_user_hint">మీ కోసం మాత్రమే: ఖాతాలు లేవు మరియు భాగస్వామ్యం లేదు. మీరు దీన్ని ఆన్ చేస్తే ప్రతిదీ ఈ పరికరంలో మరియు GitHubలో నిల్వ చేయబడుతుంది.</string>
+    <string name="fetching">సర్వర్ నుండి సరికొత్త స్థితిని పొందడం</string>
+    <string name="note_types_both">రెండూ</string>
+    <string name="note_types_page">గమనికలు</string>
+    <string name="note_types_canvas">కాన్వాస్</string>
 </resources>

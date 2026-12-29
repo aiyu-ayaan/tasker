@@ -42,4 +42,11 @@
     <string name="whose_taken">ಈ ಇಮೇಲ್‌ನೊಂದಿಗೆ ಈಗಾಗಲೇ ಖಾತೆ ಇದೆ. %1$s ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಒಮ್ಮೆ ಅದಕ್ಕೆ ಸೈನ್ ಇನ್ ಮಾಡಿ. ಅದಕ್ಕೆ ಪಾಸ್‌ವರ್ಡ್ ಇಲ್ಲದಿದ್ದರೆ, ನೀವು ಸಾಮಾನ್ಯವಾಗಿ ಮಾಡುವಂತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ, ನಂತರ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ %1$s ಅನ್ನು ಸಂಪರ್ಕಿಸಿ.</string>
     <string name="whose_connect">ಸಂಪರ್ಕಿಸಿ ಮತ್ತು ಸೈನ್ ಇನ್ ಮಾಡಿ</string>
     <string name="whose_new">ನಾನು ಇಲ್ಲಿ ಹೊಸಬ: ಖಾತೆ ರಚಿಸಿ</string>
+    <string name="landing_title_both">ನಿಮ್ಮ ಯೋಜನೆ, ನಿಮ್ಮ ಕೈಯಲ್ಲಿದೆ</string>
+    <string name="landing_lead_both">ಕಾರ್ಯಗಳು, ಬಿಡುಗಡೆಗಳು ಮತ್ತು ಪುಟಗಳು, ನಿಮಗಾಗಿ ಅಥವಾ ಒಟ್ಟಿಗೆ ಏನನ್ನಾದರೂ ನಿರ್ಮಿಸುವ ಕೆಲವು ಜನರಿಗೆ.</string>
+    <string name="alone_down_title">ಟಾಸ್ಕರ್ ಪ್ರಾರಂಭವಾಗಲಿಲ್ಲ</string>
+    <string name="alone_down">ಈ ಸಾಧನದಲ್ಲಿ ನಿಮ್ಮ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳನ್ನು ಇರಿಸುವ ಭಾಗವು ಉತ್ತರಿಸುವುದಿಲ್ಲ. ನೀವು ಬರೆದದ್ದು ಯಾವುದೂ ಕಳೆದುಹೋಗಿಲ್ಲ.</string>
+    <string name="alone_leave">ಪ್ರಾರಂಭ ಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ</string>
+    <string name="landing_alone">ಈ ಸಾಧನದಲ್ಲಿ ಇದನ್ನು ಮಾತ್ರ ಬಳಸಿ</string>
+    <string name="landing_alone_hint">ಸರ್ವರ್ ಇಲ್ಲ ಮತ್ತು ಖಾತೆ ಇಲ್ಲ. GitHub ಸಾಧನಗಳ ನಡುವೆ ನಿಮ್ಮ ಯೋಜನೆಗಳನ್ನು ನವೀಕೃತವಾಗಿರಿಸಿಕೊಳ್ಳಬಹುದು.</string>
 </resources>

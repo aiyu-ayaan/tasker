@@ -41,4 +41,11 @@
     <string name="whose_taken">ఈ ఇమెయిల్‌తో ఇప్పటికే ఒక ఖాతా ఉంది. %1$s ను కనెక్ట్ చేయడానికి దానికి ఒక్కసారి సైన్ ఇన్ చేయండి. దానికి పాస్‌వర్డ్ లేకపోతే, మీరు సాధారణంగా చేసే విధంగా సైన్ ఇన్ చేసి, ఆపై సెట్టింగ్‌లలో %1$s ను కనెక్ట్ చేయండి.</string>
     <string name="whose_connect">కనెక్ట్ చేసి సైన్ ఇన్ చేయి</string>
     <string name="whose_new">నేను ఇక్కడ కొత్తవాడిని: ఖాతా సృష్టించు</string>
+    <string name="landing_title_both">మీ ప్రణాళిక, మీ చేతుల్లోనే</string>
+    <string name="landing_lead_both">విధులు, విడుదలలు మరియు పేజీలు, మీ కోసం లేదా కలిసి ఏదైనా నిర్మించే కొంతమంది వ్యక్తుల కోసం.</string>
+    <string name="alone_down_title">టాస్కర్ ప్రారంభం కాలేదు</string>
+    <string name="alone_down">ఈ పరికరంలో మీ ప్రాజెక్ట్‌లను ఉంచే భాగం సమాధానం ఇవ్వదు. మీరు వ్రాసినది ఏదీ పోలేదు.</string>
+    <string name="alone_leave">ప్రారంభ పేజీకి తిరిగి వెళ్ళు</string>
+    <string name="landing_alone">ఈ పరికరంలో దీన్ని ఒంటరిగా ఉపయోగించండి</string>
+    <string name="landing_alone_hint">సర్వర్ లేదు మరియు ఖాతా లేదు. GitHub పరికరాల మధ్య మీ ప్రాజెక్ట్‌లను తాజాగా ఉంచగలదు.</string>
 </resources>

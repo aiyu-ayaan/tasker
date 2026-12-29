@@ -178,4 +178,13 @@
     <string name="usage_send_hint">ಸಮಸ್ಯೆಯನ್ನು ವರದಿ ಮಾಡಿ, ಕಲ್ಪನೆಯನ್ನು ತಿಳಿಸಿ ಅಥವಾ ರೇಟಿಂಗ್ ನೀಡಿ.</string>
     <string name="usage_write">ಬರೆಯಿರಿ</string>
     <string name="usage_restart">ಈ ಸರ್ವರ್‌ಗೆ ಬರೆಯಲು ಆ್ಯಪ್ ಅನ್ನು ಮುಚ್ಚಿ ಮತ್ತು ಮತ್ತೆ ತೆರೆಯಿರಿ.</string>
+    <string name="on_device">ಈ ಸಾಧನದಲ್ಲಿ</string>
+    <string name="on_device_name">ಟಾಸ್ಕರ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಹೆಸರು</string>
+    <string name="on_device_short">ನಿಮಗಾಗಿ ಮಾತ್ರ, ಸರ್ವರ್ ಇಲ್ಲದೆ</string>
+    <string name="on_device_hint">ಎಲ್ಲವನ್ನೂ ಈ ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಗಿದೆ. ನೀವು ಅದನ್ನು ಅನ್‌ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿದರೆ, GitHub ಇಡುವುದು ಮಾತ್ರ ಉಳಿಯುತ್ತದೆ. ಬದಲಿಗೆ ನೀವು ಸರ್ವರ್ ಅನ್ನು ಬಳಸಬಹುದು ಮತ್ತು ನಂತರ ಹಿಂತಿರುಗಬಹುದು: ಇಲ್ಲಿ ಏನು ಇರುತ್ತದೆ.</string>
+    <string name="on_device_leave">ಬದಲಿಗೆ ಸರ್ವರ್ ಬಳಸಿ</string>
+    <string name="new_drawing">ಹೊಸ ರೇಖಾಚಿತ್ರ</string>
+    <string name="drawing_name">ರೇಖಾಚಿತ್ರದ ಹೆಸರು</string>
+    <string name="no_drawings">ಇನ್ನೂ ಯಾವುದೇ ರೇಖಾಚಿತ್ರಗಳಿಲ್ಲ</string>
+    <string name="no_drawings_hint">ಒಂದನ್ನು ಇಲ್ಲಿ ರಚಿಸಿ ಅಥವಾ ಕಾರ್ಯದ ವಿವರಣೆಗೆ ಒಂದನ್ನು ಸೇರಿಸಿ. ಹೊಸದು ತನ್ನದೇ ಆದ ಕೆಲಸವನ್ನು ಪಡೆಯುತ್ತದೆ.</string>
 </resources>

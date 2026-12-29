@@ -177,4 +177,13 @@
     <string name="usage_send_hint">समस्या नोंदवा, कल्पना सांगा किंवा रेटिंग द्या.</string>
     <string name="usage_write">लिहा</string>
     <string name="usage_restart">या सर्व्हरवर लिहिण्यासाठी अ‍ॅप बंद करा आणि पुन्हा उघडा.</string>
+    <string name="on_device">या उपकरणावर</string>
+    <string name="on_device_name">टास्करमध्ये तुमचे नाव</string>
+    <string name="on_device_short">तुमच्या एकट्यासाठी, सर्व्हरशिवाय</string>
+    <string name="on_device_hint">या ॲपमध्ये सर्व काही संग्रहित आहे. तुम्ही ते अनइंस्टॉल केल्यास, GitHub जे ठेवते तेच उरते. तुम्ही त्याऐवजी सर्व्हर वापरू शकता आणि नंतर परत येऊ शकता: येथे जे आहे ते राहते.</string>
+    <string name="on_device_leave">त्याऐवजी सर्व्हर वापरा</string>
+    <string name="new_drawing">नवीन रेखाचित्र</string>
+    <string name="drawing_name">रेखांकनाचे नाव</string>
+    <string name="no_drawings">अद्याप कोणतीही रेखाचित्रे नाहीत</string>
+    <string name="no_drawings_hint">येथे एक तयार करा किंवा कार्याच्या वर्णनात एक जोडा. नवीन व्यक्तीला स्वतःचे कार्य मिळते.</string>
 </resources>

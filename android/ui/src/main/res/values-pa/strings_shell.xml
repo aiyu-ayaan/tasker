@@ -137,4 +137,11 @@
     <string name="pane_rail">ਦ੍ਰਿਸ਼</string>
     <string name="pane_main">ਮੁੱਖ ਹਿੱਸਾ</string>
     <string name="pane_side">ਨਾਲ ਖੋਲ੍ਹਿਆ ਗਿਆ</string>
+    <string name="view_drawings">ਡਰਾਇੰਗ</string>
+    <string name="about_single_user">ਸਿੰਗਲ-ਉਪਭੋਗਤਾ ਸੰਸਕਰਣ</string>
+    <string name="about_single_user_hint">ਇਕੱਲੇ ਤੁਹਾਡੇ ਲਈ: ਕੋਈ ਖਾਤਾ ਨਹੀਂ ਅਤੇ ਕੋਈ ਸਾਂਝਾਕਰਨ ਨਹੀਂ। ਜੇ ਤੁਸੀਂ ਇਸਨੂੰ ਚਾਲੂ ਕਰਦੇ ਹੋ ਤਾਂ ਹਰ ਚੀਜ਼ ਇਸ ਡਿਵਾਈਸ ਅਤੇ GitHub \'ਤੇ ਸਟੋਰ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।</string>
+    <string name="fetching">ਸਰਵਰ ਤੋਂ ਨਵੀਨਤਮ ਸਥਿਤੀ ਪ੍ਰਾਪਤ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ</string>
+    <string name="note_types_both">ਦੋਵੇਂ</string>
+    <string name="note_types_page">ਨੋਟਸ</string>
+    <string name="note_types_canvas">ਕੈਨਵਸ</string>
 </resources>

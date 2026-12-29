@@ -137,4 +137,11 @@
     <string name="pane_rail">দৃশ্যসমূহ</string>
     <string name="pane_main">মূল অংশ</string>
     <string name="pane_side">পাশে খোলা</string>
+    <string name="view_drawings">অঙ্কন</string>
+    <string name="about_single_user">একক-ব্যবহারকারী সংস্করণ</string>
+    <string name="about_single_user_hint">আপনার একা জন্য: কোন অ্যাকাউন্ট এবং কোন শেয়ারিং. আপনি যদি এটি চালু করেন তবে সবকিছু এই ডিভাইসে এবং GitHub-এ সংরক্ষণ করা হয়।</string>
+    <string name="fetching">সার্ভার থেকে নতুন অবস্থা পাওয়া যাচ্ছে</string>
+    <string name="note_types_both">উভয়</string>
+    <string name="note_types_page">নোট</string>
+    <string name="note_types_canvas">ক্যানভাস</string>
 </resources>

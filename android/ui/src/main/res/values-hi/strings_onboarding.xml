@@ -41,4 +41,11 @@
     <string name="whose_taken">इस ईमेल से पहले से एक खाता है। %1$s को जोड़ने के लिए उसमें एक बार साइन इन करें। यदि उसका कोई पासवर्ड नहीं है, तो जैसे आप आम तौर पर साइन इन करते हैं वैसे करें, फिर सेटिंग्स में %1$s को जोड़ें।</string>
     <string name="whose_connect">जोड़ें और साइन इन करें</string>
     <string name="whose_new">मैं यहाँ नया हूँ: खाता बनाएँ</string>
+    <string name="landing_title_both">आपकी योजना, आपके ही हाथ में</string>
+    <string name="landing_lead_both">कार्य, रिलीज़ और पेज, अकेले आपके लिए या कुछ लोगों के लिए जो मिलकर कुछ बनाते हैं।</string>
+    <string name="alone_down_title">टास्कर प्रारंभ नहीं हुआ</string>
+    <string name="alone_down">इस उपकरण पर आपके प्रोजेक्ट को रखने वाला भाग उत्तर नहीं देता है। आपका लिखा हुआ कुछ भी नष्ट नहीं हुआ है.</string>
+    <string name="alone_leave">आरंभ पृष्ठ पर वापस जाएँ</string>
+    <string name="landing_alone">इस डिवाइस पर इसे अकेले उपयोग करें</string>
+    <string name="landing_alone_hint">कोई सर्वर नहीं और कोई खाता नहीं. GitHub आपके प्रोजेक्ट को डिवाइसों के बीच अपडेट रख सकता है।</string>
 </resources>

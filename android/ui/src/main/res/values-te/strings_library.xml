@@ -177,4 +177,13 @@
     <string name="usage_send_hint">సమస్యను నివేదించండి, ఒక ఆలోచన చెప్పండి లేదా రేటింగ్ ఇవ్వండి.</string>
     <string name="usage_write">రాయి</string>
     <string name="usage_restart">ఈ సర్వర్‌కు రాయడానికి యాప్‌ను మూసివేసి మళ్ళీ తెరవండి.</string>
+    <string name="on_device">ఈ పరికరంలో</string>
+    <string name="on_device_name">టాస్కర్‌లో మీ పేరు</string>
+    <string name="on_device_short">మీ కోసం, సర్వర్ లేకుండా</string>
+    <string name="on_device_hint">ప్రతిదీ ఈ అనువర్తనంలో నిల్వ చేయబడుతుంది. మీరు దీన్ని అన్‌ఇన్‌స్టాల్ చేస్తే, GitHub ఉంచేది మాత్రమే మిగిలి ఉంటుంది. మీరు బదులుగా సర్వర్‌ని ఉపయోగించవచ్చు మరియు తర్వాత తిరిగి రావచ్చు: ఇక్కడ ఉన్నది అలాగే ఉంటుంది.</string>
+    <string name="on_device_leave">బదులుగా సర్వర్‌ని ఉపయోగించండి</string>
+    <string name="new_drawing">కొత్త డ్రాయింగ్</string>
+    <string name="drawing_name">డ్రాయింగ్ పేరు</string>
+    <string name="no_drawings">ఇంకా డ్రాయింగ్‌లు లేవు</string>
+    <string name="no_drawings_hint">ఇక్కడ ఒకదాన్ని సృష్టించండి లేదా టాస్క్ యొక్క వివరణకు ఒకదాన్ని జోడించండి. కొత్తది దాని స్వంత పనిని పొందుతుంది.</string>
 </resources>
