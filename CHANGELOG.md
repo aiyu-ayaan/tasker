@@ -1,3 +1,52 @@
+## v0.0.1-alpha.8 (2026-12-29)
+
+- !alpha: 27 languages across web, desktop and Android
+- fix(i18n): loosen tracking for complex scripts and restore desktop server lookup
+- client: make pointer and keyboard interactions direction-aware
+- client: mirror layout for right-to-left locales
+- android: complete Urdu translations
+- android: complete Arabic translations
+- i18n: complete Arabic and Urdu web catalogs
+- i18n: backfill new web catalog keys in existing locales
+- i18n: stage 2c South Asian translations
+- i18n: stage 2b East and Southeast Asian translations
+- i18n: stage 2a European and Americas translations
+- feat(i18n): add Intl.PluralRules support and tests
+- chore(i18n): keep unfinished Polish web catalog outside the loader
+- feat(i18n): add Urdu (ur) translations
+- feat(i18n): add Arabic (ar) translations
+- feat(android,i18n): add Kannada (kn) Android translations
+- feat(android,i18n): add Gujarati (gu) Android translations
+- feat(android,i18n): add Marathi (mr) Android translations
+- feat(android,i18n): add Hindi (hi) Android translations
+- feat(i18n): add Punjabi (pa) translations
+- feat(i18n): add Malayalam (ml) translations
+- feat(i18n): add Telugu (te) translations
+- feat(i18n): add Bengali (bn) translations
+- feat(android,i18n): add Indonesian (id) Android translations
+- feat(android,i18n): add Simplified Chinese (zh-CN) Android translations
+- feat(android,i18n): add Korean (ko) Android translations
+- feat(android,i18n): add Japanese (ja) Android translations
+- feat(i18n): add Traditional Chinese (zh-TW) translations
+- feat(android,i18n): add Polish (pl) Android translations
+- feat(android,i18n): add Russian (ru) Android translations
+- feat(android,i18n): add Brazilian Portuguese (pt-BR) Android translations
+- feat(android,i18n): add French (fr) Android translations
+- feat(android,i18n): add Turkish (tr) Android translations
+- feat(android,i18n): add Italian (it) Android translations
+- feat(i18n): add German (de) translations
+- feat(i18n): add Spanish (es) translations
+- feat(i18n): add Vietnamese (vi) translations
+- feat(i18n): add Thai (th) translations
+- feat(android): add AppLocale, localeFilters, locale config, and language picker
+- feat(electron): resolve and load active locale from shared i18n
+- feat(client): add language picker in Settings and RTL logical CSS
+- feat(i18n): add 27-language registry, lazy loader, and RTL locale support
+- fix(android,i18n): extract hardcoded strings in editor and updates
+- fix(i18n): extract hardcoded strings in client UI components
+- fix(i18n): extract hardcoded strings in client core, admin, and design
+- fix(i18n): extract hardcoded strings in shared and server
+
 ## v0.0.1-alpha.7 (2026-12-28)
 
 - fix(android): an icon that is on shows against its ground ($4133)
