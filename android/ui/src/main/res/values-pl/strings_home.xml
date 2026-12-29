@@ -7,4 +7,5 @@
     <string name="clear_selection">Wyczyść zaznaczenie</string>
     <string name="group_selected">Zgrupuj pod nowym zadaniem</string>
     <string name="session_ended_text">Twoja sesja wygasła. Zaloguj się ponownie, aby kontynuować.</string>
+    <string name="create_ask_ai">Stwórz i zapytaj AI</string>
 </resources>

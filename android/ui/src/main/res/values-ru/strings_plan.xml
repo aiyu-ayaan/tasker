@@ -41,7 +41,7 @@
     <string name="weeks_left">Около %1$.1f нед. работы</string>
     <string name="not_estimated">Нет открытых задач</string>
     <plurals name="end_moved">
-        <item quantity="one">Дата окончания переносилась %d раз</item>
+        <item quantity="one">Дата окончания переносилась один раз</item>
         <item quantity="few">Дата окончания переносилась %d раза</item>
         <item quantity="many">Дата окончания переносилась %d раз</item>
         <item quantity="other">Дата окончания переносилась %d раз</item>

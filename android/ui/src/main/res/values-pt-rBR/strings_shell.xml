@@ -141,4 +141,11 @@
     <string name="pane_rail">Visualizações</string>
     <string name="pane_main">Parte principal</string>
     <string name="pane_side">Aberto ao lado</string>
+    <string name="view_drawings">Desenhos</string>
+    <string name="about_single_user">Versão de usuário único</string>
+    <string name="about_single_user_hint">Somente para você: sem contas e sem compartilhamento. Tudo é armazenado neste dispositivo e no GitHub, se você ativar isso.</string>
+    <string name="fetching">Obtendo o estado mais recente do servidor</string>
+    <string name="note_types_both">Ambos</string>
+    <string name="note_types_page">Notas</string>
+    <string name="note_types_canvas">Tela</string>
 </resources>

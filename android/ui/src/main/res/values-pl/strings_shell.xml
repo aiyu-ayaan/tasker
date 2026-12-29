@@ -144,4 +144,11 @@
     <string name="pane_rail">Widoki</string>
     <string name="pane_main">Część główna</string>
     <string name="pane_side">Otwarte obok</string>
+    <string name="view_drawings">Rysunki</string>
+    <string name="about_single_user">Wersja dla jednego użytkownika</string>
+    <string name="about_single_user_hint">Tylko dla Ciebie: bez kont i bez udostępniania. Wszystko jest przechowywane na tym urządzeniu i na GitHubie, jeśli to włączysz.</string>
+    <string name="fetching">Pobieranie najnowszego stanu z serwera</string>
+    <string name="note_types_both">Obydwa</string>
+    <string name="note_types_page">Notatki</string>
+    <string name="note_types_canvas">Płótno</string>
 </resources>

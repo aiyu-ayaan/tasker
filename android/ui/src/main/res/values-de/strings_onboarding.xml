@@ -41,4 +41,11 @@
     <string name="whose_taken">Es gibt bereits ein Konto mit dieser E-Mail-Adresse. Melde dich einmalig dort an, um %1$s zu verknüpfen. Falls es kein Passwort hat, melde dich wie gewohnt an und verknüpfe %1$s dann in den Einstellungen.</string>
     <string name="whose_connect">Verknüpfen und anmelden</string>
     <string name="whose_new">Ich bin neu hier: Konto erstellen</string>
+    <string name="landing_title_both">Ihr Plan, in Ihren eigenen Händen</string>
+    <string name="landing_lead_both">Aufgaben, Veröffentlichungen und Seiten, für Sie alleine oder für ein paar Leute, die gemeinsam etwas aufbauen.</string>
+    <string name="alone_down_title">Tasker startete nicht</string>
+    <string name="alone_down">Der Teil, der Ihre Projekte auf diesem Gerät speichert, antwortet nicht. Nichts von dem, was Sie geschrieben haben, ist verloren.</string>
+    <string name="alone_leave">Zurück zur Startseite</string>
+    <string name="landing_alone">Verwenden Sie es allein auf diesem Gerät</string>
+    <string name="landing_alone_hint">Kein Server und kein Konto. GitHub kann Ihre Projekte geräteübergreifend auf dem neuesten Stand halten.</string>
 </resources>

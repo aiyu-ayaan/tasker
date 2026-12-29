@@ -137,4 +137,11 @@
     <string name="pane_rail">Ansichten</string>
     <string name="pane_main">Hauptbereich</string>
     <string name="pane_side">Daneben geöffnet</string>
+    <string name="view_drawings">Zeichnungen</string>
+    <string name="about_single_user">Einzelplatzversion</string>
+    <string name="about_single_user_hint">Für Sie allein: keine Konten und kein Teilen. Alles wird auf diesem Gerät und auf GitHub gespeichert, wenn Sie das aktivieren.</string>
+    <string name="fetching">Den neuesten Status vom Server abrufen</string>
+    <string name="note_types_both">Beide</string>
+    <string name="note_types_page">Notizen</string>
+    <string name="note_types_canvas">Leinwand</string>
 </resources>

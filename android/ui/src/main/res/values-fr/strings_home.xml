@@ -7,4 +7,5 @@
     <string name="clear_selection">Effacer la sélection</string>
     <string name="group_selected">Regrouper sous une nouvelle tâche</string>
     <string name="session_ended_text">Votre session est terminée. Reconnectez-vous pour continuer.</string>
+    <string name="create_ask_ai">Créer et demander à l\'IA</string>
 </resources>

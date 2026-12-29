@@ -173,4 +173,11 @@
     <string name="ai_casual">Décontracté</string>
     <string name="ai_direct">Direct</string>
     <string name="editor_cannot_read">Impossible à lire</string>
+    <string name="editor_diagram">Diagramme</string>
+    <string name="editor_diagram_alt">Schéma : %1$s</string>
+    <string name="editor_diagram_large">Afficher en grand</string>
+    <string name="editor_diagram_bad">Celui-ci ne peut pas encore être tiré : %1$s</string>
+    <string name="ai_describe">Écrivez le descriptif</string>
+    <string name="ai_title">Améliorer le titre</string>
+    <string name="ai_use_title">Utiliser comme titre</string>
 </resources>

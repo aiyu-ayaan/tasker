@@ -137,4 +137,11 @@
     <string name="pane_rail">Görünümler</string>
     <string name="pane_main">Ana bölüm</string>
     <string name="pane_side">Yanında açılan</string>
+    <string name="view_drawings">Çizimler</string>
+    <string name="about_single_user">Tek kullanıcılı sürüm</string>
+    <string name="about_single_user_hint">Yalnızca sizin için: hesap yok ve paylaşım yok. Her şey bu cihazda ve bunu açarsanız GitHub\'da depolanır.</string>
+    <string name="fetching">Sunucudan en yeni durumu alma</string>
+    <string name="note_types_both">İkisi birden</string>
+    <string name="note_types_page">Notlar</string>
+    <string name="note_types_canvas">Tuval</string>
 </resources>

@@ -41,4 +41,11 @@
     <string name="whose_taken">Bu e-postayla zaten bir hesap var. %1$s hesabını bağlamak için ona bir kez giriş yap. Parolası yoksa her zamanki gibi giriş yap, ardından ayarlardan %1$s hesabını bağla.</string>
     <string name="whose_connect">Bağla ve giriş yap</string>
     <string name="whose_new">Burada yeniyim: hesap oluştur</string>
+    <string name="landing_title_both">Planınız, kendi ellerinizde</string>
+    <string name="landing_lead_both">Yalnızca sizin için veya birlikte bir şeyler oluşturan birkaç kişi için görevler, yayınlar ve sayfalar.</string>
+    <string name="alone_down_title">Tasker başlamadı</string>
+    <string name="alone_down">Projelerinizi bu cihazda tutan kısım cevap vermiyor. Yazdığınız hiçbir şey kaybolmaz.</string>
+    <string name="alone_leave">Başlangıç ​​sayfasına geri dön</string>
+    <string name="landing_alone">Bu cihazda tek başına kullanın</string>
+    <string name="landing_alone_hint">Sunucu ve hesap yok. GitHub, projelerinizi cihazlar arasında güncel tutabilir.</string>
 </resources>

@@ -145,4 +145,11 @@
     <string name="pane_rail">Разделы</string>
     <string name="pane_main">Основная область</string>
     <string name="pane_side">Открыто рядом</string>
+    <string name="view_drawings">Рисунки</string>
+    <string name="about_single_user">Однопользовательская версия</string>
+    <string name="about_single_user_hint">Только для вас: никаких учетных записей и совместного использования. Все хранится на этом устройстве и на GitHub, если вы его включите.</string>
+    <string name="fetching">Получение новейшего состояния с сервера</string>
+    <string name="note_types_both">оба</string>
+    <string name="note_types_page">Примечания</string>
+    <string name="note_types_canvas">Холст</string>
 </resources>

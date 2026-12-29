@@ -18,7 +18,7 @@
     <string name="notice_project_destroyed">Проект «%1$s» удалён навсегда</string>
     <string name="notice_task_created">«%1$s» создано</string>
     <plurals name="notice_subtasks_created">
-        <item quantity="one">Создана %d подзадача</item>
+        <item quantity="one">Создана подзадача</item>
         <item quantity="few">Созданы %d подзадачи</item>
         <item quantity="many">Создано %d подзадач</item>
         <item quantity="other">Создано %d подзадач</item>
@@ -87,19 +87,19 @@
     <string name="notice_out_of_release">«%1$s» больше не относится к релизу</string>
     <string name="notice_image_added">Изображение добавлено</string>
     <plurals name="notice_images_trashed">
-        <item quantity="one">В корзину перемещено %d изображение</item>
+        <item quantity="one">В корзину перемещено изображение</item>
         <item quantity="few">В корзину перемещены %d изображения</item>
         <item quantity="many">В корзину перемещено %d изображений</item>
         <item quantity="other">В корзину перемещено %d изображений</item>
     </plurals>
     <plurals name="notice_images_restored">
-        <item quantity="one">Восстановлено %d изображение</item>
+        <item quantity="one">Восстановлено изображение</item>
         <item quantity="few">Восстановлены %d изображения</item>
         <item quantity="many">Восстановлено %d изображений</item>
         <item quantity="other">Восстановлено %d изображений</item>
     </plurals>
     <plurals name="notice_images_destroyed">
-        <item quantity="one">Навсегда удалено %d изображение</item>
+        <item quantity="one">Навсегда удалено изображение</item>
         <item quantity="few">Навсегда удалены %d изображения</item>
         <item quantity="many">Навсегда удалено %d изображений</item>
         <item quantity="other">Навсегда удалено %d изображений</item>
@@ -107,13 +107,13 @@
     <string name="notice_folder_created">Папка «%1$s» создана</string>
     <string name="notice_folder_deleted">Папка «%1$s» удалена</string>
     <plurals name="notice_images_moved">
-        <item quantity="one">Перемещено %d изображение</item>
+        <item quantity="one">Перемещено изображение</item>
         <item quantity="few">Перемещены %d изображения</item>
         <item quantity="many">Перемещено %d изображений</item>
         <item quantity="other">Перемещено %d изображений</item>
     </plurals>
     <plurals name="notice_images_copied">
-        <item quantity="one">Скопировано %d изображение. Оригинал остаётся в своём проекте.</item>
+        <item quantity="one">Скопировано изображение. Оригинал остаётся в своём проекте.</item>
         <item quantity="few">Скопированы %d изображения. Оригиналы остаются в своём проекте.</item>
         <item quantity="many">Скопировано %d изображений. Оригиналы остаются в своём проекте.</item>
         <item quantity="other">Скопировано %d изображений. Оригиналы остаются в своём проекте.</item>

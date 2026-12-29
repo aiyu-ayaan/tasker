@@ -41,4 +41,11 @@
     <string name="whose_taken">Istnieje już konto z tym adresem e-mail. Zaloguj się do niego raz, aby połączyć %1$s. Jeśli nie ma hasła, zaloguj się tak jak zwykle, a następnie połącz %1$s w ustawieniach.</string>
     <string name="whose_connect">Połącz i zaloguj</string>
     <string name="whose_new">Jestem tu nowy: utwórz konto</string>
+    <string name="landing_title_both">Twój plan w Twoich rękach</string>
+    <string name="landing_lead_both">Zadania, wydania i strony, dla Ciebie samodzielnie lub dla kilku osób, które wspólnie coś budują.</string>
+    <string name="alone_down_title">Tasker nie został uruchomiony</string>
+    <string name="alone_down">Część przechowująca Twoje projekty na tym urządzeniu nie odpowiada. Nic, co napisałeś, nie jest stracone.</string>
+    <string name="alone_leave">Powrót do strony początkowej</string>
+    <string name="landing_alone">Używaj go samodzielnie na tym urządzeniu</string>
+    <string name="landing_alone_hint">Bez serwera i bez konta. GitHub może aktualizować Twoje projekty na różnych urządzeniach.</string>
 </resources>

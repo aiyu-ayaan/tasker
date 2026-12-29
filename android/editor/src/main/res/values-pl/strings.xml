@@ -174,4 +174,11 @@
     <string name="ai_casual">Swobodny</string>
     <string name="ai_direct">Bezpośredni</string>
     <string name="editor_cannot_read">Nie można odczytać</string>
+    <string name="editor_diagram">Schemat</string>
+    <string name="editor_diagram_alt">Wykres: %1$s</string>
+    <string name="editor_diagram_large">Pokaż duże</string>
+    <string name="editor_diagram_bad">Tego nie można jeszcze narysować: %1$s</string>
+    <string name="ai_describe">Napisz opis</string>
+    <string name="ai_title">Popraw tytuł</string>
+    <string name="ai_use_title">Użyj jako tytułu</string>
 </resources>

@@ -174,4 +174,11 @@
     <string name="ai_casual">Неформальный</string>
     <string name="ai_direct">Прямой</string>
     <string name="editor_cannot_read">Не удаётся прочитать</string>
+    <string name="editor_diagram">Диаграмма</string>
+    <string name="editor_diagram_alt">Диаграмма: %1$s</string>
+    <string name="editor_diagram_large">Показать в большом размере</string>
+    <string name="editor_diagram_bad">Это пока невозможно нарисовать: %1$s</string>
+    <string name="ai_describe">Напишите описание</string>
+    <string name="ai_title">Улучшите заголовок</string>
+    <string name="ai_use_title">Использовать как заголовок</string>
 </resources>

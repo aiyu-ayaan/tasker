@@ -183,4 +183,13 @@
     <string name="usage_send_hint">Signaler un problème, partager une idée ou donner une note.</string>
     <string name="usage_write">Écrire</string>
     <string name="usage_restart">Fermez l\'application et rouvrez-la pour écrire sur ce serveur.</string>
+    <string name="on_device">Sur cet appareil</string>
+    <string name="on_device_name">Votre nom dans Tasker</string>
+    <string name="on_device_short">Pour vous seul, sans serveur</string>
+    <string name="on_device_hint">Tout est stocké dans cette application. Si vous le désinstallez, il ne reste que ce que GitHub conserve. Vous pouvez utiliser un serveur à la place et revenir plus tard : ce qui est ici reste.</string>
+    <string name="on_device_leave">Utilisez plutôt un serveur</string>
+    <string name="new_drawing">Nouveau dessin</string>
+    <string name="drawing_name">Nom du dessin</string>
+    <string name="no_drawings">Pas encore de dessins</string>
+    <string name="no_drawings_hint">Créez-en un ici ou ajoutez-en un à la description d\'une tâche. Un nouveau se voit confier une tâche qui lui est propre.</string>
 </resources>

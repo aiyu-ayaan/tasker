@@ -177,4 +177,13 @@
     <string name="usage_send_hint">Ein Problem melden, eine Idee teilen oder eine Bewertung abgeben.</string>
     <string name="usage_write">Schreiben</string>
     <string name="usage_restart">Schließe die App und öffne sie neu, um auf diesen Server zu schreiben.</string>
+    <string name="on_device">Auf diesem Gerät</string>
+    <string name="on_device_name">Ihr Name in Tasker</string>
+    <string name="on_device_short">Für Sie allein, ohne Server</string>
+    <string name="on_device_hint">Alles ist in dieser App gespeichert. Wenn Sie es deinstallieren, bleibt nur das übrig, was GitHub behält. Sie können stattdessen einen Server verwenden und später wiederkommen: Was hier ist, bleibt.</string>
+    <string name="on_device_leave">Verwenden Sie stattdessen einen Server</string>
+    <string name="new_drawing">Neue Zeichnung</string>
+    <string name="drawing_name">Name der Zeichnung</string>
+    <string name="no_drawings">Noch keine Zeichnungen</string>
+    <string name="no_drawings_hint">Erstellen Sie hier eine oder fügen Sie eine zur Beschreibung einer Aufgabe hinzu. Ein neuer bekommt eine eigene Aufgabe.</string>
 </resources>

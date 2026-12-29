@@ -172,4 +172,11 @@
     <string name="ai_casual">Locker</string>
     <string name="ai_direct">Direkt</string>
     <string name="editor_cannot_read">Kann nicht gelesen werden</string>
+    <string name="editor_diagram">Diagramm</string>
+    <string name="editor_diagram_alt">Diagramm: %1$s</string>
+    <string name="editor_diagram_large">Groß anzeigen</string>
+    <string name="editor_diagram_bad">Dies kann noch nicht gezeichnet werden: %1$s</string>
+    <string name="ai_describe">Schreiben Sie die Beschreibung</string>
+    <string name="ai_title">Verbessere den Titel</string>
+    <string name="ai_use_title">Als Titel verwenden</string>
 </resources>

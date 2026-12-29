@@ -177,4 +177,13 @@
     <string name="usage_send_hint">Bir sorun bildir, fikir paylaş veya değerlendirme yap.</string>
     <string name="usage_write">Yaz</string>
     <string name="usage_restart">Bu sunucuya yazmak için uygulamayı kapatıp tekrar aç.</string>
+    <string name="on_device">Bu cihazda</string>
+    <string name="on_device_name">Tasker\'daki adınız</string>
+    <string name="on_device_short">Yalnızca sizin için, sunucu olmadan</string>
+    <string name="on_device_hint">Her şey bu uygulamada saklanır. Kaldırırsanız yalnızca GitHub\'un sakladığı şey kalır. Bunun yerine bir sunucu kullanabilir ve daha sonra tekrar gelebilirsiniz: burada olan kalır.</string>
+    <string name="on_device_leave">Bunun yerine bir sunucu kullanın</string>
+    <string name="new_drawing">Yeni çizim</string>
+    <string name="drawing_name">Çizimin adı</string>
+    <string name="no_drawings">Henüz çizim yok</string>
+    <string name="no_drawings_hint">Burada bir tane oluşturun veya bir görevin açıklamasına bir tane ekleyin. Yeni biri kendi başına bir görev alır.</string>
 </resources>

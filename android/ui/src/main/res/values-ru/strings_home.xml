@@ -7,4 +7,5 @@
     <string name="clear_selection">Снять выделение</string>
     <string name="group_selected">Объединить под новой задачей</string>
     <string name="session_ended_text">Сеанс завершён. Войдите снова, чтобы продолжить.</string>
+    <string name="create_ask_ai">Создавай и задавай вопросы ИИ</string>
 </resources>

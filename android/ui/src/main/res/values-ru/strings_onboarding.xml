@@ -41,4 +41,11 @@
     <string name="whose_taken">Аккаунт с такой почтой уже есть. Войдите в него один раз, чтобы привязать %1$s. Если у него нет пароля, войдите как обычно, а затем привяжите %1$s в настройках.</string>
     <string name="whose_connect">Привязать и войти</string>
     <string name="whose_new">Я здесь впервые: создать аккаунт</string>
+    <string name="landing_title_both">Ваш план в ваших руках</string>
+    <string name="landing_lead_both">Задачи, выпуски и страницы для вас одного или для нескольких человек, которые вместе что-то создают.</string>
+    <string name="alone_down_title">Таскер не запустился</string>
+    <string name="alone_down">Та часть, которая хранит ваши проекты на этом устройстве, не отвечает. Ничего из написанного вами не потеряно.</string>
+    <string name="alone_leave">Вернуться на стартовую страницу</string>
+    <string name="landing_alone">Используйте его отдельно на этом устройстве</string>
+    <string name="landing_alone_hint">Нет сервера и нет аккаунта. GitHub может поддерживать актуальность ваших проектов на разных устройствах.</string>
 </resources>

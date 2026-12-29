@@ -7,4 +7,5 @@
     <string name="clear_selection">Cancella selezione</string>
     <string name="group_selected">Raggruppa sotto una nuova attività</string>
     <string name="session_ended_text">La tua sessione è terminata. Accedi di nuovo per continuare.</string>
+    <string name="create_ask_ai">Crea e chiedi all\'intelligenza artificiale</string>
 </resources>

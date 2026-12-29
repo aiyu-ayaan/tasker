@@ -7,4 +7,5 @@
     <string name="clear_selection">Borrar selección</string>
     <string name="group_selected">Agrupar bajo una nueva tarea</string>
     <string name="session_ended_text">Tu sesión ha terminado. Inicia sesión de nuevo para continuar.</string>
+    <string name="create_ask_ai">Crea y pregunta a la IA</string>
 </resources>

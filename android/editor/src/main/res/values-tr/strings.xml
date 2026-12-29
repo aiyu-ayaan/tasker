@@ -172,4 +172,11 @@
     <string name="ai_casual">Günlük</string>
     <string name="ai_direct">Doğrudan</string>
     <string name="editor_cannot_read">Okunamıyor</string>
+    <string name="editor_diagram">Diyagram</string>
+    <string name="editor_diagram_alt">Diyagram: %1$s</string>
+    <string name="editor_diagram_large">Büyük göster</string>
+    <string name="editor_diagram_bad">Bu henüz çizilemiyor: %1$s</string>
+    <string name="ai_describe">Açıklamayı yazın</string>
+    <string name="ai_title">Başlığı geliştir</string>
+    <string name="ai_use_title">Başlık olarak kullan</string>
 </resources>

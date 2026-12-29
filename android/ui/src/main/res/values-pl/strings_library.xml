@@ -189,4 +189,13 @@
     <string name="usage_send_hint">Zgłoś problem, podziel się pomysłem lub wystaw ocenę.</string>
     <string name="usage_write">Napisz</string>
     <string name="usage_restart">Zamknij aplikację i otwórz ją ponownie, aby pisać na tym serwerze.</string>
+    <string name="on_device">Na tym urządzeniu</string>
+    <string name="on_device_name">Twoje imię i nazwisko w Taskerze</string>
+    <string name="on_device_short">Tylko dla Ciebie, bez serwera</string>
+    <string name="on_device_hint">Wszystko jest przechowywane w tej aplikacji. Jeśli go odinstalujesz, pozostanie tylko to, co przechowuje GitHub. Zamiast tego możesz skorzystać z serwera i wrócić później: to, co tu jest, zostaje.</string>
+    <string name="on_device_leave">Zamiast tego użyj serwera</string>
+    <string name="new_drawing">Nowy rysunek</string>
+    <string name="drawing_name">Nazwa rysunku</string>
+    <string name="no_drawings">Nie ma jeszcze rysunków</string>
+    <string name="no_drawings_hint">Utwórz je tutaj lub dodaj do opisu zadania. Nowy dostaje własne zadanie.</string>
 </resources>

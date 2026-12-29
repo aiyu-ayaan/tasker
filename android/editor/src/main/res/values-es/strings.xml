@@ -172,4 +172,11 @@
     <string name="ai_casual">Informal</string>
     <string name="ai_direct">Directo</string>
     <string name="editor_cannot_read">No se puede leer</string>
+    <string name="editor_diagram">Diagrama</string>
+    <string name="editor_diagram_alt">Diagrama: %1$s</string>
+    <string name="editor_diagram_large">mostrar en grande</string>
+    <string name="editor_diagram_bad">Esto aún no se puede dibujar: %1$s</string>
+    <string name="ai_describe">Escribe la descripción</string>
+    <string name="ai_title">mejorar el titulo</string>
+    <string name="ai_use_title">Usar como título</string>
 </resources>

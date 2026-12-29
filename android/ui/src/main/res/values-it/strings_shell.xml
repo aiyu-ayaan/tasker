@@ -137,4 +137,11 @@
     <string name="pane_rail">Viste</string>
     <string name="pane_main">Parte principale</string>
     <string name="pane_side">Aperta a lato</string>
+    <string name="view_drawings">Disegni</string>
+    <string name="about_single_user">Versione per utente singolo</string>
+    <string name="about_single_user_hint">Solo per te: nessun account e nessuna condivisione. Tutto è archiviato su questo dispositivo e su GitHub se lo attivi.</string>
+    <string name="fetching">Ottenere lo stato più recente dal server</string>
+    <string name="note_types_both">Entrambi</string>
+    <string name="note_types_page">Note</string>
+    <string name="note_types_canvas">Tela</string>
 </resources>
