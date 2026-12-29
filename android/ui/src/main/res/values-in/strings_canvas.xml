@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">Ubah bentuk yang digambar menjadi bentuk yang tepat</string>
     <string name="cv_touch_draws">Gambarlah dengan jari</string>
     <string name="cv_paper">Kertas</string>
+    <string name="cv_bar">Posisi bilah alat</string>
+    <string name="cv_bar_left">Kiri</string>
+    <string name="cv_bar_right">Kanan</string>
+    <string name="cv_bar_bottom">Bawah</string>
+    <string name="cv_close_ring">Tutup alat</string>
     <string name="cv_paper_blank">Kosong</string>
     <string name="cv_paper_dots">titik</string>
     <string name="cv_paper_grid">jaringan</string>

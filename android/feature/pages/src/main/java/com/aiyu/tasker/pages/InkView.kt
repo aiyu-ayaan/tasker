@@ -105,6 +105,9 @@ internal class InkView(context: Context) : FrameLayout(context) {
         }.getOrDefault(emptyList())
     }
 
+    private val hold = Runnable { surface?.hold() }
+    override fun onDetachedFromWindow() { removeCallbacks(hold); super.onDetachedFromWindow() }
+
     private var tap: Touch? = null
     private var began: Touch? = null
 
@@ -123,6 +126,7 @@ internal class InkView(context: Context) : FrameLayout(context) {
                 val t = touch(e, i, by = by)
                 began = if (e.pointerCount == 1) t else null
                 s.down(t)
+                if (by == By.Pen || by == By.Eraser) { removeCallbacks(hold); postDelayed(hold, CanvasSurface.HOLD_MS) }
             }
             MotionEvent.ACTION_MOVE -> {
                 val guess = guess(e)

@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">Превращайте нарисованные фигуры в точные</string>
     <string name="cv_touch_draws">Рисовать пальцем</string>
     <string name="cv_paper">Бумага</string>
+    <string name="cv_bar">Положение панели инструментов</string>
+    <string name="cv_bar_left">Слева</string>
+    <string name="cv_bar_right">Справа</string>
+    <string name="cv_bar_bottom">Снизу</string>
+    <string name="cv_close_ring">Закрыть инструменты</string>
     <string name="cv_paper_blank">Пустой</string>
     <string name="cv_paper_dots">Точки</string>
     <string name="cv_paper_grid">Сетка</string>

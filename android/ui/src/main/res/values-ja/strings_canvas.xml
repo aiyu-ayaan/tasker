@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">描いた形状を正確なものに変換する</string>
     <string name="cv_touch_draws">指で描く</string>
     <string name="cv_paper">紙</string>
+    <string name="cv_bar">ツールバーの位置</string>
+    <string name="cv_bar_left">左</string>
+    <string name="cv_bar_right">右</string>
+    <string name="cv_bar_bottom">下</string>
+    <string name="cv_close_ring">ツールを閉じる</string>
     <string name="cv_paper_blank">空白</string>
     <string name="cv_paper_dots">ドット</string>
     <string name="cv_paper_grid">グリッド</string>

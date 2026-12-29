@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">Zamień narysowane kształty w dokładne</string>
     <string name="cv_touch_draws">Rysuj palcem</string>
     <string name="cv_paper">Papier</string>
+    <string name="cv_bar">Położenie paska narzędzi</string>
+    <string name="cv_bar_left">Po lewej</string>
+    <string name="cv_bar_right">Po prawej</string>
+    <string name="cv_bar_bottom">Na dole</string>
+    <string name="cv_close_ring">Zamknij narzędzia</string>
     <string name="cv_paper_blank">Puste</string>
     <string name="cv_paper_dots">Kropki</string>
     <string name="cv_paper_grid">Siatka</string>

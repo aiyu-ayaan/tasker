@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">खींची गई आकृतियों को हूबहू आकृतियों में बदलें</string>
     <string name="cv_touch_draws">एक उंगली से चित्र बनाएं</string>
     <string name="cv_paper">कागज</string>
+    <string name="cv_bar">टूलबार का स्थान</string>
+    <string name="cv_bar_left">बाएँ</string>
+    <string name="cv_bar_right">दाएँ</string>
+    <string name="cv_bar_bottom">नीचे</string>
+    <string name="cv_close_ring">टूल बंद करें</string>
     <string name="cv_paper_blank">खाली</string>
     <string name="cv_paper_dots">बिंदु</string>
     <string name="cv_paper_grid">ग्रिड</string>

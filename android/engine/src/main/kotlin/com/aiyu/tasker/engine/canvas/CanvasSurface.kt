@@ -18,6 +18,10 @@ enum class Tool {
     val ink: InkTool? get() = when (this) { Pen -> InkTool.Pen; Pencil -> InkTool.Pencil; Marker -> InkTool.Marker; else -> null }
 }
 
+/** Where the tools stand. */
+@Serializable
+enum class BarPlace { @SerialName("left") Left, @SerialName("right") Right, @SerialName("bottom") Bottom }
+
 @Serializable
 data class Style(val color: String = "", val size: Double)
 
@@ -38,6 +42,8 @@ data class CanvasTools(
     /** `null`: until a pen is used for the first time a finger draws, from then on it moves the view. */
     val touchDraws: Boolean? = null,
     val penSeen: Boolean = false,
+    /** At the lower edge the hand that writes lies on them. */
+    val bar: BarPlace = BarPlace.Left,
 ) {
     val fingerDraws: Boolean get() = touchDraws ?: !penSeen
     fun style(t: Tool): Style? = when (t) { Tool.Pen -> pen; Tool.Pencil -> pencil; Tool.Marker -> marker; Tool.Shape -> shape; else -> null }
@@ -70,6 +76,8 @@ interface SurfaceEvents {
     fun write(at: Pt, id: String?)
     fun open(id: String)
     fun penSeen()
+    /** The ring of tools opens here, in the window; null: something else has begun. */
+    fun ring(at: Pt?)
     /** Where the pointer is, for the others here. */
     fun point(at: Pt?)
     /** The stroke it draws. */
@@ -112,6 +120,8 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
     private val touches = LinkedHashMap<Int, At>()
     private var pen: Int? = null
     private var penAt = Long.MIN_VALUE / 2
+    /** Where the pen came down, as long as it has not moved. */
+    private var still: Touch? = null
     private class Pinch(val d: Double, val mid: Pt, val view: Camera)
     private var pinch: Pinch? = null
     /** What has just begun leaves the selection as it is. */
@@ -143,7 +153,9 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
         val all = doc.list.filter { it.second !is Paper }.map { doc.boxOf(it.second) }
         if (all.isEmpty()) return see(Camera(-width / 2, -height / 2))
         val b = boxOfAll(all)
-        val k = minOf(1.0, (width - 40) / max(1.0, b.w), (height - 160) / max(1.0, b.h)).coerceAtLeast(MIN_ZOOM)
+        // Nothing lies below the tools.
+        val side = if (tools.bar == BarPlace.Bottom) 40.0 else min(260.0, width / 2)
+        val k = minOf(1.0, (width - side) / max(1.0, b.w), (height - 160) / max(1.0, b.h)).coerceAtLeast(MIN_ZOOM)
         see(Camera(b.x + b.w / 2 - width / 2 / k, b.y + b.h / 2 - height / 2 / k, k))
     }
 
@@ -194,12 +206,14 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
         touches.clear()
         pinch = null
     }
+    /** A finger at this time is the hand that holds the pen. */
+    fun palm(t: Long): Boolean = pen != null || t - penAt < PALM_MS
     private fun isPen(e: Touch) = e.by == By.Pen || e.by == By.Eraser
 
     fun down(e: Touch) {
         if (e.by == By.Finger) {
             // A hand that rests while the pen writes: nothing it does counts, and nothing in the moment after.
-            if (pen != null || e.t - penAt < PALM_MS || (e.size > PALM_SIZE && tools.penSeen)) return
+            if (palm(e.t) || (e.size > PALM_SIZE && tools.penSeen)) return
             touches[e.id] = e
             if (touches.size == 2) {
                 for (id in touches.keys) actions.remove(id)?.cancel()
@@ -213,12 +227,25 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
             dropTouches()
             pen = e.id
             penAt = e.t
+            still = e
             if (!tools.penSeen) tell.penSeen()
         }
+        tell.ring(null)
+        if (e.by == By.Mouse && e.press == Press.Side && mayWrite) return tell.ring(Pt(e.x, e.y))
         keeps = false
         actions[e.id] = starts(e)
         // What the button of the pen had selected stays only until something else is begun.
         if (!keeps && selected.isNotEmpty()) select(emptySet())
+        tell.look(false)
+    }
+
+    /** Called [HOLD_MS] after a pen came down. Held still until now, what it has begun is taken back and the ring of tools opens. */
+    fun hold() {
+        val at = still ?: return
+        if (!mayWrite) return
+        still = null
+        actions.put(at.id, Action())?.cancel()
+        tell.ring(Pt(at.x, at.y))
         tell.look(false)
     }
 
@@ -251,6 +278,7 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
         }
         val action = actions[e.id] ?: return
         if (isPen(e)) penAt = e.t
+        still?.let { s -> if (s.id == e.id && all.any { dist(it, s) > TAP }) still = null }
         tell.point(world(e))
         action.move(all.map(::contact), guess.map(::contact))
     }
@@ -263,7 +291,7 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
             // The finger that is left does not begin to draw.
             touches.clear()
         }
-        if (e.id == pen) { pen = null; penAt = e.t }
+        if (e.id == pen) { pen = null; still = null; penAt = e.t }
         actions.remove(e.id)?.let { if (lost && e.by == By.Finger) it.cancel() else it.up() }
         if (e.by == By.Finger) tell.point(null)
         tell.look(false)
@@ -275,6 +303,7 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
         touches.clear()
         pinch = null
         pen = null
+        still = null
     }
 
     /** A pen or a mouse above the canvas, or gone from it. */
@@ -484,11 +513,27 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
         }
     }
 
-    private companion object {
-        const val PALM_MS = 500L
+    companion object {
+        /** A pen held still this long opens the ring of tools. */
+        const val HOLD_MS = 500L
+        private const val PALM_MS = 500L
         /** A contact as large as this is no fingertip. */
-        const val PALM_SIZE = 70.0
-        const val TAP = 5.0
-        const val RULER_NEAR = 26.0
+        private const val PALM_SIZE = 70.0
+        private const val TAP = 5.0
+        private const val RULER_NEAR = 26.0
     }
+}
+
+/** The ring of tools around the pen: its size, and the two circles its buttons stand on. As in `surface.ts`. */
+object Ring {
+    const val SIZE = 148.0
+    const val TOOLS = 119.0
+    const val OPTIONS = 68.0
+    /** The middle of the ring as near to [at] as the window allows. */
+    fun at(at: Pt, width: Double, height: Double): Pt {
+        fun fit(v: Double, room: Double) = if (room < 2 * SIZE) room / 2 else v.coerceIn(SIZE, room - SIZE)
+        return Pt(fit(at.x, width), fit(at.y, height))
+    }
+    /** The place of one of [n] buttons, seen from the middle; the first stands on top. */
+    fun place(i: Int, n: Int, r: Double): Pt = (2 * PI * i / n - PI / 2).let { Pt(r * cos(it), r * sin(it)) }
 }

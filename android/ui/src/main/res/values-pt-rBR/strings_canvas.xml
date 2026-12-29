@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">Transforme formas desenhadas em formas exatas</string>
     <string name="cv_touch_draws">Desenhe com um dedo</string>
     <string name="cv_paper">Papel</string>
+    <string name="cv_bar">Posição da barra de ferramentas</string>
+    <string name="cv_bar_left">Esquerda</string>
+    <string name="cv_bar_right">Direita</string>
+    <string name="cv_bar_bottom">Embaixo</string>
+    <string name="cv_close_ring">Fechar as ferramentas</string>
     <string name="cv_paper_blank">Em branco</string>
     <string name="cv_paper_dots">Pontos</string>
     <string name="cv_paper_grid">Grade</string>

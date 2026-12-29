@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">ਖਿੱਚੀਆਂ ਆਕਾਰਾਂ ਨੂੰ ਸਟੀਕ ਆਕਾਰਾਂ ਵਿੱਚ ਬਦਲੋ</string>
     <string name="cv_touch_draws">ਇੱਕ ਉਂਗਲ ਨਾਲ ਖਿੱਚੋ</string>
     <string name="cv_paper">ਕਾਗਜ਼</string>
+    <string name="cv_bar">ਟੂਲਬਾਰ ਦੀ ਥਾਂ</string>
+    <string name="cv_bar_left">ਖੱਬੇ</string>
+    <string name="cv_bar_right">ਸੱਜੇ</string>
+    <string name="cv_bar_bottom">ਹੇਠਾਂ</string>
+    <string name="cv_close_ring">ਟੂਲ ਬੰਦ ਕਰੋ</string>
     <string name="cv_paper_blank">ਖਾਲੀ</string>
     <string name="cv_paper_dots">ਬਿੰਦੀਆਂ</string>
     <string name="cv_paper_grid">ਗਰਿੱਡ</string>

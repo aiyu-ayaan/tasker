@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">દોરેલા આકારોને ચોક્કસ આકારમાં ફેરવો</string>
     <string name="cv_touch_draws">આંગળી વડે દોરો</string>
     <string name="cv_paper">કાગળ</string>
+    <string name="cv_bar">ટૂલબારનું સ્થાન</string>
+    <string name="cv_bar_left">ડાબે</string>
+    <string name="cv_bar_right">જમણે</string>
+    <string name="cv_bar_bottom">નીચે</string>
+    <string name="cv_close_ring">સાધનો બંધ કરો</string>
     <string name="cv_paper_blank">ખાલી</string>
     <string name="cv_paper_dots">ટપકાં</string>
     <string name="cv_paper_grid">ગ્રીડ</string>

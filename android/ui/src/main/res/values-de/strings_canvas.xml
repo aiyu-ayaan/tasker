@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">Verwandeln Sie gezeichnete Formen in exakte Formen</string>
     <string name="cv_touch_draws">Zeichnen Sie mit einem Finger</string>
     <string name="cv_paper">Papier</string>
+    <string name="cv_bar">Platz der Werkzeugleiste</string>
+    <string name="cv_bar_left">Links</string>
+    <string name="cv_bar_right">Rechts</string>
+    <string name="cv_bar_bottom">Unten</string>
+    <string name="cv_close_ring">Werkzeuge schließen</string>
     <string name="cv_paper_blank">Leer</string>
     <string name="cv_paper_dots">Punkte</string>
     <string name="cv_paper_grid">Netz</string>

@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">অঙ্কিত আকারগুলিকে সঠিক আকারে পরিণত করুন</string>
     <string name="cv_touch_draws">আঙুল দিয়ে আঁকা</string>
     <string name="cv_paper">কাগজ</string>
+    <string name="cv_bar">টুলবারের অবস্থান</string>
+    <string name="cv_bar_left">বামে</string>
+    <string name="cv_bar_right">ডানে</string>
+    <string name="cv_bar_bottom">নিচে</string>
+    <string name="cv_close_ring">টুল বন্ধ করুন</string>
     <string name="cv_paper_blank">খালি</string>
     <string name="cv_paper_dots">বিন্দু</string>
     <string name="cv_paper_grid">গ্রিড</string>

@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">काढलेल्या आकारांना अचूक मध्ये बदला</string>
     <string name="cv_touch_draws">बोटाने काढा</string>
     <string name="cv_paper">कागद</string>
+    <string name="cv_bar">टूलबारचे स्थान</string>
+    <string name="cv_bar_left">डावीकडे</string>
+    <string name="cv_bar_right">उजवीकडे</string>
+    <string name="cv_bar_bottom">खाली</string>
+    <string name="cv_close_ring">साधने बंद करा</string>
     <string name="cv_paper_blank">कोरा</string>
     <string name="cv_paper_dots">ठिपके</string>
     <string name="cv_paper_grid">ग्रिड</string>

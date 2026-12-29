@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -20,19 +21,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -59,6 +63,7 @@ internal val STICKIES = listOf("#ffe08a", "#b2f2bb", "#a5d8ff", "#fcc2d7", "#ffd
 private val PENS = listOf(1.5, 3.0, 5.0, 9.0)
 private val SIZES = mapOf(Tool.Pen to PENS, Tool.Pencil to listOf(2.0, 4.0, 7.0, 12.0), Tool.Marker to listOf(10.0, 18.0, 28.0, 44.0), Tool.Shape to PENS)
 private val RUBBERS = listOf(8.0, 16.0, 32.0, 64.0)
+private val TOOLS = listOf(Tool.Pen, Tool.Pencil, Tool.Marker, Tool.Eraser, Tool.Select, Tool.Hand, Tool.Shape, Tool.Text, Tool.Sticky)
 private const val MAX_CARDS = 300
 /** How each canvas was last seen, until the app is closed. */
 private val cameras = HashMap<String, Camera>()
@@ -75,6 +80,8 @@ private val PaperKind.label: Int get() = when (this) {
     PaperKind.Blank -> R.string.cv_paper_blank; PaperKind.Dots -> R.string.cv_paper_dots; PaperKind.Grid -> R.string.cv_paper_grid; PaperKind.Lines -> R.string.cv_paper_lines
 }
 
+private val BarPlace.label: Int get() = when (this) { BarPlace.Left -> R.string.cv_bar_left; BarPlace.Right -> R.string.cv_bar_right; BarPlace.Bottom -> R.string.cv_bar_bottom }
+
 /** What is being written. [id]: null for something new. */
 private class Writing(val id: String?, val item: Placed) { var text = ""; var height = 0.0 }
 
@@ -87,6 +94,8 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
     var tools by mutableStateOf(CanvasTools.read(shell.tasker.canvasTools))
         private set
     var ruler by mutableStateOf<Triple<Float, Float, Float>?>(null)
+    /** Where the ring of tools is open, in the window. */
+    var ring by mutableStateOf<Pt?>(null)
     /** Counts what the others did. */
     var moved by mutableIntStateOf(0)
     var view: InkView? = null
@@ -113,6 +122,7 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
     override fun camera(c: Camera) { camera = c; cameras[doc.id] = c }
     override fun selected(ids: Set<String>) { selected = ids }
     override fun penSeen() = change(tools.copy(penSeen = true))
+    override fun ring(at: Pt?) { ring = at }
     override fun point(at: Pt?) { others?.point(at) }
     override fun stroke(id: String, ink: Ink?) { others?.stroke(id, ink) }
     override fun write(at: Pt, id: String?) {
@@ -196,7 +206,7 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
         if (!may) return false
         when (code) {
             KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> if (selected.isEmpty()) return false else remove()
-            KeyEvent.KEYCODE_ESCAPE -> if (selected.isEmpty()) return false else surface.select(emptySet())
+            KeyEvent.KEYCODE_ESCAPE -> if (ring != null) ring = null else if (selected.isEmpty()) return false else surface.select(emptySet())
             else -> pick(KEYS[code] ?: return false)
         }
         return true
@@ -261,7 +271,7 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
     // Somebody's face was tapped, maybe in another view.
     LaunchedEffect(shell.jump, here) { b.others?.placeOf(shell.jump ?: return@LaunchedEffect)?.let { b.surface.goTo(it); shell.jump = null } }
     DisposableEffect(Unit) { onDispose { b.finish(); b.surface.stop() } }
-    BackHandler(b.writing != null || b.selected.isNotEmpty()) { if (b.writing != null) b.finish() else b.surface.select(emptySet()) }
+    BackHandler(b.ring != null || b.writing != null || b.selected.isNotEmpty()) { if (b.ring != null) b.ring = null else if (b.writing != null) b.finish() else b.surface.select(emptySet()) }
 
     val paper = remember(version) { doc.list.lastOrNull { it.second is Paper } }
     val kind = (paper?.second as? Paper)?.kind ?: PaperKind.Dots
@@ -297,10 +307,30 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
         if (say != null) Text(stringResource(say), Modifier.align(Alignment.Center).padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         val r = b.ruler
         if (r != null && may) RulerBar(b, r, width, height)
-        ZoomBar(b, doc, may, version, Modifier.align(Alignment.TopCenter).padding(8.dp))
-        if (may) Column(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-            Options(b, version)
-            Tools(b, note, paper, kind, pictures)
+        CompositionLocalProvider(LocalBoard provides b) {
+            ZoomBar(b, doc, may, version, Modifier.align(Alignment.TopCenter).padding(8.dp))
+            if (may) {
+                val place = b.tools.bar
+                val tools: @Composable () -> Unit = { Tools(b, note, paper, kind, pictures) }
+                if (place == BarPlace.Bottom) Column(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                    Options(b, version)
+                    tools()
+                }
+                // Upright at a side: away from the hand that writes. The settings of the tool stand towards the middle.
+                else CompositionLocalProvider(LocalUpright provides true) {
+                    val first = (place == BarPlace.Left) == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+                    // On a narrow window the bar above takes the whole width.
+                    Row(
+                        Modifier.align(if (place == BarPlace.Left) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight).imePadding().padding(start = 8.dp, end = 8.dp, top = if (width < 600.dp) 68.dp else 8.dp, bottom = 8.dp + bottom),
+                        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                    ) {
+                        if (first) tools()
+                        Options(b, version)
+                        if (!first) tools()
+                    }
+                }
+                b.ring?.let { ToolRing(b, doc, version, Ring.at(it, width.value.toDouble(), height.value.toDouble())) }
+            }
         }
     }
 }
@@ -433,16 +463,46 @@ private fun RulerBar(b: Board, r: Triple<Float, Float, Float>, width: Dp, height
 
 /* ---- The bars */
 
-@Composable
-private fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Surface(modifier, CircleShape, MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+private val LocalBoard = staticCompositionLocalOf<Board?> { null }
+/** The bars stand upright, one button below the other. */
+private val LocalUpright = compositionLocalOf { false }
+
+/** The hand that holds the pen may lie on the tools: nothing it does there counts. */
+private fun Modifier.noPalm(b: Board?): Modifier = if (b == null) this else pointerInput(b) {
+    awaitPointerEventScope {
+        var hand = false
+        while (true) {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            if (e.changes.any { it.changedToDown() && it.type == PointerType.Touch }) hand = hand || b.surface.palm(e.changes.first().uptimeMillis)
+            if (hand) e.changes.forEach { it.consume() }
+            if (e.changes.none { it.pressed }) hand = false
+        }
+    }
 }
+
 @Composable
-private fun Act(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) = IconButton(onClick, enabled = enabled) { Icon(icon, label) }
+private fun Bar(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Surface(modifier.noPalm(LocalBoard.current), RoundedCornerShape(26.dp), MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
+    if (LocalUpright.current) Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp).widthIn(min = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+    else Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+}
+/** Upright the buttons stand closer, so that all of them fit on a tablet. */
 @Composable
-private fun Toggle(on: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) = FilledTonalIconToggleButton(on, { onClick() }, colors = toggleColors()) { Icon(icon, label) }
+private fun close(): Modifier = if (LocalUpright.current) Modifier.height(40.dp) else Modifier
+/** The same for the small ones, which stand closer in a row too. */
 @Composable
-private fun Gap() = VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp))
+private fun small(): Modifier = if (LocalUpright.current) Modifier.height(40.dp) else Modifier.width(40.dp)
+@Composable
+private fun Act(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) = IconButton(onClick, close(), enabled) { Icon(icon, label) }
+@Composable
+private fun Toggle(on: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) = FilledTonalIconToggleButton(on, { onClick() }, close(), colors = toggleColors()) { Icon(icon, label) }
+@Composable
+private fun Gap() = if (LocalUpright.current) HorizontalDivider(Modifier.width(24.dp).padding(vertical = 4.dp)) else VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp))
+@Composable
+private fun Choice(on: Boolean, label: String, onClick: () -> Unit) =
+    if (!LocalUpright.current) FilterChip(on, onClick, { Text(label) }, Modifier.padding(horizontal = 4.dp))
+    else Surface(on, onClick, Modifier.padding(horizontal = 6.dp, vertical = 2.dp).width(76.dp), shape = RoundedCornerShape(12.dp), color = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent) {
+        Text(label, Modifier.padding(horizontal = 4.dp, vertical = 10.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+    }
 
 @Composable
 private fun ZoomBar(b: Board, doc: CanvasDoc, may: Boolean, @Suppress("unused") version: Int, modifier: Modifier) = Bar(modifier) {
@@ -461,11 +521,12 @@ private fun ZoomBar(b: Board, doc: CanvasDoc, may: Boolean, @Suppress("unused") 
 
 @Composable
 private fun Tools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: PaperKind, pictures: () -> Unit) = Bar {
+    val places = stringResource(R.string.cv_bar)
     val shell = b.shell
     val t = b.tools
     val cards = stringResource(R.string.cv_card)
     val papers = stringResource(R.string.cv_paper)
-    for (tool in listOf(Tool.Pen, Tool.Pencil, Tool.Marker, Tool.Eraser, Tool.Select, Tool.Hand, Tool.Shape, Tool.Text, Tool.Sticky)) Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { b.pick(tool) }
+    for (tool in TOOLS) Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { b.pick(tool) }
     Act(CanvasIcons.image, stringResource(R.string.cv_image), onClick = pictures)
     Act(CanvasIcons.card, cards) { shell.menu(cards) { cardItems(b, note) } }
     Gap()
@@ -475,6 +536,7 @@ private fun Tools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: 
     Act(CanvasIcons.paper, papers) {
         shell.menu(papers) { PaperKind.entries.map { k -> MenuItem.Entry(stringResource(k.label), check = k == kind) { b.doc.edit(mapOf((paper?.first ?: paperId(note.id)) to Paper(0.0, k))) } } }
     }
+    Act(CanvasIcons.bar, places) { shell.menu(places) { BarPlace.entries.map { p -> MenuItem.Entry(stringResource(p.label), check = p == b.tools.bar) { b.change(b.tools.copy(bar = p)) } } } }
 }
 
 @Composable
@@ -504,7 +566,7 @@ private fun Options(b: Board, version: Int) {
         Tool.Select, Tool.Hand, Tool.Text -> {}
         Tool.Sticky -> Bar { Colors(STICKIES, t.sticky, null) { b.change(t.copy(sticky = it)) } }
         Tool.Eraser -> Bar {
-            for (part in listOf(false, true)) FilterChip(t.part == part, { b.change(t.copy(part = part)) }, { Text(stringResource(if (part) R.string.cv_erase_part else R.string.cv_erase_stroke)) }, Modifier.padding(horizontal = 4.dp))
+            for (part in listOf(false, true)) Choice(t.part == part, stringResource(if (part) R.string.cv_erase_part else R.string.cv_erase_stroke)) { b.change(t.copy(part = part)) }
             Gap()
             Sizes(RUBBERS, t.rubber) { b.change(t.copy(rubber = it)) }
         }
@@ -512,7 +574,7 @@ private fun Options(b: Board, version: Int) {
             val style = t.style(t.tool)!!
             if (t.tool == Tool.Shape) {
                 for (k in ShapeKind.entries) Toggle(t.kind == k, CanvasIcons.of(k), stringResource(k.label)) { b.change(t.copy(kind = k)) }
-                FilterChip(t.fill, { b.change(t.copy(fill = !t.fill)) }, { Text(stringResource(R.string.cv_fill)) }, Modifier.padding(horizontal = 4.dp))
+                Choice(t.fill, stringResource(R.string.cv_fill)) { b.change(t.copy(fill = !t.fill)) }
                 Gap()
             }
             Sizes(SIZES.getValue(t.tool), style.size) { b.change(t.with(t.tool, style.copy(size = it))) }
@@ -522,29 +584,62 @@ private fun Options(b: Board, version: Int) {
     }
 }
 
+/** Around the pen: outside the tools, inside what the one in hand can be set to. A colour or a width closes it, as one goes on writing then. */
+@Composable
+private fun BoxScope.ToolRing(b: Board, doc: CanvasDoc, @Suppress("unused") version: Int, at: Pt) {
+    val t = b.tools
+    val style = t.style(t.tool)
+    val name = stringResource(R.string.cv_tools)
+    fun set(to: CanvasTools) { b.change(to); b.ring = null }
+    val colors = when { style != null -> if (t.tool == Tool.Marker) MARKERS else COLORS; t.tool == Tool.Sticky -> STICKIES; else -> emptyList() }
+    val sizes = if (style != null) SIZES.getValue(t.tool) else if (t.tool == Tool.Eraser) RUBBERS else emptyList()
+    val tiny = Modifier.size(34.dp)
+    Surface(
+        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset((at.x - Ring.SIZE).dp, (at.y - Ring.SIZE).dp).requiredSize((2 * Ring.SIZE).dp).noPalm(b).semantics { contentDescription = name },
+        CircleShape, MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            @Composable fun Spot(i: Int, n: Int, r: Double, content: @Composable () -> Unit) = Ring.place(i, n, r).let { Box(Modifier.absoluteOffset(it.x.dp, it.y.dp)) { content() } }
+            val outer = TOOLS.size + 2
+            TOOLS.forEachIndexed { i, tool -> Spot(i, outer, Ring.TOOLS) {
+                Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { b.pick(tool); if (tool == Tool.Select || tool == Tool.Hand || tool == Tool.Text) b.ring = null }
+            } }
+            Spot(TOOLS.size, outer, Ring.TOOLS) { Act(CanvasIcons.undo, stringResource(R.string.cv_undo), doc.canUndo, doc::undo) }
+            Spot(TOOLS.size + 1, outer, Ring.TOOLS) { Act(CanvasIcons.redo, stringResource(R.string.cv_redo), doc.canRedo, doc::redo) }
+            val inner = colors.size + sizes.size
+            colors.forEachIndexed { i, c -> Spot(i, inner, Ring.OPTIONS) { Swatch(c, (if (style != null) style.color else t.sticky) == c, tiny) { set(if (style != null) t.with(t.tool, style.copy(color = c)) else t.copy(sticky = c)) } } }
+            sizes.forEachIndexed { i, n -> Spot(colors.size + i, inner, Ring.OPTIONS) { SizeDot(n, sizes.last(), (style?.size ?: t.rubber) == n, tiny) { set(if (style != null) t.with(t.tool, style.copy(size = n)) else t.copy(rubber = n)) } } }
+            Act(CanvasIcons.close, stringResource(R.string.cv_close_ring)) { b.ring = null }
+        }
+    }
+}
+
 /** [own]: also a colour that is not in the row. */
 @Composable
 private fun Colors(colors: List<String>, now: String?, own: Shell?, pick: (String) -> Unit) {
     val other = stringResource(R.string.cv_own_color)
     val hint = stringResource(R.string.cv_own_color_hint)
-    for (c in colors + listOfNotNull(now.takeIf { it != null && it !in colors })) {
-        val label = if (c.isEmpty()) stringResource(R.string.cv_color_ink) else stringResource(R.string.cv_color, c)
-        IconButton({ pick(c) }, Modifier.width(40.dp).semantics { contentDescription = label; selected = now == c }) {
-            Box(Modifier.size(28.dp).then(if (now == c) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier).padding(4.dp).background(if (c.isEmpty()) MaterialTheme.colorScheme.onSurface else hexColor(c), CircleShape))
-        }
-    }
+    for (c in colors + listOfNotNull(now.takeIf { it != null && it !in colors })) Swatch(c, now == c, small()) { pick(c) }
     if (own != null) Act(CanvasIcons.plus, other) { own.menu(other) { listOf(MenuItem.Input(hint, now.orEmpty()) { v -> v.trim().let { if (it.startsWith("#")) it else "#$it" }.lowercase().takeIf(Regex("#[0-9a-f]{6}")::matches)?.let(pick) }) } }
 }
 
 @Composable
-private fun Sizes(sizes: List<Double>, now: Double, pick: (Double) -> Unit) {
-    for (n in sizes) {
-        val label = stringResource(R.string.cv_size, if (n % 1 == 0.0) n.toInt().toString() else n.toString())
-        val on = n == now
-        IconButton({ pick(n) }, Modifier.width(40.dp).semantics { contentDescription = label; selected = on }) {
-            Box(Modifier.size(32.dp).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, CircleShape), Alignment.Center) {
-                Box(Modifier.size((4 + n / sizes.last() * 14).dp).background(if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
-            }
+private fun Swatch(c: String, on: Boolean, modifier: Modifier, pick: () -> Unit) {
+    val label = if (c.isEmpty()) stringResource(R.string.cv_color_ink) else stringResource(R.string.cv_color, c)
+    IconButton(pick, modifier.semantics { contentDescription = label; selected = on }) {
+        Box(Modifier.size(28.dp).then(if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier).padding(4.dp).background(if (c.isEmpty()) MaterialTheme.colorScheme.onSurface else hexColor(c), CircleShape))
+    }
+}
+
+@Composable
+private fun Sizes(sizes: List<Double>, now: Double, pick: (Double) -> Unit) { for (n in sizes) SizeDot(n, sizes.last(), n == now, small()) { pick(n) } }
+
+@Composable
+private fun SizeDot(n: Double, most: Double, on: Boolean, modifier: Modifier, pick: () -> Unit) {
+    val label = stringResource(R.string.cv_size, if (n % 1 == 0.0) n.toInt().toString() else n.toString())
+    IconButton(pick, modifier.semantics { contentDescription = label; selected = on }) {
+        Box(Modifier.size(32.dp).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, CircleShape), Alignment.Center) {
+            Box(Modifier.size((4 + n / most * 14).dp).background(if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
         }
     }
 }

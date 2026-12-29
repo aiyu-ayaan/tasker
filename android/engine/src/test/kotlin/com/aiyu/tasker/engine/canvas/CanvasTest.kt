@@ -47,6 +47,8 @@ class CanvasTest {
         override fun selected(ids: Set<String>) {}
         override fun write(at: Pt, id: String?) { written += id }
         override fun open(id: String) { opened += id }
+        val rings = ArrayList<Pt?>()
+        override fun ring(at: Pt?) { rings += at }
         override fun penSeen() { seen?.invoke() }
         override fun point(at: Pt?) {}
         override fun stroke(id: String, ink: Ink?) { strokes++ }
@@ -182,6 +184,47 @@ class CanvasTest {
         assertEquals(1, inks.size)
         doc.redo()
         assertEquals(0, inks.size)
+    }
+
+    @Test fun aPenHeldStillOpensTheRingAndDrawsNothing() = board {
+        s.down(touch(1, By.Pen, 300, 300, 1000))
+        s.move(listOf(touch(1, By.Pen, 302, 301, 1100)))
+        s.hold()
+        assertEquals(listOf(null, Pt(300.0, 300.0)), heard.rings)
+        s.move(listOf(touch(1, By.Pen, 400, 400, 1600)))
+        s.up(touch(1, By.Pen, 400, 400, 1700))
+        assertEquals(0, inks.size)
+        // One that writes is left alone, also when it rests at the end, and so is one that is gone.
+        s.down(touch(2, By.Pen, 300, 300, 3000))
+        s.move(listOf(touch(2, By.Pen, 340, 300, 3100), touch(2, By.Pen, 300, 300, 3200)))
+        s.hold()
+        s.up(touch(2, By.Pen, 300, 300, 5000))
+        s.hold()
+        assertEquals(1, inks.size)
+        assertEquals(listOf(null, Pt(300.0, 300.0), null), heard.rings)
+    }
+
+    @Test fun theRingIsForPenAndMouseOfWhoMayWrite() = board {
+        draw(1, By.Mouse, 1000, press = Press.Side)
+        assertEquals(listOf(null, Pt(100.0, 100.0)), heard.rings)
+        s.down(touch(2, By.Finger, 300, 300, 2000)); s.hold(); s.up(touch(2, By.Finger, 300, 300, 3000))
+        s.mayWrite = false
+        s.down(touch(3, By.Pen, 300, 300, 4000)); s.hold(); s.up(touch(3, By.Pen, 300, 300, 5000))
+        assertEquals(1, heard.rings.count { it != null })
+    }
+
+    @Test fun theHandOnTheToolsIsKnownAndTheRingStaysInTheWindow() = board {
+        assertFalse(s.palm(1000))
+        s.hover(touch(1, By.Pen, 300, 300, 1000, press = Press.None))
+        assertTrue(s.palm(1300))
+        assertFalse(s.palm(1600))
+        s.down(touch(1, By.Pen, 300, 300, 2000))
+        assertTrue(s.palm(9000))
+        assertEquals(Pt(Ring.SIZE, 600 - Ring.SIZE), Ring.at(Pt(5.0, 590.0), 800.0, 600.0))
+        assertEquals(Pt(100.0, 300.0), Ring.at(Pt(5.0, 300.0), 200.0, 600.0))
+        assertEquals(-100.0, Ring.place(0, 11, 100.0).y, .001)
+        assertEquals(BarPlace.Left, CanvasTools.read("""{"tool":"pen"}""").bar)
+        assertEquals(BarPlace.Bottom, CanvasTools.read(CanvasTools(bar = BarPlace.Bottom).write()).bar)
     }
 
     @Test fun shapesTextsAndCards() = board {
