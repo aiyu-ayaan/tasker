@@ -201,7 +201,8 @@ export function pluralCategory(count: number, tag: string = activeLanguage): Int
 }
 
 export function tx(key: Key, ...args: unknown[]): string {
-  return format(table[key] ?? en[key], args);
+  const value = table[key];
+  return format(value ? value : en[key], args);
 }
 
 /**
@@ -213,8 +214,8 @@ export function txPlural(baseKey: string, count: number, ...args: unknown[]): st
   const category = pluralCategory(count);
   const candidates = [`${baseKey}_${category}`, `${baseKey}_other`, baseKey] as Key[];
   const template =
-    candidates.map((k) => table[k]).find((v) => v !== undefined) ??
-    candidates.map((k) => en[k]).find((v) => v !== undefined) ??
+    candidates.map((k) => table[k]).find((v) => Boolean(v)) ??
+    candidates.map((k) => en[k]).find((v) => Boolean(v)) ??
     baseKey;
   return format(template, [count, ...args]);
 }

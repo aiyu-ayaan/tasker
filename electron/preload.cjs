@@ -2,8 +2,12 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 // The main process answers these only for the local setup page.
 contextBridge.exposeInMainWorld('desktop', {
-  language: ipcRenderer.sendSync('i18n:language'),
-  languageChoice: ipcRenderer.sendSync('i18n:choice'),
+  get language() {
+    return ipcRenderer.sendSync('i18n:language');
+  },
+  get languageChoice() {
+    return ipcRenderer.sendSync('i18n:choice');
+  },
   setLanguage: (tag) => ipcRenderer.send('i18n:set', tag),
   strings: () => ipcRenderer.invoke('strings'),
   current: () => ipcRenderer.invoke('current'),
