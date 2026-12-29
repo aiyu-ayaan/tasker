@@ -11,7 +11,7 @@
 }
 /* The buttons stay together at the end. */
 .diagrams > header > :first-child {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 .diagrams > header nav button {
   padding: 4px;
@@ -49,7 +49,7 @@
 }
 .diagram-more {
   position: absolute;
-  right: 6px;
+  inset-inline-end: 6px;
   bottom: 8px;
 }
 .diagrams li {
@@ -75,13 +75,14 @@
   display: grid;
   gap: 2px;
   width: 100%;
-  padding: 10px 48px 10px 14px;
+  padding-block: 10px 10px;
+  padding-inline: 14px 48px;
   border: 0;
   border-top: 1px solid var(--line);
   background: none;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .diagram-name:hover {

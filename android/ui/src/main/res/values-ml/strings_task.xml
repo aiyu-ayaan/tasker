@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="none">ഒന്നുമില്ല</string>
+    <string name="priority">മുൻഗണന</string>
+    <string name="mark">മാർക്ക്</string>
+    <string name="unsorted">തരംതിരിക്കാത്തവ</string>
+    <string name="milestones">മൈൽസ്റ്റോണുകൾ</string>
+    <string name="releases">റിലീസുകൾ</string>
+    <string name="release">റിലീസ്</string>
+    <string name="no_release">റിലീസ് ഇല്ല</string>
+    <string name="release_from_it">ഇതിൽ നിന്ന് പുതിയ റിലീസ് സൃഷ്ടിക്കുക</string>
+    <string name="manage_marks">മാർക്കുകൾ നിയന്ത്രിക്കുക</string>
+    <string name="new_label">പുതിയ ലേബൽ</string>
+    <string name="open_details">വിശദാംശങ്ങൾ തുറക്കുക</string>
+    <string name="copy_ref">$%1$d നമ്പർ പകർത്തുക</string>
+    <string name="select">തിരഞ്ഞെടുക്കുക</string>
+    <string name="show_graph">ഡിപെൻഡൻസി ഗ്രാഫ് കാണിക്കുക</string>
+    <string name="up_next_on">അടുത്തതിൽ ഉൾപ്പെടുത്തുക</string>
+    <string name="up_next_off">അടുത്തതിൽ നിന്ന് ഒഴിവാക്കുക</string>
+    <string name="new_task_below">താഴെ പുതിയ ടാസ്ക്</string>
+    <string name="new_subtask">പുതിയ സബ്‌ടാസ്ക്</string>
+    <string name="new_section_below">താഴെ പുതിയ വിഭാഗം</string>
+    <string name="new_subsection">പുതിയ ഉപവിഭാഗം</string>
+    <string name="new_task_inside">ഉള്ളിൽ പുതിയ ടാസ്ക്</string>
+    <string name="new_task_here">ഇവിടെ പുതിയ ടാസ്ക്</string>
+    <string name="move_to">ഇതിലേക്ക് മാറ്റുക</string>
+    <string name="move_to_project">മറ്റൊരു പ്രൊജക്റ്റിലേക്ക്</string>
+    <string name="indent">മുകളിലുള്ള ടാസ്കിന് കീഴിൽ വയ്ക്കുക</string>
+    <string name="outdent">ഒരു തലം മുകളിലേക്ക് മാറ്റുക</string>
+    <string name="duplicate">ഡ്യൂപ്ലിക്കേറ്റ് ചെയ്യുക</string>
+    <string name="to_milestone">മൈൽസ്റ്റോൺ ആക്കുക</string>
+    <string name="to_task">ടാസ്ക് ആക്കുക</string>
+    <string name="checkboxes_to_subtasks">ചെക്ക്‌ബോക്സുകൾ സബ്‌ടാസ്കുകളാക്കുക</string>
+    <string name="archive">ആർക്കൈവ് ചെയ്യുക</string>
+    <string name="archive_milestone">മൈൽസ്റ്റോൺ ആർക്കൈവ് ചെയ്യുക</string>
+    <string name="archive_finished">പൂർത്തിയായ ടാസ്കുകൾ ആർക്കൈവ് ചെയ്യുക</string>
+    <string name="new_group">പുതിയ ഗ്രൂപ്പ്</string>
+    <string name="delete_group">ഗ്രൂപ്പ് നീക്കം ചെയ്യുക</string>
+    <string name="delete_forever_task">“%1$s”-ഉം അതിലുള്ളതെല്ലാം എന്നെന്നേക്കുമായി നീക്കം ചെയ്യപ്പെടും.</string>
+    <plurals name="refused_open">
+        <item quantity="one">താഴെയുള്ളതെല്ലാം പൂർത്തിയായാൽ മാത്രമേ പൂർത്തിയാകൂ: %d എണ്ണം ഇപ്പോഴും തുറന്നിരിക്കുന്നു.</item>
+        <item quantity="other">താഴെയുള്ളതെല്ലാം പൂർത്തിയായാൽ മാത്രമേ പൂർത്തിയാകൂ: %d എണ്ണം ഇപ്പോഴും തുറന്നിരിക്കുന്നു.</item>
+    </plurals>
+    <string name="refused_blocked">തടസ്സപ്പെട്ടു: %1$s</string>
+    <string name="refused_locked">“%1$s”-നായി കാത്തിരിക്കുന്നു</string>
+    <string name="refused_subtasks">ഇതിന് സബ്‌ടാസ്കുകൾ ഉണ്ട്. അവയിൽ പ്രവർത്തിക്കുക.</string>
+    <string name="refused_waits">ഇത് മറ്റുള്ളവയ്ക്കായി കാത്തിരിക്കുന്നു</string>
+    <string name="refused_not_ready">ഇത് ഇതുവരെ തയ്യാറായിട്ടില്ല</string>
+</resources>

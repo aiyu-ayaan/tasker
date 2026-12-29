@@ -1,0 +1,11 @@
+<resources>
+    <string name="nav_more">Lainnya</string>
+    <string name="new_page_in">Halaman baru di %1$s</string>
+    <string name="quick_hint">Judul. Baris selanjutnya menjadi deskripsi.</string>
+    <string name="create_open">Buat dan buka</string>
+    <string name="create_refine">Buat dan sempurnakan di Godot</string>
+    <string name="clear_selection">Hapus pilihan</string>
+    <string name="group_selected">Kelompokkan di bawah tugas baru</string>
+    <string name="session_ended_text">Sesi Anda telah berakhir. Masuk lagi untuk melanjutkan.</string>
+    <string name="create_ask_ai">Buat dan tanyakan AI</string>
+</resources>

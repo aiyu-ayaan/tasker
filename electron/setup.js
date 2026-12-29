@@ -1,6 +1,8 @@
 void (async () => {
   const strings = await window.desktop.strings();
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = strings[el.dataset.t];
+  if (strings.__lang) document.documentElement.lang = strings.__lang;
+  if (strings.__dir) document.documentElement.dir = strings.__dir;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = strings[el.dataset.t] ?? '';
 
   for (const way of ['local', 'server']) {
     for (const kind of ['has', 'not']) {

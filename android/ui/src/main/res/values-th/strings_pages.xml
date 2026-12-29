@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">กำลังดำเนินการ</string>
+    <string name="up_next">ถัดไป</string>
+    <string name="pages">หน้าเอกสาร</string>
+    <string name="today">วันนี้</string>
+    <string name="yesterday">เมื่อวาน</string>
+    <string name="more_in_plan">อีก %1$d รายการในแผน</string>
+    <string name="nothing_in_progress">ไม่มีรายการที่กำลังดำเนินการ เลือกจากด้านล่างได้เลย</string>
+    <string name="no_tasks">ยังไม่มีงาน</string>
+    <string name="no_tasks_hint">เพิ่มงานด้วยปุ่มบวก</string>
+    <string name="no_pages">ยังไม่มีหน้าเอกสาร</string>
+    <string name="no_pages_hint">จดบันทึกไอเดีย การประชุม และรายการต่างๆ พิมพ์ $ เพื่ออ้างถึงงาน</string>
+    <string name="tasks_done">เสร็จแล้ว %1$d จาก %2$d งาน</string>
+    <string name="full_size">เปิดขนาดเต็ม</string>
+    <string name="edited_at">แก้ไขเมื่อ %1$s</string>
+    <string name="subpages">หน้าย่อย</string>
+    <string name="page_full">หน้านี้ยาวเกินกว่าจะบันทึกได้ ย้ายบางส่วนไปยังหน้าอื่น</string>
+    <string name="also_here">อยู่ที่นี่ด้วย: %1$s</string>
+    <string name="person_writing">กำลังเขียน</string>
+    <string name="person_idle">ว่าง</string>
+    <string name="guest_n">ผู้เยี่ยมชม %1$d</string>
+    <string name="guest_named">%1$s (ผู้เยี่ยมชม)</string>
+    <string name="page_icon">ไอคอน</string>
+    <string name="add_icon">เพิ่มไอคอน</string>
+    <string name="other_icon">อีโมจิอื่น</string>
+    <string name="remove_icon">ลบไอคอน</string>
+    <string name="image_kind">ไม่สามารถอัปโหลดรูปภาพ GIF และ SVG ได้ โปรดเลือกรูปถ่าย, PNG, JPEG หรือ WebP</string>
+    <string name="image_unreadable">ไม่สามารถอ่านรูปภาพนี้ได้ โปรดเลือกรูปอื่น</string>
+    <string name="drawing_edit">แก้ไข “%1$s”</string>
+    <string name="drawing_editor_hint">แตะที่ภาพวาดเพื่อแก้ไข กดย้อนกลับเพื่อปิดและบันทึก</string>
+    <string name="catalog">แคตตาล็อก</string>
+    <string name="choose_page">หน้าไหน?</string>
+</resources>

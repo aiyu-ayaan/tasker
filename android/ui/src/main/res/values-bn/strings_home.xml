@@ -1,0 +1,11 @@
+<resources>
+    <string name="nav_more">আরও</string>
+    <string name="new_page_in">%1$s-এ নতুন পাতা</string>
+    <string name="quick_hint">শিরোনাম। পরবর্তী লাইনগুলো বিবরণ হয়ে যায়।</string>
+    <string name="create_open">তৈরি করুন ও খুলুন</string>
+    <string name="create_refine">তৈরি করুন ও Godot-এ পরিমার্জন করুন</string>
+    <string name="clear_selection">নির্বাচন মুছুন</string>
+    <string name="group_selected">নতুন কাজের অধীনে দলবদ্ধ করুন</string>
+    <string name="session_ended_text">আপনার সেশন শেষ হয়েছে। চালিয়ে যেতে আবার সাইন ইন করুন।</string>
+    <string name="create_ask_ai">AI তৈরি করুন এবং জিজ্ঞাসা করুন</string>
+</resources>

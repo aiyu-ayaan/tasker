@@ -1,0 +1,11 @@
+<resources>
+    <string name="nav_more">Mehr</string>
+    <string name="new_page_in">Neue Seite in %1$s</string>
+    <string name="quick_hint">Titel. Weitere Zeilen werden zur Beschreibung.</string>
+    <string name="create_open">Erstellen und öffnen</string>
+    <string name="create_refine">Erstellen und in Godot verfeinern</string>
+    <string name="clear_selection">Auswahl aufheben</string>
+    <string name="group_selected">Unter neuer Aufgabe zusammenfassen</string>
+    <string name="session_ended_text">Deine Sitzung ist abgelaufen. Melde dich erneut an, um fortzufahren.</string>
+    <string name="create_ask_ai">Erstellen und fragen Sie KI</string>
+</resources>

@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">«%1$s» изменено в двух местах</string>
+    <string name="clash_hint">%1$s: в обеих версиях изменено одно и то же. Какую оставить?</string>
+    <string name="clash_gone">«%1$s» больше нет</string>
+    <string name="clash_gone_hint">Пока вы вносили правки, запись удалили или перенесли в архив в другом месте. Сохранить её с вашими изменениями или оставить как там?</string>
+    <string name="clash_not_in_trash">Запись не в той корзине, которую можно открыть, поэтому её нельзя вернуть отсюда. Вашу версию можно скопировать.</string>
+    <string name="clash_mine">Ваша версия</string>
+    <string name="clash_theirs">Другая версия</string>
+    <string name="clash_keep_mine">Оставить мою</string>
+    <string name="clash_keep_theirs">Оставить другую</string>
+    <string name="clash_keep_both">Оставить обе</string>
+    <string name="clash_anew">Написать заново</string>
+    <string name="clash_save_anew">Сохранить это</string>
+    <string name="clash_keep">Оставить</string>
+    <string name="clash_leave_deleted">Оставить удалённой</string>
+    <string name="clash_later">Решить позже</string>
+    <string name="clash_waiting">Выбрать версию (%1$d)</string>
+    <string name="clash_more">После этого ещё %1$d</string>
+    <string name="clash_copy_of">Копия: %1$s</string>
+    <string name="clash_copy_other">Скопировать</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">Описание</string>
+    <string name="clash_place">Место</string>
+    <string name="clash_other">Прочие детали</string>
+    <string name="clash_status">Статус</string>
+    <string name="clash_group">Группа</string>
+    <string name="clash_project">Проект</string>
+    <string name="clash_labels">Теги</string>
+    <string name="clash_yes">Да</string>
+    <string name="clash_no">Нет</string>
+</resources>

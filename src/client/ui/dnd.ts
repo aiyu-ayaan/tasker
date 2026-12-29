@@ -411,9 +411,10 @@ function zoneFor(drag: Drag, target: Target, e: React.DragEvent): Zone | null {
         if (drag.blocked.has(target.task.id)) return null;
         if (target.lane) return 'child';
         // Karten stehen nebeneinander: dort liegt „davor/danach“ links und rechts.
+        const x = (e.clientX - box.left) / box.width;
         const at =
           (e.currentTarget as HTMLElement).dataset['axis'] === 'x'
-            ? (e.clientX - box.left) / box.width
+            ? (document.documentElement.dir === 'rtl' ? 1 - x : x)
             : y;
         return at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'child';
       }
@@ -601,7 +602,7 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
   ): Promise<void> =>
     many
       ? store.bulk({ type: 'move', target: to }, (n) =>
-          all ? all(n, useStore.getState().ws) : `${tasksWord(n)} verschoben`,
+          all ? all(n, useStore.getState().ws) : tx('dnd.movedCount', tasksWord(n)),
         )
       : store.moveTask(t.id, to, one);
 
@@ -616,7 +617,7 @@ async function dropTasksIn(ws: Workspace, drag: Drag, target: Target, zone: Zone
       case 'tab':
         if (target.view === 'archive') {
           if (many) {
-            await store.bulk({ type: 'archive' }, (n) => `${tasksWord(n)} archiviert`);
+            await store.bulk({ type: 'archive' }, (n) => tx('dnd.archivedCount', tasksWord(n)));
           } else await store.archiveItem('task', t.id);
           return;
         }

@@ -1,0 +1,11 @@
+<resources>
+    <string name="nav_more">더 보기</string>
+    <string name="new_page_in">%1$s에 새 페이지</string>
+    <string name="quick_hint">제목. 다음 줄부터는 설명이 됩니다.</string>
+    <string name="create_open">만들고 열기</string>
+    <string name="create_refine">만들고 Godot에서 다듬기</string>
+    <string name="clear_selection">선택 해제</string>
+    <string name="group_selected">새 작업 아래로 묶기</string>
+    <string name="session_ended_text">세션이 종료되었습니다. 계속하려면 다시 로그인하세요.</string>
+    <string name="create_ask_ai">AI를 만들고 물어보세요</string>
+</resources>

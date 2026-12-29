@@ -59,6 +59,18 @@ android {
         assets.srcDir(rootProject.file("../dist/android/assets"))
     }
 
+    androidResources {
+        localeFilters += listOf("en", "hi", "es", "pt", "in", "ar", "fr", "ru", "de", "tr", "ja", "ko", "it", "vi", "th", "zh", "pl", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "ur")
+        generateLocaleConfig = true
+    }
+
+    // The language is switched in the app, so a bundle must carry every language instead of splitting by the phone's.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     packaging {
         // Node is a program, not a library: it has to lie on the disk as a file to be started.
         jniLibs.useLegacyPackaging = true

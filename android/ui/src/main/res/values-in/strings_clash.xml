@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">“%1$s” diubah di dua tempat</string>
+    <string name="clash_hint">%1$s: kedua versi mengubah hal yang sama. Mana yang dipilih?</string>
+    <string name="clash_gone">“%1$s” sudah tidak ada</string>
+    <string name="clash_gone_hint">Item ini dihapus atau diarsipkan di tempat lain saat Anda mengubahnya. Pertahankan perubahan Anda, atau biarkan seperti di sana?</string>
+    <string name="clash_not_in_trash">Tidak berada di sampah yang dapat dibuka, sehingga tidak dapat dikembalikan dari sini. Versi Anda dapat disalin.</string>
+    <string name="clash_mine">Versi Anda</string>
+    <string name="clash_theirs">Versi lainnya</string>
+    <string name="clash_keep_mine">Pertahankan milik saya</string>
+    <string name="clash_keep_theirs">Pertahankan yang lain</string>
+    <string name="clash_keep_both">Pertahankan keduanya</string>
+    <string name="clash_anew">Tulis ulang</string>
+    <string name="clash_save_anew">Simpan ini</string>
+    <string name="clash_keep">Pertahankan</string>
+    <string name="clash_leave_deleted">Biarkan terhapus</string>
+    <string name="clash_later">Putuskan nanti</string>
+    <string name="clash_waiting">Pilih di antara versi (%1$d)</string>
+    <string name="clash_more">%1$d lagi untuk diputuskan setelah ini</string>
+    <string name="clash_copy_of">Salinan: %1$s</string>
+    <string name="clash_copy_other">Salin</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">Deskripsi</string>
+    <string name="clash_place">Tempat</string>
+    <string name="clash_other">Detail lainnya</string>
+    <string name="clash_status">Status</string>
+    <string name="clash_group">Grup</string>
+    <string name="clash_project">Proyek</string>
+    <string name="clash_labels">Label</string>
+    <string name="clash_yes">Ya</string>
+    <string name="clash_no">Tidak</string>
+</resources>

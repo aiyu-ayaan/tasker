@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">W trakcie</string>
+    <string name="up_next">Następne</string>
+    <string name="pages">Strony</string>
+    <string name="today">Dzisiaj</string>
+    <string name="yesterday">Wczoraj</string>
+    <string name="more_in_plan">Jeszcze %1$d w planie</string>
+    <string name="nothing_in_progress">Nic nie jest w trakcie. Wybierz coś poniżej.</string>
+    <string name="no_tasks">Brak zadań</string>
+    <string name="no_tasks_hint">Dodaj jedno przyciskiem plus.</string>
+    <string name="no_pages">Brak stron</string>
+    <string name="no_pages_hint">Zapisuj pomysły, spotkania i listy. Wpisz $, aby wskazać zadanie.</string>
+    <string name="tasks_done">Ukończono %1$d z %2$d zadań</string>
+    <string name="full_size">Otwórz w pełnym rozmiarze</string>
+    <string name="edited_at">Edytowano %1$s</string>
+    <string name="subpages">Podstrony</string>
+    <string name="page_full">Ta strona jest zbyt długa, aby ją zapisać. Przenieś jej część na inną stronę.</string>
+    <string name="also_here">Również tutaj: %1$s</string>
+    <string name="person_writing">Pisze</string>
+    <string name="person_idle">Bezczynny</string>
+    <string name="guest_n">Gość %1$d</string>
+    <string name="guest_named">%1$s (gość)</string>
+    <string name="page_icon">Ikona</string>
+    <string name="add_icon">Dodaj ikonę</string>
+    <string name="other_icon">Inne emoji</string>
+    <string name="remove_icon">Usuń ikonę</string>
+    <string name="image_kind">Nie można przesyłać obrazów GIF i SVG. Wybierz zdjęcie, PNG, JPEG lub WebP.</string>
+    <string name="image_unreadable">Nie udało się odczytać tego obrazu. Wybierz inny.</string>
+    <string name="drawing_edit">Edytuj „%1$s”</string>
+    <string name="drawing_editor_hint">Dotknij rysunku, aby go zmienić. Przycisk Wstecz zamyka i zapisuje.</string>
+    <string name="catalog">Katalog</string>
+    <string name="choose_page">Która strona?</string>
+</resources>

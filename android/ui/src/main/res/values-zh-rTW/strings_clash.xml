@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">「%1$s」在兩處同時被變更</string>
+    <string name="clash_hint">%1$s：兩個版本變更了相同的內容。要保留哪一個？</string>
+    <string name="clash_gone">「%1$s」已不存在</string>
+    <string name="clash_gone_hint">在您編輯期間，該項目已在其他地方被刪除或封存。要保留您的變更，還是維持該處的狀態？</string>
+    <string name="clash_not_in_trash">它不在您可以開啟的垃圾桶中，因此無法從此處還原。您可以複製您的版本。</string>
+    <string name="clash_mine">您的版本</string>
+    <string name="clash_theirs">另一版本</string>
+    <string name="clash_keep_mine">保留我的版本</string>
+    <string name="clash_keep_theirs">保留另一版本</string>
+    <string name="clash_keep_both">兩者皆保留</string>
+    <string name="clash_anew">重新撰寫</string>
+    <string name="clash_save_anew">儲存此內容</string>
+    <string name="clash_keep">保留它</string>
+    <string name="clash_leave_deleted">維持刪除狀態</string>
+    <string name="clash_later">稍後決定</string>
+    <string name="clash_waiting">選擇版本 (%1$d)</string>
+    <string name="clash_more">之後還有 %1$d 項待決定</string>
+    <string name="clash_copy_of">複製：%1$s</string>
+    <string name="clash_copy_other">複製該版本</string>
+    <string name="clash_field">%1$s：%2$s</string>
+    <string name="clash_description">說明</string>
+    <string name="clash_place">位置</string>
+    <string name="clash_other">其他詳細資料</string>
+    <string name="clash_status">狀態</string>
+    <string name="clash_group">群組</string>
+    <string name="clash_project">專案</string>
+    <string name="clash_labels">標籤</string>
+    <string name="clash_yes">是</string>
+    <string name="clash_no">否</string>
+</resources>

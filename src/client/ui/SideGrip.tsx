@@ -22,6 +22,7 @@ export function SideGrip() {
     else app?.style.setProperty('--side-w', `${width}px`);
   }, [width]);
   const now = (): number => ref.current?.parentElement?.querySelector<HTMLElement>(':scope > .side')?.offsetWidth ?? MIN;
+  const rtl = (): boolean => document.documentElement.dir === 'rtl';
 
   return (
     <div
@@ -40,7 +41,9 @@ export function SideGrip() {
         e.currentTarget.parentElement?.classList.add('side-sizing');
       }}
       onPointerMove={(e) => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) set(e.clientX);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          set(rtl() ? window.innerWidth - e.clientX : e.clientX);
+        }
       }}
       onLostPointerCapture={(e) => e.currentTarget.parentElement?.classList.remove('side-sizing')}
       onDoubleClick={() => set(null)}
@@ -49,7 +52,8 @@ export function SideGrip() {
         e.preventDefault();
         // The keys of the lists stay where they are.
         e.stopPropagation();
-        set(now() + (e.key === 'ArrowLeft' ? -16 : 16));
+        const step = e.key === 'ArrowLeft' ? -16 : 16;
+        set(now() + (rtl() ? -step : step));
       }}
     />
   );

@@ -1,0 +1,126 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">Sem conexão. A alteração não foi salva.</string>
+    <string name="notice_waiting">Sem conexão. Isto será enviado assim que você estiver online novamente.</string>
+    <string name="notice_taken_back">“%1$s” voltou a ser como era antes. %2$s</string>
+    <string name="notice_taken_back_many">%1$d itens voltaram a ser como eram antes. %2$s</string>
+    <string name="notice_decided">Decidido. A versão que você não manteve ainda pode ser copiada.</string>
+    <string name="notice_nothing_to_undo">Nada para desfazer</string>
+    <string name="notice_undone">Desfeito</string>
+    <string name="notice_undo_stale">Alterado em outro lugar nesse meio tempo, então não pode mais ser desfeito.</string>
+    <string name="notice_stale">Alterado em outro lugar nesse meio tempo. Nada foi alterado; tente novamente.</string>
+    <string name="notice_stale_reloaded">Alterado em outro lugar nesse meio tempo. O estado mais recente é exibido.</string>
+    <string name="notice_same_elsewhere">Outra pessoa alterou a mesma coisa nesse meio tempo.</string>
+    <string name="notice_project_created">Projeto “%1$s” criado</string>
+    <string name="notice_project_renamed">O projeto agora se chama “%1$s”</string>
+    <string name="notice_last_project">O último projeto não pode ser excluído</string>
+    <string name="notice_project_trashed">Projeto “%1$s” movido para a lixeira</string>
+    <string name="notice_project_destroyed">Projeto “%1$s” excluído permanentemente</string>
+    <string name="notice_task_created">“%1$s” criada</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">Uma subtarefa criada</item>
+        <item quantity="many">%d subtarefas criadas</item>
+        <item quantity="other">%d subtarefas criadas</item>
+    </plurals>
+    <string name="notice_moved">Movido</string>
+    <string name="notice_moved_to">Movido para %1$s</string>
+    <string name="notice_now_unsorted">“%1$s” agora está em Sem classificação</string>
+    <string name="notice_no_task_above">Nenhuma tarefa acima para recuar abaixo dela</string>
+    <string name="notice_already_top">Já está no nível superior</string>
+    <string name="notice_already_unsorted">Já está em Sem classificação</string>
+    <string name="notice_other_project">Apenas tarefas de um mesmo projeto podem ser combinadas</string>
+    <string name="notice_archived">“%1$s” arquivada</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d item arquivado</item>
+        <item quantity="many">%d itens arquivados</item>
+        <item quantity="other">%d itens arquivados</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">Nada concluído para arquivar</string>
+    <string name="notice_restored">Restaurado</string>
+    <string name="notice_duplicated">Duplicado</string>
+    <string name="notice_now_milestone">“%1$s” agora é um marco</string>
+    <string name="notice_now_task">“%1$s” agora é uma tarefa</string>
+    <string name="notice_release_created">Lançamento criado; ainda falta a versão</string>
+    <string name="notice_milestone_open">“%1$s” está aberto</string>
+    <string name="notice_milestone_progress">“%1$s” está em andamento</string>
+    <string name="notice_milestone_done">“%1$s” está concluído</string>
+    <string name="notice_trashed">“%1$s” movido para a lixeira</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d tarefa movida para a lixeira</item>
+        <item quantity="many">%d tarefas movidas para a lixeira</item>
+        <item quantity="other">%d tarefas movidas para a lixeira</item>
+    </plurals>
+    <string name="notice_trashed_milestone">Marco na lixeira. Suas tarefas estão em Sem classificação.</string>
+    <string name="notice_trashed_release">Lançamento na lixeira. Seus marcos permanecem.</string>
+    <string name="notice_group_deleted">Grupo excluído. Suas tarefas estão em Sem classificação.</string>
+    <string name="notice_destroyed">“%1$s” excluído permanentemente</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d item excluído permanentemente</item>
+        <item quantity="many">%d itens excluídos permanentemente</item>
+        <item quantity="other">%d itens excluídos permanentemente</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” restaurado</string>
+    <string name="notice_bulk_status">Status alterado</string>
+    <string name="notice_bulk_prio">Prioridade alterada</string>
+    <string name="notice_bulk_mark">Marca alterada</string>
+    <string name="notice_bulk_mark_removed">Marca removida</string>
+    <string name="notice_bulk_tag_added">Etiqueta #%1$s adicionada</string>
+    <string name="notice_bulk_tag_removed">Etiqueta #%1$s removida</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d tarefa combinada sob uma nova tarefa</item>
+        <item quantity="many">%d tarefas combinadas sob uma nova tarefa</item>
+        <item quantity="other">%d tarefas combinadas sob uma nova tarefa</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d tarefa selecionada</item>
+        <item quantity="many">%d tarefas selecionadas</item>
+        <item quantity="other">%d tarefas selecionadas</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” agora aguarda “%2$s”</string>
+    <string name="notice_dependency_removed">Dependência removida</string>
+    <string name="notice_out_of_release">“%1$s” não pertence mais ao lançamento</string>
+    <string name="notice_image_added">Imagem adicionada</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">Imagem movida para a lixeira</item>
+        <item quantity="many">%d imagens movidas para a lixeira</item>
+        <item quantity="other">%d imagens movidas para a lixeira</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">Imagem restaurada</item>
+        <item quantity="many">%d imagens restauradas</item>
+        <item quantity="other">%d imagens restauradas</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">Imagem excluída permanentemente</item>
+        <item quantity="many">%d imagens excluídas permanentemente</item>
+        <item quantity="other">%d imagens excluídas permanentemente</item>
+    </plurals>
+    <string name="notice_folder_created">Pasta “%1$s” criada</string>
+    <string name="notice_folder_deleted">Pasta “%1$s” excluída</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">Imagem movida</item>
+        <item quantity="many">%d imagens movidas</item>
+        <item quantity="other">%d imagens movidas</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">Imagem copiada. A original permanece no projeto.</item>
+        <item quantity="many">%d imagens copiadas. As originais permanecem no projeto.</item>
+        <item quantity="other">%d imagens copiadas. As originais permanecem no projeto.</item>
+    </plurals>
+    <string name="notice_cover_set">Imagem de capa definida</string>
+    <string name="notice_cover_removed">Imagem de capa removida</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d seção criada</item>
+        <item quantity="many">%d seções criadas</item>
+        <item quantity="other">%d seções criadas</item>
+    </plurals>
+    <string name="notice_section_moved">Seção movida. Os links no texto acompanham.</string>
+    <string name="notice_term_added">“%1$s” está no glossário. Agora explique-o.</string>
+    <string name="notice_term_exists">“%1$s” já está no glossário</string>
+    <string name="notice_drawing_deleted">Desenho “%1$s” excluído</string>
+    <string name="notice_godot_sent">Enviado para o Godot</string>
+    <string name="notice_left">Você saiu de “%1$s”</string>
+    <string name="notice_settings_failed">Não foi possível salvar a configuração</string>
+    <string name="notice_account_connected">Sua conta foi conectada</string>
+    <string name="notice_agent_asks">%1$s pede acesso. Configurações, Agentes de IA.</string>
+</resources>

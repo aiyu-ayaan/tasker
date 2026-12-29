@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">કોઈ કનેક્શન નથી. ફેરફાર સાચવવામાં આવ્યો નથી.</string>
+    <string name="notice_waiting">કોઈ કનેક્શન નથી. તમે ફરી ઑનલાઇન થાઓ કે તરત આ મોકલવામાં આવશે.</string>
+    <string name="notice_taken_back">“%1$s” પહેલાં જેવું હતું તેવું છે. %2$s</string>
+    <string name="notice_taken_back_many">%1$d પ્રવેશો પહેલાં જેવા હતા તેવા છે. %2$s</string>
+    <string name="notice_decided">નક્કી થયું. તમે જે સંસ્કરણ ન રાખ્યું તે હજુ પણ કૉપિ કરી શકાય છે.</string>
+    <string name="notice_nothing_to_undo">પૂર્વવત્ કરવા માટે કંઈ નથી</string>
+    <string name="notice_undone">પૂર્વવત્ થયું</string>
+    <string name="notice_undo_stale">આ દરમિયાન અન્યત્ર બદલાયેલ છે, તેથી હવે તેને પૂર્વવત્ કરી શકાતું નથી.</string>
+    <string name="notice_stale">આ દરમિયાન અન્યત્ર બદલાયેલ છે. કંઈ બદલાયું નથી, કૃપા કરીને ફરી પ્રયાસ કરો.</string>
+    <string name="notice_stale_reloaded">આ દરમિયાન અન્યત્ર બદલાયેલ છે. નવી સ્થિતિ બતાવવામાં આવી છે.</string>
+    <string name="notice_same_elsewhere">આ દરમિયાન બીજા કોઈએ તે જ વસ્તુ બદલી છે.</string>
+    <string name="notice_project_created">પ્રોજેક્ટ “%1$s” બનાવાયો</string>
+    <string name="notice_project_renamed">પ્રોજેક્ટનું નામ હવે “%1$s” છે</string>
+    <string name="notice_last_project">છેલ્લા પ્રોજેક્ટને કાઢી શકાતો નથી</string>
+    <string name="notice_project_trashed">પ્રોજેક્ટ “%1$s” ટ્રૅશમાં ખસેડાયો</string>
+    <string name="notice_project_destroyed">પ્રોજેક્ટ “%1$s” કાયમ માટે કાઢી નખાયો</string>
+    <string name="notice_task_created">“%1$s” બનાવાયું</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">એક પેટાકાર્ય બનાવાયું</item>
+        <item quantity="other">%d પેટાકાર્યો બનાવાયાં</item>
+    </plurals>
+    <string name="notice_moved">ખસેડાયું</string>
+    <string name="notice_moved_to">%1$s માં ખસેડાયું</string>
+    <string name="notice_now_unsorted">“%1$s” હવે અવર્ગીકૃતમાં છે</string>
+    <string name="notice_no_task_above">નીચે ઇન્ડેન્ટ કરવા માટે ઉપર કોઈ કાર્ય નથી</string>
+    <string name="notice_already_top">પહેલેથી જ ટોચના સ્તર પર છે</string>
+    <string name="notice_already_unsorted">પહેલેથી જ અવર્ગીકૃત હેઠળ છે</string>
+    <string name="notice_other_project">ફક્ત એક જ પ્રોજેક્ટનાં કાર્યોને જોડી શકાય છે</string>
+    <string name="notice_archived">“%1$s” આર્કાઇવ થયું</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d પ્રવેશ આર્કાઇવ થયો</item>
+        <item quantity="other">%d પ્રવેશો આર્કાઇવ થયા</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">આર્કાઇવ કરવા માટે કંઈ પૂર્ણ થયેલ નથી</string>
+    <string name="notice_restored">પુનઃસ્થાપિત થયું</string>
+    <string name="notice_duplicated">ડુપ્લિકેટ થયું</string>
+    <string name="notice_now_milestone">“%1$s” હવે એક માઇલસ્ટોન છે</string>
+    <string name="notice_now_task">“%1$s” હવે એક કાર્ય છે</string>
+    <string name="notice_release_created">રિલીઝ બનાવાયું, સંસ્કરણ હજુ ખૂટે છે</string>
+    <string name="notice_milestone_open">“%1$s” ખુલ્લું છે</string>
+    <string name="notice_milestone_progress">“%1$s” પ્રગતિમાં છે</string>
+    <string name="notice_milestone_done">“%1$s” પૂર્ણ છે</string>
+    <string name="notice_trashed">“%1$s” ટ્રૅશમાં ખસેડાયું</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d કાર્ય ટ્રૅશમાં ખસેડાયું</item>
+        <item quantity="other">%d કાર્યો ટ્રૅશમાં ખસેડાયાં</item>
+    </plurals>
+    <string name="notice_trashed_milestone">માઇલસ્ટોન ટ્રૅશમાં છે. તેનાં કાર્યો અવર્ગીકૃત હેઠળ છે.</string>
+    <string name="notice_trashed_release">રિલીઝ ટ્રૅશમાં છે. તેના માઇલસ્ટોન્સ રહે છે.</string>
+    <string name="notice_group_deleted">જૂથ કાઢી નખાયું. તેનાં કાર્યો અવર્ગીકૃત હેઠળ છે.</string>
+    <string name="notice_destroyed">“%1$s” કાયમ માટે કાઢી નખાયું</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d પ્રવેશ કાયમ માટે કાઢી નખાયો</item>
+        <item quantity="other">%d પ્રવેશો કાયમ માટે કાઢી નખાયા</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” પુનઃસ્થાપિત થયું</string>
+    <string name="notice_bulk_status">સ્થિતિ બદલાઈ</string>
+    <string name="notice_bulk_prio">પ્રાથમિકતા બદલાઈ</string>
+    <string name="notice_bulk_mark">ચિહ્ન બદલાયું</string>
+    <string name="notice_bulk_mark_removed">ચિહ્ન દૂર કરાયું</string>
+    <string name="notice_bulk_tag_added">લેબલ #%1$s ઉમેરાયું</string>
+    <string name="notice_bulk_tag_removed">લેબલ #%1$s દૂર કરાયું</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d કાર્યને નવા કાર્ય હેઠળ જોડવામાં આવ્યું</item>
+        <item quantity="other">%d કાર્યોને નવા કાર્ય હેઠળ જોડવામાં આવ્યાં</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d કાર્ય પસંદ કરેલ</item>
+        <item quantity="other">%d કાર્યો પસંદ કરેલ</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” હવે “%2$s” ની રાહ જુએ છે</string>
+    <string name="notice_dependency_removed">નિર્ભરતા દૂર કરાઈ</string>
+    <string name="notice_out_of_release">“%1$s” હવે રિલીઝનું નથી</string>
+    <string name="notice_image_added">છબી ઉમેરાઈ</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">છબી ટ્રૅશમાં ખસેડાઈ</item>
+        <item quantity="other">%d છબીઓ ટ્રૅશમાં ખસેડાઈ</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">છબી પુનઃસ્થાપિત થઈ</item>
+        <item quantity="other">%d છબીઓ પુનઃસ્થાપિત થઈ</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">છબી કાયમ માટે કાઢી નખાઈ</item>
+        <item quantity="other">%d છબીઓ કાયમ માટે કાઢી નખાઈ</item>
+    </plurals>
+    <string name="notice_folder_created">ફોલ્ડર “%1$s” બનાવાયું</string>
+    <string name="notice_folder_deleted">ફોલ્ડર “%1$s” કાઢી નખાયું</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">છબી ખસેડાઈ</item>
+        <item quantity="other">%d છબીઓ ખસેડાઈ</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">છબી કૉપિ થઈ. મૂળ તેના પ્રોજેક્ટમાં રહે છે.</item>
+        <item quantity="other">%d છબીઓ કૉપિ થઈ. મૂળ તેમના પ્રોજેક્ટમાં રહે છે.</item>
+    </plurals>
+    <string name="notice_cover_set">કવર છબી સેટ થઈ</string>
+    <string name="notice_cover_removed">કવર છબી દૂર કરાઈ</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d વિભાગ બનાવાયો</item>
+        <item quantity="other">%d વિભાગો બનાવાયા</item>
+    </plurals>
+    <string name="notice_section_moved">વિભાગ ખસેડાયો. ટેક્સ્ટમાંની લિંક્સ અનુસરે છે.</string>
+    <string name="notice_term_added">“%1$s” શબ્દકોશમાં છે. હવે તેને સમજાવો.</string>
+    <string name="notice_term_exists">“%1$s” પહેલેથી જ શબ્દકોશમાં છે</string>
+    <string name="notice_drawing_deleted">ચિત્રકામ “%1$s” કાઢી નખાયું</string>
+    <string name="notice_godot_sent">Godot પર મોકલાયું</string>
+    <string name="notice_left">તમે “%1$s” છોડી દીધું</string>
+    <string name="notice_settings_failed">સેટિંગ સાચવી શકાયું નથી</string>
+    <string name="notice_account_connected">તમારું ખાતું કનેક્ટ થયું છે</string>
+    <string name="notice_agent_asks">%1$s ઍક્સેસ માટે પૂછે છે. સેટિંગ્સ, AI એજન્ટ્સ.</string>
+</resources>

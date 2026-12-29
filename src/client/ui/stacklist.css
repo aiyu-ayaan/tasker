@@ -93,7 +93,7 @@
 }
 
 .stl-bar .bar-hint {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   gap: 14px;
   color: var(--faint);
@@ -198,7 +198,8 @@
   grid-template-columns: calc(var(--gw) + 2px) 20px minmax(0, 1fr) auto auto;
   align-items: center;
   min-height: 40px;
-  padding: 4px 14px 4px 0;
+  padding-block: 4px 4px;
+  padding-inline: 0 14px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 75%);
   border-bottom: 1px solid var(--line);
   cursor: pointer;
@@ -209,7 +210,7 @@
 .list.stl .band::before {
   content: '';
   position: absolute;
-  left: 4px;
+  inset-inline-start: 4px;
   top: 8px;
   bottom: 8px;
   width: 4px;
@@ -232,7 +233,10 @@
   position: absolute;
   inset: 0;
   border: 1.5px solid var(--accent);
-  border-radius: 11px 11px 0 0;
+  border-start-start-radius: 11px;
+  border-start-end-radius: 11px;
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
   pointer-events: none;
 }
 
@@ -248,7 +252,7 @@
 .list.stl .b-dia {
   justify-self: start;
   width: 28px;
-  margin-left: 14px;
+  margin-inline-start: 14px;
   text-align: center;
   color: var(--accent);
   font-size: 14px;
@@ -261,7 +265,7 @@
 
 .list.stl .b-main {
   min-width: 0;
-  padding-left: 7px;
+  padding-inline-start: 7px;
 }
 
 .list.stl .b-l1 {
@@ -310,9 +314,9 @@
 }
 
 .list.stl .b-num {
-  text-align: right;
+  text-align: end;
   min-width: 56px;
-  padding-left: 10px;
+  padding-inline-start: 10px;
   font: 500 13px/1 var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -321,7 +325,7 @@
 .list.stl .b-num b {
   font: 700 18px/1 var(--display);
   color: var(--ink);
-  margin-right: 2px;
+  margin-inline-end: 2px;
 }
 
 .list.stl .legend {
@@ -354,7 +358,8 @@
   align-items: center;
   gap: 7px;
   height: 40px;
-  padding: 0 14px 0 0;
+  padding-block: 0 0;
+  padding-inline: 0 14px;
   background: var(--sunk);
   border-bottom: 1px solid var(--line);
   cursor: pointer;
@@ -388,21 +393,21 @@
 .list.stl .g-lead {
   flex: none;
   width: calc(var(--gw) + 2px);
-  margin-right: -7px; /* hebt die Lücke zum Pfeil auf, damit er genau über den Pfeilen der Zeilen steht */
+  margin-inline-end: -7px;/* hebt die Lücke zum Pfeil auf, damit er genau über den Pfeilen der Zeilen steht */
   display: flex;
   align-items: center;
 }
 
 .list.stl .ghead .tray {
   width: 28px;
-  margin-left: 14px;
+  margin-inline-start: 14px;
   color: var(--pts);
   display: inline-flex;
   justify-content: center;
 }
 
 .list.stl .g-n {
-  margin-left: 3px;
+  margin-inline-start: 3px;
 }
 
 .list.stl .hintline {
@@ -515,7 +520,7 @@
   content: '';
   position: absolute;
   z-index: 3;
-  left: calc(var(--gw) + var(--d) * var(--indent) + 11px);
+  inset-inline-start: calc(var(--gw) + var(--d) * var(--indent) + 11px);
   top: calc(var(--rowh) - 4px);
   bottom: calc(var(--rowh) / 2);
   width: 2px;
@@ -529,7 +534,7 @@
   content: '';
   position: absolute;
   z-index: 3;
-  left: 4px;
+  inset-inline-start: 4px;
   top: 5px;
   bottom: 5px;
   width: 4px;
@@ -567,7 +572,7 @@
 .list.stl .r.multi .tt::after {
   content: '';
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 5px;
   bottom: 5px;
   width: 3px;
@@ -580,7 +585,7 @@
   display: flex;
   align-items: center;
   gap: 0;
-  padding-left: 14px;
+  padding-inline-start: 14px;
 }
 
 .list.stl .mk,
@@ -625,7 +630,8 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 10px 0 calc(var(--d, 0) * var(--indent) + 2px);
+  padding-block: 0 0;
+  padding-inline: calc(var(--d, 0) * var(--indent) + 2px) 10px;
   min-width: 0;
 }
 
@@ -788,7 +794,7 @@
   align-items: center;
   gap: 6px;
   padding: 0 10px;
-  border-left: 1px solid var(--line-soft);
+  border-inline-start: 1px solid var(--line-soft);
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
@@ -833,7 +839,7 @@
 .list.stl .c.stand {
   justify-content: flex-end;
   gap: 9px;
-  padding-right: 14px;
+  padding-inline-end: 14px;
 }
 
 .list.stl .cnt {
@@ -900,7 +906,7 @@
 
 .list.stl .segbar.big {
   width: clamp(90px, 18cqw, 220px);
-  margin-left: 14px;
+  margin-inline-start: 14px;
   height: 7px;
   gap: 2px;
 }
@@ -925,7 +931,7 @@
 .list.stl .acts {
   position: absolute;
   top: 50%;
-  right: 8px;
+  inset-inline-end: 8px;
   transform: translateY(-50%);
   display: none;
   gap: 2px;
@@ -981,8 +987,8 @@
 .list.stl .r.dz-after::after {
   content: '';
   position: absolute;
-  left: calc(var(--gw) + var(--d, 0) * var(--indent));
-  right: 8px;
+  inset-inline-start: calc(var(--gw) + var(--d, 0) * var(--indent));
+  inset-inline-end: 8px;
   height: 2px;
   background: var(--accent);
   border-radius: 2px;
@@ -1099,7 +1105,7 @@
 }
 
 .list.stl .pr .prio-ico {
-  margin-left: 0;
+  margin-inline-start: 0;
   color: inherit;
 }
 
@@ -1146,8 +1152,8 @@
 .list.stl :is(.band, .ghead):is(.dz-before, .dz-after)::after {
   content: '';
   position: absolute;
-  left: 8px;
-  right: 8px;
+  inset-inline-start: 8px;
+  inset-inline-end: 8px;
   height: 2px;
   border: 0;
   border-radius: 2px;
@@ -1182,7 +1188,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 6px 0 10px;
+  padding-block: 0 0;
+  padding-inline: 10px 6px;
   background: var(--sunk);
   border: 1px solid var(--accent);
   border-radius: 8px;
@@ -1292,7 +1299,8 @@
   align-items: center;
   gap: 10px;
   min-height: 36px;
-  padding: 3px 14px 3px 0;
+  padding-block: 3px 3px;
+  padding-inline: 0 14px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--pts) 14%, var(--surface)), var(--surface) 70%);
   cursor: pointer;
   user-select: none;
@@ -1311,7 +1319,10 @@
   position: absolute;
   inset: 0;
   border: 1.5px solid var(--accent);
-  border-radius: 11px 11px 0 0;
+  border-start-start-radius: 11px;
+  border-start-end-radius: 11px;
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
   pointer-events: none;
 }
 
@@ -1331,8 +1342,8 @@
 .list.stl .rhead:is(.dz-before, .dz-after)::before {
   content: '';
   position: absolute;
-  left: 8px;
-  right: 8px;
+  inset-inline-start: 8px;
+  inset-inline-end: 8px;
   height: 2px;
   border-radius: 2px;
   background: var(--accent);
@@ -1351,8 +1362,8 @@
 .list.stl .r-star {
   flex: none;
   width: 28px;
-  margin-left: 14px;
-  margin-right: -6px;
+  margin-inline-start: 14px;
+  margin-inline-end: -6px;
   text-align: center;
   color: var(--pts);
   font-size: 15px;
@@ -1434,7 +1445,7 @@
 .list.stl .r-num {
   flex: none;
   min-width: 56px;
-  text-align: right;
+  text-align: end;
   font: 500 13px/1 var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -1443,7 +1454,7 @@
 .list.stl .r-num b {
   font: 700 16px/1 var(--display);
   color: var(--ink);
-  margin-right: 2px;
+  margin-inline-end: 2px;
 }
 
 /* Das Fach „Aufgaben“ unter einem Release. */

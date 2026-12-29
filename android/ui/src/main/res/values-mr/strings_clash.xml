@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">“%1$s” दोन ठिकाणी बदलले गेले</string>
+    <string name="clash_hint">%1$s: दोन्ही आवृत्त्यांमध्ये एकच गोष्ट बदलली आहे. कोणती ठेवायची?</string>
+    <string name="clash_gone">“%1$s” आता तिथे नाही</string>
+    <string name="clash_gone_hint">तुम्ही ते बदलत असताना ते इतरत्र हटवले गेले किंवा संग्रहित केले गेले. तुमच्या बदलासह ठेवायचे की तिथे आहे तसेच सोडायचे?</string>
+    <string name="clash_not_in_trash">ते तुम्ही उघडू शकता अशा कचरापेटीत नाही, त्यामुळे येथून परत आणता येत नाही. तुमची आवृत्ती कॉपी करता येते.</string>
+    <string name="clash_mine">तुमची आवृत्ती</string>
+    <string name="clash_theirs">दुसरी आवृत्ती</string>
+    <string name="clash_keep_mine">माझी ठेवा</string>
+    <string name="clash_keep_theirs">दुसरी ठेवा</string>
+    <string name="clash_keep_both">दोन्ही ठेवा</string>
+    <string name="clash_anew">नव्याने लिहा</string>
+    <string name="clash_save_anew">हे जतन करा</string>
+    <string name="clash_keep">ठेवा</string>
+    <string name="clash_leave_deleted">हटवलेलेच राहू द्या</string>
+    <string name="clash_later">नंतर ठरवा</string>
+    <string name="clash_waiting">आवृत्त्यांमधून निवडा (%1$d)</string>
+    <string name="clash_more">यानंतर आणखी %1$d ठरवायचे आहेत</string>
+    <string name="clash_copy_of">प्रत: %1$s</string>
+    <string name="clash_copy_other">ते कॉपी करा</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">वर्णन</string>
+    <string name="clash_place">ठिकाण</string>
+    <string name="clash_other">इतर तपशील</string>
+    <string name="clash_status">स्थिती</string>
+    <string name="clash_group">गट</string>
+    <string name="clash_project">प्रकल्प</string>
+    <string name="clash_labels">लेबले</string>
+    <string name="clash_yes">होय</string>
+    <string name="clash_no">नाही</string>
+</resources>

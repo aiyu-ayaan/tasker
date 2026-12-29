@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clash_title">“%1$s” ಎರಡು ಸ್ಥಳಗಳಲ್ಲಿ ಬದಲಾಗಿದೆ</string>
+    <string name="clash_hint">%1$s: ಎರಡೂ ಆವೃತ್ತಿಗಳು ಒಂದೇ ವಿಷಯವನ್ನು ಬದಲಾಯಿಸಿವೆ. ಯಾವುದು ಇರಬೇಕು?</string>
+    <string name="clash_gone">“%1$s” ಇನ್ನು ಮುಂದೆ ಅಲ್ಲಿಲ್ಲ</string>
+    <string name="clash_gone_hint">ನೀವು ಅದನ್ನು ಬದಲಾಯಿಸುತ್ತಿರುವಾಗ ಬೇರೆಡೆ ಅದನ್ನು ಅಳಿಸಲಾಗಿದೆ ಅಥವಾ ಆರ್ಕೈವ್ ಮಾಡಲಾಗಿದೆ. ನಿಮ್ಮ ಬದಲಾವಣೆಯೊಂದಿಗೆ ಇರಿಸಿಕೊಳ್ಳಬೇಕೇ ಅಥವಾ ಅಲ್ಲಿರುವಂತೆಯೇ ಬಿಡಬೇಕೇ?</string>
+    <string name="clash_not_in_trash">ಇದು ನೀವು ತೆರೆಯಬಹುದಾದ ಕಸದ ಬುಟ್ಟಿಯಲ್ಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಇಲ್ಲಿಂದ ಮರಳಿ ತರಲು ಸಾಧ್ಯವಿಲ್ಲ. ನಿಮ್ಮ ಆವೃತ್ತಿಯನ್ನು ನಕಲಿಸಬಹುದು.</string>
+    <string name="clash_mine">ನಿಮ್ಮ ಆವೃತ್ತಿ</string>
+    <string name="clash_theirs">ಇನ್ನೊಂದು ಆವೃತ್ತಿ</string>
+    <string name="clash_keep_mine">ನನ್ನದನ್ನು ಇರಿಸಿ</string>
+    <string name="clash_keep_theirs">ಇನ್ನೊಂದನ್ನು ಇರಿಸಿ</string>
+    <string name="clash_keep_both">ಎರಡನ್ನೂ ಇರಿಸಿ</string>
+    <string name="clash_anew">ಹೊಸದಾಗಿ ಬರೆಯಿರಿ</string>
+    <string name="clash_save_anew">ಇದನ್ನು ಉಳಿಸಿ</string>
+    <string name="clash_keep">ಇರಿಸಿಕೊಳ್ಳಿ</string>
+    <string name="clash_leave_deleted">ಅಳಿಸಿದಂತೆಯೇ ಬಿಡಿ</string>
+    <string name="clash_later">ನಂತರ ನಿರ್ಧರಿಸಿ</string>
+    <string name="clash_waiting">ಆವೃತ್ತಿಗಳ ನಡುವೆ ನಿರ್ಧರಿಸಿ (%1$d)</string>
+    <string name="clash_more">ಇದರ ನಂತರ ನಿರ್ಧರಿಸಲು ಇನ್ನೂ %1$d ಇವೆ</string>
+    <string name="clash_copy_of">ನಕಲು: %1$s</string>
+    <string name="clash_copy_other">ಅದನ್ನು ನಕಲಿಸಿ</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">ವಿವರಣೆ</string>
+    <string name="clash_place">ಸ್ಥಳ</string>
+    <string name="clash_other">ಇತರ ವಿವರಗಳು</string>
+    <string name="clash_status">ಸ್ಥಿತಿ</string>
+    <string name="clash_group">ಗುಂಪು</string>
+    <string name="clash_project">ಯೋಜನೆ</string>
+    <string name="clash_labels">ಲೇಬಲ್‌ಗಳು</string>
+    <string name="clash_yes">ಹೌದು</string>
+    <string name="clash_no">ಇಲ್ಲ</string>
+</resources>

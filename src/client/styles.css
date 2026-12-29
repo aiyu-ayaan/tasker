@@ -225,7 +225,7 @@ kbd {
 
 .linkish {
   color: var(--accent);
-  text-align: left;
+  text-align: start;
 }
 
 .boot {
@@ -435,7 +435,7 @@ dd {
 }
 h1 > .provider-icon,
 b > .provider-icon {
-  margin-right: 8px;
+  margin-inline-end: 8px;
 }
 h1 > .provider-icon {
   vertical-align: -0.08em;
@@ -519,14 +519,14 @@ h1 > .provider-icon {
 }
 
 .share-link .btn {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .share-warn {
   margin: 8px 0 0;
-  padding-left: 10px;
+  padding-inline-start: 10px;
   font-size: 13px;
-  border-left: 3px solid var(--bad);
+  border-inline-start: 3px solid var(--bad);
 }
 
 .shared-ico {
@@ -577,4 +577,27 @@ a.login-go {
   background: var(--surface);
   color: var(--ink);
   font: 600 0.88em/1.6 var(--body);
+}
+
+/*
+ * The Latin faces are tracked tight (`--track`) and sit on a short line. Arabic,
+ * Urdu, Indic, Thai and CJK scripts keep their joins and marks only with normal
+ * spacing, and the scripts with marks above and below need a little more line.
+ */
+:is(:lang(ar), :lang(ur), :lang(hi), :lang(mr), :lang(gu), :lang(kn), :lang(ta), :lang(bn), :lang(te), :lang(ml), :lang(pa), :lang(th), :lang(ja), :lang(ko), :lang(zh-CN), :lang(zh-TW)) {
+  --track: normal;
+}
+:is(:lang(ar), :lang(ur), :lang(hi), :lang(mr), :lang(gu), :lang(kn), :lang(ta), :lang(bn), :lang(te), :lang(ml), :lang(pa), :lang(th), :lang(ja), :lang(ko), :lang(zh-CN), :lang(zh-TW)) * {
+  letter-spacing: normal !important;
+}
+:is(:lang(ar), :lang(ur), :lang(hi), :lang(mr), :lang(gu), :lang(kn), :lang(ta), :lang(bn), :lang(te), :lang(ml), :lang(pa), :lang(th)) body {
+  line-height: 1.6;
+}
+
+/* A lone sign before a label points the way the text runs. */
+.flip-rtl {
+  display: inline-block;
+}
+html[dir='rtl'] .flip-rtl {
+  scale: -1 1;
 }

@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">کوئی تعلق نہیں۔ تبدیلی محفوظ نہیں ہوئی۔</string>
+    <string name="notice_waiting">کوئی تعلق نہیں۔ یہ آپ کے دوبارہ آن لائن ہوتے ہی بھیج دیا جاتا ہے۔</string>
+    <string name="notice_taken_back">\"%1$s\" جیسا کہ پہلے تھا۔ %2$s</string>
+    <string name="notice_taken_back_many">%1$d اندراجات ویسے ہی ہیں جیسے پہلے تھیں۔ %2$s</string>
+    <string name="notice_decided">فیصلہ کیا۔ آپ نے جو ورژن نہیں رکھا ہے وہ اب بھی کاپی کیا جا سکتا ہے۔</string>
+    <string name="notice_nothing_to_undo">کالعدم کرنے کے لیے کچھ نہیں ہے۔</string>
+    <string name="notice_undone">کالعدم</string>
+    <string name="notice_undo_stale">اس دوران کہیں اور تبدیل کر دیا گیا، اس لیے اسے مزید کالعدم نہیں کیا جا سکتا۔</string>
+    <string name="notice_stale">اس دوران کہیں اور بدل گئے۔ کچھ بھی تبدیل نہیں ہوا، براہ کرم دوبارہ کوشش کریں۔</string>
+    <string name="notice_stale_reloaded">اس دوران کہیں اور بدل گئے۔ نئی حالت دکھائی گئی ہے۔</string>
+    <string name="notice_same_elsewhere">اس دوران کسی اور نے وہی چیز بدل دی۔</string>
+    <string name="notice_project_created">پروجیکٹ \"%1$s\" بنایا گیا۔</string>
+    <string name="notice_project_renamed">پروجیکٹ کو اب \"%1$s\" کہا جاتا ہے</string>
+    <string name="notice_last_project">آخری پروجیکٹ کو حذف نہیں کیا جا سکتا</string>
+    <string name="notice_project_trashed">پروجیکٹ \"%1$s\" کوڑے دان میں منتقل کر دیا گیا۔</string>
+    <string name="notice_project_destroyed">پروجیکٹ \"%1$s\" کو مستقل طور پر حذف کر دیا گیا۔</string>
+    <string name="notice_task_created">\"%1$s\" بنایا گیا۔</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">ایک ذیلی ٹاسک بنایا گیا۔</item>
+        <item quantity="other">%d ذیلی ٹاسکس بنائے گئے۔</item>
+    </plurals>
+    <string name="notice_moved">منتقل کر دیا گیا</string>
+    <string name="notice_moved_to">%1$s میں منتقل کر دیا گیا</string>
+    <string name="notice_now_unsorted">\"%1$s\" اب غیر ترتیب شدہ میں ہے۔</string>
+    <string name="notice_no_task_above">نیچے انڈینٹ کرنے کے لیے اوپر کوئی کام نہیں۔</string>
+    <string name="notice_already_top">پہلے ہی اوپر کی سطح پر</string>
+    <string name="notice_already_unsorted">پہلے سے ہی غیر ترتیب شدہ کے تحت</string>
+    <string name="notice_other_project">صرف ایک پروجیکٹ کے کاموں کو اکٹھا کیا جاسکتا ہے۔</string>
+    <string name="notice_archived">\"%1$s\" محفوظ شدہ</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d اندراج محفوظ شدہ</item>
+        <item quantity="other">%d اندراجات کو محفوظ کیا گیا۔</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">آرکائیو کرنے کے لیے کچھ بھی ختم نہیں ہوا۔</string>
+    <string name="notice_restored">بحال</string>
+    <string name="notice_duplicated">نقل شدہ</string>
+    <string name="notice_now_milestone">\"%1$s\" اب ایک سنگ میل ہے۔</string>
+    <string name="notice_now_task">\"%1$s\" اب ایک کام ہے۔</string>
+    <string name="notice_release_created">ریلیز ہو گئی، ورژن ابھی تک غائب ہے۔</string>
+    <string name="notice_milestone_open">\"%1$s\" کھلا ہے۔</string>
+    <string name="notice_milestone_progress">\"%1$s\" جاری ہے۔</string>
+    <string name="notice_milestone_done">\"%1$s\" ہو گیا ہے۔</string>
+    <string name="notice_trashed">\"%1$s\" کو کوڑے دان میں منتقل کر دیا گیا۔</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d ٹاسک کو کوڑے دان میں منتقل کر دیا گیا۔</item>
+        <item quantity="other">%d ٹاسکس کو کوڑے دان میں منتقل کر دیا گیا۔</item>
+    </plurals>
+    <string name="notice_trashed_milestone">کوڑے دان میں سنگ میل۔ اس کے کام غیر ترتیب شدہ کے تحت ہیں۔</string>
+    <string name="notice_trashed_release">کوڑے دان میں چھوڑ دیں۔ اس کے سنگ میل باقی ہیں۔</string>
+    <string name="notice_group_deleted">گروپ حذف کر دیا گیا۔ اس کے کام غیر ترتیب شدہ کے تحت ہیں۔</string>
+    <string name="notice_destroyed">\"%1$s\" کو مستقل طور پر حذف کر دیا گیا۔</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d اندراج مستقل طور پر حذف کر دیا گیا۔</item>
+        <item quantity="other">%d اندراجات کو مستقل طور پر حذف کر دیا گیا۔</item>
+    </plurals>
+    <string name="notice_trash_restored">\"%1$s\" بحال ہو گیا۔</string>
+    <string name="notice_bulk_status">حیثیت بدل گئی۔</string>
+    <string name="notice_bulk_prio">ترجیح بدل گئی۔</string>
+    <string name="notice_bulk_mark">مارک بدل گیا۔</string>
+    <string name="notice_bulk_mark_removed">نشان ہٹا دیا گیا۔</string>
+    <string name="notice_bulk_tag_added">لیبل #%1$s شامل کر دیا گیا۔</string>
+    <string name="notice_bulk_tag_removed">لیبل #%1$s ہٹا دیا گیا۔</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d کام کو ایک نئے کام کے تحت ملایا گیا۔</item>
+        <item quantity="other">%d کاموں کو ایک نئے ٹاسک کے تحت ملایا گیا۔</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d کام منتخب کیا گیا۔</item>
+        <item quantity="other">%d کاموں کو منتخب کیا گیا۔</item>
+    </plurals>
+    <string name="notice_dependency_set">\"%1$s\" اب \"%2$s\" کا انتظار کر رہا ہے</string>
+    <string name="notice_dependency_removed">انحصار ہٹا دیا گیا۔</string>
+    <string name="notice_out_of_release">\"%1$s\" اب ریلیز سے تعلق نہیں رکھتا</string>
+    <string name="notice_image_added">تصویر شامل کی گئی۔</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">تصویر کو کوڑے دان میں منتقل کر دیا گیا۔</item>
+        <item quantity="other">%d تصاویر کوڑے دان میں منتقل کر دی گئیں۔</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">تصویر بحال ہو گئی۔</item>
+        <item quantity="other">%d تصاویر بحال ہو گئیں۔</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">تصویر کو مستقل طور پر حذف کر دیا گیا۔</item>
+        <item quantity="other">%d تصاویر مستقل طور پر حذف کر دی گئیں۔</item>
+    </plurals>
+    <string name="notice_folder_created">فولڈر \"%1$s\" بنایا گیا۔</string>
+    <string name="notice_folder_deleted">فولڈر \"%1$s\" حذف کر دیا گیا۔</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">تصویر منتقل کر دی گئی۔</item>
+        <item quantity="other">%d تصاویر منتقل ہو گئیں۔</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">تصویر کاپی ہو گئی۔ اصل اپنے منصوبے میں رہتا ہے۔</item>
+        <item quantity="other">%d تصاویر کاپی ہو گئیں۔ اصل اپنے منصوبے میں رہتے ہیں۔</item>
+    </plurals>
+    <string name="notice_cover_set">کور تصویر سیٹ</string>
+    <string name="notice_cover_removed">کور تصویر ہٹا دی گئی۔</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d سیکشن بنایا گیا۔</item>
+        <item quantity="other">%d حصے بنائے گئے۔</item>
+    </plurals>
+    <string name="notice_section_moved">سیکشن منتقل کر دیا گیا۔ متن میں لنکس کی پیروی کریں.</string>
+    <string name="notice_term_added">\"%1$s\" لغت میں ہے۔ اب اس کی وضاحت کریں۔</string>
+    <string name="notice_term_exists">\"%1$s\" پہلے سے ہی لغت میں موجود ہے۔</string>
+    <string name="notice_drawing_deleted">ڈرائنگ \"%1$s\" حذف کر دی گئی۔</string>
+    <string name="notice_godot_sent">گوڈوٹ کو بھیجا۔</string>
+    <string name="notice_left">آپ نے \"%1$s\" چھوڑ دیا</string>
+    <string name="notice_settings_failed">ترتیب کو محفوظ نہیں کیا جا سکا</string>
+    <string name="notice_account_connected">آپ کا اکاؤنٹ منسلک ہے۔</string>
+    <string name="notice_agent_asks">%1$s رسائی کے لیے پوچھتا ہے۔ ترتیبات، AI ایجنٹس۔</string>
+</resources>

@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">Kembali</string>
+    <string name="close">Tutup</string>
+    <string name="cancel">Batal</string>
+    <string name="apply">Terapkan</string>
+    <string name="selected">Dipilih</string>
+    <string name="untitled">Tanpa judul</string>
+    <string name="undo">Urungkan</string>
+    <string name="show">Tampilkan</string>
+    <string name="try_again">Coba lagi</string>
+    <string name="status_open">Terbuka</string>
+    <string name="status_ready">Siap</string>
+    <string name="status_progress">Sedang dikerjakan</string>
+    <string name="status_done">Selesai</string>
+    <string name="status_unclear">Belum jelas</string>
+    <string name="status_blocked">Terblokir</string>
+    <string name="prio_high">Tinggi</string>
+    <string name="prio_medium">Sedang</string>
+    <string name="prio_low">Rendah</string>
+    <string name="prio_none">Tanpa prioritas</string>
+</resources>

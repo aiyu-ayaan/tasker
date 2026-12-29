@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">Retour</string>
+    <string name="close">Fermer</string>
+    <string name="cancel">Annuler</string>
+    <string name="apply">Appliquer</string>
+    <string name="selected">Sélectionné</string>
+    <string name="untitled">Sans titre</string>
+    <string name="undo">Annuler</string>
+    <string name="show">Afficher</string>
+    <string name="try_again">Réessayer</string>
+    <string name="status_open">Ouvert</string>
+    <string name="status_ready">Prêt</string>
+    <string name="status_progress">En cours</string>
+    <string name="status_done">Terminé</string>
+    <string name="status_unclear">Flou</string>
+    <string name="status_blocked">Bloqué</string>
+    <string name="prio_high">Haute</string>
+    <string name="prio_medium">Moyenne</string>
+    <string name="prio_low">Basse</string>
+    <string name="prio_none">Aucune priorité</string>
+</resources>

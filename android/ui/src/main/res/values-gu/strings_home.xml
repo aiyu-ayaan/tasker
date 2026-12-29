@@ -1,0 +1,11 @@
+<resources>
+    <string name="nav_more">વધુ</string>
+    <string name="new_page_in">%1$s માં નવું પૃષ્ઠ</string>
+    <string name="quick_hint">શીર્ષક. આગળની લીટીઓ વર્ણન બને છે.</string>
+    <string name="create_open">બનાવો અને ખોલો</string>
+    <string name="create_refine">બનાવો અને Godot માં સુધારો</string>
+    <string name="clear_selection">પસંદગી સાફ કરો</string>
+    <string name="group_selected">નવા કાર્ય હેઠળ જૂથબદ્ધ કરો</string>
+    <string name="session_ended_text">તમારું સત્ર સમાપ્ત થઈ ગયું છે. આગળ વધવા માટે ફરી સાઇન ઇન કરો.</string>
+    <string name="create_ask_ai">AI બનાવો અને પૂછો</string>
+</resources>

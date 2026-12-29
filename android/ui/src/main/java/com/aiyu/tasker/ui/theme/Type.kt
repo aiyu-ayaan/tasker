@@ -37,6 +37,14 @@ private val Plex = FontFamily(
     Font(R.font.plex_mono_bold, FontWeight.Bold),
 )
 
+/** Scripts that keep their joins and marks only without tight tracking. */
+private val looseScripts = setOf(
+    "ar", "ur", "hi", "mr", "gu", "kn", "ta", "bn", "te", "ml", "pa", "th", "ja", "ko", "zh",
+)
+
+/** Whether the Latin tight tracking is safe for [language]. */
+internal fun tracked(language: String): Boolean = language !in looseScripts
+
 /** Text one reads and writes at length, and code. */
 @Immutable
 data class ReadingType(val body: TextStyle, val mono: FontFamily)
@@ -55,21 +63,21 @@ fun fontFamily(name: String, reading: Boolean = false): FontFamily = when (name)
     else -> FontFamily.Default
 }
 
-internal fun readingType(name: String): ReadingType {
+internal fun readingType(name: String, spaced: Boolean = true): ReadingType {
     val mono = name == "jetbrains" || name == "plex"
     return ReadingType(
         body = TextStyle(
             fontFamily = fontFamily(name, reading = true),
             fontSize = if (mono) 15.sp else 17.sp,
             lineHeight = 1.6.em,
-            letterSpacing = if (mono) (-0.02).em else 0.em,
+            letterSpacing = if (mono && spaced) (-0.02).em else 0.em,
         ),
         mono = if (name == "plex") Plex else JetBrains,
     )
 }
 
 /** A monospaced face runs wide, so it is set a little smaller and closer, as on the desktop. */
-internal fun typography(name: String): Typography {
+internal fun typography(name: String, spaced: Boolean = true): Typography {
     val family = fontFamily(name)
     val mono = name == "jetbrains" || name == "plex"
     val size = if (mono) 0.92f else 1f
@@ -77,9 +85,9 @@ internal fun typography(name: String): Typography {
         fontFamily = family,
         fontWeight = weight ?: fontWeight,
         fontSize = fontSize * size,
-        letterSpacing = track ?: if (mono) (-0.025).em else 0.em,
+        letterSpacing = track ?: if (mono && spaced) (-0.025).em else 0.em,
     )
-    val tight = if (mono) (-0.05).em else (-0.02).em
+    val tight = if (!spaced) 0.em else if (mono) (-0.05).em else (-0.02).em
     val t = Typography()
     return Typography(
         displayLarge = t.displayLarge.set(FontWeight.Bold, tight),

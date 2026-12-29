@@ -33,6 +33,9 @@ export function Admin() {
   const say = useCallback<Say>((text) => setToast(text), []);
 
   const load = useCallback(() => void api.me().then((r) => setAccount(r.account), () => setAccount(null)), []);
+  useEffect(() => {
+    document.title = tx('app.tasker', tx('admin.title'));
+  }, []);
   useEffect(load, [load]);
   useEffect(() => {
     if (account) {
@@ -83,7 +86,7 @@ export function Admin() {
           </a>
         ))}
         <a className="admin-back" href="/">
-          ← {tx('admin.back')}
+          <span className="flip-rtl" aria-hidden="true">←</span> {tx('admin.back')}
         </a>
       </nav>
       <main className="set-pane" key={section}>

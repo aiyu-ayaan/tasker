@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">تم تغيير «%1$s» في مكانين</string>
+    <string name="clash_hint">%1$s: غيّرت كلتا النسختين الشيء نفسه. أيهما ستعتمد؟</string>
+    <string name="clash_gone">«%1$s» لم يعد موجوداً</string>
+    <string name="clash_gone_hint">حُذف أو أُرشف في مكان آخر أثناء تعديلك له. هل تحتفظ به مع تعديلك، أم تتركه كما هو هناك؟</string>
+    <string name="clash_not_in_trash">ليست في مهملات يمكنك فتحها، لذا لا يمكن استعادتها من هنا. يمكن نسخ نسختك.</string>
+    <string name="clash_mine">نسختك</string>
+    <string name="clash_theirs">النسخة الأخرى</string>
+    <string name="clash_keep_mine">الاحتفاظ بنسختي</string>
+    <string name="clash_keep_theirs">الاحتفاظ بالأخرى</string>
+    <string name="clash_keep_both">الاحتفاظ بالاثنتين</string>
+    <string name="clash_anew">كتابته من جديد</string>
+    <string name="clash_save_anew">حفظ هذا</string>
+    <string name="clash_keep">الاحتفاظ به</string>
+    <string name="clash_leave_deleted">تركه محذوفاً</string>
+    <string name="clash_later">تقرير ذلك لاحقاً</string>
+    <string name="clash_waiting">الاختيار بين النسخ (%1$d)</string>
+    <string name="clash_more">%1$d أكثر للاختيار بعد هذا</string>
+    <string name="clash_copy_of">نسخة: %1$s</string>
+    <string name="clash_copy_other">نسخها</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">الوصف</string>
+    <string name="clash_place">المكان</string>
+    <string name="clash_other">تفاصيل أخرى</string>
+    <string name="clash_status">الحالة</string>
+    <string name="clash_group">المجموعة</string>
+    <string name="clash_project">المشروع</string>
+    <string name="clash_labels">الوسوم</string>
+    <string name="clash_yes">نعم</string>
+    <string name="clash_no">لا</string>
+</resources>

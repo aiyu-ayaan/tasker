@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">प्रगतीपथावर</string>
+    <string name="up_next">पुढे</string>
+    <string name="pages">पृष्ठे</string>
+    <string name="today">आज</string>
+    <string name="yesterday">काल</string>
+    <string name="more_in_plan">योजनेत आणखी %1$d</string>
+    <string name="nothing_in_progress">काहीही प्रगतीपथावर नाही. खालून एक घ्या.</string>
+    <string name="no_tasks">अद्याप कोणतीही कार्ये नाहीत</string>
+    <string name="no_tasks_hint">प्लस बटणाने एक जोडा.</string>
+    <string name="no_pages">अद्याप कोणतीही पृष्ठे नाहीत</string>
+    <string name="no_pages_hint">कल्पना, बैठका आणि याद्या लिहून ठेवा. कार्याचे नाव देण्यासाठी $ टाइप करा.</string>
+    <string name="tasks_done">%2$d पैकी %1$d कार्ये पूर्ण</string>
+    <string name="full_size">पूर्ण आकारात उघडा</string>
+    <string name="edited_at">%1$s रोजी संपादित</string>
+    <string name="subpages">उपपृष्ठे</string>
+    <string name="page_full">हे पृष्ठ जतन करण्यासाठी खूप मोठे आहे. त्याचा एक भाग दुसऱ्या पृष्ठावर हलवा.</string>
+    <string name="also_here">येथे देखील आहेत: %1$s</string>
+    <string name="person_writing">लिहित आहे</string>
+    <string name="person_idle">निष्क्रिय</string>
+    <string name="guest_n">पाहुणा %1$d</string>
+    <string name="guest_named">%1$s (पाहुणा)</string>
+    <string name="page_icon">आयकॉन</string>
+    <string name="add_icon">आयकॉन जोडा</string>
+    <string name="other_icon">दुसरा इमोजी</string>
+    <string name="remove_icon">आयकॉन काढा</string>
+    <string name="image_kind">GIF आणि SVG चित्रे अपलोड करता येत नाहीत. फोटो, PNG, JPEG किंवा WebP निवडा.</string>
+    <string name="image_unreadable">हे चित्र वाचता आले नाही. दुसरे निवडा.</string>
+    <string name="drawing_edit">“%1$s” संपादित करा</string>
+    <string name="drawing_editor_hint">रेखाचित्र बदलण्यासाठी त्यावर टॅप करा. मागे जाण्याने ते बंद होते आणि जतन होते.</string>
+    <string name="catalog">कॅटलॉग</string>
+    <string name="choose_page">कोणते पृष्ठ?</string>
+</resources>

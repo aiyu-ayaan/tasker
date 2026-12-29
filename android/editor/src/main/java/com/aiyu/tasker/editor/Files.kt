@@ -67,7 +67,7 @@ private class UriBody(private val context: Context, private val uri: Uri, privat
     override fun contentType() = "application/octet-stream".toMediaType()
     override fun contentLength() = size
     override fun writeTo(sink: BufferedSink) {
-        val from = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot be read")
+        val from = context.contentResolver.openInputStream(uri) ?: throw IOException(context.getString(R.string.editor_cannot_read))
         from.use {
             val piece = ByteArray(64 * 1024)
             var done = 0L

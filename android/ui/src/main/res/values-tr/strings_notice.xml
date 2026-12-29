@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">Bağlantı yok. Değişiklik kaydedilmedi.</string>
+    <string name="notice_waiting">Bağlantı yok. Yeniden çevrimiçi olur olmaz gönderilecek.</string>
+    <string name="notice_taken_back">“%1$s” önceki haline döndü. %2$s</string>
+    <string name="notice_taken_back_many">%1$d kayıt önceki haline döndü. %2$s</string>
+    <string name="notice_decided">Karar verildi. Korumadığın sürüm hâlâ kopyalanabilir.</string>
+    <string name="notice_nothing_to_undo">Geri alınacak bir şey yok</string>
+    <string name="notice_undone">Geri alındı</string>
+    <string name="notice_undo_stale">Bu arada başka bir yerde değiştirildi, bu yüzden artık geri alınamaz.</string>
+    <string name="notice_stale">Bu arada başka bir yerde değiştirildi. Hiçbir şey değiştirilmedi, lütfen tekrar dene.</string>
+    <string name="notice_stale_reloaded">Bu arada başka bir yerde değiştirildi. Daha yeni durum gösteriliyor.</string>
+    <string name="notice_same_elsewhere">Bu arada başka biri aynı şeyi değiştirdi.</string>
+    <string name="notice_project_created">“%1$s” projesi oluşturuldu</string>
+    <string name="notice_project_renamed">Projenin yeni adı: “%1$s”</string>
+    <string name="notice_last_project">Son proje silinemez</string>
+    <string name="notice_project_trashed">“%1$s” projesi çöp kutusuna taşındı</string>
+    <string name="notice_project_destroyed">“%1$s” projesi kalıcı olarak silindi</string>
+    <string name="notice_task_created">“%1$s” oluşturuldu</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">Bir alt görev oluşturuldu</item>
+        <item quantity="other">%d alt görev oluşturuldu</item>
+    </plurals>
+    <string name="notice_moved">Taşındı</string>
+    <string name="notice_moved_to">%1$s konumuna taşındı</string>
+    <string name="notice_now_unsorted">“%1$s” artık Sıralanmamış içinde</string>
+    <string name="notice_no_task_above">Altına alınacak üst görev yok</string>
+    <string name="notice_already_top">Zaten en üst düzeyde</string>
+    <string name="notice_already_unsorted">Zaten Sıralanmamış altında</string>
+    <string name="notice_other_project">Yalnızca aynı projedeki görevler birleştirilebilir</string>
+    <string name="notice_archived">“%1$s” arşivlendi</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d kayıt arşivlendi</item>
+        <item quantity="other">%d kayıt arşivlendi</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">Arşivlenecek bitmiş bir şey yok</string>
+    <string name="notice_restored">Geri yüklendi</string>
+    <string name="notice_duplicated">Çoğaltıldı</string>
+    <string name="notice_now_milestone">“%1$s” artık bir dönüm noktası</string>
+    <string name="notice_now_task">“%1$s” artık bir görev</string>
+    <string name="notice_release_created">Sürüm oluşturuldu, sürüm numarası hâlâ eksik</string>
+    <string name="notice_milestone_open">“%1$s” açık</string>
+    <string name="notice_milestone_progress">“%1$s” devam ediyor</string>
+    <string name="notice_milestone_done">“%1$s” tamamlandı</string>
+    <string name="notice_trashed">“%1$s” çöp kutusuna taşındı</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d görev çöp kutusuna taşındı</item>
+        <item quantity="other">%d görev çöp kutusuna taşındı</item>
+    </plurals>
+    <string name="notice_trashed_milestone">Dönüm noktası çöp kutusunda. Görevleri Sıralanmamış altında.</string>
+    <string name="notice_trashed_release">Sürüm çöp kutusunda. Dönüm noktaları kalır.</string>
+    <string name="notice_group_deleted">Grup silindi. Görevleri Sıralanmamış altında.</string>
+    <string name="notice_destroyed">“%1$s” kalıcı olarak silindi</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d kayıt kalıcı olarak silindi</item>
+        <item quantity="other">%d kayıt kalıcı olarak silindi</item>
+    </plurals>
+    <string name="notice_trash_restored">“%1$s” geri yüklendi</string>
+    <string name="notice_bulk_status">Durum değiştirildi</string>
+    <string name="notice_bulk_prio">Öncelik değiştirildi</string>
+    <string name="notice_bulk_mark">İşaret değiştirildi</string>
+    <string name="notice_bulk_mark_removed">İşaret kaldırıldı</string>
+    <string name="notice_bulk_tag_added">#%1$s etiketi eklendi</string>
+    <string name="notice_bulk_tag_removed">#%1$s etiketi kaldırıldı</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d görev yeni bir görev altında birleştirildi</item>
+        <item quantity="other">%d görev yeni bir görev altında birleştirildi</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d görev seçildi</item>
+        <item quantity="other">%d görev seçildi</item>
+    </plurals>
+    <string name="notice_dependency_set">“%1$s” artık “%2$s” öğesini bekliyor</string>
+    <string name="notice_dependency_removed">Bağımlılık kaldırıldı</string>
+    <string name="notice_out_of_release">“%1$s” artık sürüme ait değil</string>
+    <string name="notice_image_added">Görsel eklendi</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">Görsel çöp kutusuna taşındı</item>
+        <item quantity="other">%d görsel çöp kutusuna taşındı</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">Görsel geri yüklendi</item>
+        <item quantity="other">%d görsel geri yüklendi</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">Görsel kalıcı olarak silindi</item>
+        <item quantity="other">%d görsel kalıcı olarak silindi</item>
+    </plurals>
+    <string name="notice_folder_created">“%1$s” klasörü oluşturuldu</string>
+    <string name="notice_folder_deleted">“%1$s” klasörü silindi</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">Görsel taşındı</item>
+        <item quantity="other">%d görsel taşındı</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">Görsel kopyalandı. Aslı kendi projesinde kalır.</item>
+        <item quantity="other">%d görsel kopyalandı. Asılları kendi projelerinde kalır.</item>
+    </plurals>
+    <string name="notice_cover_set">Kapak görseli ayarlandı</string>
+    <string name="notice_cover_removed">Kapak görseli kaldırıldı</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d bölüm oluşturuldu</item>
+        <item quantity="other">%d bölüm oluşturuldu</item>
+    </plurals>
+    <string name="notice_section_moved">Bölüm taşındı. Metindeki bağlantılar onu izler.</string>
+    <string name="notice_term_added">“%1$s” sözlükte. Şimdi onu açıkla.</string>
+    <string name="notice_term_exists">“%1$s” zaten sözlükte</string>
+    <string name="notice_drawing_deleted">“%1$s” çizimi silindi</string>
+    <string name="notice_godot_sent">Godot\'a gönderildi</string>
+    <string name="notice_left">“%1$s” projesinden ayrıldın</string>
+    <string name="notice_settings_failed">Ayar kaydedilemedi</string>
+    <string name="notice_account_connected">Hesabın bağlandı</string>
+    <string name="notice_agent_asks">%1$s erişim istiyor. Ayarlar, Yapay zeka ajanları.</string>
+</resources>

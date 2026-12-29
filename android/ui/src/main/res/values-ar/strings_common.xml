@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">رجوع</string>
+    <string name="close">إغلاق</string>
+    <string name="cancel">إلغاء</string>
+    <string name="apply">تطبيق</string>
+    <string name="selected">محدد</string>
+    <string name="untitled">بدون عنوان</string>
+    <string name="undo">تراجع</string>
+    <string name="show">عرض</string>
+    <string name="try_again">أعد المحاولة</string>
+    <string name="status_open">مفتوح</string>
+    <string name="status_ready">جاهز</string>
+    <string name="status_progress">قيد التنفيذ</string>
+    <string name="status_done">منجز</string>
+    <string name="status_unclear">غير واضح</string>
+    <string name="status_blocked">محجوب</string>
+    <string name="prio_high">عالية</string>
+    <string name="prio_medium">متوسطة</string>
+    <string name="prio_low">منخفضة</string>
+    <string name="prio_none">بدون أولوية</string>
+</resources>

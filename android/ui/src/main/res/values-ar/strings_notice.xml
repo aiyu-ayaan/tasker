@@ -1,0 +1,114 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">لا يوجد اتصال. لم يُحفظ التغيير.</string>
+    <string name="notice_waiting">لا يوجد اتصال. سيُرسل هذا فور عودتك للاتصال.</string>
+    <string name="notice_taken_back">«%1$s» عاد كما كان من قبل. %2$s</string>
+    <string name="notice_taken_back_many">%1$d إدخالات عادت كما كانت من قبل. %2$s</string>
+    <string name="notice_decided">تم الحسم. النسخة التي لم تحتفظ بها لا يزال بالإمكان نسخها.</string>
+    <string name="notice_nothing_to_undo">لا يوجد شيء للتراجع عنه</string>
+    <string name="notice_undone">تم التراجع</string>
+    <string name="notice_undo_stale">تغيّر في مكان آخر في هذه الأثناء، لذا لم يعد بالإمكان التراجع عنه.</string>
+    <string name="notice_stale">تغيّر في مكان آخر في هذه الأثناء. لم يتغير شيء، يرجى المحاولة مرة أخرى.</string>
+    <string name="notice_stale_reloaded">تغيّر في مكان آخر في هذه الأثناء. تُعرض الحالة الأحدث.</string>
+    <string name="notice_same_elsewhere">قام شخص آخر بتغيير الشيء نفسه في هذه الأثناء.</string>
+    <string name="notice_project_created">تم إنشاء المشروع «%1$s»</string>
+    <string name="notice_project_renamed">المشروع يُسمى الآن «%1$s»</string>
+    <string name="notice_last_project">لا يمكن حذف المشروع الأخير</string>
+    <string name="notice_project_trashed">تم نقل المشروع «%1$s» إلى المهملات</string>
+    <string name="notice_project_destroyed">تم حذف المشروع «%1$s» نهائياً</string>
+    <string name="notice_task_created">تم إنشاء «%1$s»</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">تم إنشاء مهمة فرعية واحدة</item>
+        <item quantity="other">تم إنشاء %d مهام فرعية</item>
+    </plurals>
+    <string name="notice_moved">تم النقل</string>
+    <string name="notice_moved_to">نُقل إلى %1$s</string>
+    <string name="notice_now_unsorted">«%1$s» الآن في غير مصنّف</string>
+    <string name="notice_no_task_above">لا توجد مهمة أعلاه للإزاحة تحتها</string>
+    <string name="notice_already_top">بالفعل في المستوى الأعلى</string>
+    <string name="notice_already_unsorted">بالفعل تحت غير مصنّف</string>
+    <string name="notice_other_project">يمكن دمج المهام من مشروع واحد فقط</string>
+    <string name="notice_archived">تمت أرشفة «%1$s»</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">تمت أرشفة إدخال واحد (%d)</item>
+        <item quantity="other">تمت أرشفة %d إدخالات</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">لا يوجد شيء مكتمل لأرشفته</string>
+    <string name="notice_restored">تمت الاستعادة</string>
+    <string name="notice_duplicated">تم التكرار</string>
+    <string name="notice_now_milestone">«%1$s» أصبح الآن مرحلة</string>
+    <string name="notice_now_task">«%1$s» أصبح الآن مهمة</string>
+    <string name="notice_release_created">تم إنشاء الإصدار، رقم الإصدار لا يزال مفقوداً</string>
+    <string name="notice_milestone_open">«%1$s» مفتوح</string>
+    <string name="notice_milestone_progress">«%1$s» قيد التنفيذ</string>
+    <string name="notice_milestone_done">«%1$s» منجز</string>
+    <string name="notice_trashed">تم نقل «%1$s» إلى المهملات</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">تم نقل مهمة واحدة (%d) إلى المهملات</item>
+        <item quantity="other">تم نقل %d مهام إلى المهملات</item>
+    </plurals>
+    <string name="notice_trashed_milestone">المرحلة في المهملات. مهامها تحت غير مصنّف.</string>
+    <string name="notice_trashed_release">الإصدار في المهملات. تبقى مراحله.</string>
+    <string name="notice_group_deleted">تم حذف المجموعة. مهامها تحت غير مصنّف.</string>
+    <string name="notice_destroyed">تم حذف «%1$s» نهائياً</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">تم حذف إدخال واحد (%d) نهائياً</item>
+        <item quantity="other">تم حذف %d إدخالات نهائياً</item>
+    </plurals>
+    <string name="notice_trash_restored">تمت استعادة «%1$s»</string>
+    <string name="notice_bulk_status">تم تغيير الحالة</string>
+    <string name="notice_bulk_prio">تم تغيير الأولوية</string>
+    <string name="notice_bulk_mark">تم تغيير العلامة</string>
+    <string name="notice_bulk_mark_removed">تمت إزالة العلامة</string>
+    <string name="notice_bulk_tag_added">تمت إضافة الوسم #%1$s</string>
+    <string name="notice_bulk_tag_removed">تمت إزالة الوسم #%1$s</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">تم دمج مهمة واحدة (%d) تحت مهمة جديدة</item>
+        <item quantity="other">تم دمج %d مهام تحت مهمة جديدة</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">تم تحديد مهمة واحدة (%d)</item>
+        <item quantity="other">تم تحديد %d مهام</item>
+    </plurals>
+    <string name="notice_dependency_set">«%1$s» ينتظر الآن «%2$s»</string>
+    <string name="notice_dependency_removed">تمت إزالة التبعية</string>
+    <string name="notice_out_of_release">«%1$s» لم يعد ينتمي إلى الإصدار</string>
+    <string name="notice_image_added">تمت إضافة الصورة</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">تم نقل الصورة إلى المهملات</item>
+        <item quantity="other">تم نقل %d صور إلى المهملات</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">تمت استعادة الصورة</item>
+        <item quantity="other">تمت استعادة %d صور</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">تم حذف الصورة نهائياً</item>
+        <item quantity="other">تم حذف %d صور نهائياً</item>
+    </plurals>
+    <string name="notice_folder_created">تم إنشاء المجلد «%1$s»</string>
+    <string name="notice_folder_deleted">تم حذف المجلد «%1$s»</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">تم نقل الصورة</item>
+        <item quantity="other">تم نقل %d صور</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">تم نسخ الصورة. يبقى الأصل في مشروعه.</item>
+        <item quantity="other">تم نسخ %d صور. تبقى الأصول في مشاريعها.</item>
+    </plurals>
+    <string name="notice_cover_set">تم تعيين صورة الغلاف</string>
+    <string name="notice_cover_removed">تمت إزالة صورة الغلاف</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">تم إنشاء قسم واحد (%d)</item>
+        <item quantity="other">تم إنشاء %d أقسام</item>
+    </plurals>
+    <string name="notice_section_moved">تم نقل القسم. الروابط في النص تتبع تلقائياً.</string>
+    <string name="notice_term_added">«%1$s» في المسرد. اشرحه الآن.</string>
+    <string name="notice_term_exists">«%1$s» موجود بالفعل في المسرد</string>
+    <string name="notice_drawing_deleted">تم حذف الرسم «%1$s»</string>
+    <string name="notice_godot_sent">أُرسل إلى Godot</string>
+    <string name="notice_left">غادرت «%1$s»</string>
+    <string name="notice_settings_failed">تعذر حفظ الإعداد</string>
+    <string name="notice_account_connected">تم ربط حسابك</string>
+    <string name="notice_agent_asks">يطلب %1$s الوصول. الإعدادات، وكلاء الذكاء الاصطناعي.</string>
+</resources>

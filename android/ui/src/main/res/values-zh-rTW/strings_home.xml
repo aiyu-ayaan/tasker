@@ -1,0 +1,11 @@
+<resources>
+    <string name="nav_more">更多</string>
+    <string name="new_page_in">在 %1$s 中新增頁面</string>
+    <string name="quick_hint">標題。後續的文字行將成為說明。</string>
+    <string name="create_open">建立並開啟</string>
+    <string name="create_refine">建立並在 Godot 中調整</string>
+    <string name="clear_selection">清除選取</string>
+    <string name="group_selected">合併至新任務下</string>
+    <string name="session_ended_text">您的登入階段已結束。請重新登入以繼續。</string>
+    <string name="create_ask_ai">創建並詢問人工智慧</string>
+</resources>

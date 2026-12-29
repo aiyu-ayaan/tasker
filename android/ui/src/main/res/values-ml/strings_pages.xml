@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="in_progress">പുരോഗതിയിലാണ്</string>
+    <string name="up_next">അടുത്തത്</string>
+    <string name="pages">പേജുകൾ</string>
+    <string name="today">ഇന്ന്</string>
+    <string name="yesterday">ഇന്നലെ</string>
+    <string name="more_in_plan">പ്ലാനിൽ %1$d എണ്ണം കൂടി</string>
+    <string name="nothing_in_progress">ഒന്നും പുരോഗതിയിലില്ല. താഴെ നിന്ന് ഒരെണ്ണം എടുക്കുക.</string>
+    <string name="no_tasks">ഇതുവരെ ടാസ്കുകളൊന്നുമില്ല</string>
+    <string name="no_tasks_hint">പ്ലസ് ബട്ടൺ ഉപയോഗിച്ച് ഒരെണ്ണം ചേർക്കുക.</string>
+    <string name="no_pages">ഇതുവരെ പേജുകളൊന്നുമില്ല</string>
+    <string name="no_pages_hint">ആശയങ്ങളും മീറ്റിംഗുകളും ലിസ്റ്റുകളും എഴുതുക. ഒരു ടാസ്ക് ചേർക്കാൻ $ ടൈപ്പ് ചെയ്യുക.</string>
+    <string name="tasks_done">%2$d-ൽ %1$d ടാസ്കുകൾ പൂർത്തിയായി</string>
+    <string name="full_size">പൂർണ്ണ വലുപ്പത്തിൽ തുറക്കുക</string>
+    <string name="edited_at">എഡിറ്റ് ചെയ്തത് %1$s</string>
+    <string name="subpages">ഉപപേജുകൾ</string>
+    <string name="page_full">ഈ പേജ് സേവ് ചെയ്യാൻ കഴിയാത്തത്ര വലുതാണ്. ഇതിന്റെ ഒരു ഭാഗം മറ്റൊരു പേജിലേക്ക് മാറ്റുക.</string>
+    <string name="also_here">ഇവിടെയുള്ള മറ്റുള്ളവർ: %1$s</string>
+    <string name="person_writing">എഴുതുന്നു</string>
+    <string name="person_idle">നിഷ്ക്രിയം</string>
+    <string name="guest_n">അതിഥി %1$d</string>
+    <string name="guest_named">%1$s (അതിഥി)</string>
+    <string name="page_icon">ഐക്കൺ</string>
+    <string name="add_icon">ഐക്കൺ ചേർക്കുക</string>
+    <string name="other_icon">മറ്റൊരു ഇമോജി</string>
+    <string name="remove_icon">ഐക്കൺ നീക്കം ചെയ്യുക</string>
+    <string name="image_kind">GIF, SVG ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യാൻ കഴിയില്ല. ഒരു ഫോട്ടോ, PNG, JPEG അല്ലെങ്കിൽ WebP തിരഞ്ഞെടുക്കുക.</string>
+    <string name="image_unreadable">ഈ ചിത്രം വായിക്കാൻ കഴിഞ്ഞില്ല. മറ്റൊരെണ്ണം തിരഞ്ഞെടുക്കുക.</string>
+    <string name="drawing_edit">“%1$s” എഡിറ്റ് ചെയ്യുക</string>
+    <string name="drawing_editor_hint">ചിത്രം മാറ്റാൻ അതിൽ ടാപ്പ് ചെയ്യുക. തിരികെ പോകുമ്പോൾ അത് അടച്ച് സേവ് ആകും.</string>
+    <string name="catalog">കാറ്റലോഗ്</string>
+    <string name="choose_page">ഏത് പേജ്?</string>
+</resources>

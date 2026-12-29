@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">Quay lại</string>
+    <string name="close">Đóng</string>
+    <string name="cancel">Hủy</string>
+    <string name="apply">Áp dụng</string>
+    <string name="selected">Đã chọn</string>
+    <string name="untitled">Chưa đặt tên</string>
+    <string name="undo">Hoàn tác</string>
+    <string name="show">Hiện</string>
+    <string name="try_again">Thử lại</string>
+    <string name="status_open">Mở</string>
+    <string name="status_ready">Sẵn sàng</string>
+    <string name="status_progress">Đang làm</string>
+    <string name="status_done">Xong</string>
+    <string name="status_unclear">Chưa rõ</string>
+    <string name="status_blocked">Bị chặn</string>
+    <string name="prio_high">Cao</string>
+    <string name="prio_medium">Trung bình</string>
+    <string name="prio_low">Thấp</string>
+    <string name="prio_none">Không ưu tiên</string>
+</resources>

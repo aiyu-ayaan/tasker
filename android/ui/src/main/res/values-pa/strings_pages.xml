@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">ਜਾਰੀ ਹੈ</string>
+    <string name="up_next">ਅੱਗੇ</string>
+    <string name="pages">ਪੰਨੇ</string>
+    <string name="today">ਅੱਜ</string>
+    <string name="yesterday">ਕੱਲ੍ਹ</string>
+    <string name="more_in_plan">ਯੋਜਨਾ ਵਿੱਚ %1$d ਹੋਰ</string>
+    <string name="nothing_in_progress">ਕੁਝ ਵੀ ਜਾਰੀ ਨਹੀਂ ਹੈ। ਹੇਠਾਂ ਤੋਂ ਇੱਕ ਲਓ।</string>
+    <string name="no_tasks">ਅਜੇ ਕੋਈ ਕੰਮ ਨਹੀਂ</string>
+    <string name="no_tasks_hint">ਪਲੱਸ ਬਟਨ ਨਾਲ ਇੱਕ ਸ਼ਾਮਲ ਕਰੋ।</string>
+    <string name="no_pages">ਅਜੇ ਕੋਈ ਪੰਨਾ ਨਹੀਂ</string>
+    <string name="no_pages_hint">ਵਿਚਾਰ, ਮੀਟਿੰਗਾਂ ਅਤੇ ਸੂਚੀਆਂ ਲਿਖੋ। ਕਿਸੇ ਕੰਮ ਦਾ ਨਾਮ ਲੈਣ ਲਈ $ ਟਾਈਪ ਕਰੋ।</string>
+    <string name="tasks_done">%2$d ਵਿੱਚੋਂ %1$d ਕੰਮ ਹੋ ਗਏ</string>
+    <string name="full_size">ਪੂਰੇ ਆਕਾਰ ਵਿੱਚ ਖੋਲ੍ਹੋ</string>
+    <string name="edited_at">ਸੰਪਾਦਿਤ %1$s</string>
+    <string name="subpages">ਉਪ-ਪੰਨੇ</string>
+    <string name="page_full">ਇਹ ਪੰਨਾ ਸੁਰੱਖਿਅਤ ਕਰਨ ਲਈ ਬਹੁਤ ਲੰਬਾ ਹੈ। ਇਸਦਾ ਇੱਕ ਹਿੱਸਾ ਕਿਸੇ ਹੋਰ ਪੰਨੇ \'ਤੇ ਭੇਜੋ।</string>
+    <string name="also_here">ਇੱਥੇ ਹੋਰ ਵੀ ਹਨ: %1$s</string>
+    <string name="person_writing">ਲਿਖ ਰਿਹਾ ਹੈ</string>
+    <string name="person_idle">ਵਿਹਲਾ</string>
+    <string name="guest_n">ਮਹਿਮਾਨ %1$d</string>
+    <string name="guest_named">%1$s (ਮਹਿਮਾਨ)</string>
+    <string name="page_icon">ਆਈਕਨ</string>
+    <string name="add_icon">ਆਈਕਨ ਸ਼ਾਮਲ ਕਰੋ</string>
+    <string name="other_icon">ਹੋਰ ਇਮੋਜੀ</string>
+    <string name="remove_icon">ਆਈਕਨ ਹਟਾਓ</string>
+    <string name="image_kind">GIF ਅਤੇ SVG ਤਸਵੀਰਾਂ ਅੱਪਲੋਡ ਨਹੀਂ ਕੀਤੀਆਂ ਜਾ ਸਕਦੀਆਂ। ਕੋਈ ਫੋਟੋ, PNG, JPEG ਜਾਂ WebP ਚੁਣੋ।</string>
+    <string name="image_unreadable">ਇਹ ਤਸਵੀਰ ਪੜ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ। ਕੋਈ ਹੋਰ ਚੁਣੋ।</string>
+    <string name="drawing_edit">“%1$s” ਨੂੰ ਸੰਪਾਦਿਤ ਕਰੋ</string>
+    <string name="drawing_editor_hint">ਡਰਾਇੰਗ ਨੂੰ ਬਦਲਣ ਲਈ ਟੈਪ ਕਰੋ। ਪਿੱਛੇ ਜਾਣ ਨਾਲ ਇਹ ਬੰਦ ਅਤੇ ਸੁਰੱਖਿਅਤ ਹੋ ਜਾਂਦੀ ਹੈ।</string>
+    <string name="catalog">ਕੈਟਾਲਾਗ</string>
+    <string name="choose_page">ਕਿਹੜਾ ਪੰਨਾ?</string>
+</resources>

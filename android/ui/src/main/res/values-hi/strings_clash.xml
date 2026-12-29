@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">“%1$s” को दो जगहों पर बदला गया</string>
+    <string name="clash_hint">%1$s: दोनों संस्करणों में एक ही चीज़ बदली गई है। कौन-सा रखना है?</string>
+    <string name="clash_gone">“%1$s” अब यहाँ नहीं है</string>
+    <string name="clash_gone_hint">जब आप इसे बदल रहे थे, तब इसे कहीं और हटा दिया गया या आर्काइव कर दिया गया। इसे अपने बदलाव के साथ रखें, या वहाँ जैसा है वैसा ही छोड़ दें?</string>
+    <string name="clash_not_in_trash">यह ऐसे ट्रैश में नहीं है जिसे आप खोल सकें, इसलिए इसे यहाँ से वापस नहीं लाया जा सकता। आपका संस्करण कॉपी किया जा सकता है।</string>
+    <string name="clash_mine">आपका संस्करण</string>
+    <string name="clash_theirs">दूसरा संस्करण</string>
+    <string name="clash_keep_mine">मेरा रखें</string>
+    <string name="clash_keep_theirs">दूसरा रखें</string>
+    <string name="clash_keep_both">दोनों रखें</string>
+    <string name="clash_anew">नए सिरे से लिखें</string>
+    <string name="clash_save_anew">इसे सहेजें</string>
+    <string name="clash_keep">इसे रखें</string>
+    <string name="clash_leave_deleted">हटाया हुआ ही छोड़ दें</string>
+    <string name="clash_later">बाद में तय करें</string>
+    <string name="clash_waiting">संस्करणों के बीच चुनें (%1$d)</string>
+    <string name="clash_more">इसके बाद %1$d और तय करने हैं</string>
+    <string name="clash_copy_of">कॉपी: %1$s</string>
+    <string name="clash_copy_other">इसे कॉपी करें</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">विवरण</string>
+    <string name="clash_place">स्थान</string>
+    <string name="clash_other">अन्य विवरण</string>
+    <string name="clash_status">स्थिति</string>
+    <string name="clash_group">समूह</string>
+    <string name="clash_project">प्रोजेक्ट</string>
+    <string name="clash_labels">लेबल</string>
+    <string name="clash_yes">हाँ</string>
+    <string name="clash_no">नहीं</string>
+</resources>

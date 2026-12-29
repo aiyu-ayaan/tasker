@@ -1,0 +1,126 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">Pas de connexion. La modification n\'a pas été enregistrée.</string>
+    <string name="notice_waiting">Pas de connexion. Ceci sera envoyé dès que vous serez de nouveau en ligne.</string>
+    <string name="notice_taken_back">« %1$s » est revenu à son état précédent. %2$s</string>
+    <string name="notice_taken_back_many">%1$d éléments sont revenus à leur état précédent. %2$s</string>
+    <string name="notice_decided">Tranché. La version non conservée peut toujours être copiée.</string>
+    <string name="notice_nothing_to_undo">Rien à annuler</string>
+    <string name="notice_undone">Annulé</string>
+    <string name="notice_undo_stale">Modifié ailleurs entre-temps, l\'action ne peut donc plus être annulée.</string>
+    <string name="notice_stale">Modifié ailleurs entre-temps. Rien n\'a été changé, veuillez réessayer.</string>
+    <string name="notice_stale_reloaded">Modifié ailleurs entre-temps. L\'état le plus récent est affiché.</string>
+    <string name="notice_same_elsewhere">Quelqu\'un d\'autre a modifié la même chose entre-temps.</string>
+    <string name="notice_project_created">Projet « %1$s » créé</string>
+    <string name="notice_project_renamed">Le projet s\'appelle désormais « %1$s »</string>
+    <string name="notice_last_project">Le dernier projet ne peut pas être supprimé</string>
+    <string name="notice_project_trashed">Projet « %1$s » déplacé dans la corbeille</string>
+    <string name="notice_project_destroyed">Projet « %1$s » supprimé définitivement</string>
+    <string name="notice_task_created">« %1$s » créé</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">Une sous-tâche créée</item>
+        <item quantity="many">%d sous-tâches créées</item>
+        <item quantity="other">%d sous-tâches créées</item>
+    </plurals>
+    <string name="notice_moved">Déplacé</string>
+    <string name="notice_moved_to">Déplacé vers %1$s</string>
+    <string name="notice_now_unsorted">« %1$s » est maintenant dans Non trié</string>
+    <string name="notice_no_task_above">Aucune tâche au-dessus sous laquelle placer</string>
+    <string name="notice_already_top">Déjà au premier niveau</string>
+    <string name="notice_already_unsorted">Déjà dans Non trié</string>
+    <string name="notice_other_project">Seules les tâches d\'un même projet peuvent être regroupées</string>
+    <string name="notice_archived">« %1$s » archivé</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">%d élément archivé</item>
+        <item quantity="many">%d éléments archivés</item>
+        <item quantity="other">%d éléments archivés</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">Rien de terminé à archiver</string>
+    <string name="notice_restored">Restauré</string>
+    <string name="notice_duplicated">Dupliqué</string>
+    <string name="notice_now_milestone">« %1$s » est maintenant un jalon</string>
+    <string name="notice_now_task">« %1$s » est maintenant une tâche</string>
+    <string name="notice_release_created">Version créée, le numéro de version manque encore</string>
+    <string name="notice_milestone_open">« %1$s » est ouvert</string>
+    <string name="notice_milestone_progress">« %1$s » est en cours</string>
+    <string name="notice_milestone_done">« %1$s » est terminé</string>
+    <string name="notice_trashed">« %1$s » déplacé dans la corbeille</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">%d tâche déplacée dans la corbeille</item>
+        <item quantity="many">%d tâches déplacées dans la corbeille</item>
+        <item quantity="other">%d tâches déplacées dans la corbeille</item>
+    </plurals>
+    <string name="notice_trashed_milestone">Jalon dans la corbeille. Ses tâches sont dans Non trié.</string>
+    <string name="notice_trashed_release">Version dans la corbeille. Ses jalons restent.</string>
+    <string name="notice_group_deleted">Groupe supprimé. Ses tâches sont dans Non trié.</string>
+    <string name="notice_destroyed">« %1$s » supprimé définitivement</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">%d élément supprimé définitivement</item>
+        <item quantity="many">%d éléments supprimés définitivement</item>
+        <item quantity="other">%d éléments supprimés définitivement</item>
+    </plurals>
+    <string name="notice_trash_restored">« %1$s » restauré</string>
+    <string name="notice_bulk_status">Statut modifié</string>
+    <string name="notice_bulk_prio">Priorité modifiée</string>
+    <string name="notice_bulk_mark">Marque modifiée</string>
+    <string name="notice_bulk_mark_removed">Marque retirée</string>
+    <string name="notice_bulk_tag_added">Étiquette #%1$s ajoutée</string>
+    <string name="notice_bulk_tag_removed">Étiquette #%1$s retirée</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">%d tâche regroupée sous une nouvelle tâche</item>
+        <item quantity="many">%d tâches regroupées sous une nouvelle tâche</item>
+        <item quantity="other">%d tâches regroupées sous une nouvelle tâche</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">%d tâche sélectionnée</item>
+        <item quantity="many">%d tâches sélectionnées</item>
+        <item quantity="other">%d tâches sélectionnées</item>
+    </plurals>
+    <string name="notice_dependency_set">« %1$s » attend maintenant « %2$s »</string>
+    <string name="notice_dependency_removed">Dépendance supprimée</string>
+    <string name="notice_out_of_release">« %1$s » n\'appartient plus à la version</string>
+    <string name="notice_image_added">Image ajoutée</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">Image déplacée dans la corbeille</item>
+        <item quantity="many">%d images déplacées dans la corbeille</item>
+        <item quantity="other">%d images déplacées dans la corbeille</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">Image restaurée</item>
+        <item quantity="many">%d images restaurées</item>
+        <item quantity="other">%d images restaurées</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">Image supprimée définitivement</item>
+        <item quantity="many">%d images supprimées définitivement</item>
+        <item quantity="other">%d images supprimées définitivement</item>
+    </plurals>
+    <string name="notice_folder_created">Dossier « %1$s » créé</string>
+    <string name="notice_folder_deleted">Dossier « %1$s » supprimé</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">Image déplacée</item>
+        <item quantity="many">%d images déplacées</item>
+        <item quantity="other">%d images déplacées</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">Image copiée. L\'originale reste dans son projet.</item>
+        <item quantity="many">%d images copiées. Les originales restent dans leur projet.</item>
+        <item quantity="other">%d images copiées. Les originales restent dans leur projet.</item>
+    </plurals>
+    <string name="notice_cover_set">Image de couverture définie</string>
+    <string name="notice_cover_removed">Image de couverture supprimée</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">%d section créée</item>
+        <item quantity="many">%d sections créées</item>
+        <item quantity="other">%d sections créées</item>
+    </plurals>
+    <string name="notice_section_moved">Section déplacée. Les liens dans le texte suivent.</string>
+    <string name="notice_term_added">« %1$s » est dans le glossaire. Expliquez-le maintenant.</string>
+    <string name="notice_term_exists">« %1$s » est déjà dans le glossaire</string>
+    <string name="notice_drawing_deleted">Dessin « %1$s » supprimé</string>
+    <string name="notice_godot_sent">Envoyé à Godot</string>
+    <string name="notice_left">Vous avez quitté « %1$s »</string>
+    <string name="notice_settings_failed">Le paramètre n\'a pas pu être enregistré</string>
+    <string name="notice_account_connected">Votre compte est connecté</string>
+    <string name="notice_agent_asks">%1$s demande l\'accès. Paramètres, Agents IA.</string>
+</resources>

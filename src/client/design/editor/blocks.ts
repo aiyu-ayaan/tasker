@@ -521,7 +521,7 @@ function tocDom(headings: Heading[]): (view: EditorView) => HTMLElement {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = h.text;
-      b.style.paddingLeft = `${(h.level - 1) * 16}px`;
+      b.style.paddingInlineStart = `${(h.level - 1) * 16}px`;
       // Without the headings of synced pages, which are shown inside this one.
       b.onclick = () => [...view.dom.querySelectorAll('.md-h')].filter((el) => el.closest('.pm') === view.dom)[i]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
       nav.append(b);

@@ -1,0 +1,11 @@
+<resources>
+    <string name="nav_more">مزید</string>
+    <string name="new_page_in">%1$s میں نیا صفحہ</string>
+    <string name="quick_hint">عنوان۔ مزید سطریں تفصیل بن جاتی ہیں۔</string>
+    <string name="create_open">بنائیں اور کھولیں</string>
+    <string name="create_refine">بنائیں اور Godot میں بہتر بنائیں</string>
+    <string name="clear_selection">انتخاب صاف کریں</string>
+    <string name="group_selected">نئے ٹاسک کے تحت گروپ کریں</string>
+    <string name="session_ended_text">آپ کا سیشن ختم ہو گیا ہے۔ جاری رکھنے کے لیے دوبارہ سائن ان کریں۔</string>
+    <string name="create_ask_ai">AI بنائیں اور پوچھیں۔</string>
+</resources>

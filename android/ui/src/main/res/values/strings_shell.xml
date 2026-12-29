@@ -28,6 +28,8 @@
     <string name="update_installed">You have %1$s</string>
     <string name="update_new">What\'s new</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_download_cut_off">The download was cut off</string>
+    <string name="update_download_save_failed">The download could not be saved</string>
     <string name="about">About</string>
     <string name="about_hint">Version, developer, licence</string>
     <string name="about_single_user">Single-user version</string>

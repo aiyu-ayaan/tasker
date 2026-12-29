@@ -120,7 +120,7 @@ export function AskAi({
         wants ? (
           <div className="ask-ai-list">
             <button type="button" onClick={() => setWants(null)}>
-              ← {tx('ai.back')}
+              <span className="flip-rtl" aria-hidden="true">←</span> {tx('ai.back')}
             </button>
             {choices.map(([value, label]) => (
               <button key={value} type="button" onClick={() => void ask({ action: wants, more: value })}>

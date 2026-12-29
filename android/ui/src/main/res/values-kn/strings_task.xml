@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="none">ಯಾವುದೂ ಇಲ್ಲ</string>
+    <string name="priority">ಆದ್ಯತೆ</string>
+    <string name="mark">ಗುರುತು</string>
+    <string name="unsorted">ವಿಂಗಡಿಸದ</string>
+    <string name="milestones">ಮೈಲಿಗಲ್ಲುಗಳು</string>
+    <string name="releases">ಬಿಡುಗಡೆಗಳು</string>
+    <string name="release">ಬಿಡುಗಡೆ</string>
+    <string name="no_release">ಬಿಡುಗಡೆ ಇಲ್ಲ</string>
+    <string name="release_from_it">ಇದರಿಂದ ಹೊಸ ಬಿಡುಗಡೆಯನ್ನು ರಚಿಸಿ</string>
+    <string name="manage_marks">ಗುರುತುಗಳನ್ನು ನಿರ್ವಹಿಸಿ</string>
+    <string name="new_label">ಹೊಸ ಲೇಬಲ್</string>
+    <string name="open_details">ವಿವರಗಳನ್ನು ತೆರೆಯಿರಿ</string>
+    <string name="copy_ref">ಸಂಖ್ಯೆ $%1$d ನಕಲಿಸಿ</string>
+    <string name="select">ಆಯ್ಕೆಮಾಡಿ</string>
+    <string name="show_graph">ಅವಲಂಬನೆ ಗ್ರಾಫ್ ತೋರಿಸಿ</string>
+    <string name="up_next_on">ಮುಂದಿನದರಲ್ಲಿ ಇರಿಸಿ</string>
+    <string name="up_next_off">ಮುಂದಿನದರಿಂದ ತೆಗೆಯಿರಿ</string>
+    <string name="new_task_below">ಕೆಳಗೆ ಹೊಸ ಕಾರ್ಯ</string>
+    <string name="new_subtask">ಹೊಸ ಉಪಕಾರ್ಯ</string>
+    <string name="new_section_below">ಕೆಳಗೆ ಹೊಸ ವಿಭಾಗ</string>
+    <string name="new_subsection">ಹೊಸ ಉಪವಿಭಾಗ</string>
+    <string name="new_task_inside">ಒಳಗೆ ಹೊಸ ಕಾರ್ಯ</string>
+    <string name="new_task_here">ಇಲ್ಲಿ ಹೊಸ ಕಾರ್ಯ</string>
+    <string name="move_to">ಇಲ್ಲಿಗೆ ಸರಿಸಿ</string>
+    <string name="move_to_project">ಇನ್ನೊಂದು ಯೋಜನೆಗೆ</string>
+    <string name="indent">ಮೇಲಿನ ಕಾರ್ಯದ ಅಡಿಯಲ್ಲಿ ಇರಿಸಿ</string>
+    <string name="outdent">ಒಂದು ಹಂತ ಮೇಲಕ್ಕೆ ಸರಿಸಿ</string>
+    <string name="duplicate">ನಕಲು ಮಾಡಿ</string>
+    <string name="to_milestone">ಮೈಲಿಗಲ್ಲಿಗೆ ಪರಿವರ್ತಿಸಿ</string>
+    <string name="to_task">ಕಾರ್ಯಕ್ಕೆ ಪರಿವರ್ತಿಸಿ</string>
+    <string name="checkboxes_to_subtasks">ಚೆಕ್‌ಬಾಕ್ಸ್‌ಗಳನ್ನು ಉಪಕಾರ್ಯಗಳಿಗೆ</string>
+    <string name="archive">ಆರ್ಕೈವ್ ಮಾಡಿ</string>
+    <string name="archive_milestone">ಮೈಲಿಗಲ್ಲನ್ನು ಆರ್ಕೈವ್ ಮಾಡಿ</string>
+    <string name="archive_finished">ಮುಗಿದ ಕಾರ್ಯಗಳನ್ನು ಆರ್ಕೈವ್ ಮಾಡಿ</string>
+    <string name="new_group">ಹೊಸ ಗುಂಪು</string>
+    <string name="delete_group">ಗುಂಪನ್ನು ಅಳಿಸಿ</string>
+    <string name="delete_forever_task">“%1$s” ಮತ್ತು ಅದರಲ್ಲಿರುವ ಎಲ್ಲವೂ ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲ್ಪಡುತ್ತವೆ.</string>
+    <plurals name="refused_open">
+        <item quantity="one">ಕೆಳಗಿನ ಎಲ್ಲವೂ ಮುಗಿದ ನಂತರವೇ ಮುಗಿಯುತ್ತದೆ: %d ಇನ್ನೂ ತೆರೆದಿದೆ.</item>
+        <item quantity="other">ಕೆಳಗಿನ ಎಲ್ಲವೂ ಮುಗಿದ ನಂತರವೇ ಮುಗಿಯುತ್ತದೆ: %d ಇನ್ನೂ ತೆರೆದಿವೆ.</item>
+    </plurals>
+    <string name="refused_blocked">ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ: %1$s</string>
+    <string name="refused_locked">“%1$s” ಗಾಗಿ ಕಾಯುತ್ತಿದೆ</string>
+    <string name="refused_subtasks">ಇದರಲ್ಲಿ ಉಪಕಾರ್ಯಗಳಿವೆ. ಅವುಗಳ ಮೇಲೆ ಕೆಲಸ ಮಾಡಿ.</string>
+    <string name="refused_waits">ಇದು ಇತರರಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ</string>
+    <string name="refused_not_ready">ಇದು ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ</string>
+</resources>

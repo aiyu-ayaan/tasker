@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">In corso</string>
+    <string name="up_next">Prossime</string>
+    <string name="pages">Pagine</string>
+    <string name="today">Oggi</string>
+    <string name="yesterday">Ieri</string>
+    <string name="more_in_plan">Altre %1$d nel piano</string>
+    <string name="nothing_in_progress">Nulla in corso. Prendine una qui sotto.</string>
+    <string name="no_tasks">Nessuna attività</string>
+    <string name="no_tasks_hint">Aggiungine una con il pulsante più.</string>
+    <string name="no_pages">Nessuna pagina</string>
+    <string name="no_pages_hint">Annota idee, riunioni ed elenchi. Digita $ per collegare un\'attività.</string>
+    <string name="tasks_done">%1$d di %2$d attività completate</string>
+    <string name="full_size">Apri a schermo intero</string>
+    <string name="edited_at">Modificata %1$s</string>
+    <string name="subpages">Sottopagine</string>
+    <string name="page_full">Questa pagina è troppo lunga per essere salvata. Spostane una parte in un\'altra pagina.</string>
+    <string name="also_here">Anche qui: %1$s</string>
+    <string name="person_writing">Sta scrivendo</string>
+    <string name="person_idle">Inattivo</string>
+    <string name="guest_n">Ospite %1$d</string>
+    <string name="guest_named">%1$s (ospite)</string>
+    <string name="page_icon">Icona</string>
+    <string name="add_icon">Aggiungi icona</string>
+    <string name="other_icon">Un\'altra emoji</string>
+    <string name="remove_icon">Rimuovi icona</string>
+    <string name="image_kind">Le immagini GIF e SVG non possono essere caricate. Scegli una foto, PNG, JPEG o WebP.</string>
+    <string name="image_unreadable">Impossibile leggere questa immagine. Scegline un\'altra.</string>
+    <string name="drawing_edit">Modifica “%1$s”</string>
+    <string name="drawing_editor_hint">Tocca il disegno per modificarlo. Indietro lo chiude e salva.</string>
+    <string name="catalog">Catalogo</string>
+    <string name="choose_page">Quale pagina?</string>
+</resources>

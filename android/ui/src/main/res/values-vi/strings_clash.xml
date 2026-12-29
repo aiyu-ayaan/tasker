@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">“%1$s” đã bị thay đổi ở hai nơi</string>
+    <string name="clash_hint">%1$s: cả hai phiên bản đều đã sửa cùng một nội dung. Bạn muốn giữ bản nào?</string>
+    <string name="clash_gone">“%1$s” không còn ở đó nữa</string>
+    <string name="clash_gone_hint">Mục này đã bị xóa hoặc lưu trữ ở nơi khác trong lúc bạn đang sửa. Giữ lại với thay đổi của bạn hay để nguyên như ở bên kia?</string>
+    <string name="clash_not_in_trash">Mục này không nằm trong thùng rác mà bạn có thể mở nên không thể khôi phục từ đây. Bạn có thể sao chép phiên bản của mình.</string>
+    <string name="clash_mine">Phiên bản của bạn</string>
+    <string name="clash_theirs">Phiên bản kia</string>
+    <string name="clash_keep_mine">Giữ bản của tôi</string>
+    <string name="clash_keep_theirs">Giữ bản kia</string>
+    <string name="clash_keep_both">Giữ cả hai</string>
+    <string name="clash_anew">Viết lại mới</string>
+    <string name="clash_save_anew">Lưu bản này</string>
+    <string name="clash_keep">Giữ lại</string>
+    <string name="clash_leave_deleted">Để nguyên đã xóa</string>
+    <string name="clash_later">Quyết định sau</string>
+    <string name="clash_waiting">Chọn giữa các phiên bản (%1$d)</string>
+    <string name="clash_more">Còn %1$d mục nữa cần quyết định sau mục này</string>
+    <string name="clash_copy_of">Bản sao: %1$s</string>
+    <string name="clash_copy_other">Sao chép bản này</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">Mô tả</string>
+    <string name="clash_place">Vị trí</string>
+    <string name="clash_other">Chi tiết khác</string>
+    <string name="clash_status">Trạng thái</string>
+    <string name="clash_group">Nhóm</string>
+    <string name="clash_project">Dự án</string>
+    <string name="clash_labels">Nhãn</string>
+    <string name="clash_yes">Có</string>
+    <string name="clash_no">Không</string>
+</resources>

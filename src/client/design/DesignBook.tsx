@@ -564,7 +564,7 @@ function Toc({
               }
               e.preventDefault();
               const top = t.row.offsetTop + (t.after ? t.row.offsetHeight : 0) - 1;
-              setInd({ top, left: 10 + (t.level - 1) * 24, label: `als ${LEVEL_NAME[t.level]}` });
+              setInd({ top, left: 10 + (t.level - 1) * 24, label: tx('designBook.asLevel', LEVEL_NAME[t.level]) });
             }}
             onDrop={(e) => {
               const t = target(e);
@@ -621,7 +621,7 @@ function Toc({
           </div>
         );
       })}
-      {ind && <div className="drop-ind" style={{ top: ind.top, left: ind.left }} data-label={ind.label} />}
+      {ind && <div className="drop-ind" style={{ top: ind.top, insetInlineStart: ind.left }} data-label={ind.label} />}
       {!book.sections.length && (
         <div className="toc-empty">
           {tx('designBook.noSectionsYet')}
@@ -1379,7 +1379,7 @@ function Overview({ book, onGo }: { book: Book; onGo: (id: string) => void }) {
                   <div className="ov-card" key={s.id} onClick={() => onGo(s.id)}>
                     <span className="num">§{s.num}</span> {s.task.title}
                     {s.openQuestions > 0 && !warn && (
-                      <span className="qbadge" style={{ marginLeft: 4 }}>
+                      <span className="qbadge" style={{ marginInlineStart: 4 }}>
                         ?{s.openQuestions}
                       </span>
                     )}
@@ -1426,7 +1426,7 @@ function Overview({ book, onGo }: { book: Book; onGo: (id: string) => void }) {
                     </a>
                   </td>
                   <td style={{ fontFamily: 'var(--mono)', color: 'var(--faint)' }}>${t.ref}</td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td style={{ textAlign: 'end' }}>
                     {book.sections.length > 0 && (
                       <select
                         className="assign"

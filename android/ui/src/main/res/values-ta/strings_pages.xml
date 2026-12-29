@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">நடந்து கொண்டிருக்கிறது</string>
+    <string name="up_next">அடுத்தது</string>
+    <string name="pages">பக்கங்கள்</string>
+    <string name="today">இன்று</string>
+    <string name="yesterday">நேற்று</string>
+    <string name="more_in_plan">திட்டத்தில் %1$d மேலும்</string>
+    <string name="nothing_in_progress">எதுவும் நடக்கவில்லை. கீழே இருந்து ஒன்றை எடுத்துக் கொள்ளுங்கள்.</string>
+    <string name="no_tasks">இன்னும் பணிகள் இல்லை</string>
+    <string name="no_tasks_hint">பிளஸ் பட்டனுடன் ஒன்றைச் சேர்க்கவும்.</string>
+    <string name="no_pages">இன்னும் பக்கங்கள் இல்லை</string>
+    <string name="no_pages_hint">யோசனைகள், கூட்டங்கள் மற்றும் பட்டியல்களை எழுதுங்கள். ஒரு பணிக்கு பெயரிட $ என தட்டச்சு செய்யவும்.</string>
+    <string name="tasks_done">%2$d பணிகளில் %1$d முடிந்தது</string>
+    <string name="full_size">முழு அளவில் திறக்கவும்</string>
+    <string name="edited_at">திருத்தப்பட்டது %1$s</string>
+    <string name="subpages">துணைப்பக்கங்கள்</string>
+    <string name="page_full">இந்தப் பக்கம் சேமிக்க முடியாத அளவுக்கு நீளமாக உள்ளது. அதன் ஒரு பகுதியை மற்றொரு பக்கத்திற்கு நகர்த்தவும்.</string>
+    <string name="also_here">இங்கேயும்: %1$s</string>
+    <string name="person_writing">எழுதுதல்</string>
+    <string name="person_idle">சும்மா</string>
+    <string name="guest_n">விருந்தினர் %1$d</string>
+    <string name="guest_named">%1$s (விருந்தினர்)</string>
+    <string name="page_icon">ஐகான்</string>
+    <string name="add_icon">ஐகானைச் சேர்க்கவும்</string>
+    <string name="other_icon">மற்றொரு ஈமோஜி</string>
+    <string name="remove_icon">ஐகானை அகற்று</string>
+    <string name="image_kind">GIF மற்றும் SVG படங்களை பதிவேற்ற முடியாது. புகைப்படம், PNG, JPEG அல்லது WebP ஐத் தேர்வு செய்யவும்.</string>
+    <string name="image_unreadable">இந்தப் படத்தைப் படிக்க முடியவில்லை. இன்னொன்றைத் தேர்ந்தெடுங்கள்.</string>
+    <string name="drawing_edit">திருத்து “%1$s”</string>
+    <string name="drawing_editor_hint">வரைபடத்தை மாற்ற அதைத் தட்டவும். பின் அதை மூடி சேமிக்கிறது.</string>
+    <string name="catalog">பட்டியல்</string>
+    <string name="choose_page">எந்தப் பக்கம்?</string>
+</resources>

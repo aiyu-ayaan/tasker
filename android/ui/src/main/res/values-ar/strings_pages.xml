@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">قيد التنفيذ</string>
+    <string name="up_next">التالي</string>
+    <string name="pages">الصفحات</string>
+    <string name="today">اليوم</string>
+    <string name="yesterday">أمس</string>
+    <string name="more_in_plan">%1$d المزيد في الخطة</string>
+    <string name="nothing_in_progress">لا يوجد شيء قيد التنفيذ. خذ واحدة من الأسفل.</string>
+    <string name="no_tasks">لا توجد مهام بعد</string>
+    <string name="no_tasks_hint">أضف واحدة بزر الزائد.</string>
+    <string name="no_pages">لا توجد صفحات بعد</string>
+    <string name="no_pages_hint">دوّن الأفكار والاجتماعات والقوائم. اكتب $ لتسمية مهمة.</string>
+    <string name="tasks_done">%1$d من %2$d مهام منجزة</string>
+    <string name="full_size">فتح بالحجم الكامل</string>
+    <string name="edited_at">عُدّلت %1$s</string>
+    <string name="subpages">الصفحات الفرعية</string>
+    <string name="page_full">هذه الصفحة طويلة جداً للحفظ. انقل جزءاً منها إلى صفحة أخرى.</string>
+    <string name="also_here">هنا أيضاً: %1$s</string>
+    <string name="person_writing">يكتب</string>
+    <string name="person_idle">خامل</string>
+    <string name="guest_n">ضيف %1$d</string>
+    <string name="guest_named">%1$s (ضيف)</string>
+    <string name="page_icon">الأيقونة</string>
+    <string name="add_icon">إضافة أيقونة</string>
+    <string name="other_icon">رمز تعبيري آخر</string>
+    <string name="remove_icon">إزالة الأيقونة</string>
+    <string name="image_kind">لا يمكن رفع صور GIF وSVG. اختر صورة أو PNG أو JPEG أو WebP.</string>
+    <string name="image_unreadable">تعذرت قراءة هذه الصورة. اختر صورة أخرى.</string>
+    <string name="drawing_edit">تعديل «%1$s»</string>
+    <string name="drawing_editor_hint">انقر على الرسم لتغييره. زر الرجوع يغلقه ويحفظه.</string>
+    <string name="catalog">الفهرس</string>
+    <string name="choose_page">أي صفحة؟</string>
+</resources>

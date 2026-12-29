@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">“%1$s” ਨੂੰ ਦੋ ਥਾਵਾਂ \'ਤੇ ਬਦਲਿਆ ਗਿਆ ਸੀ</string>
+    <string name="clash_hint">%1$s: ਦੋਵਾਂ ਸੰਸਕਰਣਾਂ ਨੇ ਇੱਕੋ ਚੀਜ਼ ਬਦਲੀ। ਕਿਹੜਾ ਰੱਖਣਾ ਹੈ?</string>
+    <string name="clash_gone">“%1$s” ਹੁਣ ਉੱਥੇ ਨਹੀਂ ਹੈ</string>
+    <string name="clash_gone_hint">ਜਦੋਂ ਤੁਸੀਂ ਇਸਨੂੰ ਬਦਲ ਰਹੇ ਸੀ ਤਾਂ ਇਸਨੂੰ ਕਿਤੇ ਹੋਰ ਮਿਟਾਇਆ ਜਾਂ ਆਰਕਾਈਵ ਕੀਤਾ ਗਿਆ ਸੀ। ਆਪਣੇ ਬਦਲਾਅ ਨਾਲ ਰੱਖੀਏ, ਜਾਂ ਉੱਥੇ ਵਾਂਗ ਹੀ ਛੱਡ ਦੇਈਏ?</string>
+    <string name="clash_not_in_trash">ਇਹ ਅਜਿਹੇ ਰੱਦੀ ਵਿੱਚ ਨਹੀਂ ਹੈ ਜਿਸਨੂੰ ਤੁਸੀਂ ਖੋਲ੍ਹ ਸਕੋ, ਇਸ ਲਈ ਇਸਨੂੰ ਇੱਥੋਂ ਵਾਪਸ ਨਹੀਂ ਲਿਆਂਦਾ ਜਾ ਸਕਦਾ। ਤੁਹਾਡੇ ਸੰਸਕਰਣ ਦੀ ਕਾਪੀ ਕੀਤੀ ਜਾ ਸਕਦੀ ਹੈ।</string>
+    <string name="clash_mine">ਤੁਹਾਡਾ ਸੰਸਕਰਣ</string>
+    <string name="clash_theirs">ਦੂਜਾ ਸੰਸਕਰਣ</string>
+    <string name="clash_keep_mine">ਮੇਰਾ ਰੱਖੋ</string>
+    <string name="clash_keep_theirs">ਦੂਜਾ ਰੱਖੋ</string>
+    <string name="clash_keep_both">ਦੋਵੇਂ ਰੱਖੋ</string>
+    <string name="clash_anew">ਇਸਨੂੰ ਦੁਬਾਰਾ ਲਿਖੋ</string>
+    <string name="clash_save_anew">ਇਸਨੂੰ ਸੁਰੱਖਿਅਤ ਕਰੋ</string>
+    <string name="clash_keep">ਇਸਨੂੰ ਰੱਖੋ</string>
+    <string name="clash_leave_deleted">ਮਿਟਾਇਆ ਹੀ ਰਹਿਣ ਦਿਓ</string>
+    <string name="clash_later">ਬਾਅਦ ਵਿੱਚ ਫੈਸਲਾ ਕਰੋ</string>
+    <string name="clash_waiting">ਸੰਸਕਰਣਾਂ ਵਿੱਚੋਂ ਚੁਣੋ (%1$d)</string>
+    <string name="clash_more">ਇਸ ਤੋਂ ਬਾਅਦ %1$d ਹੋਰ ਫੈਸਲੇ ਬਾਕੀ ਹਨ</string>
+    <string name="clash_copy_of">ਕਾਪੀ: %1$s</string>
+    <string name="clash_copy_other">ਇਸਦੀ ਕਾਪੀ ਕਰੋ</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">ਵੇਰਵਾ</string>
+    <string name="clash_place">ਥਾਂ</string>
+    <string name="clash_other">ਹੋਰ ਵੇਰਵੇ</string>
+    <string name="clash_status">ਸਥਿਤੀ</string>
+    <string name="clash_group">ਸਮੂਹ</string>
+    <string name="clash_project">ਪ੍ਰੋਜੈਕਟ</string>
+    <string name="clash_labels">ਲੇਬਲ</string>
+    <string name="clash_yes">ਹਾਂ</string>
+    <string name="clash_no">ਨਹੀਂ</string>
+</resources>

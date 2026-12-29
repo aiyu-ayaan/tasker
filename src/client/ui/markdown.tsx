@@ -6,7 +6,7 @@ import { isCallout, isColumn, isOwnHref, ownClass, signLength, toggleOpen } from
 import { questions } from '@shared/questions.js';
 import type { Drawing } from '../api.js';
 import { linkRefs, type RefResolver } from './refs.js';
-import { tx } from '../../shared/i18n/index.js';
+import { tx, type Key as I18nKey } from '../../shared/i18n/index.js';
 
 /**
  * Die Beschreibung als Markdown, wie im Prototyp: Checklisten sind anklickbar
@@ -170,25 +170,25 @@ function markQuestions(root: DocumentFragment, src: string): void {
 const KEY = /(^|[^!])\[\[([^\[\]\n]{1,24})\]\]/g;
 
 /** Maustasten, in `[[…]]` geschrieben, und welche Seite der Maus sie zeigen. */
-const MOUSE: Record<string, { side: 'left' | 'right' | 'middle'; title: string }> = {
-  lmb: { side: 'left', title: 'Linke Maustaste' },
-  linksklick: { side: 'left', title: 'Linke Maustaste' },
-  rmb: { side: 'right', title: 'Rechte Maustaste' },
-  rechtsklick: { side: 'right', title: 'Rechte Maustaste' },
-  mmb: { side: 'middle', title: 'Mittlere Maustaste' },
-  mittelklick: { side: 'middle', title: 'Mittlere Maustaste' },
+const MOUSE: Record<string, { side: 'left' | 'right' | 'middle'; title: I18nKey }> = {
+  lmb: { side: 'left', title: 'markdown.leftMouseButton' },
+  linksklick: { side: 'left', title: 'markdown.leftMouseButton' },
+  rmb: { side: 'right', title: 'markdown.rightMouseButton' },
+  rechtsklick: { side: 'right', title: 'markdown.rightMouseButton' },
+  mmb: { side: 'middle', title: 'markdown.middleMouseButton' },
+  mittelklick: { side: 'middle', title: 'markdown.middleMouseButton' },
 };
 
 /** Pfeiltasten, als Name in `[[…]]` geschrieben. */
-const ARROWS: Record<string, { sign: string; title: string }> = {
-  hoch: { sign: '↑', title: 'Pfeil hoch' },
-  runter: { sign: '↓', title: 'Pfeil runter' },
-  links: { sign: '←', title: 'Pfeil links' },
-  rechts: { sign: '→', title: 'Pfeil rechts' },
-  up: { sign: '↑', title: 'Pfeil hoch' },
-  down: { sign: '↓', title: 'Pfeil runter' },
-  left: { sign: '←', title: 'Pfeil links' },
-  right: { sign: '→', title: 'Pfeil rechts' },
+const ARROWS: Record<string, { sign: string; title: I18nKey }> = {
+  hoch: { sign: '↑', title: 'markdown.arrowUp' },
+  runter: { sign: '↓', title: 'markdown.arrowDown' },
+  links: { sign: '←', title: 'markdown.arrowLeft' },
+  rechts: { sign: '→', title: 'markdown.arrowRight' },
+  up: { sign: '↑', title: 'markdown.arrowUp' },
+  down: { sign: '↓', title: 'markdown.arrowDown' },
+  left: { sign: '←', title: 'markdown.arrowLeft' },
+  right: { sign: '→', title: 'markdown.arrowRight' },
 };
 
 /** Gefüllter Teil der Maus je Taste (viewBox 12 × 16). */
@@ -233,9 +233,10 @@ function keyCap(label: string): HTMLElement {
   kbd.className = 'md-key';
   const arrow = ARROWS[label.toLowerCase()];
   if (arrow) {
+    const title = tx(arrow.title);
     kbd.textContent = arrow.sign;
-    kbd.title = arrow.title;
-    kbd.setAttribute('aria-label', arrow.title);
+    kbd.title = title;
+    kbd.setAttribute('aria-label', title);
     return kbd;
   }
   const mouse = MOUSE[label.toLowerCase()];
@@ -244,8 +245,9 @@ function keyCap(label: string): HTMLElement {
     return kbd;
   }
   kbd.classList.add('md-mouse');
-  kbd.title = mouse.title;
-  kbd.setAttribute('aria-label', mouse.title);
+  const mouseTitle = tx(mouse.title);
+  kbd.title = mouseTitle;
+  kbd.setAttribute('aria-label', mouseTitle);
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 12 16');

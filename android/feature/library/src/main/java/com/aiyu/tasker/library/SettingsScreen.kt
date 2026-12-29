@@ -1,5 +1,6 @@
 package com.aiyu.tasker.library
 
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -185,6 +187,33 @@ private fun Appearance(settings: Settings) {
             { Text(stringResource(R.string.heading_titles)) }, Modifier.toggleable(settings.headingTitles, role = Role.Switch) { t.setSettings(mapOf("headingTitles" to JsonPrimitive(it))) },
             supportingContent = { Text(stringResource(R.string.heading_titles_hint)) }, trailingContent = { Switch(settings.headingTitles, null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
+    }
+    LanguageBlock()
+}
+
+@Composable
+private fun LanguageBlock() {
+    val activity = LocalActivity.current
+    val context = LocalContext.current
+    val shown = LocalConfiguration.current.locales[0]
+    val current = remember(shown) { AppLocale.current(context) }
+    Block("Language") {
+        Column(Modifier.selectableGroup()) {
+            for (tag in listOf("") + AppLocale.tags) {
+                val native = if (tag.isEmpty()) stringResource(R.string.theme_system) else AppLocale.nativeName(tag)
+                val translated = if (tag.isEmpty()) null else java.util.Locale.forLanguageTag(tag).getDisplayName(shown).takeIf { !it.equals(native, ignoreCase = true) }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(tag == current, role = Role.RadioButton) { if (tag != current) activity?.let { AppLocale.set(it, tag) } },
+                    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+                ) {
+                    RadioButton(tag == current, null)
+                    Column {
+                        Text(native)
+                        if (translated != null) Text(translated, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
 }
 

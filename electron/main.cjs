@@ -4,7 +4,7 @@ const { app, BrowserWindow, Menu, ipcMain, nativeTheme, net, session, shell } = 
 const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
-const en = require('../src/shared/i18n/en.json');
+const { en, t, setLanguage, getLanguage, isRtl } = require('./i18n.cjs');
 const { signInOutside, signInUrl } = require('./signin.cjs');
 const { openWindow, pageInFront } = require('./window.cjs');
 const { installUpdates } = require('./updates.cjs');
@@ -30,6 +30,7 @@ const config = {
   write: (patch) => writeFileSync(configPath(), JSON.stringify({ ...config.read(), ...patch })),
 };
 const readServer = () => parseOrigin(config.read().server);
+const applyLanguage = () => setLanguage(config.read().language, app.getPreferredSystemLanguages(), app.getLocale());
 
 function parseOrigin(text) {
   try {
@@ -96,10 +97,10 @@ app.on('web-contents-created', (_event, contents) => {
         url: signIn,
         session: contents.session,
         open: openExternal,
-        done: en['desktop.backToTasker'],
-        failed: en['oauth.failed'],
+        done: t('desktop.backToTasker'),
+        failed: t('oauth.failed'),
       })
-        .catch(() => en['oauth.failed'])
+        .catch(() => t('oauth.failed'))
         // The query makes it a new page; what follows # alone would not.
         .then((problem) => contents.isDestroyed() || contents.loadURL(problem ? `${signIn.origin}/?again#oauth-error=${encodeURIComponent(problem)}` : signIn.origin));
       return;
@@ -128,8 +129,27 @@ installUpdates({
   trusted: (event) => event.senderFrame === event.sender.mainFrame && fromServer(event.senderFrame.url),
 });
 
+ipcMain.on('i18n:language', (event) => {
+  event.returnValue = getLanguage();
+});
+ipcMain.on('i18n:choice', (event) => {
+  event.returnValue = config.read().language ?? '';
+});
+ipcMain.on('i18n:set', (event, tag) => {
+  if (!fromServer(event.senderFrame?.url)) return;
+  config.write({ language: typeof tag === 'string' ? tag : '' });
+  applyLanguage();
+  buildMenu();
+});
+
 ipcMain.handle('strings', (event) =>
-  fromSetup(event) ? Object.fromEntries(Object.entries(en).filter(([k]) => k.startsWith('desktop.'))) : {},
+  fromSetup(event)
+    ? {
+        ...Object.fromEntries(Object.keys(en).filter((k) => k.startsWith('desktop.')).map((k) => [k, t(k)])),
+        __lang: getLanguage(),
+        __dir: isRtl() ? 'rtl' : 'ltr',
+      }
+    : {},
 );
 ipcMain.handle('current', (event) => (fromSetup(event) ? readServer() : null));
 ipcMain.handle('local', (event) => {
@@ -145,16 +165,16 @@ async function check(origin) {
     // Chromium's network, not Node's: the same proxy, certificates and DNS as the page that is loaded next.
     const res = await net.fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
     const body = await res.json().catch(() => null);
-    return body?.ok === true ? null : en['desktop.notTasker'].replace('{0}', String(res.status));
+    return body?.ok === true ? null : t('desktop.notTasker', res.status);
   } catch (e) {
-    return en['desktop.unreachable'].replace('{0}', e.name === 'TimeoutError' ? en['desktop.timedOut'] : e.message);
+    return t('desktop.unreachable', e.name === 'TimeoutError' ? t('desktop.timedOut') : e.message);
   }
 }
 
 ipcMain.handle('connect', async (event, address) => {
   if (!fromSetup(event)) return null;
   const origin = parseOrigin(address);
-  if (!origin) return en['desktop.invalidAddress'];
+  if (!origin) return t('desktop.invalidAddress');
   const problem = (await check(origin)) && (await check(origin));
   if (problem) return problem;
   stopLocal();
@@ -164,27 +184,23 @@ ipcMain.handle('connect', async (event, address) => {
   return null;
 });
 
-void app.whenReady().then(() => {
-  if (process.env.APPIMAGE) refreshIcon(process.env.XDG_DATA_HOME || join(app.getPath('home'), '.local/share'));
-  if (config.read().local && !alone()) return app.quit();
-  app.on('second-instance', () => {
-    if (page && !page.isDestroyed()) BrowserWindow.getAllWindows()[0]?.focus();
-  });
-  server = readServer();
-  const allowed = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write']);
-  session.defaultSession.setPermissionRequestHandler((contents, permission, done) =>
-    done(allowed.has(permission) && fromServer(contents.getURL())),
-  );
+function buildMenu() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
-      { label: en['desktop.menuServer'], submenu: [{ label: en['desktop.changeServer'], click: () => (page.isDestroyed() ? createWindow() : void showSetup()) }, { label: en['desktop.dataFolder'], click: () => void shell.openPath(folder()) }] },
+      {
+        label: t('desktop.menuServer'),
+        submenu: [
+          { label: t('desktop.changeServer'), click: () => (page.isDestroyed() ? createWindow() : void showSetup()) },
+          { label: t('desktop.dataFolder'), click: () => void shell.openPath(folder()) },
+        ],
+      },
       { role: 'editMenu' },
       {
-        label: en['desktop.menuView'],
+        label: t('desktop.menuView'),
         submenu: [
-          { label: en['desktop.reload'], accelerator: 'CmdOrCtrl+R', click: () => pageInFront()?.reload() },
-          { label: en['desktop.devTools'], accelerator: 'CmdOrCtrl+Shift+I', click: () => pageInFront()?.toggleDevTools() },
+          { label: t('desktop.reload'), accelerator: 'CmdOrCtrl+R', click: () => pageInFront()?.reload() },
+          { label: t('desktop.devTools'), accelerator: 'CmdOrCtrl+Shift+I', click: () => pageInFront()?.toggleDevTools() },
           { type: 'separator' },
           { role: 'resetZoom' },
           { role: 'zoomIn' },
@@ -196,6 +212,21 @@ void app.whenReady().then(() => {
       { role: 'windowMenu' },
     ]),
   );
+}
+
+void app.whenReady().then(() => {
+  if (process.env.APPIMAGE) refreshIcon(process.env.XDG_DATA_HOME || join(app.getPath('home'), '.local/share'));
+  applyLanguage();
+  if (config.read().local && !alone()) return app.quit();
+  app.on('second-instance', () => {
+    if (page && !page.isDestroyed()) BrowserWindow.getAllWindows()[0]?.focus();
+  });
+  server = readServer();
+  const allowed = new Set(['media', 'clipboard-read', 'clipboard-sanitized-write']);
+  session.defaultSession.setPermissionRequestHandler((contents, permission, done) =>
+    done(allowed.has(permission) && fromServer(contents.getURL())),
+  );
+  buildMenu();
   createWindow();
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });

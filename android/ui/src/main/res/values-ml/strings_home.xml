@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_more">കൂടുതൽ</string>
+    <string name="new_page_in">%1$s-ൽ പുതിയ പേജ്</string>
+    <string name="quick_hint">തലക്കെട്ട്. തുടർന്നുള്ള വരികൾ വിവരണമാകും.</string>
+    <string name="create_open">സൃഷ്ടിച്ച് തുറക്കുക</string>
+    <string name="create_refine">സൃഷ്ടിച്ച് Godot-ൽ മെച്ചപ്പെടുത്തുക</string>
+    <string name="clear_selection">തിരഞ്ഞെടുപ്പ് മായ്ക്കുക</string>
+    <string name="group_selected">പുതിയൊരു ടാസ്കിന് കീഴിൽ കൂട്ടിച്ചേർക്കുക</string>
+    <string name="session_ended_text">നിങ്ങളുടെ സെഷൻ അവസാനിച്ചു. തുടരാൻ വീണ്ടും സൈൻ ഇൻ ചെയ്യുക.</string>
+    <string name="create_ask_ai">സൃഷ്ടിച്ച് AI-യോട് ചോദിക്കുക</string>
+</resources>

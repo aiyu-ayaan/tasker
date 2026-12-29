@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">กลับ</string>
+    <string name="close">ปิด</string>
+    <string name="cancel">ยกเลิก</string>
+    <string name="apply">นำไปใช้</string>
+    <string name="selected">เลือกแล้ว</string>
+    <string name="untitled">ไม่มีชื่อ</string>
+    <string name="undo">เลิกทำ</string>
+    <string name="show">แสดง</string>
+    <string name="try_again">ลองอีกครั้ง</string>
+    <string name="status_open">เปิดอยู่</string>
+    <string name="status_ready">พร้อม</string>
+    <string name="status_progress">กำลังดำเนินการ</string>
+    <string name="status_done">เสร็จสิ้น</string>
+    <string name="status_unclear">ไม่ชัดเจน</string>
+    <string name="status_blocked">ติดขัด</string>
+    <string name="prio_high">สูง</string>
+    <string name="prio_medium">ปานกลาง</string>
+    <string name="prio_low">ต่ำ</string>
+    <string name="prio_none">ไม่ระบุความสำคัญ</string>
+</resources>

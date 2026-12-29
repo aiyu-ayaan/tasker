@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">തിരികെ</string>
+    <string name="close">അടയ്ക്കുക</string>
+    <string name="cancel">റദ്ദാക്കുക</string>
+    <string name="apply">പ്രയോഗിക്കുക</string>
+    <string name="selected">തിരഞ്ഞെടുത്തു</string>
+    <string name="untitled">പേരില്ലാത്തത്</string>
+    <string name="undo">പഴയപടിയാക്കുക</string>
+    <string name="show">കാണിക്കുക</string>
+    <string name="try_again">വീണ്ടും ശ്രമിക്കുക</string>
+    <string name="status_open">തുറന്നത്</string>
+    <string name="status_ready">തയ്യാറാണ്</string>
+    <string name="status_progress">പുരോഗതിയിലാണ്</string>
+    <string name="status_done">പൂർത്തിയായി</string>
+    <string name="status_unclear">അവ്യക്തം</string>
+    <string name="status_blocked">തടസ്സപ്പെട്ടു</string>
+    <string name="prio_high">ഉയർന്നത്</string>
+    <string name="prio_medium">ഇടത്തരം</string>
+    <string name="prio_low">കുറഞ്ഞത്</string>
+    <string name="prio_none">മുൻഗണന ഇല്ല</string>
+</resources>

@@ -1,3 +1,4 @@
+import { tx } from './i18n/index.js';
 import { refsIn } from './refs.js';
 
 /**
@@ -143,7 +144,7 @@ const openOne = async (key: Key, project: string, data: string, references: stri
 export async function openWhole(key: Key, project: string, s: string, removed: string): Promise<string> {
   if (!s) return s;
   const m = [...s.matchAll(TOKEN)][0];
-  if (!m || m[0] !== s || m[1] !== project) throw new Error('not sealed for this project');
+  if (!m || m[0] !== s || m[1] !== project) throw new Error(tx('sealing.notSealedForProject'));
   return openOne(key, project, m[2] as string, m[3] as string, removed);
 }
 

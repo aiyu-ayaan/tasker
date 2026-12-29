@@ -1,0 +1,31 @@
+<resources>
+    <string name="clash_title">“%1$s” రెండు చోట్ల మార్చబడింది</string>
+    <string name="clash_hint">%1$s: రెండు వెర్షన్లు ఒకే విషయాన్ని మార్చాయి. ఏది ఉండాలి?</string>
+    <string name="clash_gone">“%1$s” ఇక అక్కడ లేదు</string>
+    <string name="clash_gone_hint">మీరు దానిని మారుస్తున్నప్పుడు అది వేరే చోట తొలగించబడింది లేదా ఆర్కైవ్ చేయబడింది. మీ మార్పుతో ఉంచాలా, లేదా అక్కడ ఉన్నట్లే వదిలేయాలా?</string>
+    <string name="clash_not_in_trash">ఇది మీరు తెరవగల ట్రాష్‌లో లేదు, కాబట్టి ఇక్కడి నుండి తిరిగి తీసుకురాలేము. మీ వెర్షన్‌ను కాపీ చేయవచ్చు.</string>
+    <string name="clash_mine">మీ వెర్షన్</string>
+    <string name="clash_theirs">మరొక వెర్షన్</string>
+    <string name="clash_keep_mine">నాది ఉంచు</string>
+    <string name="clash_keep_theirs">మరొకటి ఉంచు</string>
+    <string name="clash_keep_both">రెండూ ఉంచు</string>
+    <string name="clash_anew">కొత్తగా రాయి</string>
+    <string name="clash_save_anew">దీనిని సేవ్ చేయి</string>
+    <string name="clash_keep">దీనిని ఉంచు</string>
+    <string name="clash_leave_deleted">తొలగించినట్లే వదిలేయి</string>
+    <string name="clash_later">తర్వాత నిర్ణయించు</string>
+    <string name="clash_waiting">వెర్షన్ల మధ్య నిర్ణయించు (%1$d)</string>
+    <string name="clash_more">దీని తర్వాత నిర్ణయించడానికి మరో %1$d ఉన్నాయి</string>
+    <string name="clash_copy_of">కాపీ: %1$s</string>
+    <string name="clash_copy_other">దీనిని కాపీ చేయి</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">వివరణ</string>
+    <string name="clash_place">స్థలం</string>
+    <string name="clash_other">ఇతర వివరాలు</string>
+    <string name="clash_status">స్థితి</string>
+    <string name="clash_group">సమూహం</string>
+    <string name="clash_project">ప్రాజెక్ట్</string>
+    <string name="clash_labels">లేబుల్‌లు</string>
+    <string name="clash_yes">అవును</string>
+    <string name="clash_no">కాదు</string>
+</resources>

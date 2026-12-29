@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">Назад</string>
+    <string name="close">Закрыть</string>
+    <string name="cancel">Отмена</string>
+    <string name="apply">Применить</string>
+    <string name="selected">Выбрано</string>
+    <string name="untitled">Без названия</string>
+    <string name="undo">Отменить</string>
+    <string name="show">Показать</string>
+    <string name="try_again">Повторить</string>
+    <string name="status_open">Открыта</string>
+    <string name="status_ready">Готова</string>
+    <string name="status_progress">В работе</string>
+    <string name="status_done">Готово</string>
+    <string name="status_unclear">Неясно</string>
+    <string name="status_blocked">Заблокирована</string>
+    <string name="prio_high">Высокий</string>
+    <string name="prio_medium">Средний</string>
+    <string name="prio_low">Низкий</string>
+    <string name="prio_none">Без приоритета</string>
+</resources>

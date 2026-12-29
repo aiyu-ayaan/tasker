@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">Đang làm</string>
+    <string name="up_next">Tiếp theo</string>
+    <string name="pages">Trang</string>
+    <string name="today">Hôm nay</string>
+    <string name="yesterday">Hôm qua</string>
+    <string name="more_in_plan">Còn %1$d mục nữa trong kế hoạch</string>
+    <string name="nothing_in_progress">Chưa có gì đang làm. Hãy chọn một mục bên dưới.</string>
+    <string name="no_tasks">Chưa có tác vụ nào</string>
+    <string name="no_tasks_hint">Thêm bằng nút dấu cộng.</string>
+    <string name="no_pages">Chưa có trang nào</string>
+    <string name="no_pages_hint">Ghi lại ý tưởng, cuộc họp và danh sách. Gõ $ để nhắc tới một tác vụ.</string>
+    <string name="tasks_done">Đã xong %1$d/%2$d tác vụ</string>
+    <string name="full_size">Mở kích thước đầy đủ</string>
+    <string name="edited_at">Đã sửa %1$s</string>
+    <string name="subpages">Trang con</string>
+    <string name="page_full">Trang này quá dài để lưu. Hãy chuyển bớt một phần sang trang khác.</string>
+    <string name="also_here">Cũng đang ở đây: %1$s</string>
+    <string name="person_writing">Đang viết</string>
+    <string name="person_idle">Đang rảnh</string>
+    <string name="guest_n">Khách %1$d</string>
+    <string name="guest_named">%1$s (khách)</string>
+    <string name="page_icon">Biểu tượng</string>
+    <string name="add_icon">Thêm biểu tượng</string>
+    <string name="other_icon">Biểu tượng cảm xúc khác</string>
+    <string name="remove_icon">Gỡ biểu tượng</string>
+    <string name="image_kind">Không thể tải lên ảnh GIF và SVG. Hãy chọn ảnh chụp, PNG, JPEG hoặc WebP.</string>
+    <string name="image_unreadable">Không thể đọc hình ảnh này. Hãy chọn ảnh khác.</string>
+    <string name="drawing_edit">Sửa “%1$s”</string>
+    <string name="drawing_editor_hint">Chạm vào bản vẽ để sửa. Quay lại sẽ đóng và lưu bản vẽ.</string>
+    <string name="catalog">Danh mục</string>
+    <string name="choose_page">Trang nào?</string>
+</resources>

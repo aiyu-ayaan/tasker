@@ -1,0 +1,22 @@
+<resources>
+    <string name="tasker">Tasker</string>
+    <string name="back">واپس</string>
+    <string name="close">بند کریں</string>
+    <string name="cancel">منسوخ کریں</string>
+    <string name="apply">لاگو کریں</string>
+    <string name="selected">منتخب</string>
+    <string name="untitled">بلا عنوان</string>
+    <string name="undo">واپس لیں</string>
+    <string name="show">دکھائیں</string>
+    <string name="try_again">دوبارہ کوشش کریں</string>
+    <string name="status_open">کھلا</string>
+    <string name="status_ready">تیار</string>
+    <string name="status_progress">جاری</string>
+    <string name="status_done">مکمل</string>
+    <string name="status_unclear">غیر واضح</string>
+    <string name="status_blocked">مسدود</string>
+    <string name="prio_high">اعلیٰ</string>
+    <string name="prio_medium">درمیانہ</string>
+    <string name="prio_low">کم</string>
+    <string name="prio_none">کوئی ترجیح نہیں</string>
+</resources>

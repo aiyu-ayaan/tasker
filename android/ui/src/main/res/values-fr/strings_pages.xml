@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">En cours</string>
+    <string name="up_next">À suivre</string>
+    <string name="pages">Pages</string>
+    <string name="today">Aujourd\'hui</string>
+    <string name="yesterday">Hier</string>
+    <string name="more_in_plan">%1$d autres dans le plan</string>
+    <string name="nothing_in_progress">Rien en cours. Prenez-en une ci-dessous.</string>
+    <string name="no_tasks">Aucune tâche pour l\'instant</string>
+    <string name="no_tasks_hint">Ajoutez-en une avec le bouton plus.</string>
+    <string name="no_pages">Aucune page pour l\'instant</string>
+    <string name="no_pages_hint">Notez des idées, des réunions et des listes. Tapez $ pour mentionner une tâche.</string>
+    <string name="tasks_done">%1$d sur %2$d tâches terminées</string>
+    <string name="full_size">Ouvrir en taille réelle</string>
+    <string name="edited_at">Modifié %1$s</string>
+    <string name="subpages">Sous-pages</string>
+    <string name="page_full">Cette page est trop longue pour être enregistrée. Déplacez-en une partie vers une autre page.</string>
+    <string name="also_here">Aussi ici : %1$s</string>
+    <string name="person_writing">Écrit</string>
+    <string name="person_idle">Inactif</string>
+    <string name="guest_n">Invité %1$d</string>
+    <string name="guest_named">%1$s (invité)</string>
+    <string name="page_icon">Icône</string>
+    <string name="add_icon">Ajouter une icône</string>
+    <string name="other_icon">Un autre emoji</string>
+    <string name="remove_icon">Supprimer l\'icône</string>
+    <string name="image_kind">Les images GIF et SVG ne peuvent pas être importées. Choisissez une photo, un PNG, JPEG ou WebP.</string>
+    <string name="image_unreadable">Cette image n\'a pas pu être lue. Choisissez-en une autre.</string>
+    <string name="drawing_edit">Modifier « %1$s »</string>
+    <string name="drawing_editor_hint">Touchez le dessin pour le modifier. Retour le ferme et enregistre.</string>
+    <string name="catalog">Catalogue</string>
+    <string name="choose_page">Quelle page ?</string>
+</resources>

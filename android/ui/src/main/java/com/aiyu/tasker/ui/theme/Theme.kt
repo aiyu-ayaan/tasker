@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
@@ -45,6 +46,8 @@ fun TaskerTheme(theme: String = "system", font: String = "jetbrains", dynamicCol
         onDispose { }
     }
     val context = LocalContext.current
+    val language = LocalConfiguration.current.locales[0].language
+    val spaced = remember(language) { tracked(language) }
     val colors = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -53,13 +56,13 @@ fun TaskerTheme(theme: String = "system", font: String = "jetbrains", dynamicCol
     }
     CompositionLocalProvider(
         LocalTaskColors provides if (dark) DarkTaskColors else LightTaskColors,
-        LocalReading provides remember(font) { readingType(font) },
+        LocalReading provides remember(font, spaced) { readingType(font, spaced) },
     ) {
         MaterialExpressiveTheme(
             colorScheme = colors,
             motionScheme = MotionScheme.expressive(),
             shapes = TaskerShapes,
-            typography = remember(font) { typography(font) },
+            typography = remember(font, spaced) { typography(font, spaced) },
             content = content,
         )
     }

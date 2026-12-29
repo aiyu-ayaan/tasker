@@ -21,7 +21,7 @@ export function Licences({ onBack }: { onBack: () => void }) {
   return (
     <div className="set-lic">
       <button className="btn ghost tiny" autoFocus onClick={onBack}>
-        ← {tx('settings.about')}
+        <span className="flip-rtl" aria-hidden="true">←</span> {tx('settings.about')}
       </button>
       <h3>{tx('about.libraries')}</h3>
       <p className="muted">{tx('about.librariesLead')}</p>

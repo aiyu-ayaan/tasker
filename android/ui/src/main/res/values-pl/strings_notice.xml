@@ -1,0 +1,138 @@
+<resources>
+    <string name="notice_failed">%1$s</string>
+    <string name="notice_no_connection">Brak połączenia. Zmiana nie została zapisana.</string>
+    <string name="notice_waiting">Brak połączenia. Zostanie wysłane, gdy tylko znów będziesz online.</string>
+    <string name="notice_taken_back">„%1$s” jest jak wcześniej. %2$s</string>
+    <string name="notice_taken_back_many">%1$d elementów jest jak wcześniej. %2$s</string>
+    <string name="notice_decided">Zdecydowano. Wersję, której nie zachowano, nadal można skopiować.</string>
+    <string name="notice_nothing_to_undo">Brak zmian do cofnięcia</string>
+    <string name="notice_undone">Cofnięto</string>
+    <string name="notice_undo_stale">Zmieniono w międzyczasie gdzie indziej, więc nie można już tego cofnąć.</string>
+    <string name="notice_stale">Zmieniono w międzyczasie gdzie indziej. Nic nie zmieniono, spróbuj ponownie.</string>
+    <string name="notice_stale_reloaded">Zmieniono w międzyczasie gdzie indziej. Wyświetlono nowszy stan.</string>
+    <string name="notice_same_elsewhere">Ktoś inny zmienił w międzyczasie to samo.</string>
+    <string name="notice_project_created">Utworzono projekt „%1$s”</string>
+    <string name="notice_project_renamed">Projekt nazywa się teraz „%1$s”</string>
+    <string name="notice_last_project">Ostatniego projektu nie można usunąć</string>
+    <string name="notice_project_trashed">Projekt „%1$s” przeniesiono do kosza</string>
+    <string name="notice_project_destroyed">Projekt „%1$s” usunięto na stałe</string>
+    <string name="notice_task_created">Utworzono „%1$s”</string>
+    <plurals name="notice_subtasks_created">
+        <item quantity="one">Utworzono jedno podzadanie</item>
+        <item quantity="few">Utworzono %d podzadania</item>
+        <item quantity="many">Utworzono %d podzadań</item>
+        <item quantity="other">Utworzono %d podzadania</item>
+    </plurals>
+    <string name="notice_moved">Przeniesiono</string>
+    <string name="notice_moved_to">Przeniesiono do %1$s</string>
+    <string name="notice_now_unsorted">„%1$s” jest teraz w Nieposortowanych</string>
+    <string name="notice_no_task_above">Brak zadania powyżej, pod którym można by umieścić</string>
+    <string name="notice_already_top">Już na najwyższym poziomie</string>
+    <string name="notice_already_unsorted">Już w Nieposortowanych</string>
+    <string name="notice_other_project">Łączyć można tylko zadania z jednego projektu</string>
+    <string name="notice_archived">Zarchiwizowano „%1$s”</string>
+    <plurals name="notice_archived_many">
+        <item quantity="one">Zarchiwizowano %d element</item>
+        <item quantity="few">Zarchiwizowano %d elementy</item>
+        <item quantity="many">Zarchiwizowano %d elementów</item>
+        <item quantity="other">Zarchiwizowano %d elementu</item>
+    </plurals>
+    <string name="notice_nothing_to_archive">Brak ukończonych do zarchiwizowania</string>
+    <string name="notice_restored">Przywrócono</string>
+    <string name="notice_duplicated">Zduplikowano</string>
+    <string name="notice_now_milestone">„%1$s” jest teraz kamieniem milowym</string>
+    <string name="notice_now_task">„%1$s” jest teraz zadaniem</string>
+    <string name="notice_release_created">Wydanie utworzone, brakuje jeszcze wersji</string>
+    <string name="notice_milestone_open">„%1$s” jest otwarte</string>
+    <string name="notice_milestone_progress">„%1$s” jest w trakcie</string>
+    <string name="notice_milestone_done">„%1$s” jest ukończone</string>
+    <string name="notice_trashed">Przeniesiono „%1$s” do kosza</string>
+    <plurals name="notice_trashed_many">
+        <item quantity="one">Przeniesiono %d zadanie do kosza</item>
+        <item quantity="few">Przeniesiono %d zadania do kosza</item>
+        <item quantity="many">Przeniesiono %d zadań do kosza</item>
+        <item quantity="other">Przeniesiono %d zadania do kosza</item>
+    </plurals>
+    <string name="notice_trashed_milestone">Kamień milowy w koszu. Jego zadania są w Nieposortowanych.</string>
+    <string name="notice_trashed_release">Wydanie w koszu. Jego kamienie milowe pozostają.</string>
+    <string name="notice_group_deleted">Grupę usunięto. Jej zadania są w Nieposortowanych.</string>
+    <string name="notice_destroyed">Usunięto na stałe „%1$s”</string>
+    <plurals name="notice_destroyed_many">
+        <item quantity="one">Usunięto na stałe %d element</item>
+        <item quantity="few">Usunięto na stałe %d elementy</item>
+        <item quantity="many">Usunięto na stałe %d elementów</item>
+        <item quantity="other">Usunięto na stałe %d elementu</item>
+    </plurals>
+    <string name="notice_trash_restored">Przywrócono „%1$s”</string>
+    <string name="notice_bulk_status">Zmieniono status</string>
+    <string name="notice_bulk_prio">Zmieniono priorytet</string>
+    <string name="notice_bulk_mark">Zmieniono oznaczenie</string>
+    <string name="notice_bulk_mark_removed">Usunięto oznaczenie</string>
+    <string name="notice_bulk_tag_added">Dodano etykietę #%1$s</string>
+    <string name="notice_bulk_tag_removed">Usunięto etykietę #%1$s</string>
+    <plurals name="notice_grouped">
+        <item quantity="one">Połączono %d zadanie pod nowym zadaniem</item>
+        <item quantity="few">Połączono %d zadania pod nowym zadaniem</item>
+        <item quantity="many">Połączono %d zadań pod nowym zadaniem</item>
+        <item quantity="other">Połączono %d zadania pod nowym zadaniem</item>
+    </plurals>
+    <plurals name="notice_tasks_selected">
+        <item quantity="one">Zaznaczono %d zadanie</item>
+        <item quantity="few">Zaznaczono %d zadania</item>
+        <item quantity="many">Zaznaczono %d zadań</item>
+        <item quantity="other">Zaznaczono %d zadania</item>
+    </plurals>
+    <string name="notice_dependency_set">„%1$s” czeka teraz na „%2$s”</string>
+    <string name="notice_dependency_removed">Usunięto zależność</string>
+    <string name="notice_out_of_release">„%1$s” nie należy już do wydania</string>
+    <string name="notice_image_added">Dodano obraz</string>
+    <plurals name="notice_images_trashed">
+        <item quantity="one">Przeniesiono obraz do kosza</item>
+        <item quantity="few">Przeniesiono %d obrazy do kosza</item>
+        <item quantity="many">Przeniesiono %d obrazów do kosza</item>
+        <item quantity="other">Przeniesiono %d obrazu do kosza</item>
+    </plurals>
+    <plurals name="notice_images_restored">
+        <item quantity="one">Przywrócono obraz</item>
+        <item quantity="few">Przywrócono %d obrazy</item>
+        <item quantity="many">Przywrócono %d obrazów</item>
+        <item quantity="other">Przywrócono %d obrazu</item>
+    </plurals>
+    <plurals name="notice_images_destroyed">
+        <item quantity="one">Usunięto obraz na stałe</item>
+        <item quantity="few">Usunięto %d obrazy na stałe</item>
+        <item quantity="many">Usunięto %d obrazów na stałe</item>
+        <item quantity="other">Usunięto %d obrazu na stałe</item>
+    </plurals>
+    <string name="notice_folder_created">Utworzono folder „%1$s”</string>
+    <string name="notice_folder_deleted">Usunięto folder „%1$s”</string>
+    <plurals name="notice_images_moved">
+        <item quantity="one">Przeniesiono obraz</item>
+        <item quantity="few">Przeniesiono %d obrazy</item>
+        <item quantity="many">Przeniesiono %d obrazów</item>
+        <item quantity="other">Przeniesiono %d obrazu</item>
+    </plurals>
+    <plurals name="notice_images_copied">
+        <item quantity="one">Skopiowano obraz. Oryginał pozostaje w swoim projekcie.</item>
+        <item quantity="few">Skopiowano %d obrazy. Oryginały pozostają w swoim projekcie.</item>
+        <item quantity="many">Skopiowano %d obrazów. Oryginały pozostają w swoim projekcie.</item>
+        <item quantity="other">Skopiowano %d obrazu. Oryginały pozostają w swoim projekcie.</item>
+    </plurals>
+    <string name="notice_cover_set">Ustawiono obraz okładki</string>
+    <string name="notice_cover_removed">Usunięto obraz okładki</string>
+    <plurals name="notice_sections_created">
+        <item quantity="one">Utworzono %d sekcję</item>
+        <item quantity="few">Utworzono %d sekcje</item>
+        <item quantity="many">Utworzono %d sekcji</item>
+        <item quantity="other">Utworzono %d sekcji</item>
+    </plurals>
+    <string name="notice_section_moved">Przeniesiono sekcję. Linki w tekście podążają za nią.</string>
+    <string name="notice_term_added">„%1$s” jest w słowniku. Teraz je wyjaśnij.</string>
+    <string name="notice_term_exists">„%1$s” jest już w słowniku</string>
+    <string name="notice_drawing_deleted">Usunięto rysunek „%1$s”</string>
+    <string name="notice_godot_sent">Wysłano do Godot</string>
+    <string name="notice_left">Opuszczono „%1$s”</string>
+    <string name="notice_settings_failed">Nie udało się zapisać ustawienia</string>
+    <string name="notice_account_connected">Twoje konto jest połączone</string>
+    <string name="notice_agent_asks">%1$s prosi o dostęp. Ustawienia, Agenty AI.</string>
+</resources>

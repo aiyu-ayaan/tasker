@@ -1,0 +1,33 @@
+<resources>
+    <string name="in_progress">ప్రగతిలో ఉంది</string>
+    <string name="up_next">తర్వాత</string>
+    <string name="pages">పేజీలు</string>
+    <string name="today">ఈరోజు</string>
+    <string name="yesterday">నిన్న</string>
+    <string name="more_in_plan">ప్రణాళికలో మరో %1$d</string>
+    <string name="nothing_in_progress">ప్రగతిలో ఏమీ లేదు. కింది నుండి ఒకటి తీసుకోండి.</string>
+    <string name="no_tasks">ఇంకా పనులు లేవు</string>
+    <string name="no_tasks_hint">ప్లస్ బటన్‌తో ఒకదాన్ని జోడించండి.</string>
+    <string name="no_pages">ఇంకా పేజీలు లేవు</string>
+    <string name="no_pages_hint">ఆలోచనలు, సమావేశాలు మరియు జాబితాలను రాయండి. పనిని పేర్కొనడానికి $ టైప్ చేయండి.</string>
+    <string name="tasks_done">%2$d లో %1$d పనులు పూర్తయ్యాయి</string>
+    <string name="full_size">పూర్తి పరిమాణంలో తెరువు</string>
+    <string name="edited_at">%1$s సవరించబడింది</string>
+    <string name="subpages">ఉపపేజీలు</string>
+    <string name="page_full">ఈ పేజీ సేవ్ చేయడానికి చాలా పొడవుగా ఉంది. దానిలో కొంత భాగాన్ని మరొక పేజీకి తరలించండి.</string>
+    <string name="also_here">ఇక్కడ కూడా ఉన్నారు: %1$s</string>
+    <string name="person_writing">రాస్తున్నారు</string>
+    <string name="person_idle">ఖాళీగా ఉన్నారు</string>
+    <string name="guest_n">అతిథి %1$d</string>
+    <string name="guest_named">%1$s (అతిథి)</string>
+    <string name="page_icon">చిహ్నం</string>
+    <string name="add_icon">చిహ్నం జోడించు</string>
+    <string name="other_icon">మరొక ఎమోజి</string>
+    <string name="remove_icon">చిహ్నం తొలగించు</string>
+    <string name="image_kind">GIF మరియు SVG చిత్రాలను అప్‌లోడ్ చేయలేరు. ఫోటో, PNG, JPEG లేదా WebP ఎంచుకోండి.</string>
+    <string name="image_unreadable">ఈ చిత్రాన్ని చదవలేకపోయాము. మరొకటి ఎంచుకోండి.</string>
+    <string name="drawing_edit">“%1$s” సవరించు</string>
+    <string name="drawing_editor_hint">దానిని మార్చడానికి చిత్రలేఖనంపై ట్యాప్ చేయండి. వెనుకకు వెళితే అది మూసివేయబడి సేవ్ అవుతుంది.</string>
+    <string name="catalog">కేటలాగ్</string>
+    <string name="choose_page">ఏ పేజీ?</string>
+</resources>

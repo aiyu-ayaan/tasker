@@ -114,7 +114,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 4px 2px 8px;
+  padding-block: 2px 2px;
+  padding-inline: 8px 4px;
   font-size: 13px;
   background: var(--bg);
   border: 1px solid var(--line);
@@ -297,8 +298,8 @@
 .rl-item.drop-after::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
   height: 2px;
   background: var(--accent);
   border-radius: 1px;
@@ -420,7 +421,7 @@
 
 .rel-chip {
   flex: none;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   color: var(--accent);
   white-space: nowrap;
 }

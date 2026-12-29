@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clash_title">“%1$s” രണ്ടിടങ്ങളിൽ മാറ്റിയിട്ടുണ്ട്</string>
+    <string name="clash_hint">%1$s: രണ്ട് പതിപ്പുകളിലും ഒരേ കാര്യം മാറ്റിയിട്ടുണ്ട്. ഏത് വേണം?</string>
+    <string name="clash_gone">“%1$s” ഇപ്പോൾ അവിടെയില്ല</string>
+    <string name="clash_gone_hint">നിങ്ങൾ മാറ്റങ്ങൾ വരുത്തുന്നതിനിടെ ഇത് മറ്റൊരിടത്ത് നിന്ന് നീക്കം ചെയ്യുകയോ ആർക്കൈവ് ചെയ്യുകയോ ചെയ്തു. നിങ്ങളുടെ മാറ്റത്തോടെ സൂക്ഷിക്കണോ, അതോ അവിടെയുള്ളതുപോലെ വിടണോ?</string>
+    <string name="clash_not_in_trash">നിങ്ങൾക്ക് തുറക്കാവുന്ന ട്രാഷിൽ ഇത് ഇല്ലാത്തതിനാൽ ഇവിടെ നിന്ന് തിരിച്ചെടുക്കാൻ കഴിയില്ല. നിങ്ങളുടെ പതിപ്പ് പകർത്താവുന്നതാണ്.</string>
+    <string name="clash_mine">നിങ്ങളുടെ പതിപ്പ്</string>
+    <string name="clash_theirs">മറ്റേ പതിപ്പ്</string>
+    <string name="clash_keep_mine">എന്റേത് സൂക്ഷിക്കുക</string>
+    <string name="clash_keep_theirs">മറ്റേത് സൂക്ഷിക്കുക</string>
+    <string name="clash_keep_both">രണ്ടും സൂക്ഷിക്കുക</string>
+    <string name="clash_anew">പുതിയതായി എഴുതുക</string>
+    <string name="clash_save_anew">ഇത് സേവ് ചെയ്യുക</string>
+    <string name="clash_keep">സൂക്ഷിക്കുക</string>
+    <string name="clash_leave_deleted">നീക്കം ചെയ്തതായി വിടുക</string>
+    <string name="clash_later">പിന്നീട് തീരുമാനിക്കുക</string>
+    <string name="clash_waiting">പതിപ്പുകൾക്കിടയിൽ തീരുമാനിക്കുക (%1$d)</string>
+    <string name="clash_more">ഇതിനുശേഷം തീരുമാനിക്കാൻ %1$d എണ്ണം കൂടി</string>
+    <string name="clash_copy_of">പകർപ്പ്: %1$s</string>
+    <string name="clash_copy_other">ഇത് പകർത്തുക</string>
+    <string name="clash_field">%1$s: %2$s</string>
+    <string name="clash_description">വിവരണം</string>
+    <string name="clash_place">സ്ഥാനം</string>
+    <string name="clash_other">മറ്റ് വിവരങ്ങൾ</string>
+    <string name="clash_status">നില</string>
+    <string name="clash_group">ഗ്രൂപ്പ്</string>
+    <string name="clash_project">പ്രൊജക്റ്റ്</string>
+    <string name="clash_labels">ലേബലുകൾ</string>
+    <string name="clash_yes">അതെ</string>
+    <string name="clash_no">ഇല്ല</string>
+</resources>
