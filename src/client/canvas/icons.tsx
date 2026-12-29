@@ -35,6 +35,12 @@ export const CV_ICON = {
       <path d="M3 7.700h14M3 12.300h14M7.700 3v14M12.300 3v14" />
     </>,
   ),
+  bar: icon(
+    <>
+      <rect x="3" y="3" width="14" height="14" rx="1.500" />
+      <path d="M7.500 3v14M5.200 6.500v0M5.200 10v0M5.200 13.500v0" />
+    </>,
+  ),
   undo: icon(<path d="M7.500 4 3.500 8l4 4M4 8h7.500a4.500 4.500 0 0 1 0 9H8" />),
   redo: icon(<path d="M12.500 4l4 4-4 4M16 8H8.500a4.500 4.500 0 0 0 0 9H12" />),
   copy: icon(

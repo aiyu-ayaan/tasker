@@ -9,8 +9,11 @@ import { isDrawn, loopPath, paint, type Drawn } from './paint.js';
 export type InkTool = Ink['tool'];
 export type Tool = InkTool | 'eraser' | 'select' | 'hand' | 'shape' | 'text' | 'sticky';
 export type Style = { color: string; size: number };
+/** Where the tools stand. */
+export const BARS = ['left', 'right', 'bottom'] as const;
 export type Settings = {
   tool: Tool;
+  bar: (typeof BARS)[number];
   styles: Record<InkTool | 'shape', Style>;
   eraser: { part: boolean; size: number };
   shape: { kind: (typeof SHAPES)[number]; fill: boolean };
@@ -23,6 +26,8 @@ export type Settings = {
 };
 export const START: Settings = {
   tool: 'pen',
+  // At the lower edge the hand that writes lies on them.
+  bar: 'left',
   styles: { pen: { color: '', size: 3 }, pencil: { color: '', size: 4 }, marker: { color: '#ffd43b', size: 18 }, shape: { color: '', size: 3 } },
   eraser: { part: false, size: 16 },
   shape: { kind: 'rect', fill: false },
@@ -44,6 +49,8 @@ const PALM_MS = 500;
 /** A contact as large as this is no fingertip. In CSS pixels. */
 const PALM_SIZE = 70;
 const TAP = 5;
+/** A pen held still this long opens the ring of tools. */
+const HOLD_MS = 500;
 /** How far the head of an arrow and the edge of the ink reach beyond the box of an item. */
 const BEYOND = 40;
 /** As much as the server takes in one stroke. */
@@ -56,6 +63,8 @@ export type Events = {
   write: (at: Pt, id: string | null) => void;
   open: (id: string) => void;
   penSeen: () => void;
+  /** The ring of tools opens here, in the window; `null`: something else has begun. */
+  ring: (at: Pt | null) => void;
   /** Where the pointer is, for the others here, and the stroke it draws. */
   tell: (sign: Partial<Sign>) => void;
 };
@@ -91,6 +100,9 @@ export class Surface {
   private dead = new Set<number>();
   private pen: number | null = null;
   private penAt = -Infinity;
+  /** Where the pen came down, as long as it has not moved. */
+  private still: Pt | null = null;
+  private holding: ReturnType<typeof setTimeout> | undefined;
   private pinch: { d: number; mid: Pt; view: View } | null = null;
   private readonly base: CanvasRenderingContext2D;
   private readonly live: CanvasRenderingContext2D;
@@ -130,6 +142,7 @@ export class Surface {
   }
   destroy(): void {
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.holding);
     for (const a of this.actions.values()) a.cancel();
     this.off.forEach((f) => f());
   }
@@ -282,12 +295,14 @@ export class Surface {
     const all = this.doc.list.filter(([, i]) => i.t !== 'paper').map(([, i]) => boxOf(i));
     if (!all.length) return this.setView({ x: -this.width / 2, y: -this.height / 2, k: 1 });
     const b = boxOfAll(all);
-    const k = Math.min(1, (this.width - 60) / Math.max(1, b.w), (this.height - 140) / Math.max(1, b.h));
+    // Nothing lies below the tools.
+    const side = this.settings.bar === 'bottom' ? 60 : Math.min(230, this.width / 2);
+    const k = Math.min(1, (this.width - side) / Math.max(1, b.w), (this.height - 140) / Math.max(1, b.h));
     const to = Math.max(MIN_ZOOM, k);
     this.setView({ k: to, x: b.x + b.w / 2 - this.width / 2 / to, y: b.y + b.h / 2 - this.height / 2 / to });
   }
   private wheel(e: WheelEvent): void {
-    if ((e.target as Element).closest('.cv-bar, .cv-ruler, textarea')) return;
+    if ((e.target as Element).closest('.cv-bar, .cv-ring, .cv-ruler, textarea')) return;
     e.preventDefault();
     const unit = e.deltaMode === 1 ? 24 : e.deltaMode === 2 ? this.height : 1;
     const [dx, dy] = [e.deltaX * unit, e.deltaY * unit];
@@ -340,6 +355,10 @@ export class Surface {
   private get touchDraws(): boolean {
     return this.settings.touchDraws ?? !this.settings.penSeen;
   }
+  /** The hand that holds the pen, not a finger that means something. */
+  palm(e: PointerEvent): boolean {
+    return e.pointerType === 'touch' && (this.pen !== null || e.timeStamp - this.penAt < PALM_MS || (Math.max(e.width, e.height) > PALM_SIZE && this.settings.penSeen));
+  }
   /** Everything a finger or a palm has begun is taken back. */
   private dropTouches(): void {
     for (const id of this.touches.keys()) {
@@ -356,8 +375,7 @@ export class Surface {
     this.box.focus({ preventScroll: true });
     const at = this.local(e);
     if (e.pointerType === 'touch') {
-      const palm = Math.max(e.width, e.height) > PALM_SIZE;
-      if (this.pen !== null || e.timeStamp - this.penAt < PALM_MS || (palm && this.settings.penSeen)) return void this.dead.add(e.pointerId);
+      if (this.palm(e)) return void this.dead.add(e.pointerId);
       this.touches.set(e.pointerId, at);
       if (this.touches.size === 2) {
         for (const id of this.touches.keys()) {
@@ -379,7 +397,24 @@ export class Surface {
       if (!this.settings.penSeen) this.tell.penSeen();
     }
     this.live.canvas.setPointerCapture(e.pointerId);
+    this.tell.ring(null);
+    if (e.pointerType === 'mouse' && e.button === 2 && this.mayWrite) return this.tell.ring(at);
     this.actions.set(e.pointerId, this.begin(e, at));
+    if (e.pointerType === 'pen' && this.mayWrite) {
+      this.still = at;
+      clearTimeout(this.holding);
+      this.holding = setTimeout(() => this.held(), HOLD_MS);
+    }
+    this.look('live');
+  }
+
+  /** What the pen has begun is taken back, and nothing more comes of it until it is lifted. */
+  private held(): void {
+    if (this.pen === null || !this.still) return;
+    this.actions.get(this.pen)?.cancel();
+    this.actions.set(this.pen, NO_ACTION);
+    this.tell.ring(this.still);
+    this.still = null;
     this.look('live');
   }
 
@@ -421,9 +456,11 @@ export class Surface {
       const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (view.k * dist(a, b)) / d));
       return this.setView({ k, x: mid.x / view.k + view.x - (a.x + b.x) / 2 / k, y: mid.y / view.k + view.y - (a.y + b.y) / 2 / k });
     }
+    // Also above the canvas: the hand lies down before the pen does.
+    if (e.pointerType === 'pen') this.penAt = e.timeStamp;
     const action = this.actions.get(e.pointerId);
     if (!action) return e.pointerType === 'touch' ? undefined : this.hover(this.world(this.local(e)));
-    if (e.pointerType === 'pen') this.penAt = e.timeStamp;
+    if (this.still && e.pointerId === this.pen && dist(this.local(e), this.still) > TAP) this.still = null;
     this.tell.tell({ at: this.world(this.local(e)) });
     const all = e.getCoalescedEvents?.() ?? [];
     action.move((all.length ? all : [e]).map((x) => this.contact(x)), (e.getPredictedEvents?.() ?? []).slice(0, 2).map((x) => this.contact(x)));
@@ -440,6 +477,7 @@ export class Surface {
     }
     if (e.pointerId === this.pen) {
       this.pen = null;
+      this.still = null;
       this.penAt = e.timeStamp;
     }
     const action = this.actions.get(e.pointerId);
@@ -677,3 +715,16 @@ export class Surface {
     };
   }
 }
+
+/** The ring of tools around the pen: its size, and the two circles its buttons stand on. */
+export const RING = { size: 148, tools: 119, options: 68 };
+/** The middle of the ring as near to `at` as the window allows. */
+export const ringAt = (at: Pt, width: number, height: number): Pt => {
+  const fit = (v: number, room: number): number => (room < 2 * RING.size ? room / 2 : Math.min(room - RING.size, Math.max(RING.size, v)));
+  return { x: fit(at.x, width), y: fit(at.y, height) };
+};
+/** The place of one of `n` buttons, seen from the middle; the first stands on top. */
+export const onRing = (i: number, n: number, r: number): Pt => {
+  const a = (i / n) * 2 * Math.PI - Math.PI / 2;
+  return { x: r * Math.cos(a), y: r * Math.sin(a) };
+};
