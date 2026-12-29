@@ -73,7 +73,7 @@ export function registerMore(server: McpServer, load: Load, api: Api): void {
 
   server.registerTool(
     'guide',
-    { ...about('guide'), inputSchema: { topic: opt(z.enum(['overview', 'markdown', 'migrate', 'fields'])) }, annotations: READ },
+    { ...about('guide'), inputSchema: { topic: opt(z.enum(['overview', 'markdown', 'pages', 'migrate', 'fields'])) }, annotations: READ },
     ({ topic = 'overview' }) =>
       safely(() =>
         topic === 'fields'

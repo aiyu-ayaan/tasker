@@ -1,7 +1,7 @@
 import { baseKeymap, chainCommands, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands';
 import { dropCursor } from 'prosemirror-dropcursor';
 import { GapCursor, gapCursor } from 'prosemirror-gapcursor';
-import { history, redo, undo } from 'prosemirror-history';
+import { closeHistory, history, redo, undo } from 'prosemirror-history';
 import { InputRule, inputRules, wrappingInputRule } from 'prosemirror-inputrules';
 import { keymap } from 'prosemirror-keymap';
 import type { Node as PMNode, NodeType, ResolvedPos } from 'prosemirror-model';
@@ -659,16 +659,18 @@ export { wrapIn };
 
 /**
  * Replaces the document but touches only the stretch that differs, so that the
- * caret stays where it is. Not a step for Ctrl+Z: someone else wrote it.
+ * caret stays where it is. Not a step for Ctrl+Z, unless it is `ours`: someone else wrote it.
  */
-export function applyDoc(view: EditorView, doc: PMNode): void {
+export function applyDoc(view: EditorView, doc: PMNode, ours = false): void {
   const old = view.state.doc;
   const from = old.content.findDiffStart(doc.content);
   const end = old.content.findDiffEnd(doc.content);
   if (from === null || !end) return;
   const overlap = Math.max(0, from - Math.min(end.a, end.b));
   const tr = view.state.tr.replace(from, end.a + overlap, doc.slice(from, end.b + overlap));
-  if (tr.doc.eq(doc)) view.dispatch(tr.setMeta('addToHistory', false));
+  if (tr.doc.eq(doc)) view.dispatch(ours ? closeHistory(tr) : tr.setMeta('addToHistory', false));
+  // Live, the state has to stay the one that is connected to the others.
+  else if (ours) view.dispatch(closeHistory(view.state.tr.replaceWith(0, old.content.size, doc.content)));
   // The stretch could not be fitted in exactly: take the whole document.
   else view.updateState(EditorState.create({ doc, plugins: view.state.plugins }));
 }

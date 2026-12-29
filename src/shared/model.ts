@@ -35,6 +35,11 @@ export type Maturity = (typeof MATURITY)[number];
 export const PROJECT_MODES = ['both', 'tasks', 'notes'] as const;
 export type ProjectMode = (typeof PROJECT_MODES)[number];
 export const NOTE_TYPES = ['both', 'page', 'canvas'] as const;
+/** What a page does for its reader; the rules are in `pageJobs.ts`. */
+export const PAGE_JOBS = ['links', 'todo', 'meeting', 'journal'] as const;
+export type PageJob = (typeof PAGE_JOBS)[number];
+export const NOTE_JOBS = ['', 'plain', ...PAGE_JOBS] as const;
+export type NoteJob = (typeof NOTE_JOBS)[number];
 
 export type Project = {
   id: string;
@@ -281,6 +286,8 @@ export type Note = {
   parentId: string | null;
   /** Missing in what a device kept from before there were canvases: a page. */
   type?: 'page' | 'canvas';
+  /** What it does, see `pageJobs.ts`. Missing in what a device kept from before: nothing. */
+  job?: NoteJob;
   icon: string;
   title: string;
   desc: string;

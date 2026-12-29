@@ -367,7 +367,7 @@ const part = (raw: string): string => {
 };
 
 type Step = { op?: unknown; kind?: unknown; changes?: unknown };
-const TEXT_FIELDS = new Set(['title', 'desc', 'icon']);
+const TEXT_FIELDS = new Set(['title', 'desc', 'icon', 'job']);
 /** Only the text of a page, not where it sits. */
 const isText = (kind: unknown, changes: unknown): boolean =>
   kind === 'note' && !!changes && typeof changes === 'object' && Object.keys(changes).every((k) => TEXT_FIELDS.has(k));

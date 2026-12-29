@@ -1,0 +1,54 @@
+/* What a page does for its reader (`PageJobs.tsx`). */
+.job-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.job-bar > span {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.job-one a {
+  color: var(--info);
+  overflow-wrap: anywhere;
+}
+.job-bar progress {
+  flex: 1 1 120px;
+  height: 6px;
+  accent-color: var(--ok);
+}
+.job-blanks {
+  align-items: flex-end;
+}
+.job-blanks label {
+  display: grid;
+  flex: 1 1 180px;
+  gap: 4px;
+  color: var(--muted);
+}
+.job-blanks input {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+/* Done entries stand below the open ones. Only what is shown is sorted: several people may be writing in the text. */
+.book .job-sorts .pm ul:has(> li.todo) {
+  display: flex;
+  flex-direction: column;
+}
+.book .job-sorts .pm li.todo.on {
+  order: 1;
+}
+.book .job-folds .pm li.todo.on {
+  display: none;
+}

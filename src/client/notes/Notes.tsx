@@ -22,6 +22,8 @@ import { CHECK_ICON, DOC_ICON, EXPAND_ICON } from '../ui/icons.js';
 import { useMenu, type MenuItem } from '../ui/Menu.js';
 import { PageTasks, TaskItem } from '../ui/PageLinks.js';
 import { askNewNote, newNoteItems, noteMenu, noteTitle, pageName } from '../ui/NotesNav.js';
+import { JobBar, jobMenu, useDoneShown, waitingIn, type Edit } from './PageJobs.js';
+import { tickLink } from '@shared/pageJobs.js';
 import { CanvasPreview } from '../canvas/Preview.js';
 import '../design/design.css';
 import './notes.css';
@@ -202,8 +204,9 @@ function Home({ ws, notes, last }: { ws: Workspace; notes: Note[]; last: string 
                       </b>
                       <time dateTime={n.updatedAt}>{time(n.updatedAt)}</time>
                       {text && <span className="log-text">{text}</span>}
-                      {(!oneProject || tasks.length > 0) && (
+                      {(!oneProject || tasks.length > 0 || waitingIn(n)) && (
                         <small>
+                          {waitingIn(n) && <span className="home-count">{waitingIn(n)}</span>}
                           {!oneProject && (
                             <>
                               <ProjectMark of={ws.project(n.projectId)} />
@@ -254,6 +257,11 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
 
   // A page that is left without a name and without anything in it goes again.
   const empty = useRef<(() => boolean) | null>(null);
+  const editRef = useRef<Edit | null>(null);
+  const edit: Edit = (change) => editRef.current?.(change);
+  const [text, setText] = useState<string | null>(null);
+  const [doneShown, setDoneShown] = useDoneShown();
+  const sorts = note.job === 'todo' || note.job === 'links';
   // Not yet on the server, nobody can have typed. A live text that has not arrived only looks empty.
   const known = useRef(false);
   known.current = canWrite && (!state.boot?.live || !note.version || !!live?.doc);
@@ -305,7 +313,7 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           aria-label={tx('notes.pageMenu', noteTitle(note))}
           title={tx('notes.pageMenu', noteTitle(note))}
           aria-haspopup="menu"
-          onClick={(e) => menu.openAt(e.currentTarget, () => noteMenu(note), e.detail === 0)}
+          onClick={(e) => menu.openAt(e.currentTarget, () => [...(canWrite && canAdd ? [...jobMenu(note, edit, text ?? note.desc), { sep: true as const }] : []), ...noteMenu(note)], e.detail === 0)}
         >
           ⋯
         </button>
@@ -357,7 +365,17 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
       </div>
 
       {canvas && <Canvas note={note} canWrite={canWrite} live={live?.page ?? null} />}
+      {!canvas && book && <JobBar note={note} notes={notes} md={text} edit={edit} doneShown={doneShown} setDoneShown={setDoneShown} />}
       {!canvas && book && (
+        <div
+          className={sorts ? `job-sorts ${note.job === 'todo' && !doneShown ? 'job-folds' : ''}` : undefined}
+          // Followed from here, a saved link counts as opened. The click itself goes on as always.
+          onClickCapture={(e) => {
+            const link = note.job === 'links' && e.target instanceof Element ? e.target.closest<HTMLElement>('li.todo :is(a[href], [data-url])') : null;
+            const url = link && (link.dataset['url'] ?? link.getAttribute('href'));
+            if (url && window.getSelection()?.isCollapsed !== false) window.setTimeout(() => edit((md) => tickLink(md, url)));
+          }}
+        >
         <SectionEditor
           live={live}
           page={{ ...note, kind: 'note', num: '' }}
@@ -367,8 +385,12 @@ function Page({ ws, note, notes, beside }: { ws: Workspace; note: Note; notes: N
           onJump={reveal}
           addRef={addRef}
           emptyRef={empty}
+          editRef={editRef}
+          onText={setText}
+          savesLinks={note.job === 'links'}
           {...(canAdd ? { onNewPage: (title: string) => addNote({ projectId: note.projectId, parentId: note.id, title }, false) } : {})}
         />
+        </div>
       )}
 
       </div>
