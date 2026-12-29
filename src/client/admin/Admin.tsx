@@ -86,7 +86,7 @@ export function Admin() {
           </a>
         ))}
         <a className="admin-back" href="/">
-          ← {tx('admin.back')}
+          <span className="flip-rtl" aria-hidden="true">←</span> {tx('admin.back')}
         </a>
       </nav>
       <main className="set-pane" key={section}>

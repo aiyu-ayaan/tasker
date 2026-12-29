@@ -1247,7 +1247,7 @@ function ItemList({
                     // Ein Milestone steht zweimal in der Liste: unter seinem Release und für sich.
                     key={`${item.id}:${i}`}
                     className={`graph-row ${isMs(item) || isRel(item) ? 'ms' : ''} ${done ? 'done' : ''} ${on ? 'on' : ''}`}
-                    style={{ paddingLeft: 10 + depth * 16 }}
+                    style={{ paddingInlineStart: 10 + depth * 16 }}
                     draggable
                     onDragStart={(e) => {
                       e.dataTransfer.setData(DRAG_TYPE, item.id);

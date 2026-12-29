@@ -168,6 +168,9 @@ function Panel({
       const buttons = buttonsOf(level);
       const i = buttons.indexOf(active as HTMLButtonElement);
       const isSub = !!active?.parentElement?.classList.contains('ctx-wrap') && active.classList.contains('ctx-i');
+      const rtl = document.documentElement.dir === 'rtl';
+      const openKey = rtl ? 'ArrowLeft' : 'ArrowRight';
+      const closeKey = rtl ? 'ArrowRight' : 'ArrowLeft';
 
       if (e.key === 'Escape' || e.key === 'Tab') {
         e.preventDefault();
@@ -178,10 +181,10 @@ function Panel({
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         buttons[(i - 1 + buttons.length) % buttons.length]?.focus();
-      } else if (e.key === 'ArrowRight' && active && isSub) {
+      } else if (e.key === openKey && active && isSub) {
         e.preventDefault();
         enterSub(active);
-      } else if (e.key === 'ArrowLeft' && level !== root) {
+      } else if (e.key === closeKey && level !== root) {
         e.preventDefault();
         // Der Fokus geht zurück auf den Eintrag; das schließt das Untermenü (siehe `onFocus`).
         level.parentElement?.querySelector<HTMLElement>(':scope > .ctx-i')?.focus();
@@ -229,9 +232,22 @@ function Items({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
     if (!wrap || !sub) return;
     const at = wrap.getBoundingClientRect();
     const { width, height } = sub.getBoundingClientRect();
-    const right = at.right + 2;
-    sub.style.left = `${right + width > window.innerWidth - 8 ? Math.max(8, at.left - width - 2) : right}px`;
-    sub.style.top = `${Math.max(8, Math.min(at.top - 6, window.innerHeight - height - 8))}px`;
+    const rtl = document.documentElement.dir === 'rtl';
+    const gap = 2;
+    const margin = 8;
+    const after = at.right + gap;
+    const before = at.left - width - gap;
+    const fitsAfter = after + width <= window.innerWidth - margin;
+    const fitsBefore = before >= margin;
+    const place = rtl
+      ? fitsBefore || !fitsAfter
+        ? before
+        : after
+      : fitsAfter || !fitsBefore
+        ? after
+        : before;
+    sub.style.left = `${Math.max(margin, Math.min(place, window.innerWidth - width - margin))}px`;
+    sub.style.top = `${Math.max(margin, Math.min(at.top - 6, window.innerHeight - height - margin))}px`;
   }, [openSub]);
 
   // Häkchen nur einrücken, wenn es in dieser Ebene überhaupt welche gibt.

@@ -20,9 +20,11 @@ export function useWheelScrollX(ref: React.RefObject<HTMLElement | null>): void 
       // Zeilen- und Seitenschritte in Pixel umrechnen, wie der Browser es auch tut.
       const step = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? el.clientWidth : 1;
       const dy = e.deltaY * step;
-      if ((dy < 0 && el.scrollLeft <= 0) || (dy > 0 && el.scrollLeft >= max - 1)) return;
+      const rtl = getComputedStyle(el).direction === 'rtl';
+      const at = rtl ? -el.scrollLeft : el.scrollLeft;
+      if ((dy < 0 && at <= 0) || (dy > 0 && at >= max - 1)) return;
       e.preventDefault();
-      el.scrollLeft += dy;
+      el.scrollLeft += rtl ? -dy : dy;
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);

@@ -218,7 +218,7 @@ function BackToPage() {
   if (!page) return null;
   return (
     <button className="d-back" onClick={() => useStore.getState().select(null)} title={tx('notes.backTo', noteTitle(page))}>
-      ← {page.icon} {noteTitle(page)}
+      <span className="flip-rtl" aria-hidden="true">←</span> {page.icon} {noteTitle(page)}
     </button>
   );
 }

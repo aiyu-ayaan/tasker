@@ -132,7 +132,7 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
         <div className="set-pane" key={section}>
           <header>
             <button className="btn ghost tiny set-back" onClick={() => history.back()}>
-              ← {tx('settings.title')}
+              <span className="flip-rtl" aria-hidden="true">←</span> {tx('settings.title')}
             </button>
             <h2>{tx(`settings.${section}`)}</h2>
             <p className="muted">{SUB[section]}</p>

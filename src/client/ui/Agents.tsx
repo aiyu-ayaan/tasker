@@ -133,7 +133,7 @@ function Connection({ of: t, settings, projects, busy, onChange, onRevoke }: { o
       </Row>
       <h4>{tx('agents.perProject')}</h4>
       {asTree(projects).map(({ project: p, depth }) => (
-        <div className="ag-project" key={p.id} style={{ paddingLeft: Math.min(depth, 6) * 18 }}>
+        <div className="ag-project" key={p.id} style={{ paddingInlineStart: Math.min(depth, 6) * 18 }}>
           <span>{p.name || tx('dialogs.untitled')}</span>
           <div className="set-ctl">
             <Access label={tx('agents.accessTo', p.name)} caps={t.grants[p.id] ?? null} follows={tx('agents.follows', nameOf(inherited(projects, t.grants, otherwise, p)))} disabled={busy} onChange={(caps) => onChange({ grants: { [p.id]: caps } })} />

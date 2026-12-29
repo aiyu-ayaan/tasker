@@ -411,9 +411,10 @@ function zoneFor(drag: Drag, target: Target, e: React.DragEvent): Zone | null {
         if (drag.blocked.has(target.task.id)) return null;
         if (target.lane) return 'child';
         // Karten stehen nebeneinander: dort liegt „davor/danach“ links und rechts.
+        const x = (e.clientX - box.left) / box.width;
         const at =
           (e.currentTarget as HTMLElement).dataset['axis'] === 'x'
-            ? (e.clientX - box.left) / box.width
+            ? (document.documentElement.dir === 'rtl' ? 1 - x : x)
             : y;
         return at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'child';
       }

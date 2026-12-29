@@ -472,20 +472,23 @@ function useCenterSelected(root: React.RefObject<HTMLDivElement | null>, tree: T
         const board = root.current?.querySelector('.skt-board')?.getBoundingClientRect();
         const node = flow.getNode(selected);
         if (!board || !node?.measured?.width || !node.measured.height) return;
+        let left = board.left;
         let right = board.right;
         const detail = document.querySelector<HTMLElement>('.app > .detail');
         if (detail) {
           // Ohne das Hereingleiten gemessen – dort steht er gleich.
           const shift = new DOMMatrixReadOnly(getComputedStyle(detail).transform.replace('none', '')).m41;
-          right = Math.min(right, detail.getBoundingClientRect().left - shift);
+          const box = detail.getBoundingClientRect();
+          if (document.documentElement.dir === 'rtl') left = Math.max(left, box.right - shift);
+          else right = Math.min(right, box.left - shift);
         }
-        const width = right - board.left;
+        const width = right - left;
         if (width < 120) return;
         const zoom = flow.getZoom();
         const cx = node.position.x + node.measured.width / 2;
         const cy = node.position.y + node.measured.height / 2;
         void flow.setViewport(
-          { x: width / 2 - cx * zoom, y: board.height / 2 - cy * zoom, zoom },
+          { x: (left + right) / 2 - board.left - cx * zoom, y: board.height / 2 - cy * zoom, zoom },
           { duration: 300 },
         );
       });

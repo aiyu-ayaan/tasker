@@ -677,10 +677,11 @@ function Tabs({
     const el = nav.current;
     const on = el?.querySelector<HTMLElement>('.tab.on');
     if (!el || !on || el.scrollWidth <= el.clientWidth) return;
-    const left = on.offsetLeft;
-    if (left < el.scrollLeft || left + on.offsetWidth > el.scrollLeft + el.clientWidth) {
-      el.scrollTo({
-        left: left - (el.clientWidth - on.offsetWidth) / 2,
+    const box = el.getBoundingClientRect();
+    const tab = on.getBoundingClientRect();
+    if (tab.left < box.left || tab.right > box.right) {
+      el.scrollBy({
+        left: tab.left + tab.width / 2 - (box.left + box.width / 2),
         behavior: 'smooth',
       });
     }
