@@ -74,6 +74,7 @@
     <string name="theme_dark">اندھیرا</string>
     <string name="appearance">ظاہری شکل</string>
     <string name="appearance_hint">تھیم، فونٹ، صفحات کے نام</string>
+    <string name="language">زبان</string>
     <string name="theme">تھیم</string>
     <string name="font">متن کے لیے فونٹ</string>
     <string name="heading_titles">صفحات کو ان کی پہلی سرخی کے بعد نام دیں۔</string>

@@ -74,6 +74,7 @@
     <string name="theme_dark">गडद</string>
     <string name="appearance">दिसणे</string>
     <string name="appearance_hint">थीम, फॉन्ट, पृष्ठांची नावे</string>
+    <string name="language">भाषा</string>
     <string name="theme">थीम</string>
     <string name="font">मजकुरासाठी फॉन्ट</string>
     <string name="heading_titles">पृष्ठांना त्यांच्या पहिल्या शीर्षकावरून नाव द्या</string>

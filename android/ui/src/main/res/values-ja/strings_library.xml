@@ -74,6 +74,7 @@
     <string name="theme_dark">ダーク</string>
     <string name="appearance">外観</string>
     <string name="appearance_hint">テーマ、フォント、ページ名</string>
+    <string name="language">言語</string>
     <string name="theme">テーマ</string>
     <string name="font">テキストのフォント</string>
     <string name="heading_titles">最初の見出しをページ名にする</string>

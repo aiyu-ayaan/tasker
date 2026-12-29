@@ -74,6 +74,7 @@
     <string name="theme_dark">Tối</string>
     <string name="appearance">Giao diện</string>
     <string name="appearance_hint">Chủ đề, phông chữ, tên trang</string>
+    <string name="language">Ngôn ngữ</string>
     <string name="theme">Chủ đề</string>
     <string name="font">Phông chữ cho văn bản</string>
     <string name="heading_titles">Đặt tên trang theo tiêu đề đầu tiên</string>

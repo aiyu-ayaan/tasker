@@ -74,6 +74,7 @@
     <string name="theme_dark">গাঢ়</string>
     <string name="appearance">চেহারা</string>
     <string name="appearance_hint">থিম, ফন্ট, পাতার নাম</string>
+    <string name="language">ভাষা</string>
     <string name="theme">থিম</string>
     <string name="font">লেখার ফন্ট</string>
     <string name="heading_titles">পাতার প্রথম শিরোনাম অনুযায়ী নাম দিন</string>

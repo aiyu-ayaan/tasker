@@ -74,6 +74,7 @@
     <string name="theme_dark">Oscuro</string>
     <string name="appearance">Apariencia</string>
     <string name="appearance_hint">Tema, fuente, nombres de páginas</string>
+    <string name="language">Idioma</string>
     <string name="theme">Tema</string>
     <string name="font">Fuente para textos</string>
     <string name="heading_titles">Nombrar páginas según su primer encabezado</string>

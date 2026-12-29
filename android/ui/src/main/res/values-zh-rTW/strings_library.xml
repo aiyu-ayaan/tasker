@@ -74,6 +74,7 @@
     <string name="theme_dark">深色</string>
     <string name="appearance">外觀</string>
     <string name="appearance_hint">主題、字型、頁面名稱</string>
+    <string name="language">語言</string>
     <string name="theme">主題</string>
     <string name="font">文字字型</string>
     <string name="heading_titles">以第一個標題命名頁面</string>

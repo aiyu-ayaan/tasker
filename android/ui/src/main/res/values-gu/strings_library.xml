@@ -74,6 +74,7 @@
     <string name="theme_dark">ડાર્ક</string>
     <string name="appearance">દેખાવ</string>
     <string name="appearance_hint">થીમ, ફૉન્ટ, પૃષ્ઠોનાં નામ</string>
+    <string name="language">ભાષા</string>
     <string name="theme">થીમ</string>
     <string name="font">ટેક્સ્ટ માટે ફૉન્ટ</string>
     <string name="heading_titles">પૃષ્ઠોને તેમના પ્રથમ શીર્ષક પ્રમાણે નામ આપો</string>

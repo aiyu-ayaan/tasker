@@ -74,6 +74,7 @@
     <string name="theme_dark">داكن</string>
     <string name="appearance">المظهر</string>
     <string name="appearance_hint">السمة، الخط، أسماء الصفحات</string>
+    <string name="language">اللغة</string>
     <string name="theme">السمة</string>
     <string name="font">خط النصوص</string>
     <string name="heading_titles">تسمية الصفحات باسم عنوانها الأول</string>
