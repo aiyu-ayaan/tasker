@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -21,6 +22,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
@@ -600,6 +602,7 @@ private fun Options(b: Board, version: Int) {
 
 /** How far the buttons of the ring swing while it opens: 100 degrees. */
 private const val SWING = 1.75
+private val AWAY = 10000.dp
 
 /** Around the pen: outside the tools, inside what the one in hand can be set to. A colour or a width closes it, as one goes on writing then.
  *  [grown] goes from 0 to 1 as it opens: it grows out of the [pen] while the buttons swing into their places, and back. `cv-ring` in canvas.css does the same. */
@@ -613,7 +616,10 @@ private fun BoxScope.ToolRing(b: Board, doc: CanvasDoc, undo: Boolean, redo: Boo
     val sizes = if (style != null) SIZES.getValue(t.tool) else if (t.tool == Tool.Eraser) RUBBERS else emptyList()
     val tiny = Modifier.size(34.dp)
     Surface(
-        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset((at.x - Ring.SIZE).dp, (at.y - Ring.SIZE).dp).requiredSize((2 * Ring.SIZE).dp).graphicsLayer {
+        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset((at.x - Ring.SIZE).dp, (at.y - Ring.SIZE).dp).requiredSize((2 * Ring.SIZE).dp)
+            // While it closes it is only to be seen: it lies far away, where no touch reaches it, and is drawn back here.
+            .then(if (b.ring != null) Modifier else Modifier.absoluteOffset(x = AWAY).drawWithContent { translate(left = -AWAY.toPx()) { this@drawWithContent.drawContent() } })
+            .graphicsLayer {
             val g = grown()
             scaleX = scale * g; scaleY = scale * g; alpha = (g * 2).coerceIn(0f, 1f)
             translationX = ((pen.x - at.x) * (1 - g)).dp.toPx(); translationY = ((pen.y - at.y) * (1 - g)).dp.toPx()
