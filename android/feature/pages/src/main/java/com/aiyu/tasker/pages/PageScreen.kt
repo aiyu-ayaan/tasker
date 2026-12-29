@@ -1,5 +1,6 @@
 package com.aiyu.tasker.pages
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -111,7 +112,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onMenu: (() -> U
                 },
                 navigationIcon = {
                     if (!alone) Row {
-                        if (onMenu != null) IconButton(onMenu) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) }
+                        MenuButton(onMenu)
                         if (beside && state.sideBefore()) PreviousButton()
                         IconButton(onBack) { Icon(if (beside) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(if (beside) R.string.close else R.string.back)) }
                     }
@@ -201,4 +202,20 @@ private fun PageIcon(note: Note, canWrite: Boolean) {
     }
     if (note.icon.isEmpty()) TextButton(open) { Text(stringResource(R.string.add_icon)) }
     else Text(note.icon, Modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = title, onClick = open).padding(8.dp), style = MaterialTheme.typography.displaySmall)
+}
+
+/** Stands in for the rail while that is hidden: it grows as the rail leaves, and the other way round. Pressed, the circle becomes a square. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RowScope.MenuButton(onMenu: (() -> Unit)?) {
+    var last by remember { mutableStateOf(onMenu) }
+    if (onMenu != null) last = onMenu
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        onMenu != null,
+        enter = expandHorizontally() + fadeIn() + scaleIn(motion.defaultSpatialSpec(), initialScale = .4f),
+        exit = shrinkHorizontally() + fadeOut() + scaleOut(motion.fastSpatialSpec(), targetScale = .4f),
+    ) {
+        FilledTonalIconButton({ last?.invoke() }, IconButtonDefaults.shapes(), Modifier.padding(horizontal = 4.dp)) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) }
+    }
 }

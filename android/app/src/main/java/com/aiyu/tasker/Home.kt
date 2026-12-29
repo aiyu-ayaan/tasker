@@ -227,7 +227,8 @@ fun Home(state: TaskerState) {
     if (panes.beside > 0) wide = panes.beside
     val folding = updateTransition(fixed, "projects")
     val opening = updateTransition(beside != null, "beside")
-    val resizing = folding.currentState != folding.targetState || opening.currentState != opening.targetState
+    val railing = updateTransition(rail, "rail")
+    val resizing = folding.currentState != folding.targetState || opening.currentState != opening.targetState || railing.currentState != railing.targetState
     // The last step of the width counts too, and it comes together with the end.
     var settled by remember { mutableStateOf(true) }
     LaunchedEffect(resizing) { if (resizing) settled = false else { delay(200); settled = true } }
@@ -237,9 +238,15 @@ fun Home(state: TaskerState) {
             val shared = this
             CompositionLocalProvider(LocalViewed provides viewer?.let { it.images[it.index].key }, LocalResizing provides (resizing || !settled)) {
                 Row(Modifier.background(MaterialTheme.colorScheme.surface).then(if (viewer != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-                    if (rail) Rail(state, views, add, !side && (itemOpen != null || state.note != null), openProjects)
+                    // With the same spring as the projects, so that both move as one.
+                    railing.AnimatedVisibility({ it }, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                        Rail(state, views, add, !side && (itemOpen != null || state.note != null), openProjects)
+                    }
                     folding.AnimatedVisibility({ it }, enter = expandHorizontally(), exit = shrinkHorizontally()) {
-                        PermanentDrawerSheet(Modifier.width(300.dp).pane(stringResource(R.string.projects)), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Top)) { Drawer(state, chosen) }
+                        PermanentDrawerSheet(Modifier.width(300.dp).pane(stringResource(R.string.projects)), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Top)) {
+                            // It always stands beside the rail, also while both leave.
+                            CompositionLocalProvider(LocalRail provides true) { Drawer(state, chosen) }
+                        }
                     }
                     // The rail has taken the inset at the start already.
                     Row(Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)) else Modifier)) {
