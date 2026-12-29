@@ -281,16 +281,51 @@ textarea.cv-sticky {
   background: radial-gradient(circle, transparent 93px, var(--line) 93px 94px, transparent 94px), var(--surface);
   box-shadow: 0 6px 26px rgb(0 0 0 / 22%);
   touch-action: none;
-  animation: cv-ring 0.12s ease-out;
+  animation: cv-ring 0.36s cubic-bezier(0.3, 1.35, 0.5, 1);
 }
 .cv-ring > span {
   position: absolute;
   transform: translate(-50%, -50%);
+  animation: cv-ring-spot 0.36s cubic-bezier(0.3, 1.35, 0.5, 1);
 }
+.cv-ring.closing {
+  pointer-events: none;
+  animation: cv-ring-out 0.2s ease-in both;
+}
+.cv-ring.closing > span {
+  animation: cv-ring-spot-out 0.2s ease-in both;
+}
+/* Out of the pen and back into it; the buttons swing into their places and stay upright. The same as ToolRing on Android. */
 @keyframes cv-ring {
   from {
     opacity: 0;
-    transform: scale(0.85);
+    translate: var(--pen);
+    rotate: -100deg;
+    scale: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes cv-ring-out {
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: var(--pen);
+    rotate: -100deg;
+    scale: 0;
+  }
+}
+@keyframes cv-ring-spot {
+  from {
+    transform: translate(-50%, -50%) rotate(100deg);
+  }
+}
+@keyframes cv-ring-spot-out {
+  to {
+    transform: translate(-50%, -50%) rotate(100deg);
   }
 }
 .cv-bar i {
@@ -448,8 +483,12 @@ textarea.cv-sticky {
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
-  .cv-ring {
-    animation: none;
+  /* Not none: its end takes the ring away. */
+  .cv-ring,
+  .cv-ring.closing,
+  .cv-ring > span,
+  .cv-ring.closing > span {
+    animation-duration: 1ms;
   }
   .cv-other {
     transition: none;
