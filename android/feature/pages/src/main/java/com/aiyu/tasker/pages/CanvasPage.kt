@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -53,9 +55,11 @@ import com.aiyu.tasker.ui.parts.*
 import com.aiyu.tasker.ui.theme.hexColor
 import com.aiyu.tasker.ui.theme.tagHue
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private val COLORS = listOf("", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#7048e8", "#c2255c", "#868e96")
 private val MARKERS = listOf("#ffd43b", "#8ce99a", "#74c0fc", "#faa2c1", "#ffa94d", "#b197fc")
@@ -331,7 +335,13 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
                         if (!first) tools()
                     }
                 }
-                b.ring?.let { ToolRing(b, doc, undo, redo, Ring.at(it, width.value.toDouble(), height.value.toDouble()), Ring.scale(width.value.toDouble(), height.value.toDouble()).toFloat()) }
+                val motion = MaterialTheme.motionScheme
+                val grown = animateFloatAsState(if (b.ring != null) 1f else 0f, if (b.ring != null) motion.defaultSpatialSpec() else motion.defaultEffectsSpec(), label = "ring")
+                val there by remember { derivedStateOf { grown.value > 0f } }
+                // Where it was last, while it closes.
+                var pen by remember { mutableStateOf(b.ring) }
+                b.ring?.let { pen = it }
+                if (b.ring != null || there) pen?.let { ToolRing(b, doc, undo, redo, it, Ring.at(it, width.value.toDouble(), height.value.toDouble()), Ring.scale(width.value.toDouble(), height.value.toDouble()).toFloat()) { grown.value } }
             }
         }
     }
@@ -588,9 +598,13 @@ private fun Options(b: Board, version: Int) {
     }
 }
 
-/** Around the pen: outside the tools, inside what the one in hand can be set to. A colour or a width closes it, as one goes on writing then. */
+/** How far the buttons of the ring swing while it opens: 100 degrees. */
+private const val SWING = 1.75
+
+/** Around the pen: outside the tools, inside what the one in hand can be set to. A colour or a width closes it, as one goes on writing then.
+ *  [grown] goes from 0 to 1 as it opens: it grows out of the [pen] while the buttons swing into their places, and back. `cv-ring` in canvas.css does the same. */
 @Composable
-private fun BoxScope.ToolRing(b: Board, doc: CanvasDoc, undo: Boolean, redo: Boolean, at: Pt, scale: Float) {
+private fun BoxScope.ToolRing(b: Board, doc: CanvasDoc, undo: Boolean, redo: Boolean, pen: Pt, at: Pt, scale: Float, grown: () -> Float) {
     val t = b.tools
     val style = t.style(t.tool)
     val name = stringResource(R.string.cv_tools)
@@ -599,11 +613,20 @@ private fun BoxScope.ToolRing(b: Board, doc: CanvasDoc, undo: Boolean, redo: Boo
     val sizes = if (style != null) SIZES.getValue(t.tool) else if (t.tool == Tool.Eraser) RUBBERS else emptyList()
     val tiny = Modifier.size(34.dp)
     Surface(
-        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset((at.x - Ring.SIZE).dp, (at.y - Ring.SIZE).dp).requiredSize((2 * Ring.SIZE).dp).graphicsLayer { scaleX = scale; scaleY = scale }.noPalm(b).semantics { contentDescription = name },
+        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset((at.x - Ring.SIZE).dp, (at.y - Ring.SIZE).dp).requiredSize((2 * Ring.SIZE).dp).graphicsLayer {
+            val g = grown()
+            scaleX = scale * g; scaleY = scale * g; alpha = (g * 2).coerceIn(0f, 1f)
+            translationX = ((pen.x - at.x) * (1 - g)).dp.toPx(); translationY = ((pen.y - at.y) * (1 - g)).dp.toPx()
+        }.noPalm(b).semantics { contentDescription = name },
         CircleShape, MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            @Composable fun Spot(i: Int, n: Int, r: Double, content: @Composable () -> Unit) = Ring.place(i, n, r).let { Box(Modifier.absoluteOffset(it.x.dp, it.y.dp)) { content() } }
+            @Composable fun Spot(i: Int, n: Int, r: Double, content: @Composable () -> Unit) = Ring.place(i, n, r).let {
+                Box(Modifier.absoluteOffset {
+                    val turn = (grown() - 1) * SWING
+                    IntOffset((it.x * cos(turn) - it.y * sin(turn)).dp.roundToPx(), (it.x * sin(turn) + it.y * cos(turn)).dp.roundToPx())
+                }) { content() }
+            }
             val outer = TOOLS.size + 2
             TOOLS.forEachIndexed { i, tool -> Spot(i, outer, Ring.TOOLS) {
                 Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { b.pick(tool); if (tool == Tool.Select || tool == Tool.Hand || tool == Tool.Text) b.ring = null }
