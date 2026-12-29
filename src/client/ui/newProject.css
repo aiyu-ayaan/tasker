@@ -2,13 +2,13 @@
   position: relative;
 }
 .new-proj-box .new-proj {
-  padding-right: 36px;
+  padding-inline-end: 36px;
 }
 /* Only while a project is being created. */
 .new-proj-set {
   position: absolute;
   top: 6px;
-  right: 3px;
+  inset-inline-end: 3px;
   display: none;
   place-items: center;
   width: 28px;
@@ -57,7 +57,7 @@
 .new-proj-box.first {
   width: min(100%, 340px);
   margin-inline: auto;
-  text-align: left;
+  text-align: start;
 }
 .new-proj-box.first .new-proj {
   border-color: var(--line);

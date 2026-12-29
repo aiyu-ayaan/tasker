@@ -42,7 +42,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .ask-ai-list button:hover:not(:disabled),

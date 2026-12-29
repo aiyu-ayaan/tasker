@@ -26,7 +26,7 @@
   position: static;
   width: auto;
   height: 100%;
-  border-left: 0;
+  border-inline-start: 0;
   box-shadow: none;
 }
 
@@ -54,11 +54,15 @@
     visibility: hidden;
   }
 
+  html[dir='rtl'] .app.side-collapsed .side {
+    transform: translateX(100%);
+  }
+
   .side-grip {
     position: fixed;
     top: 0;
     bottom: 0;
-    left: calc(var(--side-w) - 3px);
+    inset-inline-start: calc(var(--side-w) - 3px);
     width: 6px;
     z-index: 10;
     cursor: col-resize;
@@ -161,7 +165,8 @@
   overflow-x: hidden;
   /* Out to the edge, so that the scrollbar stands there; the room is kept, so that nothing jumps. */
   margin: 0 -12px;
-  padding: 0 2px 16px 12px;
+  padding-block: 0 16px;
+  padding-inline: 12px 2px;
   scrollbar-gutter: stable;
   /* Rows fade out where the list goes on, instead of being cut in half. */
   -webkit-mask-image: linear-gradient(to top, transparent, #000 16px);
@@ -177,13 +182,14 @@
   align-items: center;
   gap: 9px;
   min-width: 0;
-  padding: 0 4px 0 8px;
+  padding-block: 0 0;
+  padding-inline: 8px 4px;
   font: 700 19px/1 var(--display);
   letter-spacing: -0.01em;
 }
 
 .brand-actions {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -246,7 +252,7 @@
   border-radius: 6px;
   background: none;
   color: var(--ink);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -264,7 +270,7 @@
 }
 
 .nav-i .n {
-  margin-left: auto;
+  margin-inline-start: auto;
   font: 12px var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -276,7 +282,7 @@
 
 /* Das Bild eines Labels aus dem Designbuch, klein vor der Zahl. */
 .nav-i .lbl-pic {
-  margin-left: auto;
+  margin-inline-start: auto;
   width: 22px;
   height: 14px;
   border-radius: 3px;
@@ -284,7 +290,7 @@
   opacity: 0.85;
 }
 .nav-i .lbl-pic + .n {
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 /* Statusfilter: das Zeichen in der Farbe des Status, wie in der Zeile. */
@@ -323,7 +329,7 @@
 /* „⋯“ am Projekt: erscheint beim Überfahren und verdeckt dann den Zähler. */
 .nav-more {
   position: absolute;
-  right: 4px;
+  inset-inline-end: 4px;
   top: 50%;
   transform: translateY(-50%);
   width: 24px;
@@ -358,12 +364,12 @@
 .note-row .nav-i,
 .proj-row .nav-i,
 .page-new {
-  padding-left: calc(22px + var(--d) * 16px);
+  padding-inline-start: calc(22px + var(--d) * 16px);
 }
 /* "All projects", a shared page and the new project have no caret but keep its column. */
 .nav-tree > .nav-i,
 .nav-tree .new-proj {
-  padding-left: 22px;
+  padding-inline-start: 22px;
 }
 /* A dot takes the room of a page icon, so that both stand in one line. */
 .nav-tree .nav-i > .dot {
@@ -374,7 +380,7 @@
 .note-row:has(:focus-visible) .nav-i,
 .proj-row:hover .nav-i,
 .proj-row:has(:focus-visible) .nav-i {
-  padding-right: 54px;
+  padding-inline-end: 54px;
 }
 .note-ico {
   display: inline-grid;
@@ -385,7 +391,7 @@
   color: var(--faint);
 }
 .nav-i .note-ico {
-  margin-right: -2px;
+  margin-inline-end: -2px;
 }
 .note-caret {
   display: grid;
@@ -407,6 +413,9 @@
 }
 .note-caret[aria-expanded='true'] svg {
   rotate: 90deg;
+}
+html[dir='rtl'] .note-caret svg {
+  scale: -1 1;
 }
 /* Folded pages stay in the document (inert), so that opening and closing can move. */
 .fold {
@@ -430,14 +439,15 @@
 .note-kids > div::before {
   content: '';
   position: absolute;
-  inset: 0 auto 4px calc(10px + var(--d) * 16px);
+  inset-block: 0 4px;
+  inset-inline: calc(10px + var(--d) * 16px) auto;
   width: 1px;
   background: var(--line-strong);
 }
 .note-row .note-caret,
 .proj-row .note-caret {
   position: absolute;
-  left: calc(2px + var(--d) * 16px);
+  inset-inline-start: calc(2px + var(--d) * 16px);
   top: 50%;
   transform: translateY(-50%);
 }
@@ -445,13 +455,13 @@
   outline-offset: -2px;
 }
 .nav-more.note-add {
-  right: 28px;
+  inset-inline-end: 28px;
 }
 /* Touch shows both buttons all the time, so the title keeps clear of them. */
 @media (hover: none) {
   .note-row .nav-i,
   .proj-row .nav-i {
-    padding-right: 58px;
+    padding-inline-end: 58px;
   }
 }
 
@@ -479,7 +489,7 @@
   }
 
   .nav-i .n {
-    margin-right: 22px;
+    margin-inline-end: 22px;
   }
 }
 
@@ -539,7 +549,7 @@
 
 .hash.mk {
   width: 16px;
-  margin-left: -3px;
+  margin-inline-start: -3px;
   font-size: 13px;
 }
 
@@ -561,7 +571,7 @@
   border-radius: 8px;
   background: none;
   color: var(--ink);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -693,7 +703,10 @@
   gap: 7px;
   padding: 8px 4px 13px;
   border: 0;
-  border-radius: 6px 6px 0 0;
+  border-start-start-radius: 6px;
+  border-start-end-radius: 6px;
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
   background: none;
   color: var(--muted);
   font-weight: 500;
@@ -723,7 +736,7 @@
   .tabs {
     flex: 1 1 0;
     align-self: flex-end;
-    margin-left: 8px;
+    margin-inline-start: 8px;
   }
 
   .tab {
@@ -741,7 +754,7 @@
   display: none;
 }
 #live-slot {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .tab:hover {
@@ -792,7 +805,7 @@
 @media (min-width: 901px) {
   .back-btn,
   .mhead > .menu-btn {
-    margin-right: -8px;
+    margin-inline-end: -8px;
   }
 }
 
@@ -807,7 +820,7 @@
 .head-icon .count {
   position: absolute;
   top: -6px;
-  right: -6px;
+  inset-inline-end: -6px;
   min-width: 16px;
   padding: 0 4px;
   border-radius: 999px;
@@ -829,7 +842,7 @@
 .seg button {
   padding: 5px 10px;
   border: 0;
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
   background: none;
   color: inherit;
   font-size: 13px;
@@ -837,7 +850,7 @@
 }
 
 .seg button:last-child {
-  border-right: 0;
+  border-inline-end: 0;
 }
 
 .seg button:hover {
@@ -974,7 +987,7 @@
 
 .dlg-foot {
   margin: 14px 0 0;
-  text-align: right;
+  text-align: end;
 }
 
 .clash {
@@ -1019,7 +1032,7 @@
 
 .clash-waiting {
   position: fixed;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   z-index: 40;
   box-shadow: var(--shadow);
@@ -1245,7 +1258,7 @@
   min-height: 32px;
   padding-top: 4px;
   padding-bottom: 4px;
-  padding-right: 10px;
+  padding-inline-end: 10px;
   cursor: default;
   user-select: none;
 }
@@ -1299,8 +1312,8 @@
 .row.dz-after::after {
   content: '';
   position: absolute;
-  left: calc(46px + var(--d, 0) * 26px);
-  right: 8px;
+  inset-inline-start: calc(46px + var(--d, 0) * 26px);
+  inset-inline-end: 8px;
   height: 2px;
   background: var(--accent);
   border-radius: 2px;
@@ -1346,24 +1359,24 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 
 .list .task-row .prio-gut {
   position: absolute;
-  left: 36px;
+  inset-inline-start: 36px;
   top: 0;
   bottom: 0;
   width: 46px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 
 .mk-emoji {
   flex: none;
-  margin-right: -2px;
+  margin-inline-end: -2px;
   font-size: 14px;
   line-height: 1;
 }
@@ -1376,12 +1389,12 @@
 
 .list .task-row .tags {
   position: absolute;
-  left: var(--tagcol);
+  inset-inline-start: var(--tagcol);
   top: 0;
   bottom: 0;
   max-width: calc(100% - var(--tagcol) - 110px);
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--line);
   justify-content: flex-start;
   overflow: hidden;
   flex-wrap: nowrap;
@@ -1393,14 +1406,14 @@
 }
 
 .list .task-row .meta {
-  margin-left: auto;
+  margin-inline-start: auto;
   align-self: stretch;
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--line);
 }
 
 .prio-none {
-  padding-left: 4px;
+  padding-inline-start: 4px;
   color: var(--faint);
 }
 
@@ -1432,7 +1445,7 @@
   cursor: pointer;
   border-radius: 5px;
   padding: 3px 5px;
-  margin-left: -5px;
+  margin-inline-start: -5px;
 }
 
 .list .task-row .cell:hover {
@@ -1462,7 +1475,7 @@
   flex: none;
   display: grid;
   place-items: center;
-  margin-left: -3px;
+  margin-inline-start: -3px;
   padding: 0;
   border: none;
   border-radius: 5px;
@@ -1659,7 +1672,7 @@ button.caret:hover {
   /* Über der Spalte Labels, die sonst durchscheint. */
   position: relative;
   z-index: 2;
-  padding-right: 4px;
+  padding-inline-end: 4px;
   border-radius: 6px;
   background: var(--surface);
 }
@@ -1852,7 +1865,7 @@ textarea.title-edit {
 
 .pts {
   min-width: 30px;
-  text-align: right;
+  text-align: end;
   font: 400 12px/1 var(--body);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -2012,7 +2025,7 @@ textarea.title-edit {
 
 .detail {
   background: var(--surface);
-  border-left: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
   overflow: auto;
   padding: 16px 24px 32px;
   container: detail / inline-size;
@@ -2113,7 +2126,8 @@ textarea.title-edit {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 3px 3px 10px;
+  padding-block: 3px 3px;
+  padding-inline: 10px 3px;
   border: 1px solid color-mix(in srgb, var(--ai) 35%, var(--line));
   border-radius: 10px;
   background: linear-gradient(
@@ -2204,7 +2218,7 @@ textarea.title-edit {
   height: 10px;
   border-radius: 50%;
   border: 2px solid currentColor;
-  border-right-color: transparent;
+  border-inline-end-color: transparent;
   animation: d-spin 0.8s linear infinite;
 }
 
@@ -2458,7 +2472,7 @@ button.prop:hover {
   display: inline-flex;
   align-items: center;
   flex: none;
-  margin-left: -2px;
+  margin-inline-start: -2px;
 }
 
 .prio-ico.p1 {
@@ -2479,7 +2493,7 @@ button.prop:hover {
 
 .list .task-row .prio-gut .prio-ico,
 .prop .prio-ico {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 .prop.date {
@@ -2530,7 +2544,8 @@ button.prop:hover {
   color: inherit;
   opacity: 0.6;
   cursor: pointer;
-  padding: 0 0 0 2px;
+  padding-block: 0 0;
+  padding-inline: 2px 0;
   font: inherit;
 }
 
@@ -2550,7 +2565,7 @@ button.prop:hover {
   transition: background 0.15s;
   border: 0;
   background: none;
-  text-align: left;
+  text-align: start;
   width: calc(100% + 36px);
   display: block;
   color: inherit;
@@ -2574,7 +2589,7 @@ button.prop:hover {
 .d-card.drop-ready::after {
   content: 'Bild hier ablegen – es kommt ans Ende';
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   bottom: 10px;
   padding: 3px 8px;
   border-radius: 6px;
@@ -2680,7 +2695,7 @@ button.prop:hover {
 
 .md ul,
 .md ol {
-  padding-left: 20px;
+  padding-inline-start: 20px;
   margin: 0 0 10px;
 }
 
@@ -2688,14 +2703,14 @@ button.prop:hover {
 .md li:has(> input),
 .md li:has(> p:first-child > input:first-child) {
   list-style: none;
-  margin-left: -18px;
+  margin-inline-start: -18px;
   /* Folgezeilen stehen unter dem Text, nicht unter der Checkbox. */
-  padding-left: 24px;
+  padding-inline-start: 24px;
 }
 
 .md li > input.md-cb:first-child,
 .md li > p:first-child > input.md-cb:first-child {
-  margin-left: -20px;
+  margin-inline-start: -20px;
 }
 
 .md code {
@@ -2746,15 +2761,15 @@ button.prop:hover {
 
 .md blockquote {
   margin: 0 0 10px;
-  padding-left: 12px;
-  border-left: 2px solid var(--line);
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--line);
   color: var(--muted);
 }
 
 /* Blocks with a sign, as in the editor (design.css). */
 .md blockquote.callout {
   padding: 10px 14px;
-  border-left: 0;
+  border-inline-start: 0;
   border-radius: 8px;
   background: var(--sunk);
   color: inherit;
@@ -2768,14 +2783,14 @@ button.prop:hover {
 .md .toggle-arrow {
   display: inline-block;
   width: 10px;
-  margin-left: -18px;
+  margin-inline-start: -18px;
   color: var(--muted);
 }
 .md ul.page-cols {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 28px;
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
 }
 .md ul.page-cols > li {
@@ -2792,9 +2807,13 @@ button.prop:hover {
 
 /* Blockiert-Block (`!> Grund`): wie ein Zitat, aber rot – dezenter Grund, roter Text. */
 .md blockquote.md-blocked {
-  padding: 6px 10px 6px 12px;
-  border-left: 3px solid var(--bad);
-  border-radius: 0 6px 6px 0;
+  padding-block: 6px 6px;
+  padding-inline: 12px 10px;
+  border-inline-start: 3px solid var(--bad);
+  border-start-start-radius: 0;
+  border-start-end-radius: 6px;
+  border-end-end-radius: 6px;
+  border-end-start-radius: 0;
   background: color-mix(in srgb, var(--bad) 9%, transparent);
   color: var(--bad);
 }
@@ -2843,7 +2862,7 @@ button.prop:hover {
   /* Auch eine leere Zeile ist eine Zeile hoch. */
   height: 1.45em;
   vertical-align: top;
-  text-align: left;
+  text-align: start;
   overflow-wrap: normal;
 }
 
@@ -2860,7 +2879,7 @@ button.prop:hover {
 
 .md th[align='right'],
 .md td[align='right'] {
-  text-align: right;
+  text-align: end;
 }
 
 /* Trennlinie: dünn und gedämpft. */
@@ -2885,8 +2904,8 @@ button.prop:hover {
 /* Frage-Zeilen (`- ? Frage`): ein Kästchen in der Farbe von „Unklar“ statt des Punkts. */
 .md li.md-q-li {
   list-style: none;
-  margin-left: -18px;
-  padding-left: 24px;
+  margin-inline-start: -18px;
+  padding-inline-start: 24px;
 }
 
 .md-q {
@@ -2894,7 +2913,8 @@ button.prop:hover {
   place-items: center;
   width: 14px;
   height: 14px;
-  margin: 0 6px 0 -22px;
+  margin-block: 0 0;
+  margin-inline: -22px 6px;
   padding: 0;
   vertical-align: middle;
   /* „middle“ zielt etwas unter die Textmitte – so sitzt es auf Höhe der Schrift. */
@@ -2951,7 +2971,7 @@ button.prop:hover {
 .md-cb-sub {
   position: absolute;
   top: 1px;
-  right: 0;
+  inset-inline-end: 0;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
@@ -3423,7 +3443,7 @@ button.prop:hover {
   border: 0;
   background: none;
   border-radius: 6px;
-  text-align: left;
+  text-align: start;
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -3447,7 +3467,7 @@ button.prop:hover {
 }
 
 .child .mk-emoji {
-  margin-right: 6px;
+  margin-inline-end: 6px;
 }
 
 .minicheck {
@@ -3500,7 +3520,7 @@ button.prop:hover {
 }
 
 .dep .x {
-  margin-left: auto;
+  margin-inline-start: auto;
   border: 0;
   background: none;
   color: var(--faint);
@@ -3523,7 +3543,7 @@ button.prop:hover {
 }
 
 .dep .via {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 11px;
   color: var(--faint);
 }
@@ -3599,7 +3619,7 @@ button.prop:hover {
   background: none;
   color: inherit;
   border-radius: 6px;
-  text-align: left;
+  text-align: start;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -3653,8 +3673,9 @@ button.prop:hover {
 }
 
 .d-card > .d-tools {
-  float: right;
-  margin: -6px -10px 4px 12px;
+  float: inline-end;
+  margin-block: -6px 4px;
+  margin-inline: 12px -10px;
   opacity: 0;
   transition: opacity 0.12s;
 }
@@ -3671,7 +3692,8 @@ button.prop:hover {
 }
 
 .d-tools.in-editor {
-  margin: 0 0 6px -4px;
+  margin-block: 0 6px;
+  margin-inline: -4px 0;
 }
 
 .d-tool {
@@ -3723,7 +3745,7 @@ button.prop:hover {
   .detail {
     position: fixed;
     top: 0;
-    right: 0;
+    inset-inline-end: 0;
     bottom: 0;
     width: min(520px, calc(100vw - var(--side-w)));
     z-index: 20;
@@ -3773,7 +3795,7 @@ button.prop:hover {
   background: none;
   color: inherit;
   border-radius: 6px;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
   font: inherit;
   cursor: pointer;
@@ -3793,13 +3815,13 @@ button.prop:hover {
 }
 
 .ctx-i .arrow {
-  margin-left: auto;
-  padding-left: 16px;
+  margin-inline-start: auto;
+  padding-inline-start: 16px;
   color: var(--faint);
 }
 
 .ctx-i kbd {
-  margin-left: 16px;
+  margin-inline-start: 16px;
   border: 0;
   background: none;
   padding: 0;
@@ -3976,7 +3998,7 @@ button.prop:hover {
 }
 
 .ref-no {
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 1px 6px;
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -4024,7 +4046,7 @@ button.prop:hover {
   border-radius: 6px;
   background: none;
   color: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -4461,7 +4483,7 @@ button.prop:hover {
 
 .tl-sub {
   margin-top: 3px;
-  padding-left: 17px;
+  padding-inline-start: 17px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -4533,7 +4555,7 @@ button.prop:hover {
 }
 
 .tl-group > .tl-row:not(.tl-grouphead) > div:first-child {
-  padding-left: 14px;
+  padding-inline-start: 14px;
 }
 
 .tl-band {
@@ -4617,13 +4639,13 @@ button.prop:hover {
 
 /* Zusammenhängende Auswahl wirkt wie ein Block: innere Ecken gerade. */
 .list .row.multi + .row.multi {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
 }
 
 .list .row.multi:has(+ .row.multi) {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .list.has-multi {
@@ -4642,7 +4664,8 @@ button.prop:hover {
   gap: 4px;
   width: max-content;
   max-width: calc(100vw - 32px);
-  padding: 6px 6px 6px 14px;
+  padding-block: 6px 6px;
+  padding-inline: 14px 6px;
   border-radius: 12px;
   background: var(--ink);
   color: var(--bg);
@@ -4681,7 +4704,7 @@ button.prop:hover {
 
 .bulk-btn[aria-haspopup]::after {
   content: '▾';
-  margin-left: 5px;
+  margin-inline-start: 5px;
   opacity: 0.6;
   font-size: 11px;
 }
@@ -4691,7 +4714,7 @@ button.prop:hover {
 }
 
 .bulk .bulk-close {
-  margin-left: 2px;
+  margin-inline-start: 2px;
   color: var(--bg);
 }
 
@@ -4735,7 +4758,7 @@ body:has(.bulk) .toast {
   background: none;
   padding: 0;
   font: 600 15px/1.3 var(--display);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4749,7 +4772,7 @@ body:has(.bulk) .toast {
 }
 
 .mcard-where {
-  margin-left: auto;
+  margin-inline-start: auto;
   max-width: 40%;
   font-size: 11px;
   color: var(--faint);
@@ -4836,13 +4859,18 @@ body:has(.bulk) .toast {
 
   .side {
     position: fixed;
-    inset: 0 auto 0 0;
+    inset-block: 0 0;
+    inset-inline: 0 auto;
     width: 270px;
     z-index: 30;
     transform: translateX(-105%);
     transition: transform 260ms var(--ease);
     box-shadow: var(--shadow);
     padding-top: calc(18px + env(safe-area-inset-top, 0px));
+  }
+
+  html[dir='rtl'] .side {
+    transform: translateX(105%);
   }
 
   .app.side-open .side {
@@ -4963,7 +4991,7 @@ body:has(.bulk) .toast {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
   background: var(--surface);
 }
 
@@ -5244,7 +5272,7 @@ body:has(.bulk) .toast {
   }
 
   .graph-list {
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--line);
   }
 
@@ -5510,16 +5538,20 @@ body:has(.bulk) .toast {
    einer Aufgabe tritt er zur Seite und macht dem Ablage-Panel Platz – die
    Spalte bleibt, damit die Liste nicht springt. */
 
+html[dir='rtl'] {
+  --detail-shift: -32px;
+}
+
 @keyframes detail-in {
   from {
-    transform: translateX(32px);
+    transform: translateX(var(--detail-shift, 32px));
     opacity: 0;
   }
 }
 
 @keyframes detail-out {
   to {
-    transform: translateX(32px);
+    transform: translateX(var(--detail-shift, 32px));
     opacity: 0;
   }
 }
@@ -5547,8 +5579,8 @@ body:has(.bulk) .toast {
 .detail.page-pane {
   display: flex;
   flex-direction: column;
-  padding-left: 0;
-  padding-right: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
   padding-bottom: 0;
   overflow: hidden;
   background: var(--bg);
@@ -5557,7 +5589,8 @@ body:has(.bulk) .toast {
 .d-back {
   display: block;
   max-width: 100%;
-  margin: -6px 0 10px -6px;
+  margin-block: -6px 10px;
+  margin-inline: -6px 0;
   padding: 4px 6px;
   border: 0;
   border-radius: 6px;
@@ -5576,7 +5609,7 @@ body:has(.bulk) .toast {
 
 /* Beim Ziehen: erst geht der Inspektor, dann kommt das Panel – danach umgekehrt. */
 .app.drag-panel > .detail {
-  transform: translateX(32px);
+  transform: translateX(var(--detail-shift, 32px));
   opacity: 0;
   pointer-events: none;
   transition:
@@ -5589,7 +5622,7 @@ body:has(.bulk) .toast {
 .drop-panel {
   position: fixed;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   bottom: 0;
   z-index: 35;
   display: flex;
@@ -5598,13 +5631,18 @@ body:has(.bulk) .toast {
   padding: 16px 14px;
   overflow: auto;
   background: var(--surface);
-  border-left: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
   box-shadow: var(--shadow);
-  transform: translateX(calc(100% + 24px));
+  --drop-out: calc(100% + 24px);
+  transform: translateX(var(--drop-out));
   visibility: hidden;
   transition:
     transform 200ms ease-in,
     visibility 0s linear 200ms;
+}
+
+html[dir='rtl'] .drop-panel {
+  --drop-out: calc(-100% - 24px);
 }
 
 .drop-panel.in {
@@ -5713,7 +5751,7 @@ body:has(.bulk) .toast {
 }
 
 .dp-hint kbd {
-  margin-right: 4px;
+  margin-inline-end: 4px;
 }
 
 /* ------------------------------------------------------------- Movement
@@ -5829,7 +5867,7 @@ body:has(.bulk) .toast {
 
 .app.alone .mhead > .btn {
   order: 1;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 @media (max-width: 600px) {
@@ -5862,7 +5900,7 @@ body:has(.bulk) .toast {
   display: grid;
   gap: 6px;
   margin: 0 0 14px;
-  padding-left: 18px;
+  padding-inline-start: 18px;
 }
 .enc-locked {
   margin: 12px 16px;
@@ -5937,7 +5975,7 @@ body:has(.bulk) .toast {
 /* In line with the words of the choice, not with its circle. */
 .gh-when select:not(:first-child),
 .gh fieldset > .pf-hint {
-  margin-left: 24px;
+  margin-inline-start: 24px;
 }
 .gh .share-warn,
 .gh .login-err {
@@ -6023,7 +6061,7 @@ body:has(.bulk) .toast {
   background: none;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .gh-repos button:hover {
@@ -6048,7 +6086,7 @@ body:has(.bulk) .toast {
 /* The questions about usage data and feedback, and the colours of the form for it. */
 .dwell-card {
   position: fixed;
-  right: 20px;
+  inset-inline-end: 20px;
   bottom: 20px;
   z-index: 30;
   width: min(340px, calc(100vw - 32px));
@@ -6080,4 +6118,14 @@ dwell-feedback {
   --dwell-accent: var(--accent);
   --dwell-on-accent: var(--surface);
   --dwell-font: var(--body);
+}
+
+/* Directional chrome in right-to-left scripts. */
+html[dir='rtl'] .side-close svg,
+html[dir='rtl'] .menu-btn svg,
+html[dir='rtl'] .back-btn svg,
+html[dir='rtl'] .caret > svg,
+html[dir='rtl'] .hier-toggle > svg,
+html[dir='rtl'] .ctx-i .arrow {
+  scale: -1 1;
 }

@@ -11,7 +11,8 @@
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, 142px);
-  padding: 8px 4px 14px 23px;
+  padding-block: 8px 14px;
+  padding-inline: 23px 4px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -105,7 +106,8 @@
 
 /* Die Schublade unter dem Raster: die Unteraufgaben einer Karte. */
 .cdrawer {
-  margin: 6px 8px 10px calc(23px + var(--depth, 0) * 18px);
+  margin-block: 6px 10px;
+  margin-inline: calc(23px + var(--depth, 0) * 18px) 8px;
   padding: 6px 6px 2px;
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
@@ -121,7 +123,8 @@
 }
 
 .cdrawer .cdrawer {
-  margin: 0 0 8px calc(var(--depth, 0) * 18px);
+  margin-block: 0 8px;
+  margin-inline: calc(var(--depth, 0) * 18px) 0;
   border-style: dashed;
   background: var(--surface);
 }
@@ -142,7 +145,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 2px 6px;
+  margin-block: 0 2px;
+  margin-inline: 6px 0;
   font: 600 12px/1.4 var(--body);
   color: var(--accent);
 }
@@ -229,11 +233,11 @@
 }
 
 .tcard-cell.dz-before::before {
-  left: -1.5px;
+  inset-inline-start: -1.5px;
 }
 
 .tcard-cell.dz-after::after {
-  right: -1.5px;
+  inset-inline-end: -1.5px;
 }
 
 /* Die beiden Karten an der Einfügemarke weichen zur Seite, als machten sie
@@ -346,7 +350,10 @@
   padding: 8px 10px 10px;
   background: color-mix(in srgb, var(--surface) 75%, transparent);
   border-top: 1px solid var(--line);
-  border-radius: 0 0 10px 10px;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 10px;
+  border-end-start-radius: 10px;
 }
 
 /* Der Fuß trägt die Farbe des Status (Wunsch des Nutzers); „Offen“ und „Bereit“
@@ -379,7 +386,7 @@
 }
 
 .tcard-badges {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -465,7 +472,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: -4px;
+  margin-inline-start: -4px;
   padding: 2px 4px;
   border: 0;
   border-radius: 5px;
@@ -528,7 +535,7 @@
 }
 
 .status-line > .m-row[data-r='cover'] {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 /* Kopfleiste – gestaltet wie der Fuß. Trägt nur noch das ◆ der Milestones auf
@@ -543,7 +550,10 @@
   padding: 5px 10px;
   background: color-mix(in srgb, var(--surface) 75%, transparent);
   border-bottom: 1px solid var(--line);
-  border-radius: 10px 10px 0 0;
+  border-start-start-radius: 10px;
+  border-start-end-radius: 10px;
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
   font: 600 12px/1.2 var(--body);
   color: var(--muted);
 }
@@ -679,4 +689,36 @@
   padding: 0 2px;
   -webkit-text-stroke: 0;
   text-shadow: none;
+}
+
+html[dir='rtl'] .tstack-edge:nth-of-type(1) {
+  transform: translate(-6px, 6px) rotate(-2deg);
+}
+html[dir='rtl'] .tstack-edge:nth-of-type(2) {
+  transform: translate(-3px, 3px) rotate(1deg);
+}
+html[dir='rtl'] .tcard-cell.dz-before .tstack-edge,
+html[dir='rtl'] .tcard-cell.dz-after + .tcard-cell .tstack-edge {
+  translate: -10px 0;
+}
+html[dir='rtl'] .tcard-cell.dz-after .tstack-edge,
+html[dir='rtl'] .tcard-cell:has(+ .tcard-cell.dz-before) .tstack-edge {
+  translate: 10px 0;
+}
+html[dir='rtl'] .tcard-cell.dz-before .tcard,
+html[dir='rtl'] .tcard-cell.dz-after + .tcard-cell .tcard {
+  transform: translateX(-10px);
+}
+html[dir='rtl'] .tcard-cell.dz-after .tcard,
+html[dir='rtl'] .tcard-cell:has(+ .tcard-cell.dz-before) .tcard {
+  transform: translateX(10px);
+}
+@keyframes card-fan-rtl {
+  from {
+    opacity: 0;
+    transform: translate(24px, -14px) rotate(6deg) scale(0.9);
+  }
+}
+html[dir='rtl'] .cfan {
+  animation-name: card-fan-rtl;
 }

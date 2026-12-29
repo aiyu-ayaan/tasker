@@ -225,7 +225,7 @@ kbd {
 
 .linkish {
   color: var(--accent);
-  text-align: left;
+  text-align: start;
 }
 
 .boot {
@@ -435,7 +435,7 @@ dd {
 }
 h1 > .provider-icon,
 b > .provider-icon {
-  margin-right: 8px;
+  margin-inline-end: 8px;
 }
 h1 > .provider-icon {
   vertical-align: -0.08em;
@@ -577,4 +577,12 @@ a.login-go {
   background: var(--surface);
   color: var(--ink);
   font: 600 0.88em/1.6 var(--body);
+}
+
+/* A lone sign before a label points the way the text runs. */
+.flip-rtl {
+  display: inline-block;
+}
+html[dir='rtl'] .flip-rtl {
+  scale: -1 1;
 }

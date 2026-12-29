@@ -23,8 +23,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 .book .scroller {
   flex: 1;
@@ -155,11 +155,11 @@
   color: var(--ink);
 }
 .book .toc-row.l2 {
-  padding-left: 22px;
+  padding-inline-start: 22px;
   font-size: 12.5px;
 }
 .book .toc-row.l3 {
-  padding-left: 38px;
+  padding-inline-start: 38px;
   font-size: 12px;
 }
 .book .toc-row.l1 {
@@ -173,7 +173,7 @@
 .book .toc-row .num {
   font: 11px var(--body);
   color: var(--faint);
-  margin-right: 4px;
+  margin-inline-end: 4px;
   font-variant-numeric: tabular-nums;
 }
 .book .toc-row .t {
@@ -221,7 +221,7 @@
 }
 .book .drop-ind {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 8px;
   height: 2px;
   background: var(--accent);
   border-radius: 2px;
@@ -231,7 +231,7 @@
 .book .drop-ind::after {
   content: attr(data-label);
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: -9px;
   font-size: 10.5px;
   background: var(--accent);
@@ -262,7 +262,8 @@
 .book .toc-empty {
   color: var(--faint);
   font-size: 12.5px;
-  padding: 10px 8px 2px 29px;
+  padding-block: 10px 2px;
+  padding-inline: 29px 8px;
   line-height: 1.5;
 }
 .book .mat {
@@ -291,8 +292,8 @@
 .book .bg-cover {
   position: absolute;
   top: 0;
-  left: -40px;
-  right: -40px;
+  inset-inline-start: -40px;
+  inset-inline-end: -40px;
   z-index: -1;
   pointer-events: none;
 }
@@ -435,7 +436,7 @@
   gap: 10px;
 }
 .book .tpl {
-  text-align: left;
+  text-align: start;
   border: 1px solid var(--line);
   background: var(--bg);
   border-radius: 10px;
@@ -458,7 +459,7 @@
 }
 .book .tpl ol {
   margin: 6px 0 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   color: var(--faint);
   font-size: 12px;
   line-height: 1.5;
@@ -604,7 +605,7 @@
 :is(.book, .live-text) .pm ul,
 :is(.book, .live-text) .pm ol {
   margin: 0 0 12px;
-  padding-left: 22px;
+  padding-inline-start: 22px;
 }
 :is(.book, .live-text) .pm li > p {
   margin: 0 0 4px;
@@ -616,7 +617,7 @@
 :is(.book, .live-text) .pm li.todo::before {
   content: '';
   position: absolute;
-  left: -20px;
+  inset-inline-start: -20px;
   top: calc((1lh - 12px) / 2);
   width: 12px;
   height: 12px;
@@ -632,7 +633,7 @@
 :is(.book, .live-text) .pm li.todo.on::after {
   content: '';
   position: absolute;
-  left: -20px;
+  inset-inline-start: -20px;
   top: calc((1lh - 12px) / 2);
   width: 12px;
   height: 12px;
@@ -655,13 +656,13 @@
 }
 :is(.book, .live-text) .pm blockquote {
   margin: 0 0 12px;
-  padding-left: 12px;
-  border-left: 3px solid var(--line-strong);
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--line-strong);
   color: var(--muted);
 }
 :is(.book, .live-text) .pm blockquote.callout {
   padding: 10px 14px;
-  border-left: 0;
+  border-inline-start: 0;
   border-radius: 8px;
   background: var(--sunk);
   color: inherit;
@@ -674,7 +675,7 @@
   list-style: none;
 }
 :is(.book, .live-text) .pm li.toggle > p:first-child {
-  margin-left: -20px;
+  margin-inline-start: -20px;
 }
 :is(.book, .live-text) .pm .toggle-arrow {
   display: inline-block;
@@ -717,7 +718,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px 28px;
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
 }
 :is(.book, .live-text) .pm ul.page-cols > li {
@@ -762,7 +763,7 @@
   color: var(--ink);
 }
 :is(.book, .live-text) .pm .math-src:not(.away) + span.math-out {
-  margin-left: 6px;
+  margin-inline-start: 6px;
   opacity: 0.6;
 }
 :is(.book, .live-text) .pm .math-out.bad,
@@ -780,8 +781,9 @@
 /* The text of another page, below its title. */
 :is(.book, .live-text) .pm .synced-view {
   margin: -4px 0 14px;
-  padding: 2px 0 2px 14px;
-  border-left: 2px solid var(--accent);
+  padding-block: 2px 2px;
+  padding-inline: 14px 0;
+  border-inline-start: 2px solid var(--accent);
   white-space: normal;
 }
 :is(.book, .live-text) .pm .synced-view .pm {
@@ -808,7 +810,7 @@
 }
 :is(.book, .live-text) .pm p.file-line.file a::before {
   content: '⤓';
-  margin-right: 8px;
+  margin-inline-end: 8px;
   color: var(--muted);
 }
 :is(.book, .live-text) .pm p.file-line.file a:hover {
@@ -848,7 +850,7 @@
   background: none;
   color: var(--muted);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 :is(.book, .live-text) .pm .toc-list button:hover {
@@ -877,7 +879,7 @@
   padding: 4px 9px;
   min-width: 3em;
   vertical-align: top;
-  text-align: left;
+  text-align: start;
   position: relative;
 }
 :is(.book, .live-text) .pm tr:first-child > * {
@@ -891,7 +893,7 @@
 }
 :is(.book, .live-text) .pm th[style*='right'],
 :is(.book, .live-text) .pm td[style*='right'] {
-  text-align: right;
+  text-align: end;
 }
 :is(.book, .live-text) .pm .selectedCell::after {
   content: '';
@@ -977,7 +979,7 @@
   display: inline-block;
   width: 0.7em;
   height: 0.7em;
-  margin-right: 5px;
+  margin-inline-end: 5px;
   border: 1.5px solid var(--faint);
   border-radius: 50%;
   vertical-align: -0.03em;
@@ -1032,7 +1034,7 @@
 .book sup.linked-ref {
   font: 500 10.5px var(--body);
   color: var(--info);
-  margin-left: 2px;
+  margin-inline-start: 2px;
   cursor: pointer;
   user-select: none;
   font-variant-numeric: tabular-nums;
@@ -1083,7 +1085,7 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   margin-top: 3px;
   color: var(--muted);
 }
@@ -1105,9 +1107,12 @@
 }
 
 .book .dec {
-  border-left: 3px solid var(--accent);
+  border-inline-start: 3px solid var(--accent);
   background: var(--surface);
-  border-radius: 0 8px 8px 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+  border-end-start-radius: 0;
   padding: 8px 12px;
   margin: 0 0 14px;
   font: 14px/1.5 var(--body);
@@ -1166,7 +1171,7 @@
 :is(.book, .live-text) .sec-tools {
   position: absolute;
   top: 4px;
-  right: 0;
+  inset-inline-end: 0;
   display: flex;
   gap: 1px;
   padding: 2px;
@@ -1231,7 +1236,10 @@
   padding: 6px 10px;
   border-bottom: 1px solid var(--line);
   background: var(--sunk);
-  border-radius: 10px 10px 0 0;
+  border-start-start-radius: 10px;
+  border-start-end-radius: 10px;
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
 }
 .book .cat-head b {
   font-family: var(--display);
@@ -1252,7 +1260,7 @@
   border-collapse: collapse;
 }
 .book .cat th {
-  text-align: left;
+  text-align: start;
   font-weight: 600;
   font-size: 12px;
   color: var(--faint);
@@ -1276,7 +1284,7 @@
   font-size: 12px;
 }
 .book .cat th.num .th-in {
-  text-align: right;
+  text-align: end;
 }
 .book .cat .th-more {
   border: 0;
@@ -1334,7 +1342,7 @@
   align-items: stretch;
 }
 .book .cat .col-acts button {
-  text-align: left;
+  text-align: start;
   font-size: 12.5px;
 }
 .book .cat .col-acts button:hover:not([disabled]) {
@@ -1358,7 +1366,7 @@
 }
 .book .cat th.num,
 .book .cat td.num {
-  text-align: right;
+  text-align: end;
   font-family: var(--body);
   font-variant-numeric: tabular-nums;
 }
@@ -1390,7 +1398,7 @@
   background: var(--hover);
 }
 .book .cat td.num .cat-in {
-  text-align: right;
+  text-align: end;
 }
 .book .cat .cat-in.who {
   font-weight: 500;
@@ -1425,7 +1433,7 @@
 }
 .book .cat .cat-pic {
   position: absolute;
-  right: -14px;
+  inset-inline-end: -14px;
   top: 2px;
   border: 0;
   background: none;
@@ -1494,7 +1502,7 @@
   text-align: center;
 }
 .book .ecard .art .cat-pic {
-  right: 4px;
+  inset-inline-end: 4px;
   top: 4px;
 }
 .book .ecard .nm {
@@ -1668,7 +1676,7 @@
 .book .dtl li .r {
   font: 11px var(--body);
   color: var(--faint);
-  margin-left: auto;
+  margin-inline-start: auto;
   font-variant-numeric: tabular-nums;
 }
 .book .dtl li.new {
@@ -1709,9 +1717,9 @@
   font: 12.5px var(--body);
 }
 .book .hist {
-  border-left: 2px solid var(--line);
-  margin-left: 4px;
-  padding-left: 10px;
+  border-inline-start: 2px solid var(--line);
+  margin-inline-start: 4px;
+  padding-inline-start: 10px;
   font-size: 12.5px;
 }
 .book .hist > div {
@@ -1822,7 +1830,7 @@
 }
 .book .gloss .linkbtn {
   margin-top: 8px;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 /* ── Übersicht, Fragen & Entscheidungen ──────────── */
@@ -1896,7 +1904,7 @@
 .book .ov-gap th {
   padding: 5px 8px;
   border-bottom: 1px solid var(--line-soft);
-  text-align: left;
+  text-align: start;
 }
 .book .ov-gap th {
   font-size: 12px;
@@ -1927,7 +1935,7 @@
 .book .log .src {
   font: 11px var(--body);
   color: var(--faint);
-  margin-left: 6px;
+  margin-inline-start: 6px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1952,7 +1960,7 @@
   cursor: pointer;
 }
 .selpop button + button {
-  border-left: 1px solid color-mix(in srgb, var(--bg) 35%, transparent);
+  border-inline-start: 1px solid color-mix(in srgb, var(--bg) 35%, transparent);
 }
 .selpop code {
   font: 11px var(--mono);
@@ -2081,7 +2089,7 @@
   .book.show-ctx .dctx {
     display: block;
     position: absolute;
-    right: 0;
+    inset-inline-end: 0;
     top: 0;
     bottom: 0;
     width: min(320px, 100%);
@@ -2103,7 +2111,7 @@
   .book.show-toc .toc {
     display: block;
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     bottom: 0;
     width: min(280px, 100%);
@@ -2201,7 +2209,7 @@
   justify-content: flex-end;
   align-items: flex-start;
   gap: 4px;
-  padding-right: 4px;
+  padding-inline-end: 4px;
   font: 11px/1.5 var(--mono);
   white-space: nowrap;
   user-select: none;
@@ -2248,3 +2256,9 @@
 .code-box :is(.hljs-type, .hljs-built_in, .hljs-tag, .hljs-name) { color: light-dark(#a8326f, #ee93bf); }
 .code-box :is(.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-meta, .hljs-property) { color: light-dark(#7a4a2b, #cfa283); }
 .code-box .hljs-deletion { color: light-dark(#b0301f, #f08a78); }
+
+/* Direction-aware arrows in rendered text. */
+html[dir='rtl'] .qa-arrow {
+  display: inline-block;
+  scale: -1 1;
+}
