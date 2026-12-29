@@ -29,6 +29,7 @@ const config = {
   },
   write: (patch) => writeFileSync(configPath(), JSON.stringify({ ...config.read(), ...patch })),
 };
+const readServer = () => parseOrigin(config.read().server);
 const applyLanguage = () => setLanguage(config.read().language, app.getPreferredSystemLanguages(), app.getLocale());
 
 function parseOrigin(text) {
