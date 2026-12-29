@@ -7,4 +7,5 @@
     <string name="clear_selection">選択を解除</string>
     <string name="group_selected">新しいタスクの下にまとめる</string>
     <string name="session_ended_text">セッションが終了しました。続けるには再度サインインしてください。</string>
+    <string name="create_ask_ai">AIに作って頼む</string>
 </resources>

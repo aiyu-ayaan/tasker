@@ -137,4 +137,11 @@
     <string name="pane_rail">ビュー</string>
     <string name="pane_main">メイン部分</string>
     <string name="pane_side">横に開いたパネル</string>
+    <string name="view_drawings">図面</string>
+    <string name="about_single_user">シングルユーザー版</string>
+    <string name="about_single_user_hint">あなただけのため: アカウントも共有もありません。すべてがこのデバイスに保存され、GitHub をオンにするとその上に保存されます。</string>
+    <string name="fetching">サーバーから最新の状態を取得する</string>
+    <string name="note_types_both">両方</string>
+    <string name="note_types_page">注意事項</string>
+    <string name="note_types_canvas">キャンバス</string>
 </resources>

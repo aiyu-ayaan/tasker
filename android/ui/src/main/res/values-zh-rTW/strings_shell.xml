@@ -137,4 +137,11 @@
     <string name="pane_rail">檢視</string>
     <string name="pane_main">主要區域</string>
     <string name="pane_side">並排開啟的區域</string>
+    <string name="view_drawings">圖紙</string>
+    <string name="about_single_user">單一使用者版本</string>
+    <string name="about_single_user_hint">只為您一人：沒有帳戶，也不能共享。所有內容都儲存在此裝置上，如果您開啟它，也會儲存在 GitHub 上。</string>
+    <string name="fetching">從伺服器取得最新狀態</string>
+    <string name="note_types_both">兩個都</string>
+    <string name="note_types_page">筆記</string>
+    <string name="note_types_canvas">帆布</string>
 </resources>

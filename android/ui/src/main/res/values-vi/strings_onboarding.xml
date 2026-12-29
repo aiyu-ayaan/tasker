@@ -41,4 +41,11 @@
     <string name="whose_taken">Đã có tài khoản dùng email này. Hãy đăng nhập vào tài khoản đó một lần để liên kết %1$s. Nếu tài khoản chưa có mật khẩu, hãy đăng nhập theo cách bạn thường dùng rồi liên kết %1$s trong phần cài đặt.</string>
     <string name="whose_connect">Liên kết và đăng nhập</string>
     <string name="whose_new">Tôi là người mới: tạo tài khoản</string>
+    <string name="landing_title_both">Kế hoạch của bạn, trong tay của chính bạn</string>
+    <string name="landing_lead_both">Nhiệm vụ, bản phát hành và trang, dành cho riêng bạn hoặc cho một vài người cùng nhau xây dựng thứ gì đó.</string>
+    <string name="alone_down_title">Tác vụ chưa bắt đầu</string>
+    <string name="alone_down">Phần giữ dự án của bạn trên thiết bị này không trả lời. Không có gì bạn đã viết bị mất.</string>
+    <string name="alone_leave">Quay lại trang bắt đầu</string>
+    <string name="landing_alone">Sử dụng nó một mình trên thiết bị này</string>
+    <string name="landing_alone_hint">Không có máy chủ và không có tài khoản. GitHub có thể cập nhật dự án của bạn giữa các thiết bị.</string>
 </resources>

@@ -172,4 +172,11 @@
     <string name="ai_casual">随和</string>
     <string name="ai_direct">直接</string>
     <string name="editor_cannot_read">无法读取</string>
+    <string name="editor_diagram">图解</string>
+    <string name="editor_diagram_alt">图表：%1$s</string>
+    <string name="editor_diagram_large">显示大图</string>
+    <string name="editor_diagram_bad">暂时无法绘制：%1$s</string>
+    <string name="ai_describe">写下描述</string>
+    <string name="ai_title">改进标题</string>
+    <string name="ai_use_title">用作标题</string>
 </resources>

@@ -172,4 +172,11 @@
     <string name="ai_casual">Santai</string>
     <string name="ai_direct">Langsung</string>
     <string name="editor_cannot_read">Tidak dapat dibaca</string>
+    <string name="editor_diagram">Diagram</string>
+    <string name="editor_diagram_alt">Diagram: %1$s</string>
+    <string name="editor_diagram_large">Tampilkan besar</string>
+    <string name="editor_diagram_bad">Ini belum dapat ditarik: %1$s</string>
+    <string name="ai_describe">Tulis deskripsinya</string>
+    <string name="ai_title">Perbaiki judulnya</string>
+    <string name="ai_use_title">Gunakan sebagai judul</string>
 </resources>

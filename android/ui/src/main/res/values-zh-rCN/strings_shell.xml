@@ -137,4 +137,11 @@
     <string name="pane_rail">视图</string>
     <string name="pane_main">主区域</string>
     <string name="pane_side">侧边打开</string>
+    <string name="view_drawings">图纸</string>
+    <string name="about_single_user">单用户版本</string>
+    <string name="about_single_user_hint">只为您一人：没有帐户，也不能共享。所有内容都存储在此设备上，如果您打开它，也会存储在 GitHub 上。</string>
+    <string name="fetching">从服务器获取最新状态</string>
+    <string name="note_types_both">两者都</string>
+    <string name="note_types_page">注释</string>
+    <string name="note_types_canvas">帆布</string>
 </resources>

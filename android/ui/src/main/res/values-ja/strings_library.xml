@@ -177,4 +177,13 @@
     <string name="usage_send_hint">問題の報告、アイデアの提案、または評価の送信。</string>
     <string name="usage_write">書く</string>
     <string name="usage_restart">このサーバーに書き込むには、アプリを一度閉じてから再度開いてください。</string>
+    <string name="on_device">このデバイス上で</string>
+    <string name="on_device_name">Tasker でのあなたの名前</string>
+    <string name="on_device_short">サーバーなしであなただけのために</string>
+    <string name="on_device_hint">すべてはこのアプリに保存されます。アンインストールすると、GitHub に保存されているものだけが残ります。代わりにサーバーを使用し、後で戻ってくることもできます。ここにあるものはそのまま残ります。</string>
+    <string name="on_device_leave">代わりにサーバーを使用してください</string>
+    <string name="new_drawing">新規描き下ろし</string>
+    <string name="drawing_name">図面の名前</string>
+    <string name="no_drawings">まだ図面はありません</string>
+    <string name="no_drawings_hint">ここで作成するか、タスクの説明に追加します。新しいものには独自のタスクが与えられます。</string>
 </resources>

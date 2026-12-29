@@ -7,4 +7,5 @@
     <string name="clear_selection">ล้างการเลือก</string>
     <string name="group_selected">จัดกลุ่มภายใต้งานใหม่</string>
     <string name="session_ended_text">เซสชันของคุณหมดอายุแล้ว กรุณาลงชื่อเข้าใช้อีกครั้งเพื่อดำเนินการต่อ</string>
+    <string name="create_ask_ai">สร้างและถาม AI</string>
 </resources>

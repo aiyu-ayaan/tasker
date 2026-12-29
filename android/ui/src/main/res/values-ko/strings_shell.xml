@@ -137,4 +137,11 @@
     <string name="pane_rail">보기</string>
     <string name="pane_main">기본 영역</string>
     <string name="pane_side">옆에 열림</string>
+    <string name="view_drawings">도면</string>
+    <string name="about_single_user">단일 사용자 버전</string>
+    <string name="about_single_user_hint">당신만을 위해: 계정도 없고 공유도 없습니다. 모든 것이 이 장치에 저장되며, GitHub를 켜면 GitHub에도 저장됩니다.</string>
+    <string name="fetching">서버에서 최신 상태 가져오기</string>
+    <string name="note_types_both">둘 다</string>
+    <string name="note_types_page">메모</string>
+    <string name="note_types_canvas">캔버스</string>
 </resources>

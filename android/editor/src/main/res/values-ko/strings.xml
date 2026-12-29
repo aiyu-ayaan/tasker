@@ -172,4 +172,11 @@
     <string name="ai_casual">편안하게</string>
     <string name="ai_direct">직설적으로</string>
     <string name="editor_cannot_read">읽을 수 없음</string>
+    <string name="editor_diagram">다이어그램</string>
+    <string name="editor_diagram_alt">다이어그램: %1$s</string>
+    <string name="editor_diagram_large">크게 표시</string>
+    <string name="editor_diagram_bad">아직 그릴 수 없습니다: %1$s</string>
+    <string name="ai_describe">설명을 작성하세요</string>
+    <string name="ai_title">제목 개선</string>
+    <string name="ai_use_title">제목으로 사용</string>
 </resources>

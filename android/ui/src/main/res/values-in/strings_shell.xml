@@ -137,4 +137,11 @@
     <string name="pane_rail">Tampilan</string>
     <string name="pane_main">Bagian utama</string>
     <string name="pane_side">Dibuka di samping</string>
+    <string name="view_drawings">Gambar</string>
+    <string name="about_single_user">Versi pengguna tunggal</string>
+    <string name="about_single_user_hint">Untuk Anda sendiri: tanpa akun dan tanpa berbagi. Semuanya disimpan di perangkat ini, dan di GitHub jika Anda mengaktifkannya.</string>
+    <string name="fetching">Mendapatkan status terbaru dari server</string>
+    <string name="note_types_both">Keduanya</string>
+    <string name="note_types_page">Catatan</string>
+    <string name="note_types_canvas">Kanvas</string>
 </resources>

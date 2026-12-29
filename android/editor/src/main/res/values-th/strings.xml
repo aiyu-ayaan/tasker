@@ -172,4 +172,11 @@
     <string name="ai_casual">สบายๆ</string>
     <string name="ai_direct">ตรงไปตรงมา</string>
     <string name="editor_cannot_read">ไม่สามารถอ่านได้</string>
+    <string name="editor_diagram">แผนภาพ</string>
+    <string name="editor_diagram_alt">แผนภาพ: %1$s</string>
+    <string name="editor_diagram_large">โชว์ใหญ่</string>
+    <string name="editor_diagram_bad">ยังไม่สามารถวาดได้: %1$s</string>
+    <string name="ai_describe">เขียนคำอธิบาย</string>
+    <string name="ai_title">ปรับปรุงชื่อเรื่อง</string>
+    <string name="ai_use_title">ใช้เป็นชื่อเรื่อง</string>
 </resources>

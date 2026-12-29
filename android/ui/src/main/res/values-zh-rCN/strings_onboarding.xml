@@ -41,4 +41,11 @@
     <string name="whose_taken">此邮箱已注册账号。请先登录该账号一次以关联 %1$s。如果该账号没有设置密码，请使用你平时的登录方式登录后，再在设置中关联 %1$s。</string>
     <string name="whose_connect">关联并登录</string>
     <string name="whose_new">我是新用户：创建账号</string>
+    <string name="landing_title_both">你的计划，掌握在你自己手中</string>
+    <string name="landing_lead_both">任务、版本和页面，适合您单独使用或适合几个共同构建内容的人。</string>
+    <string name="alone_down_title">任务执行器没有启动</string>
+    <string name="alone_down">将您的项目保留在此设备上的部分没有响应。您所写的任何内容都不会丢失。</string>
+    <string name="alone_leave">返回起始页</string>
+    <string name="landing_alone">在此设备上单独使用</string>
+    <string name="landing_alone_hint">没有服务器，也没有帐户。 GitHub 可以让您的项目在设备之间保持最新状态。</string>
 </resources>

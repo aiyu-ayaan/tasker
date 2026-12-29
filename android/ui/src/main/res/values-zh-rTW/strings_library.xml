@@ -177,4 +177,13 @@
     <string name="usage_send_hint">回報問題、分享想法或給予評分。</string>
     <string name="usage_write">撰寫</string>
     <string name="usage_restart">關閉應用程式並重新開啟，即可寫入此伺服器。</string>
+    <string name="on_device">在此設備上</string>
+    <string name="on_device_name">你在塔斯克的名字</string>
+    <string name="on_device_short">只為您一人，無需伺服器</string>
+    <string name="on_device_hint">一切都儲存在這個應用程式中。如果你卸載它，就只剩下 GitHub 保留的內容了。您可以改用伺服器並稍後再回來：這裡的內容將保留。</string>
+    <string name="on_device_leave">使用伺服器代替</string>
+    <string name="new_drawing">新圖紙</string>
+    <string name="drawing_name">圖紙名稱</string>
+    <string name="no_drawings">還沒有圖紙</string>
+    <string name="no_drawings_hint">在此处创建一个，或将其添加到任务描述中。新人有自己的任務。</string>
 </resources>

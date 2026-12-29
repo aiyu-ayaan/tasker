@@ -41,4 +41,11 @@
     <string name="whose_taken">已有帳號使用此電子郵件。請先登入該帳號一次以連結 %1$s。若該帳號沒有密碼，請先用原本的方式登入，再於設定中連結 %1$s。</string>
     <string name="whose_connect">連結並登入</string>
     <string name="whose_new">我是新使用者：建立帳號</string>
+    <string name="landing_title_both">你的計劃，掌握在你自己手中</string>
+    <string name="landing_lead_both">任務、版本和頁面，適合您單獨使用或適合幾個共同建立內容的人。</string>
+    <string name="alone_down_title">任務執行器沒有啟動</string>
+    <string name="alone_down">將您的項目保留在此裝置上的部分沒有響應。您所寫的任何內容都不會遺失。</string>
+    <string name="alone_leave">回到起始頁</string>
+    <string name="landing_alone">在此設備上單獨使用</string>
+    <string name="landing_alone_hint">沒有伺服器，也沒有帳戶。 GitHub 可讓您的專案在裝置之間保持最新狀態。</string>
 </resources>

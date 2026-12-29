@@ -177,4 +177,13 @@
     <string name="usage_send_hint">Báo cáo lỗi, góp ý tưởng hoặc gửi đánh giá.</string>
     <string name="usage_write">Viết</string>
     <string name="usage_restart">Đóng ứng dụng và mở lại để ghi vào máy chủ này.</string>
+    <string name="on_device">Trên thiết bị này</string>
+    <string name="on_device_name">Tên của bạn trong Tasker</string>
+    <string name="on_device_short">Dành riêng cho bạn, không có máy chủ</string>
+    <string name="on_device_hint">Mọi thứ đều được lưu trữ trong ứng dụng này. Nếu bạn gỡ cài đặt nó, chỉ còn lại những gì GitHub giữ lại. Thay vào đó, bạn có thể sử dụng máy chủ và quay lại sau: những gì ở đây vẫn còn.</string>
+    <string name="on_device_leave">Thay vào đó hãy sử dụng máy chủ</string>
+    <string name="new_drawing">Bản vẽ mới</string>
+    <string name="drawing_name">Tên bản vẽ</string>
+    <string name="no_drawings">Chưa có bản vẽ nào</string>
+    <string name="no_drawings_hint">Tạo một cái ở đây hoặc thêm một cái vào phần mô tả nhiệm vụ. Một người mới nhận được một nhiệm vụ của riêng mình.</string>
 </resources>

@@ -7,4 +7,5 @@
     <string name="clear_selection">선택 해제</string>
     <string name="group_selected">새 작업 아래로 묶기</string>
     <string name="session_ended_text">세션이 종료되었습니다. 계속하려면 다시 로그인하세요.</string>
+    <string name="create_ask_ai">AI를 만들고 물어보세요</string>
 </resources>

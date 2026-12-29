@@ -123,7 +123,7 @@
     <string name="agents_all">Semua izin</string>
     <string name="cap_read">Baca</string>
     <string name="cap_create">Buat</string>
-    <string name="cap_edit">Edit</string>
+    <string name="cap_edit">Ubah</string>
     <string name="cap_delete">Hapus</string>
     <string name="agents_wants">Meminta “%1$s” di “%2$s”.</string>
     <string name="agents_wants_projects">Meminta izin untuk membuat proyek sendiri.</string>
@@ -177,4 +177,13 @@
     <string name="usage_send_hint">Laporkan masalah, sampaikan ide, atau beri penilaian.</string>
     <string name="usage_write">Tulis</string>
     <string name="usage_restart">Tutup aplikasi dan buka lagi untuk menulis ke server ini.</string>
+    <string name="on_device">Di perangkat ini</string>
+    <string name="on_device_name">Nama Anda di Tasker</string>
+    <string name="on_device_short">Untuk Anda sendiri, tanpa server</string>
+    <string name="on_device_hint">Semuanya disimpan di aplikasi ini. Jika Anda mencopot pemasangannya, yang tersisa hanyalah apa yang disimpan GitHub. Anda dapat menggunakan server dan kembali lagi nanti: apa yang ada di sini tetap ada.</string>
+    <string name="on_device_leave">Gunakan server sebagai gantinya</string>
+    <string name="new_drawing">Gambar baru</string>
+    <string name="drawing_name">Nama gambarnya</string>
+    <string name="no_drawings">Belum ada gambar</string>
+    <string name="no_drawings_hint">Buat satu di sini, atau tambahkan satu ke deskripsi tugas. Yang baru mendapat tugasnya sendiri.</string>
 </resources>

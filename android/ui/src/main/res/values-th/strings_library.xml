@@ -178,4 +178,13 @@
     <string name="usage_send_hint">รายงานปัญหา บอกเล่าไอเดีย หรือให้คะแนน</string>
     <string name="usage_write">เขียน</string>
     <string name="usage_restart">ปิดแอปแล้วเปิดใหม่อีกครั้งเพื่อเขียนลงในเซิร์ฟเวอร์นี้</string>
+    <string name="on_device">บนอุปกรณ์นี้</string>
+    <string name="on_device_name">ชื่อของคุณในทาซเคอร์</string>
+    <string name="on_device_short">สำหรับคุณคนเดียวโดยไม่มีเซิร์ฟเวอร์</string>
+    <string name="on_device_hint">ทุกอย่างถูกเก็บไว้ในแอพนี้ หากคุณถอนการติดตั้ง จะเหลือเพียงสิ่งที่ GitHub เก็บไว้เท่านั้น คุณสามารถใช้เซิร์ฟเวอร์แทนแล้วกลับมาใหม่ได้ในภายหลัง สิ่งที่ยังคงอยู่</string>
+    <string name="on_device_leave">ใช้เซิร์ฟเวอร์แทน</string>
+    <string name="new_drawing">ภาพวาดใหม่</string>
+    <string name="drawing_name">ชื่อของภาพวาด</string>
+    <string name="no_drawings">ยังไม่มีภาพวาด</string>
+    <string name="no_drawings_hint">สร้างที่นี่ หรือเพิ่มลงในคำอธิบายของงาน คนใหม่ได้รับงานของตัวเอง</string>
 </resources>

@@ -137,4 +137,11 @@
     <string name="pane_rail">Chế độ xem</string>
     <string name="pane_main">Phần chính</string>
     <string name="pane_side">Mở bên cạnh</string>
+    <string name="view_drawings">Bản vẽ</string>
+    <string name="about_single_user">Phiên bản một người dùng</string>
+    <string name="about_single_user_hint">Chỉ dành cho bạn: không có tài khoản và không chia sẻ. Mọi thứ đều được lưu trữ trên thiết bị này và trên GitHub nếu bạn bật tính năng này.</string>
+    <string name="fetching">Lấy trạng thái mới nhất từ ​​máy chủ</string>
+    <string name="note_types_both">Cả hai</string>
+    <string name="note_types_page">Ghi chú</string>
+    <string name="note_types_canvas">Vải bạt</string>
 </resources>

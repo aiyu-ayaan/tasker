@@ -172,4 +172,11 @@
     <string name="ai_casual">カジュアル</string>
     <string name="ai_direct">直接的</string>
     <string name="editor_cannot_read">読み取れません</string>
+    <string name="editor_diagram">ダイアグラム</string>
+    <string name="editor_diagram_alt">図: %1$s</string>
+    <string name="editor_diagram_large">大きく表示</string>
+    <string name="editor_diagram_bad">これはまだ描画できません: %1$s</string>
+    <string name="ai_describe">説明を書く</string>
+    <string name="ai_title">タイトルを改善する</string>
+    <string name="ai_use_title">タイトルとして使用</string>
 </resources>

@@ -137,4 +137,11 @@
     <string name="pane_rail">มุมมอง</string>
     <string name="pane_main">ส่วนหลัก</string>
     <string name="pane_side">เปิดอยู่ด้านข้าง</string>
+    <string name="view_drawings">ภาพวาด</string>
+    <string name="about_single_user">รุ่นผู้ใช้คนเดียว</string>
+    <string name="about_single_user_hint">สำหรับคุณคนเดียว: ไม่มีบัญชีและไม่มีการแชร์ ทุกอย่างจะถูกจัดเก็บไว้ในอุปกรณ์นี้ และใน GitHub หากคุณเปิดใช้งานอุปกรณ์ดังกล่าว</string>
+    <string name="fetching">รับสถานะใหม่ล่าสุดจากเซิร์ฟเวอร์</string>
+    <string name="note_types_both">ทั้งคู่</string>
+    <string name="note_types_page">หมายเหตุ</string>
+    <string name="note_types_canvas">ผ้าใบ</string>
 </resources>

@@ -41,4 +41,11 @@
     <string name="whose_taken">Sudah ada akun dengan email ini. Masuk ke akun itu sekali untuk menghubungkan %1$s. Jika tidak memiliki kata sandi, masuklah seperti biasa, lalu hubungkan %1$s di pengaturan.</string>
     <string name="whose_connect">Hubungkan dan masuk</string>
     <string name="whose_new">Saya baru di sini: buat akun</string>
+    <string name="landing_title_both">Rencana Anda, ada di tangan Anda sendiri</string>
+    <string name="landing_lead_both">Tugas, rilis, dan halaman, untuk Anda sendiri atau untuk beberapa orang yang membangun sesuatu bersama.</string>
+    <string name="alone_down_title">Tasker tidak memulai</string>
+    <string name="alone_down">Bagian yang menyimpan proyek Anda di perangkat ini tidak menjawab. Tidak ada yang Anda tulis yang hilang.</string>
+    <string name="alone_leave">Kembali ke halaman awal</string>
+    <string name="landing_alone">Gunakan sendiri di perangkat ini</string>
+    <string name="landing_alone_hint">Tidak ada server dan tidak ada akun. GitHub dapat terus memperbarui proyek Anda antar perangkat.</string>
 </resources>

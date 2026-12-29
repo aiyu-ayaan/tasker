@@ -7,4 +7,5 @@
     <string name="clear_selection">Bỏ chọn</string>
     <string name="group_selected">Nhóm dưới một tác vụ mới</string>
     <string name="session_ended_text">Phiên làm việc của bạn đã kết thúc. Đăng nhập lại để tiếp tục.</string>
+    <string name="create_ask_ai">Tạo và hỏi AI</string>
 </resources>

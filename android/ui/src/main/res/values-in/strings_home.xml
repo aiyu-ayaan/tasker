@@ -7,4 +7,5 @@
     <string name="clear_selection">Hapus pilihan</string>
     <string name="group_selected">Kelompokkan di bawah tugas baru</string>
     <string name="session_ended_text">Sesi Anda telah berakhir. Masuk lagi untuk melanjutkan.</string>
+    <string name="create_ask_ai">Buat dan tanyakan AI</string>
 </resources>

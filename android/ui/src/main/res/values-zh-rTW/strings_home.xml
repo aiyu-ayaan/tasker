@@ -7,4 +7,5 @@
     <string name="clear_selection">清除選取</string>
     <string name="group_selected">合併至新任務下</string>
     <string name="session_ended_text">您的登入階段已結束。請重新登入以繼續。</string>
+    <string name="create_ask_ai">創建並詢問人工智慧</string>
 </resources>

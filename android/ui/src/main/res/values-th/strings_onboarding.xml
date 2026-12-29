@@ -41,4 +41,11 @@
     <string name="whose_taken">มีบัญชีที่ใช้อีเมลนี้อยู่แล้ว เข้าสู่ระบบหนึ่งครั้งเพื่อเชื่อมต่อ %1$s หากบัญชีไม่มีรหัสผ่าน ให้เข้าสู่ระบบด้วยวิธีที่คุณใช้ประจำ แล้วค่อยเชื่อมต่อ %1$s ในการตั้งค่า</string>
     <string name="whose_connect">เชื่อมต่อและเข้าสู่ระบบ</string>
     <string name="whose_new">ฉันเป็นผู้ใช้งานใหม่: สร้างบัญชี</string>
+    <string name="landing_title_both">แผนของคุณอยู่ในมือของคุณเอง</string>
+    <string name="landing_lead_both">งาน การเผยแพร่ และเพจ สำหรับคุณคนเดียวหรือสำหรับบางคนที่สร้างบางสิ่งร่วมกัน</string>
+    <string name="alone_down_title">ทาซเคอร์ไม่ได้เริ่ม</string>
+    <string name="alone_down">ส่วนที่เก็บโครงการของคุณไว้ในอุปกรณ์นี้ไม่ตอบสนอง ไม่มีอะไรที่คุณเขียนจะหายไป</string>
+    <string name="alone_leave">กลับไปที่หน้าเริ่มต้น</string>
+    <string name="landing_alone">ใช้มันเพียงอย่างเดียวบนอุปกรณ์นี้</string>
+    <string name="landing_alone_hint">ไม่มีเซิร์ฟเวอร์และไม่มีบัญชี GitHub ช่วยให้โปรเจ็กต์ของคุณอัปเดตระหว่างอุปกรณ์ต่างๆ ได้</string>
 </resources>

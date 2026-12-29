@@ -26,7 +26,7 @@
     <string name="remove_icon">Hapus ikon</string>
     <string name="image_kind">Gambar GIF dan SVG tidak dapat diunggah. Pilih foto, PNG, JPEG, atau WebP.</string>
     <string name="image_unreadable">Gambar ini tidak dapat dibaca. Pilih yang lain.</string>
-    <string name="drawing_edit">Edit “%1$s”</string>
+    <string name="drawing_edit">Ubah “%1$s”</string>
     <string name="drawing_editor_hint">Ketuk gambar untuk mengubahnya. Kembali akan menutup dan menyimpannya.</string>
     <string name="catalog">Katalog</string>
     <string name="choose_page">Halaman mana?</string>

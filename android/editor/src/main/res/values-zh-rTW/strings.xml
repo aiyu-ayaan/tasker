@@ -172,4 +172,11 @@
     <string name="ai_casual">輕鬆</string>
     <string name="ai_direct">直接</string>
     <string name="editor_cannot_read">無法讀取</string>
+    <string name="editor_diagram">圖表</string>
+    <string name="editor_diagram_alt">圖：%1$s</string>
+    <string name="editor_diagram_large">顯示大圖</string>
+    <string name="editor_diagram_bad">目前還無法繪製：%1$s</string>
+    <string name="ai_describe">寫下描述</string>
+    <string name="ai_title">改進標題</string>
+    <string name="ai_use_title">用作標題</string>
 </resources>
