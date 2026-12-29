@@ -475,7 +475,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
           </div>
         </div>
       )}
-      {ringShown && may && <Ring key={`${ringShown.x} ${ringShown.y}`} pen={ringShown} closing={!ring} closed={() => setRingShown(null)} at={ringAt(ringShown, box.current!.clientWidth, box.current!.clientHeight)} scale={ringScale(box.current!.clientWidth, box.current!.clientHeight)} settings={settings} change={change} pick={pick} doc={doc} close={() => (setRing(null), focus())} guard={guard} />}
+      {ringShown && may && <Ring key={`${ringShown.x} ${ringShown.y}`} pen={ringShown} closing={!ring} closed={() => setRingShown(null)} at={ringAt(ringShown, box.current!.clientWidth, box.current!.clientHeight)} scale={ringScale(box.current!.clientWidth, box.current!.clientHeight)} settings={settings} change={change} pick={pick} doc={doc} close={() => (setRing(null), box.current!.focus({ preventScroll: true }))} guard={guard} />}
       <div className="cv-zoom" {...guard}>
         <Button label={tx('canvas.zoomOut')} disabled={percent <= MIN_ZOOM * 100} onClick={() => surface.current?.zoom(surface.current.view.k * 0.8)}>
           −
