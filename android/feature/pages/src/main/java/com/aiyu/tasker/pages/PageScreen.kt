@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Share
@@ -60,7 +61,7 @@ fun askPage(shell: Shell, title: String, projectId: String, parentId: String?, o
 
 /** One page: written together with everybody else who has it open. [beside]: it stands in the side pane. */
 @Composable
-fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Unit) {
+fun PageScreen(state: TaskerState, id: String, beside: Boolean, onMenu: (() -> Unit)? = null, onBack: () -> Unit) {
     val shell = LocalShell.current
     val notes = state.pages
     // As stored: the title field edits the name the page really has.
@@ -110,6 +111,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                 },
                 navigationIcon = {
                     if (!alone) Row {
+                        if (onMenu != null) IconButton(onMenu) { Icon(Icons.Rounded.Menu, stringResource(R.string.menu_open)) }
                         if (beside && state.sideBefore()) PreviousButton()
                         IconButton(onBack) { Icon(if (beside) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack, stringResource(if (beside) R.string.close else R.string.back)) }
                     }

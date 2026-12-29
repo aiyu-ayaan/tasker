@@ -123,8 +123,8 @@ fun Home(state: TaskerState) {
     val open = over == null && (itemOpen != null || state.note != null && state.view != View.Notes)
     val panes = windowPanes(open, state.projectsFolded)
     val compact = panes.widths == Widths.Compact
-    val rail = !compact && !alone && over !is Layer.DrawingEditor
-    val fixed = rail && panes.projects
+    val wideEnough = !compact && !alone && over !is Layer.DrawingEditor
+    val fixed = wideEnough && panes.projects
     val page = over?.takeIf { it.ofSettings }
     val two = page != null && panes.widths >= Widths.Expanded
     // What was half written ends with the layer it was written in; settings that close take all their parts along.
@@ -161,6 +161,9 @@ fun Home(state: TaskerState) {
         return main to beside
     }
     val (main, beside) = scenes(state, shell.layers)
+    // A canvas gets all the room: with the projects folded away the rail goes too, and its page has the button that opens them.
+    val board = wideEnough && !fixed && (main as? Scene.Page)?.let { p -> state.boot?.notes?.find { it.id == p.id }?.isCanvas } == true
+    val rail = wideEnough && !board
     // A question to the AI ends when its text is left. Not keyed by the width: a turned phone has left nothing.
     LaunchedEffect(state.note, state.selected, state.view, state.scope, over) {
         shell.ai.keep(listOf(main, beside).mapNotNull { (it as? Scene.Item)?.id ?: (it as? Scene.Page)?.id } + listOfNotNull(state.selected.takeIf { reading }))
@@ -199,7 +202,7 @@ fun Home(state: TaskerState) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(fixed) { if (fixed) drawer.snapTo(DrawerValue.Closed) }
     // Projects chosen while settings or search are open close them: what was chosen is to be seen.
-    val chosen: () -> Unit = { if (rail) shell.layers.removeAll { !it.sheet }; scope.launch { drawer.close() } }
+    val chosen: () -> Unit = { if (wideEnough) shell.layers.removeAll { !it.sheet }; scope.launch { drawer.close() } }
     val views = viewsOf(state)
     val add = addAction(state, state.view.shownIn(views))
     SideEffect {
@@ -228,14 +231,13 @@ fun Home(state: TaskerState) {
     // The last step of the width counts too, and it comes together with the end.
     var settled by remember { mutableStateOf(true) }
     LaunchedEffect(resizing) { if (resizing) settled = false else { delay(200); settled = true } }
+    val openProjects: () -> Unit = { if (panes.widths == Widths.Large) shell.tasker.setProjectsFolded(!state.projectsFolded) else scope.launch { drawer.open() } }
     val content: @Composable () -> Unit = {
         SharedTransitionLayout {
             val shared = this
             CompositionLocalProvider(LocalViewed provides viewer?.let { it.images[it.index].key }, LocalResizing provides (resizing || !settled)) {
                 Row(Modifier.background(MaterialTheme.colorScheme.surface).then(if (viewer != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-                    if (rail) Rail(state, views, add, !side && (itemOpen != null || state.note != null)) {
-                        if (panes.widths == Widths.Large) shell.tasker.setProjectsFolded(!state.projectsFolded) else scope.launch { drawer.open() }
-                    }
+                    if (rail) Rail(state, views, add, !side && (itemOpen != null || state.note != null), openProjects)
                     folding.AnimatedVisibility({ it }, enter = expandHorizontally(), exit = shrinkHorizontally()) {
                         PermanentDrawerSheet(Modifier.width(300.dp).pane(stringResource(R.string.projects)), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, windowInsets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Top)) { Drawer(state, chosen) }
                     }
@@ -249,7 +251,7 @@ fun Home(state: TaskerState) {
                                         when (scene) {
                                             Scene.Main -> Main(state, compact, add, back) { scope.launch { drawer.open() } }
                                             is Scene.Item -> ItemScreen(state, scene.id, false, back)
-                                            is Scene.Page -> PageScreen(state, scene.id, false, back)
+                                            is Scene.Page -> PageScreen(state, scene.id, false, openProjects.takeIf { board }, back)
                                             is Scene.Over -> Over(state, scene.layer, back)
                                             Scene.Settings -> SettingsPanes(state, page, back)
                                         }
