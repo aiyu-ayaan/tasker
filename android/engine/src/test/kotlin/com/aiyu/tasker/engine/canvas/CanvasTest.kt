@@ -222,6 +222,8 @@ class CanvasTest {
         assertTrue(s.palm(9000))
         assertEquals(Pt(Ring.SIZE, 600 - Ring.SIZE), Ring.at(Pt(5.0, 590.0), 800.0, 600.0))
         assertEquals(Pt(100.0, 300.0), Ring.at(Pt(5.0, 300.0), 200.0, 600.0))
+        assertEquals(.5, Ring.scale(860.0, 148.0), .001)
+        assertEquals(1.0, Ring.scale(800.0, 600.0), .001)
         assertEquals(-100.0, Ring.place(0, 11, 100.0).y, .001)
         assertEquals(BarPlace.Left, CanvasTools.read("""{"tool":"pen"}""").bar)
         assertEquals(BarPlace.Bottom, CanvasTools.read(CanvasTools(bar = BarPlace.Bottom).write()).bar)

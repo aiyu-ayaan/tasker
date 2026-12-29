@@ -16,7 +16,7 @@ import { refLabel, useRefResolver } from '../ui/refs.js';
 import { CARD_ICON, CV_ICON, SHAPE_ICON } from './icons.js';
 import { CanvasDoc, itemId, type Edit } from './doc.js';
 import { Others } from './others.js';
-import { BARS, MAX_ZOOM, MIN_ZOOM, onRing, RING, ringAt, RULER_HALF, START, Surface, type InkTool, type Settings, type Tool, type View } from './surface.js';
+import { BARS, MAX_ZOOM, MIN_ZOOM, onRing, RING, ringAt, ringScale, RULER_HALF, START, Surface, type InkTool, type Settings, type Tool, type View } from './surface.js';
 import './canvas.css';
 
 const SETTINGS_KEY = 'tasker.canvasTools';
@@ -472,7 +472,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
           </div>
         </div>
       )}
-      {ring && may && <Ring at={ringAt(ring, box.current!.clientWidth, box.current!.clientHeight)} settings={settings} change={change} pick={pick} doc={doc} close={() => setRing(null)} guard={guard} />}
+      {ring && may && <Ring at={ringAt(ring, box.current!.clientWidth, box.current!.clientHeight)} scale={ringScale(box.current!.clientWidth, box.current!.clientHeight)} settings={settings} change={change} pick={pick} doc={doc} close={() => (setRing(null), focus())} guard={guard} />}
       <div className="cv-zoom" {...guard}>
         <Button label={tx('canvas.zoomOut')} disabled={percent <= MIN_ZOOM * 100} onClick={() => surface.current?.zoom(surface.current.view.k * 0.8)}>
           −
@@ -592,7 +592,7 @@ function Options({ settings, change, some, recolor, colored, stickies, actions }
 }
 
 /** Around the pen: outside the tools, inside what the one in hand can be set to. A colour or a width closes it, as one goes on writing then. */
-function Ring({ at, settings, change, pick, doc, close, guard }: { at: Pt; settings: Settings; change: (to: Partial<Settings>) => void; pick: (t: Tool) => void; doc: CanvasDoc; close: () => void; guard: React.DOMAttributes<HTMLElement> }) {
+function Ring({ at, scale, settings, change, pick, doc, close, guard }: { at: Pt; scale: number; settings: Settings; change: (to: Partial<Settings>) => void; pick: (t: Tool) => void; doc: CanvasDoc; close: () => void; guard: React.DOMAttributes<HTMLElement> }) {
   const { tool, styles, eraser } = settings;
   const style = tool in styles ? styles[tool as InkTool | 'shape'] : null;
   const set = (to: Partial<Settings>): void => {
@@ -637,7 +637,7 @@ function Ring({ at, settings, change, pick, doc, close, guard }: { at: Pt; setti
       );
     });
   return (
-    <div className="cv-ring" role="group" aria-label={tx('canvas.tools')} style={{ left: at.x - RING.size, top: at.y - RING.size, width: 2 * RING.size, height: 2 * RING.size }} onContextMenu={(e) => e.preventDefault()} {...guard}>
+    <div className="cv-ring" role="group" aria-label={tx('canvas.tools')} style={{ left: at.x - RING.size, top: at.y - RING.size, width: 2 * RING.size, height: 2 * RING.size, transform: `scale(${scale})` }} onContextMenu={(e) => e.preventDefault()} {...guard}>
       {place(outer, RING.tools)}
       {place(inner, RING.options)}
       <span style={{ left: RING.size, top: RING.size }}>

@@ -723,6 +723,8 @@ export const ringAt = (at: Pt, width: number, height: number): Pt => {
   const fit = (v: number, room: number): number => (room < 2 * RING.size ? room / 2 : Math.min(room - RING.size, Math.max(RING.size, v)));
   return { x: fit(at.x, width), y: fit(at.y, height) };
 };
+/** Smaller where the window is too low or too narrow for it. */
+export const ringScale = (width: number, height: number): number => Math.min(1, Math.min(width, height) / (2 * RING.size));
 /** The place of one of `n` buttons, seen from the middle; the first stands on top. */
 export const onRing = (i: number, n: number, r: number): Pt => {
   const a = (i / n) * 2 * Math.PI - Math.PI / 2;

@@ -246,6 +246,8 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
     val ink = MaterialTheme.colorScheme.onSurface
     val accent = MaterialTheme.colorScheme.primary
     val list = remember(version) { doc.list }
+    val undo = remember(version) { doc.canUndo }
+    val redo = remember(version) { doc.canRedo }
     val pictures = rememberImagePicker(note.projectId) { b.addImage(it) }
 
     LaunchedEffect(version) {
@@ -308,7 +310,7 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
         val r = b.ruler
         if (r != null && may) RulerBar(b, r, width, height)
         CompositionLocalProvider(LocalBoard provides b) {
-            ZoomBar(b, doc, may, version, Modifier.align(Alignment.TopCenter).padding(8.dp))
+            ZoomBar(b, doc, may, undo, redo, Modifier.align(Alignment.TopCenter).padding(8.dp))
             if (may) {
                 val place = b.tools.bar
                 val tools: @Composable () -> Unit = { Tools(b, note, paper, kind, pictures) }
@@ -329,7 +331,7 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
                         if (!first) tools()
                     }
                 }
-                b.ring?.let { ToolRing(b, doc, version, Ring.at(it, width.value.toDouble(), height.value.toDouble())) }
+                b.ring?.let { ToolRing(b, doc, undo, redo, Ring.at(it, width.value.toDouble(), height.value.toDouble()), Ring.scale(width.value.toDouble(), height.value.toDouble()).toFloat()) }
             }
         }
     }
@@ -505,18 +507,20 @@ private fun Choice(on: Boolean, label: String, onClick: () -> Unit) =
     }
 
 @Composable
-private fun ZoomBar(b: Board, doc: CanvasDoc, may: Boolean, @Suppress("unused") version: Int, modifier: Modifier) = Bar(modifier) {
-    if (may) {
-        Act(CanvasIcons.undo, stringResource(R.string.cv_undo), doc.canUndo, doc::undo)
-        Act(CanvasIcons.redo, stringResource(R.string.cv_redo), doc.canRedo, doc::redo)
-        Gap()
+private fun ZoomBar(b: Board, doc: CanvasDoc, may: Boolean, undo: Boolean, redo: Boolean, modifier: Modifier) {
+    Bar(modifier) {
+        if (may) {
+            Act(CanvasIcons.undo, stringResource(R.string.cv_undo), undo, doc::undo)
+            Act(CanvasIcons.redo, stringResource(R.string.cv_redo), redo, doc::redo)
+            Gap()
+        }
+        val k = b.camera.k
+        Act(CanvasIcons.minus, stringResource(R.string.cv_zoom_out), k > MIN_ZOOM) { b.surface.zoom(k * .8) }
+        val reset = stringResource(R.string.cv_zoom_reset)
+        TextButton({ b.surface.zoom(1.0) }, Modifier.semantics { contentDescription = reset }, contentPadding = PaddingValues(4.dp)) { Text(stringResource(R.string.cv_percent, (k * 100).roundToInt()), maxLines = 1) }
+        Act(CanvasIcons.plus, stringResource(R.string.cv_zoom_in), k < MAX_ZOOM) { b.surface.zoom(k * 1.25) }
+        Act(CanvasIcons.all, stringResource(R.string.cv_zoom_all), onClick = b.surface::showAll)
     }
-    val k = b.camera.k
-    Act(CanvasIcons.minus, stringResource(R.string.cv_zoom_out), k > MIN_ZOOM) { b.surface.zoom(k * .8) }
-    val reset = stringResource(R.string.cv_zoom_reset)
-    TextButton({ b.surface.zoom(1.0) }, Modifier.semantics { contentDescription = reset }, contentPadding = PaddingValues(4.dp)) { Text(stringResource(R.string.cv_percent, (k * 100).roundToInt()), maxLines = 1) }
-    Act(CanvasIcons.plus, stringResource(R.string.cv_zoom_in), k < MAX_ZOOM) { b.surface.zoom(k * 1.25) }
-    Act(CanvasIcons.all, stringResource(R.string.cv_zoom_all), onClick = b.surface::showAll)
 }
 
 @Composable
@@ -586,7 +590,7 @@ private fun Options(b: Board, version: Int) {
 
 /** Around the pen: outside the tools, inside what the one in hand can be set to. A colour or a width closes it, as one goes on writing then. */
 @Composable
-private fun BoxScope.ToolRing(b: Board, doc: CanvasDoc, @Suppress("unused") version: Int, at: Pt) {
+private fun BoxScope.ToolRing(b: Board, doc: CanvasDoc, undo: Boolean, redo: Boolean, at: Pt, scale: Float) {
     val t = b.tools
     val style = t.style(t.tool)
     val name = stringResource(R.string.cv_tools)
@@ -595,7 +599,7 @@ private fun BoxScope.ToolRing(b: Board, doc: CanvasDoc, @Suppress("unused") vers
     val sizes = if (style != null) SIZES.getValue(t.tool) else if (t.tool == Tool.Eraser) RUBBERS else emptyList()
     val tiny = Modifier.size(34.dp)
     Surface(
-        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset((at.x - Ring.SIZE).dp, (at.y - Ring.SIZE).dp).requiredSize((2 * Ring.SIZE).dp).noPalm(b).semantics { contentDescription = name },
+        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset((at.x - Ring.SIZE).dp, (at.y - Ring.SIZE).dp).requiredSize((2 * Ring.SIZE).dp).graphicsLayer { scaleX = scale; scaleY = scale }.noPalm(b).semantics { contentDescription = name },
         CircleShape, MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -604,8 +608,8 @@ private fun BoxScope.ToolRing(b: Board, doc: CanvasDoc, @Suppress("unused") vers
             TOOLS.forEachIndexed { i, tool -> Spot(i, outer, Ring.TOOLS) {
                 Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { b.pick(tool); if (tool == Tool.Select || tool == Tool.Hand || tool == Tool.Text) b.ring = null }
             } }
-            Spot(TOOLS.size, outer, Ring.TOOLS) { Act(CanvasIcons.undo, stringResource(R.string.cv_undo), doc.canUndo, doc::undo) }
-            Spot(TOOLS.size + 1, outer, Ring.TOOLS) { Act(CanvasIcons.redo, stringResource(R.string.cv_redo), doc.canRedo, doc::redo) }
+            Spot(TOOLS.size, outer, Ring.TOOLS) { Act(CanvasIcons.undo, stringResource(R.string.cv_undo), undo, doc::undo) }
+            Spot(TOOLS.size + 1, outer, Ring.TOOLS) { Act(CanvasIcons.redo, stringResource(R.string.cv_redo), redo, doc::redo) }
             val inner = colors.size + sizes.size
             colors.forEachIndexed { i, c -> Spot(i, inner, Ring.OPTIONS) { Swatch(c, (if (style != null) style.color else t.sticky) == c, tiny) { set(if (style != null) t.with(t.tool, style.copy(color = c)) else t.copy(sticky = c)) } } }
             sizes.forEachIndexed { i, n -> Spot(colors.size + i, inner, Ring.OPTIONS) { SizeDot(n, sizes.last(), (style?.size ?: t.rubber) == n, tiny) { set(if (style != null) t.with(t.tool, style.copy(size = n)) else t.copy(rubber = n)) } } }
