@@ -534,6 +534,8 @@ object Ring {
         fun fit(v: Double, room: Double) = if (room < 2 * SIZE) room / 2 else v.coerceIn(SIZE, room - SIZE)
         return Pt(fit(at.x, width), fit(at.y, height))
     }
+    /** Smaller where the window is too low or too narrow for it. */
+    fun scale(width: Double, height: Double): Double = min(1.0, min(width, height) / (2 * SIZE))
     /** The place of one of [n] buttons, seen from the middle; the first stands on top. */
     fun place(i: Int, n: Int, r: Double): Pt = (2 * PI * i / n - PI / 2).let { Pt(r * cos(it), r * sin(it)) }
 }

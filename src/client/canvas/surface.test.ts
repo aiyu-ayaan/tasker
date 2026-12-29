@@ -24,7 +24,7 @@ Object.assign(globalThis, {
     disconnect(): void {}
   },
 });
-const { onRing, RING, ringAt, START, Surface } = await import('./surface.js');
+const { onRing, RING, ringAt, ringScale, START, Surface } = await import('./surface.js');
 Object.assign(globalThis, { window: { devicePixelRatio: 1 } });
 
 describe('surface', () => {
@@ -98,6 +98,8 @@ describe('surface', () => {
   it('keeps the ring inside the window', () => {
     assert.deepEqual(ringAt({ x: 5, y: 590 }, 800, 600), { x: RING.size, y: 600 - RING.size });
     assert.deepEqual(ringAt({ x: 5, y: 300 }, 200, 600), { x: 100, y: 300 });
+    assert.equal(ringScale(860, 148), 0.5);
+    assert.equal(ringScale(800, 600), 1);
     assert.equal(Math.round(onRing(0, 11, 100).y), -100);
   });
 });
