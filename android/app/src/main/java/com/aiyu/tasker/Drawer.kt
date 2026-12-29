@@ -119,7 +119,7 @@ fun Drawer(state: TaskerState, onDone: () -> Unit) {
         } }
         if (!rail) {
             HorizontalDivider()
-            Me(state.account, state.agents?.pending?.size ?: 0) { shell.open(it); onDone() }
+            Me(state.account, state.agents?.pending?.size ?: 0) { onDone(); shell.open(it) }
         }
     }
 }
