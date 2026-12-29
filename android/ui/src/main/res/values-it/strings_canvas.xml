@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">Trasforma le forme disegnate in forme esatte</string>
     <string name="cv_touch_draws">Disegna con un dito</string>
     <string name="cv_paper">Carta</string>
+    <string name="cv_bar">Posizione della barra degli strumenti</string>
+    <string name="cv_bar_left">Sinistra</string>
+    <string name="cv_bar_right">Destra</string>
+    <string name="cv_bar_bottom">In basso</string>
+    <string name="cv_close_ring">Chiudi gli strumenti</string>
     <string name="cv_paper_blank">Vuoto</string>
     <string name="cv_paper_dots">Punti</string>
     <string name="cv_paper_grid">Griglia</string>

@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">Biến các hình đã vẽ thành hình chính xác</string>
     <string name="cv_touch_draws">Vẽ bằng ngón tay</string>
     <string name="cv_paper">Giấy</string>
+    <string name="cv_bar">Vị trí thanh công cụ</string>
+    <string name="cv_bar_left">Trái</string>
+    <string name="cv_bar_right">Phải</string>
+    <string name="cv_bar_bottom">Dưới</string>
+    <string name="cv_close_ring">Đóng công cụ</string>
     <string name="cv_paper_blank">Trống</string>
     <string name="cv_paper_dots">Dấu chấm</string>
     <string name="cv_paper_grid">Lưới</string>

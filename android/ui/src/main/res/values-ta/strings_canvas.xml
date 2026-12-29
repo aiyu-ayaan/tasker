@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">வரையப்பட்ட வடிவங்களை துல்லியமாக மாற்றவும்</string>
     <string name="cv_touch_draws">ஒரு விரலால் வரையவும்</string>
     <string name="cv_paper">காகிதம்</string>
+    <string name="cv_bar">கருவிப்பட்டியின் இடம்</string>
+    <string name="cv_bar_left">இடது</string>
+    <string name="cv_bar_right">வலது</string>
+    <string name="cv_bar_bottom">கீழ்</string>
+    <string name="cv_close_ring">கருவிகளை மூடு</string>
     <string name="cv_paper_blank">வெற்று</string>
     <string name="cv_paper_dots">புள்ளிகள்</string>
     <string name="cv_paper_grid">கட்டம்</string>

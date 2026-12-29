@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">വരച്ച രൂപങ്ങൾ കൃത്യമായ രൂപങ്ങളാക്കി മാറ്റുക</string>
     <string name="cv_touch_draws">ഒരു വിരൽ കൊണ്ട് വരയ്ക്കുക</string>
     <string name="cv_paper">പേപ്പർ</string>
+    <string name="cv_bar">ടൂൾബാറിന്റെ സ്ഥാനം</string>
+    <string name="cv_bar_left">ഇടത്</string>
+    <string name="cv_bar_right">വലത്</string>
+    <string name="cv_bar_bottom">താഴെ</string>
+    <string name="cv_close_ring">ഉപകരണങ്ങൾ അടയ്ക്കുക</string>
     <string name="cv_paper_blank">ശൂന്യം</string>
     <string name="cv_paper_dots">ഡോട്ടുകൾ</string>
     <string name="cv_paper_grid">ഗ്രിഡ്</string>

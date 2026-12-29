@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">Turn drawn shapes into exact ones</string>
     <string name="cv_touch_draws">Draw with a finger</string>
     <string name="cv_paper">Paper</string>
+    <string name="cv_bar">Place of the toolbar</string>
+    <string name="cv_bar_left">Left</string>
+    <string name="cv_bar_right">Right</string>
+    <string name="cv_bar_bottom">Bottom</string>
+    <string name="cv_close_ring">Close the tools</string>
     <string name="cv_paper_blank">Blank</string>
     <string name="cv_paper_dots">Dots</string>
     <string name="cv_paper_grid">Grid</string>

@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">将绘制的形状变成精确的形状</string>
     <string name="cv_touch_draws">用手指画</string>
     <string name="cv_paper">纸</string>
+    <string name="cv_bar">工具栏位置</string>
+    <string name="cv_bar_left">左侧</string>
+    <string name="cv_bar_right">右侧</string>
+    <string name="cv_bar_bottom">底部</string>
+    <string name="cv_close_ring">关闭工具</string>
     <string name="cv_paper_blank">空白</string>
     <string name="cv_paper_dots">点</string>
     <string name="cv_paper_grid">网格</string>

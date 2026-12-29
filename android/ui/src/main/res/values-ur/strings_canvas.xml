@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">تیار کردہ شکلوں کو بالکل درست شکلوں میں تبدیل کریں۔</string>
     <string name="cv_touch_draws">انگلی سے کھینچیں۔</string>
     <string name="cv_paper">کاغذ</string>
+    <string name="cv_bar">ٹول بار کی جگہ</string>
+    <string name="cv_bar_left">بائیں</string>
+    <string name="cv_bar_right">دائیں</string>
+    <string name="cv_bar_bottom">نیچے</string>
+    <string name="cv_close_ring">ٹولز بند کریں</string>
     <string name="cv_paper_blank">خالی</string>
     <string name="cv_paper_dots">نقطے</string>
     <string name="cv_paper_grid">گرڈ</string>

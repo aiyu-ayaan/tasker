@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">เปลี่ยนรูปร่างที่วาดให้เป็นรูปร่างที่แน่นอน</string>
     <string name="cv_touch_draws">วาดด้วยนิ้ว</string>
     <string name="cv_paper">กระดาษ</string>
+    <string name="cv_bar">ตำแหน่งแถบเครื่องมือ</string>
+    <string name="cv_bar_left">ซ้าย</string>
+    <string name="cv_bar_right">ขวา</string>
+    <string name="cv_bar_bottom">ล่าง</string>
+    <string name="cv_close_ring">ปิดเครื่องมือ</string>
     <string name="cv_paper_blank">ว่างเปล่า</string>
     <string name="cv_paper_dots">จุด</string>
     <string name="cv_paper_grid">กริด</string>

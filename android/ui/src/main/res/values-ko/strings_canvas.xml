@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">그려진 모양을 정확한 모양으로 변환</string>
     <string name="cv_touch_draws">손가락으로 그리기</string>
     <string name="cv_paper">종이</string>
+    <string name="cv_bar">도구 모음 위치</string>
+    <string name="cv_bar_left">왼쪽</string>
+    <string name="cv_bar_right">오른쪽</string>
+    <string name="cv_bar_bottom">아래</string>
+    <string name="cv_close_ring">도구 닫기</string>
     <string name="cv_paper_blank">공백</string>
     <string name="cv_paper_dots">도트</string>
     <string name="cv_paper_grid">그리드</string>

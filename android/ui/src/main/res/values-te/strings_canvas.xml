@@ -27,6 +27,11 @@
     <string name="cv_ink_to_shape">గీసిన ఆకారాలను ఖచ్చితమైనవిగా మార్చండి</string>
     <string name="cv_touch_draws">వేలితో గీయండి</string>
     <string name="cv_paper">పేపర్</string>
+    <string name="cv_bar">టూల్‌బార్ స్థానం</string>
+    <string name="cv_bar_left">ఎడమ</string>
+    <string name="cv_bar_right">కుడి</string>
+    <string name="cv_bar_bottom">కింద</string>
+    <string name="cv_close_ring">సాధనాలను మూసివేయి</string>
     <string name="cv_paper_blank">ఖాళీ</string>
     <string name="cv_paper_dots">చుక్కలు</string>
     <string name="cv_paper_grid">గ్రిడ్</string>
