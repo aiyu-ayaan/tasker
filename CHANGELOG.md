@@ -1,3 +1,14 @@
+## v1.0.1 (2026-12-29)
+
+- fix(android): the stroke after the ring is kept, and Settings opens from the drawer
+- fix(canvas): the board has the keys again as soon as the ring closes
+- feat(canvas): the tool ring opens out of the pen and closes back into it
+- fix(canvas): undo state on Android, keyboard after the ring, ring on low boards
+- feat(android): round menu button on a canvas, rail and projects move together
+- feat(android): a canvas has the whole screen while the projects are closed
+- feat(android): upright toolbar and a ring of tools under the pen on a canvas
+- feat(canvas): upright toolbar and a ring of tools under the pen, web and desktop
+
 ## v1.0.0 (2026-12-29)
 
 - !major: first stable release, 1.0.0
