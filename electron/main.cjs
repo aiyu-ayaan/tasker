@@ -6,7 +6,7 @@ const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { en, t, setLanguage, getLanguage, isRtl } = require('./i18n.cjs');
 const { signInOutside, signInUrl } = require('./signin.cjs');
-const { openWindow, pageInFront } = require('./window.cjs');
+const { openWindow, pageInFront, refreshLooks } = require('./window.cjs');
 const { installUpdates } = require('./updates.cjs');
 const { refreshIcon } = require('./icon.cjs');
 const { startLocal, stopLocal, folder } = require('./local.cjs');
@@ -140,6 +140,7 @@ ipcMain.on('i18n:set', (event, tag) => {
   config.write({ language: typeof tag === 'string' ? tag : '' });
   applyLanguage();
   buildMenu();
+  refreshLooks();
 });
 
 ipcMain.handle('strings', (event) =>
@@ -154,7 +155,7 @@ ipcMain.handle('strings', (event) =>
 ipcMain.handle('current', (event) => (fromSetup(event) ? readServer() : null));
 ipcMain.handle('local', (event) => {
   if (!fromSetup(event)) return null;
-  if (!alone()) return en['desktop.localRunning'];
+  if (!alone()) return t('desktop.localRunning');
   config.write({ local: true });
   void showLocal();
   return null;
