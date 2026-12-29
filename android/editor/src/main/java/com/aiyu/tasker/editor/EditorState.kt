@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.aiyu.tasker.engine.logic.TermHit
+import com.aiyu.tasker.engine.logic.addLinks
+import com.aiyu.tasker.engine.logic.linkOf
 import com.aiyu.tasker.engine.logic.shiftOver
 import com.aiyu.tasker.engine.live.LivePage
 import com.aiyu.tasker.engine.live.LivePageState
@@ -131,6 +133,32 @@ internal class EditorState {
 
     /* -------------------------------------------------- Changing */
 
+    /** Addresses that are pasted into an empty line become entries of the list of links. */
+    var savesLinks = false
+
+    /** The lines in the order of the screen, where done entries stand last or not at all; `null`: as in the text. */
+    var order: List<List<Int>>? = null
+
+    /** Backspace never joins a line to one that is not right above it on the screen. */
+    private fun backspace(doc: DocNode, at: List<Int>): Edited {
+        val e = Edits.backspace(doc, at)
+        val shown = order ?: return e
+        val before = linesOf(doc)
+        val i = before.indexOfFirst { it.path == at }
+        val joins = i > 0 && before[i].text.isNotEmpty() && linesOf(e.doc).size < before.size
+        // Ticked and open lines are sorted apart: joined, the words would move into a done entry.
+        fun done(l: Line) = l.frames.any { it is Frame.Bullet && it.checked == true }
+        val apart = joins && (shown.getOrNull(shown.indexOf(at) - 1) != before[i - 1].path || done(before[i - 1]) != done(before[i]))
+        return if (apart) Edited(doc, Caret(at, 0)) else e
+    }
+
+    /** Changes the text as Markdown, in one step to undo. */
+    fun edit(change: (String) -> String) = act { doc, _ ->
+        val md = serializeMarkdown(doc)
+        val next = change(md)
+        Edited(if (next == md) doc else parseMarkdown(next), null)
+    }
+
     /** `op` gets the page and the caret as they are when it is carried out. */
     fun act(typing: Boolean = false, op: (DocNode, Caret) -> Edited) {
         if (!writable) return
@@ -212,7 +240,7 @@ internal class EditorState {
             return
         }
         if (!new.text.startsWith(START) && old.selection.collapsed && START + new.text == old.text) {
-            act { doc, c -> Edits.backspace(doc, c.path) }
+            act { doc, c -> backspace(doc, c.path) }
             turn++
             return
         }
@@ -237,6 +265,16 @@ internal class EditorState {
         val insert = text.substring(from, text.length - (had.length - to))
         if (range != null) {
             replaceRange(insert)
+            turn++
+            return
+        }
+        // The caret stays behind a saved link, so the next one that is pasted there counts too.
+        val afterLink = from == had.length && line?.spans?.any { it.type == "link" && it.from == 0 && it.to == had.length } == true
+        val links = if (savesLinks && (had.isBlank() || afterLink) && insert.length > 8) insert.trim().split(Regex("\\s+")).map(::linkOf) else emptyList()
+        if (links.isNotEmpty() && null !in links) {
+            edit { addLinks(it, links.filterNotNull()) }
+            // The field has the address already, the line has not.
+            line?.let { input = TextFieldValue(START + it.text, TextRange(it.text.length + 1)) }
             turn++
             return
         }

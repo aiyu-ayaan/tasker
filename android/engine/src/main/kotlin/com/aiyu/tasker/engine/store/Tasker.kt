@@ -1253,8 +1253,8 @@ class Tasker(
         return id
     }
 
-    fun addNote(projectId: String, parentId: String? = null, title: String = "", desc: String = "", open: Boolean = true, canvas: Boolean = false): String {
-        val kind = if (canvas) arrayOf("type" to "canvas", "icon" to "🖌️") else emptyArray()
+    fun addNote(projectId: String, parentId: String? = null, title: String = "", desc: String = "", open: Boolean = true, canvas: Boolean = false, job: String = "", icon: String = ""): String {
+        val kind = if (canvas) arrayOf("type" to "canvas", "icon" to "🖌️") else listOf("job" to job, "icon" to icon).filter { it.second.isNotEmpty() }.toTypedArray()
         val id = create("note", obj("projectId" to projectId, "parentId" to parentId, "title" to title, "desc" to desc, *kind))
         if (open) reveal(id)
         return id

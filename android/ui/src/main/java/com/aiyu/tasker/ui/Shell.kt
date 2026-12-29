@@ -63,6 +63,9 @@ data class Picture(val url: String, val title: String, val key: String, val id: 
 /** Asks for one line of text. */
 data class Prompt(val title: String, val value: String = "", val placeholder: String = "", val action: String, val onDone: (String) -> Unit)
 
+/** Text that another app shared with this one. */
+data class Shared(val text: String, val title: String)
+
 /** Asks before something that cannot be undone. */
 data class Confirm(val title: String, val text: String, val action: String, val onDone: () -> Unit)
 
@@ -95,6 +98,8 @@ class Shell(val tasker: Tasker) {
     fun <T> draft(owner: Any, name: String, first: T): MutableState<T> = drafts.getOrPut(owner to name) { mutableStateOf(first) } as MutableState<T>
     var prompt by mutableStateOf<Prompt?>(null)
     var confirm by mutableStateOf<Confirm?>(null)
+    /** Waits here until somebody is signed in and there is something to save it in. */
+    var shared by mutableStateOf<Shared?>(null)
     /** The person whose place in the open text is to come into view, by `Person.id`. */
     var jump by mutableStateOf<Int?>(null)
 

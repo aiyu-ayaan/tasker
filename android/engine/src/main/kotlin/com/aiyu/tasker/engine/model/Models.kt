@@ -260,6 +260,8 @@ data class Note(
     val parentId: String? = null,
     /** `page` or `canvas`. The text of a canvas is only the words on it, and cannot be written. */
     val type: String = "page",
+    /** What it does for its reader, see `PageJobs.kt`; empty for nothing yet. */
+    val job: String = "",
     val icon: String = "",
     val title: String = "",
     val desc: String = "",

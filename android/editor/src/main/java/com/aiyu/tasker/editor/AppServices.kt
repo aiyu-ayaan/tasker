@@ -29,7 +29,8 @@ import com.aiyu.tasker.ui.theme.taskColors
 
 /** The editor's view of the app. [ownerId]: whose drawings the text shows, a task or milestone. [pageId]: the page the text is of. */
 @Composable
-fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: String? = null, nested: Boolean = false): EditorServices {
+fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: String? = null, nested: Boolean = false, onOpen: (url: String) -> Unit = {}): EditorServices {
+    val opened by rememberUpdatedState(onOpen)
     val shell = LocalShell.current
     val context = LocalContext.current
     var picked by remember { mutableStateOf<((String, String) -> Unit)?>(null) }
@@ -116,6 +117,7 @@ fun rememberEditorServices(projectId: String, ownerId: String? = null, pageId: S
             override fun canShow(id: String) = id != pageId && state.boot?.notes?.any { it.id == id } == true
             override fun openUrl(url: String) {
                 if (isOwnAddress(url)) return
+                opened(url)
                 fileOf(url)?.let { return fileMenu(it, it.id + "." + it.ext) }
                 pageIdOf(url)?.let { id -> if (state.boot?.notes?.any { it.id == id } == true) return shell.tasker.reveal(id) }
                 if (shell.tasker.openLink(if (url.startsWith("/s/")) shell.tasker.absolute(url) else url)) return

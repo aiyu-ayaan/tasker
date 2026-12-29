@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,7 +74,11 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
     val live = if (canvas) null else rememberLivePage(id, state.boot?.live == true)
     var drawing by remember(id) { mutableStateOf(emptyList<PersonRow>()) }
     val people = live?.state?.collectAsState()?.value
-    val services = rememberEditorServices(note.projectId, pageId = id)
+    val text = remember(id) { PageText() }
+    val job = PageJob.of(note.job)
+    // Followed from here, a saved link counts as opened.
+    val services = rememberEditorServices(note.projectId, pageId = id, onOpen = { url -> if (job == PageJob.Links && canWrite) text.edit { tickLink(it, url) } })
+    var doneShown by rememberSaveable { mutableStateOf(false) }
     val source = if (live != null) EditorSource.Live(live) else rememberText(note, canWrite && !(state.boot?.live == true && state.unsent(id)))
     val copy = rememberCopy()
     val jumps = remember(id) { MutableSharedFlow<List<Int>>(extraBufferCapacity = 1) }
@@ -119,7 +124,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                     if (!canWrite) Small(stringResource(R.string.view_only), Modifier.padding(horizontal = 8.dp))
                     if (beside) IconButton({ shell.tasker.step { shell.tasker.setView(View.Notes); shell.tasker.openNote(id) } }) { Icon(Icons.Rounded.OpenInFull, stringResource(R.string.full_size)) }
                     if (state.account?.local != true) IconButton({ if (owns) shell.open(Layer.Share(id)) else copy(shell.tasker.api.shareLink(id)) }) { Icon(Icons.Rounded.Share, stringResource(if (owns) R.string.share_menu else R.string.copy_link)) }
-                    IconButton({ shell.menu(menuTitle) { noteMenu(shell, id) { p, n, c -> addPage(shell, p?.id ?: n!!.projectId, n?.id, c) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
+                    IconButton({ shell.menu(menuTitle) { (if (canWrite && !alone) jobMenu(shell, state.boot?.notes?.find { it.id == id } ?: note, text) else emptyList()) + noteMenu(shell, id) { p, n, c -> addPage(shell, p?.id ?: n!!.projectId, n?.id, c) } } }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                 },
                 colors = if (beside) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors(),
             )
@@ -131,7 +136,8 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
         Centred(720.dp, edge, Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) { x -> PageEditor(
             source, services, Modifier.fillMaxSize(),
             PaddingValues(start = x, end = x, bottom = 120.dp + below),
-            jumps = jumps, list = list,
+            jumps = jumps, list = list, text = text, savesLinks = job == PageJob.Links,
+            done = when { job == PageJob.Todo && !doneShown -> DoneEntries.Hidden; job == PageJob.Todo || job == PageJob.Links -> DoneEntries.Last; else -> DoneEntries.InPlace },
             header = {
                 Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
                     if (!alone) Path(state, notes, note)
@@ -139,6 +145,7 @@ fun PageScreen(state: TaskerState, id: String, beside: Boolean, onBack: () -> Un
                     PageIcon(note, canWrite)
                     TitleField(note.title, menuTitle, canWrite, "page") { shell.tasker.patch("note", id, mapOf("title" to JsonPrimitive(it.take(500)))) }
                     Small(stringResource(R.string.edited_at, dateTime(note.updatedAt)))
+                    JobBar(state, note, text, canWrite, doneShown) { doneShown = it }
                 }
             },
             footer = {
