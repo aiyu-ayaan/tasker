@@ -212,8 +212,86 @@ textarea.cv-sticky {
 .cv-zoom {
   position: absolute;
   top: 12px;
-  inset-inline-end: 12px;
+  right: 12px;
   box-shadow: none;
+}
+/* Upright at a side: away from the hand that writes. The settings of the tool stand next to the tools, towards the middle. */
+.bar-right .cv-zoom {
+  right: auto;
+  left: 12px;
+}
+.bar-left .cv-bar,
+.bar-right .cv-bar {
+  top: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+}
+.bar-left .cv-bar {
+  right: auto;
+  flex-direction: row-reverse;
+}
+.bar-right .cv-bar {
+  left: auto;
+  flex-direction: row;
+}
+[dir='rtl'] .bar-left .cv-bar {
+  flex-direction: row;
+}
+[dir='rtl'] .bar-right .cv-bar {
+  flex-direction: row-reverse;
+}
+:is(.bar-left, .bar-right) :is(.cv-tools, .cv-opts) {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  max-height: 100%;
+  overflow: hidden auto;
+  touch-action: pan-y;
+}
+:is(.bar-left, .bar-right) .cv-bar i {
+  width: 22px;
+  height: 1px;
+  margin: 5px 0;
+}
+:is(.bar-left, .bar-right) :is(.cv-word, .cv-opts small) {
+  height: auto;
+  max-width: 76px;
+  padding: 7px 4px;
+  font-size: 12px;
+  text-align: center;
+}
+/* Everything in sight also where the window is low. */
+@media (max-height: 940px) {
+  :is(.bar-left, .bar-right) :is(.cv-tools, .cv-opts) {
+    grid-template-columns: auto auto;
+  }
+  :is(.bar-left, .bar-right) :is(.cv-bar i, .cv-word, .cv-opts small) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The tools around the pen. */
+.cv-ring {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: radial-gradient(circle, transparent 93px, var(--line) 93px 94px, transparent 94px), var(--surface);
+  box-shadow: 0 6px 26px rgb(0 0 0 / 22%);
+  touch-action: none;
+  animation: cv-ring 0.12s ease-out;
+}
+.cv-ring > span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+@keyframes cv-ring {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
 }
 .cv-bar i {
   flex: none;
@@ -370,6 +448,9 @@ textarea.cv-sticky {
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
+  .cv-ring {
+    animation: none;
+  }
   .cv-other {
     transition: none;
   }

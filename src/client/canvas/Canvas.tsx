@@ -16,7 +16,7 @@ import { refLabel, useRefResolver } from '../ui/refs.js';
 import { CARD_ICON, CV_ICON, SHAPE_ICON } from './icons.js';
 import { CanvasDoc, itemId, type Edit } from './doc.js';
 import { Others } from './others.js';
-import { MAX_ZOOM, MIN_ZOOM, RULER_HALF, START, Surface, type InkTool, type Settings, type Tool, type View } from './surface.js';
+import { BARS, MAX_ZOOM, MIN_ZOOM, onRing, RING, ringAt, RULER_HALF, START, Surface, type InkTool, type Settings, type Tool, type View } from './surface.js';
 import './canvas.css';
 
 const SETTINGS_KEY = 'tasker.canvasTools';
@@ -83,6 +83,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
   const [settings, setSettings] = useState(readSettings);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [writing, setWriting] = useState<Writing | null>(null);
+  const [ring, setRing] = useState<Pt | null>(null);
   const [percent, setPercent] = useState(100);
   const theme = useStore((s) => s.settings.theme);
   const menu = useMenu();
@@ -150,6 +151,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
       write: (at, id) => tell.current.writeAt(at, id),
       open: (id) => tell.current.openCard(id),
       penSeen: () => tell.current.change({ penSeen: true }),
+      ring: setRing,
       tell: (sign) => others.current?.tell(sign),
     });
     surface.current = s;
@@ -316,6 +318,10 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
       remove();
       return done();
     }
+    if (ring && e.key === 'Escape') {
+      setRing(null);
+      return done();
+    }
     if (selected.size && e.key === 'Escape') {
       s.select([]);
       return done();
@@ -335,6 +341,17 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
     if (cut && may) remove();
   };
 
+  /** The hand that holds the pen may lie on the tools: nothing it does there counts. A click by key has no `detail`. */
+  const palm = useRef(false);
+  const guard = {
+    onPointerDownCapture: (e: React.PointerEvent): void => void (palm.current = !!surface.current?.palm(e.nativeEvent)),
+    onClickCapture: (e: React.MouseEvent): void => {
+      if (!palm.current || !e.detail) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  };
+
   const finish = (text: string, h: number): void => {
     if (!writing) return;
     focus();
@@ -351,7 +368,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
 
   return (
     <div
-      className={`cv paper-${kind} tool-${may ? tool : 'hand'}`}
+      className={`cv paper-${kind} tool-${may ? tool : 'hand'} bar-${settings.bar}`}
       ref={box}
       tabIndex={0}
       role="application"
@@ -396,7 +413,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
       {say && <p className="cv-say">{say}</p>}
       {settings.ruler && may && <Ruler surface={surface.current} />}
       {may && (
-        <div className="cv-bar" role="toolbar" aria-label={tx('canvas.tools')}>
+        <div className="cv-bar" role="toolbar" aria-label={tx('canvas.tools')} aria-orientation={settings.bar === 'bottom' ? 'horizontal' : 'vertical'} {...guard}>
           <Options
             settings={settings}
             change={change}
@@ -442,6 +459,9 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
             >
               {CV_ICON.paper}
             </Button>
+            <Button label={tx('canvas.bar')} menu onClick={(e) => menu.openAt(e.currentTarget, BARS.map((bar) => ({ label: tx(`canvas.bar.${bar}`), check: bar === settings.bar, onSelect: () => change({ bar }) })))}>
+              {CV_ICON.bar}
+            </Button>
             <i />
             <Button label={tx('canvas.undo')} disabled={!doc.canUndo} onClick={() => doc.undo()}>
               {CV_ICON.undo}
@@ -452,7 +472,8 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
           </div>
         </div>
       )}
-      <div className="cv-zoom">
+      {ring && may && <Ring at={ringAt(ring, box.current!.clientWidth, box.current!.clientHeight)} settings={settings} change={change} pick={pick} doc={doc} close={() => setRing(null)} guard={guard} />}
+      <div className="cv-zoom" {...guard}>
         <Button label={tx('canvas.zoomOut')} disabled={percent <= MIN_ZOOM * 100} onClick={() => surface.current?.zoom(surface.current.view.k * 0.8)}>
           −
         </Button>
@@ -566,6 +587,64 @@ function Options({ settings, change, some, recolor, colored, stickies, actions }
       <Colors colors={tool === 'marker' ? MARKERS : COLORS} now={style.color} pick={(color) => set({ color })} own />
       <i />
       <Sizes sizes={SIZES[tool]} most={SIZES[tool].at(-1)!} now={style.size} pick={(size) => set({ size })} />
+    </div>
+  );
+}
+
+/** Around the pen: outside the tools, inside what the one in hand can be set to. A colour or a width closes it, as one goes on writing then. */
+function Ring({ at, settings, change, pick, doc, close, guard }: { at: Pt; settings: Settings; change: (to: Partial<Settings>) => void; pick: (t: Tool) => void; doc: CanvasDoc; close: () => void; guard: React.DOMAttributes<HTMLElement> }) {
+  const { tool, styles, eraser } = settings;
+  const style = tool in styles ? styles[tool as InkTool | 'shape'] : null;
+  const set = (to: Partial<Settings>): void => {
+    change(to);
+    close();
+  };
+  const restyle = (to: Partial<NonNullable<typeof style>>): void => set({ styles: { ...styles, [tool]: { ...style, ...to } } });
+  const colors = style ? (tool === 'marker' ? MARKERS : COLORS) : tool === 'sticky' ? STICKIES : [];
+  const sizes = style ? SIZES[tool as InkTool | 'shape'] : tool === 'eraser' ? RUBBERS : [];
+  const inner = [
+    ...colors.map((c) => <Colors key={c} colors={[c]} now={style ? style.color : settings.sticky} pick={(color) => (style ? restyle({ color }) : set({ sticky: color }))} />),
+    ...sizes.map((n) => <Sizes key={n} sizes={[n]} most={sizes.at(-1)!} now={style ? style.size : eraser.size} pick={(size) => (style ? restyle({ size }) : set({ eraser: { ...eraser, size } }))} />),
+  ];
+  const outer = [
+    ...TOOLS.map((t) => (
+      <Button
+        key={t.tool}
+        on={tool === t.tool}
+        label={tx(`canvas.${t.tool}`)}
+        onClick={() => {
+          pick(t.tool);
+          if (t.tool === 'select' || t.tool === 'hand' || t.tool === 'text') close();
+        }}
+      >
+        {CV_ICON[t.tool]}
+      </Button>
+    )),
+    <Button key="undo" label={tx('canvas.undo')} disabled={!doc.canUndo} onClick={() => doc.undo()}>
+      {CV_ICON.undo}
+    </Button>,
+    <Button key="redo" label={tx('canvas.redo')} disabled={!doc.canRedo} onClick={() => doc.redo()}>
+      {CV_ICON.redo}
+    </Button>,
+  ];
+  const place = (all: React.ReactNode[], r: number): React.ReactNode =>
+    all.map((node, i) => {
+      const p = onRing(i, all.length, r);
+      return (
+        <span key={i} style={{ left: RING.size + p.x, top: RING.size + p.y }}>
+          {node}
+        </span>
+      );
+    });
+  return (
+    <div className="cv-ring" role="group" aria-label={tx('canvas.tools')} style={{ left: at.x - RING.size, top: at.y - RING.size, width: 2 * RING.size, height: 2 * RING.size }} onContextMenu={(e) => e.preventDefault()} {...guard}>
+      {place(outer, RING.tools)}
+      {place(inner, RING.options)}
+      <span style={{ left: RING.size, top: RING.size }}>
+        <Button label={tx('canvas.closeRing')} onClick={close}>
+          ×
+        </Button>
+      </span>
     </div>
   );
 }
