@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
+import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
@@ -329,7 +330,11 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
         if (r != null && may) RulerBar(b, r, width, height)
         CompositionLocalProvider(LocalBoard provides b) {
             val phone = LocalConfiguration.current.smallestScreenWidthDp < 600
-            if (!(phone && may && b.folded)) ZoomBar(b, doc, may, undo, redo, Modifier.align(Alignment.TopCenter).padding(8.dp))
+            val move = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+            val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            AnimatedVisibility(!(phone && may && b.folded), Modifier.align(Alignment.TopCenter), slideInVertically(move) { -it } + fadeIn(fade), slideOutVertically(move) { -it } + fadeOut(fade)) {
+                ZoomBar(b, doc, may, undo, redo, Modifier.padding(8.dp))
+            }
             if (may) {
                 val place = b.tools.bar
                 val tools: @Composable () -> Unit = { Tools(b, note, paper, kind, pictures) }
@@ -516,7 +521,7 @@ private fun Bar(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 /** On a phone everything is to be seen at once, in as many rows as it takes. */
 @Composable
 private fun Wrapped(content: @Composable () -> Unit) = Surface(Modifier.noPalm(LocalBoard.current), RoundedCornerShape(26.dp), MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
-    FlowRow(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.Center, Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) { content() }
+    FlowRow(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.Center, Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) { content() }
 }
 /** Upright the buttons stand closer, so that all of them fit on a tablet. */
 @Composable
@@ -574,23 +579,37 @@ private fun Tools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: 
 
 /** For a phone: one row at the bottom that folds into a button. What the tool in hand can be set to opens with a second tap on it and goes when one draws. */
 @Composable
-private fun PhoneTools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: PaperKind, version: Int, pictures: () -> Unit, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+private fun PhoneTools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: PaperKind, version: Int, pictures: () -> Unit, modifier: Modifier) = Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
     val shell = b.shell
     val t = b.tools
     val name = stringResource(R.string.cv_tools)
     val more = stringResource(R.string.more)
-    if (b.selected.isNotEmpty() || b.options && !b.folded) Options(b, version, true)
-    if (b.folded) Surface({ b.folded = false }, Modifier.align(Alignment.End).noPalm(b).size(52.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
-        Box(contentAlignment = Alignment.Center) { Icon(CanvasIcons.of(t.tool), stringResource(R.string.unfold, name)) }
-    }
-    else Surface(Modifier.widthIn(max = 480.dp).noPalm(b), RoundedCornerShape(26.dp), MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
-        Row(Modifier.padding(horizontal = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            @Composable fun Slot(content: @Composable () -> Unit) = Box(Modifier.weight(1f), Alignment.Center) { content() }
-            fun tap(tool: Tool) { if (t.tool == tool) b.options = !b.options else { b.pick(tool); b.options = true } }
-            for (tool in listOf(b.pen, Tool.Eraser, Tool.Select, Tool.Shape, Tool.Text) + REST.filter { it == t.tool })
-                Slot { Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { tap(tool) } }
-            Slot { Act(CanvasIcons.more, more) { shell.menu(more) { moreItems(b, note, paper, kind, pictures) } } }
-            Slot { Act(CanvasIcons.fold, stringResource(R.string.fold, name)) { b.finish(); b.options = false; b.folded = true } }
+    val motion = MaterialTheme.motionScheme
+    // Out of the row and back into it.
+    val rise = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), .8f, TransformOrigin(.5f, 1f)) + slideInVertically(motion.defaultSpatialSpec()) { it / 2 }
+    val sink = fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), .8f, TransformOrigin(.5f, 1f)) + slideOutVertically(motion.fastSpatialSpec()) { it / 2 }
+    // What was selected, for as long as its row is on the way out.
+    var last by remember { mutableStateOf(b.selected) }
+    if (b.selected.isNotEmpty()) last = b.selected
+    AnimatedVisibility(b.selected.isNotEmpty(), enter = rise, exit = sink) { Box(Modifier.padding(bottom = 8.dp)) { Options(b, version, true, last) } }
+    val sets = t.tool != Tool.Select && t.tool != Tool.Hand && t.tool != Tool.Text
+    AnimatedVisibility(b.options && sets && !b.folded && b.selected.isEmpty(), enter = rise, exit = sink) { Box(Modifier.padding(bottom = 8.dp)) { Options(b, version, true, emptySet()) } }
+    // The row shrinks into the button at its end, and grows out of it.
+    Box(Modifier.widthIn(max = 480.dp).fillMaxWidth(), Alignment.CenterEnd) {
+        Surface(Modifier.noPalm(b), RoundedCornerShape(26.dp), MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
+            AnimatedContent(b.folded, contentAlignment = Alignment.CenterEnd, label = "tools", transitionSpec = {
+                fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) using SizeTransform { _, _ -> motion.defaultSpatialSpec() }
+            }) { folded ->
+                if (folded) Box(Modifier.size(52.dp).clickable(role = Role.Button) { b.folded = false }, Alignment.Center) { Icon(CanvasIcons.of(t.tool), stringResource(R.string.unfold, name)) }
+                else Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    @Composable fun Slot(content: @Composable () -> Unit) = Box(Modifier.weight(1f), Alignment.Center) { content() }
+                    fun tap(tool: Tool) { if (t.tool == tool) b.options = !b.options else { b.pick(tool); b.options = true } }
+                    for (tool in listOf(b.pen, Tool.Eraser, Tool.Select, Tool.Shape, Tool.Text) + REST.filter { it == t.tool })
+                        Slot { Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { tap(tool) } }
+                    Slot { Act(CanvasIcons.more, more) { shell.menu(more) { moreItems(b, note, paper, kind, pictures) } } }
+                    Slot { Act(CanvasIcons.fold, stringResource(R.string.fold, name)) { b.finish(); b.options = false; b.folded = true } }
+                }
+            }
         }
     }
 }
@@ -626,12 +645,12 @@ private fun cardItems(b: Board, note: Note): List<MenuItem> {
 
 /** The row above the tools: what the tool in hand can be set to, or what can be done with what is selected. */
 @Composable
-private fun Options(b: Board, version: Int, phone: Boolean = false) {
+private fun Options(b: Board, version: Int, phone: Boolean = false, selected: Set<String> = b.selected) {
     val bar: @Composable (@Composable () -> Unit) -> Unit = { if (phone) Wrapped(it) else Bar(content = it) }
     val t = b.tools
-    if (b.selected.isNotEmpty()) return bar {
+    if (selected.isNotEmpty()) return bar {
         val chosen = remember(b.selected, version) { b.chosen.map { it.second } }
-        Text(stringResource(R.string.cv_selected, b.selected.size), Modifier.padding(horizontal = 10.dp), style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.cv_selected, selected.size), Modifier.padding(horizontal = 10.dp), style = MaterialTheme.typography.labelMedium)
         Act(CanvasIcons.trash, stringResource(R.string.cv_delete), onClick = b::remove)
         Act(CanvasIcons.copy, stringResource(R.string.cv_duplicate)) { b.paste(chosen) }
         Act(CanvasIcons.front, stringResource(R.string.cv_front)) { b.lay(true) }
