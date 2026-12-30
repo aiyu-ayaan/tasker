@@ -40,6 +40,8 @@ internal object CanvasIcons {
     val all = icon("M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4")
     val card = icon("M4.500 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM5.500 10l1.300 1.300L9 8.800M11 10h4")
     val plus = icon("M10 4v12M4 10h12")
+    val more = icon("M4.500 10h.01M10 10h.01M15.500 10h.01")
+    val fold = icon("M5 7.500l5 5 5-5")
     val minus = icon("M4 10h12")
     val pointer = icon("M1 1l13 5-5.500 2.500L6 14z")
 

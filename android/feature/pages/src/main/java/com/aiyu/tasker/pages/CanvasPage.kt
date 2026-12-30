@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -70,6 +71,9 @@ private val PENS = listOf(1.5, 3.0, 5.0, 9.0)
 private val SIZES = mapOf(Tool.Pen to PENS, Tool.Pencil to listOf(2.0, 4.0, 7.0, 12.0), Tool.Marker to listOf(10.0, 18.0, 28.0, 44.0), Tool.Shape to PENS)
 private val RUBBERS = listOf(8.0, 16.0, 32.0, 64.0)
 private val TOOLS = listOf(Tool.Pen, Tool.Pencil, Tool.Marker, Tool.Eraser, Tool.Select, Tool.Hand, Tool.Shape, Tool.Text, Tool.Sticky)
+private val INKS = listOf(Tool.Pen, Tool.Pencil, Tool.Marker)
+/** Not in the row on a phone, but in its menu. */
+private val REST = listOf(Tool.Hand, Tool.Sticky)
 private const val MAX_CARDS = 300
 /** How each canvas was last seen, until the app is closed. */
 private val cameras = HashMap<String, Camera>()
@@ -102,6 +106,12 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
     var ruler by mutableStateOf<Triple<Float, Float, Float>?>(null)
     /** Where the ring of tools is open, in the window. */
     var ring by mutableStateOf<Pt?>(null)
+    /** On a phone: what the tool in hand can be set to is shown, and the tools are folded away. */
+    var options by mutableStateOf(false)
+    var folded by mutableStateOf(false)
+    /** On a phone the three pens share a button: the one used last. */
+    var pen by mutableStateOf(tools.tool.takeIf { it in INKS } ?: Tool.Pen)
+        private set
     /** Counts what the others did. */
     var moved by mutableIntStateOf(0)
     var view: InkView? = null
@@ -114,10 +124,12 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
 
     fun change(to: CanvasTools) {
         tools = to
+        if (to.tool in INKS) pen = to.tool
         surface.tools = to
         shell.tasker.canvasTools = to.write()
         view?.look(false)
     }
+    fun turnRuler() { ruler = if (ruler == null) Triple(0f, 0f, -.2f) else null }
     fun pick(tool: Tool) {
         finish()
         if (tool != Tool.Select) surface.select(emptySet())
@@ -293,7 +305,7 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
             { context -> InkView(context).also { v ->
                 v.surface = b.surface
                 v.others = b.others
-                v.onBegin = b::finish
+                v.onBegin = { b.finish(); b.options = false }
                 v.onKey = b::key
                 v.contentDescription = label
                 b.view = v
@@ -316,11 +328,13 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
         val r = b.ruler
         if (r != null && may) RulerBar(b, r, width, height)
         CompositionLocalProvider(LocalBoard provides b) {
-            ZoomBar(b, doc, may, undo, redo, Modifier.align(Alignment.TopCenter).padding(8.dp))
+            val phone = LocalConfiguration.current.smallestScreenWidthDp < 600
+            if (!(phone && may && b.folded)) ZoomBar(b, doc, may, undo, redo, Modifier.align(Alignment.TopCenter).padding(8.dp))
             if (may) {
                 val place = b.tools.bar
                 val tools: @Composable () -> Unit = { Tools(b, note, paper, kind, pictures) }
-                if (place == BarPlace.Bottom) Column(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                if (phone) PhoneTools(b, note, paper, kind, version, pictures, Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom))
+                else if (place == BarPlace.Bottom) Column(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                     Options(b, version)
                     tools()
                 }
@@ -499,6 +513,11 @@ private fun Bar(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
     if (LocalUpright.current) Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp).widthIn(min = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
     else Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) { content() }
 }
+/** On a phone everything is to be seen at once, in as many rows as it takes. */
+@Composable
+private fun Wrapped(content: @Composable () -> Unit) = Surface(Modifier.noPalm(LocalBoard.current), RoundedCornerShape(26.dp), MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
+    FlowRow(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.Center, Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) { content() }
+}
 /** Upright the buttons stand closer, so that all of them fit on a tablet. */
 @Composable
 private fun close(): Modifier = if (LocalUpright.current) Modifier.height(40.dp) else Modifier
@@ -546,14 +565,54 @@ private fun Tools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: 
     Act(CanvasIcons.image, stringResource(R.string.cv_image), onClick = pictures)
     Act(CanvasIcons.card, cards) { shell.menu(cards) { cardItems(b, note) } }
     Gap()
-    Toggle(b.ruler != null, CanvasIcons.ruler, stringResource(R.string.cv_ruler)) { b.ruler = if (b.ruler == null) Triple(0f, 0f, -.2f) else null }
+    Toggle(b.ruler != null, CanvasIcons.ruler, stringResource(R.string.cv_ruler)) { b.turnRuler() }
     Toggle(t.inkToShape, CanvasIcons.magic, stringResource(R.string.cv_ink_to_shape)) { b.change(t.copy(inkToShape = !t.inkToShape)) }
     Toggle(t.fingerDraws, CanvasIcons.finger, stringResource(R.string.cv_touch_draws)) { b.change(t.copy(touchDraws = !t.fingerDraws)) }
-    Act(CanvasIcons.paper, papers) {
-        shell.menu(papers) { PaperKind.entries.map { k -> MenuItem.Entry(stringResource(k.label), check = k == kind) { b.doc.edit(mapOf((paper?.first ?: paperId(note.id)) to Paper(0.0, k))) } } }
-    }
+    Act(CanvasIcons.paper, papers) { shell.menu(papers) { paperItems(b, note, paper, kind) } }
     Act(CanvasIcons.bar, places) { shell.menu(places) { BarPlace.entries.map { p -> MenuItem.Entry(stringResource(p.label), check = p == b.tools.bar) { b.change(b.tools.copy(bar = p)) } } } }
 }
+
+/** For a phone: one row at the bottom that folds into a button. What the tool in hand can be set to opens with a second tap on it and goes when one draws. */
+@Composable
+private fun PhoneTools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: PaperKind, version: Int, pictures: () -> Unit, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+    val shell = b.shell
+    val t = b.tools
+    val name = stringResource(R.string.cv_tools)
+    val more = stringResource(R.string.more)
+    if (b.selected.isNotEmpty() || b.options && !b.folded) Options(b, version, true)
+    if (b.folded) Surface({ b.folded = false }, Modifier.align(Alignment.End).noPalm(b).size(52.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
+        Box(contentAlignment = Alignment.Center) { Icon(CanvasIcons.of(t.tool), stringResource(R.string.unfold, name)) }
+    }
+    else Surface(Modifier.widthIn(max = 480.dp).noPalm(b), RoundedCornerShape(26.dp), MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
+        Row(Modifier.padding(horizontal = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+            @Composable fun Slot(content: @Composable () -> Unit) = Box(Modifier.weight(1f), Alignment.Center) { content() }
+            fun tap(tool: Tool) { if (t.tool == tool) b.options = !b.options else { b.pick(tool); b.options = true } }
+            for (tool in listOf(b.pen, Tool.Eraser, Tool.Select, Tool.Shape, Tool.Text) + REST.filter { it == t.tool })
+                Slot { Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { tap(tool) } }
+            Slot { Act(CanvasIcons.more, more) { shell.menu(more) { moreItems(b, note, paper, kind, pictures) } } }
+            Slot { Act(CanvasIcons.fold, stringResource(R.string.fold, name)) { b.finish(); b.options = false; b.folded = true } }
+        }
+    }
+}
+
+@Composable
+private fun moreItems(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: PaperKind, pictures: () -> Unit): List<MenuItem> {
+    val t = b.tools
+    fun icon(i: ImageVector): @Composable () -> Unit = { Icon(i, null) }
+    return REST.map { tool -> MenuItem.Entry(stringResource(tool.label), icon(CanvasIcons.of(tool)), t.tool == tool) { b.pick(tool); b.options = true } } + listOf(
+        MenuItem.Entry(stringResource(R.string.cv_image), icon(CanvasIcons.image), onSelect = pictures),
+        MenuItem.Entry(stringResource(R.string.cv_card), icon(CanvasIcons.card), sub = { cardItems(b, note) }),
+        MenuItem.Line,
+        MenuItem.Entry(stringResource(R.string.cv_ruler), icon(CanvasIcons.ruler), b.ruler != null) { b.turnRuler() },
+        MenuItem.Entry(stringResource(R.string.cv_ink_to_shape), icon(CanvasIcons.magic), t.inkToShape) { b.change(t.copy(inkToShape = !t.inkToShape)) },
+        MenuItem.Entry(stringResource(R.string.cv_touch_draws), icon(CanvasIcons.finger), t.fingerDraws) { b.change(t.copy(touchDraws = !t.fingerDraws)) },
+        MenuItem.Entry(stringResource(R.string.cv_paper), icon(CanvasIcons.paper), sub = { paperItems(b, note, paper, kind) }),
+    )
+}
+
+@Composable
+private fun paperItems(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: PaperKind): List<MenuItem> =
+    PaperKind.entries.map { k -> MenuItem.Entry(stringResource(k.label), check = k == kind) { b.doc.edit(mapOf((paper?.first ?: paperId(note.id)) to Paper(0.0, k))) } }
 
 @Composable
 private fun cardItems(b: Board, note: Note): List<MenuItem> {
@@ -567,9 +626,10 @@ private fun cardItems(b: Board, note: Note): List<MenuItem> {
 
 /** The row above the tools: what the tool in hand can be set to, or what can be done with what is selected. */
 @Composable
-private fun Options(b: Board, version: Int) {
+private fun Options(b: Board, version: Int, phone: Boolean = false) {
+    val bar: @Composable (@Composable () -> Unit) -> Unit = { if (phone) Wrapped(it) else Bar(content = it) }
     val t = b.tools
-    if (b.selected.isNotEmpty()) return Bar {
+    if (b.selected.isNotEmpty()) return bar {
         val chosen = remember(b.selected, version) { b.chosen.map { it.second } }
         Text(stringResource(R.string.cv_selected, b.selected.size), Modifier.padding(horizontal = 10.dp), style = MaterialTheme.typography.labelMedium)
         Act(CanvasIcons.trash, stringResource(R.string.cv_delete), onClick = b::remove)
@@ -580,14 +640,15 @@ private fun Options(b: Board, version: Int) {
     }
     when (t.tool) {
         Tool.Select, Tool.Hand, Tool.Text -> {}
-        Tool.Sticky -> Bar { Colors(STICKIES, t.sticky, null) { b.change(t.copy(sticky = it)) } }
-        Tool.Eraser -> Bar {
+        Tool.Sticky -> bar { Colors(STICKIES, t.sticky, null) { b.change(t.copy(sticky = it)) } }
+        Tool.Eraser -> bar {
             for (part in listOf(false, true)) Choice(t.part == part, stringResource(if (part) R.string.cv_erase_part else R.string.cv_erase_stroke)) { b.change(t.copy(part = part)) }
             Gap()
             Sizes(RUBBERS, t.rubber) { b.change(t.copy(rubber = it)) }
         }
-        else -> Bar {
+        else -> bar {
             val style = t.style(t.tool)!!
+            if (phone && t.tool in INKS) { for (tool in INKS) Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { b.pick(tool) }; Gap() }
             if (t.tool == Tool.Shape) {
                 for (k in ShapeKind.entries) Toggle(t.kind == k, CanvasIcons.of(k), stringResource(k.label)) { b.change(t.copy(kind = k)) }
                 Choice(t.fill, stringResource(R.string.cv_fill)) { b.change(t.copy(fill = !t.fill)) }
