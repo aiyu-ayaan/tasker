@@ -1,3 +1,10 @@
+## v1.0.2 (2026-12-30)
+
+- !fix: canvas tools at the bottom on phones, Dwell alpha.3, current AI services
+- feat(android): the canvas tools on phones open, close and fold with motion
+- build(dwell): Dwell 0.1.0-alpha.3, which sends the device details with feedback
+- feat(android): canvas tools at the bottom on phones, and they fold away
+
 ## v1.0.1 (2026-12-29)
 
 - fix(android): the stroke after the ring is kept, and Settings opens from the drawer

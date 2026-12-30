@@ -11,7 +11,7 @@ Working alone? The desktop app will also run without a server, from the next rel
 [![Latest release](https://img.shields.io/github/v/release/aiyu-ayaan/tasker?include_prereleases&label=version&logo=github)](https://github.com/aiyu-ayaan/tasker/releases)
 [![License: MIT](https://img.shields.io/github/license/aiyu-ayaan/tasker)](LICENSE)
 
-**Download:** [Windows](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.1/Tasker-1.0.1-Setup.exe) · [Linux](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.1/Tasker-1.0.1.AppImage) · [Android](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.1/Tasker-1.0.1.apk) · [Docker](#run-your-server)
+**Download:** [Windows](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.2/Tasker-1.0.2-Setup.exe) · [Linux](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.2/Tasker-1.0.2.AppImage) · [Android](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.2/Tasker-1.0.2.apk) · [Docker](#run-your-server)
 
 [All downloads](#download) · [Run your server](#run-your-server) · [Features](#features) · [AI agents](#ai-agents) · [Screenshots](#screenshots) · [Develop](#development)
 
@@ -145,9 +145,9 @@ All data in the pictures is made up (`pnpm demo`).
 
 | Platform | Download | Needs |
 | --- | --- | --- |
-| Windows | [Installer (.exe)](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.1/Tasker-1.0.1-Setup.exe) | Windows 10 or newer, 64-bit |
-| Linux | [AppImage](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.1/Tasker-1.0.1.AppImage) | x86_64 |
-| Android | [APK](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.1/Tasker-1.0.1.apk) | Android 8.0 or newer |
+| Windows | [Installer (.exe)](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.2/Tasker-1.0.2-Setup.exe) | Windows 10 or newer, 64-bit |
+| Linux | [AppImage](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.2/Tasker-1.0.2.AppImage) | x86_64 |
+| Android | [APK](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.2/Tasker-1.0.2.apk) | Android 8.0 or newer |
 | Server | [Docker images](#run-your-server) | amd64 or arm64 |
 
 Older versions and release notes are under [Releases](https://github.com/aiyu-ayaan/tasker/releases). The Android app
@@ -195,11 +195,11 @@ If it starts slowly, install `fuse3`.
 
 ### Windows
 
-Download the [installer](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.1/Tasker-1.0.1-Setup.exe) and run it.
+Download the [installer](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.2/Tasker-1.0.2-Setup.exe) and run it.
 
 ### Android (8.0 or newer)
 
-Download the [APK](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.1/Tasker-1.0.1.apk) and allow installing it. What is still untried is
+Download the [APK](https://github.com/aiyu-ayaan/tasker/releases/download/v1.0.2/Tasker-1.0.2.apk) and allow installing it. What is still untried is
 listed in [issue #4](https://github.com/aiyu-ayaan/tasker/issues/4).
 
 ## Run your server
