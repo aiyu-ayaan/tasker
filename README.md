@@ -15,6 +15,8 @@ Working alone? The desktop app will also run without a server, from the next rel
 
 [All downloads](#download) · [Run your server](#run-your-server) · [Features](#features) · [AI agents](#ai-agents) · [Screenshots](#screenshots) · [Develop](#development)
 
+**Languages:** English · [हिन्दी](docs/i18n/README.hi.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Bahasa Indonesia](docs/i18n/README.id.md) · [العربية](docs/i18n/README.ar.md) · [Français](docs/i18n/README.fr.md) · [Русский](docs/i18n/README.ru.md) · [Deutsch](docs/i18n/README.de.md) · [Türkçe](docs/i18n/README.tr.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Italiano](docs/i18n/README.it.md) · [Tiếng Việt](docs/i18n/README.vi.md) · [ไทย](docs/i18n/README.th.md) · [简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [Polski](docs/i18n/README.pl.md) · [বাংলা](docs/i18n/README.bn.md) · [தமிழ்](docs/i18n/README.ta.md) · [తెలుగు](docs/i18n/README.te.md) · [मराठी](docs/i18n/README.mr.md) · [ગુજરાતી](docs/i18n/README.gu.md) · [ಕನ್ನಡ](docs/i18n/README.kn.md) · [മലയാളം](docs/i18n/README.ml.md) · [ਪੰਜਾਬੀ](docs/i18n/README.pa.md) · [اردو](docs/i18n/README.ur.md)
+
 <img src="docs/tasker-launch.gif" alt="Tasker launch film: from a stream chat to the finished app" width="288" />
 
 </div>
