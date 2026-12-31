@@ -81,8 +81,8 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
         }
         SectionTitle(stringResource(R.string.general_access))
         for ((level, title, hint) in listOf(Triple("restricted", R.string.lv_restricted, R.string.lv_restricted_hint), Triple("account", R.string.lv_account, R.string.lv_account_hint), Triple("everyone", R.string.lv_everyone, R.string.lv_everyone_hint)))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(i.level == level, { act { api.setShareLink(id, level, i.role).also { if (level != "restricted") shell.tasker.count("share_made", mapOf("level" to level), id) } } }, enabled = !busy)
+            Row(Modifier.fillMaxWidth().selectable(i.level == level, enabled = !busy, role = Role.RadioButton) { act { api.setShareLink(id, level, i.role).also { if (level != "restricted") shell.tasker.count("share_made", mapOf("level" to level), id) } } }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(i.level == level, null, Modifier.padding(12.dp), enabled = !busy)
                 Column(Modifier.weight(1f)) { Text(stringResource(title)); Text(stringResource(hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             }
         if (i.level != "restricted") FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.link_may), Modifier.padding(end = 12.dp)); RolePick(i.role, !busy) { r -> act { api.setShareLink(id, i.level, r) } } }
@@ -107,7 +107,7 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
                     Column { Text(p.name); if (shell.tasker.isSealed(p.id)) Small(stringResource(R.string.share_sub_encrypted)) }
                 }
             }
-            Small(stringResource(R.string.share_subs_hint))
+            Text(stringResource(R.string.share_subs_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         if (i.inherited.isNotEmpty()) Text(stringResource(R.string.also_through, i.inherited.joinToString { it.title }), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledTonalButton({ copy(api.shareLink(id)) }, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Link, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.copy_link)) }

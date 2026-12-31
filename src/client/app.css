@@ -5915,6 +5915,15 @@ html[dir='rtl'] .drop-panel {
   pointer-events: none;
 }
 
+/* The design book: what adds to it goes, what shows a state stays and does nothing. */
+.app.looking :is(.pillar.add, .toc-add, .ecard.add, .linkbtn) {
+  display: none;
+}
+
+.app.looking :is(.matchip, .matseg) {
+  pointer-events: none;
+}
+
 /* Encryption, and what stands in place of closed texts. */
 .enc-row {
   margin: 0;
