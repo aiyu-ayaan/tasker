@@ -40,7 +40,7 @@ export function shareInfo(ctx: DbCtx, id: string): ShareInfo {
       ...above.slice(1).map((n) => ({ id: n.id, title: n.title, kind: 'note' as const })),
       ...projects.map((p) => ({ id: p, title: name.get(p) as string, kind: 'project' as const })),
     ].filter((x) => isShared(ctx, x.id)),
-    subs: ctx.sqlite.prepare('SELECT project_id FROM share_sub WHERE id = ?').pluck().all(id) as string[],
+    subs: subsOf(ctx, id),
   };
 }
 
@@ -51,7 +51,7 @@ export const peopleIn = (ctx: DbCtx, projectId: string): Person[] => {
   const owner = ownerOf(ctx, projectId);
   return ctx.sqlite
     .prepare('SELECT id, name, avatar FROM user WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id <> ?, lower(name), id')
-    .all(JSON.stringify([owner, ...peopleOn(ctx, [projectId])]), owner) as Person[];
+    .all(JSON.stringify([owner, ...peopleOn(ctx, [projectId]).filter((u) => projectRole(ctx, { id: u }, projectId))]), owner) as Person[];
 };
 
 /** All projects below this one. */
@@ -65,36 +65,43 @@ const below = (ctx: DbCtx, id: string): string[] =>
     .pluck()
     .all(id) as string[];
 
-/** `subs`: the sub-projects the link opens. Left out, they stay as they are; a new link opens all there are now. */
+/** Once the sub-projects were picked, the project stands in its own list: that tells "none" from "not yet". */
+const picked = (ctx: DbCtx, id: string): boolean => !!ctx.sqlite.prepare('SELECT 1 FROM share_sub WHERE id = ? AND project_id = id').get(id);
+
+/** The sub-projects that are or would be shared. */
+const subsOf = (ctx: DbCtx, id: string): string[] =>
+  picked(ctx, id) ? (ctx.sqlite.prepare('SELECT project_id FROM share_sub WHERE id = ? AND project_id <> id').pluck().all(id) as string[]) : below(ctx, id);
+
+function pick(ctx: DbCtx, id: string, subs: string[]): void {
+  const real = new Set(below(ctx, id));
+  ctx.sqlite.prepare('DELETE FROM share_sub WHERE id = ?').run(id);
+  const add = ctx.sqlite.prepare('INSERT OR IGNORE INTO share_sub (id, project_id) VALUES (?, ?)');
+  for (const p of [id, ...subs.filter((x) => real.has(x))]) add.run(id, p);
+}
+
+/** `subs`: the sub-projects for the link and the people. Left out, they stay; sharing for the first time takes all there are. */
 export function setLink(ctx: DbCtx, id: string, level: ShareLevel, role: ShareRole, subs?: string[]): void {
   ctx.sqlite.transaction(() => {
-    const had = linkOf(ctx, id).level !== 'restricted';
-    if (level === 'restricted') {
-      ctx.sqlite.prepare('DELETE FROM share_link WHERE id = ?').run(id);
-      ctx.sqlite.prepare('DELETE FROM share_sub WHERE id = ?').run(id);
-      return;
+    if (level === 'restricted') ctx.sqlite.prepare('DELETE FROM share_link WHERE id = ?').run(id);
+    else {
+      ctx.sqlite
+        .prepare(
+          `INSERT INTO share_link (id, level, role) VALUES (?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET level = excluded.level, role = excluded.role`,
+        )
+        .run(id, level, role);
     }
-    ctx.sqlite
-      .prepare(
-        `INSERT INTO share_link (id, level, role) VALUES (?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET level = excluded.level, role = excluded.role`,
-      )
-      .run(id, level, role);
-    const wanted = subs ?? (had ? null : below(ctx, id));
-    if (!wanted) return;
-    const real = new Set(below(ctx, id));
-    ctx.sqlite.prepare('DELETE FROM share_sub WHERE id = ?').run(id);
-    const add = ctx.sqlite.prepare('INSERT OR IGNORE INTO share_sub (id, project_id) VALUES (?, ?)');
-    for (const p of wanted) if (real.has(p)) add.run(id, p);
+    if (subs) pick(ctx, id, subs);
+    else if (level !== 'restricted' && !picked(ctx, id)) pick(ctx, id, below(ctx, id));
+    else if (!isShared(ctx, id)) ctx.sqlite.prepare('DELETE FROM share_sub WHERE id = ?').run(id);
   })();
 }
 
-/** Private again: the link and everybody listed. Answers who was listed, so they can be told. */
+/** Private again: the link, everybody listed and the pick. Answers who was listed, so they can be told. */
 export function unshare(ctx: DbCtx, id: string): string[] {
   return ctx.sqlite.transaction(() => {
     const people = ctx.sqlite.prepare('SELECT user_id FROM share_member WHERE id = ?').pluck().all(id) as string[];
-    setLink(ctx, id, 'restricted', 'view');
-    ctx.sqlite.prepare('DELETE FROM share_member WHERE id = ?').run(id);
+    for (const table of ['share_link', 'share_member', 'share_sub']) ctx.sqlite.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
     return people;
   })();
 }
@@ -117,6 +124,7 @@ export function addPerson(ctx: DbCtx, id: string, projectId: string, email: stri
   ctx.sqlite
     .prepare('INSERT INTO share_member (id, user_id, role) VALUES (?, ?, ?) ON CONFLICT (id, user_id) DO UPDATE SET role = excluded.role')
     .run(id, found.id, role);
+  if (!picked(ctx, id)) pick(ctx, id, below(ctx, id));
   return null;
 }
 

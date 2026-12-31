@@ -419,8 +419,19 @@ describe('a link to a project with sub-projects', () => {
     assert.equal((await names('guest')).length, 2);
   });
 
-  it('leaves people added by name everything', async () => {
-    await pick();
+  it('gives people added by name the picked ones, also while restricted', async () => {
+    await link(project, 'restricted');
+    await send('anna', 'PUT', `/share/${project['id']}`, { level: 'restricted', role: 'view', subs: [child['id']] });
+    await invite(project, 'bob', 'view');
+    assert.equal(await status('bob', 'GET', `/design/stand/${child['id']}`), 200);
+    assert.equal(await status('bob', 'GET', `/design/stand/${grandchild['id']}`), 404);
+    const listed = (await send('bob', 'GET', '/bootstrap')).body['projects'].map((p: Any) => p['name']).sort();
+    assert.deepEqual(listed, ['Dock', 'Harbour']);
+  });
+
+  it('shows all as picked before anything was, and gives all to the first person', async () => {
+    await link(project, 'restricted');
+    assert.equal((await send('anna', 'GET', `/share/${project['id']}`)).body['subs'].length, 2);
     await invite(project, 'bob', 'view');
     assert.equal(await status('bob', 'GET', `/design/stand/${grandchild['id']}`), 200);
   });
@@ -429,7 +440,8 @@ describe('a link to a project with sub-projects', () => {
     await invite(project, 'bob', 'edit');
     assert.equal(await status('bob', 'DELETE', `/share/${project['id']}`), 403);
     const res = await send('anna', 'DELETE', `/share/${project['id']}`);
-    assert.deepEqual([res.body['level'], res.body['people'], res.body['subs']], ['restricted', [], []]);
+    // The pick is gone with it: all show as ticked again.
+    assert.deepEqual([res.body['level'], res.body['people'], res.body['subs'].length], ['restricted', [], 2]);
     assert.equal((await open('guest', project)).status, 401);
     assert.equal((await open('bob', project)).status, 404);
   });

@@ -591,7 +591,7 @@ export type ShareInfo = {
   people: SharePerson[];
   /** Where it is open to others as well: a page above, or its project. */
   inherited: { id: string; title: string; kind: 'project' | 'note' }[];
-  /** The sub-projects the link opens. */
+  /** The sub-projects for the link and the people. */
   subs: string[];
 };
 

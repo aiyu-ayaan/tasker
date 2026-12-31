@@ -211,10 +211,9 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
           </div>
           <p className="pf-hint">{LEVELS[info.level].hint}</p>
           {info.level === 'everyone' && info.role === 'edit' && <p className="share-warn">{tx('share.everyoneEditWarning')}</p>}
-          {info.level !== 'restricted' && tree.length > 0 && (
+          {tree.length > 0 && (
             <SubPick tree={tree} subs={new Set(info.subs)} busy={busy} onChange={(subs) => void run(api.setShareLink(id, info.level, info.role, subs))} />
           )}
-          {info.people.length > 0 && tree.length > 0 && <p className="pf-hint">{tx('share.peopleSeeAll')}</p>}
           {own.length > 0 && (
             <p className="pf-hint">
               {tx('share.ownLinks')}{' '}

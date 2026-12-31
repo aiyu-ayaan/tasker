@@ -771,7 +771,10 @@ export const shareLinks = sqliteTable('share_link', {
   role: text('role', { enum: ['view', 'edit'] }).notNull(),
 });
 
-/** Sub-projects the link on the project `id` opens. One made later is not in it until it is ticked. */
+/**
+ * Sub-projects that the link on the project `id` and the people listed there get. One made later is not in it until it is
+ * ticked. A row with `project_id` = `id` says that the pick was made.
+ */
 export const shareSubs = sqliteTable(
   'share_sub',
   {

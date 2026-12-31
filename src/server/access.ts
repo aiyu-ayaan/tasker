@@ -86,17 +86,18 @@ export const allows = (role: Role | null, need: Role): boolean => !!role && RANK
 
 /**
  * The highest role from the link and the list of people of these projects and notes, `ids` innermost first.
- * A link counts for a sub-project only if it and all projects between are ticked (`share_sub`).
+ * Link and list count for a sub-project only if it and all projects between are ticked (`share_sub`).
  */
 function granted(ctx: DbCtx, who: Viewer, ids: string[]): ShareRole | null {
   const row = ctx.sqlite
     .prepare(
-      `SELECT l.role AS role FROM json_each(:ids) a JOIN share_link l ON l.id = a.value
-         WHERE (l.level = 'everyone' OR :user IS NOT NULL)
-           AND NOT EXISTS (SELECT 1 FROM json_each(:ids) b JOIN project p ON p.id = b.value
-             WHERE b.key < a.key AND NOT EXISTS (SELECT 1 FROM share_sub s WHERE s.id = l.id AND s.project_id = b.value))
-       UNION ALL SELECT role FROM share_member WHERE id IN (SELECT value FROM json_each(:ids)) AND user_id = :user
-       ORDER BY role LIMIT 1`, // 'edit' sorts before 'view'
+      `SELECT s.role AS role FROM json_each(:ids) a JOIN (
+           SELECT id, role FROM share_link WHERE level = 'everyone' OR :user IS NOT NULL
+           UNION ALL SELECT id, role FROM share_member WHERE user_id = :user
+         ) s ON s.id = a.value
+         WHERE NOT EXISTS (SELECT 1 FROM json_each(:ids) b JOIN project p ON p.id = b.value
+           WHERE b.key < a.key AND NOT EXISTS (SELECT 1 FROM share_sub t WHERE t.id = s.id AND t.project_id = b.value))
+       ORDER BY s.role LIMIT 1`, // 'edit' sorts before 'view'
     )
     .get({ ids: JSON.stringify(ids), user: who?.id ?? null }) as { role: ShareRole } | undefined;
   return row?.role ?? null;
@@ -161,16 +162,17 @@ export const peopleOn = (ctx: DbCtx, ids: string[]): string[] => {
     .all(JSON.stringify(all)) as string[];
 };
 
-/** Projects the person owns or is listed on, with their sub-projects. One opened by its link is not in the lists. */
+/** Projects the person owns or is listed on, with the sub-projects ticked there. One opened by its link is not in the lists. */
 export const readable = (ctx: DbCtx, userId: string): string[] => [
   ...ownedBy(ctx, userId),
   ...(
     ctx.sqlite
       .prepare(
-        `WITH RECURSIVE mine(id) AS (
-           SELECT p.id FROM share_member s JOIN project p ON p.id = s.id WHERE s.user_id = :user
-           UNION SELECT p.id FROM project p JOIN mine ON p.parent_id = mine.id
-         ) SELECT id FROM mine WHERE NOT EXISTS (SELECT 1 FROM resource_owner o WHERE o.id = mine.id AND o.user_id = :user)`,
+        `WITH RECURSIVE mine(id, share) AS (
+           SELECT p.id, p.id FROM share_member s JOIN project p ON p.id = s.id WHERE s.user_id = :user
+           UNION SELECT p.id, mine.share FROM project p JOIN mine ON p.parent_id = mine.id
+             WHERE EXISTS (SELECT 1 FROM share_sub t WHERE t.id = mine.share AND t.project_id = p.id)
+         ) SELECT DISTINCT id FROM mine WHERE NOT EXISTS (SELECT 1 FROM resource_owner o WHERE o.id = mine.id AND o.user_id = :user)`,
       )
       .all({ user: userId }) as { id: string }[]
   ).map((r) => r.id),

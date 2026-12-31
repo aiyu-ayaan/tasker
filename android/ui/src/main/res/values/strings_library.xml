@@ -44,10 +44,9 @@
     <string name="search_how">Words, #labels or a number like $42.</string>
     <string name="share_title">Share “%1$s”</string>
     <string name="share_project">Includes the project and the sub-projects you tick.</string>
-    <string name="share_subs_title">Sub-projects in this link</string>
-    <string name="share_subs_hint">Sub-projects added later stay private until you tick them.</string>
+    <string name="share_subs_title">Sub-projects shared</string>
+    <string name="share_subs_hint">Applies to the link and to people added by email. Sub-projects added later stay private until you tick them.</string>
     <string name="share_sub_encrypted">Encrypted: the link also hands out its key.</string>
-    <string name="share_people_see_all">People you add by email see all sub-projects.</string>
     <string name="make_private">Make private</string>
     <string name="make_private_ask">Make this private? The link and everybody added lose access.</string>
     <string name="share_page">Includes the pages below it.</string>

@@ -88,7 +88,7 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
         if (i.level != "restricted") FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.link_may), Modifier.padding(end = 12.dp)); RolePick(i.role, !busy) { r -> act { api.setShareLink(id, i.level, r) } } }
         if (i.level == "everyone" && i.role == "edit") Text(stringResource(R.string.everyone_edit_warning), color = MaterialTheme.colorScheme.error)
         val below = remember(state.ws, id) { state.ws?.let { subTree(it.projects, id) }.orEmpty() }
-        if (i.level != "restricted" && below.isNotEmpty()) {
+        if (below.isNotEmpty()) {
             SectionTitle(stringResource(R.string.share_subs_title))
             val subs = i.subs.toSet()
             for ((p, depth) in below) {
@@ -109,7 +109,6 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
             }
             Small(stringResource(R.string.share_subs_hint))
         }
-        if (i.people.isNotEmpty() && below.isNotEmpty()) Small(stringResource(R.string.share_people_see_all))
         if (i.inherited.isNotEmpty()) Text(stringResource(R.string.also_through, i.inherited.joinToString { it.title }), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledTonalButton({ copy(api.shareLink(id)) }, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Link, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.copy_link)) }
         if (i.level != "restricted" || i.people.isNotEmpty()) {
