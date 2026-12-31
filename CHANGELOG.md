@@ -1,3 +1,13 @@
+## v1.0.3 (2026-12-31)
+
+- !fix(share): release share links sub-projects, all tabs, and make private
+- i18n(share): translate sub-project picking and make-private texts into 26 languages
+- fix(share): no design book controls for viewers; Android share sheet rows and hint
+- feat(share): pick the sub-projects for restricted sharing too; people added by email get the same pick
+- feat(android): choose the sub-projects of a link, make it private, and drop what a revoked link showed
+- feat(share): the link's page shows the sub-project tree and all tabs; choose sub-projects and make private in the dialog
+- feat(share): a project link opens the ticked sub-projects, and one call makes it private
+
 ## v1.0.2 (2026-12-30)
 
 - !fix: canvas tools at the bottom on phones, Dwell alpha.3, current AI services
