@@ -40,6 +40,7 @@ export function shareInfo(ctx: DbCtx, id: string): ShareInfo {
       ...above.slice(1).map((n) => ({ id: n.id, title: n.title, kind: 'note' as const })),
       ...projects.map((p) => ({ id: p, title: name.get(p) as string, kind: 'project' as const })),
     ].filter((x) => isShared(ctx, x.id)),
+    subs: ctx.sqlite.prepare('SELECT project_id FROM share_sub WHERE id = ?').pluck().all(id) as string[],
   };
 }
 
@@ -53,16 +54,59 @@ export const peopleIn = (ctx: DbCtx, projectId: string): Person[] => {
     .all(JSON.stringify([owner, ...peopleOn(ctx, [projectId])]), owner) as Person[];
 };
 
-export function setLink(ctx: DbCtx, id: string, level: ShareLevel, role: ShareRole): void {
-  if (level === 'restricted') ctx.sqlite.prepare('DELETE FROM share_link WHERE id = ?').run(id);
-  else {
+/** All projects below this one. */
+const below = (ctx: DbCtx, id: string): string[] =>
+  ctx.sqlite
+    .prepare(
+      `WITH RECURSIVE down(id) AS (
+         SELECT id FROM project WHERE parent_id = ? UNION SELECT p.id FROM project p JOIN down ON p.parent_id = down.id
+       ) SELECT id FROM down`,
+    )
+    .pluck()
+    .all(id) as string[];
+
+/** `subs`: the sub-projects the link opens. Left out, they stay as they are; a new link opens all there are now. */
+export function setLink(ctx: DbCtx, id: string, level: ShareLevel, role: ShareRole, subs?: string[]): void {
+  ctx.sqlite.transaction(() => {
+    const had = linkOf(ctx, id).level !== 'restricted';
+    if (level === 'restricted') {
+      ctx.sqlite.prepare('DELETE FROM share_link WHERE id = ?').run(id);
+      ctx.sqlite.prepare('DELETE FROM share_sub WHERE id = ?').run(id);
+      return;
+    }
     ctx.sqlite
       .prepare(
         `INSERT INTO share_link (id, level, role) VALUES (?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET level = excluded.level, role = excluded.role`,
       )
       .run(id, level, role);
-  }
+    const wanted = subs ?? (had ? null : below(ctx, id));
+    if (!wanted) return;
+    const real = new Set(below(ctx, id));
+    ctx.sqlite.prepare('DELETE FROM share_sub WHERE id = ?').run(id);
+    const add = ctx.sqlite.prepare('INSERT OR IGNORE INTO share_sub (id, project_id) VALUES (?, ?)');
+    for (const p of wanted) if (real.has(p)) add.run(id, p);
+  })();
+}
+
+/** Private again: the link and everybody listed. Answers who was listed, so they can be told. */
+export function unshare(ctx: DbCtx, id: string): string[] {
+  return ctx.sqlite.transaction(() => {
+    const people = ctx.sqlite.prepare('SELECT user_id FROM share_member WHERE id = ?').pluck().all(id) as string[];
+    setLink(ctx, id, 'restricted', 'view');
+    ctx.sqlite.prepare('DELETE FROM share_member WHERE id = ?').run(id);
+    return people;
+  })();
+}
+
+/** The project opened by its link and the sub-projects the viewer may see through it; none for a page. */
+export function fileProjects(ctx: DbCtx, who: Viewer, id: string): string[] {
+  if (fileOf(ctx, id)?.kind !== 'project' || !projectRole(ctx, who, id)) return [];
+  const ids = [id];
+  const children = ctx.sqlite.prepare('SELECT id FROM project WHERE parent_id = ?').pluck();
+  // The list grows while it is walked. A closed project hides what is under it.
+  for (const at of ids) for (const c of children.all(at) as string[]) if (!ids.includes(c) && projectRole(ctx, who, c)) ids.push(c);
+  return ids;
 }
 
 /** Adds a person or changes their role. Returns an error text, or `null`. */
@@ -132,9 +176,11 @@ export function openFile(ctx: DbCtx, who: Viewer, id: string): (Bootstrap & Acce
   const file = fileOf(ctx, id);
   const role = file && (file.kind === 'note' ? noteRole(ctx, who, id) : projectRole(ctx, who, id));
   if (!file || !role || !allows(role, 'view')) return null;
-  const boot = loadBootstrap(ctx, [file.projectId]);
-  const info = { access: { [file.projectId]: accessTo(ctx, who, file.projectId, role) }, sharedNotes: [], shared: [] };
-  if (file.kind === 'project') return { ...boot, projects: boot.projects.map((p) => ({ ...p, parentId: null })), ...info };
+  const ids = file.kind === 'project' ? fileProjects(ctx, who, id) : [file.projectId];
+  const boot = loadBootstrap(ctx, ids);
+  const access = Object.fromEntries(ids.map((p) => [p, accessTo(ctx, who, p, file.kind === 'note' ? role : (projectRole(ctx, who, p) ?? 'view'))]));
+  const info = { access, sharedNotes: [], shared: [] };
+  if (file.kind === 'project') return { ...boot, projects: boot.projects.map((p) => (p.id === id ? { ...p, parentId: null } : p)), ...info };
 
   const below = new Set([id]);
   for (let size = 0; size !== below.size; ) {

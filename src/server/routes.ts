@@ -46,7 +46,7 @@ import { loadLogs, logScopes } from './burnup.js';
 import { convertCodecksRefs, importCodecks } from './codecks.js';
 import { agentOf, claim, guard, heard, isOwner, ownedBy, peopleOn, projectRole, readable, touchedBy, userOf, viewerOf, type Viewer } from './access.js';
 import { accessOfAgent, ask, capsFor, claimForAgent, seen, settingsLink, type Agent } from './agents.js';
-import { accessInfo, addPerson, fileOf, openFile, peopleIn, removePerson, setLink, shareInfo } from './shares.js';
+import { accessInfo, addPerson, fileOf, openFile, peopleIn, removePerson, setLink, shareInfo, unshare, fileProjects } from './shares.js';
 import type { DbCtx } from './db.js';
 import { dwellFor } from './dwell.js';
 import { canvasBody } from '../shared/canvas.js';
@@ -166,6 +166,16 @@ export function dataRoutes(
   const imagesChanged = { event: () => ({ type: 'reload' as const, reason: tx('routes.imagesChanged') }) };
   let guestStreams = 0;
   const scopeOf = (c: Context): string[] => seen(ctx, agentOf(c), readable(ctx, userOf(c).id));
+  /** What a list is taken from: the projects of the link `file`, else the person's own. A response: refused. */
+  const viewScope = (c: Context) => {
+    const file = c.req.query('file');
+    const user = viewerOf(c);
+    if (file && !agentOf(c)) {
+      const scope = fileProjects(ctx, user, file);
+      return scope.length ? scope : c.json({ error: tx('routes.notFound') }, 404);
+    }
+    return user ? scopeOf(c) : c.json({ error: tx('index.notSignedIn') }, 401);
+  };
   /** The connected add-ons of the user's own projects. */
   const addonsFor = (userId: string, agent: Agent | null) => addons.list().filter((a) => isOwner(ctx, userId, a.projectId) && seen(ctx, agent, [a.projectId]).length);
 
@@ -286,7 +296,7 @@ export function dataRoutes(
       const boot = openFile(ctx, user, file);
       if (!boot) return c.json({ error: tx('routes.notFound') }, 404);
       const isProject = fileOf(ctx, file)?.kind === 'project';
-      return c.json({ ...boot, milestoneLog: isProject ? loadLogs(ctx, [file]) : {}, addons: [], live, keys: keysOf(ctx, boot.projects.map((p) => p.id)), ai: user ? aiState(ctx, user.id) : null });
+      return c.json({ ...boot, milestoneLog: isProject ? loadLogs(ctx, boot.projects.map((p) => p.id)) : {}, addons: [], live, keys: keysOf(ctx, boot.projects.map((p) => p.id)), ai: user ? aiState(ctx, user.id) : null });
     }
     const scope = scopeOf(c);
     const boot = loadBootstrap(ctx, scope);
@@ -302,7 +312,8 @@ export function dataRoutes(
   app.get('/archive', (c) => {
     const q = archiveQuery.safeParse(c.req.query());
     if (!q.success) return c.json({ error: tx('routes.invalidQuery') }, 400);
-    return c.json(loadArchive(ctx, scopeOf(c), q.data));
+    const scope = viewScope(c);
+    return Array.isArray(scope) ? c.json(loadArchive(ctx, scope, q.data)) : scope;
   });
 
   // Milestones und Aufgaben eines Releases samt Archiviertem – daraus baut der Client das Changelog.
@@ -560,10 +571,13 @@ export function dataRoutes(
    * verwendet, wird hier nachgesehen und nicht mitgeschrieben – siehe images.ts.
    */
   app.get('/bilder', (c) => {
-    const scope = scopeOf(c);
+    const scope = viewScope(c);
+    if (!Array.isArray(scope)) return scope;
     const uses = usage(ctx, scope);
+    // Whoever came by a link sees nothing that was thrown away.
+    const images = listImages(ctx, scope).filter((m) => !c.req.query('file') || !m.deletedAt);
     return c.json({
-      images: listImages(ctx, scope).map((m) => ({ ...m, usage: uses.get(m.id) ?? null })),
+      images: images.map((m) => ({ ...m, usage: uses.get(m.id) ?? null })),
       folders: listFolders(ctx, scope),
     });
   });
@@ -827,8 +841,14 @@ export function dataRoutes(
     const body = shareLinkBody.safeParse(await json(c));
     if (!body.success) return fail(c, body.error);
     if (!shareable(c)) return c.json({ error: tx('routes.notFound') }, 404);
-    setLink(ctx, c.req.param('id'), body.data.level, body.data.role);
+    setLink(ctx, c.req.param('id'), body.data.level, body.data.role, body.data.subs);
     told(c);
+    return c.json(shareInfo(ctx, c.req.param('id')));
+  });
+
+  app.delete('/share/:id', (c) => {
+    if (!shareable(c)) return c.json({ error: tx('routes.notFound') }, 404);
+    told(c, unshare(ctx, c.req.param('id')));
     return c.json(shareInfo(ctx, c.req.param('id')));
   });
 

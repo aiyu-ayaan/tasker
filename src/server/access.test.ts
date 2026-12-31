@@ -191,6 +191,7 @@ describe('access', () => {
       'POST /canvas/:id': [[`/canvas/${x.made['note']?.['id']}`, { items: [] }]],
       'GET /share/:id': [[`/share/${x.p['id']}`], [`/share/${x.made['note']?.['id']}`]],
       'PUT /share/:id': [[`/share/${x.p['id']}`, { level: 'everyone', role: 'edit' }]],
+      'DELETE /share/:id': [[`/share/${x.p['id']}`], [`/share/${x.made['note']?.['id']}`]],
       'POST /share/:id/people': [[`/share/${x.p['id']}/people`, { email: 'bob@example.com', role: 'edit' }]],
       'DELETE /share/:id/people/:userId': [[`/share/${x.p['id']}/people/${bob.id}`]],
     };

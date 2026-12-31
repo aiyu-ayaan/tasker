@@ -579,7 +579,7 @@ export type Role = ShareRole | 'owner';
 export type ShareLevel = 'restricted' | 'account' | 'everyone';
 
 const shareRole = z.enum(['view', 'edit']);
-export const shareLinkBody = z.object({ level: z.enum(['restricted', 'account', 'everyone']), role: shareRole });
+export const shareLinkBody = z.object({ level: z.enum(['restricted', 'account', 'everyone']), role: shareRole, subs: z.array(z.string().max(64)).max(1000).optional() });
 export const sharePersonBody = z.object({ email: z.string().trim().toLowerCase().min(1).max(200), role: shareRole });
 
 export type SharePerson = { id: string; name: string; email: string; avatar: string; role: ShareRole };
@@ -591,6 +591,8 @@ export type ShareInfo = {
   people: SharePerson[];
   /** Where it is open to others as well: a page above, or its project. */
   inherited: { id: string; title: string; kind: 'project' | 'note' }[];
+  /** The sub-projects the link opens. */
+  subs: string[];
 };
 
 /** A project of the start data: what one may do there, and whose it is. */

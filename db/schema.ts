@@ -771,6 +771,16 @@ export const shareLinks = sqliteTable('share_link', {
   role: text('role', { enum: ['view', 'edit'] }).notNull(),
 });
 
+/** Sub-projects the link on the project `id` opens. One made later is not in it until it is ticked. */
+export const shareSubs = sqliteTable(
+  'share_sub',
+  {
+    id: text('id').notNull(),
+    projectId: text('project_id').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.id, t.projectId] })],
+);
+
 /** People a project or a note is shared with by name. */
 export const shareMembers = sqliteTable(
   'share_member',

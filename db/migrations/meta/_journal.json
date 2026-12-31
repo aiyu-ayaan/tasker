@@ -407,6 +407,13 @@
       "when": 1798545782451,
       "tag": "0057_page_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1798743843996,
+      "tag": "0058_brown_lethal_legion",
+      "breakpoints": true
     }
   ]
 }

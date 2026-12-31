@@ -84,11 +84,17 @@ const RANK: Record<Role, number> = { view: 1, edit: 2, owner: 3 };
 const higher = (a: Role | null, b: Role | null): Role | null => (!a ? b : !b ? a : RANK[a] >= RANK[b] ? a : b);
 export const allows = (role: Role | null, need: Role): boolean => !!role && RANK[role] >= RANK[need];
 
-/** The highest role from the link and the list of people of these projects and notes. */
+/**
+ * The highest role from the link and the list of people of these projects and notes, `ids` innermost first.
+ * A link counts for a sub-project only if it and all projects between are ticked (`share_sub`).
+ */
 function granted(ctx: DbCtx, who: Viewer, ids: string[]): ShareRole | null {
   const row = ctx.sqlite
     .prepare(
-      `SELECT role FROM share_link WHERE id IN (SELECT value FROM json_each(:ids)) AND (level = 'everyone' OR :user IS NOT NULL)
+      `SELECT l.role AS role FROM json_each(:ids) a JOIN share_link l ON l.id = a.value
+         WHERE (l.level = 'everyone' OR :user IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM json_each(:ids) b JOIN project p ON p.id = b.value
+             WHERE b.key < a.key AND NOT EXISTS (SELECT 1 FROM share_sub s WHERE s.id = l.id AND s.project_id = b.value))
        UNION ALL SELECT role FROM share_member WHERE id IN (SELECT value FROM json_each(:ids)) AND user_id = :user
        ORDER BY role LIMIT 1`, // 'edit' sorts before 'view'
     )
@@ -199,8 +205,10 @@ export function heard(ctx: DbCtx, who: Viewer, file: string | null, event: Chang
       ? [object?.id as string]
       : to.projects;
   if (!page) {
-    const mine = within.filter((id) => (!home || id === home) && projectRole(ctx, who, id));
-    return (event.type === 'upsert' ? mine.length === within.length : mine.length > 0) ? event : null;
+    const mine = within.filter((id) => (!home || projectPath(ctx, id).includes(home)) && projectRole(ctx, who, id));
+    if (!(event.type === 'upsert' ? mine.length === within.length : mine.length > 0)) return null;
+    // As in `openFile`: nothing leads above what the link opens.
+    return home && event.type === 'upsert' && event.kind === 'project' && object?.id === home ? { ...event, object: { ...(event.object as object), parentId: null } as typeof event.object } : event;
   }
   if (!within.includes(page.projectId) || !noteRole(ctx, who, page.id)) return null;
   if (event.type === 'canvas') return pathOf(ctx, event.noteId).some((n) => n.id === page.id) ? event : null;
@@ -325,6 +333,7 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'GET /people/:projectId': 'view',
   'GET /share/:id': 'owner',
   'PUT /share/:id': 'owner',
+  'DELETE /share/:id': 'owner',
   'POST /share/:id/people': 'owner',
   // The owner removes anybody, everybody else only themselves; the route checks it.
   'DELETE /share/:id/people/:userId': 'view',
@@ -340,6 +349,8 @@ export const GUEST_ROUTES = [
   'GET /changelog/:releaseId',
   'GET /drawings',
   'GET /zeichnungsbild',
+  'GET /archive',
+  'GET /bilder',
   'GET /bilder/:id',
   'GET /files/:id',
   'GET /design/verlauf/:id',

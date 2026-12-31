@@ -384,3 +384,74 @@ describe('sub-projects', () => {
     assert.equal(row(child['id'])['parentId'], project['id']);
   });
 });
+
+describe('a link to a project with sub-projects', () => {
+  let child: Any;
+  let grandchild: Any;
+  let inner: Any;
+  const names = async (who: Who) => (await open(who, project)).body['projects'].map((p: Any) => [p['name'], p['parentId']]).sort();
+  const pick = (...ids: Any[]) => send('anna', 'PUT', `/share/${project['id']}`, { level: 'everyone', role: 'view', subs: ids.map((x) => x['id']) });
+
+  beforeEach(async () => {
+    child = await mk('project', { name: 'Dock', parentId: project['id'] });
+    grandchild = await mk('project', { name: 'Crane', parentId: child['id'] });
+    inner = await mk('note', { projectId: child['id'], title: 'Inside' });
+    await link(project, 'everyone');
+  });
+
+  it('opens all there are when made, and none made later', async () => {
+    assert.deepEqual(await names('guest'), [['Crane', child['id']], ['Dock', project['id']], ['Harbour', null]]);
+    const late = await mk('project', { name: 'Late', parentId: project['id'] });
+    assert.equal((await names('guest')).length, 3);
+    assert.equal(await status('guest', 'GET', `/design/stand/${late['id']}`), 401);
+  });
+
+  it('opens only what is ticked, all the way down', async () => {
+    await pick(grandchild);
+    assert.deepEqual(await names('guest'), [['Harbour', null]]);
+    assert.equal((await open('guest', child)).status, 401);
+    assert.equal((await open('guest', inner)).status, 401);
+    await pick(child);
+    assert.deepEqual(await names('guest'), [['Dock', project['id']], ['Harbour', null]]);
+    assert.equal((await open('guest', inner)).status, 200);
+    // Level and role alone leave the choice as it is.
+    await link(project, 'everyone');
+    assert.equal((await names('guest')).length, 2);
+  });
+
+  it('leaves people added by name everything', async () => {
+    await pick();
+    await invite(project, 'bob', 'view');
+    assert.equal(await status('bob', 'GET', `/design/stand/${grandchild['id']}`), 200);
+  });
+
+  it('is private again after one call, and only the owner makes it', async () => {
+    await invite(project, 'bob', 'edit');
+    assert.equal(await status('bob', 'DELETE', `/share/${project['id']}`), 403);
+    const res = await send('anna', 'DELETE', `/share/${project['id']}`);
+    assert.deepEqual([res.body['level'], res.body['people'], res.body['subs']], ['restricted', [], []]);
+    assert.equal((await open('guest', project)).status, 401);
+    assert.equal((await open('bob', project)).status, 404);
+  });
+
+  it('gives lists of the link only, never the visitor’s own', async () => {
+    await pick();
+    assert.equal(await status('guest', 'GET', `/bilder?file=${project['id']}`), 200);
+    assert.equal(await status('guest', 'GET', `/archive?file=${project['id']}`), 200);
+    assert.equal(await status('guest', 'GET', '/archive'), 401);
+    assert.equal(await status('guest', 'GET', `/archive?projectId=${project['id']}`), 401);
+    const mine = await send('bob', 'GET', `/bilder?file=${project['id']}`);
+    assert.deepEqual(mine.body['images'].map((i: Any) => i['id']).sort(), ['bHidden', 'bShown']);
+    await link(page, 'everyone');
+    assert.equal(await status('guest', 'GET', `/bilder?file=${page['id']}`), 404);
+  });
+
+  it('tells a listener of the ticked ones only', async () => {
+    await pick(child);
+    heardEvents = [];
+    await mk('task', { projectId: child['id'], title: 'seen' });
+    await mk('task', { projectId: grandchild['id'], title: 'unseen' });
+    const got = JSON.stringify(audience('guest', project));
+    assert.ok(got.includes('"seen"') && !got.includes('unseen'));
+  });
+});
