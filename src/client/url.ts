@@ -28,6 +28,8 @@ type S = ReturnType<typeof useStore.getState>;
 const PARAMS = { tag: 'label', markId: 'markierung', status: 'status' } as const;
 const TASK = 'task';
 const PAGE = 'page';
+/** The sub-project one is in, beside a project's link. */
+const SUB = 'project';
 const FOLDER = 'folder';
 const FILTER_KEYS = ['tag', 'markId', 'status'] as const;
 
@@ -38,9 +40,9 @@ const asStatus = (v: string | null): Status | null =>
 const parse = (): Place | null => {
   const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   // `/s/<file>/<view>/<id>`: one project or page alone. The page itself is what is open at first.
-  const [scope, second, third] = FILE ? ['all', ...(parts.length > 2 ? parts.slice(2) : ['notes', FILE])] : parts;
-  if (!scope) return null;
   const q = new URLSearchParams(location.search);
+  const [scope, second, third] = FILE ? [q.get(SUB) ?? 'all', ...(parts.length > 2 ? parts.slice(2) : ['notes', FILE])] : parts;
+  if (!scope) return null;
   const filter = {
     tag: q.get(PARAMS.tag),
     markId: q.get(PARAMS.markId),
@@ -83,11 +85,14 @@ const format = (s: S): string => {
   const note = shownNote(s)?.id ?? null;
   // The page a link leads to needs no more than the link.
   if (FILE && inNotes && note === FILE && !selected) return `/s/${FILE}`;
+  // Below the project of the link; a page alone has no projects to choose from.
+  const subProject = FILE && scope !== FILE && !!s.boot?.projects.some((p) => p.id === FILE) && s.boot.projects.some((p) => p.id === scope) ? scope : null;
   const open = inNotes ? note : selected;
   const path = [...(FILE ? ['s', FILE] : [scope]), ...(needsView(s) ? [view] : []), ...(open ? [open] : [])]
     .map(encodeURIComponent)
     .join('/');
   const q = new URLSearchParams();
+  if (subProject) q.set(SUB, subProject);
   for (const key of FILTER_KEYS) {
     const value = filter[key];
     if (value) q.set(PARAMS[key], value);
@@ -189,6 +194,7 @@ export function syncUrl(): void {
     if (!place) return;
     checked = false;
     const s = useStore.getState();
+    if (FILE && place.scope === 'all' && s.boot?.projects.some((p) => p.id === FILE)) place.scope = FILE;
     // Ohne Ansicht: mit Auswahl zählt, wo sie steht – `check` rückt den Reiter zurecht.
     const view = place.view ?? (place.selected ? 'plan' : 'notes');
     quietly(() =>

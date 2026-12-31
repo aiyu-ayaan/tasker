@@ -5845,7 +5845,33 @@ html[dir='rtl'] .drop-panel {
   }
 }
 
-/* One project or page, opened by its link: no sidebar. */
+.share-subs-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.share-subs-head h3 {
+  margin-inline-end: auto;
+}
+.share-subs {
+  max-height: 240px;
+  overflow-y: auto;
+}
+.share-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.share-private {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 18px;
+}
+
+/* One page or a project without sub-projects, opened by its link: no sidebar. */
 .app.alone {
   grid-template-columns: minmax(0, 1fr);
 }

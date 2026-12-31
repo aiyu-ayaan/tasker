@@ -430,13 +430,16 @@ export const api = {
 
   share: (id: string) => request<ShareInfo>(`/api/share/${id}`),
 
-  setShareLink: (id: string, level: ShareLevel, role: ShareRole) =>
-    request<ShareInfo>(`/api/share/${id}`, { method: 'PUT', body: JSON.stringify({ level, role }) }),
+  setShareLink: (id: string, level: ShareLevel, role: ShareRole, subs?: string[]) =>
+    request<ShareInfo>(`/api/share/${id}`, { method: 'PUT', body: JSON.stringify({ level, role, subs }) }),
 
   /** Adds somebody, or changes what they may do. */
   sharePerson: (id: string, email: string, role: ShareRole) => post<ShareInfo>(`/api/share/${id}/people`, { email, role }),
 
   unsharePerson: (id: string, userId: string) => request<ShareInfo>(`/api/share/${id}/people/${userId}`, { method: 'DELETE' }),
+
+  /** Private again: the link and everybody listed go. */
+  unshare: (id: string) => request<ShareInfo>(`/api/share/${id}`, { method: 'DELETE' }),
 
   /** Milestones und Aufgaben eines Releases samt Archiviertem – die Grundlage des Changelogs. */
   changelog: (releaseId: string) => request<ChangelogData>(`/api/changelog/${releaseId}`),
@@ -552,6 +555,7 @@ export const api = {
     if (params.offset) q.set('offset', String(params.offset));
     if (params.q) q.set('q', params.q);
     if (params.projectId) q.set('projectId', params.projectId);
+    if (FILE) q.set('file', FILE);
     return request<ArchivePage>(`/api/archive?${q}`);
   },
 
@@ -601,7 +605,7 @@ export const api = {
 
   deleteDrawing: (id: string) => request<Undoable>(`/api/drawings/${id}`, { method: 'DELETE' }),
 
-  images: () => request<{ images: ImageEntry[]; folders: ImageFolder[] }>('/api/bilder'),
+  images: () => request<{ images: ImageEntry[]; folders: ImageFolder[] }>(`/api/bilder${FILE ? `?file=${FILE}` : ''}`),
 
   people: (projectId: string) => request<{ people: ProjectPerson[] }>(`/api/people/${projectId}`),
 

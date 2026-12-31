@@ -7,6 +7,7 @@ import { imageUrl, type ArchiveEntry, type TrashEntry } from '../api.js';
 import { archiveWorkspace, scopeProjectIds, useStore } from '../store.js';
 import { BIN_ICON, CHEVRON_DOWN, CHEVRON_RIGHT } from './icons.js';
 import { useMenu, type Menu, type MenuItem } from './Menu.js';
+import { FILE } from '../file.js';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /* ----------------------------------------------------------------- Archiv */
@@ -117,7 +118,7 @@ export function ArchiveView() {
         <span className="eta" title={tx('archive.archivedOn', fmtDate(e.archivedAt))}>
           {fmtD(e.archivedAt)}
         </span>
-        <span className="row-actions">
+        {!FILE && <span className="row-actions">
           <button
             title={tx('archive.restore')}
             aria-label={tx('archive.restore')}
@@ -138,7 +139,7 @@ export function ArchiveView() {
           >
             ✕
           </button>
-        </span>
+        </span>}
       </div>,
     );
     if (open) kids.forEach((k) => child(k, 1, e.id));
@@ -188,8 +189,11 @@ function from(ws: Workspace, e: ArchiveEntry, x: Task | Milestone): string {
 function archMenu(ws: Workspace, id: string): MenuItem[] {
   const x = ws.milestone(id) ?? ws.task(id);
   const top = !!x?.archivedAt;
+  const open: MenuItem = { label: tx('archive.openDetails'), onSelect: () => useStore.getState().select(id) };
+  // By a link the archive is only read.
+  if (FILE) return [open];
   return [
-    { label: tx('archive.openDetails'), onSelect: () => useStore.getState().select(id) },
+    open,
     { label: tx('archive.restore'), kbd: 'A', disabled: !top, onSelect: () => void restoreItem(ws, id) },
     { sep: true },
     {
@@ -271,9 +275,9 @@ function useArchiveKeys(ws: Workspace | null, ids: string[], menu: Menu): void {
         e.preventDefault();
         const r = document.querySelector(`[data-row="${selected}"]`)?.getBoundingClientRect();
         if (r) menu.openAtPoint(r.left + 40, r.bottom, archMenu(ws, selected), true);
-      } else if (e.key === 'a' || e.key === 'A') {
+      } else if (!FILE && (e.key === 'a' || e.key === 'A')) {
         void restoreItem(ws, selected);
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      } else if (!FILE && (e.key === 'Delete' || e.key === 'Backspace')) {
         e.preventDefault();
         void purgeItem(ws, selected);
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {

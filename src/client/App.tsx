@@ -13,6 +13,7 @@ import { hideSplash } from './splash.js';
 import { Login, oauthNews, resetToken } from './Login.js';
 import { EncryptionDialog, LockedNote } from './ui/Encryption.js';
 import { ShareDialog } from './ui/Share.js';
+import { SharedSide } from './ui/SharedSide.js';
 import { GITHUB_BACK, GithubDialog } from './ui/Github.js';
 import { doneCandidates } from '@shared/outline.js';
 import { archiveWorkspace, currentProjectId, flushed, forgetCopy, onlyTasks, pageAlone, partsOf, scopeProjectIds, shownNote, TABS, unsent, useStore, VIEW_LABEL, viewOnly, type View } from './store.js';
@@ -467,6 +468,9 @@ function Shell({
     );
   }
 
+  // A link to a project with sub-projects shows them as a tree.
+  const tree = FILE && !pageAlone(state) && (state.boot?.projects.length ?? 0) > 1 ? state.boot!.projects : null;
+
   return (
     <PresentContext.Provider value={present}>
       <div
@@ -475,7 +479,7 @@ function Shell({
           detail.open ? 'with-detail' : '',
           detail.phase ? `detail-${detail.phase}` : '',
           panel ? 'drag-panel' : '',
-          FILE ? 'alone' : '',
+          FILE && !tree ? 'alone' : '',
           looking ? 'looking' : '',
           state.sideCollapsed ? 'side-collapsed' : '',
           state.sideOpen ? 'side-open' : '',
@@ -490,12 +494,13 @@ function Shell({
           onManageMarks={() => state.openMarks()}
           onHelp={() => setDialog('help')}
         />}
-        {account && !FILE && <SideGrip />}
+        {tree && <SharedSide projects={tree} />}
+        {((account && !FILE) || tree) && <SideGrip />}
 
         <main className="main">
           <header className="mhead">
             {/* Die CSS blendet ihn aus, solange die Seitenleiste am Desktop offen ist. */}
-            {!FILE && <button
+            {(!FILE || tree) && <button
               className="menu-btn"
               onClick={state.toggleSide}
               title={tx('app.expandSidebar')}
@@ -688,7 +693,7 @@ function Tabs({
   }, [view]);
   return (
     <nav className="tabs" aria-label={tx('app.view')} ref={nav}>
-      {TABS.filter((v) => !FILE || (v !== 'diagrams' && v !== 'drawings' && v !== 'bilder' && v !== 'archive')).filter((v) => tasks || !onlyTasks(v)).map((v) => (
+      {TABS.filter((v) => tasks || !onlyTasks(v)).map((v) => (
         <Tab key={v} view={v} on={view === v} onClick={() => onSelect(v)} />
       ))}
       {ink && (

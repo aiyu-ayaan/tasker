@@ -10,6 +10,7 @@ import { noteTitle } from './NotesNav.js';
 import { humanSize } from './imageFile.js';
 import { useMenu, type MenuItem } from './Menu.js';
 import { coverMenu } from './Cards.js';
+import { FILE } from '../file.js';
 import { LOCALE, tx } from '../../shared/i18n/index.js';
 
 /**
@@ -296,6 +297,7 @@ export function Gallery() {
    */
   const onContext = (e: React.MouseEvent, id: string): void => {
     e.preventDefault();
+    if (FILE) return;
     const ids = imageSel.has(id) ? [...imageSel] : [id];
     menu.openAtPoint(e.clientX, e.clientY, bulkMenu(ids));
   };
@@ -317,7 +319,7 @@ export function Gallery() {
   };
 
   return (
-    <div className={`gallery ${over ? 'dz-on' : ''}`} {...dropZone}>
+    <div className={`gallery ${over ? 'dz-on' : ''}`} {...(FILE ? {} : dropZone)}>
       {/* Die Spur: wo man steht, und zugleich der Weg zurück. Man kann Bilder
           und Ordner auf eine Stufe ziehen, um sie dorthin zu heben. */}
       <div className="gal-path">
@@ -401,10 +403,10 @@ export function Gallery() {
         onContextMenu={(e) => {
           if ((e.target as HTMLElement).closest('.gal-item')) return;
           e.preventDefault();
-          menu.openAtPoint(e.clientX, e.clientY, emptyMenu());
+          if (!FILE) menu.openAtPoint(e.clientX, e.clientY, emptyMenu());
         }}
       >
-      {ungenutzt.length > 0 && filter === 'ungenutzt' && (
+      {!FILE && ungenutzt.length > 0 && filter === 'ungenutzt' && (
         <div className="gal-sweep">
           <span>{count(ungenutzt.length, tx('gallery.imageIs'), tx('gallery.imagesAre'))}{' '}{tx('gallery.notMentionedAnywhereAnymore')}</span>
           <button
@@ -446,7 +448,7 @@ export function Gallery() {
                 onOpen={() => openFolder(f.id)}
                 onMenu={(e) => {
                   e.preventDefault();
-                  menu.openAtPoint(e.clientX, e.clientY, folderMenu(f));
+                  if (!FILE) menu.openAtPoint(e.clientX, e.clientY, folderMenu(f));
                 }}
               />
             ))}
@@ -475,7 +477,7 @@ export function Gallery() {
                 {whose(b.projectId)}
                 {/* Die Verweise darin springen weg – ein Klick darauf ist keine Auswahl. */}
                 <Usage entry={b} onGo={goUse} />
-                <button
+                {!FILE && <button
                   className="linkish gal-del"
                   title={tx('gallery.moveToTrash')}
                   onClick={(e) => {
@@ -484,7 +486,7 @@ export function Gallery() {
                   }}
                 >
                   {tx('gallery.delete')}
-                </button>
+                </button>}
               </figcaption>
             </figure>
           ))}

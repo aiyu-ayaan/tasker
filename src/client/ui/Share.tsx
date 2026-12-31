@@ -1,6 +1,9 @@
 import { track } from '../dwell.js';
 import { Face } from '../Face.js';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import type { Project } from '@shared/model.js';
+import { noteTree, type TreeNode } from '@shared/notes.js';
+import { ProjectMark } from './ProjectMark.js';
 import type { ShareInfo, ShareLevel, ShareRole } from '@shared/api.js';
 import { withSubProjects } from '@shared/projectMode.js';
 import { api } from '../api.js';
@@ -34,6 +37,55 @@ function RolePick({ value, onChange, label }: { value: ShareRole; onChange: (rol
   );
 }
 
+/** Takes the link and the people away again, after asking. */
+export async function makePrivate(id: string): Promise<ShareInfo | null> {
+  if (!confirm(tx('share.makePrivateAsk'))) return null;
+  const info = await api.unshare(id);
+  void useStore.getState().load();
+  return info;
+}
+
+/** The sub-projects of a link, ticked one by one: what stands under an unticked one is closed with it. */
+function SubPick({ tree, subs, busy, onChange }: { tree: TreeNode<Project>[]; subs: Set<string>; busy: boolean; onChange: (subs: string[]) => void }) {
+  const all = (nodes: TreeNode<Project>[]): string[] => nodes.flatMap((n) => [n.note.id, ...all(n.kids)]);
+  const row = ({ note: p, kids }: TreeNode<Project>, depth: number, open: boolean): ReactNode => (
+    <Fragment key={p.id}>
+      <label className="share-sub" style={{ paddingInlineStart: depth * 18 }}>
+        <input
+          type="checkbox"
+          checked={open && subs.has(p.id)}
+          disabled={busy || !open}
+          onChange={(e) => {
+            const gone = new Set([p.id, ...all(kids)]);
+            onChange(e.target.checked ? [...subs, p.id] : [...subs].filter((id) => !gone.has(id)));
+          }}
+        />
+        <ProjectMark of={p} />
+        <span>{p.name}</span>
+        {p.sealed && <span className="pf-hint">{tx('share.encryptedSub')}</span>}
+      </label>
+      {kids.map((k) => row(k, depth + 1, open && subs.has(p.id)))}
+    </Fragment>
+  );
+  const ids = all(tree);
+  return (
+    <section>
+      <div className="share-subs-head">
+        <h3>{tx('share.subsTitle')}</h3>
+        <span className="pf-hint">{tx('share.subsCount', ids.filter((id) => subs.has(id)).length, ids.length)}</span>
+        <button className="btn tiny ghost" disabled={busy} onClick={() => onChange(ids)}>
+          {tx('share.subsAll')}
+        </button>
+        <button className="btn tiny ghost" disabled={busy} onClick={() => onChange([])}>
+          {tx('share.subsNone')}
+        </button>
+      </div>
+      <div className="share-subs">{tree.map((n) => row(n, 0, true))}</div>
+      <p className="pf-hint">{tx('share.subsHint')}</p>
+    </section>
+  );
+}
+
 /** Who may open a project or a page. Only its owner gets here. */
 export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const boot = useStore((s) => s.boot);
@@ -46,6 +98,11 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
 
   const note = boot?.notes.find((n) => n.id === id);
   const title = note ? noteTitle(note) : (boot?.projects.find((p) => p.id === id)?.name ?? '');
+  const tree = note || !boot ? [] : (noteTree(boot.projects).flatMap(function find(n): TreeNode<Project>[] {
+    return n.note.id === id ? n.kids : n.kids.flatMap(find);
+  }));
+  // Below this one and open by a link of their own: making this private does not close them.
+  const own = note || !boot ? [] : withSubProjects(boot.projects, id).slice(1).filter((p) => boot.shared.includes(p));
 
   useEffect(() => {
     void api
@@ -154,6 +211,23 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
           </div>
           <p className="pf-hint">{LEVELS[info.level].hint}</p>
           {info.level === 'everyone' && info.role === 'edit' && <p className="share-warn">{tx('share.everyoneEditWarning')}</p>}
+          {info.level !== 'restricted' && tree.length > 0 && (
+            <SubPick tree={tree} subs={new Set(info.subs)} busy={busy} onChange={(subs) => void run(api.setShareLink(id, info.level, info.role, subs))} />
+          )}
+          {info.people.length > 0 && tree.length > 0 && <p className="pf-hint">{tx('share.peopleSeeAll')}</p>}
+          {own.length > 0 && (
+            <p className="pf-hint">
+              {tx('share.ownLinks')}{' '}
+              {own.map((x, i) => (
+                <span key={x}>
+                  {i > 0 && ', '}
+                  <button className="linkish" onClick={() => useStore.getState().setSharing(x)}>
+                    {boot?.projects.find((p) => p.id === x)?.name}
+                  </button>
+                </span>
+              ))}
+            </p>
+          )}
           {info.inherited.length > 0 && (
             <p className="pf-hint">
               {tx('share.alsoThrough')}{' '}
@@ -165,6 +239,14 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
                   </button>
                 </span>
               ))}
+            </p>
+          )}
+          {(info.level !== 'restricted' || info.people.length > 0) && (
+            <p className="share-private">
+              <button className="btn danger-solid" disabled={busy} onClick={() => void run(makePrivate(id).then((done) => done ?? info))}>
+                {tx('share.makePrivate')}
+              </button>
+              <span className="pf-hint">{tx('share.makePrivateHint')}</span>
             </p>
           )}
         </>

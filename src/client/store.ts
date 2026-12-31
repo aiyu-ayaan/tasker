@@ -584,8 +584,10 @@ export const useStore = create<State>((set, get) => ({
       // Something may have been sent while the queue was read.
       const boot = overlaid(base);
       const known = (id: string): boolean => boot.projects.some((p) => p.id === id);
-      // Opened by its link there is exactly one project.
-      const scope = FILE ? (boot.projects[0]?.id ?? 'all') : get().scope === 'all' || known(get().scope) ? get().scope : 'all';
+      // By a link: the sub-project one is in, else the one the link leads to; for a page its project.
+      const scope = FILE
+        ? known(get().scope) ? get().scope : known(FILE) ? FILE : (boot.projects[0]?.id ?? 'all')
+        : get().scope === 'all' || known(get().scope) ? get().scope : 'all';
       const lastProject =
         scope !== 'all' ? scope : (get().lastProject ?? boot.projects[0]?.id ?? null);
 
@@ -619,7 +621,10 @@ export const useStore = create<State>((set, get) => ({
       return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : tx('store.loadingFailed');
-      if ((e as Partial<ApiError>).status === 401) void sessionOver();
+      const status = (e as Partial<ApiError>).status;
+      // A link that was taken back: nothing of it stays on the screen. The reload says why.
+      if (FILE && get().boot && (status === 401 || status === 404)) location.reload();
+      else if (status === 401) void sessionOver();
       // What is there already stays on the screen.
       if (!get().boot) set({ error: message, loading: false });
       else set({ loading: false });
@@ -628,7 +633,8 @@ export const useStore = create<State>((set, get) => ({
   },
 
   setScope: (scope) => {
-    writeLocal(SCOPE_KEY, scope);
+    // Looking around in somebody's link leaves one's own place alone.
+    if (!FILE) writeLocal(SCOPE_KEY, scope);
     const { view, note } = get();
     // A project opens with its overview; beside another view a page of its own may stay.
     const stays =
@@ -920,7 +926,7 @@ export const useStore = create<State>((set, get) => ({
       scope !== s.scope
         ? { scope, lastProject: scope, archive: null }
         : {};
-    if (scope !== s.scope) writeLocal(SCOPE_KEY, scope);
+    if (scope !== s.scope && !FILE) writeLocal(SCOPE_KEY, scope);
 
     // Archiviertes zeigt das Archiv – ungefiltert und mit aufgeklappten Behältern.
     // Was nicht im aktiven Bestand liegt, ist archiviert.

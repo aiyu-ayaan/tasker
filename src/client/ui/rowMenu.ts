@@ -26,7 +26,7 @@ import { planRelease, releaseLabel, releaseStatus } from '@shared/release.js';
 import { projectContent, switched } from '@shared/projectMode.js';
 import type { Workspace } from '@shared/workspace.js';
 import { roleIn, collapsedOf, useStore } from '../store.js';
-import { copyLink } from './Share.js';
+import { copyLink, makePrivate } from './Share.js';
 import { NOTE_TYPE_LABEL } from './NewProject.js';
 import {
   addAndEdit,
@@ -358,6 +358,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
       onSelect: () => void store.addProject(tx('rowMenu.subprojectName'), { mode: p.mode, noteTypes: p.noteTypes }, p.id).then((id) => id && store.setEditProject(id)),
     },
     ...(store.local ? [] : [{ label: tx('share.menu'), onSelect: () => store.setSharing(p.id) }]),
+    ...(store.boot?.shared.includes(p.id) ? [{ label: tx('share.makePrivate'), danger: true, onSelect: () => void makePrivate(p.id).catch((e: Error) => store.say(e.message)) }] : []),
     // With copies on GitHub it is on their page. Without, what is encrypted still has to be reached, and what lies in it.
     ...(notePath(ws.projects, p.id).some((x) => x.sealed) && !store.github?.on ? [{ label: tx('sealing.menu'), onSelect: () => store.showEncryption(p.id) }] : []),
     ...(store.github?.on ? [{ label: tx('githubUi.menu'), onSelect: () => store.showGithub(p.id) }] : []),

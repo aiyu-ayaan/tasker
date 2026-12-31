@@ -73,8 +73,9 @@ export function EncryptionDialog({ id, onClose }: { id: string; onClose: () => v
 
 /** Where a project does not open: over plain http, or because the server has lost its key. */
 export function LockedNote() {
-  const { locked, scope } = useStore();
-  if (!locked.some((p) => p === scope || !!FILE)) return null;
+  const { locked, scope, boot } = useStore();
+  const here = FILE ? withSubProjects(boot?.projects ?? [], scope) : [scope];
+  if (!locked.some((p) => here.includes(p))) return null;
   return (
     <section className="enc-locked" aria-label={tx('sealing.locked')}>
       <p>{tx(window.isSecureContext ? 'sealing.lockedHint' : 'sealing.needsHttps')}</p>
