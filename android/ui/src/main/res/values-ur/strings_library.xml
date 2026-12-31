@@ -43,7 +43,12 @@
     <string name="search_title">کام، سنگ میل اور صفحات تلاش کریں۔</string>
     <string name="search_how">الفاظ، # لیبلز یا نمبر جیسے $42۔</string>
     <string name="share_title">\"%1$s\" کا اشتراک کریں</string>
-    <string name="share_project">منصوبے میں سب کچھ شامل ہے۔</string>
+    <string name="share_project">پروجیکٹ اور آپ کے منتخب کردہ ذیلی پروجیکٹس شامل ہیں۔</string>
+    <string name="share_subs_title">شیئر کیے گئے ذیلی پروجیکٹس</string>
+    <string name="share_subs_hint">لنک اور ای میل کے ذریعے شامل کیے گئے افراد پر لاگو ہوتا ہے۔ بعد میں شامل کیے گئے ذیلی پروجیکٹس آپ کے منتخب کرنے تک نجی رہتے ہیں۔</string>
+    <string name="share_sub_encrypted">انکرپٹڈ: لنک اپنی کلید بھی ساتھ دیتا ہے۔</string>
+    <string name="make_private">نجی بنائیں</string>
+    <string name="make_private_ask">اسے نجی بنائیں؟ لنک اور شامل کیے گئے تمام افراد رسائی کھو دیں گے۔</string>
     <string name="share_page">اس کے نیچے صفحات شامل ہیں۔</string>
     <string name="share_email">ای میل کے ذریعے لوگوں کو شامل کریں۔</string>
     <string name="remove_person">%1$s ہٹائیں</string>

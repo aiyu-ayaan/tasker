@@ -60,7 +60,7 @@ images and TLS, see [Run your server](#run-your-server).
 
 ### Working together
 
-- Share projects or single pages; up to 200 people can write in one page at once
+- Share projects (picking which sub-projects a link or added person sees) or single pages, and make them private again; up to 200 people can write in one page at once
 - Changes show on every open device without reloading
 - Sign in with email and password, Google, GitHub or Microsoft, and connect them to one account
 
@@ -402,8 +402,7 @@ pnpm dev                  # open http://localhost:5173
 The Android app is in `android/`; see [android/README.md](android/README.md). How releases are made is in
 [docs/RELEASE.md](docs/RELEASE.md).
 
-**Translating:** all web text is in [`src/shared/i18n/en.json`](src/shared/i18n/en.json). Copy it, translate the
-values (keep `{0}`, `{1}`), and register it in `src/shared/i18n/index.ts`. There is no language switch yet.
+**Translating:** all web text is in [`src/shared/i18n/en.json`](src/shared/i18n/en.json) (27 languages in `src/shared/i18n/` and `android/`); switch languages in **Settings, Language**.
 
 ## Contributing
 

@@ -43,7 +43,12 @@
     <string name="search_title">작업, 마일스톤 및 페이지 찾기</string>
     <string name="search_how">단어, #라벨 또는 $42와 같은 숫자.</string>
     <string name="share_title">“%1$s” 공유</string>
-    <string name="share_project">프로젝트의 모든 항목을 포함합니다.</string>
+    <string name="share_project">프로젝트와 선택한 하위 프로젝트를 포함합니다.</string>
+    <string name="share_subs_title">공유된 하위 프로젝트</string>
+    <string name="share_subs_hint">링크와 이메일로 추가한 사람에게 적용됩니다. 나중에 추가된 하위 프로젝트는 선택할 때까지 비공개로 유지됩니다.</string>
+    <string name="share_sub_encrypted">암호화됨: 링크에 키도 함께 포함됩니다.</string>
+    <string name="make_private">비공개로 전환</string>
+    <string name="make_private_ask">비공개로 전환하시겠습니까? 링크와 추가된 모든 사람이 접근 권한을 잃게 됩니다.</string>
     <string name="share_page">하위 페이지를 포함합니다.</string>
     <string name="share_email">이메일로 사용자 추가</string>
     <string name="remove_person">%1$s 제거</string>

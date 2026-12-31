@@ -43,7 +43,12 @@
     <string name="search_title">பணிகள், மைல்கற்கள் மற்றும் பக்கங்களைக் கண்டறியவும்</string>
     <string name="search_how">வார்த்தைகள், #லேபிள்கள் அல்லது $42 போன்ற எண்.</string>
     <string name="share_title">பகிர் “%1$s”</string>
-    <string name="share_project">திட்டத்தில் உள்ள அனைத்தையும் உள்ளடக்கியது.</string>
+    <string name="share_project">திட்டத்தையும் நீங்கள் தேர்வு செய்யும் துணைத் திட்டங்களையும் உள்ளடக்கியது.</string>
+    <string name="share_subs_title">பகிரப்பட்ட துணைத் திட்டங்கள்</string>
+    <string name="share_subs_hint">இணைப்புக்கும் மின்னஞ்சல் மூலம் சேர்க்கப்பட்டவர்களுக்கும் பொருந்தும். பின்னர் சேர்க்கப்படும் துணைத் திட்டங்கள் நீங்கள் தேர்வு செய்யும் வரை தனிப்பட்டதாகவே இருக்கும்.</string>
+    <string name="share_sub_encrypted">மறைகுறியாக்கப்பட்டது: இணைப்பு அதன் விசையையும் வழங்குகிறது.</string>
+    <string name="make_private">தனிப்பட்டதாக்கு</string>
+    <string name="make_private_ask">இதைத் தனிப்பட்டதாக்கவா? இணைப்பும் சேர்க்கப்பட்ட அனைவரும் அணுகலை இழப்பார்கள்.</string>
     <string name="share_page">கீழே உள்ள பக்கங்களை உள்ளடக்கியது.</string>
     <string name="share_email">மின்னஞ்சல் மூலம் நபர்களைச் சேர்க்கவும்</string>
     <string name="remove_person">அகற்று %1$s</string>

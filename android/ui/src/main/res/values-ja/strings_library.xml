@@ -43,7 +43,12 @@
     <string name="search_title">タスク、マイルストーン、ページを検索</string>
     <string name="search_how">キーワード、#ラベル、または $42 のような番号で検索。</string>
     <string name="share_title">「%1$s」を共有</string>
-    <string name="share_project">プロジェクト内のすべてを含みます。</string>
+    <string name="share_project">プロジェクトとチェックを入れたサブプロジェクトが含まれます。</string>
+    <string name="share_subs_title">共有中のサブプロジェクト</string>
+    <string name="share_subs_hint">リンクとメールで追加したユーザーに適用されます。後から追加されたサブプロジェクトはチェックを入れるまで非公開のままです。</string>
+    <string name="share_sub_encrypted">暗号化済み: リンクは鍵も一緒に渡します。</string>
+    <string name="make_private">非公開にする</string>
+    <string name="make_private_ask">非公開にしますか？リンクと追加されたすべての人がアクセスできなくなります。</string>
     <string name="share_page">配下のページも含みます。</string>
     <string name="share_email">メールアドレスでユーザーを追加</string>
     <string name="remove_person">%1$s を削除</string>

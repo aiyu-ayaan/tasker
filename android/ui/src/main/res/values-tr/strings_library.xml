@@ -43,7 +43,12 @@
     <string name="search_title">Görevleri, dönüm noktalarını ve sayfaları bul</string>
     <string name="search_how">Sözcükler, #etiketler veya $42 gibi bir numara.</string>
     <string name="share_title">“%1$s” paylaş</string>
-    <string name="share_project">Projedeki her şeyi içerir.</string>
+    <string name="share_project">Projeyi ve işaretlediğiniz alt projeleri içerir.</string>
+    <string name="share_subs_title">Paylaşılan alt projeler</string>
+    <string name="share_subs_hint">Bağlantı ve e-postayla eklenen kişiler için geçerlidir. Sonradan eklenen alt projeler siz işaretleyene kadar özel kalır.</string>
+    <string name="share_sub_encrypted">Şifreli: bağlantı anahtarını da verir.</string>
+    <string name="make_private">Özel yap</string>
+    <string name="make_private_ask">Bu özel yapılsın mı? Bağlantı ve eklenen herkes erişimi kaybeder.</string>
     <string name="share_page">Altındaki sayfaları içerir.</string>
     <string name="share_email">E-posta ile kişi ekle</string>
     <string name="remove_person">%1$s kişisini kaldır</string>

@@ -53,7 +53,12 @@
     <string name="search_title">Найти задачи, вехи и страницы</string>
     <string name="search_how">Слова, #теги или номер вроде $42.</string>
     <string name="share_title">Поделиться «%1$s»</string>
-    <string name="share_project">Включает всё содержимое проекта.</string>
+    <string name="share_project">Включает проект и отмеченные вами подпроекты.</string>
+    <string name="share_subs_title">Общие подпроекты</string>
+    <string name="share_subs_hint">Применяется к ссылке и людям, добавленным по электронной почте. Добавленные позже подпроекты остаются частными, пока вы их не отметите.</string>
+    <string name="share_sub_encrypted">Зашифровано: ссылка также передаёт свой ключ.</string>
+    <string name="make_private">Сделать частным</string>
+    <string name="make_private_ask">Сделать частным? Ссылка и все добавленные люди потеряют доступ.</string>
     <string name="share_page">Включает вложенные страницы.</string>
     <string name="share_email">Добавить людей по эл. почте</string>
     <string name="remove_person">Удалить %1$s</string>

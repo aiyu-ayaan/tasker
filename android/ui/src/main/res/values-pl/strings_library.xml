@@ -53,7 +53,12 @@
     <string name="search_title">Znajdź zadania, kamienie milowe i strony</string>
     <string name="search_how">Słowa, #etykiety lub numer, np. $42.</string>
     <string name="share_title">Udostępnij „%1$s”</string>
-    <string name="share_project">Obejmuje wszystko w projekcie.</string>
+    <string name="share_project">Obejmuje projekt oraz zaznaczone podprojekty.</string>
+    <string name="share_subs_title">Udostępnione podprojekty</string>
+    <string name="share_subs_hint">Dotyczy linku oraz osób dodanych przez e-mail. Później dodane podprojekty pozostają prywatne, dopóki ich nie zaznaczysz.</string>
+    <string name="share_sub_encrypted">Zaszyfrowany: link przekazuje również swój klucz.</string>
+    <string name="make_private">Ustaw jako prywatny</string>
+    <string name="make_private_ask">Ustawić jako prywatny? Link i wszystkie dodane osoby stracą dostęp.</string>
     <string name="share_page">Obejmuje podstrony poniżej.</string>
     <string name="share_email">Dodaj osoby przez e-mail</string>
     <string name="remove_person">Usuń %1$s</string>

@@ -43,7 +43,12 @@
     <string name="search_title">Tìm tác vụ, cột mốc và trang</string>
     <string name="search_how">Từ khóa, #nhãn hoặc một số như $42.</string>
     <string name="share_title">Chia sẻ “%1$s”</string>
-    <string name="share_project">Bao gồm mọi thứ trong dự án.</string>
+    <string name="share_project">Bao gồm dự án và các dự án con bạn chọn.</string>
+    <string name="share_subs_title">Dự án con được chia sẻ</string>
+    <string name="share_subs_hint">Áp dụng cho liên kết và những người được thêm bằng email. Dự án con thêm sau vẫn ở chế độ riêng tư cho đến khi bạn chọn.</string>
+    <string name="share_sub_encrypted">Đã mã hóa: liên kết cũng trao luôn khóa của nó.</string>
+    <string name="make_private">Đặt thành riêng tư</string>
+    <string name="make_private_ask">Đặt mục này thành riêng tư? Liên kết và mọi người đã thêm sẽ mất quyền truy cập.</string>
     <string name="share_page">Bao gồm các trang bên dưới nó.</string>
     <string name="share_email">Thêm người qua email</string>
     <string name="remove_person">Xóa %1$s</string>

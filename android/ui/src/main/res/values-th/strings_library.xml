@@ -44,7 +44,12 @@
     <string name="search_title">ค้นหางาน ไมล์สโตน และหน้า</string>
     <string name="search_how">คำค้นหา #ป้ายกำกับ หรือตัวเลข เช่น $42</string>
     <string name="share_title">แชร์ “%1$s”</string>
-    <string name="share_project">รวมทุกอย่างในโปรเจกต์</string>
+    <string name="share_project">รวมโปรเจกต์และโปรเจกต์ย่อยที่คุณเลือก</string>
+    <string name="share_subs_title">โปรเจกต์ย่อยที่แชร์</string>
+    <string name="share_subs_hint">ใช้กับลิงก์และผู้ที่เพิ่มทางอีเมล โปรเจกต์ย่อยที่เพิ่มภายหลังจะเป็นส่วนตัวจนกว่าคุณจะเลือก</string>
+    <string name="share_sub_encrypted">เข้ารหัสแล้ว: ลิงก์จะส่งต่อกุญแจด้วย</string>
+    <string name="make_private">ตั้งเป็นส่วนตัว</string>
+    <string name="make_private_ask">ตั้งค่านี้เป็นส่วนตัวหรือไม่? ลิงก์และทุกคนที่เพิ่มไว้จะเสียสิทธิ์การเข้าถึง</string>
     <string name="share_page">รวมหน้าย่อยที่อยู่ด้านล่าง</string>
     <string name="share_email">เพิ่มผู้คนด้วยอีเมล</string>
     <string name="remove_person">ลบ %1$s</string>

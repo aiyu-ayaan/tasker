@@ -43,7 +43,12 @@
     <string name="search_title">尋找任務、里程碑與頁面</string>
     <string name="search_how">關鍵字、#標籤 或編號（如 $42）。</string>
     <string name="share_title">分享「%1$s」</string>
-    <string name="share_project">包含專案中的所有內容。</string>
+    <string name="share_project">包含專案以及您勾選的子專案。</string>
+    <string name="share_subs_title">已分享的子專案</string>
+    <string name="share_subs_hint">適用於連結及透過電子郵件新增的成員。之後新增的子專案在您勾選前會維持私人狀態。</string>
+    <string name="share_sub_encrypted">已加密：連結也會一併提供其金鑰。</string>
+    <string name="make_private">設為私人</string>
+    <string name="make_private_ask">確定設為私人嗎？連結與所有已新增的成員都將失去存取權限。</string>
     <string name="share_page">包含其底下的頁面。</string>
     <string name="share_email">透過電子郵件新增成員</string>
     <string name="remove_person">移除 %1$s</string>

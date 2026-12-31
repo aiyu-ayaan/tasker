@@ -44,7 +44,12 @@
     <string name="search_title">ടാസ്കുകളും മൈൽസ്റ്റോണുകളും പേജുകളും കണ്ടെത്തുക</string>
     <string name="search_how">വാക്കുകൾ, #ലേബലുകൾ അല്ലെങ്കിൽ $42 പോലുള്ള ഒരു നമ്പർ.</string>
     <string name="share_title">“%1$s” പങ്കിടുക</string>
-    <string name="share_project">പ്രൊജക്റ്റിലുള്ളതെല്ലാം ഉൾപ്പെടുന്നു.</string>
+    <string name="share_project">പ്രോജക്റ്റും നിങ്ങൾ ടിക്ക് ചെയ്യുന്ന ഉപ-പ്രോജക്റ്റുകളും ഉൾപ്പെടുന്നു.</string>
+    <string name="share_subs_title">പങ്കിട്ട ഉപ-പ്രോജക്റ്റുകൾ</string>
+    <string name="share_subs_hint">ലിങ്കിനും ഇമെയിൽ വഴി ചേർത്ത ആളുകൾക്കും ബാധകമാണ്. പിന്നീട് ചേർത്ത ഉപ-പ്രോജക്റ്റുകൾ നിങ്ങൾ ടിക്ക് ചെയ്യുന്നതുവരെ സ്വകാര്യമായി തുടരും.</string>
+    <string name="share_sub_encrypted">എൻക്രിപ്റ്റ് ചെയ്തത്: ലിങ്ക് അതിന്റെ കീയും നൽകുന്നു.</string>
+    <string name="make_private">സ്വകാര്യമാക്കുക</string>
+    <string name="make_private_ask">ഇത് സ്വകാര്യമാക്കണോ? ലിങ്കിനും ചേർത്ത എല്ലാവർക്കും ആക്‌സസ് നഷ്ടപ്പെടും.</string>
     <string name="share_page">അതിന് താഴെയുള്ള പേജുകൾ ഉൾപ്പെടുന്നു.</string>
     <string name="share_email">ഇമെയിൽ വഴി ആളുകളെ ചേർക്കുക</string>
     <string name="remove_person">%1$s-നെ നീക്കം ചെയ്യുക</string>

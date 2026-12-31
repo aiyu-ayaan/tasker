@@ -43,7 +43,12 @@
     <string name="search_title">العثور على المهام والمراحل والصفحات</string>
     <string name="search_how">كلمات أو #وسوم أو رقم مثل $42.</string>
     <string name="share_title">مشاركة «%1$s»</string>
-    <string name="share_project">يشمل كل شيء في المشروع.</string>
+    <string name="share_project">يشمل المشروع والمشاريع الفرعية التي تحددها.</string>
+    <string name="share_subs_title">المشاريع الفرعية المشتركة</string>
+    <string name="share_subs_hint">ينطبق على الرابط وعلى الأشخاص المضافين بالبريد الإلكتروني. المشاريع الفرعية المضافة لاحقاً تبقى خاصة حتى تحددها.</string>
+    <string name="share_sub_encrypted">مشفّر: يسلّم الرابط مفتاحه أيضاً.</string>
+    <string name="make_private">جعله خاصاً</string>
+    <string name="make_private_ask">هل تريد جعله خاصاً؟ سيفقد الرابط وكل من أُضيف إمكانية الوصول.</string>
     <string name="share_page">يشمل الصفحات تحته.</string>
     <string name="share_email">إضافة أشخاص بالبريد الإلكتروني</string>
     <string name="remove_person">إزالة %1$s</string>

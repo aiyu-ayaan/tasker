@@ -43,7 +43,12 @@
     <string name="search_title">कार्य, मील के पत्थर और पृष्ठ खोजें</string>
     <string name="search_how">शब्द, #लेबल या $42 जैसी संख्या।</string>
     <string name="share_title">“%1$s” साझा करें</string>
-    <string name="share_project">प्रोजेक्ट में सब कुछ शामिल है।</string>
+    <string name="share_project">इसमें परियोजना और आपके द्वारा चुनी गई उप-परियोजनाएं शामिल हैं.</string>
+    <string name="share_subs_title">साझा की गई उप-परियोजनाएं</string>
+    <string name="share_subs_hint">लिंक और ईमेल द्वारा जोड़े गए लोगों पर लागू होता है. बाद में जोड़ी गई उप-परियोजनाएं तब तक निजी रहती हैं जब तक आप उन्हें चुनते नहीं हैं.</string>
+    <string name="share_sub_encrypted">एन्क्रिप्टेड: लिंक इसकी कुंजी भी साथ देता है.</string>
+    <string name="make_private">निजी बनाएं</string>
+    <string name="make_private_ask">इसे निजी बनाएं? लिंक और जोड़े गए सभी लोगों की पहुंच समाप्त हो जाएगी.</string>
     <string name="share_page">इसके नीचे के पृष्ठ शामिल हैं।</string>
     <string name="share_email">ईमेल द्वारा लोगों को जोड़ें</string>
     <string name="remove_person">%1$s को हटाएँ</string>

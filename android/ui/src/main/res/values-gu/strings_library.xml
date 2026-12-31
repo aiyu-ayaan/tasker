@@ -43,7 +43,12 @@
     <string name="search_title">કાર્યો, માઇલસ્ટોન્સ અને પૃષ્ઠો શોધો</string>
     <string name="search_how">શબ્દો, #લેબલ્સ અથવા $42 જેવી સંખ્યા.</string>
     <string name="share_title">“%1$s” શેર કરો</string>
-    <string name="share_project">પ્રોજેક્ટમાંનું બધું સામેલ છે.</string>
+    <string name="share_project">પ્રોજેક્ટ અને તમે ટિક કરેલા પેટા પ્રોજેક્ટ્સ શામેલ છે.</string>
+    <string name="share_subs_title">શેર કરેલા પેટા પ્રોજેક્ટ્સ</string>
+    <string name="share_subs_hint">લિંક અને ઈમેલ દ્વારા ઉમેરેલા લોકોને લાગુ પડે છે. પછીથી ઉમેરાયેલા પેટા પ્રોજેક્ટ્સ તમે ટિક ન કરો ત્યાં સુધી ખાનગી રહે છે.</string>
+    <string name="share_sub_encrypted">એન્ક્રિપ્ટેડ: લિંક તેની ચાવી પણ આપે છે.</string>
+    <string name="make_private">ખાનગી બનાવો</string>
+    <string name="make_private_ask">આને ખાનગી બનાવવું છે? લિંક અને ઉમેરેલા બધા લોકો ઍક્સેસ ગુમાવશે.</string>
     <string name="share_page">તેની નીચેનાં પૃષ્ઠો સામેલ છે.</string>
     <string name="share_email">ઇમેઇલ દ્વારા લોકોને ઉમેરો</string>
     <string name="remove_person">%1$s દૂર કરો</string>

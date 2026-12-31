@@ -43,7 +43,12 @@
     <string name="search_title">Aufgaben, Meilensteine und Seiten finden</string>
     <string name="search_how">Wörter, #Labels oder eine Nummer wie $42.</string>
     <string name="share_title">„%1$s“ teilen</string>
-    <string name="share_project">Umfasst alles im Projekt.</string>
+    <string name="share_project">Umfasst das Projekt und die ausgewählten Unterprojekte.</string>
+    <string name="share_subs_title">Geteilte Unterprojekte</string>
+    <string name="share_subs_hint">Gilt für den Link und per E-Mail hinzugefügte Personen. Später hinzugefügte Unterprojekte bleiben privat, bis du sie auswählst.</string>
+    <string name="share_sub_encrypted">Verschlüsselt: Der Link gibt auch seinen Schlüssel weiter.</string>
+    <string name="make_private">Privat machen</string>
+    <string name="make_private_ask">Dieses Projekt privat machen? Der Link und alle hinzugefügten Personen verlieren den Zugriff.</string>
     <string name="share_page">Umfasst die Seiten darunter.</string>
     <string name="share_email">Personen per E-Mail hinzufügen</string>
     <string name="remove_person">%1$s entfernen</string>

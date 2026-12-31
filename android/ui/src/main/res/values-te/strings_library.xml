@@ -43,7 +43,12 @@
     <string name="search_title">పనులు, మైలురాళ్ళు మరియు పేజీలను కనుగొను</string>
     <string name="search_how">పదాలు, #లేబుల్‌లు లేదా $42 వంటి సంఖ్య.</string>
     <string name="share_title">“%1$s” భాగస్వామ్యం చేయి</string>
-    <string name="share_project">ప్రాజెక్ట్‌లోని ప్రతిదీ ఇందులో ఉంటుంది.</string>
+    <string name="share_project">ప్రాజెక్ట్ మరియు మీరు టిక్ చేసిన ఉప-ప్రాజెక్ట్‌లను కలిగి ఉంటుంది.</string>
+    <string name="share_subs_title">భాగస్వామ్యం చేసిన ఉప-ప్రాజెక్ట్‌లు</string>
+    <string name="share_subs_hint">లింక్‌కు మరియు ఇమెయిల్ ద్వారా జోడించిన వ్యక్తులకు వర్తిస్తుంది. తర్వాత జోడించిన ఉప-ప్రాజెక్ట్‌లు మీరు టిక్ చేసే వరకు ప్రైవేట్‌గా ఉంటాయి.</string>
+    <string name="share_sub_encrypted">ఎన్‌క్రిప్ట్ చేయబడింది: లింక్ దాని కీని కూడా ఇస్తుంది.</string>
+    <string name="make_private">ప్రైవేట్‌గా మార్చు</string>
+    <string name="make_private_ask">దీన్ని ప్రైవేట్‌గా మార్చాలా? లింక్ మరియు జోడించిన అందరూ యాక్సెస్ కోల్పోతారు.</string>
     <string name="share_page">దాని కింద ఉన్న పేజీలు ఇందులో ఉంటాయి.</string>
     <string name="share_email">ఇమెయిల్ ద్వారా వ్యక్తులను జోడించు</string>
     <string name="remove_person">%1$s ను తొలగించు</string>

@@ -43,7 +43,12 @@
     <string name="search_title">ਕੰਮ, ਮੀਲ-ਪੱਥਰ ਅਤੇ ਪੰਨੇ ਲੱਭੋ</string>
     <string name="search_how">ਸ਼ਬਦ, #ਲੇਬਲ ਜਾਂ $42 ਵਰਗਾ ਨੰਬਰ।</string>
     <string name="share_title">“%1$s” ਸਾਂਝਾ ਕਰੋ</string>
-    <string name="share_project">ਪ੍ਰੋਜੈਕਟ ਵਿੱਚ ਸਭ ਕੁਝ ਸ਼ਾਮਲ ਹੈ।</string>
+    <string name="share_project">ਪ੍ਰੋਜੈਕਟ ਅਤੇ ਤੁਹਾਡੇ ਵੱਲੋਂ ਚੁਣੇ ਉਪ-ਪ੍ਰੋਜੈਕਟ ਸ਼ਾਮਲ ਹਨ।</string>
+    <string name="share_subs_title">ਸਾਂਝੇ ਕੀਤੇ ਉਪ-ਪ੍ਰੋਜੈਕਟ</string>
+    <string name="share_subs_hint">ਲਿੰਕ ਅਤੇ ਈਮੇਲ ਰਾਹੀਂ ਸ਼ਾਮਲ ਕੀਤੇ ਲੋਕਾਂ \'ਤੇ ਲਾਗੂ ਹੁੰਦਾ ਹੈ। ਬਾਅਦ ਵਿੱਚ ਸ਼ਾਮਲ ਕੀਤੇ ਉਪ-ਪ੍ਰੋਜੈਕਟ ਤੁਹਾਡੇ ਵੱਲੋਂ ਚੁਣਨ ਤੱਕ ਨਿੱਜੀ ਰਹਿੰਦੇ ਹਨ।</string>
+    <string name="share_sub_encrypted">ਏਨਕ੍ਰਿਪਟਡ: ਲਿੰਕ ਇਸ ਦੀ ਕੁੰਜੀ ਵੀ ਦਿੰਦਾ ਹੈ।</string>
+    <string name="make_private">ਨਿੱਜੀ ਬਣਾਓ</string>
+    <string name="make_private_ask">ਕੀ ਇਸ ਨੂੰ ਨਿੱਜੀ ਬਣਾਉਣਾ ਹੈ? ਲਿੰਕ ਅਤੇ ਸ਼ਾਮਲ ਕੀਤੇ ਹਰ ਕਿਸੇ ਦੀ ਪਹੁੰਚ ਖਤਮ ਹੋ ਜਾਵੇਗੀ।</string>
     <string name="share_page">ਇਸਦੇ ਹੇਠਾਂ ਵਾਲੇ ਪੰਨੇ ਸ਼ਾਮਲ ਹਨ।</string>
     <string name="share_email">ਈਮੇਲ ਰਾਹੀਂ ਲੋਕਾਂ ਨੂੰ ਸ਼ਾਮਲ ਕਰੋ</string>
     <string name="remove_person">%1$s ਨੂੰ ਹਟਾਓ</string>

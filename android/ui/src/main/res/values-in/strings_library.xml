@@ -43,7 +43,12 @@
     <string name="search_title">Temukan tugas, tonggak, dan halaman</string>
     <string name="search_how">Kata, #label, atau angka seperti $42.</string>
     <string name="share_title">Bagikan “%1$s”</string>
-    <string name="share_project">Mencakup semua yang ada di proyek.</string>
+    <string name="share_project">Termasuk proyek dan subproyek yang Anda centang.</string>
+    <string name="share_subs_title">Subproyek yang dibagikan</string>
+    <string name="share_subs_hint">Berlaku untuk tautan dan orang yang ditambahkan melalui email. Subproyek yang ditambahkan nanti tetap pribadi sampai Anda mencentangnya.</string>
+    <string name="share_sub_encrypted">Terenkripsi: tautan juga membagikan kuncinya.</string>
+    <string name="make_private">Jadikan pribadi</string>
+    <string name="make_private_ask">Jadikan ini pribadi? Tautan dan semua orang yang ditambahkan akan kehilangan akses.</string>
     <string name="share_page">Mencakup halaman di bawahnya.</string>
     <string name="share_email">Tambah orang melalui email</string>
     <string name="remove_person">Hapus %1$s</string>

@@ -44,7 +44,12 @@
     <string name="search_title">ಕಾರ್ಯಗಳು, ಮೈಲಿಗಲ್ಲುಗಳು ಮತ್ತು ಪುಟಗಳನ್ನು ಹುಡುಕಿ</string>
     <string name="search_how">ಪದಗಳು, #ಲೇಬಲ್‌ಗಳು ಅಥವಾ $42 ನಂತಹ ಸಂಖ್ಯೆ.</string>
     <string name="share_title">“%1$s” ಹಂಚಿಕೊಳ್ಳಿ</string>
-    <string name="share_project">ಯೋಜನೆಯಲ್ಲಿರುವ ಎಲ್ಲವನ್ನೂ ಒಳಗೊಂಡಿರುತ್ತದೆ.</string>
+    <string name="share_project">ಯೋಜನೆ ಮತ್ತು ನೀವು ಟಿಕ್ ಮಾಡಿದ ಉಪ ಯೋಜನೆಗಳನ್ನು ಒಳಗೊಂಡಿದೆ.</string>
+    <string name="share_subs_title">ಹಂಚಿಕೊಂಡ ಉಪ ಯೋಜನೆಗಳು</string>
+    <string name="share_subs_hint">ಲಿಂಕ್ ಮತ್ತು ಇಮೇಲ್ ಮೂಲಕ ಸೇರಿಸಿದ ಜನರಿಗೆ ಅನ್ವಯಿಸುತ್ತದೆ. ನಂತರ ಸೇರಿಸಿದ ಉಪ ಯೋಜನೆಗಳು ನೀವು ಟಿಕ್ ಮಾಡುವವರೆಗೆ ಖಾಸಗಿಯಾಗಿರುತ್ತವೆ.</string>
+    <string name="share_sub_encrypted">ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡಲಾಗಿದೆ: ಲಿಂಕ್ ಅದರ ಕೀಲಿಯನ್ನೂ ನೀಡುತ್ತದೆ.</string>
+    <string name="make_private">ಖಾಸಗಿಯನ್ನಾಗಿ ಮಾಡಿ</string>
+    <string name="make_private_ask">ಇದನ್ನು ಖಾಸಗಿಯನ್ನಾಗಿ ಮಾಡಬೇಕೇ? ಲಿಂಕ್ ಮತ್ತು ಸೇರಿಸಿದ ಎಲ್ಲರೂ ಪ್ರವೇಶವನ್ನು ಕಳೆದುಕೊಳ್ಳುತ್ತಾರೆ.</string>
     <string name="share_page">ಅದರ ಕೆಳಗಿನ ಪುಟಗಳನ್ನು ಒಳಗೊಂಡಿರುತ್ತದೆ.</string>
     <string name="share_email">ಇಮೇಲ್ ಮೂಲಕ ಜನರನ್ನು ಸೇರಿಸಿ</string>
     <string name="remove_person">%1$s ತೆಗೆದುಹಾಕಿ</string>

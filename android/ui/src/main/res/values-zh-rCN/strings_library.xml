@@ -43,7 +43,12 @@
     <string name="search_title">查找任务、里程碑和页面</string>
     <string name="search_how">关键词、#标签 或类似 $42 的编号。</string>
     <string name="share_title">分享“%1$s”</string>
-    <string name="share_project">包含项目中的所有内容。</string>
+    <string name="share_project">包括项目及您勾选的子项目。</string>
+    <string name="share_subs_title">已共享的子项目</string>
+    <string name="share_subs_hint">适用于链接和通过电子邮件添加的人员。之后添加的子项目在您勾选前保持私有。</string>
+    <string name="share_sub_encrypted">已加密：链接也会一并提供其密钥。</string>
+    <string name="make_private">设为私有</string>
+    <string name="make_private_ask">确定设为私有吗？链接及所有已添加的人员都将失去访问权限。</string>
     <string name="share_page">包含其下的所有子页面。</string>
     <string name="share_email">通过邮箱添加成员</string>
     <string name="remove_person">移除 %1$s</string>

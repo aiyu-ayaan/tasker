@@ -43,7 +43,12 @@
     <string name="search_title">কাজ, মাইলফলক ও পাতা খুঁজুন</string>
     <string name="search_how">শব্দ, #লেবেল অথবা $42-এর মতো সংখ্যা।</string>
     <string name="share_title">“%1$s” শেয়ার করুন</string>
-    <string name="share_project">প্রকল্পের সবকিছু অন্তর্ভুক্ত।</string>
+    <string name="share_project">প্রকল্প এবং আপনার টিক দেওয়া উপ-প্রকল্পগুলো অন্তর্ভুক্ত।</string>
+    <string name="share_subs_title">শেয়ার করা উপ-প্রকল্প</string>
+    <string name="share_subs_hint">লিংক এবং ইমেইলে যোগ করা ব্যক্তিদের ক্ষেত্রে প্রযোজ্য। পরে যোগ করা উপ-প্রকল্পগুলো টিক না দেওয়া পর্যন্ত ব্যক্তিগত থাকে।</string>
+    <string name="share_sub_encrypted">এনক্রিপ্ট করা: লিংকটি এর চাবিও দিয়ে দেয়।</string>
+    <string name="make_private">ব্যক্তিগত করুন</string>
+    <string name="make_private_ask">এটি ব্যক্তিগত করবেন? লিংক এবং যোগ করা সবাই অ্যাক্সেস হারাবে।</string>
     <string name="share_page">এর নিচের পাতাগুলো অন্তর্ভুক্ত।</string>
     <string name="share_email">ইমেইল দিয়ে মানুষ যোগ করুন</string>
     <string name="remove_person">%1$s-কে সরান</string>

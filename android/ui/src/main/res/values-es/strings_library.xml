@@ -43,7 +43,12 @@
     <string name="search_title">Buscar tareas, hitos y páginas</string>
     <string name="search_how">Palabras, #etiquetas o un número como $42.</string>
     <string name="share_title">Compartir “%1$s”</string>
-    <string name="share_project">Incluye todo en el proyecto.</string>
+    <string name="share_project">Incluye el proyecto y los subproyectos que marques.</string>
+    <string name="share_subs_title">Subproyectos compartidos</string>
+    <string name="share_subs_hint">Se aplica al enlace y a las personas añadidas por correo. Los subproyectos añadidos después siguen privados hasta que los marques.</string>
+    <string name="share_sub_encrypted">Cifrado: el enlace también entrega su clave.</string>
+    <string name="make_private">Hacer privado</string>
+    <string name="make_private_ask">¿Hacerlo privado? El enlace y todas las personas añadidas perderán el acceso.</string>
     <string name="share_page">Incluye las páginas debajo.</string>
     <string name="share_email">Añadir personas por correo</string>
     <string name="remove_person">Quitar a %1$s</string>

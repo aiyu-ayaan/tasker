@@ -43,7 +43,12 @@
     <string name="search_title">कार्ये, टप्पे आणि पृष्ठे शोधा</string>
     <string name="search_how">शब्द, #लेबले किंवा $42 सारखी संख्या.</string>
     <string name="share_title">“%1$s” शेअर करा</string>
-    <string name="share_project">प्रकल्पातील सर्व काही समाविष्ट आहे.</string>
+    <string name="share_project">प्रकल्प आणि तुम्ही निवडलेल्या उप-प्रकल्पांचा समावेश आहे.</string>
+    <string name="share_subs_title">शेअर केलेले उप-प्रकल्प</string>
+    <string name="share_subs_hint">लिंक आणि ईमेलद्वारे जोडलेल्या लोकांना लागू होते. नंतर जोडलेले उप-प्रकल्प तुम्ही निवडत नाही तोपर्यंत खाजगी राहतात.</string>
+    <string name="share_sub_encrypted">एनक्रिप्टेड: लिंकसोबत त्याची किल्लीही दिली जाते.</string>
+    <string name="make_private">खाजगी करा</string>
+    <string name="make_private_ask">हे खाजगी करायचे का? लिंक आणि जोडलेल्या सर्वांचा प्रवेश बंद होईल.</string>
     <string name="share_page">त्याखालील पृष्ठे समाविष्ट आहेत.</string>
     <string name="share_email">ईमेलद्वारे लोकांना जोडा</string>
     <string name="remove_person">%1$s ला काढा</string>
