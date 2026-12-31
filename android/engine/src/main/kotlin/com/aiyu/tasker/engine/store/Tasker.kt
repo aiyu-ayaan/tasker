@@ -897,8 +897,10 @@ class Tasker(
                 ws = withContext(Dispatchers.Default) { Workspace(boot) }
             } while (laid != at)
             fun known(id: String?) = boot.projects.any { it.id == id }
-            val scope = if (file != null) boot.projects.firstOrNull()?.id ?: TaskerState.ALL else s.scope.takeIf(::known) ?: TaskerState.ALL
             val first = s.boot == null
+            // By a link: the sub-project one is in, else the one the link leads to; for a page its project.
+            val scope = if (file != null) s.scope.takeIf { !first && known(it) } ?: file.takeIf(::known) ?: boot.projects.firstOrNull()?.id ?: TaskerState.ALL
+                else s.scope.takeIf(::known) ?: TaskerState.ALL
             val live = s.boot?.live
             s = s.copy(
                 locked = sealer.locked, boot = boot, ws = ws, settings = settings, error = null, scope = scope,
@@ -929,6 +931,11 @@ class Tasker(
             if (e.status == 401 && s.account != null && s.file == null) {
                 ended()
                 return false
+            }
+            // A link that was taken back: nothing of it stays on the screen.
+            if (s.file != null && s.boot != null && (e.status == 401 || e.status == 404)) {
+                base = null
+                s = s.copy(boot = null, ws = null, note = null, selected = null, images = null, archive = null, error = e.message.orEmpty())
             }
             if (s.boot == null) s = if (e.status == 0) s.copy(phase = Phase.Unreachable(address, "")) else s.copy(error = e.message.orEmpty())
             // Below 300: something in between has answered, such as the sign-in page of a public network.
@@ -1666,7 +1673,7 @@ class Tasker(
     private suspend fun searchSealed(query: String, of: String) {
         var all = ArchivePage()
         do {
-            val page = net.get<ArchivePage>("/api/archive?limit=200&offset=${all.entries.size}" + if (of == TaskerState.ALL) "" else "&projectId=${part(of)}")
+            val page = net.get<ArchivePage>("/api/archive?limit=200&offset=${all.entries.size}" + (if (of == TaskerState.ALL) "" else "&projectId=${part(of)}") + ofFile("&"))
             all = ArchivePage(page.total, all.entries + page.entries, all.tasks + page.tasks, all.milestones + page.milestones)
         } while (page.entries.isNotEmpty() && all.entries.size < page.total)
         if (s.scope != of || s.archiveQuery.trim() != query) return
@@ -1679,7 +1686,7 @@ class Tasker(
         val of = s.scope
         if (query.isNotEmpty() && sealer.any) return searchSealed(query, of)
         val before = s.archive?.takeIf { more }
-        val ask = "/api/archive?q=${part(query)}&offset=${before?.entries?.size ?: 0}" + if (of == TaskerState.ALL) "" else "&projectId=${part(of)}"
+        val ask = "/api/archive?q=${part(query)}&offset=${before?.entries?.size ?: 0}" + (if (of == TaskerState.ALL) "" else "&projectId=${part(of)}") + ofFile("&")
         val page = net.get<ArchivePage>(ask)
         if (s.scope != of || s.archiveQuery.trim() != query) return
         s = s.copy(archive = if (before == null) page else ArchivePage(page.total, before.entries + page.entries, before.tasks + page.tasks, before.milestones + page.milestones))
@@ -1690,6 +1697,9 @@ class Tasker(
         quietly { loadArchive(false) }
     }
     fun moreArchive() = quietly { loadArchive(true) }
+
+    /** What is opened by a link lists its own pictures and archive, never the visitor's. */
+    private fun ofFile(lead: String): String = s.file?.let { "${lead}file=${part(it)}" }.orEmpty()
 
     private suspend fun loadTrash() {
         trashBase = net.get("/api/trash")
@@ -1717,7 +1727,7 @@ class Tasker(
     }
 
     private suspend fun loadImages() {
-        val list = net.get<ImageList>("/api/bilder")
+        val list = net.get<ImageList>("/api/bilder" + ofFile("?"))
         s = s.copy(images = list.images, folders = list.folders)
     }
 

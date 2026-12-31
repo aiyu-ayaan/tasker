@@ -74,10 +74,13 @@ fun projectMenu(shell: Shell, id: String, onPage: () -> Unit = {}): List<MenuIte
     val save = stringResource(R.string.save)
     val forever = stringResource(R.string.delete_forever)
     val foreverText = stringResource(R.string.delete_forever_project, p.name)
+    val make = stringResource(R.string.make_private)
+    val makeAsk = stringResource(R.string.make_private_ask)
     return listOfNotNull(
         open,
         MenuItem.Entry(stringResource(R.string.new_subproject)) { shell.open(Layer.NewProject(id)) },
         MenuItem.Entry(stringResource(R.string.share_menu)) { shell.open(Layer.Share(id)) }.takeIf { state.account?.local != true },
+        MenuItem.Entry(make, danger = true) { shell.confirm = Confirm(make, makeAsk, make) { shell.scope.attempt(shell) { t.api.unshare(id); t.reload() } } }.takeIf { state.boot?.shared?.contains(id) == true },
     ) + listOfNotNull(
         // `onPage` first: beside a rail it also takes away the screens that lie over the view.
         MenuItem.Entry(stringResource(R.string.github_keep)) { onPage(); shell.open(Layer.GithubKeep(id)) }.takeIf { state.github?.on == true },

@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.aiyu.tasker.engine.logic.marksOf
+import com.aiyu.tasker.engine.logic.notePath
+import com.aiyu.tasker.engine.logic.withSubProjects
 import com.aiyu.tasker.engine.model.*
 import com.aiyu.tasker.engine.net.ApiException
 import com.aiyu.tasker.engine.store.*
@@ -84,10 +87,42 @@ fun ShareSheet(state: TaskerState, id: String, onClose: () -> Unit) {
             }
         if (i.level != "restricted") FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.link_may), Modifier.padding(end = 12.dp)); RolePick(i.role, !busy) { r -> act { api.setShareLink(id, i.level, r) } } }
         if (i.level == "everyone" && i.role == "edit") Text(stringResource(R.string.everyone_edit_warning), color = MaterialTheme.colorScheme.error)
+        val below = remember(state.ws, id) { state.ws?.let { subTree(it.projects, id) }.orEmpty() }
+        if (i.level != "restricted" && below.isNotEmpty()) {
+            SectionTitle(stringResource(R.string.share_subs_title))
+            val subs = i.subs.toSet()
+            for ((p, depth) in below) {
+                // What stands under an unticked one is closed with it.
+                val open = notePath(state.ws?.projects.orEmpty(), p.id).map { it.id }.dropWhile { it != id }.drop(1).dropLast(1).all { it in subs }
+                val on = open && p.id in subs
+                val gone = withSubProjects(state.ws?.projects.orEmpty(), p.id).toSet()
+                Row(
+                    Modifier.fillMaxWidth().padding(start = (depth * 20).dp).toggleable(on, enabled = !busy && open, role = Role.Checkbox) { tick ->
+                        act { api.setShareLink(id, i.level, i.role, if (tick) i.subs + p.id else i.subs - gone) }
+                    },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Checkbox(on, null, Modifier.padding(vertical = 10.dp), enabled = !busy && open)
+                    ProjectMark(p, 20.dp)
+                    Column { Text(p.name); if (shell.tasker.isSealed(p.id)) Small(stringResource(R.string.share_sub_encrypted)) }
+                }
+            }
+            Small(stringResource(R.string.share_subs_hint))
+        }
+        if (i.people.isNotEmpty() && below.isNotEmpty()) Small(stringResource(R.string.share_people_see_all))
         if (i.inherited.isNotEmpty()) Text(stringResource(R.string.also_through, i.inherited.joinToString { it.title }), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledTonalButton({ copy(api.shareLink(id)) }, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Link, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.copy_link)) }
+        if (i.level != "restricted" || i.people.isNotEmpty()) {
+            val make = stringResource(R.string.make_private)
+            val ask = stringResource(R.string.make_private_ask)
+            TextButton({ shell.confirm = Confirm(make, ask, make) { act { api.unshare(id) } } }, Modifier.fillMaxWidth(), enabled = !busy, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(make) }
+        }
     }
 }
+
+/** The projects below this one, each with its depth, in the order of the drawer. */
+private fun subTree(projects: List<Project>, id: String, depth: Int = 0): List<Pair<Project, Int>> =
+    projects.filter { it.parentId == id }.sortedBy { it.order }.flatMap { listOf(it to depth) + subTree(projects, it.id, depth + 1) }
 
 @Composable
 private fun RolePick(role: String, enabled: Boolean, set: (String) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {

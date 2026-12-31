@@ -583,6 +583,8 @@ data class ShareInfo(
     val role: String = "view",
     val people: List<SharePerson> = emptyList(),
     val inherited: List<ShareSource> = emptyList(),
+    /** The sub-projects the link opens. */
+    val subs: List<String> = emptyList(),
 )
 
 @Serializable

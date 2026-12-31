@@ -17,8 +17,11 @@ internal class HttpApi(private val http: Http) : TaskerApi {
 
 
     override suspend fun share(id: String): ShareInfo = http.get("/api/share/${part(id)}")
-    override suspend fun setShareLink(id: String, level: String, role: String): ShareInfo =
-        decode(http.send("PUT", "/api/share/${part(id)}", obj("level" to level, "role" to role)))
+    override suspend fun setShareLink(id: String, level: String, role: String, subs: List<String>?): ShareInfo {
+        val body = obj("level" to level, "role" to role)
+        return decode(http.send("PUT", "/api/share/${part(id)}", if (subs == null) body else JsonObject(body + ("subs" to JsonArray(subs.map(::JsonPrimitive))))))
+    }
+    override suspend fun unshare(id: String): ShareInfo = decode(http.send("DELETE", "/api/share/${part(id)}"))
     override suspend fun sharePerson(id: String, email: String, role: String): ShareInfo =
         http.post("/api/share/${part(id)}/people", obj("email" to email, "role" to role))
     override suspend fun unsharePerson(id: String, userId: String): ShareInfo =

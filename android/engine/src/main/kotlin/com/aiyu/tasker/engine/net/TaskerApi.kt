@@ -20,7 +20,10 @@ interface TaskerApi {
     suspend fun createToken(name: String): ApiToken
     suspend fun revokeToken(id: String)
     suspend fun share(id: String): ShareInfo
-    suspend fun setShareLink(id: String, level: String, role: String): ShareInfo
+    /** `subs`: the sub-projects the link opens; null leaves them as they are. */
+    suspend fun setShareLink(id: String, level: String, role: String, subs: List<String>? = null): ShareInfo
+    /** Private again: the link and everybody listed go. */
+    suspend fun unshare(id: String): ShareInfo
     suspend fun sharePerson(id: String, email: String, role: String): ShareInfo
     suspend fun unsharePerson(id: String, userId: String): ShareInfo
     fun shareLink(id: String): String
