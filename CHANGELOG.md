@@ -1,3 +1,21 @@
+## v1.0.4 (2027-01-01)
+
+- !fix: release
+- i18n: translate canvas read-only and tab strings into all 26 languages
+- feat(android/canvas): add active-tool pointer cursors on phone and tablet
+- feat(android): default canvas to locked read-only mode on open
+- feat(canvas): default to read-only lock pill and add active-tool cursors
+- feat(android): add canvas read-only mode and open-hand icon
+- fix(tabs): call useTabs hook before early returns in Shell
+- feat(desktop): integrate tab bar in Electron titlebar and add shortcuts
+- feat(tabs): add web tab bar, context menus, and keyboard shortcuts
+- feat(tabs): add tab state model, store sync, persistence, and unit tests
+- feat(canvas): add read-only mode showing only the hand tool
+- feat(canvas): hold Space anywhere on canvas to pan with hand
+- fix(canvas): show hand icon and grab cursor while panning
+- docs(i18n): translate README into all 26 supported languages with language links
+- i18n(android): translate share sub-project and make-private strings; update README
+
 ## v1.0.3 (2026-12-31)
 
 - !fix(share): release share links sub-projects, all tabs, and make private
