@@ -16,7 +16,7 @@ private fun icon(path: String): ImageVector = ImageVector.Builder(defaultWidth =
 
 internal object CanvasIcons {
     private val select = icon("M4 3l12 6-5 1.600L8.600 16z")
-    private val hand = icon("M10 2v16M2 10h16M10 2 7.800 4.200M10 2l2.200 2.200M10 18l-2.200-2.200M10 18l2.200-2.200M2 10l2.200-2.200M2 10l2.200 2.200M18 10l-2.200-2.200M18 10l-2.200 2.200")
+    private val hand = icon("M6.9 11.8V4.8a1.1 1.1 0 0 1 2.2 0V9.5V3.3a1.1 1.1 0 0 1 2.2 0V9.5V4.5a1.1 1.1 0 0 1 2.2 0V10V7a1.1 1.1 0 0 1 2.2 0v5.5a5 5 0 0 1-5 5H9.8a4.2 4.2 0 0 1-3.4-1.7L3.8 12.1a1.1 1.1 0 0 1 1.7-1.4L6.9 12")
     private val pen = icon("M3 17l1-4L13.500 3.500a1.800 1.800 0 0 1 2.600 0l.4.4a1.800 1.800 0 0 1 0 2.600L7 16l-4 1zM12 5l3 3")
     private val pencil = icon("M7.500 2h5v10L10 17.500 7.500 12zM7.500 12h5M9.300 16h1.400M7.500 5h5")
     private val marker = icon("M7 11V7.500L13 3v8M6 11h8v3H6zM8 14v3l4-1.500V14")
@@ -38,6 +38,8 @@ internal object CanvasIcons {
     val back = icon("M10 4v9M6.500 9.500 10 13l3.500-3.500M4 16.500h12")
     val trash = icon("M3.500 5.500h13M8 5.500V3.500h4v2M5 5.500l.8 11h8.400l.8-11M8.500 9v4.500M11.500 9v4.500")
     val all = icon("M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4")
+    val lock = icon("M6.3 9h7.4a1.8 1.8 0 0 1 1.8 1.8v4.4a1.8 1.8 0 0 1-1.8 1.8H6.3a1.8 1.8 0 0 1-1.8-1.8v-4.4A1.8 1.8 0 0 1 6.3 9zM7 9V6.5a3 3 0 0 1 6 0V9")
+    val unlock = icon("M6.3 9h7.4a1.8 1.8 0 0 1 1.8 1.8v4.4a1.8 1.8 0 0 1-1.8 1.8H6.3a1.8 1.8 0 0 1-1.8-1.8v-4.4A1.8 1.8 0 0 1 6.3 9zM7 9V6.5a3 3 0 0 1 5.7-1.2")
     val card = icon("M4.500 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM5.500 10l1.300 1.300L9 8.800M11 10h4")
     val plus = icon("M10 4v12M4 10h12")
     val more = icon("M4.500 10h.01M10 10h.01M15.500 10h.01")

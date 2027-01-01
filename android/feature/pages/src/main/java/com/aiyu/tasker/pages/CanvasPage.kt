@@ -110,6 +110,8 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
     /** On a phone: what the tool in hand can be set to is shown, and the tools are folded away. */
     var options by mutableStateOf(false)
     var folded by mutableStateOf(false)
+    var readOnly by mutableStateOf(false)
+        private set
     /** On a phone the three pens share a button: the one used last. */
     var pen by mutableStateOf(tools.tool.takeIf { it in INKS } ?: Tool.Pen)
         private set
@@ -135,6 +137,18 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
         finish()
         if (tool != Tool.Select) surface.select(emptySet())
         change(tools.copy(tool = tool))
+    }
+    fun toggleReadOnly() {
+        val next = !readOnly
+        readOnly = next
+        if (next) {
+            finish()
+            surface.select(emptySet())
+            surface.mayWrite = false
+            ring = null
+            options = false
+            folded = false
+        }
     }
 
     override fun look(base: Boolean) { view?.look(base) }
@@ -260,7 +274,8 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
     val shell = LocalShell.current
     val b = remember { Board(shell, doc, note) }
     val version by doc.version.collectAsState()
-    val may = canWrite && doc.state == CanvasDoc.State.Ready
+    val canEdit = canWrite && doc.state == CanvasDoc.State.Ready
+    val may = canEdit && !b.readOnly
     val density = LocalDensity.current.density
     val ink = MaterialTheme.colorScheme.onSurface
     val accent = MaterialTheme.colorScheme.primary
@@ -315,7 +330,7 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
             Modifier.fillMaxSize(),
             update = { it.ink = ink.toArgb(); it.accent = accent.toArgb() },
         )
-        b.writing?.let { w -> key(w) { Writer(w, b, ink, height) } }
+        if (may) b.writing?.let { w -> key(w) { Writer(w, b, ink, height) } }
         for ((p, _) in here) b.others?.placeOf(p.id)?.let { at ->
             val name = personName(p)
             val hue = tagHue(name).toFloat()
@@ -335,12 +350,15 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
             AnimatedVisibility(!(phone && may && b.folded), Modifier.align(Alignment.TopCenter), slideInVertically(move) { -it } + fadeIn(fade), slideOutVertically(move) { -it } + fadeOut(fade)) {
                 ZoomBar(b, doc, may, undo, redo, Modifier.padding(8.dp))
             }
-            if (may) {
+            if (doc.state == CanvasDoc.State.Ready) {
                 val place = b.tools.bar
-                val tools: @Composable () -> Unit = { Tools(b, note, paper, kind, pictures) }
-                if (phone) PhoneTools(b, note, paper, kind, version, pictures, Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom))
-                else if (place == BarPlace.Bottom) Column(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                    Options(b, version)
+                val tools: @Composable () -> Unit = { if (may) Tools(b, note, paper, kind, pictures) else ReadOnlyTools(b, canEdit) }
+                if (phone) {
+                    val align = Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom)
+                    if (may) PhoneTools(b, note, paper, kind, version, pictures, align)
+                    else Box(align) { ReadOnlyTools(b, canEdit) }
+                } else if (place == BarPlace.Bottom) Column(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 8.dp, end = 8.dp, bottom = 8.dp + bottom), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                    if (may) Options(b, version)
                     tools()
                 }
                 // Upright at a side: away from the hand that writes. The settings of the tool stand towards the middle.
@@ -352,17 +370,19 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
                         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
                     ) {
                         if (first) tools()
-                        Options(b, version)
+                        if (may) Options(b, version)
                         if (!first) tools()
                     }
                 }
-                val motion = MaterialTheme.motionScheme
-                val grown = animateFloatAsState(if (b.ring != null) 1f else 0f, if (b.ring != null) motion.defaultSpatialSpec() else motion.defaultEffectsSpec(), label = "ring")
-                val there by remember { derivedStateOf { grown.value > 0f } }
-                // Where it was last, while it closes.
-                var pen by remember { mutableStateOf(b.ring) }
-                b.ring?.let { pen = it }
-                if (b.ring != null || there) pen?.let { ToolRing(b, doc, undo, redo, it, Ring.at(it, width.value.toDouble(), height.value.toDouble()), Ring.scale(width.value.toDouble(), height.value.toDouble()).toFloat()) { grown.value } }
+                if (may) {
+                    val motion = MaterialTheme.motionScheme
+                    val grown = animateFloatAsState(if (b.ring != null) 1f else 0f, if (b.ring != null) motion.defaultSpatialSpec() else motion.defaultEffectsSpec(), label = "ring")
+                    val there by remember { derivedStateOf { grown.value > 0f } }
+                    // Where it was last, while it closes.
+                    var pen by remember { mutableStateOf(b.ring) }
+                    b.ring?.let { pen = it }
+                    if (b.ring != null || there) pen?.let { ToolRing(b, doc, undo, redo, it, Ring.at(it, width.value.toDouble(), height.value.toDouble()), Ring.scale(width.value.toDouble(), height.value.toDouble()).toFloat()) { grown.value } }
+                }
             }
         }
     }
@@ -575,6 +595,16 @@ private fun Tools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, kind: 
     Toggle(t.fingerDraws, CanvasIcons.finger, stringResource(R.string.cv_touch_draws)) { b.change(t.copy(touchDraws = !t.fingerDraws)) }
     Act(CanvasIcons.paper, papers) { shell.menu(papers) { paperItems(b, note, paper, kind) } }
     Act(CanvasIcons.bar, places) { shell.menu(places) { BarPlace.entries.map { p -> MenuItem.Entry(stringResource(p.label), check = p == b.tools.bar) { b.change(b.tools.copy(bar = p)) } } } }
+    Toggle(false, CanvasIcons.unlock, stringResource(R.string.cv_read_only)) { b.toggleReadOnly() }
+}
+
+@Composable
+private fun ReadOnlyTools(b: Board, canEdit: Boolean) = Bar {
+    Toggle(true, CanvasIcons.of(Tool.Hand), stringResource(R.string.cv_hand)) {}
+    if (canEdit) {
+        Gap()
+        Toggle(true, CanvasIcons.lock, stringResource(R.string.cv_edit_mode)) { b.toggleReadOnly() }
+    }
 }
 
 /** For a phone: one row at the bottom that folds into a button. What the tool in hand can be set to opens with a second tap on it and goes when one draws. */
@@ -606,6 +636,7 @@ private fun PhoneTools(b: Board, note: Note, paper: Pair<String, CanvasItem>?, k
                     fun tap(tool: Tool) { if (t.tool == tool) b.options = !b.options else { b.pick(tool); b.options = true } }
                     for (tool in listOf(b.pen, Tool.Eraser, Tool.Select, Tool.Shape, Tool.Text) + REST.filter { it == t.tool })
                         Slot { Toggle(t.tool == tool, CanvasIcons.of(tool), stringResource(tool.label)) { tap(tool) } }
+                    Slot { Toggle(false, CanvasIcons.unlock, stringResource(R.string.cv_read_only)) { b.toggleReadOnly() } }
                     Slot { Act(CanvasIcons.more, more) { shell.menu(more) { moreItems(b, note, paper, kind, pictures) } } }
                     Slot { Act(CanvasIcons.fold, stringResource(R.string.fold, name)) { b.finish(); b.options = false; b.folded = true } }
                 }

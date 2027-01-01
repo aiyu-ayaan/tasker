@@ -213,6 +213,61 @@ class CanvasTest {
         assertEquals(1, heard.rings.count { it != null })
     }
 
+    @Test fun readOnlyModeBlocksAllEditsAndAllowsPanAndZoom() = board {
+        draw(1, By.Pen, 1000, 100 to 100, 200 to 160)
+        doc.edit(mapOf(
+            "isticky000000" to Sticky(2.0, 300.0, 100.0, 180.0, 180.0, "Read only", "#ffe08a"),
+            "icard00000000" to Card(3.0, 550.0, 100.0, 200.0, 56.0, "$42"),
+        ))
+        val initialItems = doc.items.keys.toSet()
+        s.mayWrite = false
+
+        // Every tool pans instead of editing, selecting, erasing, or writing.
+        var t = 3000L
+        val startCamera = s.camera
+        for (tool in Tool.entries) {
+            s.tools = s.tools.copy(tool = tool, touchDraws = true)
+            draw(10, By.Finger, t, 200 to 200, 240 to 230)
+            t += 500
+            draw(11, By.Pen, t, 120 to 110, 180 to 150)
+            t += 500
+        }
+        draw(12, By.Eraser, t, 100 to 100, 200 to 160)
+        t += 500
+        draw(13, By.Pen, t, 100 to 100, 200 to 160, Press.Side)
+        assertEquals(initialItems, doc.items.keys)
+        assertEquals(emptySet<String>(), s.selected)
+        assertTrue(heard.written.isEmpty())
+        assertTrue(heard.rings.none { it != null })
+        assertNotEquals(startCamera, s.camera)
+
+        // Double-tap does not edit sticky notes, but still opens cards.
+        val stickyWin = s.window(Pt(350.0, 150.0))
+        s.twice(stickyWin)
+        assertTrue(heard.written.isEmpty())
+        val cardWin = s.window(Pt(600.0, 120.0))
+        s.twice(cardWin)
+        assertEquals(listOf("icard00000000"), heard.opened)
+
+        // Zooming and pinch-zooming continue to work smoothly.
+        s.zoom(2.0)
+        assertEquals(2.0, s.camera.k, .01)
+        s.down(touch(20, By.Finger, 150, 100, t + 1000))
+        s.down(touch(21, By.Finger, 250, 100, t + 1010))
+        s.move(listOf(touch(20, By.Finger, 100, 100, t + 1020)))
+        s.move(listOf(touch(21, By.Finger, 300, 100, t + 1020)))
+        s.up(touch(21, By.Finger, 300, 100, t + 1030))
+        s.up(touch(20, By.Finger, 100, 100, t + 1040))
+        assertEquals(4.0, s.camera.k, .01)
+        assertEquals(initialItems, doc.items.keys)
+
+        // Switching back to edit mode restores drawing.
+        s.mayWrite = true
+        s.tools = s.tools.copy(tool = Tool.Pen)
+        draw(30, By.Pen, t + 2000, 100 to 100, 200 to 160)
+        assertEquals(initialItems.size + 1, doc.items.size)
+    }
+
     @Test fun theHandOnTheToolsIsKnownAndTheRingStaysInTheWindow() = board {
         assertFalse(s.palm(1000))
         s.hover(touch(1, By.Pen, 300, 300, 1000, press = Press.None))
