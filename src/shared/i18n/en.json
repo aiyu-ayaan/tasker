@@ -3278,5 +3278,22 @@
   "jobs.leftOpen_other": "{0} things left open on the last day",
   "jobs.openToday": "Open today",
   "jobs.startToday": "Start today",
-  "jobs.bringOver": "Bring them over"
+  "jobs.bringOver": "Bring them over",
+  "tabs.bar": "Open tabs",
+  "tabs.newTab": "New tab",
+  "tabs.closeTab": "Close tab",
+  "tabs.closeOther": "Close other tabs",
+  "tabs.closeRight": "Close tabs to the right",
+  "tabs.duplicate": "Duplicate tab",
+  "tabs.reopenClosed": "Reopen closed tab",
+  "tabs.openInNewTab": "Open in new tab",
+  "tabs.nextTab": "Next tab",
+  "tabs.prevTab": "Previous tab",
+  "tabs.switchTab": "Switch to tab 1–9",
+  "tabs.section": "Tabs",
+  "desktop.newTab": "New tab",
+  "desktop.closeTab": "Close tab",
+  "desktop.reopenTab": "Reopen closed tab",
+  "desktop.nextTab": "Next tab",
+  "desktop.prevTab": "Previous tab"
 }
