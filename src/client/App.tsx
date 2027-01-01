@@ -48,6 +48,8 @@ import { Diagrams } from './ui/Diagrams.js';
 import { DrawingsPage } from './ui/DrawingsPage.js';
 import { LinkCard } from './ui/LinkCard.js';
 import { QuickAdd } from './ui/QuickAdd.js';
+import { hasDesktopTabs, TabBar, useTabKeys } from './ui/TabBar.js';
+import { useTabs } from './tabs.js';
 import { useWheelScrollX } from './ui/wheelX.js';
 
 /**
@@ -265,6 +267,7 @@ function Shell({
 
   // Rückgängig und Escape gelten in jeder Ansicht.
   useGlobalKeys();
+  useTabKeys();
 
   // Änderungen aus anderen Tabs und Geräten kommen über den Strom herein.
   const present = usePresence();
@@ -470,23 +473,27 @@ function Shell({
 
   // A link to a project with sub-projects shows them as a tree.
   const tree = FILE && !pageAlone(state) && (state.boot?.projects.length ?? 0) > 1 ? state.boot!.projects : null;
+  const tabCount = useTabs((s) => s.tabs.length);
+  const showWebTabBar = !hasDesktopTabs() && !pageAlone(state) && tabCount > 0;
 
   return (
     <PresentContext.Provider value={present}>
-      <div
-        className={[
-          'app',
-          detail.open ? 'with-detail' : '',
-          detail.phase ? `detail-${detail.phase}` : '',
-          panel ? 'drag-panel' : '',
-          FILE && !tree ? 'alone' : '',
-          looking ? 'looking' : '',
-          state.sideCollapsed ? 'side-collapsed' : '',
-          state.sideOpen ? 'side-open' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
+      <div className={`app-shell ${showWebTabBar ? 'with-tabbar' : ''}`}>
+        <TabBar />
+        <div
+          className={[
+            'app',
+            detail.open ? 'with-detail' : '',
+            detail.phase ? `detail-${detail.phase}` : '',
+            panel ? 'drag-panel' : '',
+            FILE && !tree ? 'alone' : '',
+            looking ? 'looking' : '',
+            state.sideCollapsed ? 'side-collapsed' : '',
+            state.sideOpen ? 'side-open' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
         {account && !FILE && <Sidebar
           ws={ws}
           account={account}
@@ -634,6 +641,7 @@ function Shell({
         {account && !FILE && <DwellPrompt me={account.id} />}
 
         {toastBox}
+        </div>
       </div>
       {/* Mobil: ein Tipp neben die offene Seitenleiste schließt sie. */}
       <div className="scrim" onClick={state.toggleSide} />

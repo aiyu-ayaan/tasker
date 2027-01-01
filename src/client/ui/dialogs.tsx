@@ -397,6 +397,30 @@ export function Shortcuts() {
         <dt>{tx('dialogs.release')}</dt>
         <dd>{tx('dialogs.dragByTheOntoRelease')}</dd>
       </dl>
+
+      <h3>{tx('tabs.section')}</h3>
+      <dl>
+        <dt>
+          <kbd>{tx('dialogs.alt')}</kbd>+<kbd>T</kbd> / <kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>T</kbd>
+        </dt>
+        <dd>{tx('tabs.newTab')}</dd>
+        <dt>
+          <kbd>{tx('dialogs.alt')}</kbd>+<kbd>W</kbd> / <kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>W</kbd>
+        </dt>
+        <dd>{tx('tabs.closeTab')}</dd>
+        <dt>
+          <kbd>{tx('dialogs.alt')}</kbd>+<kbd>{tx('dialogs.shift')}</kbd>+<kbd>T</kbd>
+        </dt>
+        <dd>{tx('tabs.reopenClosed')}</dd>
+        <dt>
+          <kbd>{tx('dialogs.alt')}</kbd>+<kbd>[</kbd> <kbd>]</kbd> / <kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>{tx('dialogs.tab')}</kbd>
+        </dt>
+        <dd>{tx('tabs.prevTab')} / {tx('tabs.nextTab')}</dd>
+        <dt>
+          <kbd>{tx('dialogs.alt')}</kbd>+<kbd>1</kbd>–<kbd>9</kbd> / <kbd>{tx('dialogs.ctrl')}</kbd>+<kbd>1</kbd>–<kbd>9</kbd>
+        </dt>
+        <dd>{tx('tabs.switchTab')}</dd>
+      </dl>
     </>
   );
 }

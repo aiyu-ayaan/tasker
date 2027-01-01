@@ -3,6 +3,7 @@ import type { Note } from '@shared/model.js';
 import { named, noteTree, placeNote, type NoteDrop, type NoteNode } from '@shared/notes.js';
 import { takesNote } from '@shared/projectMode.js';
 import { mayEdit, pageAlone, projectFor, roleIn, shownNote, useStore } from '../store.js';
+import { useTabs } from '../tabs.js';
 import { copyLink } from './Share.js';
 import { withTransition } from '../motion.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON } from './icons.js';
@@ -50,12 +51,16 @@ export function noteMenu(note: Note): MenuItem[] {
   const share: MenuItem[] = s.local ? [] : roleIn(s, note.projectId) === 'owner'
     ? [{ label: tx('share.menu'), onSelect: () => s.setSharing(note.id) }]
     : [{ label: tx('share.copyLink'), onSelect: () => void copyLink(note.id) }];
-  if (!mayEdit(s, note.projectId)) return share;
+  const openTabItem: MenuItem[] = pageAlone(s)
+    ? []
+    : [{ label: tx('tabs.openInNewTab'), onSelect: () => useTabs.getState().openNote(note.id) }];
+  if (!mayEdit(s, note.projectId)) return [...openTabItem, ...share];
   const kinds = newNoteItems({ projectId: note.projectId, parentId: note.id });
   const sub: MenuItem = { label: tx('notes.addSubpage'), ...(kinds.length === 1 ? { onSelect: kinds[0]!.onSelect } : { sub: kinds }) };
   // Its place and the trash are a matter of the project, which is not open here.
   if (pageAlone(s)) return [sub, ...share];
   return [
+    ...openTabItem,
     sub,
     ...share,
     { sep: true },
@@ -107,7 +112,16 @@ export function PageTree({ projectId, depth: top }: { projectId: string; depth: 
             className={`nav-i ${openId === note.id ? 'on' : ''} ${zone}`}
             aria-current={openId === note.id ? 'page' : undefined}
             title={tx('notes.dragToMove', title)}
-            onClick={() => withTransition(() => state.reveal(note.id))}
+            onClick={(e) => {
+              if (!pageAlone(state) && (e.ctrlKey || e.metaKey)) useTabs.getState().openNote(note.id);
+              else withTransition(() => state.reveal(note.id));
+            }}
+            onAuxClick={(e) => {
+              if (!pageAlone(state) && e.button === 1) {
+                e.preventDefault();
+                useTabs.getState().openNote(note.id, { background: true });
+              }
+            }}
             onContextMenu={(e) => {
               e.preventDefault();
               menu.openAtPoint(e.clientX, e.clientY, noteMenu(note));

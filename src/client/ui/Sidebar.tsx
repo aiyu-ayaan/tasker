@@ -11,6 +11,7 @@ import { noteTree, type TreeNode } from '@shared/notes.js';
 import type { Workspace } from '@shared/workspace.js';
 import { imageUrl, type Account } from '../api.js';
 import { archiveWorkspace, currentProjectId, mayEdit, partsOf, scopeProjectIds, shownNote, useStore } from '../store.js';
+import { useTabs } from '../tabs.js';
 import { tagHue } from './colors.js';
 import { dragSource, dropTarget, useZone, type Target } from './dnd.js';
 import { CHEVRON_RIGHT, DOC_ICON, SHARED_ICON, SIDE_ICON, STATUS_LABEL, StatusIcon, THEME_ICON, THEME_LABEL } from './icons.js';
@@ -121,7 +122,16 @@ export function Sidebar({
                 owner={state.boot?.access[p.id]?.owner?.name ?? null}
                 on={chosen === p.id}
                 open={withSubProjects(ws.projects, p.id).reduce((n, id) => n + openOf(id), 0)}
-                onClick={() => setScope(p.id)}
+                onClick={(e) => {
+                  if (e.ctrlKey || e.metaKey) useTabs.getState().openProject(p.id);
+                  else setScope(p.id);
+                }}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    useTabs.getState().openProject(p.id, { background: true });
+                  }
+                }}
                 onDoubleClick={() => state.setEditProject(p.id)}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -214,7 +224,16 @@ export function Sidebar({
         <div className="nav-h">{tx('sidebar.projects')}</div>
         <button
           className={`nav-i ${chosen === 'all' ? 'on' : ''}`}
-          onClick={() => setScope('all')}
+          onClick={(e) => {
+            if (e.ctrlKey || e.metaKey) useTabs.getState().openProject('all');
+            else setScope('all');
+          }}
+          onAuxClick={(e) => {
+            if (e.button === 1) {
+              e.preventDefault();
+              useTabs.getState().openProject('all', { background: true });
+            }
+          }}
           title={tx('sidebar.openTasks')}
         >
           <span className="dot all" />
@@ -378,6 +397,7 @@ function ProjectItem({
   on,
   open,
   onClick,
+  onAuxClick,
   onDoubleClick,
   onContextMenu,
 }: {
@@ -386,7 +406,8 @@ function ProjectItem({
   owner: string | null;
   on: boolean;
   open: number;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent) => void;
+  onAuxClick: (e: React.MouseEvent) => void;
   onDoubleClick: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }) {
@@ -397,6 +418,7 @@ function ProjectItem({
     <button
       className={`nav-i ${on ? 'on' : ''} ${zone ? (zone === 'into' ? 'dz-on' : `dz-${zone}`) : ''}`}
       onClick={onClick}
+      onAuxClick={onAuxClick}
       onContextMenu={onContextMenu}
       {...(owner === null
         ? { onDoubleClick, title: tx('sidebar.openTasksDragToSort'), ...dragSource('project', project.id), ...dropTarget(target) }

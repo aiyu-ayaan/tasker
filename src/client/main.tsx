@@ -14,6 +14,7 @@ void (async () => {
     { installPageLinks },
     { installTouchMenu },
     { syncUrl },
+    { syncTabs },
   ] = await Promise.all([
     import('./App.js'),
     import('./back.js'),
@@ -21,9 +22,11 @@ void (async () => {
     import('./pageLinks.js'),
     import('./touchMenu.js'),
     import('./url.js'),
+    import('./tabs.js'),
   ]);
   installBack();
   syncUrl();
+  syncTabs();
   installLigatures();
   installPageLinks();
   installTouchMenu();

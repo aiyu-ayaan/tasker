@@ -26,6 +26,7 @@ import { planRelease, releaseLabel, releaseStatus } from '@shared/release.js';
 import { projectContent, switched } from '@shared/projectMode.js';
 import type { Workspace } from '@shared/workspace.js';
 import { roleIn, collapsedOf, useStore } from '../store.js';
+import { useTabs } from '../tabs.js';
 import { copyLink, makePrivate } from './Share.js';
 import { NOTE_TYPE_LABEL } from './NewProject.js';
 import {
@@ -66,6 +67,7 @@ export function taskMenu(ws: Workspace, t: Task): MenuItem[] {
 
   return [
     { label: tx('rowMenu.openDetails'), onSelect: () => store.select(t.id) },
+    { label: tx('tabs.openInNewTab'), onSelect: () => useTabs.getState().openItem(t.id) },
     { label: tx('rowMenu.showGraph'), onSelect: () => store.openGraph({ projectId: t.projectId, focusId: t.id }) },
     { label: tx('rowMenu.rename'), kbd: 'F2', onSelect: () => store.edit(t.id) },
     {
@@ -126,6 +128,7 @@ export function docMenu(ws: Workspace, t: Task): MenuItem[] {
   const store = useStore.getState();
   return [
     { label: tx('rowMenu.openDetails'), onSelect: () => store.select(t.id) },
+    { label: tx('tabs.openInNewTab'), onSelect: () => useTabs.getState().openItem(t.id) },
     { label: tx('rowMenu.rename'), kbd: 'F2', onSelect: () => store.edit(t.id) },
     { sep: true },
     { label: tx('rowMenu.newPageBelow'), kbd: tx('rowMenu.enter'), onSelect: () => void addSibling(ws, t) },
@@ -158,6 +161,7 @@ export function milestoneMenu(ws: Workspace, m: Milestone): MenuItem[] {
 
   return [
     { label: tx('rowMenu.openDetails'), onSelect: () => store.select(m.id) },
+    { label: tx('tabs.openInNewTab'), onSelect: () => useTabs.getState().openItem(m.id) },
     { label: tx('rowMenu.showGraph'), onSelect: () => store.openGraph({ projectId: m.projectId, focusId: m.id }) },
     { label: tx('rowMenu.rename'), kbd: 'F2', onSelect: () => store.edit(m.id) },
     {
@@ -353,6 +357,7 @@ export function projectMenu(ws: Workspace, p: Project): MenuItem[] {
 
   return [
     { label: tx('rowMenu.open'), onSelect: () => store.setScope(p.id) },
+    { label: tx('tabs.openInNewTab'), onSelect: () => useTabs.getState().openProject(p.id) },
     {
       label: tx('rowMenu.newSubproject'),
       onSelect: () => void store.addProject(tx('rowMenu.subprojectName'), { mode: p.mode, noteTypes: p.noteTypes }, p.id).then((id) => id && store.setEditProject(id)),

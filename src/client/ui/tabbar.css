@@ -1,0 +1,198 @@
+/* --------------------------------------------------------- Reiterleiste (Web) */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  --tabbar-h: 0px;
+}
+
+.app-shell.with-tabbar {
+  --tabbar-h: 36px;
+}
+
+.app-shell > .app {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+
+.app-shell.with-tabbar .side-grip {
+  top: var(--tabbar-h);
+}
+
+.tabbar {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  height: var(--tabbar-h);
+  padding-inline: 8px;
+  background: var(--sunk);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+  z-index: 6;
+}
+
+.tabbar-list {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: 0;
+  padding-top: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.tabbar-list::-webkit-scrollbar {
+  display: none;
+}
+
+.tabbar-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 196px;
+  min-width: 92px;
+  max-width: 220px;
+  height: 31px;
+  padding: 0 6px 0 10px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-start-start-radius: 7px;
+  border-start-end-radius: 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms, color 120ms, border-color 120ms;
+}
+
+.tabbar-tab:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.tabbar-tab.on {
+  background: var(--bg);
+  color: var(--ink);
+  border-color: var(--line);
+  margin-bottom: -1px;
+  height: 32px;
+}
+
+.tabbar-tab.on::before {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--accent);
+}
+
+.tabbar-tab.over {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.tabbar-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.tabbar-ico svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.72;
+}
+
+.tabbar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.tabbar-dot.all {
+  background: var(--accent);
+}
+
+.tabbar-title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tabbar-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 100ms, background 100ms, color 100ms;
+}
+
+.tabbar-tab:hover .tabbar-close,
+.tabbar-tab.on .tabbar-close,
+.tabbar-close:focus-visible {
+  opacity: 1;
+}
+
+.tabbar-close:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.tabbar-add {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: center;
+  width: 26px;
+  height: 26px;
+  margin-inline-start: 4px;
+  margin-bottom: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
+}
+
+.tabbar-add:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .tabbar-tab {
+    min-width: 78px;
+    max-width: 150px;
+    padding: 0 4px 0 8px;
+  }
+
+  .tabbar-close {
+    opacity: 0.75;
+  }
+}
