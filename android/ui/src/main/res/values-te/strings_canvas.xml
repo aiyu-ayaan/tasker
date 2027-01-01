@@ -31,6 +31,8 @@
     <string name="cv_bar_left">ఎడమ</string>
     <string name="cv_bar_right">కుడి</string>
     <string name="cv_bar_bottom">కింద</string>
+    <string name="cv_read_only">చదవడానికి-మాత్రమే మోడ్</string>
+    <string name="cv_edit_mode">సవరణ మోడ్‌కు మారండి</string>
     <string name="cv_close_ring">సాధనాలను మూసివేయి</string>
     <string name="cv_paper_blank">ఖాళీ</string>
     <string name="cv_paper_dots">చుక్కలు</string>

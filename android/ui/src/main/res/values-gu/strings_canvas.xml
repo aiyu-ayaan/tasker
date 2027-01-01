@@ -31,6 +31,8 @@
     <string name="cv_bar_left">ડાબે</string>
     <string name="cv_bar_right">જમણે</string>
     <string name="cv_bar_bottom">નીચે</string>
+    <string name="cv_read_only">ફક્ત વાંચવા માટેનો મોડ</string>
+    <string name="cv_edit_mode">સંપાદન મોડ પર સ્વિચ કરો</string>
     <string name="cv_close_ring">સાધનો બંધ કરો</string>
     <string name="cv_paper_blank">ખાલી</string>
     <string name="cv_paper_dots">ટપકાં</string>

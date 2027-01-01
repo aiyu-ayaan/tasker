@@ -31,6 +31,8 @@
     <string name="cv_bar_left">Links</string>
     <string name="cv_bar_right">Rechts</string>
     <string name="cv_bar_bottom">Unten</string>
+    <string name="cv_read_only">Schreibgeschützter Modus</string>
+    <string name="cv_edit_mode">In den Bearbeitungsmodus wechseln</string>
     <string name="cv_close_ring">Werkzeuge schließen</string>
     <string name="cv_paper_blank">Leer</string>
     <string name="cv_paper_dots">Punkte</string>

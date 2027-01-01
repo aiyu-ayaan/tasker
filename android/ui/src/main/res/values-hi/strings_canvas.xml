@@ -31,6 +31,8 @@
     <string name="cv_bar_left">बाएँ</string>
     <string name="cv_bar_right">दाएँ</string>
     <string name="cv_bar_bottom">नीचे</string>
+    <string name="cv_read_only">केवल पढ़ने के लिए मोड</string>
+    <string name="cv_edit_mode">संपादन मोड पर स्विच करें</string>
     <string name="cv_close_ring">टूल बंद करें</string>
     <string name="cv_paper_blank">खाली</string>
     <string name="cv_paper_dots">बिंदु</string>

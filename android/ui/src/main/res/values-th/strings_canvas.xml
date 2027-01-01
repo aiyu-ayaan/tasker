@@ -31,6 +31,8 @@
     <string name="cv_bar_left">ซ้าย</string>
     <string name="cv_bar_right">ขวา</string>
     <string name="cv_bar_bottom">ล่าง</string>
+    <string name="cv_read_only">โหมดอ่านอย่างเดียว</string>
+    <string name="cv_edit_mode">สลับไปยังโหมดแก้ไข</string>
     <string name="cv_close_ring">ปิดเครื่องมือ</string>
     <string name="cv_paper_blank">ว่างเปล่า</string>
     <string name="cv_paper_dots">จุด</string>

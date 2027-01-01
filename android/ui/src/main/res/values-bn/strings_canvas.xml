@@ -31,6 +31,8 @@
     <string name="cv_bar_left">বামে</string>
     <string name="cv_bar_right">ডানে</string>
     <string name="cv_bar_bottom">নিচে</string>
+    <string name="cv_read_only">শুধুমাত্র পড়ার মোড</string>
+    <string name="cv_edit_mode">সম্পাদনা মোডে যান</string>
     <string name="cv_close_ring">টুল বন্ধ করুন</string>
     <string name="cv_paper_blank">খালি</string>
     <string name="cv_paper_dots">বিন্দু</string>

@@ -31,6 +31,8 @@
     <string name="cv_bar_left">بائیں</string>
     <string name="cv_bar_right">دائیں</string>
     <string name="cv_bar_bottom">نیچے</string>
+    <string name="cv_read_only">صرف پڑھنے کا موڈ</string>
+    <string name="cv_edit_mode">ترمیم موڈ پر سوئچ کریں</string>
     <string name="cv_close_ring">ٹولز بند کریں</string>
     <string name="cv_paper_blank">خالی</string>
     <string name="cv_paper_dots">نقطے</string>

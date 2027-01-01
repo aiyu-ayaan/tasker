@@ -31,6 +31,8 @@
     <string name="cv_bar_left">左側</string>
     <string name="cv_bar_right">右側</string>
     <string name="cv_bar_bottom">底部</string>
+    <string name="cv_read_only">唯讀模式</string>
+    <string name="cv_edit_mode">切換至編輯模式</string>
     <string name="cv_close_ring">關閉工具</string>
     <string name="cv_paper_blank">空白的</string>
     <string name="cv_paper_dots">點</string>

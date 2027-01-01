@@ -31,6 +31,8 @@
     <string name="cv_bar_left">左</string>
     <string name="cv_bar_right">右</string>
     <string name="cv_bar_bottom">下</string>
+    <string name="cv_read_only">読み取り専用モード</string>
+    <string name="cv_edit_mode">編集モードに切り替え</string>
     <string name="cv_close_ring">ツールを閉じる</string>
     <string name="cv_paper_blank">空白</string>
     <string name="cv_paper_dots">ドット</string>

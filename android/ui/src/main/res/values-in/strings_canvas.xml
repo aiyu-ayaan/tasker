@@ -31,6 +31,8 @@
     <string name="cv_bar_left">Kiri</string>
     <string name="cv_bar_right">Kanan</string>
     <string name="cv_bar_bottom">Bawah</string>
+    <string name="cv_read_only">Mode baca saja</string>
+    <string name="cv_edit_mode">Beralih ke mode edit</string>
     <string name="cv_close_ring">Tutup alat</string>
     <string name="cv_paper_blank">Kosong</string>
     <string name="cv_paper_dots">titik</string>

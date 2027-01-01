@@ -31,6 +31,8 @@
     <string name="cv_bar_left">왼쪽</string>
     <string name="cv_bar_right">오른쪽</string>
     <string name="cv_bar_bottom">아래</string>
+    <string name="cv_read_only">읽기 전용 모드</string>
+    <string name="cv_edit_mode">편집 모드로 전환</string>
     <string name="cv_close_ring">도구 닫기</string>
     <string name="cv_paper_blank">공백</string>
     <string name="cv_paper_dots">도트</string>

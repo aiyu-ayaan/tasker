@@ -31,6 +31,8 @@
     <string name="cv_bar_left">डावीकडे</string>
     <string name="cv_bar_right">उजवीकडे</string>
     <string name="cv_bar_bottom">खाली</string>
+    <string name="cv_read_only">केवल-वाचन मोड</string>
+    <string name="cv_edit_mode">संपादन मोडवर स्विच करा</string>
     <string name="cv_close_ring">साधने बंद करा</string>
     <string name="cv_paper_blank">कोरा</string>
     <string name="cv_paper_dots">ठिपके</string>

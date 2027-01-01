@@ -31,6 +31,8 @@
     <string name="cv_bar_left">Trái</string>
     <string name="cv_bar_right">Phải</string>
     <string name="cv_bar_bottom">Dưới</string>
+    <string name="cv_read_only">Chế độ chỉ đọc</string>
+    <string name="cv_edit_mode">Chuyển sang chế độ chỉnh sửa</string>
     <string name="cv_close_ring">Đóng công cụ</string>
     <string name="cv_paper_blank">Trống</string>
     <string name="cv_paper_dots">Dấu chấm</string>

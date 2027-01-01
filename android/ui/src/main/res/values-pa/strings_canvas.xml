@@ -31,6 +31,8 @@
     <string name="cv_bar_left">ਖੱਬੇ</string>
     <string name="cv_bar_right">ਸੱਜੇ</string>
     <string name="cv_bar_bottom">ਹੇਠਾਂ</string>
+    <string name="cv_read_only">ਸਿਰਫ਼-ਪੜ੍ਹਨ ਮੋਡ</string>
+    <string name="cv_edit_mode">ਸੰਪਾਦਨ ਮੋਡ ਤੇ ਸਵਿੱਚ ਕਰੋ</string>
     <string name="cv_close_ring">ਟੂਲ ਬੰਦ ਕਰੋ</string>
     <string name="cv_paper_blank">ਖਾਲੀ</string>
     <string name="cv_paper_dots">ਬਿੰਦੀਆਂ</string>

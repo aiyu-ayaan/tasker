@@ -31,6 +31,8 @@
     <string name="cv_bar_left">இடது</string>
     <string name="cv_bar_right">வலது</string>
     <string name="cv_bar_bottom">கீழ்</string>
+    <string name="cv_read_only">படிப்பு-மட்டும் பயன்முறை</string>
+    <string name="cv_edit_mode">திருத்துதல் பயன்முறைக்கு மாறு</string>
     <string name="cv_close_ring">கருவிகளை மூடு</string>
     <string name="cv_paper_blank">வெற்று</string>
     <string name="cv_paper_dots">புள்ளிகள்</string>

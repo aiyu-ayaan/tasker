@@ -31,6 +31,8 @@
     <string name="cv_bar_left">Sol</string>
     <string name="cv_bar_right">Sağ</string>
     <string name="cv_bar_bottom">Alt</string>
+    <string name="cv_read_only">Salt okunur mod</string>
+    <string name="cv_edit_mode">Düzenleme moduna geç</string>
     <string name="cv_close_ring">Araçları kapat</string>
     <string name="cv_paper_blank">Boşluk</string>
     <string name="cv_paper_dots">Noktalar</string>

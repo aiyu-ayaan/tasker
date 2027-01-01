@@ -31,6 +31,8 @@
     <string name="cv_bar_left">Esquerda</string>
     <string name="cv_bar_right">Direita</string>
     <string name="cv_bar_bottom">Embaixo</string>
+    <string name="cv_read_only">Modo somente leitura</string>
+    <string name="cv_edit_mode">Alternar para o modo de edição</string>
     <string name="cv_close_ring">Fechar as ferramentas</string>
     <string name="cv_paper_blank">Em branco</string>
     <string name="cv_paper_dots">Pontos</string>

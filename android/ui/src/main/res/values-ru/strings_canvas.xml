@@ -31,6 +31,8 @@
     <string name="cv_bar_left">Слева</string>
     <string name="cv_bar_right">Справа</string>
     <string name="cv_bar_bottom">Снизу</string>
+    <string name="cv_read_only">Режим только для чтения</string>
+    <string name="cv_edit_mode">Перейти в режим редактирования</string>
     <string name="cv_close_ring">Закрыть инструменты</string>
     <string name="cv_paper_blank">Пустой</string>
     <string name="cv_paper_dots">Точки</string>

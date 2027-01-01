@@ -31,6 +31,8 @@
     <string name="cv_bar_left">يسار</string>
     <string name="cv_bar_right">يمين</string>
     <string name="cv_bar_bottom">أسفل</string>
+    <string name="cv_read_only">وضع القراءة فقط</string>
+    <string name="cv_edit_mode">التبديل إلى وضع التحرير</string>
     <string name="cv_close_ring">إغلاق الأدوات</string>
     <string name="cv_paper_blank">فارغ</string>
     <string name="cv_paper_dots">النقاط</string>

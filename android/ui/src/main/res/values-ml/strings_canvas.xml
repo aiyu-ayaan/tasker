@@ -31,6 +31,8 @@
     <string name="cv_bar_left">ഇടത്</string>
     <string name="cv_bar_right">വലത്</string>
     <string name="cv_bar_bottom">താഴെ</string>
+    <string name="cv_read_only">വായന-മാത്രം മോഡ്</string>
+    <string name="cv_edit_mode">എഡിറ്റ് മോഡിലേക്ക് മാറുക</string>
     <string name="cv_close_ring">ഉപകരണങ്ങൾ അടയ്ക്കുക</string>
     <string name="cv_paper_blank">ശൂന്യം</string>
     <string name="cv_paper_dots">ഡോട്ടുകൾ</string>

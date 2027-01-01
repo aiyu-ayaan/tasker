@@ -31,6 +31,8 @@
     <string name="cv_bar_left">ಎಡ</string>
     <string name="cv_bar_right">ಬಲ</string>
     <string name="cv_bar_bottom">ಕೆಳಗೆ</string>
+    <string name="cv_read_only">ಓದಲು-ಮಾತ್ರ ಮೋಡ್</string>
+    <string name="cv_edit_mode">ಸಂಪಾದನೆ ಮೋಡ್‌ಗೆ ಬದಲಾಯಿಸಿ</string>
     <string name="cv_close_ring">ಸಾಧನಗಳನ್ನು ಮುಚ್ಚಿ</string>
     <string name="cv_paper_blank">ಖಾಲಿ</string>
     <string name="cv_paper_dots">ಚುಕ್ಕೆಗಳು</string>
