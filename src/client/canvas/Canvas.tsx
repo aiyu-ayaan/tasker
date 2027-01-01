@@ -90,10 +90,23 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
   const [percent, setPercent] = useState(100);
   const [panning, setPanning] = useState(false);
   const [space, setSpace] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
   const theme = useStore((s) => s.settings.theme);
   const menu = useMenu();
   const { upload, busy } = useUpload(note.projectId);
-  const may = canWrite && doc.state === 'ready';
+  const canEdit = canWrite && doc.state === 'ready';
+  const may = canEdit && !readOnly;
+  const toggleReadOnly = (): void => {
+    setReadOnly((was) => {
+      const next = !was;
+      if (next) {
+        surface.current?.select([]);
+        setWriting(null);
+        setRing(null);
+      }
+      return next;
+    });
+  };
 
   const change = (to: Partial<Settings>): void =>
     setSettings((was) => {
@@ -428,7 +441,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
       <canvas className="cv-ink" ref={base} />
       <canvas className="cv-ink cv-live" ref={live} />
       <div className="cv-above" ref={above}>
-        {writing && <Writer key={writing.id ?? 'new'} item={writing.item} done={finish} />}
+        {writing && may && <Writer key={writing.id ?? 'new'} item={writing.item} done={finish} />}
       </div>
       {page?.others.map((p) => {
         const at = where.get(p.id);
@@ -445,64 +458,85 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
       })}
       {say && <p className="cv-say">{say}</p>}
       {settings.ruler && may && <Ruler surface={surface.current} />}
-      {may && (
+      {doc.state === 'ready' && (
         <div className="cv-bar" role="toolbar" aria-label={tx('canvas.tools')} aria-orientation={settings.bar === 'bottom' ? 'horizontal' : 'vertical'} {...guard}>
-          <Options
-            settings={settings}
-            change={change}
-            some={selected.size}
-            recolor={recolor}
-            colored={chosen().some(([, i]) => 'color' in i)}
-            stickies={chosen().every(([, i]) => i.t === 'sticky')}
-            actions={[
-              { icon: CV_ICON.copy, label: tx('canvas.duplicate'), run: () => paste(chosen().map(([, i]) => i)) },
-              { icon: CV_ICON.front, label: tx('canvas.front'), run: () => lay(true) },
-              { icon: CV_ICON.back, label: tx('canvas.back'), run: () => lay(false) },
-              { icon: CV_ICON.trash, label: tx('canvas.delete'), run: remove },
-            ]}
-          />
-          <div className="cv-tools">
-            {TOOLS.map((t) => (
-              <Button key={t.tool} on={shownTool === t.tool} label={`${tx(`canvas.${t.tool}`)} (${t.key})`} onClick={() => pick(t.tool)}>
-                {CV_ICON[t.tool]}
+          {may ? (
+            <>
+              <Options
+                settings={settings}
+                change={change}
+                some={selected.size}
+                recolor={recolor}
+                colored={chosen().some(([, i]) => 'color' in i)}
+                stickies={chosen().every(([, i]) => i.t === 'sticky')}
+                actions={[
+                  { icon: CV_ICON.copy, label: tx('canvas.duplicate'), run: () => paste(chosen().map(([, i]) => i)) },
+                  { icon: CV_ICON.front, label: tx('canvas.front'), run: () => lay(true) },
+                  { icon: CV_ICON.back, label: tx('canvas.back'), run: () => lay(false) },
+                  { icon: CV_ICON.trash, label: tx('canvas.delete'), run: remove },
+                ]}
+              />
+              <div className="cv-tools">
+                {TOOLS.map((t) => (
+                  <Button key={t.tool} on={shownTool === t.tool} label={`${tx(`canvas.${t.tool}`)} (${t.key})`} onClick={() => pick(t.tool)}>
+                    {CV_ICON[t.tool]}
+                  </Button>
+                ))}
+                <Button label={tx('canvas.image')} disabled={busy} onClick={() => files.current?.click()}>
+                  {CV_ICON.image}
+                </Button>
+                <Button label={tx('canvas.card')} menu onClick={(e) => menu.openAt(e.currentTarget, cardMenu())}>
+                  {CARD_ICON}
+                </Button>
+                <i />
+                <Button on={settings.ruler} label={tx('canvas.ruler')} onClick={() => change({ ruler: !settings.ruler })}>
+                  {CV_ICON.ruler}
+                </Button>
+                <Button on={settings.inkToShape} label={tx('canvas.inkToShape')} onClick={() => change({ inkToShape: !settings.inkToShape })}>
+                  {CV_ICON.magic}
+                </Button>
+                <Button on={settings.touchDraws ?? !settings.penSeen} label={tx('canvas.touchDraws')} onClick={() => change({ touchDraws: !(settings.touchDraws ?? !settings.penSeen) })}>
+                  {CV_ICON.finger}
+                </Button>
+                <Button
+                  label={tx('canvas.paper')}
+                  menu
+                  onClick={(e) =>
+                    menu.openAt(e.currentTarget, PAPERS.map((p) => ({ label: tx(`canvas.paper.${p}`), check: p === kind, onSelect: () => doc.edit(new Map([[paper?.[0] ?? paperId(note.id), { t: 'paper', z: 0, kind: p }]])) })))
+                  }
+                >
+                  {CV_ICON.paper}
+                </Button>
+                <Button label={tx('canvas.bar')} menu onClick={(e) => menu.openAt(e.currentTarget, BARS.map((bar) => ({ label: tx(`canvas.bar.${bar}`), check: bar === settings.bar, onSelect: () => change({ bar }) })))}>
+                  {CV_ICON.bar}
+                </Button>
+                <Button on={false} label={tx('canvas.readOnly')} onClick={toggleReadOnly}>
+                  {CV_ICON.unlock}
+                </Button>
+                <i />
+                <Button label={tx('canvas.undo')} disabled={!doc.canUndo} onClick={() => doc.undo()}>
+                  {CV_ICON.undo}
+                </Button>
+                <Button label={tx('canvas.redo')} disabled={!doc.canRedo} onClick={() => doc.redo()}>
+                  {CV_ICON.redo}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="cv-tools">
+              <Button on label={tx('canvas.hand')} onClick={() => box.current?.focus({ preventScroll: true })}>
+                {CV_ICON.hand}
               </Button>
-            ))}
-            <Button label={tx('canvas.image')} disabled={busy} onClick={() => files.current?.click()}>
-              {CV_ICON.image}
-            </Button>
-            <Button label={tx('canvas.card')} menu onClick={(e) => menu.openAt(e.currentTarget, cardMenu())}>
-              {CARD_ICON}
-            </Button>
-            <i />
-            <Button on={settings.ruler} label={tx('canvas.ruler')} onClick={() => change({ ruler: !settings.ruler })}>
-              {CV_ICON.ruler}
-            </Button>
-            <Button on={settings.inkToShape} label={tx('canvas.inkToShape')} onClick={() => change({ inkToShape: !settings.inkToShape })}>
-              {CV_ICON.magic}
-            </Button>
-            <Button on={settings.touchDraws ?? !settings.penSeen} label={tx('canvas.touchDraws')} onClick={() => change({ touchDraws: !(settings.touchDraws ?? !settings.penSeen) })}>
-              {CV_ICON.finger}
-            </Button>
-            <Button
-              label={tx('canvas.paper')}
-              menu
-              onClick={(e) =>
-                menu.openAt(e.currentTarget, PAPERS.map((p) => ({ label: tx(`canvas.paper.${p}`), check: p === kind, onSelect: () => doc.edit(new Map([[paper?.[0] ?? paperId(note.id), { t: 'paper', z: 0, kind: p }]])) })))
-              }
-            >
-              {CV_ICON.paper}
-            </Button>
-            <Button label={tx('canvas.bar')} menu onClick={(e) => menu.openAt(e.currentTarget, BARS.map((bar) => ({ label: tx(`canvas.bar.${bar}`), check: bar === settings.bar, onSelect: () => change({ bar }) })))}>
-              {CV_ICON.bar}
-            </Button>
-            <i />
-            <Button label={tx('canvas.undo')} disabled={!doc.canUndo} onClick={() => doc.undo()}>
-              {CV_ICON.undo}
-            </Button>
-            <Button label={tx('canvas.redo')} disabled={!doc.canRedo} onClick={() => doc.redo()}>
-              {CV_ICON.redo}
-            </Button>
-          </div>
+              {canEdit && (
+                <>
+                  <i />
+                  <Button on label={tx('canvas.editMode')} onClick={toggleReadOnly}>
+                    {CV_ICON.lock}
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
       {ringShown && may && <Ring key={`${ringShown.x} ${ringShown.y}`} pen={ringShown} closing={!ring} closed={() => setRingShown(null)} at={ringAt(ringShown, box.current!.clientWidth, box.current!.clientHeight)} scale={ringScale(box.current!.clientWidth, box.current!.clientHeight)} settings={settings} change={change} pick={pick} doc={doc} close={() => (setRing(null), box.current!.focus({ preventScroll: true }))} guard={guard} />}

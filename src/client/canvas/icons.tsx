@@ -55,6 +55,18 @@ export const CV_ICON = {
   back: icon(<path d="M10 4v9M6.500 9.500 10 13l3.500-3.500M4 16.500h12" />),
   trash: icon(<path d="M3.500 5.500h13M8 5.500V3.500h4v2M5 5.500l.8 11h8.400l.8-11M8.500 9v4.500M11.500 9v4.500" />),
   all: icon(<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />),
+  lock: icon(
+    <>
+      <rect x="4.5" y="9" width="11" height="8" rx="1.8" />
+      <path d="M7 9V6.5a3 3 0 0 1 6 0V9" />
+    </>,
+  ),
+  unlock: icon(
+    <>
+      <rect x="4.5" y="9" width="11" height="8" rx="1.8" />
+      <path d="M7 9V6.5a3 3 0 0 1 5.7-1.2" />
+    </>,
+  ),
 };
 export const CARD_ICON = icon(
   <>

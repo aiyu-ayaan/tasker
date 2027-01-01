@@ -158,4 +158,18 @@ describe('surface', () => {
     assert.equal(activeTool('eraser', true, true), 'hand');
     assert.equal(activeTool('pen', false, false), 'hand');
   });
+  it('blocks all editing tools in read-only mode while allowing pan and zoom', () => {
+    surface.mayWrite = false;
+    const before = { ...surface.view };
+    for (const tool of ['pen', 'pencil', 'marker', 'eraser', 'shape', 'select', 'text', 'sticky'] as const) {
+      surface.settings = { ...START, tool };
+      send('pointerdown', 'mouse', 200, 200, 10);
+      send('pointermove', 'mouse', 240, 230, 26);
+      send('pointerup', 'mouse', 240, 230, 42);
+    }
+    assert.equal(edits.length, 0);
+    assert.notDeepEqual(surface.view, before);
+    surface.zoom(2);
+    assert.equal(surface.view.k, 2);
+  });
 });
