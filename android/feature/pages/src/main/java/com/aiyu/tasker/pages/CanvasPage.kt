@@ -110,7 +110,7 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
     /** On a phone: what the tool in hand can be set to is shown, and the tools are folded away. */
     var options by mutableStateOf(false)
     var folded by mutableStateOf(false)
-    var readOnly by mutableStateOf(false)
+    var readOnly by mutableStateOf(true)
         private set
     /** On a phone the three pens share a button: the one used last. */
     var pen by mutableStateOf(tools.tool.takeIf { it in INKS } ?: Tool.Pen)
