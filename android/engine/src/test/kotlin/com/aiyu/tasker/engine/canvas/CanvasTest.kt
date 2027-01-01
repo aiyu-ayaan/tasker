@@ -52,6 +52,8 @@ class CanvasTest {
         override fun penSeen() { seen?.invoke() }
         override fun point(at: Pt?) {}
         override fun stroke(id: String, ink: Ink?) { strokes++ }
+        val pannings = ArrayList<Boolean>()
+        override fun panning(on: Boolean) { pannings += on }
     }
     private class Board(val host: Host, val doc: CanvasDoc, val s: CanvasSurface, val heard: Heard) {
         val inks get() = doc.items.values.filterIsInstance<Ink>()
@@ -362,5 +364,33 @@ class CanvasTest {
         writer.leave()
         assertTrue(a.left && a.said == null)
         reader.leave()
+    }
+
+    @Test fun activeToolAndPanningEventsTrackHandReadOnlyAndSpace() = board {
+        assertEquals(Tool.Pen, activeTool(Tool.Pen, mayWrite = true, space = false))
+        assertEquals(Tool.Hand, activeTool(Tool.Pen, mayWrite = false, space = false))
+        assertEquals(Tool.Hand, activeTool(Tool.Pen, mayWrite = true, space = true))
+
+        // Hovering with eraser shows rubber; holding Space hides it.
+        s.tools = s.tools.copy(tool = Tool.Eraser)
+        s.hover(touch(1, By.Mouse, 120, 120, 1000, press = Press.None))
+        assertNotNull(s.rubber)
+        s.space = true
+        assertNull(s.rubber)
+        s.hover(touch(1, By.Mouse, 130, 120, 1010, press = Press.None))
+        assertNull(s.rubber)
+
+        // Dragging while Space is held notifies panning(true) then panning(false).
+        draw(2, By.Mouse, 2000, 100 to 100, 160 to 140)
+        assertEquals(listOf(true, false), heard.pannings)
+        s.space = false
+
+        // Read-only panning also notifies panning(true) then panning(false) even when cancelled.
+        heard.pannings.clear()
+        s.mayWrite = false
+        s.down(touch(3, By.Mouse, 50, 50, 3000))
+        assertEquals(listOf(true), heard.pannings)
+        s.stop()
+        assertEquals(listOf(true, false), heard.pannings)
     }
 }

@@ -82,16 +82,37 @@ interface SurfaceEvents {
     fun point(at: Pt?)
     /** The stroke it draws. */
     fun stroke(id: String, ink: Ink?)
+    /** Panning the view has started or ended. */
+    fun panning(on: Boolean) {}
 }
+
+/** Which tool is active on screen right now. */
+fun activeTool(tool: Tool, mayWrite: Boolean, space: Boolean): Tool = if (!mayWrite || space) Tool.Hand else tool
 
 class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
     var camera = Camera()
         private set
     var tools = CanvasTools()
     var mayWrite = false
+        set(on) {
+            if (field == on) return
+            field = on
+            if (!on && rubber != null) {
+                rubber = null
+                tell.look(false)
+            }
+        }
     var ruler: () -> Ruler? = { null }
     /** Everything moves the view, while a key is held. */
     var space = false
+        set(on) {
+            if (field == on) return
+            field = on
+            if (on && rubber != null) {
+                rubber = null
+                tell.look(false)
+            }
+        }
     var selected: Set<String> = emptySet()
         private set
     var width = 1.0
@@ -312,7 +333,7 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
         if (e != null && isPen(e)) penAt = e.t
         val p = e?.let(::world)
         tell.point(p)
-        val next = if (p != null && mayWrite && (tools.tool == Tool.Eraser || e.by == By.Eraser)) p to reach else null
+        val next = if (p != null && mayWrite && !space && (tools.tool == Tool.Eraser || e.by == By.Eraser)) p to reach else null
         if (next == null && rubber == null) return
         rubber = next
         tell.look(false)
@@ -322,6 +343,7 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
 
     private fun pans(from: Touch): Action {
         keeps = true
+        tell.panning(true)
         val view = camera
         val id = find(world(from), 4 / view.k)
         return object : Action() {
@@ -333,12 +355,16 @@ class CanvasSurface(val doc: CanvasDoc, private val tell: SurfaceEvents) {
                 if (far > TAP) see(view.copy(x = view.x - (at.x - from.x) / view.k, y = view.y - (at.y - from.y) / view.k))
             }
             override fun up() {
+                tell.panning(false)
                 if (far > TAP) return
                 // Drawing may be for the pen alone; a tap can still write.
                 if (from.by == By.Finger && mayWrite && (tools.tool == Tool.Text || tools.tool == Tool.Sticky)) writes(contact(from)).up()
                 else if (id != null && doc.items[id] is Card) tell.open(id)
             }
-            override fun cancel() = see(view)
+            override fun cancel() {
+                tell.panning(false)
+                see(view)
+            }
         }
     }
 

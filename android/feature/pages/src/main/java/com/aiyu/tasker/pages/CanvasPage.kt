@@ -25,10 +25,16 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -112,6 +118,12 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
     var folded by mutableStateOf(false)
     var readOnly by mutableStateOf(true)
         private set
+    var panning by mutableStateOf(false)
+        private set
+    var space by mutableStateOf(false)
+        private set
+    var eraserRing by mutableStateOf(false)
+        private set
     /** On a phone the three pens share a button: the one used last. */
     var pen by mutableStateOf(tools.tool.takeIf { it in INKS } ?: Tool.Pen)
         private set
@@ -151,13 +163,24 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
         }
     }
 
-    override fun look(base: Boolean) { view?.look(base) }
+    fun holdSpace(on: Boolean) {
+        if (space == on && surface.space == on) return
+        space = on
+        surface.space = on
+    }
+
+    override fun look(base: Boolean) {
+        val hasRubber = surface.rubber != null
+        if (eraserRing != hasRubber) eraserRing = hasRubber
+        view?.look(base)
+    }
     override fun camera(c: Camera) { camera = c; cameras[doc.id] = c }
     override fun selected(ids: Set<String>) { selected = ids }
     override fun penSeen() = change(tools.copy(penSeen = true))
     override fun ring(at: Pt?) { ring = at }
     override fun point(at: Pt?) { others?.point(at) }
     override fun stroke(id: String, ink: Ink?) { others?.stroke(id, ink) }
+    override fun panning(on: Boolean) { panning = on }
     override fun write(at: Pt, id: String?) {
         val there = id?.let(doc.items::get) as? Placed
         val z = doc.top
@@ -213,7 +236,7 @@ private class Board(val shell: Shell, val doc: CanvasDoc, val note: Note) : Surf
 
     fun key(code: Int, e: KeyEvent): Boolean {
         val may = surface.mayWrite
-        if (code == KeyEvent.KEYCODE_SPACE) { surface.space = true; return true }
+        if (code == KeyEvent.KEYCODE_SPACE && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed) { holdSpace(true); return true }
         val dx = when (code) { KeyEvent.KEYCODE_DPAD_RIGHT -> 1; KeyEvent.KEYCODE_DPAD_LEFT -> -1; else -> 0 }
         val dy = when (code) { KeyEvent.KEYCODE_DPAD_DOWN -> 1; KeyEvent.KEYCODE_DPAD_UP -> -1; else -> 0 }
         if (dx != 0 || dy != 0) {
@@ -306,29 +329,60 @@ private fun Board(state: TaskerState, note: Note, doc: CanvasDoc, canWrite: Bool
     LaunchedEffect(here) { show(here.map { (p, _) -> PersonRow(p, false, jump = { b.others?.placeOf(p.id)?.let(b.surface::goTo) }) }) }
     // Somebody's face was tapped, maybe in another view.
     LaunchedEffect(shell.jump, here) { b.others?.placeOf(shell.jump ?: return@LaunchedEffect)?.let { b.surface.goTo(it); shell.jump = null } }
-    DisposableEffect(Unit) { onDispose { b.finish(); b.surface.stop() } }
+    DisposableEffect(Unit) { onDispose { b.holdSpace(false); b.finish(); b.surface.stop() } }
     BackHandler(b.ring != null || b.writing != null || b.selected.isNotEmpty()) { if (b.ring != null) b.ring = null else if (b.writing != null) b.finish() else b.surface.select(emptySet()) }
 
     val paper = remember(version) { doc.list.lastOrNull { it.second is Paper } }
     val kind = (paper?.second as? Paper)?.kind ?: PaperKind.Dots
     val lines = MaterialTheme.colorScheme.outlineVariant
-    BoxWithConstraints(modifier.clipToBounds().drawBehind { pattern(kind, b.camera, lines) }) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val context = LocalContext.current
+    val cursorKind = resolveCanvasCursor(b.tools.tool, may, b.space, b.panning, b.eraserRing)
+    val cursor = remember(cursorKind, dark, density, context) { CanvasCursors.get(context, cursorKind, dark, density) }
+    BoxWithConstraints(
+        modifier
+            .clipToBounds()
+            .drawBehind { pattern(kind, b.camera, lines) }
+            .onPreviewKeyEvent { ev ->
+                if (b.writing != null || ev.key != Key.Spacebar) return@onPreviewKeyEvent false
+                val native = ev.nativeKeyEvent
+                when (ev.type) {
+                    KeyEventType.KeyDown -> {
+                        if (native.isCtrlPressed || native.isAltPressed || native.isMetaPressed) return@onPreviewKeyEvent false
+                        b.holdSpace(true)
+                        true
+                    }
+                    KeyEventType.KeyUp -> {
+                        if (!b.space) return@onPreviewKeyEvent false
+                        b.holdSpace(false)
+                        true
+                    }
+                    else -> false
+                }
+            },
+    ) {
         val (width, height) = maxWidth to maxHeight
         val seen = remember(b.camera, width, height) { Box(b.camera.x, b.camera.y, width.value / b.camera.k, height.value / b.camera.k).wider(60.0) }
         for ((id, i) in list) if (i is Placed && id != b.writing?.id && seen.meets(doc.boxOf(i))) key(id) { Thing(i, b, state, ink) }
         val label = stringResource(R.string.cv_surface)
         AndroidView(
-            { context -> InkView(context).also { v ->
+            { ctx -> InkView(ctx).also { v ->
                 v.surface = b.surface
                 v.others = b.others
                 v.onBegin = { b.finish(); b.options = false }
                 v.onKey = b::key
+                v.onSpace = b::holdSpace
+                v.activePointerIcon = cursor.android
                 v.contentDescription = label
                 b.view = v
                 v.addOnLayoutChangeListener { _, l, t, r, m, _, _, _, _ -> if (r > l && m > t && !ready) { cameras[note.id]?.let(b.surface::see); ready = true } }
             } },
-            Modifier.fillMaxSize(),
-            update = { it.ink = ink.toArgb(); it.accent = accent.toArgb() },
+            Modifier.fillMaxSize().pointerHoverIcon(cursor.compose),
+            update = {
+                it.ink = ink.toArgb()
+                it.accent = accent.toArgb()
+                it.activePointerIcon = cursor.android
+            },
         )
         if (may) b.writing?.let { w -> key(w) { Writer(w, b, ink, height) } }
         for ((p, _) in here) b.others?.placeOf(p.id)?.let { at ->

@@ -29,4 +29,6 @@ dependencies {
     implementation(libs.ratex)
     implementation(project(":ui"))
     implementation(project(":editor"))
+
+    testImplementation(libs.junit)
 }

@@ -26,6 +26,13 @@ internal class InkView(context: Context) : FrameLayout(context) {
     /** Something was touched: what is being written ends. */
     var onBegin: () -> Unit = {}
     var onKey: (Int, KeyEvent) -> Boolean = { _, _ -> false }
+    var onSpace: (Boolean) -> Unit = {}
+    var activePointerIcon: PointerIcon? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            pointerIcon = value
+        }
 
     private val density = resources.displayMetrics.density
     private val base = Layer(true)
@@ -106,7 +113,21 @@ internal class InkView(context: Context) : FrameLayout(context) {
     }
 
     private val hold = Runnable { surface?.hold() }
-    override fun onDetachedFromWindow() { removeCallbacks(hold); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() {
+        removeCallbacks(hold)
+        surface?.space = false
+        onSpace(false)
+        super.onDetachedFromWindow()
+    }
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus) {
+            surface?.space = false
+            onSpace(false)
+        }
+    }
+    override fun onResolvePointerIcon(event: MotionEvent, pointerIndex: Int): PointerIcon? =
+        activePointerIcon ?: super.onResolvePointerIcon(event, pointerIndex)
 
     private var tap: Touch? = null
     private var began: Touch? = null
@@ -173,7 +194,11 @@ internal class InkView(context: Context) : FrameLayout(context) {
     }
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean = onKey(code, e) || super.onKeyDown(code, e)
     override fun onKeyUp(code: Int, e: KeyEvent): Boolean {
-        if (code == KeyEvent.KEYCODE_SPACE) surface?.space = false
+        if (code == KeyEvent.KEYCODE_SPACE) {
+            surface?.space = false
+            onSpace(false)
+            return true
+        }
         return super.onKeyUp(code, e)
     }
 
