@@ -6,7 +6,9 @@ const icon = (children: React.ReactNode): React.ReactNode => (
 
 export const CV_ICON = {
   select: icon(<path d="M4 3l12 6-5 1.6L8.6 16z" />),
-  hand: icon(<path d="M10 2v16M2 10h16M10 2 7.8 4.2M10 2l2.2 2.2M10 18l-2.2-2.2M10 18l2.2-2.2M2 10l2.2-2.2M2 10l2.2 2.2M18 10l-2.2-2.2M18 10l-2.2 2.2" />),
+  hand: icon(
+    <path d="M6.9 11.8V4.8a1.1 1.1 0 0 1 2.2 0V9.5V3.3a1.1 1.1 0 0 1 2.2 0V9.5V4.5a1.1 1.1 0 0 1 2.2 0V10V7a1.1 1.1 0 0 1 2.2 0v5.5a5 5 0 0 1-5 5H9.8a4.2 4.2 0 0 1-3.4-1.7L3.8 12.1a1.1 1.1 0 0 1 1.7-1.4L6.9 12" />,
+  ),
   pen: icon(<path d="M3 17l1-4L13.5 3.5a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L7 16l-4 1zM12 5l3 3" />),
   pencil: icon(<path d="M7.5 2h5v10L10 17.5 7.5 12zM7.5 12h5M9.3 16h1.4M7.5 5h5" />),
   marker: icon(<path d="M7 11V7.5L13 3v8M6 11h8v3H6zM8 14v3l4-1.5V14" />),

@@ -67,6 +67,8 @@ export type Events = {
   ring: (at: Pt | null) => void;
   /** Where the pointer is, for the others here, and the stroke it draws. */
   tell: (sign: Partial<Sign>) => void;
+  /** Whether a drag is currently panning the view. */
+  panning?: (on: boolean) => void;
 };
 
 type Contact = { x: number; y: number; w: number; t: number; id: number; type: string; shift: boolean };
@@ -107,7 +109,18 @@ export class Surface {
   private readonly base: CanvasRenderingContext2D;
   private readonly live: CanvasRenderingContext2D;
   private readonly off: (() => void)[] = [];
-  space = false;
+  private _space = false;
+  get space(): boolean {
+    return this._space;
+  }
+  set space(on: boolean) {
+    if (this._space === on) return;
+    this._space = on;
+    if (on && this.rubber) {
+      this.rubber = null;
+      this.look('live');
+    }
+  }
   /** What has just begun leaves the selection as it is. */
   private keeps = false;
 
@@ -489,7 +502,7 @@ export class Surface {
   }
   private hover(p: Pt | null): void {
     this.tell.tell({ at: p });
-    const rubber = p && this.mayWrite && this.settings.tool === 'eraser' ? { at: p, r: this.reach } : null;
+    const rubber = p && this.mayWrite && !this._space && this.settings.tool === 'eraser' ? { at: p, r: this.reach } : null;
     if (!rubber && !this.rubber) return;
     this.rubber = rubber;
     this.look('live');
@@ -499,9 +512,11 @@ export class Surface {
 
   private pans(from: Pt): Action {
     this.keeps = true;
+    this.tell.panning?.(true);
     const view = this.view;
     let far = 0;
     const id = this.find(this.world(from), 4 / view.k);
+    const stop = (): void => this.tell.panning?.(false);
     return {
       move: ([...all]) => {
         const c = all.at(-1)!;
@@ -511,9 +526,13 @@ export class Surface {
         if (far > TAP) this.setView({ ...view, x: view.x - (at.x - from.x) / view.k, y: view.y - (at.y - from.y) / view.k });
       },
       up: () => {
+        stop();
         if (far <= TAP && id && this.doc.items.get(id)?.t === 'card') this.tell.open(id);
       },
-      cancel: () => this.setView(view),
+      cancel: () => {
+        stop();
+        this.setView(view);
+      },
     };
   }
 

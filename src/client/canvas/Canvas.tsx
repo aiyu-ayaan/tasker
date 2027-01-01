@@ -88,6 +88,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
   const [ringShown, setRingShown] = useState<Pt | null>(null);
   if (ring && ring !== ringShown) setRingShown(ring);
   const [percent, setPercent] = useState(100);
+  const [panning, setPanning] = useState(false);
   const theme = useStore((s) => s.settings.theme);
   const menu = useMenu();
   const { upload, busy } = useUpload(note.projectId);
@@ -156,6 +157,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
       penSeen: () => tell.current.change({ penSeen: true }),
       ring: setRing,
       tell: (sign) => others.current?.tell(sign),
+      panning: setPanning,
     });
     surface.current = s;
     const seen = views.get(doc.id);
@@ -371,7 +373,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
 
   return (
     <div
-      className={`cv paper-${kind} tool-${may ? tool : 'hand'} bar-${settings.bar}`}
+      className={`cv paper-${kind} tool-${may ? tool : 'hand'} bar-${settings.bar}${panning ? ' panning' : ''}`}
       ref={box}
       tabIndex={0}
       role="application"

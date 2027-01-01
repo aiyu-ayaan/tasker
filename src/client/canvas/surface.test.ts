@@ -30,16 +30,17 @@ Object.assign(globalThis, { window: { devicePixelRatio: 1 } });
 describe('surface', () => {
   let rings: (Pt | null)[];
   let edits: Edit[];
+  let pans: boolean[];
   let send: (name: string, type: string, x: number, y: number, t: number, more?: object) => void;
   let surface: InstanceType<typeof Surface>;
 
   beforeEach(() => {
     mock.timers.reset();
     mock.timers.enable({ apis: ['setTimeout'] });
-    [rings, edits] = [[], []];
+    [rings, edits, pans] = [[], [], []];
     const doc = { items: new Map(), list: [], top: 1, subscribe: () => () => {}, edit: (e: Edit) => void edits.push(e), preview: () => {} } as unknown as CanvasDoc;
     const live = element();
-    surface = new Surface(element().el, element().el, live.el, doc, { view: () => {}, selected: () => {}, write: () => {}, open: () => {}, penSeen: () => {}, ring: (at) => void rings.push(at), tell: () => {} });
+    surface = new Surface(element().el, element().el, live.el, doc, { view: () => {}, selected: () => {}, write: () => {}, open: () => {}, penSeen: () => {}, ring: (at) => void rings.push(at), tell: () => {}, panning: (on) => void pans.push(on) });
     surface.mayWrite = true;
     surface.settings = { ...START, penSeen: true };
     send = (name, type, x, y, t, more) =>
@@ -101,5 +102,37 @@ describe('surface', () => {
     assert.equal(ringScale(860, 148), 0.5);
     assert.equal(ringScale(800, 600), 1);
     assert.equal(Math.round(onRing(0, 11, 100).y), -100);
+  });
+  it('reports panning state for hand tool, Space, middle button, and read-only drags', () => {
+    surface.settings = { ...START, tool: 'hand' };
+    send('pointerdown', 'mouse', 100, 100, 0);
+    send('pointermove', 'mouse', 140, 120, 16);
+    send('pointerup', 'mouse', 140, 120, 32);
+    assert.deepEqual(pans, [true, false]);
+
+    pans = [];
+    surface.settings = { ...START, tool: 'pen' };
+    send('pointerdown', 'mouse', 100, 100, 40, { button: 1, buttons: 4 });
+    send('pointermove', 'mouse', 130, 110, 56, { button: 1, buttons: 4 });
+    send('pointerup', 'mouse', 130, 110, 72, { button: 1, buttons: 0 });
+    assert.deepEqual(pans, [true, false]);
+    assert.equal(edits.length, 0);
+
+    pans = [];
+    surface.space = true;
+    send('pointerdown', 'mouse', 100, 100, 80);
+    send('pointermove', 'mouse', 150, 130, 96);
+    send('pointerup', 'mouse', 150, 130, 112);
+    surface.space = false;
+    assert.deepEqual(pans, [true, false]);
+    assert.equal(edits.length, 0);
+
+    pans = [];
+    surface.mayWrite = false;
+    send('pointerdown', 'mouse', 100, 100, 120);
+    send('pointermove', 'mouse', 120, 120, 136);
+    send('pointerup', 'mouse', 120, 120, 152);
+    assert.deepEqual(pans, [true, false]);
+    assert.equal(edits.length, 0);
   });
 });

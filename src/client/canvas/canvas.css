@@ -77,12 +77,6 @@
   touch-action: none;
   cursor: crosshair;
 }
-.tool-hand .cv-live {
-  cursor: grab;
-}
-.tool-hand .cv-live:active {
-  cursor: grabbing;
-}
 .tool-select .cv-live {
   cursor: default;
 }
@@ -91,6 +85,13 @@
 }
 .tool-text .cv-live {
   cursor: text;
+}
+.tool-hand .cv-live {
+  cursor: grab;
+}
+.tool-hand .cv-live:active,
+.cv.panning .cv-live {
+  cursor: grabbing;
 }
 .cv-below,
 .cv-above {
