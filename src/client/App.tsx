@@ -190,6 +190,7 @@ function Shell({
   onSignIn: () => void;
 }) {
   const state = useStore();
+  const tabCount = useTabs((s) => s.tabs.length);
   const { ws, view, setView, selected, loading, error, toast, load, say, live, scope, multi } = state;
   const projectId = currentProjectId(state);
   // Der Dialog liegt im Speicher, weil ihn auch die Kontextmenüs öffnen.
@@ -473,7 +474,6 @@ function Shell({
 
   // A link to a project with sub-projects shows them as a tree.
   const tree = FILE && !pageAlone(state) && (state.boot?.projects.length ?? 0) > 1 ? state.boot!.projects : null;
-  const tabCount = useTabs((s) => s.tabs.length);
   const showWebTabBar = !hasDesktopTabs() && !pageAlone(state) && tabCount > 0;
 
   return (
