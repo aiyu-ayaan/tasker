@@ -6,7 +6,7 @@ const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { en, t, setLanguage, getLanguage, isRtl } = require('./i18n.cjs');
 const { signInOutside, signInUrl } = require('./signin.cjs');
-const { openWindow, pageInFront, refreshLooks } = require('./window.cjs');
+const { openWindow, pageInFront, refreshLooks, sendTabAction, closeTabOrWindow } = require('./window.cjs');
 const { installUpdates } = require('./updates.cjs');
 const { refreshIcon } = require('./icon.cjs');
 const { startLocal, stopLocal, folder } = require('./local.cjs');
@@ -200,6 +200,12 @@ function buildMenu() {
       {
         label: t('desktop.menuView'),
         submenu: [
+          { label: t('desktop.newTab'), accelerator: 'CmdOrCtrl+T', click: () => sendTabAction({ type: 'new' }) },
+          { label: t('desktop.closeTab'), accelerator: 'CmdOrCtrl+W', click: () => closeTabOrWindow() },
+          { label: t('desktop.reopenTab'), accelerator: 'CmdOrCtrl+Shift+T', click: () => sendTabAction({ type: 'reopen' }) },
+          { label: t('desktop.nextTab'), click: () => sendTabAction({ type: 'next' }) },
+          { label: t('desktop.prevTab'), click: () => sendTabAction({ type: 'prev' }) },
+          { type: 'separator' },
           { label: t('desktop.reload'), accelerator: 'CmdOrCtrl+R', click: () => pageInFront()?.reload() },
           { label: t('desktop.devTools'), accelerator: 'CmdOrCtrl+Shift+I', click: () => pageInFront()?.toggleDevTools() },
           { type: 'separator' },

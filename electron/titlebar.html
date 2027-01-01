@@ -30,15 +30,124 @@
         border: 0;
         border-radius: 6px;
         background: none;
+        color: inherit;
+        cursor: pointer;
         -webkit-app-region: no-drag;
       }
       button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
       button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-      svg { width: 15px; height: 15px; fill: #1f6350; }
-      svg .task { fill: #c9951c; }
-      .dark svg { fill: #74c2a8; }
-      .dark svg .task { fill: #e6ae58; }
-      #title { overflow: hidden; margin-left: 6px; opacity: 0.8; text-overflow: ellipsis; white-space: nowrap; }
+      #menu svg { width: 15px; height: 15px; fill: #1f6350; }
+      #menu svg .task { fill: #c9951c; }
+      .dark #menu svg { fill: #74c2a8; }
+      .dark #menu svg .task { fill: #e6ae58; }
+      #title { overflow: hidden; margin-inline-start: 6px; opacity: 0.8; text-overflow: ellipsis; white-space: nowrap; }
+      .has-tabs #title { display: none; }
+
+      #tabs {
+        display: none;
+        align-items: flex-end;
+        gap: 2px;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: calc(100% - 76px);
+        height: 36px;
+        margin-inline-start: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .has-tabs #tabs { display: flex; }
+      #tabs::-webkit-scrollbar { display: none; }
+
+      .tb-tab {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 0 1 176px;
+        min-width: 72px;
+        max-width: 200px;
+        height: 30px;
+        padding: 0 5px 0 9px;
+        border: 1px solid transparent;
+        border-bottom: 0;
+        border-start-start-radius: 7px;
+        border-start-end-radius: 7px;
+        opacity: 0.72;
+        cursor: pointer;
+        box-sizing: border-box;
+        -webkit-app-region: no-drag;
+        transition: background 110ms, opacity 110ms;
+      }
+      .tb-tab:hover {
+        opacity: 1;
+        background: color-mix(in srgb, currentColor 9%, transparent);
+      }
+      .tb-tab.on {
+        opacity: 1;
+        height: 31px;
+        border-color: color-mix(in srgb, currentColor 16%, transparent);
+        background: color-mix(in srgb, currentColor 6%, transparent);
+      }
+      .tb-tab.on::before {
+        content: '';
+        position: absolute;
+        inset-inline: 8px;
+        top: 0;
+        height: 2px;
+        border-radius: 0 0 2px 2px;
+        background: #1f6350;
+      }
+      .dark .tb-tab.on::before { background: #74c2a8; }
+      .tb-tab.over { box-shadow: inset 2px 0 0 #1f6350; }
+      .dark .tb-tab.over { box-shadow: inset 2px 0 0 #74c2a8; }
+
+      .tb-ico {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 14px;
+        height: 14px;
+        font-size: 12px;
+        line-height: 1;
+      }
+      .tb-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #1f6350;
+      }
+      .dark .tb-dot { background: #74c2a8; }
+
+      .tb-label {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .tb-close {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        font-size: 14px;
+        line-height: 1;
+        opacity: 0;
+      }
+      .tb-tab:hover .tb-close,
+      .tb-tab.on .tb-close { opacity: 0.72; }
+      .tb-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
+
+      #add-tab {
+        display: none;
+        width: 26px;
+        height: 26px;
+        margin-inline-start: 4px;
+        font-size: 17px;
+        line-height: 1;
+        opacity: 0.78;
+      }
+      .has-tabs #add-tab { display: grid; }
+      #add-tab:hover { opacity: 1; }
     </style>
   </head>
   <body>
@@ -49,6 +158,8 @@
         <path class="task" d="M188 104H224A8 8 0 0 1 232 112V136A44 44 0 0 1 188 180A8 8 0 0 1 180 172V112A8 8 0 0 1 188 104Z" />
       </svg>
     </button>
+    <div id="tabs" role="tablist"></div>
+    <button id="add-tab" type="button">+</button>
     <span id="title"></span>
     <script src="titlebar.js"></script>
   </body>

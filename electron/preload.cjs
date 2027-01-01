@@ -25,6 +25,14 @@ contextBridge.exposeInMainWorld('desktop', {
       return () => ipcRenderer.removeListener('update:progress', heard);
     },
   },
+  tabs: {
+    sync: (payload) => ipcRenderer.send('tabs:sync', payload),
+    onAction: (listen) => {
+      const heard = (_event, action) => listen(action);
+      ipcRenderer.on('tabs:action', heard);
+      return () => ipcRenderer.removeListener('tabs:action', heard);
+    },
+  },
 });
 
 // splash.html began to build the mark when the window opened: the server's page goes on from the same moment.
