@@ -172,4 +172,15 @@ describe('surface', () => {
     surface.zoom(2);
     assert.equal(surface.view.k, 2);
   });
+  it('cancels in-progress strokes and pending ring timer when switching to read-only', () => {
+    surface.settings = { ...START, tool: 'pen', penSeen: true };
+    send('pointerdown', 'pen', 200, 200, 0);
+    send('pointermove', 'pen', 240, 220, 16);
+    surface.mayWrite = false;
+    send('pointermove', 'pen', 280, 240, 32);
+    send('pointerup', 'pen', 280, 240, 48);
+    mock.timers.tick(600);
+    assert.equal(edits.length, 0);
+    assert.ok(rings.every((r) => r === null));
+  });
 });

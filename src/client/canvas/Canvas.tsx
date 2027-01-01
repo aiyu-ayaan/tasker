@@ -90,7 +90,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
   const [percent, setPercent] = useState(100);
   const [panning, setPanning] = useState(false);
   const [space, setSpace] = useState(false);
-  const [readOnly, setReadOnly] = useState(false);
+  const [readOnly, setReadOnly] = useState(true);
   const theme = useStore((s) => s.settings.theme);
   const menu = useMenu();
   const { upload, busy } = useUpload(note.projectId);
@@ -103,6 +103,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
         surface.current?.select([]);
         setWriting(null);
         setRing(null);
+        setRingShown(null);
       }
       return next;
     });
@@ -134,6 +135,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
   };
 
   const writeAt = (at: { x: number; y: number }, id: string | null): void => {
+    if (!may) return;
     const there = id && doc.items.get(id);
     if (there && (there.t === 'text' || there.t === 'sticky')) return setWriting({ id, item: there });
     const s = surface.current!.settings;
@@ -256,19 +258,24 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
 
   const chosen = (): [string, CanvasItem][] => doc.list.filter(([id]) => selected.has(id));
   const remove = (): void => {
+    if (!may) return;
     doc.edit(new Map([...selected].map((id) => [id, null])));
     surface.current?.select([]);
   };
   const paste = (items: CanvasItem[], off = 24): void => {
+    if (!may) return;
     let z = doc.top;
     const edit: Edit = new Map(items.map((i) => [itemId(), { ...moved(i, off, off), z: z++ }]));
     doc.edit(edit);
     change({ tool: 'select' });
     surface.current?.select(edit.keys());
   };
-  const recolor = (color: string): void =>
+  const recolor = (color: string): void => {
+    if (!may) return;
     doc.edit(new Map(chosen().flatMap(([id, i]) => ('color' in i && !(i.t === 'sticky' && !color) ? [[id, { ...i, color }] as const] : []))));
+  };
   const lay = (front: boolean): void => {
+    if (!may) return;
     const all = chosen();
     const lowest = Math.min(0, ...doc.list.map(([, i]) => i.z));
     doc.edit(new Map(all.map(([id, i], n) => [id, { ...i, z: front ? doc.top + n : lowest - all.length + n }])));
@@ -280,8 +287,9 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
   const focus = (): void => void requestAnimationFrame(() => document.activeElement === document.body && box.current?.focus({ preventScroll: true }));
 
   const addImages = async (list: FileList | File[] | null, at = surface.current!.middle): Promise<void> => {
+    if (!may) return;
     const done = await upload(list);
-    if (!done.length) return;
+    if (!done.length || !surface.current?.mayWrite) return;
     let [z, x, y] = [doc.top, at.x, at.y];
     // Not exactly onto the last one, which would be hidden then.
     while (doc.list.some(([, i]) => i.t === 'image' && Math.abs(i.x + i.w / 2 - x) < 12 && Math.abs(i.y + i.h / 2 - y) < 12)) [x, y] = [x + 24, y + 24];
@@ -295,6 +303,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
     doc.edit(edit);
   };
   const addCard = (to: string): void => {
+    if (!may) return;
     const { x, y } = surface.current!.middle;
     const id = itemId();
     doc.edit(new Map([[id, { t: 'card', z: doc.top, x: x - 130, y: y - 28, w: 260, h: 56, to }]]));
@@ -402,7 +411,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
   };
 
   const finish = (text: string, h: number): void => {
-    if (!writing) return;
+    if (!writing || !may) return;
     focus();
     const { id, item } = writing;
     setWriting(null);
@@ -417,7 +426,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
 
   return (
     <div
-      className={`cv paper-${kind} tool-${shownTool} bar-${settings.bar}${panning ? ' panning' : ''}`}
+      className={`cv paper-${kind} tool-${shownTool} bar-${settings.bar}${panning ? ' panning' : ''}${!may ? ' read-only' : ''}`}
       ref={box}
       tabIndex={0}
       role="application"
@@ -510,9 +519,6 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
                 <Button label={tx('canvas.bar')} menu onClick={(e) => menu.openAt(e.currentTarget, BARS.map((bar) => ({ label: tx(`canvas.bar.${bar}`), check: bar === settings.bar, onSelect: () => change({ bar }) })))}>
                   {CV_ICON.bar}
                 </Button>
-                <Button on={false} label={tx('canvas.readOnly')} onClick={toggleReadOnly}>
-                  {CV_ICON.unlock}
-                </Button>
                 <i />
                 <Button label={tx('canvas.undo')} disabled={!doc.canUndo} onClick={() => doc.undo()}>
                   {CV_ICON.undo}
@@ -527,32 +533,44 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
               <Button on label={tx('canvas.hand')} onClick={() => box.current?.focus({ preventScroll: true })}>
                 {CV_ICON.hand}
               </Button>
-              {canEdit && (
-                <>
-                  <i />
-                  <Button on label={tx('canvas.editMode')} onClick={toggleReadOnly}>
-                    {CV_ICON.lock}
-                  </Button>
-                </>
-              )}
             </div>
           )}
         </div>
       )}
       {ringShown && may && <Ring key={`${ringShown.x} ${ringShown.y}`} pen={ringShown} closing={!ring} closed={() => setRingShown(null)} at={ringAt(ringShown, box.current!.clientWidth, box.current!.clientHeight)} scale={ringScale(box.current!.clientWidth, box.current!.clientHeight)} settings={settings} change={change} pick={pick} doc={doc} close={() => (setRing(null), box.current!.focus({ preventScroll: true }))} guard={guard} />}
-      <div className="cv-zoom" {...guard}>
-        <Button label={tx('canvas.zoomOut')} disabled={percent <= MIN_ZOOM * 100} onClick={() => surface.current?.zoom(surface.current.view.k * 0.8)}>
-          −
-        </Button>
-        <button className="cv-percent" title={tx('canvas.zoomReset')} aria-label={tx('canvas.zoomReset')} onClick={() => surface.current?.zoom(1)}>
-          {percent} %
-        </button>
-        <Button label={tx('canvas.zoomIn')} disabled={percent >= MAX_ZOOM * 100} onClick={() => surface.current?.zoom(surface.current.view.k * 1.25)}>
-          +
-        </Button>
-        <Button label={tx('canvas.zoomAll')} onClick={() => surface.current?.showAll()}>
-          {CV_ICON.all}
-        </Button>
+      <div className="cv-top" {...guard}>
+        {doc.state === 'ready' &&
+          (canEdit ? (
+            <button
+              className={`cv-lock ${readOnly ? 'on' : ''}`}
+              title={tx(readOnly ? 'canvas.editMode' : 'canvas.readOnly')}
+              aria-label={tx(readOnly ? 'canvas.editMode' : 'canvas.readOnly')}
+              aria-pressed={readOnly}
+              onClick={toggleReadOnly}
+            >
+              {readOnly ? CV_ICON.lock : CV_ICON.unlock}
+              <span>{tx(readOnly ? 'canvas.readOnlyShort' : 'canvas.lock')}</span>
+            </button>
+          ) : (
+            <span className="cv-lock on readonly-badge" aria-label={tx('canvas.readOnly')}>
+              {CV_ICON.lock}
+              <span>{tx('canvas.readOnlyShort')}</span>
+            </span>
+          ))}
+        <div className="cv-zoom">
+          <Button label={tx('canvas.zoomOut')} disabled={percent <= MIN_ZOOM * 100} onClick={() => surface.current?.zoom(surface.current.view.k * 0.8)}>
+            −
+          </Button>
+          <button className="cv-percent" title={tx('canvas.zoomReset')} aria-label={tx('canvas.zoomReset')} onClick={() => surface.current?.zoom(1)}>
+            {percent} %
+          </button>
+          <Button label={tx('canvas.zoomIn')} disabled={percent >= MAX_ZOOM * 100} onClick={() => surface.current?.zoom(surface.current.view.k * 1.25)}>
+            +
+          </Button>
+          <Button label={tx('canvas.zoomAll')} onClick={() => surface.current?.showAll()}>
+            {CV_ICON.all}
+          </Button>
+        </div>
       </div>
       <input
         ref={files}

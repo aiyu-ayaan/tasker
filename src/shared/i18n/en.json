@@ -813,6 +813,8 @@
   "canvas.bar.right": "Right",
   "canvas.bar.bottom": "Bottom",
   "canvas.readOnly": "Read-only mode",
+  "canvas.readOnlyShort": "Read-only",
+  "canvas.lock": "Lock",
   "canvas.editMode": "Switch to edit mode",
   "canvas.closeRing": "Close the tools",
   "canvas.paper.blank": "Blank",

@@ -80,7 +80,25 @@ const NO_ACTION: Action = { move: () => {}, up: () => {}, cancel: () => {} };
 export class Surface {
   view: View = { x: 0, y: 0, k: 1 };
   settings: Settings = START;
-  mayWrite = false;
+  private _mayWrite = false;
+  get mayWrite(): boolean {
+    return this._mayWrite;
+  }
+  set mayWrite(on: boolean) {
+    if (this._mayWrite === on) return;
+    this._mayWrite = on;
+    if (!on) {
+      clearTimeout(this.holding);
+      this.still = null;
+      this.rubber = null;
+      this.draws = null;
+      this.loop = null;
+      for (const a of this.actions.values()) a.cancel();
+      this.actions.clear();
+      if (this.selected.size) this.select([]);
+      this.look('live');
+    }
+  }
   /** What others are drawing right now. */
   drawing: () => Ink[] = () => [];
   ruler: { x: number; y: number; angle: number } | null = null;
@@ -315,7 +333,7 @@ export class Surface {
     this.setView({ k: to, x: b.x + b.w / 2 - this.width / 2 / to, y: b.y + b.h / 2 - this.height / 2 / to });
   }
   private wheel(e: WheelEvent): void {
-    if ((e.target as Element).closest('.cv-bar, .cv-ring, .cv-ruler, textarea')) return;
+    if ((e.target as Element).closest('.cv-bar, .cv-top, .cv-ring, .cv-ruler, textarea')) return;
     e.preventDefault();
     const unit = e.deltaMode === 1 ? 24 : e.deltaMode === 2 ? this.height : 1;
     const [dx, dy] = [e.deltaX * unit, e.deltaY * unit];
