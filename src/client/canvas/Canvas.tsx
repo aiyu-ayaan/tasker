@@ -16,7 +16,7 @@ import { refLabel, useRefResolver } from '../ui/refs.js';
 import { CARD_ICON, CV_ICON, SHAPE_ICON } from './icons.js';
 import { CanvasDoc, itemId, type Edit } from './doc.js';
 import { Others } from './others.js';
-import { BARS, MAX_ZOOM, MIN_ZOOM, onRing, RING, ringAt, ringScale, RULER_HALF, START, Surface, type InkTool, type Settings, type Tool, type View } from './surface.js';
+import { activeTool, BARS, isSpacePanTarget, MAX_ZOOM, MIN_ZOOM, onRing, RING, ringAt, ringScale, RULER_HALF, START, Surface, type InkTool, type Settings, type Tool, type View } from './surface.js';
 import './canvas.css';
 
 const SETTINGS_KEY = 'tasker.canvasTools';
@@ -89,6 +89,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
   if (ring && ring !== ringShown) setRingShown(ring);
   const [percent, setPercent] = useState(100);
   const [panning, setPanning] = useState(false);
+  const [space, setSpace] = useState(false);
   const theme = useStore((s) => s.settings.theme);
   const menu = useMenu();
   const { upload, busy } = useUpload(note.projectId);
@@ -199,6 +200,40 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
     s.look();
   }, [settings, may]);
   useEffect(() => surface.current?.themed(), [theme]);
+  useEffect(() => {
+    const set = (on: boolean): void => {
+      if (surface.current) surface.current.space = on;
+      setSpace(on);
+    };
+    const down = (e: KeyboardEvent): void => {
+      if ((e.key !== ' ' && e.code !== 'Space') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!isSpacePanTarget(e.target, box.current)) return;
+      e.preventDefault();
+      if (!e.repeat) set(true);
+    };
+    const up = (e: KeyboardEvent): void => {
+      if (e.key !== ' ' && e.code !== 'Space') return;
+      if (!surface.current?.space) return;
+      e.preventDefault();
+      set(false);
+    };
+    const clear = (): void => {
+      if (surface.current?.space) set(false);
+    };
+    const vis = (): void => {
+      if (document.hidden) clear();
+    };
+    window.addEventListener('keydown', down, true);
+    window.addEventListener('keyup', up, true);
+    window.addEventListener('blur', clear);
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      window.removeEventListener('keydown', down, true);
+      window.removeEventListener('keyup', up, true);
+      window.removeEventListener('blur', clear);
+      document.removeEventListener('visibilitychange', vis);
+    };
+  }, []);
   // What somebody else has deleted is not selected any more.
   useEffect(() => {
     if ([...selected].some((id) => !doc.items.has(id))) surface.current?.select([...selected].filter((id) => doc.items.has(id)));
@@ -286,10 +321,6 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
       e.preventDefault();
       e.stopPropagation();
     };
-    if (e.key === ' ' && e.target === box.current) {
-      s.space = true;
-      return done();
-    }
     if (mod && (k === '=' || k === '+' || k === '-' || k === '0')) {
       s.zoom(k === '0' ? 1 : s.view.k * (k === '-' ? 0.8 : 1.25));
       return done();
@@ -369,19 +400,16 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
   };
 
   const say = doc.state === 'loading' ? tx('canvas.loading') : doc.state === 'failed' ? tx('canvas.failed') : doc.state === 'locked' ? tx('canvas.locked') : null;
-  const tool = settings.tool;
+  const shownTool = activeTool(settings.tool, may, space);
 
   return (
     <div
-      className={`cv paper-${kind} tool-${may ? tool : 'hand'} bar-${settings.bar}${panning ? ' panning' : ''}`}
+      className={`cv paper-${kind} tool-${shownTool} bar-${settings.bar}${panning ? ' panning' : ''}`}
       ref={box}
       tabIndex={0}
       role="application"
       aria-label={tx('canvas.surface')}
       onKeyDown={keys}
-      onKeyUp={(e) => {
-        if (e.key === ' ' && surface.current) surface.current.space = false;
-      }}
       onPaste={pasted}
       onCopy={copy(false)}
       onCut={copy(true)}
@@ -435,7 +463,7 @@ function Board({ doc, note, canWrite, live: page }: { doc: CanvasDoc; note: Note
           />
           <div className="cv-tools">
             {TOOLS.map((t) => (
-              <Button key={t.tool} on={tool === t.tool} label={`${tx(`canvas.${t.tool}`)} (${t.key})`} onClick={() => pick(t.tool)}>
+              <Button key={t.tool} on={shownTool === t.tool} label={`${tx(`canvas.${t.tool}`)} (${t.key})`} onClick={() => pick(t.tool)}>
                 {CV_ICON[t.tool]}
               </Button>
             ))}

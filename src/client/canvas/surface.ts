@@ -749,3 +749,14 @@ export const onRing = (i: number, n: number, r: number): Pt => {
   const a = (i / n) * 2 * Math.PI - Math.PI / 2;
   return { x: r * Math.cos(a), y: r * Math.sin(a) };
 };
+/** Whether pressing Space on `target` should switch to the hand tool instead of typing or activating another control. */
+export const isSpacePanTarget = (target: EventTarget | null, box: Node | null): boolean => {
+  if (!target || typeof target !== 'object') return true;
+  const el = target as Partial<Element>;
+  if (typeof el.closest !== 'function') return true;
+  if (el.closest('textarea, input, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="menu"], .menu')) return false;
+  if (box && typeof box.contains === 'function' && box.contains(target as Node)) return true;
+  return el.tagName === 'BODY' || el.tagName === 'HTML';
+};
+/** Which tool is active on screen right now. */
+export const activeTool = (tool: Tool, mayWrite: boolean, space: boolean): Tool => (!mayWrite || space ? 'hand' : tool);

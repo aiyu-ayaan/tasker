@@ -24,7 +24,7 @@ Object.assign(globalThis, {
     disconnect(): void {}
   },
 });
-const { onRing, RING, ringAt, ringScale, START, Surface } = await import('./surface.js');
+const { activeTool, isSpacePanTarget, onRing, RING, ringAt, ringScale, START, Surface } = await import('./surface.js');
 Object.assign(globalThis, { window: { devicePixelRatio: 1 } });
 
 describe('surface', () => {
@@ -134,5 +134,28 @@ describe('surface', () => {
     send('pointerup', 'mouse', 120, 120, 152);
     assert.deepEqual(pans, [true, false]);
     assert.equal(edits.length, 0);
+  });
+  it('switches to hand on Space everywhere on the canvas, but not in text fields', () => {
+    const inside = new Set<object>();
+    const board = { contains: (n: Node | null) => !!n && inside.has(n) } as unknown as Node;
+    const makeEl = (tagName: string, match: string | null = null, inBoard = false) => {
+      const el = { tagName, closest: (sel: string) => (match && sel.includes(match) ? el : null) };
+      if (inBoard) inside.add(el);
+      return el as unknown as EventTarget;
+    };
+
+    assert.equal(isSpacePanTarget(makeEl('DIV', null, true), board), true);
+    assert.equal(isSpacePanTarget(makeEl('BUTTON', null, true), board), true);
+    assert.equal(isSpacePanTarget(makeEl('BODY'), board), true);
+    assert.equal(isSpacePanTarget(null, board), true);
+    assert.equal(isSpacePanTarget(makeEl('TEXTAREA', 'textarea', true), board), false);
+    assert.equal(isSpacePanTarget(makeEl('INPUT', 'input', true), board), false);
+    assert.equal(isSpacePanTarget(makeEl('DIV', '[contenteditable]', false), board), false);
+    assert.equal(isSpacePanTarget(makeEl('BUTTON', null, false), board), false);
+
+    assert.equal(activeTool('pen', true, false), 'pen');
+    assert.equal(activeTool('pen', true, true), 'hand');
+    assert.equal(activeTool('eraser', true, true), 'hand');
+    assert.equal(activeTool('pen', false, false), 'hand');
   });
 });
