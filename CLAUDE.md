@@ -51,6 +51,8 @@ pnpm only (hoisted linker, because the repo may sit on NTFS).
 
 ## Rules
 
+- Emulator tests with Forma always start the device with a visible window (`start_device` with `mode: window`), never
+  headless: the owner watches. Sub-agents get this in their prompt.
 - Every project has an owner (`resource_owner`). `guard` in `src/server/access.ts` refuses requests that name
   things the person has no role for (`view`, `edit`, `owner`; `null` user = guest); a new data route must be added to `ROUTES` there or it answers 404. Whatever lists things
   takes a `Scope`; whatever publishes an event names its `Audience`, and `heard` decides who gets it.
