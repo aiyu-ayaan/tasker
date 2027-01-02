@@ -207,12 +207,15 @@ private fun IconSearch(p: Project, set: (String?) -> Unit) {
     // `null`: icons with colours of their own.
     var tint by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Said here: the snackbar lies behind the sheet.
+    var failed by remember { mutableStateOf<String?>(null) }
     // Icons of one colour are drawn in `currentColor`.
     fun painted(svg: String): ByteArray = (tint?.let { svg.replace("currentColor", it) } ?: svg).encodeToByteArray()
     fun run(what: suspend () -> Unit) {
         if (busy) return
         busy = true
-        shell.scope.attempt(shell) { try { what() } finally { busy = false } }
+        failed = null
+        shell.scope.launch { try { what() } catch (e: ApiException) { failed = e.message } finally { busy = false } }
     }
     suspend fun take(bytes: ByteArray) = set(uploadPicture(context, shell, bytes, p.id).id)
     suspend fun look(words: String) { found = words to shell.tasker.api.icons(words, tint == null) }
@@ -234,6 +237,7 @@ private fun IconSearch(p: Project, set: (String?) -> Unit) {
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
         trailingIcon = { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else IconButton(search) { Icon(Icons.Rounded.Search, stringResource(R.string.search_icons)) } },
     )
+    failed?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         FilterChip(tint == null, { choose(null) }, { Text(stringResource(R.string.colourful)) })
         val label = stringResource(R.string.icon_colour)

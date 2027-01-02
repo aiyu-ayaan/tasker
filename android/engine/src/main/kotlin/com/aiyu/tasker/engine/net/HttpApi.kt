@@ -11,7 +11,8 @@ internal class HttpApi(private val http: Http) : TaskerApi {
     override suspend fun preview(url: String): LinkPreview? = http.get<PreviewAnswer>("/api/preview?url=${part(url)}").preview
     override suspend fun icons(query: String, colorful: Boolean): List<FoundIcon> = list("/api/icons?q=${part(query)}&colorful=${if (colorful) 1 else 0}", "icons")
     override suspend fun picture(url: String): ByteArray = http.answer(http.request("/api/picture?url=${part(url)}").build()) {
-        if (!it.isSuccessful) throw ApiException("HTTP ${it.code}", it.code)
+        // The server says why, as with every other request.
+        if (!it.isSuccessful) throw ApiException(runCatching { Json.parseToJsonElement(it.body.string()).jsonObject.getValue("error").jsonPrimitive.content }.getOrDefault("HTTP ${it.code}"), it.code)
         it.body.bytes()
     }
     override suspend fun tokens(): List<ApiToken> = list("/api/tokens", "tokens")
