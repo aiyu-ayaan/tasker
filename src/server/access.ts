@@ -239,7 +239,13 @@ const LOOKUP = `
 type Ref = { id: string; project: string | null; kind: string };
 
 /** What the ids are and which project they belong to. An id nobody knows is left out. */
-const refsOf = (ctx: DbCtx, ids: Iterable<string>): Ref[] => ctx.sqlite.prepare(LOOKUP).all(JSON.stringify([...ids])) as Ref[];
+const refsOf = (ctx: DbCtx, ids: Iterable<string>): Ref[] => {
+  let lookup = lookups.get(ctx.sqlite);
+  if (!lookup) lookups.set(ctx.sqlite, (lookup = ctx.sqlite.prepare(LOOKUP)));
+  return lookup.all(JSON.stringify([...ids])) as Ref[];
+};
+/** Every request asks this, and preparing it takes longer than running it. */
+const lookups = new WeakMap<DbCtx['sqlite'], ReturnType<DbCtx['sqlite']['prepare']>>();
 
 const roleOn = (ctx: DbCtx, who: Viewer, ref: Ref): Role | null =>
   !ref.project
