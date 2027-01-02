@@ -108,7 +108,7 @@ const PAGE_MAX = 3 * 1024 * 1024;
 const IMAGE_MAX = 600 * 1024;
 
 /** Follows a few redirects; each step is checked like the first. */
-async function follow(get: Get, start: URL, accept: string, max: number, whole: boolean, signal: AbortSignal): Promise<{ url: URL; res: Fetched } | null> {
+export async function follow(get: Get, start: URL, accept: string, max: number, whole: boolean, signal: AbortSignal): Promise<{ url: URL; res: Fetched } | null> {
   let url = start;
   for (let i = 0; i < 5; i++) {
     if (!/^https?:$/.test(url.protocol) || url.username || url.password || (url.port && !['80', '443'].includes(url.port))) return null;

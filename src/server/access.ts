@@ -298,6 +298,8 @@ export const ROUTES: Record<string, Role | 'self'> = {
   'GET /events': 'self',
   'POST /ai': 'edit',
   'GET /preview': 'self',
+  'GET /icons': 'self',
+  'GET /picture': 'self',
   // Runs on the owner's computer.
   'POST /godot/refine': 'owner',
   'POST /godot/status': 'self',

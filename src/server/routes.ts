@@ -2,6 +2,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { stream, streamSSE } from 'hono/streaming';
 import { aiBody, type AiLine } from '../shared/ai.js';
 import { AiFailed, AiRefused, askAi } from './ai.js';
+import { pictureAt, searchIcons } from './iconSearch.js';
 import { previewOf } from './preview.js';
 import { aiOn, aiState, takePrompt } from './aiLimits.js';
 import {
@@ -400,6 +401,38 @@ export function dataRoutes(
     } finally {
       looking--;
     }
+  });
+
+  /* ---------------------------------------------- Icons from elsewhere */
+
+  let fetching = 0;
+  const limited = async <T>(c: Context, what: () => Promise<T>): Promise<T | Response> => {
+    if (fetching >= 8) return c.json({ error: tx('index.invalidRequest') }, 429);
+    fetching++;
+    try {
+      return await what();
+    } finally {
+      fetching--;
+    }
+  };
+  app.get('/icons', async (c) => {
+    const q = c.req.query('q')?.trim() ?? '';
+    if (!q || q.length > 100) return c.json({ error: tx('index.invalidRequest') }, 400);
+    return limited(c, async () => c.json({ icons: (await searchIcons(q)) ?? [] }));
+  });
+  /** The bytes behind an address, for the client to make a picture of. Never shown from here: it may be an SVG with scripts. */
+  app.get('/picture', async (c) => {
+    const url = c.req.query('url') ?? '';
+    if (!url || url.length > 2000) return c.json({ error: tx('index.invalidRequest') }, 400);
+    return limited(c, async () => {
+      const found = await pictureAt(url);
+      if (!found) return c.json({ error: tx('routes.noImageReceived') }, 404);
+      c.header('content-type', found.type);
+      c.header('content-disposition', 'attachment');
+      c.header('content-security-policy', "default-src 'none'; sandbox");
+      c.header('x-content-type-options', 'nosniff');
+      return c.body(new Uint8Array(found.bytes));
+    });
   });
 
   app.get('/graph/:id', (c) => c.json(getGraph(ctx, c.req.param('id'))));
