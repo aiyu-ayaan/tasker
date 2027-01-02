@@ -439,6 +439,12 @@ This fork takes that one-person tool and opens it to several people and more dev
 
 </details>
 
+## Acknowledgements
+
+The icon search for projects is powered by [Iconify](https://iconify.design), a free service that brings many open
+icon sets together. Every set has its own author and licence: look it up at
+[icon-sets.iconify.design](https://icon-sets.iconify.design) before you use an icon outside your own Tasker.
+
 ## License
 
 [MIT](LICENSE). Original work © 2026 [tomate_salat](https://github.com/tomate-salat).
