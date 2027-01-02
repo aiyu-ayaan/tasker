@@ -1,3 +1,31 @@
+## v1.0.5 (2027-01-02)
+
+- !fix: release
+- chore: update the list of AI services
+- fix(web): a tap on a day of the activity shows its count (#106)
+- fix(web): a slow answer after an update no longer leaves the page on the splash screen
+- feat(android): account becomes a profile page with stats and the graph, the form opens with Edit profile (#106)
+- style(web): the labels of the graph sit closer to it (#106)
+- feat(web): graph with the kinds of work on the profile (#106)
+- feat(server): store who finished a task or milestone and who made a page, the profile counts one's own work (#106)
+- refactor(web): the profile uses strings that are translated already (#106)
+- feat(web): account becomes a profile page with stats, the form opens with Edit profile (#106)
+- feat(server): numbers for the profile page, GET /api/profile (#106)
+- fix(android): say inside the sheet why an icon or address failed (#105)
+- feat(android): colourful icons or a colour of choice (#105)
+- feat(web): colourful icons or a colour of choice, fetched in batches by the server (#105)
+- docs: emulator tests with Forma start with a visible window
+- feat(android): search free icons or paste an image address for a project icon (#105)
+- docs: acknowledge Iconify (#105)
+- fix(server): let the page show the thumbnails of found icons (#105)
+- feat(web): search free icons or paste an image address for a project icon (#105)
+- feat(server): search free icons and fetch a picture from an address (#105)
+- perf(server): read only what counting needs for the burnup log, not the whole database (#104)
+- perf(docker): check the health with bash instead of starting node every 30 seconds (#103)
+- perf(server): prepare the access lookup once instead of for every request (#103)
+- perf(live): keep canvas strokes from checking everybody's access again (#103)
+- perf(server): keep canvas strokes and reads from loading the whole database for the burnup log (#103)
+
 ## v1.0.4 (2027-01-01)
 
 - !fix: release
