@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useBackClose } from '../back.js';
 import { make, useStore } from '../store.js';
 import { CoverSlot, IconPicks } from './Cards.js';
+import { IconSearch } from './IconSearch.js';
 import { tx } from '../../shared/i18n/index.js';
 
 /**
@@ -107,6 +108,7 @@ export function MarksDialog({
             <span className="hint">{tx('dialogs.iconOfTheProject')}</span>
           </div>
           <IconPicks project={project} />
+          <IconSearch project={project} />
         </>
       )}
       {project && (

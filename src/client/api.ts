@@ -378,6 +378,13 @@ export const api = {
   setDwell: (patch: Partial<Omit<DwellAdmin, 'hasSignKey'>> & { signKey?: string | null }) => request<DwellAdmin>('/api/admin/dwell', { method: 'PATCH', body: JSON.stringify(patch) }),
 
   preview: (url: string) => request<{ preview: Preview | null }>(`/api/preview?url=${encodeURIComponent(url)}`),
+  icons: (q: string) => request<{ icons: string[] }>(`/api/icons?q=${encodeURIComponent(q)}`),
+  /** The bytes behind an address, fetched by the server. */
+  pictureAt: async (url: string): Promise<Blob> => {
+    const res = await fetch(`/api/picture?url=${encodeURIComponent(url)}`);
+    if (!res.ok) throw new ApiError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? res.statusText, res.status);
+    return res.blob();
+  },
   ai: () => request<AiAdmin>('/api/admin/ai'),
   setAi: (on: boolean) => request<AiAdmin>('/api/admin/ai', { method: 'PATCH', body: JSON.stringify({ on }) }),
   addAiProvider: (p: z.input<typeof aiProviderBody>) => post<AiAdmin>('/api/admin/ai/providers', p),

@@ -1430,6 +1430,8 @@
   "dialogs.couldNotCreate": "Could not create",
   "dialogs.iconCoverMarks": "Icon, cover image and marks",
   "dialogs.iconOfTheProject": "Icon of the project – an image here stands before its name instead of the emoji. Upload one, or choose one of the gallery below.",
+  "cards.searchIcons": "Search free icons, or paste an image address",
+  "cards.noIconsFound": "No icons found",
   "dialogs.forTheProjectTheEmoji": "For the project “{0}”. The emoji of a mark stands before the title, every task can have one mark.",
   "dialogs.coverImageOfTheProject": "Cover image of the project – applies to every card that has none of its own, via mark or via section. The marks below override it.",
   "dialogs.theImageOnTheRight": "The image on the right is the cover default: it applies to cards with this mark, beats project and section, and is overridden by the task.",

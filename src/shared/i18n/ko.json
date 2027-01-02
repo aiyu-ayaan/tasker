@@ -1430,6 +1430,8 @@
   "dialogs.couldNotCreate": "생성할 수 없습니다.",
   "dialogs.iconCoverMarks": "아이콘, 표지 이미지 및 마크",
   "dialogs.iconOfTheProject": "프로젝트 아이콘 – 여기에서는 이모티콘 대신 이름 앞에 이미지가 표시됩니다. 하나를 업로드하거나 아래 갤러리 중 하나를 선택하세요.",
+  "cards.searchIcons": "무료 아이콘 검색 또는 이미지 주소 붙여넣기",
+  "cards.noIconsFound": "아이콘을 찾을 수 없습니다",
   "dialogs.forTheProjectTheEmoji": "\"{0}\" 프로젝트의 경우. 마크의 이모티콘은 제목 앞에 표시되며, 모든 작업에는 하나의 마크가 있을 수 있습니다.",
   "dialogs.coverImageOfTheProject": "프로젝트의 표지 이미지 – 비아 마크 또는 비아 섹션을 포함하지 않는 모든 카드에 적용됩니다. 아래 표시가 이를 무시합니다.",
   "dialogs.theImageOnTheRight": "오른쪽 이미지는 표지 기본값입니다. 이 표시가 있는 카드에 적용되고, 프로젝트 및 섹션을 능가하며, 작업에 의해 재정의됩니다.",

@@ -1430,6 +1430,8 @@
   "dialogs.couldNotCreate": "Oluşturulamadı",
   "dialogs.iconCoverMarks": "Simge, kapak resmi ve işaretler",
   "dialogs.iconOfTheProject": "Projenin simgesi – burada emoji yerine adının önünde bir resim duruyor. Bir tane yükleyin veya aşağıdaki galeriden birini seçin.",
+  "cards.searchIcons": "Ücretsiz simge ara veya bir resim adresi yapıştır",
+  "cards.noIconsFound": "Simge bulunamadı",
   "dialogs.forTheProjectTheEmoji": "“{0}” projesi için. Bir işaretin emojisi başlığın önünde duruyor, her görevin bir işareti olabilir.",
   "dialogs.coverImageOfTheProject": "Projenin kapak resmi – kendine ait olmayan, işaretli veya bölümlü her kart için geçerlidir. Aşağıdaki işaretler onu geçersiz kılar.",
   "dialogs.theImageOnTheRight": "Sağdaki resim kapak varsayılanıdır: bu işarete sahip kartlar için geçerlidir, projeyi ve bölümü geçer ve görev tarafından geçersiz kılınır.",

@@ -1430,6 +1430,8 @@
   "dialogs.couldNotCreate": "Konnte nicht erstellt werden",
   "dialogs.iconCoverMarks": "Symbol, Titelbild und Markierungen",
   "dialogs.iconOfTheProject": "Symbol des Projekts – ein Bild hier steht vor dem Namen statt des Emojis. Lade eines hoch oder wähle eines aus der Galerie unten.",
+  "cards.searchIcons": "Freie Icons suchen oder Bildadresse einfügen",
+  "cards.noIconsFound": "Keine Icons gefunden",
   "dialogs.forTheProjectTheEmoji": "Für das Projekt „{0}“. Das Emoji einer Markierung steht vor dem Titel, jede Aufgabe kann eine Markierung haben.",
   "dialogs.coverImageOfTheProject": "Titelbild des Projekts – gilt für jede Karte ohne eigenes Bild, über Markierung oder über Abschnitt. Die Markierungen unten überschreiben es.",
   "dialogs.theImageOnTheRight": "Das Bild rechts ist der Titelbild-Standard: Es gilt für Karten mit dieser Markierung, schlägt Projekt und Abschnitt und wird von der Aufgabe überschrieben.",

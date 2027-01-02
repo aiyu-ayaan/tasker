@@ -659,6 +659,18 @@
   object-fit: cover;
 }
 
+.icon-search {
+  margin-bottom: 12px;
+}
+
+.icon-search .icon-picks {
+  margin: 8px 0 0;
+}
+
+.icon-search .icon-picks img {
+  object-fit: contain;
+}
+
 .cover-slot-pic.empty {
   border-style: dashed;
 }

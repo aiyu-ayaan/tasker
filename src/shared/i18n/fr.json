@@ -1430,6 +1430,8 @@
   "dialogs.couldNotCreate": "Impossible de créer",
   "dialogs.iconCoverMarks": "Icône, image de couverture et marques",
   "dialogs.iconOfTheProject": "Icône du projet – une image ici se trouve devant son nom à la place de l'emoji. Téléchargez-en un ou choisissez l'une des galeries ci-dessous.",
+  "cards.searchIcons": "Chercher des icônes gratuites ou coller l’adresse d’une image",
+  "cards.noIconsFound": "Aucune icône trouvée",
   "dialogs.forTheProjectTheEmoji": "Pour le projet « {0} ». L'emoji d'une marque précède le titre, chaque tâche peut avoir une marque.",
   "dialogs.coverImageOfTheProject": "Image de couverture du projet – s’applique à chaque carte qui n’en a pas, via une marque ou via une section. Les marques ci-dessous le remplacent.",
   "dialogs.theImageOnTheRight": "L'image de droite est l'image par défaut de la couverture : elle s'applique aux cartes portant cette marque, bat le projet et la section, et est remplacée par la tâche.",
