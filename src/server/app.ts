@@ -145,7 +145,8 @@ export function buildApp(
         scriptSrc: ["'self'", "'unsafe-eval'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://esm.sh'],
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        // Thumbnails of the icon search (`IconSearch.tsx`) come from Iconify itself.
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://api.iconify.design'],
         connectSrc: ["'self'", 'data:', 'blob:', 'https://esm.sh', 'https://api.github.com', () => dwellOrigin(ctx) ?? ''],
         workerSrc: ["'self'", 'blob:'],
         objectSrc: ["'none'"],
