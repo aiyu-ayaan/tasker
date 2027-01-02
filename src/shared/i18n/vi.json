@@ -1432,6 +1432,8 @@
   "dialogs.iconOfTheProject": "Biểu tượng của dự án – ảnh tại đây sẽ đứng trước tên dự án thay cho emoji. Tải lên một ảnh, hoặc chọn từ thư viện bên dưới.",
   "cards.searchIcons": "Tìm biểu tượng miễn phí hoặc dán địa chỉ ảnh",
   "cards.noIconsFound": "Không tìm thấy biểu tượng",
+  "cards.colourful": "Nhiều màu",
+  "cards.iconColour": "Màu biểu tượng",
   "dialogs.forTheProjectTheEmoji": "Dành cho dự án “{0}”. Emoji của đánh dấu đứng trước tiêu đề, mỗi tác vụ có thể có một đánh dấu.",
   "dialogs.coverImageOfTheProject": "Ảnh bìa của dự án – áp dụng cho mọi thẻ không có ảnh bìa riêng qua đánh dấu hoặc qua mục. Các đánh dấu bên dưới sẽ ghi đè lên ảnh này.",
   "dialogs.theImageOnTheRight": "Ảnh ở bên phải là ảnh bìa mặc định: áp dụng cho các thẻ có đánh dấu này, ưu tiên hơn dự án và mục, và bị ghi đè bởi tác vụ.",

@@ -1432,6 +1432,8 @@
   "dialogs.iconOfTheProject": "Ícone do projeto – uma imagem aqui está antes do nome em vez do emoji. Faça upload de um ou escolha uma das galerias abaixo.",
   "cards.searchIcons": "Busque ícones grátis ou cole o endereço de uma imagem",
   "cards.noIconsFound": "Nenhum ícone encontrado",
+  "cards.colourful": "Coloridos",
+  "cards.iconColour": "Cor do ícone",
   "dialogs.forTheProjectTheEmoji": "Para o projeto “{0}”. O emoji de uma marca fica antes do título, cada tarefa pode ter uma marca.",
   "dialogs.coverImageOfTheProject": "Imagem de capa do projeto – aplica-se a todo cartão que não possua, via marca ou via seção. As marcas abaixo substituem isso.",
   "dialogs.theImageOnTheRight": "A imagem à direita é o padrão da capa: aplica-se a cartões com esta marca, supera projeto e seção e é substituída pela tarefa.",

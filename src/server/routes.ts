@@ -418,7 +418,11 @@ export function dataRoutes(
   app.get('/icons', async (c) => {
     const q = c.req.query('q')?.trim() ?? '';
     if (!q || q.length > 100) return c.json({ error: tx('index.invalidRequest') }, 400);
-    return limited(c, async () => c.json({ icons: (await searchIcons(q)) ?? [] }));
+    return limited(c, async () => {
+      // Without a word about it the colourful ones.
+      const icons = await searchIcons(q, c.req.query('colorful') !== '0');
+      return icons ? c.json({ icons }) : c.json({ error: tx('routes.noImageReceived') }, 502);
+    });
   });
   /** The bytes behind an address, for the client to make a picture of. Never shown from here: it may be an SVG with scripts. */
   app.get('/picture', async (c) => {

@@ -1432,6 +1432,8 @@
   "dialogs.iconOfTheProject": "Icona del progetto: qui c'è un'immagine prima del nome invece dell'emoji. Caricane uno o scegline uno dalla gallery qui sotto.",
   "cards.searchIcons": "Cerca icone gratuite o incolla l’indirizzo di un’immagine",
   "cards.noIconsFound": "Nessuna icona trovata",
+  "cards.colourful": "A colori",
+  "cards.iconColour": "Colore dell’icona",
   "dialogs.forTheProjectTheEmoji": "Per il progetto “{0}”. L'emoji di un segno sta prima del titolo, ogni attività può avere un segno.",
   "dialogs.coverImageOfTheProject": "Immagine di copertina del progetto – si applica ad ogni scheda che non ne abbia una propria, tramite contrassegno o tramite sezione. I segni sottostanti lo sovrascrivono.",
   "dialogs.theImageOnTheRight": "L'immagine a destra è la copertina predefinita: si applica alle carte con questo segno, batte progetto e sezione ed è sovrascritta dall'attività.",

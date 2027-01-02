@@ -378,7 +378,7 @@ export const api = {
   setDwell: (patch: Partial<Omit<DwellAdmin, 'hasSignKey'>> & { signKey?: string | null }) => request<DwellAdmin>('/api/admin/dwell', { method: 'PATCH', body: JSON.stringify(patch) }),
 
   preview: (url: string) => request<{ preview: Preview | null }>(`/api/preview?url=${encodeURIComponent(url)}`),
-  icons: (q: string) => request<{ icons: string[] }>(`/api/icons?q=${encodeURIComponent(q)}`),
+  icons: (q: string, colorful: boolean) => request<{ icons: { name: string; svg: string }[] }>(`/api/icons?q=${encodeURIComponent(q)}&colorful=${colorful ? 1 : 0}`),
   /** The bytes behind an address, fetched by the server. */
   pictureAt: async (url: string): Promise<Blob> => {
     const res = await fetch(`/api/picture?url=${encodeURIComponent(url)}`);

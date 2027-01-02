@@ -1432,6 +1432,8 @@
   "dialogs.iconOfTheProject": "Ikona projektu – obraz tutaj pojawia się przed jego nazwą zamiast emoji. Prześlij go lub wybierz z galerii poniżej.",
   "cards.searchIcons": "Szukaj darmowych ikon lub wklej adres obrazu",
   "cards.noIconsFound": "Nie znaleziono ikon",
+  "cards.colourful": "Kolorowe",
+  "cards.iconColour": "Kolor ikony",
   "dialogs.forTheProjectTheEmoji": "Dla projektu „{0}”. Emoji oznaczenia pojawia się przed tytułem, każde zadanie może mieć jedno oznaczenie.",
   "dialogs.coverImageOfTheProject": "Obraz okładki projektu – dotyczy każdej karty bez własnego obrazu, przez oznaczenie lub sekcję. Poniższe oznaczenia go nadpisują.",
   "dialogs.theImageOnTheRight": "Obraz po prawej to domyślna okładka: dotyczy kart z tym oznaczeniem, ma pierwszeństwo przed projektem i sekcją, a nadpisuje go zadanie.",

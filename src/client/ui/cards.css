@@ -667,6 +667,41 @@
   margin: 8px 0 0;
 }
 
+.icon-tints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.icon-tints button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.icon-tints .icon-colorful {
+  width: auto;
+  padding: 0 10px;
+  border-radius: 11px;
+}
+
+.icon-tints button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.icon-tints input {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .icon-search .icon-picks img {
   object-fit: contain;
 }

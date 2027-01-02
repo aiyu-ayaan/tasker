@@ -1432,6 +1432,8 @@
   "dialogs.iconOfTheProject": "Icono del proyecto: una imagen aquí aparece antes de su nombre en lugar del emoji. Sube una o elige una de la galería de abajo.",
   "cards.searchIcons": "Busca iconos gratis o pega la dirección de una imagen",
   "cards.noIconsFound": "No se encontraron iconos",
+  "cards.colourful": "A color",
+  "cards.iconColour": "Color del icono",
   "dialogs.forTheProjectTheEmoji": "Para el proyecto “{0}”. El emoji de una marca aparece antes del título; cada tarea puede tener una marca.",
   "dialogs.coverImageOfTheProject": "Imagen de portada del proyecto: se aplica a cada tarjeta que no tenga una propia, por marca o por sección. Las marcas de abajo tienen prioridad.",
   "dialogs.theImageOnTheRight": "La imagen de la derecha es la portada predeterminada: se aplica a tarjetas con esta marca, prevalece sobre proyecto y sección, y es reemplazada por la de la tarea.",

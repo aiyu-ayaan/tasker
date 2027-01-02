@@ -1432,6 +1432,8 @@
   "dialogs.iconOfTheProject": "專案圖示 – 此圖片會顯示在專案名稱前，取代表情符號。請上傳圖片，或從下方圖庫中選擇。",
   "cards.searchIcons": "搜尋免費圖示，或貼上圖片網址",
   "cards.noIconsFound": "找不到圖示",
+  "cards.colourful": "彩色",
+  "cards.iconColour": "圖示顏色",
   "dialogs.forTheProjectTheEmoji": "適用於專案「{0}」。標記的表情符號會顯示在標題前，每個任務可設定一個標記。",
   "dialogs.coverImageOfTheProject": "專案封面圖片 – 適用於所有未透過標記或章節設定封面圖片的卡片。下方的標記設定會覆蓋此圖片。",
   "dialogs.theImageOnTheRight": "右側圖片為預設封面：適用於帶有此標記的卡片，優先於專案與章節設定，但會被任務自身的設定覆蓋。",

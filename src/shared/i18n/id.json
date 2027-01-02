@@ -1432,6 +1432,8 @@
   "dialogs.iconOfTheProject": "Ikon proyek – gambar di sini berdiri sebelum namanya, bukan emoji. Unggah satu, atau pilih salah satu galeri di bawah.",
   "cards.searchIcons": "Cari ikon gratis atau tempel alamat gambar",
   "cards.noIconsFound": "Ikon tidak ditemukan",
+  "cards.colourful": "Berwarna",
+  "cards.iconColour": "Warna ikon",
   "dialogs.forTheProjectTheEmoji": "Untuk proyek “{0}”. Emoji suatu tanda berdiri sebelum judul, setiap tugas dapat memiliki satu tanda.",
   "dialogs.coverImageOfTheProject": "Gambar sampul proyek – berlaku untuk setiap kartu yang tidak memiliki kartunya sendiri, melalui tanda atau melalui bagian. Tanda di bawah menimpanya.",
   "dialogs.theImageOnTheRight": "Gambar di sebelah kanan adalah sampul default: berlaku untuk kartu dengan tanda ini, mengalahkan proyek dan bagian, dan ditimpa oleh tugas.",

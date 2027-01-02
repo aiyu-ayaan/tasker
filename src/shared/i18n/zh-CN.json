@@ -1432,6 +1432,8 @@
   "dialogs.iconOfTheProject": "该项目的图标 - 这里的图像位于其名称之前，而不是表情符号。上传一张，或选择下面的图库之一。",
   "cards.searchIcons": "搜索免费图标，或粘贴图片地址",
   "cards.noIconsFound": "未找到图标",
+  "cards.colourful": "彩色",
+  "cards.iconColour": "图标颜色",
   "dialogs.forTheProjectTheEmoji": "对于项目“{0}”。标题前有一个标记的表情符号，每个任务都可以有一个标记。",
   "dialogs.coverImageOfTheProject": "项目的封面图像 - 适用于每张没有自己的、通过标记或通过部分的卡片。下面的标记会覆盖它。",
   "dialogs.theImageOnTheRight": "右侧的图像是默认封面：它适用于带有此标记的卡片，击败项目和部分，并被任务覆盖。",
