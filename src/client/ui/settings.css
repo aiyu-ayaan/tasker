@@ -718,7 +718,8 @@ html[dir='rtl'] .set-switch:checked::after {
   background: var(--accent);
 }
 
-.pro-heat i:hover {
+.pro-heat i:hover,
+.pro-heat i.on {
   outline: 2px solid var(--ink);
 }
 

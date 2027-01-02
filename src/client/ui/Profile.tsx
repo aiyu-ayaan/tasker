@@ -198,6 +198,7 @@ function Activity({ p }: { p: Profile }) {
   // The root keeps one very busy day from making all others look alike.
   const level = (n: number): number => Math.ceil(4 * Math.sqrt(n / max));
   const said = (day: string): string => txPlural('profile.onDay', counts.get(day) ?? 0, at(day).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }));
+  const [picked, setPicked] = useState('');
   return (
     <>
       <div className="pro-heat" role="img" aria-label={tx('profile.activitySaid', num(sum), num(counts.size))}>
@@ -208,14 +209,14 @@ function Activity({ p }: { p: Profile }) {
             <div key={days[0]}>
               <span>{starts && w < WEEKS - 2 && at(starts).toLocaleDateString(LOCALE, { month: 'short' })}</span>
               {days.map((d) => (
-                <i key={d} data-level={level(counts.get(d) ?? 0)} title={said(d)} />
+                <i key={d} className={d === picked ? 'on' : undefined} data-level={level(counts.get(d) ?? 0)} title={said(d)} onClick={() => setPicked(d === picked ? '' : d)} />
               ))}
             </div>
           );
         })}
       </div>
       <p className="pro-legend">
-        <span>{tx('profile.activitySaid', num(sum), num(counts.size))}</span>
+        <span role="status">{picked ? said(picked) : tx('profile.activitySaid', num(sum), num(counts.size))}</span>
         <span aria-hidden="true">
           {tx('profile.less')}
           {[0, 1, 2, 3, 4].map((l) => (
