@@ -1095,10 +1095,14 @@ export function dataRoutes(
       bus,
       () => {
         const note = changeCanvas(ctx, noteId, body.data);
-        if (note) publish(c, bus, { type: 'upsert', kind: 'note', object: note });
+        if (note) {
+          // With its text, pictures of other projects are copied.
+          kickSync(ctx);
+          publish(c, bus, { type: 'upsert', kind: 'note', object: note });
+        }
         return { ok: true };
       },
-      { event: () => ({ type: 'canvas', noteId, ...(small ? { items } : {}) }) },
+      { aside: true, event: () => ({ type: 'canvas', noteId, ...(small ? { items } : {}) }) },
     );
   });
 
@@ -1348,15 +1352,18 @@ function runWith(
   c: Context,
   bus: EventBus,
   fn: () => unknown,
-  o: { status?: 200 | 201; event?: (result: unknown) => ChangeEvent } = {},
+  o: { status?: 200 | 201; event?: (result: unknown) => ChangeEvent; /** It touches neither tasks nor milestones, and sees to its pictures itself. */ aside?: boolean } = {},
 ) {
   try {
     const moving = (c.get as (key: string) => Moving | undefined)(MOVING);
     const result = moving ? withTexts(ctx, moving, fn) : fn();
-    // Wie `logScopes` nach jedem `mut` im Prototyp: der Burnup kennt jede Änderung.
-    logScopes(ctx);
-    // Jede Änderung kann Bilder kopiert oder endgültig gelöscht haben – die Ablage zieht nach.
-    kickSync(ctx);
+    // `logScopes` reads the whole database, so only after what can change the log.
+    if (c.req.method !== 'GET' && !o.aside) {
+      // Wie `logScopes` nach jedem `mut` im Prototyp: der Burnup kennt jede Änderung.
+      logScopes(ctx);
+      // Jede Änderung kann Bilder kopiert oder endgültig gelöscht haben – die Ablage zieht nach.
+      kickSync(ctx);
+    }
     if (o.event) publish(c, bus, o.event(result));
     return c.json(result as object, o.status ?? 200);
   } catch (e) {

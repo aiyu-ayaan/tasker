@@ -172,6 +172,20 @@ describe('a canvas', () => {
   });
 });
 
+describe('the burnup log', () => {
+  it('is left alone by strokes and by reading, which cannot change it', async () => {
+    const milestone = await mk('milestone', { projectId: project['id'], title: 'Spring' });
+    await mk('task', { projectId: project['id'], milestoneId: milestone['id'], title: 'Dig' });
+    ctx.sqlite.prepare('DELETE FROM milestone_log').run();
+    const logged = (): unknown => ctx.sqlite.prepare('SELECT COUNT(*) FROM milestone_log').pluck().get();
+    assert.equal((await draw({ items: [row('a', ink), row('b', words('Beds'))], text: 'Beds' })).status, 200);
+    assert.equal((await items()).length, 2);
+    assert.equal(logged(), 0);
+    await mk('task', { projectId: project['id'], milestoneId: milestone['id'], title: 'Sow' });
+    assert.notEqual(logged(), 0);
+  });
+});
+
 describe('the items', () => {
   it('keeps the points of a stroke to a hundredth', () => {
     const points = [{ x: 10.004, y: -3, w: 0 }, { x: 10.31, y: 5.556, w: 0.333 }, { x: -1e6, y: 0, w: 2 }];
