@@ -31,6 +31,7 @@ import {
   type User,
 } from './auth.js';
 import { GUEST_ROUTES, claimUnowned } from './access.js';
+import { profileOf } from './profile.js';
 import type { DbCtx } from './db.js';
 import { PRODUCTION } from './env.js';
 import type { EventBus } from './events.js';
@@ -529,6 +530,8 @@ export function buildApp(
   );
 
   app.get('/api/me', (c) => c.json({ account: account(c.get('user')) }));
+  /** `tz`: the time zone of the person, which decides what a day is. */
+  app.get('/api/profile', (c) => c.json(profileOf(ctx, c.get('user'), c.req.query('tz'))));
 
   const connections = (user: User) => ({ connected: connectionsOf(ctx, user.id), available: enabledProviders(ctx), password: hasPassword(ctx, user.id) });
   app.get('/api/connections', (c) => c.json(connections(c.get('user'))));
