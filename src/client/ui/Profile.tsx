@@ -37,7 +37,7 @@ export function ProfilePane({ account, onEdit }: { account: Account; onEdit: () 
         <div className="pro-who">
           <h3>
             {account.name || account.email}
-            {(account.owner || account.admin) && !account.local && <span className="pro-role">{tx(account.owner ? 'admin.owner' : 'profile.admin')}</span>}
+            {(account.owner || account.admin) && !account.local && <span className="pro-role">{tx(account.owner ? 'admin.owner' : 'settings.admin')}</span>}
           </h3>
           {!account.local && <p>{account.email}</p>}
           {p && <p>{tx('profile.since', new Date(p.since).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }))}</p>}
@@ -50,7 +50,7 @@ export function ProfilePane({ account, onEdit }: { account: Account; onEdit: () 
         <p className="pf-hint" role="alert">
           {failed}{' '}
           <button className="btn tiny" onClick={load}>
-            {tx('profile.retry')}
+            {tx('app.tryAgain')}
           </button>
         </p>
       ) : p ? (
@@ -82,7 +82,7 @@ function Numbers({ p }: { p: Profile }) {
     [tx('profile.sharedProjects'), p.projects.shared],
     [tx('profile.activeMilestones'), p.milestones.active],
     [tx('profile.doneMilestones'), p.milestones.done],
-    [tx('profile.pages'), p.pages],
+    [tx('notes.pages'), p.pages],
     [tx('profile.canvases'), p.canvases],
   ];
   return (
