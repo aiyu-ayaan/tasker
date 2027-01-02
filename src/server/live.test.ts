@@ -264,6 +264,27 @@ describe('through both servers', { skip: BIN ? false : 'live server not built (c
     assert.equal(textOf(g), '');
   });
 
+  it('a stroke on a canvas does not ask for the access of everybody again', async () => {
+    const a = socket(anna).join(note.projectId);
+    await until('in the room', () => a.synced);
+    await new Promise((r) => setTimeout(r, 300));
+    const { prepare } = ctx.sqlite;
+    let asked = 0;
+    ctx.sqlite.prepare = function (this: typeof ctx.sqlite, sql: string) {
+      if (sql.startsWith('SELECT 1 FROM project')) asked++;
+      return prepare.call(this, sql);
+    } as typeof prepare;
+    try {
+      both.bus.publish({ type: 'canvas', noteId: note.id, items: [] }, null, { projects: [note.projectId] });
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(asked, 0);
+      both.bus.publish({ type: 'access' }, null, { projects: [note.projectId] });
+      await until('asked', () => asked > 0);
+    } finally {
+      ctx.sqlite.prepare = prepare;
+    }
+  });
+
   it('nothing confirmed is lost when the live server is killed, and what was not follows', async () => {
     const [a, b] = [socket(anna).join(note.id), socket(anna).join(note.id)];
     await until('both have it', () => a.synced && b.synced);

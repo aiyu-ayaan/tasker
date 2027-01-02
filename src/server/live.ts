@@ -185,7 +185,8 @@ export function startLive(ctx: DbCtx, bus: EventBus, o: { url: URL; secret: stri
 
   const unsubscribe = bus.subscribe((envelope, to) => {
     const { event, origin } = envelope;
-    if (origin !== ORIGIN && (event.type !== 'upsert' || event.kind === 'project' || (TEXT_KINDS as readonly string[]).includes(event.kind))) looking ??= setImmediate(look);
+    // A stroke changes neither a text nor who may open something; the words on a canvas come as the text of its page.
+    if (origin !== ORIGIN && event.type !== 'canvas' && (event.type !== 'upsert' || event.kind === 'project' || (TEXT_KINDS as readonly string[]).includes(event.kind))) looking ??= setImmediate(look);
 
     // Everybody who sees the same gets the same message.
     const groups = new Map<string, { who: Viewer; file: string | null; ids: number[] }>();
