@@ -115,7 +115,7 @@ function project(spec: Spec): void {
       ...(chance(0.12) ? { sectionId: pick(sections) } : {}),
       ...input,
     });
-    if (status === 'done') set('task', id, { done_at: stamp(at - int(0, 20)), changelog: chance(0.4) ? title() : '' });
+    if (status === 'done') set('task', id, { done_at: stamp(at - int(0, 20)), done_by: user.id, changelog: chance(0.4) ? title() : '' });
     total++;
     return id;
   };
@@ -140,6 +140,7 @@ function project(spec: Spec): void {
         // The running one still has time.
         end_date: day(at + m * 3 + (r === 5 ? 60 : 14)),
         done_at: past ? stamp(at + m * 3 + 14) : null,
+        done_by: past ? user.id : null,
       });
       milestones.push(id);
       for (let n = 0; n < perMilestone; ) {
@@ -170,8 +171,11 @@ function project(spec: Spec): void {
   }
 
   /* ----------------------------------------------------------------------- Notes */
-  const note = (icon: string, name: string, text: string, parentId?: string): string =>
-    make('note', { projectId, icon, title: name, desc: text, ...(parentId ? { parentId } : {}) });
+  const note = (icon: string, name: string, text: string, parentId?: string): string => {
+    const id = make('note', { projectId, icon, title: name, desc: text, ...(parentId ? { parentId } : {}) });
+    set('note', id, { created_by: user.id });
+    return id;
+  };
   const home = note('🏠', `${spec.name} handbook`, `# Welcome\n\nEverything about **${spec.name}** in one place.\n\n- [x] Set up the project\n- [x] Invite the team\n- [ ] Plan the next release\n\n| Area | State |\n| --- | --- |\n${spec.areas.map((a, i) => `| ${a} | ${['on track', 'at risk', 'done'][i % 3]} |`).join('\n')}`);
   const meetings = note('🗓️', 'Meeting notes', 'One page per week.', home);
   for (let w = 1; w <= 8; w++) {

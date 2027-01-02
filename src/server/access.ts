@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import { agentRefusal, type Agent } from './agents.js';
 import type { User } from './auth.js';
+import { asDoer } from './doer.js';
 import type { DbCtx } from './db.js';
 import type { Audience } from './events.js';
 import { fileIdIn } from './files.js';
@@ -478,5 +479,5 @@ export const guard = (ctx: DbCtx): MiddlewareHandler<{ Variables: AccessVars }> 
     return c.json({ error: tx('routes.differentOwners') }, 403);
   }
   c.set('touched', touched);
-  await next();
+  await asDoer(user?.id ?? null, next);
 };

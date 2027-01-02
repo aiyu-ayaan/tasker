@@ -39,6 +39,7 @@ import { refsIn, type RefStub } from '../shared/refs.js';
 import { effectiveReleases } from '../shared/releaseOf.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { inScope, projectPath, scopeParams, TRASH_PROJECT, type Scope } from './access.js';
+import { doer } from './doer.js';
 import type { DbCtx } from './db.js';
 import { getSetting, setSetting } from './settings.js';
 import { dropPreviews, loadDrawingMeta, type DrawingMeta } from './drawings.js';
@@ -686,6 +687,7 @@ const COLUMN: Record<string, string> = {
   archivedAt: 'archived_at',
   hiddenBy: 'hidden_by',
   doneAt: 'done_at',
+  createdBy: 'created_by',
   sectionId: 'section_id',
   labelCovers: 'label_covers',
   noteTypes: 'note_types',
@@ -743,6 +745,9 @@ function checkProjectParent(ctx: DbCtx, id: string | null, parentId: string): vo
 }
 
 /** Also in the trash: what lies there must be able to come back. */
+/** Whoever finished a task or milestone stays the one, until it is opened again. */
+const doneBy = (before: Record<string, unknown>, doneAt: unknown): unknown => (!doneAt ? null : before['done_at'] ? before['done_by'] : doer());
+
 export const idTaken = (ctx: DbCtx, kind: Kind, id: string): boolean =>
   !!readRow(ctx, kind, id) || !!ctx.sqlite.prepare('SELECT 1 FROM trash WHERE instr(payload, ?) > 0').get(id);
 
@@ -761,6 +766,7 @@ export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): 
       values['columns'] = JSON.stringify(values['columns'] ?? []);
       values['rows'] = JSON.stringify(values['rows'] ?? []);
     }
+    if (kind === 'note') values['createdBy'] = doer();
     if (kind === 'note' && values['parentId']) checkNoteParent(ctx, null, String(values['projectId']), String(values['parentId']));
     if (kind === 'project' && values['parentId']) checkProjectParent(ctx, null, String(values['parentId']));
     // Ein Abschnitt des Designbuchs: unter einem Abschnitt ist alles wieder einer, höchstens drei Ebenen.
@@ -817,7 +823,7 @@ export function create(ctx: DbCtx, kind: Kind, input: Record<string, unknown>): 
       setDeps(ctx, kind, id, deps as string[]);
     }
     if (kind === 'task' && values['status'] === 'done') {
-      ctx.sqlite.prepare('UPDATE task SET done_at = ? WHERE id = ?').run(nowIso(), id);
+      ctx.sqlite.prepare('UPDATE task SET done_at = ?, done_by = ? WHERE id = ?').run(nowIso(), doer(), id);
     }
     if (kind === 'task') adoptMarks(ctx, [id]);
     // Ein Text von woanders (Import, MCP, Kopie) kann Bilder anderer Projekte mitbringen.
@@ -999,7 +1005,7 @@ export function patch(
     // „Erledigt“ führt den Zeitpunkt mit, damit Burnup und Archiv ihn haben.
     if (kind === 'task' && typeof fields['status'] === 'string') {
       const doneAt = fields['status'] === 'done' ? (current['done_at'] ?? nowIso()) : null;
-      ctx.sqlite.prepare('UPDATE task SET done_at = ? WHERE id = ?').run(doneAt, id);
+      ctx.sqlite.prepare('UPDATE task SET done_at = ?, done_by = ? WHERE id = ?').run(doneAt, doneBy(current, doneAt), id);
       if (fields['status'] !== current['status']) syncParentStatus(ctx, id);
       // Auch ohne Wechsel: so rückt ein „Bereit“ einen Stempel zurecht, der nicht mehr stimmt.
       stampOnStatus(ctx, id);
@@ -1009,7 +1015,7 @@ export function patch(
       const after = readRow(ctx, 'milestone', id) as { status: string; end_date: string | null };
       if (typeof fields['status'] === 'string') {
         const doneAt = fields['status'] === 'done' ? (current['done_at'] ?? nowIso()) : null;
-        ctx.sqlite.prepare('UPDATE milestone SET done_at = ? WHERE id = ?').run(doneAt, id);
+        ctx.sqlite.prepare('UPDATE milestone SET done_at = ?, done_by = ? WHERE id = ?').run(doneAt, doneBy(current, doneAt), id);
       }
       recordEndChange(ctx, id, current as typeof after, after, nowIso());
       if (fields['status'] === 'progress' && current['status'] !== 'progress') beginRelease(ctx, id);
@@ -1071,11 +1077,12 @@ export function syncParentStatus(ctx: DbCtx, childId: string): void {
       ? parentStatusAfter(parent['status'] as SetStatus, child['status'] as SetStatus, kids.map((k) => k.status))
       : null;
     if (next) {
+      const doneAt = next === 'done' ? ((parent['done_at'] as string | null) ?? nowIso()) : null;
       // Ohne neue Version: sonst scheiterten Mehrfachauswahl und Rückgängig, die
       // Eltern- und Unteraufgabe im selben Zug mit ihren alten Versionen ändern.
       ctx.sqlite
-        .prepare('UPDATE task SET status = ?, done_at = ?, updated_at = ? WHERE id = ?')
-        .run(next, next === 'done' ? (parent['done_at'] ?? nowIso()) : null, nowIso(), parent['id']);
+        .prepare('UPDATE task SET status = ?, done_at = ?, done_by = ?, updated_at = ? WHERE id = ?')
+        .run(next, doneAt, doneBy(parent, doneAt), nowIso(), parent['id']);
     } else moving = false;
     // Der Release-Stempel folgt dem Status – und bei Offenem und Bereitem dem, was darunter läuft.
     if (next || parent['status'] === 'open' || parent['status'] === 'ready') stampOnStatus(ctx, parent['id'] as string);

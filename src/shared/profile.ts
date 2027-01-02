@@ -6,9 +6,14 @@ export type Profile = {
   projects: { own: number; shared: number };
   pages: number;
   canvases: number;
+  /** All tasks in the own projects, whoever finished them. */
   tasks: { open: number; ready: number; progress: number; done: number };
+  /** What the person finished, in every project; so are the numbers below. */
+  finished: number;
+  /** What the person finished (tasks, milestones) and made (pages, canvases) in the last 53 weeks. */
+  mix: { tasks: number; milestones: number; pages: number; canvases: number };
   milestones: { active: number; done: number };
-  /** Finished in the last 7 and 30 days, today included. */
+  /** In the last 7 and 30 days, today included. */
   week: number;
   month: number;
   /** Days in a row with something finished. */

@@ -36,10 +36,11 @@ function streaks(days: string[], today: string): { now: number; best: number } {
 }
 
 /**
- * The numbers on somebody's profile. Who finished a task is not stored, so they count what was finished in the projects
- * the person owns, archived tasks too.
+ * The numbers on somebody's profile: what they finished themselves, in every project, and what there is in their own
+ * projects. Archived tasks count too. `alone`: the server runs for one person, so everything done is theirs, also what
+ * came from another device.
  */
-export function profileOf(ctx: DbCtx, user: User, zone?: string, now = Date.now()): Profile {
+export function profileOf(ctx: DbCtx, user: User, zone?: string, alone = false, now = Date.now()): Profile {
   const all = <T>(sql: string, ...args: unknown[]): T[] => ctx.sqlite.prepare(sql).all(...args) as T[];
   // Galleries and deleted projects have an owner as well.
   const own = all<{ id: string }>('SELECT p.id FROM project p JOIN resource_owner o ON o.id = p.id WHERE o.user_id = ?', user.id).map((r) => r.id);
@@ -47,22 +48,25 @@ export function profileOf(ctx: DbCtx, user: User, zone?: string, now = Date.now(
   const IN = 'project_id IN (SELECT value FROM json_each(?))';
 
   const tasks = { open: 0, ready: 0, progress: 0, done: 0 };
-  const open = new Map<string, number>();
-  for (const r of all<{ id: string; status: keyof typeof tasks; n: number }>(
-    `SELECT project_id AS id, status, count(*) AS n FROM task
-      WHERE doc = 0 AND ${IN} AND (status = 'done' OR (archived_at IS NULL AND hidden_by IS NULL)) GROUP BY project_id, status`,
+  const ACTIVE = 'archived_at IS NULL AND hidden_by IS NULL';
+  for (const r of all<{ status: keyof typeof tasks; n: number }>(
+    `SELECT status, count(*) AS n FROM task WHERE doc = 0 AND ${IN} AND (status = 'done' OR (${ACTIVE})) GROUP BY status`,
     mine,
-  )) {
-    tasks[r.status] += r.n;
-    if (r.status !== 'done') open.set(r.id, (open.get(r.id) ?? 0) + r.n);
-  }
+  )) tasks[r.status] = r.n;
+  const openIn = ctx.sqlite.prepare(`SELECT count(*) FROM task WHERE doc = 0 AND project_id = ? AND status <> 'done' AND ${ACTIVE}`).pluck();
 
   const dayOf = dayIn(zone);
   const today = dayOf(now);
   const counts = new Map<string, number>();
   const recent = new Map<string, number>();
   const month = before(today, 29);
-  for (const r of all<{ id: string; at: string }>(`SELECT project_id AS id, done_at AS at FROM task WHERE doc = 0 AND status = 'done' AND done_at IS NOT NULL AND ${IN}`, mine)) {
+  /** What counts as the person's own work. */
+  const [MINE, me] = alone ? [() => IN, mine] : [(column: string) => `${column} = ?`, user.id];
+  const finished = all<{ id: string; at: string }>(
+    `SELECT project_id AS id, done_at AS at FROM task WHERE doc = 0 AND status = 'done' AND done_at IS NOT NULL AND ${MINE('done_by')}`,
+    me,
+  );
+  for (const r of finished) {
     const day = dayOf(r.at);
     if (day > today) continue;
     counts.set(day, (counts.get(day) ?? 0) + 1);
@@ -77,6 +81,16 @@ export function profileOf(ctx: DbCtx, user: User, zone?: string, now = Date.now(
   )) milestones[r.done ? 'done' : 'active'] = r.n;
   const notes = new Map(all<{ type: string; n: number }>(`SELECT type, count(*) AS n FROM note WHERE ${IN} GROUP BY type`, mine).map((r) => [r.type, r.n]));
 
+  const year = before(today, DAYS - 1);
+  const inYear = (rows: { at: string }[]): number => rows.filter((r) => dayOf(r.at) >= year && dayOf(r.at) <= today).length;
+  const made = all<{ type: string; at: string }>(`SELECT type, created_at AS at FROM note WHERE ${MINE('created_by')}`, me);
+  const mix = {
+    tasks: inYear(finished),
+    milestones: inYear(all(`SELECT done_at AS at FROM milestone WHERE status = 'done' AND done_at IS NOT NULL AND ${MINE('done_by')}`, me)),
+    pages: inYear(made.filter((n) => n.type === 'page')),
+    canvases: inYear(made.filter((n) => n.type === 'canvas')),
+  };
+
   return {
     since: (ctx.sqlite.prepare('SELECT created_at FROM user WHERE id = ?').pluck().get(user.id) as string | undefined) ?? new Date(now).toISOString(),
     today,
@@ -84,11 +98,13 @@ export function profileOf(ctx: DbCtx, user: User, zone?: string, now = Date.now(
     pages: notes.get('page') ?? 0,
     canvases: notes.get('canvas') ?? 0,
     tasks,
+    finished: finished.length,
+    mix,
     milestones,
     week: since(7),
     month: since(30),
     streak: streaks([...counts.keys()], today),
-    days: [...counts].filter(([d]) => d >= before(today, DAYS - 1)).sort(([a], [b]) => a.localeCompare(b)).map(([day, n]) => ({ day, n })),
-    busiest: [...recent].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, done]) => ({ id, done, open: open.get(id) ?? 0 })),
+    days: [...counts].filter(([d]) => d >= year).sort(([a], [b]) => a.localeCompare(b)).map(([day, n]) => ({ day, n })),
+    busiest: [...recent].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, done]) => ({ id, done, open: openIn.get(id) as number })),
   };
 }

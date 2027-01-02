@@ -531,7 +531,7 @@ export function buildApp(
 
   app.get('/api/me', (c) => c.json({ account: account(c.get('user')) }));
   /** `tz`: the time zone of the person, which decides what a day is. */
-  app.get('/api/profile', (c) => c.json(profileOf(ctx, c.get('user'), c.req.query('tz'))));
+  app.get('/api/profile', (c) => c.json(profileOf(ctx, c.get('user'), c.req.query('tz'), !!o.localKey)));
 
   const connections = (user: User) => ({ connected: connectionsOf(ctx, user.id), available: enabledProviders(ctx), password: hasPassword(ctx, user.id) });
   app.get('/api/connections', (c) => c.json(connections(c.get('user'))));

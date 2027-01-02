@@ -212,6 +212,8 @@ export const milestones = sqliteTable(
     /** Verschiebungen des Enddatums, solange der Milestone lief: JSON `[{ at, from, to }]`. */
     endChanges: text('end_changes', { mode: 'json' }).notNull().default('[]'),
     doneAt: text('done_at'),
+    /** Who finished it, as in `tasks`. */
+    doneBy: text('done_by'),
     archivedAt: text('archived_at'),
     ...tracked,
   },
@@ -272,6 +274,8 @@ export const tasks = sqliteTable(
     prio: integer('prio').notNull().default(0),
     status: text('status', { enum: TASK_STATUS }).notNull().default('open'),
     doneAt: text('done_at'),
+    /** Who finished it, for the numbers on the profile. No foreign key: a task in the trash may outlive the account. */
+    doneBy: text('done_by'),
     order: integer('sort_order').notNull().default(0),
     /** Altlast, immer leer – siehe `categories`. */
     categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
@@ -428,6 +432,8 @@ export const notes = sqliteTable(
     icon: text('icon').notNull().default(''),
     title: text('title').notNull().default(''),
     desc: text('desc').notNull().default(''),
+    /** Who made it, for the numbers on the profile. No foreign key, as `tasks.doneBy`. */
+    createdBy: text('created_by'),
     order: real('sort_order').notNull().default(0),
     ...tracked,
   },

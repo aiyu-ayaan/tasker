@@ -88,7 +88,7 @@ export const PARTS: Record<string, Part> = {
   file: { table: schema.files, where: OF_PROJECT, kind: 'file', prefix: 'f', refs: project },
 };
 /** Only of use on the server they come from. */
-const LEFT_OUT: Record<string, string[]> = { section_log: ['id'], image: ['copy_from', 'sealed', 'hash', 'deleted_at'], file: ['sealed'] };
+const LEFT_OUT: Record<string, string[]> = { task: ['done_by'], milestone: ['done_by'], note: ['created_by'], section_log: ['id'], image: ['copy_from', 'sealed', 'hash', 'deleted_at'], file: ['sealed'] };
 
 /** The project and all below it, the project itself first. */
 export const treeOf = (ctx: DbCtx, id: string): string[] =>
@@ -431,6 +431,10 @@ export async function importProject(ctx: DbCtx, userId: string, given: Rows, fet
       for (const [id, key] of raw) setProjectKey(ctx, id, toBase64Url(key));
       const all = rows['project']!.map((p) => String(p['id']));
       for (const id of all) claim(ctx, id, userId);
+      // A copy does not say who did what; it is counted for the one who brings it back.
+      const IN = 'project_id IN (SELECT value FROM json_each(?))';
+      for (const part of ['task', 'milestone']) ctx.sqlite.prepare(`UPDATE ${part} SET done_by = ? WHERE status = 'done' AND ${IN}`).run(userId, JSON.stringify(all));
+      ctx.sqlite.prepare(`UPDATE note SET created_by = ? WHERE ${IN}`).run(userId, JSON.stringify(all));
       // If the server cannot read it, it must not stay: the person's app would not start any more.
       loadBootstrap(ctx, all);
     })();

@@ -102,7 +102,7 @@ describe('Verweis-Nummern', () => {
       // `cover_image_id`, `play_order` und die Changelog-Spalten kommen mit späteren Migrationen dazu
       // (`ready` kam und ging wieder).
       ({ ref: _ref, ready: _ready, cover_image_id: _cover, play_order: _play, up_next: _un, changelog: _cl, changelog_skip: _cs, changelog_order: _co,
-         released_in: _ri, release_pending: _rp, release_id: _rid, maturity: _mt, section_id: _si, ...rest }) => rest,
+         released_in: _ri, release_pending: _rp, release_id: _rid, maturity: _mt, section_id: _si, done_by: _db, ...rest }) => rest,
     );
     assert.deepEqual(after, before);
 
@@ -128,7 +128,9 @@ describe('Migration „Bereit“', () => {
     const wurzel = task({ title: 'Wurzel', milestoneId: aktiv });
     const kind = task({ title: 'Kind', parentId: wurzel });
     const unklar = task({ title: 'unklar', parentId: wurzel, status: 'unclear' });
-    const fertig = task({ title: 'fertig', milestoneId: aktiv, status: 'done' });
+    const fertig = task({ title: 'fertig', milestoneId: aktiv });
+    // Past `create`: it writes `done_by`, which this old schema does not have yet.
+    ctx.sqlite.prepare("UPDATE task SET status = 'done' WHERE id = ?").run(fertig);
     const imArchiv = task({ title: 'im Archiv', milestoneId: alt });
 
     // Nur bis vor „Unklar als Frage“ – das prüft der nächste Test.
