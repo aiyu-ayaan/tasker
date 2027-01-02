@@ -192,4 +192,6 @@
     <string name="drawing_name">図面の名前</string>
     <string name="no_drawings">まだ図面はありません</string>
     <string name="no_drawings_hint">ここで作成するか、タスクの説明に追加します。新しいものには独自のタスクが与えられます。</string>
+    <string name="search_icons">無料アイコンを検索、または画像のアドレスを貼り付け</string>
+    <string name="no_icons_found">アイコンが見つかりません</string>
 </resources>

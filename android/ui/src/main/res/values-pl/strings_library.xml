@@ -204,4 +204,6 @@
     <string name="drawing_name">Nazwa rysunku</string>
     <string name="no_drawings">Nie ma jeszcze rysunków</string>
     <string name="no_drawings_hint">Utwórz je tutaj lub dodaj do opisu zadania. Nowy dostaje własne zadanie.</string>
+    <string name="search_icons">Szukaj darmowych ikon lub wklej adres obrazu</string>
+    <string name="no_icons_found">Nie znaleziono ikon</string>
 </resources>

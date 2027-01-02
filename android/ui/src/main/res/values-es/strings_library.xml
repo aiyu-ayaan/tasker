@@ -192,4 +192,6 @@
     <string name="drawing_name">nombre del dibujo</string>
     <string name="no_drawings">Aún no hay dibujos</string>
     <string name="no_drawings_hint">Cree uno aquí o agregue uno a la descripción de una tarea. Uno nuevo tiene su propia tarea.</string>
+    <string name="search_icons">Busca iconos gratis o pega la dirección de una imagen</string>
+    <string name="no_icons_found">No se encontraron iconos</string>
 </resources>

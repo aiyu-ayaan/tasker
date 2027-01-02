@@ -192,4 +192,6 @@
     <string name="drawing_name">اسم الرسم</string>
     <string name="no_drawings">لا توجد رسومات بعد</string>
     <string name="no_drawings_hint">أنشئ واحدًا هنا، أو أضف واحدًا إلى وصف المهمة. واحد جديد يحصل على مهمة خاصة به.</string>
+    <string name="search_icons">ابحث عن أيقونات مجانية أو ألصق عنوان صورة</string>
+    <string name="no_icons_found">لم يتم العثور على أيقونات</string>
 </resources>

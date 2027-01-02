@@ -192,4 +192,6 @@
     <string name="usage_send_hint">Report a problem, tell an idea or give a rating.</string>
     <string name="usage_write">Write</string>
     <string name="usage_restart">Close the app and open it again to write to this server.</string>
+    <string name="search_icons">Search free icons, or paste an image address</string>
+    <string name="no_icons_found">No icons found</string>
 </resources>

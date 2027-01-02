@@ -192,4 +192,6 @@
     <string name="usage_send_hint">کسی مسئلے کی اطلاع دیں، کوئی آئیڈیا بتائیں یا ریٹنگ دیں۔</string>
     <string name="usage_write">لکھیں۔</string>
     <string name="usage_restart">اس سرور پر لکھنے کے لیے ایپ کو بند کریں اور اسے دوبارہ کھولیں۔</string>
+    <string name="search_icons">مفت آئیکن تلاش کریں یا تصویر کا پتہ چسپاں کریں</string>
+    <string name="no_icons_found">کوئی آئیکن نہیں ملا</string>
 </resources>

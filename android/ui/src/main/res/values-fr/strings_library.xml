@@ -198,4 +198,6 @@
     <string name="drawing_name">Nom du dessin</string>
     <string name="no_drawings">Pas encore de dessins</string>
     <string name="no_drawings_hint">Créez-en un ici ou ajoutez-en un à la description d\'une tâche. Un nouveau se voit confier une tâche qui lui est propre.</string>
+    <string name="search_icons">Chercher des icônes gratuites ou coller l’adresse d’une image</string>
+    <string name="no_icons_found">Aucune icône trouvée</string>
 </resources>

@@ -192,4 +192,6 @@
     <string name="drawing_name">图纸名称</string>
     <string name="no_drawings">还没有图纸</string>
     <string name="no_drawings_hint">在此处创建一个，或将其添加到任务描述中。新人有自己的任务。</string>
+    <string name="search_icons">搜索免费图标，或粘贴图片地址</string>
+    <string name="no_icons_found">未找到图标</string>
 </resources>

@@ -192,4 +192,6 @@
     <string name="usage_send_hint">ஒரு சிக்கலைப் புகாரளிக்கவும், ஒரு யோசனையைச் சொல்லவும் அல்லது மதிப்பீட்டை வழங்கவும்.</string>
     <string name="usage_write">எழுது</string>
     <string name="usage_restart">இந்த சேவையகத்திற்கு எழுத பயன்பாட்டை மூடிவிட்டு மீண்டும் திறக்கவும்.</string>
+    <string name="search_icons">இலவச ஐகான்களைத் தேடுங்கள் அல்லது படத்தின் முகவரியை ஒட்டுங்கள்</string>
+    <string name="no_icons_found">ஐகான்கள் எதுவும் கிடைக்கவில்லை</string>
 </resources>

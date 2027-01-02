@@ -192,4 +192,6 @@
     <string name="drawing_name">Çizimin adı</string>
     <string name="no_drawings">Henüz çizim yok</string>
     <string name="no_drawings_hint">Burada bir tane oluşturun veya bir görevin açıklamasına bir tane ekleyin. Yeni biri kendi başına bir görev alır.</string>
+    <string name="search_icons">Ücretsiz simge ara veya bir resim adresi yapıştır</string>
+    <string name="no_icons_found">Simge bulunamadı</string>
 </resources>

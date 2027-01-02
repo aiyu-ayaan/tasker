@@ -1,6 +1,9 @@
 package com.aiyu.tasker.library
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -18,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -183,6 +188,43 @@ private fun IconPick(state: TaskerState, p: Project, may: Boolean, set: (String?
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(pick) { Text(stringResource(R.string.upload_icon_image)) }
         if (p.iconImageId != null) TextButton({ set(null) }) { Text(stringResource(R.string.remove_icon_image)) }
+    }
+    IconSearch(p, set)
+}
+
+/** A new icon from elsewhere: words search for one, an address fetches the picture behind it. */
+@Composable
+private fun IconSearch(p: Project, set: (String?) -> Unit) {
+    val shell = LocalShell.current
+    val context = LocalContext.current.applicationContext
+    var query by remember { mutableStateOf("") }
+    var found by remember { mutableStateOf<List<String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    // Found icons come with the colour of the project; those with colours of their own keep them.
+    fun address(name: String, size: Int) = "https://api.iconify.design/${name.replace(':', '/')}.svg?height=$size&color=${Uri.encode(p.color)}"
+    fun run(what: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        shell.scope.attempt(shell) { try { what() } finally { busy = false } }
+    }
+    suspend fun take(url: String) = set(uploadPicture(context, shell, url, p.id).id)
+    val search = {
+        val q = query.trim()
+        if (q.isNotEmpty()) run {
+            if (q.startsWith("http://", true) || q.startsWith("https://", true)) { take(q); query = "" } else found = shell.tasker.api.icons(q.take(100))
+        }
+    }
+    OutlinedTextField(
+        query, { query = it.take(2000) }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.search_icons)) }, singleLine = true, shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
+        trailingIcon = { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else IconButton(search) { Icon(Icons.Rounded.Search, stringResource(R.string.search_icons)) } },
+    )
+    val names = found ?: return
+    if (names.isEmpty()) Text(stringResource(R.string.no_icons_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(names, { it }) { name ->
+            AsyncImage(address(name, 96), name, Modifier.size(48.dp).clip(MaterialTheme.shapes.small).clickable(enabled = !busy) { run { take(address(name, 256)) } }.padding(6.dp))
+        }
     }
 }
 

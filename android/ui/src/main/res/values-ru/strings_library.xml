@@ -204,4 +204,6 @@
     <string name="drawing_name">Название рисунка</string>
     <string name="no_drawings">Чертежей пока нет</string>
     <string name="no_drawings_hint">Создайте его здесь или добавьте к описанию задачи. Новый получает свою задачу.</string>
+    <string name="search_icons">Найдите бесплатные значки или вставьте адрес изображения</string>
+    <string name="no_icons_found">Значки не найдены</string>
 </resources>

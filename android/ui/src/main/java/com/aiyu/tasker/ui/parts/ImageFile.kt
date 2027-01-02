@@ -29,7 +29,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.scale
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.aiyu.tasker.engine.model.ImageEntry
 import com.aiyu.tasker.engine.model.Settings
 import com.aiyu.tasker.engine.model.Task
@@ -38,6 +43,7 @@ import com.aiyu.tasker.ui.LocalShell
 import com.aiyu.tasker.ui.R
 import com.aiyu.tasker.ui.Shell
 import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -91,6 +97,17 @@ suspend fun uploadImage(context: Context, shell: Shell, uri: Uri, projectId: Str
         try { prepare(context, uri, shell.tasker.state.value.settings) } catch (e: java.io.IOException) { throw ApiException(context.getString(R.string.image_unreadable), 415) }
     }
     return shell.tasker.addImage(r.name, r.bytes, r.thumb, "image/webp", r.width, r.height, projectId, folderId)
+}
+
+/** The picture behind [address], also an SVG, as a picture of the project's gallery. */
+suspend fun uploadPicture(context: Context, shell: Shell, address: String, projectId: String): ImageEntry {
+    val bytes = shell.tasker.api.picture(address)
+    val drawn = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(bytes).size(512).allowHardware(false).build())
+    val bitmap = (drawn as? SuccessResult)?.image?.toBitmap() ?: throw ApiException(context.getString(R.string.image_unreadable), 415)
+    val file = withContext(Dispatchers.IO) {
+        File.createTempFile("icon", ".png", context.cacheDir).also { f -> f.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+    return try { uploadImage(context, shell, Uri.fromFile(file), projectId) } finally { file.delete() }
 }
 
 /** Lets one choose pictures from the phone and uploads them; [onDone] gets each. */

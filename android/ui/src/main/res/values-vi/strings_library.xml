@@ -192,4 +192,6 @@
     <string name="drawing_name">Tên bản vẽ</string>
     <string name="no_drawings">Chưa có bản vẽ nào</string>
     <string name="no_drawings_hint">Tạo một cái ở đây hoặc thêm một cái vào phần mô tả nhiệm vụ. Một người mới nhận được một nhiệm vụ của riêng mình.</string>
+    <string name="search_icons">Tìm biểu tượng miễn phí hoặc dán địa chỉ ảnh</string>
+    <string name="no_icons_found">Không tìm thấy biểu tượng</string>
 </resources>

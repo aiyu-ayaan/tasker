@@ -192,4 +192,6 @@
     <string name="drawing_name">Nama gambarnya</string>
     <string name="no_drawings">Belum ada gambar</string>
     <string name="no_drawings_hint">Buat satu di sini, atau tambahkan satu ke deskripsi tugas. Yang baru mendapat tugasnya sendiri.</string>
+    <string name="search_icons">Cari ikon gratis atau tempel alamat gambar</string>
+    <string name="no_icons_found">Ikon tidak ditemukan</string>
 </resources>

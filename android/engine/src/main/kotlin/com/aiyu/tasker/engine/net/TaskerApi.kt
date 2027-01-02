@@ -16,6 +16,10 @@ class ApiException(
 interface TaskerApi {
     suspend fun changePassword(current: String, next: String)
     suspend fun preview(url: String): LinkPreview?
+    /** Names of free icons for [query], like `mdi:home`. */
+    suspend fun icons(query: String): List<String>
+    /** The bytes behind an address, fetched by the server. */
+    suspend fun picture(url: String): ByteArray
     suspend fun tokens(): List<ApiToken>
     suspend fun createToken(name: String): ApiToken
     suspend fun revokeToken(id: String)
