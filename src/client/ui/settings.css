@@ -755,7 +755,7 @@ html[dir='rtl'] .set-switch:checked::after {
   grid-template: 'top top top' auto 'start graph end' auto 'bottom bottom bottom' auto / 1fr 160px 1fr;
   place-items: center;
   gap: 4px 12px;
-  max-width: 420px;
+  max-width: 340px;
   margin: 4px auto 0;
   font-size: 13px;
 }
