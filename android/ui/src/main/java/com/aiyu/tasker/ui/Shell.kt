@@ -37,7 +37,11 @@ sealed interface Layer {
     data object About : Layer
     data object Licences : Layer
     /** One entry of the settings, with its options. */
-    data class SettingsPart(val part: Part) : Layer { enum class Part { Profile, Connected, Password, Appearance, Language, Tokens, Github, Import, Usage, Server, Updates } }
+    data class SettingsPart(val part: Part) : Layer {
+        /** Reached through the profile, and back leads there. */
+        val behindProfile get() = part == Part.EditProfile || part == Part.Connected || part == Part.Password
+        enum class Part { Profile, EditProfile, Connected, Password, Appearance, Language, Tokens, Github, Import, Usage, Server, Updates }
+    }
     /** The dependency board of a project, showing what hangs together with [focusId]. */
     data class Graph(val projectId: String, val focusId: String?) : Layer
     data class Viewer(val images: List<Picture>, val index: Int) : Layer

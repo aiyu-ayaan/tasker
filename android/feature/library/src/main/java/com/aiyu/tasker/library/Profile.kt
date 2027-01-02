@@ -25,11 +25,11 @@ internal fun providerNames(c: Connections): String = Provider.entries.filter { p
 internal fun hasConnections(c: Connections): Boolean = c.available.isNotEmpty() || c.connected.isNotEmpty()
 
 @Composable
-internal fun Profile(a: Account, connections: Connections?) {
+internal fun EditProfile(a: Account, connections: Connections?) {
     val t = LocalShell.current.tasker
     val context = LocalContext.current.applicationContext
-    var name by kept(Layer.SettingsPart.Part.Profile, "name ${a.name}", a.name)
-    var emoji by kept(Layer.SettingsPart.Part.Profile, "avatar ${a.avatar}", a.avatar)
+    var name by kept(Layer.SettingsPart.Part.EditProfile, "name ${a.name}", a.name)
+    var emoji by kept(Layer.SettingsPart.Part.EditProfile, "avatar ${a.avatar}", a.avatar)
     val d = rememberDoing()
     val saved = stringResource(R.string.saved)
     val pictured = stringResource(R.string.picture_saved)

@@ -30,8 +30,8 @@ internal fun Rail(state: TaskerState, views: List<View>, add: (() -> Unit)?, ful
     val over = shell.layers.lastOrNull { !it.sheet && it !is Layer.Viewer }
     // What lies over the views gives way to the one that is chosen.
     fun show(layer: Layer?) { shell.layers.removeAll { !it.sheet }; layer?.let(shell::open) }
-    val settings = over == Layer.Settings || over is Layer.SettingsPart && over.part != Layer.SettingsPart.Part.Profile || over == Layer.About
-    val profile = over is Layer.SettingsPart && over.part == Layer.SettingsPart.Part.Profile
+    val profile = over is Layer.SettingsPart && (over.part == Layer.SettingsPart.Part.Profile || over.behindProfile)
+    val settings = over == Layer.Settings || over is Layer.SettingsPart && !profile || over == Layer.About
     // 80 dp is what `panes` counts with.
     NavigationRail(Modifier.width(80.dp).pane(stringResource(R.string.pane_rail)), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         BoxWithConstraints(Modifier.weight(1f)) {

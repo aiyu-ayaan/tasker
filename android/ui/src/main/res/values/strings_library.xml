@@ -101,6 +101,35 @@
     <string name="your_name">Your name</string>
     <string name="guest_name_hint">Others see it when you write on a page together.</string>
     <string name="profile">Profile</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_since">Member since %1$s</string>
+    <string name="profile_streak">Streak</string>
+    <plurals name="profile_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="profile_best">Longest: %1$s</string>
+    <string name="profile_week">Last 7 days</string>
+    <string name="profile_month">Last 30 days</string>
+    <string name="profile_all_time">All time</string>
+    <string name="profile_finished">tasks finished</string>
+    <string name="profile_activity">Activity</string>
+    <string name="profile_activity_said">%1$s tasks finished in the last year, on %2$s days</string>
+    <plurals name="profile_on_day">
+        <item quantity="one">%2$s: %1$d task finished</item>
+        <item quantity="other">%2$s: %1$d tasks finished</item>
+    </plurals>
+    <string name="profile_mix">Kinds of work in the last year</string>
+    <string name="profile_tasks">Tasks by status</string>
+    <string name="profile_busiest">Most active projects, last 30 days</string>
+    <string name="profile_done_open">%1$s finished, %2$s open</string>
+    <string name="profile_workspace">Your workspace</string>
+    <string name="profile_own_projects">Your projects</string>
+    <string name="profile_shared_projects">Shared with you</string>
+    <string name="profile_active_milestones">Active milestones</string>
+    <string name="profile_done_milestones">Finished milestones</string>
+    <string name="profile_canvases">Canvases</string>
+    <string name="profile_scope">Streak, activity, kinds of work and finished tasks are your own, in every project. Tasks by status and the workspace count everything in the projects you own.</string>
     <string name="saved">Saved</string>
     <string name="password">Password</string>
     <string name="password_hint">Change your password</string>

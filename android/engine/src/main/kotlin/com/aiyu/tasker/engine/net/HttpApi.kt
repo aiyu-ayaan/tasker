@@ -8,6 +8,7 @@ internal class HttpApi(private val http: Http) : TaskerApi {
         http.send("POST", "/api/password", obj("current" to current, "next" to next))
     }
 
+    override suspend fun profile(zone: String): Profile = http.get("/api/profile?tz=${part(zone)}")
     override suspend fun preview(url: String): LinkPreview? = http.get<PreviewAnswer>("/api/preview?url=${part(url)}").preview
     override suspend fun icons(query: String, colorful: Boolean): List<FoundIcon> = list("/api/icons?q=${part(query)}&colorful=${if (colorful) 1 else 0}", "icons")
     override suspend fun picture(url: String): ByteArray = http.answer(http.request("/api/picture?url=${part(url)}").build()) {

@@ -127,6 +127,8 @@ fun Home(state: TaskerState) {
     val fixed = wideEnough && panes.projects
     val page = over?.takeIf { it.ofSettings }
     val two = page != null && panes.widths >= Widths.Expanded
+    // Beside the list one page takes the place of another, but what lies behind the profile leads back to it.
+    val closesAll = two && (page as? Layer.SettingsPart)?.behindProfile != true
     // What was half written ends with the layer it was written in; settings that close take all their parts along.
     var were by remember { mutableStateOf(shell.layers.toList()) }
     LaunchedEffect(shell.layers.toList()) {
@@ -170,7 +172,7 @@ fun Home(state: TaskerState) {
     }
     val back: () -> Unit = {
         when {
-            two && shell.layers.lastOrNull() == over -> shell.layers.removeAll { it.ofSettings }
+            closesAll && shell.layers.lastOrNull() == over -> shell.layers.removeAll { it.ofSettings }
             shell.layers.isNotEmpty() -> shell.close()
             state.trail.isNotEmpty() && shell.tasker.back() -> {}
             itemOpen != null -> shell.tasker.select(null)
@@ -183,7 +185,7 @@ fun Home(state: TaskerState) {
     fun before(): Pair<Scene, Scene?> {
         val layers = shell.layers.toList()
         return when {
-            two && layers.lastOrNull() == over -> scenes(state, layers.filterNot { it.ofSettings })
+            closesAll && layers.lastOrNull() == over -> scenes(state, layers.filterNot { it.ofSettings })
             layers.isNotEmpty() -> scenes(state, layers.dropLast(1))
             else -> scenes(shell.tasker.peek() ?: when {
                 itemOpen != null -> state.copy(selected = null)
@@ -327,7 +329,7 @@ private fun SettingsPanes(state: TaskerState, page: Layer?, back: () -> Unit) {
     Row {
         Box(Modifier.width(320.dp)) { SettingsScreen(state, back, shown) }
         // The page starts at its top; the list keeps its place.
-        Box(Modifier.weight(1f)) { key(shown) { if (shown is Layer.SettingsPart) SettingsPartScreen(state, shown.part, null) else AboutScreen(null) } }
+        Box(Modifier.weight(1f)) { key(shown) { if (shown is Layer.SettingsPart) SettingsPartScreen(state, shown.part, back.takeIf { shown.behindProfile }) else AboutScreen(null) } }
     }
 }
 

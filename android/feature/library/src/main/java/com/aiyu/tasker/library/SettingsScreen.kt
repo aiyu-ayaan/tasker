@@ -58,21 +58,15 @@ private class Goes(val on: Boolean, val go: () -> Unit)
 fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null) {
     val shell = LocalShell.current
     val account = state.account
-    val known = state.connections
-    fun to(layer: Layer) = Goes(marked == layer) {
+    fun to(layer: Layer) = Goes(marked == layer || layer == Layer.SettingsPart(Part.Profile) && (marked as? Layer.SettingsPart)?.behindProfile == true) {
         if (marked != null) shell.layers.removeAll { it is Layer.SettingsPart || it == Layer.About }
         shell.open(layer)
     }
     fun to(part: Part) = to(Layer.SettingsPart(part))
-    LaunchedEffect(account?.id) { if (account != null) try { shell.tasker.loadConnections() } catch (_: ApiException) { /* An older server, or no connection: the entry stays away. */ } }
     SettingsPage(stringResource(R.string.settings), onBack, {
         Group {
             if (account != null) Entry(account.name.ifEmpty { account.email }, if (account.local) stringResource(R.string.on_device_name) else account.email, { Avatar(account.avatar.ifEmpty { account.name.take(1) }, size = 48.dp) }, to(Part.Profile))
             else Entry(stringResource(R.string.your_name), stringResource(R.string.guest_name_hint), Icons.Rounded.Person, to(Part.Profile))
-        }
-        if (account != null && !account.local && (known == null || known.password || hasConnections(known))) Group {
-            if (known != null && hasConnections(known)) Entry(stringResource(R.string.connected), providerNames(known), Icons.Rounded.Link, to(Part.Connected))
-            if (known?.password != false) Entry(stringResource(R.string.password), stringResource(R.string.password_hint), Icons.Rounded.Lock, to(Part.Password))
         }
         Group {
             val context = LocalContext.current
@@ -102,12 +96,24 @@ fun SettingsScreen(state: TaskerState, onBack: () -> Unit, marked: Layer? = null
     })
 }
 
+/** The other ways in and the password, below the form. */
+@Composable
+private fun SignInWays(account: Account, known: Connections?) {
+    val shell = LocalShell.current
+    fun to(part: Part) = Goes(false) { shell.open(Layer.SettingsPart(part)) }
+    if (!account.local && (known == null || known.password || hasConnections(known))) Group {
+        if (known != null && hasConnections(known)) Entry(stringResource(R.string.connected), providerNames(known), Icons.Rounded.Link, to(Part.Connected))
+        if (known?.password != false) Entry(stringResource(R.string.password), stringResource(R.string.password_hint), Icons.Rounded.Lock, to(Part.Password))
+    }
+}
+
 /** One entry of the list. */
 @Composable
 fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
     val account = state.account
     val title = when (part) {
-        Part.Profile -> R.string.profile
+        Part.Profile -> if (account != null) R.string.profile else R.string.your_name
+        Part.EditProfile -> R.string.profile_edit
         Part.Connected -> R.string.connected
         Part.Password -> R.string.password
         Part.Appearance -> R.string.appearance
@@ -121,7 +127,11 @@ fun SettingsPartScreen(state: TaskerState, part: Part, onBack: (() -> Unit)?) {
     }
     SettingsPage(stringResource(title), onBack, {
         when (part) {
-            Part.Profile -> if (account != null) Profile(account, state.connections) else GuestName()
+            Part.Profile -> if (account != null) ProfilePage(state, account) else GuestName()
+            Part.EditProfile -> if (account != null) {
+                EditProfile(account, state.connections)
+                SignInWays(account, state.connections)
+            }
             Part.Connected -> Connected(state.connections)
             Part.Password -> Password()
             Part.Appearance -> Appearance(state.settings)

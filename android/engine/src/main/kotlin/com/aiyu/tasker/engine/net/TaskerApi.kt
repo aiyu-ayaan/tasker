@@ -15,6 +15,8 @@ class ApiException(
 /** The routes only one dialog needs. The rest is behind `Tasker`. */
 interface TaskerApi {
     suspend fun changePassword(current: String, next: String)
+    /** [zone]: the time zone of the person, which decides what a day is. */
+    suspend fun profile(zone: String): Profile
     suspend fun preview(url: String): LinkPreview?
     /** Free icons for [query] with their drawing: [colorful] ones, or those in `currentColor`. */
     suspend fun icons(query: String, colorful: Boolean): List<FoundIcon>

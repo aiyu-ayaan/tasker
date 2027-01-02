@@ -303,6 +303,35 @@ data class Account(
     val local: Boolean = false,
 )
 
+/** `src/shared/profile.ts`: the numbers on one's profile. Days are `YYYY-MM-DD` where the person is. */
+@Serializable
+data class Profile(
+    val since: String,
+    val today: String,
+    val projects: Projects = Projects(),
+    val pages: Int = 0,
+    val canvases: Int = 0,
+    val tasks: Tasks = Tasks(),
+    /** What the person finished, in every project; [tasks] are all in the own projects. */
+    val finished: Int = 0,
+    /** What the person finished and made in the last 53 weeks. */
+    val mix: Mix = Mix(),
+    val milestones: Milestones = Milestones(),
+    val week: Int = 0,
+    val month: Int = 0,
+    val streak: Streak = Streak(),
+    val days: List<Day> = emptyList(),
+    val busiest: List<Busy> = emptyList(),
+) {
+    @Serializable data class Mix(val tasks: Int = 0, val milestones: Int = 0, val pages: Int = 0, val canvases: Int = 0)
+    @Serializable data class Projects(val own: Int = 0, val shared: Int = 0)
+    @Serializable data class Tasks(val open: Int = 0, val ready: Int = 0, val progress: Int = 0, val done: Int = 0)
+    @Serializable data class Milestones(val active: Int = 0, val done: Int = 0)
+    @Serializable data class Streak(val now: Int = 0, val best: Int = 0)
+    @Serializable data class Day(val day: String, val n: Int)
+    @Serializable data class Busy(val id: String, val done: Int, val open: Int)
+}
+
 /** An avatar that begins like this is the address of a picture, anything else is an emoji. As in `src/shared/avatar.ts`. */
 const val AVATARS = "/api/avatars/"
 fun isPicture(avatar: String): Boolean = avatar.startsWith(AVATARS)
