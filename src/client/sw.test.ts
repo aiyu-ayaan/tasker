@@ -71,6 +71,64 @@ test('the app opens without a connection, and nothing the server says about peop
   assert.equal(await (await get('/splash.css', 'cors'))?.text(), 'look');
   assert.deepEqual([...kept.keys()].sort(), ['/', '/assets/a-1.js', '/splash.css']);
 });
+
+test('a page opened with the kept version keeps its parts, until the new version is the one that opens', async () => {
+  const on: Record<string, (e: unknown) => void> = {};
+  const kept = new Map<string, Response>();
+  const path = (r: string | { url: string }): string => (typeof r === 'string' ? r : new URL(r.url).pathname);
+  const caches = {
+    open: async () => ({ match: async (r: string) => kept.get(path(r))?.clone(), put: async (r: string, res: Response) => void kept.set(path(r), res) }),
+    delete: async () => kept.clear(),
+  };
+  let version = 'old';
+  let answer: (() => void) | null = null;
+  let slow = false;
+  const html = (v: string): string => `<div id="root"><script type="module" src="/assets/${v}.js"></script>`;
+  const fetch = async (r: { url: string }): Promise<Response> => {
+    const p = path(r);
+    if (p.startsWith('/assets/')) return p === `/assets/${version}.js` ? new Response(version) : new Response('', { status: 404 });
+    if (slow) await new Promise<void>((go) => (answer = go));
+    return new Response(html(version), { headers: { 'content-type': 'text/html' } });
+  };
+  const self = { addEventListener: (k: string, f: (e: unknown) => void) => (on[k] = k === 'message' && on[k] ? ((first) => (e: unknown) => (first(e), f(e)))(on[k]!) : f), clients: {}, location: { origin: 'https://t' } };
+  vm.runInNewContext(readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8'), { self, fetch, caches, URL, Request: class { url: string; constructor(u: string) { this.url = new URL(u, 'https://t').href; } }, Response, Promise, setTimeout: (go: (x: unknown) => void, ms: number, x: unknown) => void (slow && ms === 3000 && setImmediate(go, x)) });
+  const get = async (p: string, mode = 'cors'): Promise<string> => {
+    let out!: Promise<Response>;
+    on['fetch']!({ request: { url: `https://t${p}`, method: 'GET', mode }, respondWith: (r: Promise<Response>) => (out = r) });
+    return (await out).text();
+  };
+  const settled = (): Promise<void> => new Promise((go) => setTimeout(go, 20));
+  await get('/', 'navigate');
+  await get('/assets/old.js');
+
+  // The server is updated, and its first answer takes too long.
+  version = 'new';
+  slow = true;
+  assert.equal(await get('/', 'navigate'), html('old'));
+  answer!();
+  await settled();
+  assert.equal(await get('/assets/old.js'), 'old', 'the page that opened still finds its code');
+
+  // The running page reports what it uses; that must not bring in the other version either.
+  slow = false;
+  const report = async (v: string): Promise<void> => {
+    let done: unknown;
+    on['message']!({ data: { keep: [`https://t/assets/${v}.js`] }, waitUntil: (p: unknown) => (done = p) });
+    await done;
+  };
+  await report('old');
+  assert.equal(await get('/assets/old.js'), 'old');
+
+  assert.equal(await get('/', 'navigate'), html('new'));
+  assert.equal(await get('/assets/new.js'), 'new');
+  assert.deepEqual([...kept.keys()].sort(), ['/', '/assets/new.js'], 'the old version is gone');
+
+  // A forced reload goes past the worker: then the report is what brings the new version in.
+  version = 'newer';
+  await report('newer');
+  assert.deepEqual([...kept.keys()].sort(), ['/', '/assets/newer.js']);
+});
+
 const upper = (s: string): string => s.toUpperCase();
 const sealed = (path: string, range: string | null): Response =>
   new Response(range ? 'piece' : 'content', {

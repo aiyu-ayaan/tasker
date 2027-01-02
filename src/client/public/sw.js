@@ -12,24 +12,31 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 // After a forced reload a page is without its worker until it asks.
 self.addEventListener('message', (e) => e.data === 'claim' && e.waitUntil(self.clients.claim()));
 // What the page loaded before this was here.
-self.addEventListener('message', (e) => e.data?.keep && e.waitUntil(Promise.allSettled([page(new Request('/')), ...e.data.keep.map((url) => part(new Request(url)))])));
+self.addEventListener('message', (e) => e.data?.keep && e.waitUntil(page(new Request('/'), e.data.keep).catch(() => {}).then(() => Promise.allSettled(e.data.keep.map((url) => part(new Request(url)))))));
 
 const APP = 'app';
 const OTHERS = /^\/(api|admin|mcp|live)(\/|$)/;
 const PARTS = /^\/(assets\/.+|splash\.css|favicon\.svg)$/;
 
-async function page(request) {
+/** `running`: what a page that is open already uses, if it is not about opening one. */
+async function page(request, running) {
   const cache = await caches.open(APP);
   const kept = await cache.match('/');
   const before = kept && (await kept.clone().text());
+  let gaveKept = false;
+  let swapped = false;
   const asked = fetch(request).then(async (res) => {
     if (kept && res.status >= 502) return kept;
     if (res.ok && res.headers.get('content-type')?.startsWith('text/html')) {
       const text = await res.clone().text();
       // Not the sign-in page of a public network.
       if (text.includes('id="root"')) {
-        // The parts of an older version are of no use any more.
-        if (kept && before !== text) await caches.delete(APP);
+        if (kept && before !== text) {
+          // A page that runs the older version still needs its parts, and the server has them no more: the new one waits for the next opening.
+          if (gaveKept || (running && !running.some((url) => text.includes(`src="${new URL(url).pathname}"`)))) return res;
+          swapped = true;
+          await caches.delete(APP);
+        }
         await (await caches.open(APP)).put('/', res.clone()).catch(() => {});
       }
     }
@@ -37,7 +44,7 @@ async function page(request) {
   });
   if (!kept) return asked;
   // A server that neither answers nor refuses must not keep the app from opening.
-  return Promise.race([asked.catch(() => kept), new Promise((go) => setTimeout(go, 3000, kept))]);
+  return Promise.race([asked.catch(() => kept), new Promise((go) => setTimeout(() => !swapped && ((gaveKept = true), go(kept)), 3000))]);
 }
 
 async function part(request) {

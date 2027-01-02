@@ -145,18 +145,18 @@ const app = buildApp(appDb, appEvents, {
 // Im Produktivbetrieb liefert dieser Server auch das gebaute Frontend aus –
 // ein einziger Railway-Service statt zweier. In der Entwicklung macht das Vite.
 if (PRODUCTION) {
-  const indexHtml = readFileSync('dist/client/index.html', 'utf8');
-  const adminHtml = readFileSync('dist/client/admin/index.html', 'utf8');
+  // Read each time: after a build under a running server, a page from before would ask for files that are gone.
+  const html = (name: string): string => readFileSync(`dist/client/${name}`, 'utf8');
   // Names in `assets` carry a hash and never change; everything else is asked for again, so that an update arrives.
   app.use('/*', async (c, next) => {
     await next();
     if (!c.res.headers.has('cache-control')) c.header('cache-control', c.req.path.startsWith('/assets/') && c.res.ok ? 'public, max-age=31536000, immutable' : 'no-cache');
   });
-  app.get('/admin', (c) => c.html(adminHtml));
+  app.get('/admin', (c) => c.html(html('admin/index.html')));
   app.use('/*', serveStatic({ root: './dist/client', precompressed: true }));
   // One of an older version must not get the page: the browser would remember that as the file.
   app.get('/assets/*', (c) => c.notFound());
-  app.get('/*', (c) => c.html(indexHtml)); // SPA-Fallback
+  app.get('/*', (c) => c.html(html('index.html'))); // SPA-Fallback
 }
 
 const server = serve({ fetch: app.fetch, hostname: HOST, port: PORT }, (info) => {
