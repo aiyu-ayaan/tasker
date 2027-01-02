@@ -750,6 +750,67 @@ html[dir='rtl'] .set-switch:checked::after {
   margin-inline-end: 4px;
 }
 
+.pro .pro-mix {
+  display: grid;
+  grid-template: 'top top top' auto 'start graph end' auto 'bottom bottom bottom' auto / 1fr 160px 1fr;
+  place-items: center;
+  gap: 4px 12px;
+  max-width: 420px;
+  margin: 4px auto 0;
+  font-size: 13px;
+}
+
+.pro-mix > div {
+  display: flex;
+  flex-direction: column-reverse;
+  text-align: center;
+}
+
+.pro-mix dt {
+  color: var(--muted);
+}
+
+.pro-mix dd {
+  font-weight: 600;
+}
+
+.pro-mix .top {
+  grid-area: top;
+}
+
+.pro-mix .end {
+  grid-area: end;
+}
+
+.pro-mix .bottom {
+  grid-area: bottom;
+}
+
+.pro-mix .start {
+  grid-area: start;
+}
+
+.pro-mix svg {
+  grid-area: graph;
+  width: 100%;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+[dir='rtl'] .pro-mix svg {
+  transform: scaleX(-1);
+}
+
+.pro-mix polygon {
+  fill: var(--accent);
+  fill-opacity: 0.45;
+  stroke: none;
+}
+
+.pro-mix circle {
+  fill: var(--surface);
+}
+
 .pro-bar {
   display: flex;
   gap: 2px;

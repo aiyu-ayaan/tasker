@@ -75,7 +75,7 @@ function Numbers({ p }: { p: Profile }) {
     [tx('profile.streak'), txPlural('profile.days', p.streak.now), tx('profile.best', txPlural('profile.days', p.streak.best))],
     [tx('profile.week'), num(p.week), tx('profile.finished')],
     [tx('profile.month'), num(p.month), tx('profile.finished')],
-    [tx('profile.allTime'), num(p.tasks.done), tx('profile.finished')],
+    [tx('profile.allTime'), num(p.finished), tx('profile.finished')],
   ];
   const facts: [string, number][] = [
     [tx('profile.ownProjects'), p.projects.own],
@@ -101,6 +101,13 @@ function Numbers({ p }: { p: Profile }) {
 
       <h3>{tx('profile.activity')}</h3>
       <Activity p={p} />
+
+      {Object.values(p.mix).some(Boolean) && (
+        <>
+          <h3>{tx('profile.mix')}</h3>
+          <Mix mix={p.mix} />
+        </>
+      )}
 
       <h3>{tx('profile.tasks')}</h3>
       {total > 0 && (
@@ -147,6 +154,37 @@ function Numbers({ p }: { p: Profile }) {
       </dl>
       <p className="pf-hint">{tx('profile.scope')}</p>
     </>
+  );
+}
+
+/** What the work was made of, one axis for each kind; the largest share reaches the end of its axis. */
+function Mix({ mix }: { mix: Profile['mix'] }) {
+  const all = mix.tasks + mix.milestones + mix.pages + mix.canvases;
+  const max = Math.max(...Object.values(mix));
+  // From the top clockwise, with the way each axis goes.
+  const axes: [string, string, number, number, number][] = [
+    ['top', tx('releases.milestones'), mix.milestones, 0, -1],
+    ['end', tx('notes.pages'), mix.pages, 1, 0],
+    ['bottom', tx('profile.canvases'), mix.canvases, 0, 1],
+    ['start', tx('overview.tasks'), mix.tasks, -1, 0],
+  ];
+  const ends = axes.map(([, , n, x, y]) => [(x * 70 * n) / max, (y * 70 * n) / max] as const);
+  return (
+    <dl className="pro-mix">
+      {axes.map(([side, label, n]) => (
+        <div key={side} className={side} title={`${label}: ${num(n)}`}>
+          <dt>{label}</dt>
+          <dd>{(n / all).toLocaleString(LOCALE, { style: 'percent' })}</dd>
+        </div>
+      ))}
+      <svg viewBox="-75 -75 150 150" aria-hidden="true">
+        <path d="M0-70V70M-70 0H70" />
+        <polygon points={ends.join(' ')} />
+        {ends.map(([x, y], i) => (
+          <circle key={i} cx={x} cy={y} r="3.5" />
+        ))}
+      </svg>
+    </dl>
   );
 }
 
