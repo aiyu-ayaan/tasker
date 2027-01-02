@@ -26,6 +26,7 @@ import type { AddonPresence } from '@shared/events.js';
 import type { ChangelogData } from '@shared/changelog.js';
 import type { CanvasBody, CanvasRow } from '@shared/canvas.js';
 import { CLIENT_HEADER } from '@shared/events.js';
+import type { Profile } from '@shared/profile.js';
 import type { Data, Mark, Milestone, Task } from '@shared/model.js';
 import type { RefStub } from '@shared/refs.js';
 import type { StoredText, StrayFile, SwappedText } from '@shared/sealedFields.js';
@@ -348,6 +349,7 @@ export const api = {
 
   users: () => request<{ users: Person[] }>('/api/users'),
 
+  profile: () => request<Profile>(`/api/profile?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone ?? '')}`),
   connections: () => request<Connections>('/api/connections'),
   disconnect: (p: Provider) => request<Connections>(`/api/connections/${p}`, { method: 'DELETE' }),
   createUser: (email: string) => post<{ id: string; token: string }>('/api/users', { email }),

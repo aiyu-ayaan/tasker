@@ -10,6 +10,7 @@ import { About } from './About.js';
 import { Agents, pendingIn } from './Agents.js';
 import { DwellSettings } from './DwellPrompt.js';
 import { GithubSettings } from './Github.js';
+import { ProfilePane } from './Profile.js';
 import { useStore } from '../store.js';
 import { NameInput, Shortcuts } from './dialogs.js';
 import { THEME_LABEL } from './icons.js';
@@ -31,7 +32,7 @@ const GROUPS: { title: 'general' | 'workspace'; sections: Section[] }[] = [
 ];
 
 const SUB: Record<Section, string> = {
-  account: tx('settings.accountSub'),
+  account: tx('profile.sub'),
   appearance: tx('settings.appearanceSub'),
   language: tx('settings.languageSub'),
   planning: tx('settings.planningSub'),
@@ -66,6 +67,8 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
     void useStore.getState().loadGithub();
   }, [say]);
   const [licences, setLicences] = useState(false);
+  /** The form behind the profile. */
+  const [editing, setEditing] = useState(false);
   useBackClose(onClose);
   const github = useStore((s) => !!s.github?.on);
   const byCode = useStore((s) => !!s.github?.device);
@@ -75,9 +78,11 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
   // On a phone the list of sections and the open one take turns.
   const [paged, setPaged] = useState(agentsWanted && matchMedia('(max-width: 720px)').matches);
   useBackClose(() => setPaged(false), paged);
+  useBackClose(() => setEditing(false), editing);
   const open = (s: Section): void => {
     setSection(s);
     setLicences(false);
+    setEditing(false);
     setPaged(matchMedia('(max-width: 720px)').matches);
   };
   useEffect(() => {
@@ -85,11 +90,12 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
       if (e.key !== 'Escape' || under) return;
       e.stopPropagation();
       if (licences) setLicences(false);
+      else if (editing) setEditing(false);
       else onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose, under, licences]);
+  }, [onClose, under, licences, editing]);
 
   const entry = (s: Section, children: React.ReactNode, className = '') => (
     <button key={s} className={className} aria-current={section === s ? 'page' : undefined} autoFocus={section === s} onClick={() => open(s)}>
@@ -130,15 +136,15 @@ export function SettingsDialog({ onClose, ...of }: AccountProps & { onClose: () 
             </div>
           ))}
         </nav>
-        <div className="set-pane" key={section}>
+        <div className="set-pane" key={editing ? 'edit' : section}>
           <header>
-            <button className="btn ghost tiny set-back" onClick={() => history.back()}>
-              <span className="flip-rtl" aria-hidden="true">←</span> {tx('settings.title')}
+            <button className={editing ? 'btn ghost tiny set-back always' : 'btn ghost tiny set-back'} onClick={() => history.back()}>
+              <span className="flip-rtl" aria-hidden="true">←</span> {tx(editing ? 'settings.profile' : 'settings.title')}
             </button>
-            <h2>{tx(`settings.${section}`)}</h2>
-            <p className="muted">{SUB[section]}</p>
+            <h2>{editing ? tx('profile.edit') : tx(`settings.${section === 'account' ? 'profile' : section}`)}</h2>
+            <p className="muted">{editing ? tx('settings.accountSub') : SUB[section]}</p>
           </header>
-          {section === 'account' && <AccountPane {...of} />}
+          {section === 'account' && (editing ? <AccountPane {...of} /> : <ProfilePane account={account} onEdit={() => setEditing(true)} />)}
           {section === 'appearance' && <Appearance />}
           {section === 'language' && <Language />}
           {section === 'planning' && <Planning />}

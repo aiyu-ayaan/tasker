@@ -584,3 +584,258 @@ html[dir='rtl'] .set-switch:checked::after {
 .ag-new input {
   flex: 1 1 180px;
 }
+
+/* The profile: who one is, and what has been done. */
+.pro-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 18px 0 6px;
+}
+
+.pro-face {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  font-size: 56px;
+  line-height: 1;
+}
+
+.pro-who {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.set-pane .pro-who h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 2px;
+  font: 700 20px var(--display);
+  color: var(--ink);
+}
+
+.pro-who p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pro-role {
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  font: 600 11.5px var(--body);
+}
+
+.pro dl,
+.pro-list {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.pro dd {
+  margin: 0;
+}
+
+.pro .pro-tiles {
+  display: grid;
+  margin-top: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.pro-tiles > div {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.pro-tiles dt,
+.pro-tiles small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.pro-tiles b,
+.pro-tiles small {
+  display: block;
+}
+
+.pro-tiles b {
+  margin: 2px 0;
+  font: 700 22px var(--display);
+}
+
+.pro-heat {
+  display: flex;
+  gap: 3px;
+}
+
+.pro-heat > div {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  align-content: start;
+}
+
+.pro-heat span {
+  height: 15px;
+  overflow: visible;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pro [data-level] {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.pro [data-level='1'] {
+  background: color-mix(in oklab, var(--accent) 35%, var(--surface));
+}
+
+.pro [data-level='2'] {
+  background: color-mix(in oklab, var(--accent) 55%, var(--surface));
+}
+
+.pro [data-level='3'] {
+  background: color-mix(in oklab, var(--accent) 77%, var(--surface));
+}
+
+.pro [data-level='4'] {
+  background: var(--accent);
+}
+
+.pro-heat i:hover {
+  outline: 2px solid var(--ink);
+}
+
+.pro-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.pro-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pro-legend i {
+  width: 11px;
+}
+
+.pro-legend i:first-of-type {
+  margin-inline-start: 4px;
+}
+
+.pro-legend i:last-of-type {
+  margin-inline-end: 4px;
+}
+
+.pro-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin: 4px 0 10px;
+}
+
+.pro-bar i {
+  min-width: 4px;
+  border-radius: 3px;
+}
+
+.pro i.progress {
+  background: color-mix(in srgb, var(--accent) 62%, var(--surface));
+}
+
+.pro i.ready {
+  background: color-mix(in srgb, var(--accent) 34%, var(--surface));
+}
+
+.pro i.open {
+  background: var(--line-strong);
+}
+
+.pro i.done {
+  background: var(--accent);
+}
+
+.pro-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 28px;
+  font-size: 13.5px;
+}
+
+.pro-status > div,
+.pro-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pro-status dt i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 8px;
+  border-radius: 3px;
+}
+
+.pro-status dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pro-list {
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.pro-list span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pro-list small {
+  flex: none;
+  color: var(--muted);
+}
+
+.pro .pf-hint {
+  margin-top: 16px;
+}
+
+/* The form behind the profile has a way back on every screen. */
+.set-back.always {
+  display: inline-block;
+  margin-bottom: 8px;
+}
+
+/* Half a year is what a phone can show without tiny squares. */
+@media (max-width: 720px) {
+  .pro-heat > div:nth-child(-n + 27) {
+    display: none;
+  }
+}
