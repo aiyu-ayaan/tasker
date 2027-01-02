@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">Buat satu di sini, atau tambahkan satu ke deskripsi tugas. Yang baru mendapat tugasnya sendiri.</string>
     <string name="search_icons">Cari ikon gratis atau tempel alamat gambar</string>
     <string name="no_icons_found">Ikon tidak ditemukan</string>
+    <string name="colourful">Berwarna</string>
+    <string name="icon_colour">Warna ikon</string>
 </resources>

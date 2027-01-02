@@ -30,7 +30,7 @@ val NoteTypes.label: Int
         NoteTypes.Canvas -> R.string.note_types_canvas
     }
 
-private val ProjectColors = listOf(
+val ProjectColors = listOf(
     "#2A6B5A" to R.string.color_fir, "#3F63A8" to R.string.color_blue, "#A8651A" to R.string.color_ochre, "#7A4FA0" to R.string.color_violet,
     "#B04A6A" to R.string.color_berry, "#3E8A8A" to R.string.color_teal, "#6B7A2A" to R.string.color_olive, "#8A5A44" to R.string.color_brown,
 )

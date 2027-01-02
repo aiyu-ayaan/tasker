@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">여기에서 하나를 생성하거나 작업 설명에 하나를 추가하세요. 새로운 것은 그 자체의 임무를 갖습니다.</string>
     <string name="search_icons">무료 아이콘 검색 또는 이미지 주소 붙여넣기</string>
     <string name="no_icons_found">아이콘을 찾을 수 없습니다</string>
+    <string name="colourful">여러 색</string>
+    <string name="icon_colour">아이콘 색상</string>
 </resources>

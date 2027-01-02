@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">ఇక్కడ ఒకదాన్ని సృష్టించండి లేదా టాస్క్ యొక్క వివరణకు ఒకదాన్ని జోడించండి. కొత్తది దాని స్వంత పనిని పొందుతుంది.</string>
     <string name="search_icons">ఉచిత ఐకాన్‌లను వెతకండి లేదా చిత్రం చిరునామాను అతికించండి</string>
     <string name="no_icons_found">ఐకాన్‌లు కనబడలేదు</string>
+    <string name="colourful">రంగుల</string>
+    <string name="icon_colour">ఐకాన్ రంగు</string>
 </resources>

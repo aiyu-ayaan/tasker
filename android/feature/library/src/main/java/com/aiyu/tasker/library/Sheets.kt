@@ -1,10 +1,15 @@
 package com.aiyu.tasker.library
 
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.border
+import com.aiyu.tasker.ui.theme.hexColor
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -198,20 +203,30 @@ private fun IconSearch(p: Project, set: (String?) -> Unit) {
     val shell = LocalShell.current
     val context = LocalContext.current.applicationContext
     var query by remember { mutableStateOf("") }
-    var found by remember { mutableStateOf<List<String>?>(null) }
+    var found by remember { mutableStateOf<Pair<String, List<FoundIcon>>?>(null) }
+    // `null`: icons with colours of their own.
+    var tint by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    // Found icons come with the colour of the project; those with colours of their own keep them.
-    fun address(name: String, size: Int) = "https://api.iconify.design/${name.replace(':', '/')}.svg?height=$size&color=${Uri.encode(p.color)}"
+    // Icons of one colour are drawn in `currentColor`.
+    fun painted(svg: String): ByteArray = (tint?.let { svg.replace("currentColor", it) } ?: svg).encodeToByteArray()
     fun run(what: suspend () -> Unit) {
         if (busy) return
         busy = true
         shell.scope.attempt(shell) { try { what() } finally { busy = false } }
     }
-    suspend fun take(url: String) = set(uploadPicture(context, shell, url, p.id).id)
+    suspend fun take(bytes: ByteArray) = set(uploadPicture(context, shell, bytes, p.id).id)
+    suspend fun look(words: String) { found = words to shell.tasker.api.icons(words, tint == null) }
+    // Colourful and one colour are different icons: then it searches again.
+    fun choose(to: String?) {
+        val other = (to == null) != (tint == null)
+        tint = to
+        val words = found?.first
+        if (other && words != null) run { look(words) }
+    }
     val search = {
         val q = query.trim()
         if (q.isNotEmpty()) run {
-            if (q.startsWith("http://", true) || q.startsWith("https://", true)) { take(q); query = "" } else found = shell.tasker.api.icons(q.take(100))
+            if (q.startsWith("http://", true) || q.startsWith("https://", true)) { take(shell.tasker.api.picture(q)); query = "" } else look(q.take(100))
         }
     }
     OutlinedTextField(
@@ -219,11 +234,24 @@ private fun IconSearch(p: Project, set: (String?) -> Unit) {
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
         trailingIcon = { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else IconButton(search) { Icon(Icons.Rounded.Search, stringResource(R.string.search_icons)) } },
     )
-    val names = found ?: return
-    if (names.isEmpty()) Text(stringResource(R.string.no_icons_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilterChip(tint == null, { choose(null) }, { Text(stringResource(R.string.colourful)) })
+        val label = stringResource(R.string.icon_colour)
+        for (color in ProjectColors.map { it.first } + listOf("#000000", "#FFFFFF")) {
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).background(hexColor(color))
+                    .border(if (tint == color) 3.dp else 1.dp, if (tint == color) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                    .selectable(tint == color, role = Role.RadioButton) { choose(color) }
+                    .semantics { contentDescription = "$label $color" },
+            )
+        }
+    }
+    val icons = found?.second ?: return
+    if (icons.isEmpty()) Text(stringResource(R.string.no_icons_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
     else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(names, { it }) { name ->
-            AsyncImage(address(name, 96), name, Modifier.size(48.dp).clip(MaterialTheme.shapes.small).clickable(enabled = !busy) { run { take(address(name, 256)) } }.padding(6.dp))
+        items(icons, { it.name }) { icon ->
+            val bytes = remember(icon, tint) { painted(icon.svg) }
+            AsyncImage(bytes, icon.name, Modifier.size(48.dp).clip(MaterialTheme.shapes.small).clickable(enabled = !busy) { run { take(bytes) } }.padding(6.dp))
         }
     }
 }

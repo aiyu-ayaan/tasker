@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">यहां एक बनाएं, या किसी कार्य के विवरण में एक जोड़ें। नये को अपना एक कार्य मिल जाता है।</string>
     <string name="search_icons">मुफ़्त आइकन खोजें या छवि का पता चिपकाएँ</string>
     <string name="no_icons_found">कोई आइकन नहीं मिला</string>
+    <string name="colourful">रंगीन</string>
+    <string name="icon_colour">आइकन का रंग</string>
 </resources>

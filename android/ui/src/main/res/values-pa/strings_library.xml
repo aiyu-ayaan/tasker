@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">ਇੱਥੇ ਇੱਕ ਬਣਾਓ, ਜਾਂ ਇੱਕ ਕੰਮ ਦੇ ਵਰਣਨ ਵਿੱਚ ਇੱਕ ਜੋੜੋ। ਇੱਕ ਨਵੇਂ ਨੂੰ ਆਪਣਾ ਕੰਮ ਮਿਲ ਜਾਂਦਾ ਹੈ।</string>
     <string name="search_icons">ਮੁਫ਼ਤ ਆਈਕਨ ਖੋਜੋ ਜਾਂ ਤਸਵੀਰ ਦਾ ਪਤਾ ਪੇਸਟ ਕਰੋ</string>
     <string name="no_icons_found">ਕੋਈ ਆਈਕਨ ਨਹੀਂ ਮਿਲਿਆ</string>
+    <string name="colourful">ਰੰਗਦਾਰ</string>
+    <string name="icon_colour">ਆਈਕਨ ਦਾ ਰੰਗ</string>
 </resources>

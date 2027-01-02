@@ -206,4 +206,6 @@
     <string name="no_drawings_hint">Создайте его здесь или добавьте к описанию задачи. Новый получает свою задачу.</string>
     <string name="search_icons">Найдите бесплатные значки или вставьте адрес изображения</string>
     <string name="no_icons_found">Значки не найдены</string>
+    <string name="colourful">Цветные</string>
+    <string name="icon_colour">Цвет значка</string>
 </resources>

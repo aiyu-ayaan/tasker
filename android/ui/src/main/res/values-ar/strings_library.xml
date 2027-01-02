@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">أنشئ واحدًا هنا، أو أضف واحدًا إلى وصف المهمة. واحد جديد يحصل على مهمة خاصة به.</string>
     <string name="search_icons">ابحث عن أيقونات مجانية أو ألصق عنوان صورة</string>
     <string name="no_icons_found">لم يتم العثور على أيقونات</string>
+    <string name="colourful">ملوّنة</string>
+    <string name="icon_colour">لون الأيقونة</string>
 </resources>

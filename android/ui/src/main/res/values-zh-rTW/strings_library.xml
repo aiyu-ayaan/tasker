@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">在此处创建一个，或将其添加到任务描述中。新人有自己的任務。</string>
     <string name="search_icons">搜尋免費圖示，或貼上圖片網址</string>
     <string name="no_icons_found">找不到圖示</string>
+    <string name="colourful">彩色</string>
+    <string name="icon_colour">圖示顏色</string>
 </resources>

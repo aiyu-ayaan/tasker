@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">Erstellen Sie hier eine oder fügen Sie eine zur Beschreibung einer Aufgabe hinzu. Ein neuer bekommt eine eigene Aufgabe.</string>
     <string name="search_icons">Freie Icons suchen oder Bildadresse einfügen</string>
     <string name="no_icons_found">Keine Icons gefunden</string>
+    <string name="colourful">Bunt</string>
+    <string name="icon_colour">Farbe des Icons</string>
 </resources>

@@ -195,4 +195,6 @@
     <string name="no_drawings_hint">ഇവിടെ ഒരെണ്ണം സൃഷ്‌ടിക്കുക, അല്ലെങ്കിൽ ഒരു ടാസ്‌ക്കിൻ്റെ വിവരണത്തിലേക്ക് ഒരെണ്ണം ചേർക്കുക. പുതിയ ഒരാൾക്ക് സ്വന്തമായി ഒരു ചുമതല ലഭിക്കുന്നു.</string>
     <string name="search_icons">സൗജന്യ ഐക്കണുകൾ തിരയുക അല്ലെങ്കിൽ ചിത്രത്തിന്റെ വിലാസം ഒട്ടിക്കുക</string>
     <string name="no_icons_found">ഐക്കണുകളൊന്നും കണ്ടെത്തിയില്ല</string>
+    <string name="colourful">വർണ്ണാഭം</string>
+    <string name="icon_colour">ഐക്കണിന്റെ നിറം</string>
 </resources>

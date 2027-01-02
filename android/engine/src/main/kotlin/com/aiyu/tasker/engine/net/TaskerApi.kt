@@ -16,8 +16,8 @@ class ApiException(
 interface TaskerApi {
     suspend fun changePassword(current: String, next: String)
     suspend fun preview(url: String): LinkPreview?
-    /** Names of free icons for [query], like `mdi:home`. */
-    suspend fun icons(query: String): List<String>
+    /** Free icons for [query] with their drawing: [colorful] ones, or those in `currentColor`. */
+    suspend fun icons(query: String, colorful: Boolean): List<FoundIcon>
     /** The bytes behind an address, fetched by the server. */
     suspend fun picture(url: String): ByteArray
     suspend fun tokens(): List<ApiToken>

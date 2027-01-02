@@ -99,9 +99,8 @@ suspend fun uploadImage(context: Context, shell: Shell, uri: Uri, projectId: Str
     return shell.tasker.addImage(r.name, r.bytes, r.thumb, "image/webp", r.width, r.height, projectId, folderId)
 }
 
-/** The picture behind [address], also an SVG, as a picture of the project's gallery. */
-suspend fun uploadPicture(context: Context, shell: Shell, address: String, projectId: String): ImageEntry {
-    val bytes = shell.tasker.api.picture(address)
+/** A picture from elsewhere, also an SVG, as a picture of the project's gallery. */
+suspend fun uploadPicture(context: Context, shell: Shell, bytes: ByteArray, projectId: String): ImageEntry {
     val drawn = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(bytes).size(512).allowHardware(false).build())
     val bitmap = (drawn as? SuccessResult)?.image?.toBitmap() ?: throw ApiException(context.getString(R.string.image_unreadable), 415)
     val file = withContext(Dispatchers.IO) {

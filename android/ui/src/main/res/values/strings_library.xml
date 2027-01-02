@@ -194,4 +194,6 @@
     <string name="usage_restart">Close the app and open it again to write to this server.</string>
     <string name="search_icons">Search free icons, or paste an image address</string>
     <string name="no_icons_found">No icons found</string>
+    <string name="colourful">Colourful</string>
+    <string name="icon_colour">Icon colour</string>
 </resources>

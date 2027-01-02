@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">येथे एक तयार करा किंवा कार्याच्या वर्णनात एक जोडा. नवीन व्यक्तीला स्वतःचे कार्य मिळते.</string>
     <string name="search_icons">मोफत आयकॉन शोधा किंवा चित्राचा पत्ता पेस्ट करा</string>
     <string name="no_icons_found">कोणतेही आयकॉन सापडले नाहीत</string>
+    <string name="colourful">रंगीत</string>
+    <string name="icon_colour">आयकॉनचा रंग</string>
 </resources>

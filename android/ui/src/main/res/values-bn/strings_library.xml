@@ -194,4 +194,6 @@
     <string name="no_drawings_hint">এখানে একটি তৈরি করুন, অথবা একটি টাস্কের বিবরণে একটি যোগ করুন। একটি নতুন তার নিজস্ব একটি কাজ পায়.</string>
     <string name="search_icons">বিনামূল্যের আইকন খুঁজুন বা ছবির ঠিকানা পেস্ট করুন</string>
     <string name="no_icons_found">কোনো আইকন পাওয়া যায়নি</string>
+    <string name="colourful">রঙিন</string>
+    <string name="icon_colour">আইকনের রং</string>
 </resources>

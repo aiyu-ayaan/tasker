@@ -206,4 +206,6 @@
     <string name="no_drawings_hint">Utwórz je tutaj lub dodaj do opisu zadania. Nowy dostaje własne zadanie.</string>
     <string name="search_icons">Szukaj darmowych ikon lub wklej adres obrazu</string>
     <string name="no_icons_found">Nie znaleziono ikon</string>
+    <string name="colourful">Kolorowe</string>
+    <string name="icon_colour">Kolor ikony</string>
 </resources>

@@ -200,4 +200,6 @@
     <string name="no_drawings_hint">Crie um aqui ou adicione um à descrição de uma tarefa. Um novo recebe uma tarefa própria.</string>
     <string name="search_icons">Busque ícones grátis ou cole o endereço de uma imagem</string>
     <string name="no_icons_found">Nenhum ícone encontrado</string>
+    <string name="colourful">Coloridos</string>
+    <string name="icon_colour">Cor do ícone</string>
 </resources>

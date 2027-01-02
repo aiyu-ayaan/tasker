@@ -65,6 +65,10 @@ sealed interface Item : Entity {
     val archivedAt: String?
 }
 
+/** An icon of the search: `name` like `mdi:home`, and its drawing. */
+@Serializable
+data class FoundIcon(val name: String, val svg: String)
+
 @Serializable
 data class Project(
     override val id: String,

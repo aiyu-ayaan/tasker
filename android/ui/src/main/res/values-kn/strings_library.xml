@@ -195,4 +195,6 @@
     <string name="no_drawings_hint">ಒಂದನ್ನು ಇಲ್ಲಿ ರಚಿಸಿ ಅಥವಾ ಕಾರ್ಯದ ವಿವರಣೆಗೆ ಒಂದನ್ನು ಸೇರಿಸಿ. ಹೊಸದು ತನ್ನದೇ ಆದ ಕೆಲಸವನ್ನು ಪಡೆಯುತ್ತದೆ.</string>
     <string name="search_icons">ಉಚಿತ ಐಕಾನ್‌ಗಳನ್ನು ಹುಡುಕಿ ಅಥವಾ ಚಿತ್ರದ ವಿಳಾಸ ಅಂಟಿಸಿ</string>
     <string name="no_icons_found">ಯಾವುದೇ ಐಕಾನ್‌ಗಳು ಸಿಗಲಿಲ್ಲ</string>
+    <string name="colourful">ವರ್ಣರಂಜಿತ</string>
+    <string name="icon_colour">ಐಕಾನ್ ಬಣ್ಣ</string>
 </resources>

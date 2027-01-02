@@ -194,4 +194,6 @@
     <string name="usage_restart">இந்த சேவையகத்திற்கு எழுத பயன்பாட்டை மூடிவிட்டு மீண்டும் திறக்கவும்.</string>
     <string name="search_icons">இலவச ஐகான்களைத் தேடுங்கள் அல்லது படத்தின் முகவரியை ஒட்டுங்கள்</string>
     <string name="no_icons_found">ஐகான்கள் எதுவும் கிடைக்கவில்லை</string>
+    <string name="colourful">வண்ணமயம்</string>
+    <string name="icon_colour">ஐகான் நிறம்</string>
 </resources>

@@ -195,4 +195,6 @@
     <string name="no_drawings_hint">สร้างที่นี่ หรือเพิ่มลงในคำอธิบายของงาน คนใหม่ได้รับงานของตัวเอง</string>
     <string name="search_icons">ค้นหาไอคอนฟรีหรือวางที่อยู่รูปภาพ</string>
     <string name="no_icons_found">ไม่พบไอคอน</string>
+    <string name="colourful">หลากสี</string>
+    <string name="icon_colour">สีของไอคอน</string>
 </resources>
