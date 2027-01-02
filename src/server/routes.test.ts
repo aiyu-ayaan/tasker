@@ -296,6 +296,41 @@ describe('Routen', () => {
     assert.ok(log.every((e) => e.at.endsWith('Z')));
   });
 
+  it('counts for the burnup log what the clients count, at every depth and with archived tasks', async () => {
+    const p = await mk('project', { name: 'P' });
+    const m = await mk('milestone', { projectId: p.id, title: 'M' });
+    const gone = await mk('milestone', { projectId: p.id, title: 'Archived' });
+    const task = (title: string, at: object, status = 'open') => mk('task', { projectId: p.id, title, status, ...at });
+    const top = await task('Top', { milestoneId: m.id });
+    const mid = await task('Mid', { parentId: top.id });
+    await task('Leaf done', { parentId: mid.id }, 'done');
+    await task('Leaf open', { parentId: mid.id });
+    const branch = await task('Branch', { parentId: top.id });
+    await task('Twig', { parentId: branch.id }, 'done');
+    await send('POST', `/kind/task/${branch.id}/archive`);
+    const dropped = await task('Dropped', { milestoneId: m.id });
+    await task('Below dropped', { parentId: dropped.id });
+    await send('POST', `/kind/task/${dropped.id}/archive`);
+    await task('Loose', {});
+    await task('In archived', { milestoneId: gone.id }, 'done');
+    await send('POST', `/kind/milestone/${gone.id}/archive`);
+
+    type Boot = Data & { milestoneLog: Record<string, { s: number; dn: number }[]> };
+    const check = async (): Promise<void> => {
+      const boot = (await send('GET', '/bootstrap')).body as unknown as Boot;
+      const ws = new Workspace(boot);
+      const { total, done } = milestoneStats(ws, ws.milestone(m.id)!);
+      assert.deepEqual([total, done], [3, 2]);
+      const last = boot.milestoneLog[m.id]?.at(-1);
+      assert.deepEqual(last && [last.s, last.dn], [total, done]);
+      assert.equal(boot.milestoneLog[gone.id], undefined);
+    };
+    await check();
+    // Without a log it is made up from when the tasks were finished.
+    (opened.at(-1) as DbCtx).sqlite.prepare('DELETE FROM milestone_log').run();
+    await check();
+  });
+
   it('archivierte erledigte Aufgaben bleiben im Burnup', async () => {
     const p = await mk('project', { name: 'P' });
     const m = await mk('milestone', { projectId: p.id, title: 'M' });
